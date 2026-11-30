@@ -267,6 +267,9 @@ export const CUSTOMER_REFERENCES: { table: string; column: string }[] = [
   { table: "estimates", column: "customer_id" },
   { table: "jobs", column: "customer_id" },
   { table: "leads", column: "customer_id" },
+  { table: "invoices", column: "customer_id" },
+  { table: "payments", column: "customer_id" },
+  { table: "customer_payment_profiles", column: "customer_id" },
 ];
 
 export const mergeCustomers = defineCommand({
@@ -283,6 +286,8 @@ export const mergeCustomers = defineCommand({
     if (!source || !target) throw notFound("Customer");
     // Moved addresses must not compete with the target's primary address.
     await tx.update(addresses).set({ isPrimary: false }).where(eq(addresses.customerId, source.id));
+    // One saved card per provider: keep the target's if both have one.
+    await tx.execute(sql`delete from customer_payment_profiles s where s.customer_id = ${source.id} and exists (select 1 from customer_payment_profiles t where t.customer_id = ${target.id} and t.provider = s.provider)`);
     for (const ref of CUSTOMER_REFERENCES) {
       await tx.execute(sql`update ${sql.identifier(ref.table)} set ${sql.identifier(ref.column)} = ${target.id} where ${sql.identifier(ref.column)} = ${source.id} and organization_id = ${actor.organizationId}`);
     }
@@ -298,6 +303,7 @@ export const mergeCustomers = defineCommand({
         altPhone: target.altPhone ?? source.altPhone ?? (source.phone !== target.phone ? source.phone : null),
         leadSourceId: target.leadSourceId ?? source.leadSourceId,
         customFields: { ...(source.customFields as object), ...(target.customFields as object) },
+        cardOnFile: target.cardOnFile || source.cardOnFile,
       })
       .where(eq(customers.id, target.id));
     await tx.update(customers).set({ mergedIntoId: target.id, archivedAt: new Date(), deletedAt: new Date() }).where(eq(customers.id, source.id));
