@@ -6,9 +6,9 @@ Maps every requirement in the Master Build Prompt to a status. Statuses: Not sta
 |---|---|---|---|
 | A1 | A Dashboard (P2) | Personalized greeting | Tested |
 | A2 | A Dashboard (P2) | Today's date | Tested |
-| A3 | A Dashboard (P2) | Today's priorities | Not started |
+| A3 | A Dashboard (P2) | Today's priorities | Tested |
 | A4 | A Dashboard (P2) | Customizable widgets | Not started |
-| A5 | A Dashboard (P2) | Revenue | Not started |
+| A5 | A Dashboard (P2) | Revenue | Tested |
 | A6 | A Dashboard (P2) | Profit | Not started |
 | A7 | A Dashboard (P2) | Expenses | Not started |
 | A8 | A Dashboard (P2) | Cash flow | Not started |
@@ -16,84 +16,84 @@ Maps every requirement in the Master Build Prompt to a status. Statuses: Not sta
 | A10 | A Dashboard (P2) | Collected revenue | Not started |
 | A11 | A Dashboard (P2) | Last payment | Not started |
 | A12 | A Dashboard (P2) | Inbox preview | Not started |
-| A13 | A Dashboard (P2) | Today's jobs | Not started |
-| A14 | A Dashboard (P2) | Crew availability | Not started |
-| A15 | A Dashboard (P2) | Needs attention | Not started |
-| A16 | A Dashboard (P2) | Team leaderboard | Not started |
+| A13 | A Dashboard (P2) | Today's jobs | Tested |
+| A14 | A Dashboard (P2) | Crew availability | Tested |
+| A15 | A Dashboard (P2) | Needs attention | Tested |
+| A16 | A Dashboard (P2) | Team leaderboard | Tested |
 | A17 | A Dashboard (P2) | Outstanding crew payroll | Not started |
-| A18 | A Dashboard (P2) | Upcoming 7-day schedule | Not started |
-| A19 | A Dashboard (P2) | Tasks | Not started |
+| A18 | A Dashboard (P2) | Upcoming 7-day schedule | Tested |
+| A19 | A Dashboard (P2) | Tasks | Tested |
 | A20 | A Dashboard (P2) | Revenue goals | Not started |
-| A21 | A Dashboard (P2) | Daily completed-job revenue chart | Not started |
-| A22 | A Dashboard (P2) | Monthly completed-job revenue chart | Not started |
-| A23 | A Dashboard (P2) | Day/week/month/year range | Not started |
-| B1 | B Calendar (P2) | Day view | Not started |
-| B2 | B Calendar (P2) | Week view | Not started |
-| B3 | B Calendar (P2) | Month view | Not started |
-| B4 | B Calendar (P2) | Crew view | Not started |
-| B5 | B Calendar (P2) | Job view | Not started |
-| B6 | B Calendar (P2) | Revenue view | Not started |
+| A21 | A Dashboard (P2) | Daily completed-job revenue chart | Tested |
+| A22 | A Dashboard (P2) | Monthly completed-job revenue chart | Tested |
+| A23 | A Dashboard (P2) | Day/week/month/year range | Tested |
+| B1 | B Calendar (P2) | Day view | Tested |
+| B2 | B Calendar (P2) | Week view | Tested |
+| B3 | B Calendar (P2) | Month view | Tested |
+| B4 | B Calendar (P2) | Crew view | Tested |
+| B5 | B Calendar (P2) | Job view | Tested |
+| B6 | B Calendar (P2) | Revenue view | Tested |
 | B7 | B Calendar (P2) | Performance view | Not started |
 | B8 | B Calendar (P2) | Distance tracker | Not started |
-| B9 | B Calendar (P2) | Unscheduled jobs | Not started |
-| B10 | B Calendar (P2) | Drag-and-drop | Not started |
-| B11 | B Calendar (P2) | 30-min intervals | Not started |
-| B12 | B Calendar (P2) | Route mapping | Not started |
-| B13 | B Calendar (P2) | Printable job sheets | Not started |
-| B14 | B Calendar (P2) | Search | Not started |
-| B15 | B Calendar (P2) | Filtering | Not started |
-| B16 | B Calendar (P2) | Service-type colors | Not started |
-| B17 | B Calendar (P2) | Company hours | Not started |
-| B18 | B Calendar (P2) | Closed days | Not started |
-| B19 | B Calendar (P2) | Holiday restrictions | Not started |
-| B20 | B Calendar (P2) | Double-booking prevention | Not started |
-| B21 | B Calendar (P2) | Duration/travel/availability constraints | Not started |
-| C1 | C Leads (P2) | Kanban | Not started |
-| C2 | C Leads (P2) | Table | Not started |
-| C3 | C Leads (P2) | Funnel | Not started |
-| C4 | C Leads (P2) | Lead creation | Not started |
-| C5 | C Leads (P2) | CSV import | Not started |
-| C6 | C Leads (P2) | CSV export | Not started |
-| C7 | C Leads (P2) | Source tracking | Not started |
-| C8 | C Leads (P2) | Custom sources | Not started |
+| B9 | B Calendar (P2) | Unscheduled jobs | Tested |
+| B10 | B Calendar (P2) | Drag-and-drop | Tested |
+| B11 | B Calendar (P2) | 30-min intervals | Tested |
+| B12 | B Calendar (P2) | Route mapping | Implemented (partial) |
+| B13 | B Calendar (P2) | Printable job sheets | Tested |
+| B14 | B Calendar (P2) | Search | Tested |
+| B15 | B Calendar (P2) | Filtering | Tested |
+| B16 | B Calendar (P2) | Service-type colors | Tested |
+| B17 | B Calendar (P2) | Company hours | Tested |
+| B18 | B Calendar (P2) | Closed days | Tested |
+| B19 | B Calendar (P2) | Holiday restrictions | Tested |
+| B20 | B Calendar (P2) | Double-booking prevention | Tested |
+| B21 | B Calendar (P2) | Duration/travel/availability constraints | Tested |
+| C1 | C Leads (P2) | Kanban | Tested |
+| C2 | C Leads (P2) | Table | Tested |
+| C3 | C Leads (P2) | Funnel | Tested |
+| C4 | C Leads (P2) | Lead creation | Tested |
+| C5 | C Leads (P2) | CSV import | Tested |
+| C6 | C Leads (P2) | CSV export | Tested |
+| C7 | C Leads (P2) | Source tracking | Tested |
+| C8 | C Leads (P2) | Custom sources | Tested |
 | C9 | C Leads (P2) | Facebook/Instagram Lead Ads (DEFERRED D5) | Deferred (owner) |
 | C10 | C Leads (P2) | QR campaign tracking | Not started |
-| C11 | C Leads (P2) | Duplicate detection | Not started |
-| C12 | C Leads (P2) | Follow-up tasks | Not started |
-| C13 | C Leads (P2) | Convert to customer | Not started |
+| C11 | C Leads (P2) | Duplicate detection | Tested |
+| C12 | C Leads (P2) | Follow-up tasks | Tested |
+| C13 | C Leads (P2) | Convert to customer | Tested |
 | C14 | C Leads (P2) | Sales performance | Not started |
-| D1 | D Customers (P2) | Contact details | Not started |
-| D2 | D Customers (P2) | Multiple addresses | Not started |
-| D3 | D Customers (P2) | Job history | Not started |
-| D4 | D Customers (P2) | Revenue history | Not started |
+| D1 | D Customers (P2) | Contact details | Tested |
+| D2 | D Customers (P2) | Multiple addresses | Tested |
+| D3 | D Customers (P2) | Job history | Tested |
+| D4 | D Customers (P2) | Revenue history | Tested |
 | D5 | D Customers (P2) | Outstanding balance | Not started |
 | D6 | D Customers (P2) | Payment history | Not started |
-| D7 | D Customers (P2) | Estimates | Not started |
+| D7 | D Customers (P2) | Estimates | Tested |
 | D8 | D Customers (P2) | Invoices | Not started |
 | D9 | D Customers (P2) | Service plans | Not started |
 | D10 | D Customers (P2) | Conversations | Not started |
-| D11 | D Customers (P2) | Notes | Not started |
-| D12 | D Customers (P2) | Custom fields | Not started |
-| D13 | D Customers (P2) | Card-on-file status | Not started |
-| D14 | D Customers (P2) | Lead source | Not started |
-| D15 | D Customers (P2) | Tags | Not started |
-| D16 | D Customers (P2) | Duplicate merge | Not started |
-| D17 | D Customers (P2) | Archive | Not started |
-| E1 | E Estimates (P2) | Price-book builder | Not started |
-| E2 | E Estimates (P2) | Multiple services | Not started |
-| E3 | E Estimates (P2) | Optional services | Not started |
-| E4 | E Estimates (P2) | Discounts | Not started |
-| E5 | E Estimates (P2) | Taxes | Not started |
-| E6 | E Estimates (P2) | Send by email | Not started |
+| D11 | D Customers (P2) | Notes | Tested |
+| D12 | D Customers (P2) | Custom fields | Tested |
+| D13 | D Customers (P2) | Card-on-file status | Implemented (partial) |
+| D14 | D Customers (P2) | Lead source | Tested |
+| D15 | D Customers (P2) | Tags | Tested |
+| D16 | D Customers (P2) | Duplicate merge | Tested |
+| D17 | D Customers (P2) | Archive | Tested |
+| E1 | E Estimates (P2) | Price-book builder | Tested |
+| E2 | E Estimates (P2) | Multiple services | Tested |
+| E3 | E Estimates (P2) | Optional services | Tested |
+| E4 | E Estimates (P2) | Discounts | Tested |
+| E5 | E Estimates (P2) | Taxes | Tested |
+| E6 | E Estimates (P2) | Send by email | Tested |
 | E7 | E Estimates (P2) | Send by SMS | Not started |
-| E8 | E Estimates (P2) | Acceptance tracking | Not started |
-| E9 | E Estimates (P2) | Online signature | Not started |
-| E10 | E Estimates (P2) | One-click accept | Not started |
-| E11 | E Estimates (P2) | Customer self-booking | Not started |
-| E12 | E Estimates (P2) | Minimum booking notice | Not started |
-| E13 | E Estimates (P2) | Convert to job | Not started |
-| E14 | E Estimates (P2) | Created-by tracking | Not started |
-| E15 | E Estimates (P2) | Customer-facing page | Not started |
+| E8 | E Estimates (P2) | Acceptance tracking | Tested |
+| E9 | E Estimates (P2) | Online signature | Tested |
+| E10 | E Estimates (P2) | One-click accept | Tested |
+| E11 | E Estimates (P2) | Customer self-booking | Tested |
+| E12 | E Estimates (P2) | Minimum booking notice | Tested |
+| E13 | E Estimates (P2) | Convert to job | Tested |
+| E14 | E Estimates (P2) | Created-by tracking | Tested |
+| E15 | E Estimates (P2) | Customer-facing page | Tested |
 | F1 | F Quote forms (P7) | Embeddable | Not started |
 | F2 | F Quote forms (P7) | Multi-step | Not started |
 | F3 | F Quote forms (P7) | Custom questions | Not started |
@@ -105,17 +105,17 @@ Maps every requirement in the Master Build Prompt to a status. Statuses: Not sta
 | F9 | F Quote forms (P7) | Optional price visibility | Not started |
 | F10 | F Quote forms (P7) | Auto lead creation | Not started |
 | F11 | F Quote forms (P7) | Campaign attribution | Not started |
-| G1 | G Jobs (P2) | All job fields | Not started |
-| G2 | G Jobs (P2) | Statuses (6) | Not started |
-| G3 | G Jobs (P2) | Checklist | Not started |
-| G4 | G Jobs (P2) | Custom fields | Not started |
+| G1 | G Jobs (P2) | All job fields | Tested |
+| G2 | G Jobs (P2) | Statuses (6) | Tested |
+| G3 | G Jobs (P2) | Checklist | Tested |
+| G4 | G Jobs (P2) | Custom fields | Tested |
 | G5 | G Jobs (P2) | Photos | Not started |
 | G6 | G Jobs (P2) | History | Not started |
-| G7 | G Jobs (P2) | Payment status | Not started |
-| G8 | G Jobs (P2) | Confirmation links | Not started |
-| G9 | G Jobs (P2) | Customer terms | Not started |
-| G10 | G Jobs (P2) | Minimum price | Not started |
-| G11 | G Jobs (P2) | Minimum length | Not started |
+| G7 | G Jobs (P2) | Payment status | Implemented (partial) |
+| G8 | G Jobs (P2) | Confirmation links | Implemented (partial) |
+| G9 | G Jobs (P2) | Customer terms | Tested |
+| G10 | G Jobs (P2) | Minimum price | Tested |
+| G11 | G Jobs (P2) | Minimum length | Tested |
 | H1 | H Service plans (P4) | Frequencies incl. custom | Not started |
 | H2 | H Service plans (P4) | Agreement templates | Not started |
 | H3 | H Service plans (P4) | Online signing | Not started |
@@ -271,15 +271,15 @@ Maps every requirement in the Master Build Prompt to a status. Statuses: Not sta
 | Q8 | Q Marketing (P7) | Attribution | Not started |
 | Q9 | Q Marketing (P7) | Performance | Not started |
 | Q10 | Q Marketing (P7) | Consent + unsubscribe (CASL) | Not started |
-| R1 | R Settings (P1+) | Price book | Not started |
-| R2 | R Settings (P1+) | Services | Not started |
-| R3 | R Settings (P1+) | Categories | Not started |
-| R4 | R Settings (P1+) | Calendar colors | Not started |
-| R5 | R Settings (P1+) | Job indicators | Not started |
-| R6 | R Settings (P1+) | Checklists | Not started |
-| R7 | R Settings (P1+) | Customer fields | Not started |
-| R8 | R Settings (P1+) | Job fields | Not started |
-| R9 | R Settings (P1+) | Lead sources | Not started |
+| R1 | R Settings (P1+) | Price book | Tested |
+| R2 | R Settings (P1+) | Services | Tested |
+| R3 | R Settings (P1+) | Categories | Tested |
+| R4 | R Settings (P1+) | Calendar colors | Tested |
+| R5 | R Settings (P1+) | Job indicators | Tested |
+| R6 | R Settings (P1+) | Checklists | Tested |
+| R7 | R Settings (P1+) | Customer fields | Tested |
+| R8 | R Settings (P1+) | Job fields | Tested |
+| R9 | R Settings (P1+) | Lead sources | Tested |
 | R10 | R Settings (P1+) | Payment methods | Not started |
 | R11 | R Settings (P1+) | Pin statuses | Not started |
 | R12 | R Settings (P1+) | Objection scripts | Not started |

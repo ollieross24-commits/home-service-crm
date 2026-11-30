@@ -26,6 +26,6 @@ npm test            # unit + integration (uses database crm_test)
 npm run e2e         # browser tests (uses database crm_e2e, starts the app on :3100)
 ```
 
-## Latest results (2026-11-30)
-- Vitest: 21 passed (tenancy ×7, team ×7, permissions ×4, holidays ×3).
-- Playwright desktop: 8 passed (first-run setup, setup closed, settings + validation, invite → accept → limited access, notification + deactivation, password reset, wrong password, search).
+## Latest results (2026-11-30, end of Phase 2)
+- Vitest: 54 passed — tenancy, team, customers & leads, jobs & estimates, money math, permissions, holidays.
+- Playwright desktop: 12 passed — Phase 1 flows plus technician onboarding; lead → estimate → customer signs, picks add-on, books → job scheduled & lead converted; tech starts/completes; dashboard revenue; calendar; CSV export.
