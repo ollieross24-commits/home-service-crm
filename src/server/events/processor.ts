@@ -58,7 +58,7 @@ export async function processEvents(opts: { limit?: number } = {}): Promise<Proc
             const next = new Date(Date.now() + backoffMs(attempts));
             await db.execute(sql`
               insert into event_consumptions (consumer, event_id, status, attempts, last_error, next_attempt_at, processed_at)
-              values (${consumer.name}, ${row.id}, 'failed', ${attempts}, ${msg}, ${next}, now())
+              values (${consumer.name}, ${row.id}, 'failed', ${attempts}, ${msg}, ${next.toISOString()}, now())
               on conflict (consumer, event_id) do update set status = 'failed', attempts = excluded.attempts,
                 last_error = excluded.last_error, next_attempt_at = excluded.next_attempt_at, processed_at = now()
             `);

@@ -15,6 +15,20 @@
       "when": 1796078512653,
       "tag": "0001_foundation_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796079848951,
+      "tag": "0002_core_crm",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796079849678,
+      "tag": "0003_core_crm_rls",
+      "breakpoints": true
     }
   ]
 }

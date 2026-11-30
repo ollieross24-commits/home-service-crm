@@ -1,0 +1,177 @@
+import "server-only";
+import { TZDate } from "@date-fns/tz";
+import { addDays, addMinutes, format } from "date-fns";
+import { and, eq, gt, inArray, isNull, lt, ne, sql } from "drizzle-orm";
+import type { Tx } from "@/server/db/client";
+import { crews, holidays, jobAssignments, jobs, memberships, organizations, roles, user, type BusinessHours, type OrgSettings } from "@/server/db/schema";
+
+export type BookingProblem = { code: "HOLIDAY" | "CLOSED_DAY" | "OUTSIDE_HOURS" | "TOO_SHORT" | "MISALIGNED" | "IN_PAST" | "TOO_SOON"; message: string };
+
+const DAY_KEYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const;
+
+export type OrgSchedulingRules = {
+  timezone: string;
+  businessHours: BusinessHours;
+  settings: OrgSettings;
+  holidays: Map<string, string>;
+};
+
+export async function loadSchedulingRules(tx: Tx, organizationId: string, from?: Date, to?: Date): Promise<OrgSchedulingRules> {
+  const [org] = await tx
+    .select({ timezone: organizations.timezone, businessHours: organizations.businessHours, settings: organizations.settings })
+    .from(organizations)
+    .where(eq(organizations.id, organizationId));
+  const fromD = from ? format(addDays(from, -1), "yyyy-MM-dd") : "1900-01-01";
+  const toD = to ? format(addDays(to, 1), "yyyy-MM-dd") : "2999-12-31";
+  const hol = await tx
+    .select({ date: holidays.date, name: holidays.name })
+    .from(holidays)
+    .where(and(eq(holidays.organizationId, organizationId), eq(holidays.closed, true), sql`${holidays.date} between ${fromD} and ${toD}`));
+  return { timezone: org.timezone, businessHours: org.businessHours, settings: org.settings, holidays: new Map(hol.map((h) => [h.date, h.name])) };
+}
+
+/** Local wall-clock parts of an instant in the org's time zone. */
+export function localParts(d: Date, tz: string) {
+  const z = new TZDate(d.getTime(), tz);
+  return { date: format(z, "yyyy-MM-dd"), minutes: z.getHours() * 60 + z.getMinutes(), dow: z.getDay() };
+}
+
+const toMin = (hhmm: string) => {
+  const [h, m] = hhmm.split(":").map(Number);
+  return h * 60 + m;
+};
+
+/** Business rules for a booking window. Double-booking is checked separately (and enforced by the database). */
+export function checkBookingWindow(rules: OrgSchedulingRules, start: Date, end: Date, opts: { now?: Date; minNoticeHours?: number | null } = {}): BookingProblem[] {
+  const problems: BookingProblem[] = [];
+  const s = localParts(start, rules.timezone);
+  const e = localParts(new Date(end.getTime() - 1), rules.timezone);
+  const duration = (end.getTime() - start.getTime()) / 60000;
+  const interval = rules.settings.bookingIntervalMinutes ?? 30;
+  if (opts.now && start < opts.now) problems.push({ code: "IN_PAST", message: "That time has already passed." });
+  if (opts.now && opts.minNoticeHours && start.getTime() - opts.now.getTime() < opts.minNoticeHours * 3600_000) {
+    problems.push({ code: "TOO_SOON", message: `Bookings need at least ${opts.minNoticeHours} hours' notice.` });
+  }
+  const holiday = rules.holidays.get(s.date) ?? (e.date !== s.date ? rules.holidays.get(e.date) : undefined);
+  if (holiday) problems.push({ code: "HOLIDAY", message: `Closed for ${holiday}.` });
+  const hours = rules.businessHours[DAY_KEYS[s.dow]];
+  if (!hours) problems.push({ code: "CLOSED_DAY", message: "The business is closed that day." });
+  else if (s.date !== e.date || s.minutes < toMin(hours.open) || e.minutes + 1 > toMin(hours.close)) {
+    problems.push({ code: "OUTSIDE_HOURS", message: `Outside business hours (${hours.open}–${hours.close}).` });
+  }
+  const minLen = rules.settings.minJobDurationMinutes ?? 0;
+  if (minLen > 0 && duration < minLen) problems.push({ code: "TOO_SHORT", message: `Jobs must be at least ${minLen} minutes.` });
+  if (s.minutes % interval !== 0) problems.push({ code: "MISALIGNED", message: `Start times must be on ${interval}-minute steps.` });
+  return problems;
+}
+
+export type Conflict = { userId: string; userName: string; jobId: string; jobNumber: number; startsAt: Date; endsAt: Date };
+
+/** Existing active assignments that overlap the window for any of these people. */
+export async function findConflicts(tx: Tx, organizationId: string, userIds: string[], start: Date, end: Date, excludeJobId?: string): Promise<Conflict[]> {
+  if (!userIds.length) return [];
+  const rows = await tx
+    .select({ userId: jobAssignments.userId, userName: user.name, jobId: jobs.id, jobNumber: jobs.number, startsAt: jobs.startsAt, endsAt: jobs.endsAt })
+    .from(jobAssignments)
+    .innerJoin(jobs, eq(jobs.id, jobAssignments.jobId))
+    .innerJoin(user, eq(user.id, jobAssignments.userId))
+    .where(
+      and(
+        eq(jobAssignments.organizationId, organizationId),
+        eq(jobAssignments.active, true),
+        inArray(jobAssignments.userId, userIds),
+        isNull(jobs.deletedAt),
+        lt(jobs.startsAt, end),
+        gt(jobs.endsAt, start),
+        excludeJobId ? ne(jobs.id, excludeJobId) : undefined,
+      ),
+    );
+  return rows.map((r) => ({ ...r, startsAt: r.startsAt!, endsAt: r.endsAt! }));
+}
+
+/** How many jobs can run at the same time: active crews, else active field staff, minimum 1. */
+export async function concurrentCapacity(tx: Tx, organizationId: string): Promise<number> {
+  const [{ c }] = await tx.select({ c: sql<number>`count(*)::int` }).from(crews).where(and(eq(crews.organizationId, organizationId), eq(crews.active, true)));
+  if (c > 0) return c;
+  const [{ f }] = await tx
+    .select({ f: sql<number>`count(*)::int` })
+    .from(memberships)
+    .innerJoin(roles, eq(roles.id, memberships.roleId))
+    .where(and(eq(memberships.organizationId, organizationId), eq(memberships.status, "active"), eq(roles.key, "technician")));
+  return Math.max(1, f);
+}
+
+/**
+ * Bookable start times for customer self-booking between `from` and `to`, for a job of `durationMinutes`.
+ * A slot is offered when it passes all business rules and fewer jobs overlap it than the business's capacity.
+ */
+export async function availableSlots(tx: Tx, organizationId: string, opts: { from: Date; days: number; durationMinutes: number; minNoticeHours?: number | null; now?: Date }) {
+  const now = opts.now ?? new Date();
+  const to = addDays(opts.from, opts.days);
+  const rules = await loadSchedulingRules(tx, organizationId, opts.from, to);
+  const capacity = await concurrentCapacity(tx, organizationId);
+  const busy = await tx
+    .select({ s: jobs.startsAt, e: jobs.endsAt })
+    .from(jobs)
+    .where(
+      and(
+        eq(jobs.organizationId, organizationId),
+        isNull(jobs.deletedAt),
+        inArray(jobs.status, ["scheduled", "rescheduled", "en_route", "started"]),
+        lt(jobs.startsAt, to),
+        gt(jobs.endsAt, opts.from),
+      ),
+    );
+  const interval = rules.settings.bookingIntervalMinutes ?? 30;
+  const buffer = rules.settings.defaultTravelBufferMinutes ?? 0;
+  const out: { date: string; slots: string[] }[] = [];
+  for (let d = 0; d < opts.days; d++) {
+    const dayStart = new TZDate(opts.from.getTime(), rules.timezone);
+    dayStart.setDate(dayStart.getDate() + d);
+    dayStart.setHours(0, 0, 0, 0);
+    const dow = DAY_KEYS[dayStart.getDay()];
+    const hours = rules.businessHours[dow];
+    const dateStr = format(dayStart, "yyyy-MM-dd");
+    const slots: string[] = [];
+    if (hours && !rules.holidays.has(dateStr)) {
+      for (let m = toMin(hours.open); m + opts.durationMinutes <= toMin(hours.close); m += interval) {
+        const start = new TZDate(dayStart.getTime(), rules.timezone);
+        start.setHours(Math.floor(m / 60), m % 60, 0, 0);
+        const s = new Date(start.getTime());
+        const e = addMinutes(s, opts.durationMinutes);
+        if (checkBookingWindow(rules, s, e, { now, minNoticeHours: opts.minNoticeHours }).length) continue;
+        const overlapping = busy.filter((b) => b.s! < addMinutes(e, buffer) && b.e! > addMinutes(s, -buffer)).length;
+        if (overlapping < capacity) slots.push(s.toISOString());
+      }
+    }
+    out.push({ date: dateStr, slots });
+  }
+  return out;
+}
+
+/** Format a Postgres tstzrange literal. */
+export function rangeLiteral(start: Date, end: Date) {
+  return `[${start.toISOString()},${end.toISOString()})`;
+}
+
+/** Re-check, inside the booking transaction, that a self-booked slot still has capacity. */
+export async function assertSlotHasCapacity(tx: Tx, organizationId: string, start: Date, end: Date) {
+  // serialize concurrent self-bookings for this org
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"selfbook:" + organizationId}))`);
+  const rules = await loadSchedulingRules(tx, organizationId, start, end);
+  const buffer = rules.settings.defaultTravelBufferMinutes ?? 0;
+  const capacity = await concurrentCapacity(tx, organizationId);
+  const [{ n }] = await tx
+    .select({ n: sql<number>`count(*)::int` })
+    .from(jobs)
+    .where(
+      and(
+        eq(jobs.organizationId, organizationId),
+        isNull(jobs.deletedAt),
+        inArray(jobs.status, ["scheduled", "rescheduled", "en_route", "started"]),
+        lt(jobs.startsAt, addMinutes(end, buffer)),
+        gt(jobs.endsAt, addMinutes(start, -buffer)),
+      ),
+    );
+  return n < capacity;
+}

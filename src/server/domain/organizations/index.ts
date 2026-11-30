@@ -9,6 +9,7 @@ import type { Actor } from "../_core/actor";
 import { conflict, notFound, precondition } from "../_core/errors";
 import { slugify } from "@/lib/utils";
 import { statutoryHolidays } from "@/lib/holidays";
+import { seedOrgDefaults } from "./seed";
 
 export const DEFAULT_BUSINESS_HOURS: BusinessHours = {
   mon: { open: "08:00", close: "18:00" },
@@ -99,6 +100,7 @@ export async function setupOrganization(userId: string, raw: z.input<typeof setu
     if (hol.length) {
       await tx.insert(holidays).values(hol.map((h) => ({ organizationId: orgId, date: h.date, name: h.name, closed: true }))).onConflictDoNothing();
     }
+    await seedOrgDefaults(tx, orgId);
   });
   return { organizationId: orgId };
 }

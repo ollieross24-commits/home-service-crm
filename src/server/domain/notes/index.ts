@@ -1,0 +1,144 @@
+import "server-only";
+import { z } from "zod";
+import { and, asc, desc, eq, isNull, lte, or, sql } from "drizzle-orm";
+import type { Permission } from "@/server/auth/permissions";
+import { notes, tasks, user } from "@/server/db/schema";
+import { defineCommand, query } from "../_core/command";
+import { assertCan, type Actor } from "../_core/actor";
+import { notFound } from "../_core/errors";
+import { optText, uuidOrNull } from "../_core/schemas";
+
+const ENTITY_EDIT: Record<string, Permission[]> = {
+  customer: ["customers.edit"],
+  lead: ["leads.edit"],
+  job: ["jobs.edit", "jobs.update_status"],
+  estimate: ["estimates.edit"],
+};
+
+const entityType = z.enum(["customer", "lead", "job", "estimate"]);
+
+export const addNote = defineCommand({
+  name: "notes.add",
+  permission: null,
+  input: z.object({ entityType, entityId: z.uuid(), body: z.string().trim().min(1, "Write something").max(5000), pinned: z.boolean().default(false) }),
+  run: async ({ tx, actor, emit }, input) => {
+    assertCan(actor, ENTITY_EDIT[input.entityType]);
+    const [row] = await tx.insert(notes).values({ organizationId: actor.organizationId, ...input, authorId: actor.userId }).returning({ id: notes.id });
+    await emit({ type: "note.added", entityType: input.entityType, entityId: input.entityId, payload: { noteId: row.id } });
+    return row;
+  },
+});
+
+export const deleteNote = defineCommand({
+  name: "notes.delete",
+  permission: null,
+  input: z.object({ id: z.uuid() }),
+  run: async ({ tx, actor }, input) => {
+    const [n] = await tx.select().from(notes).where(and(eq(notes.id, input.id), eq(notes.organizationId, actor.organizationId), isNull(notes.deletedAt)));
+    if (!n) throw notFound("Note");
+    if (n.authorId !== actor.userId) assertCan(actor, ["customers.delete", "team.manage"]);
+    await tx.update(notes).set({ deletedAt: new Date() }).where(eq(notes.id, n.id));
+  },
+});
+
+export const toggleNotePin = defineCommand({
+  name: "notes.pin",
+  permission: null,
+  input: z.object({ id: z.uuid(), pinned: z.boolean() }),
+  run: async ({ tx, actor }, input) => {
+    const [n] = await tx.select().from(notes).where(and(eq(notes.id, input.id), eq(notes.organizationId, actor.organizationId)));
+    if (!n) throw notFound("Note");
+    assertCan(actor, ENTITY_EDIT[n.entityType] ?? ["customers.edit"]);
+    await tx.update(notes).set({ pinned: input.pinned }).where(eq(notes.id, n.id));
+  },
+});
+
+export async function listNotes(actor: Actor, entity: string, entityId: string) {
+  return query(actor, null, (tx) =>
+    tx
+      .select({ id: notes.id, body: notes.body, pinned: notes.pinned, createdAt: notes.createdAt, authorId: notes.authorId, authorName: user.name })
+      .from(notes)
+      .leftJoin(user, eq(user.id, notes.authorId))
+      .where(and(eq(notes.organizationId, actor.organizationId), eq(notes.entityType, entity), eq(notes.entityId, entityId), isNull(notes.deletedAt)))
+      .orderBy(desc(notes.pinned), desc(notes.createdAt)),
+  );
+}
+
+// ---------- Tasks ----------
+
+export const taskInput = z.object({
+  title: z.string().trim().min(1, "Enter a task").max(200),
+  description: optText(2000),
+  dueAt: z.union([z.iso.datetime({ offset: true }), z.iso.datetime({ local: true }), z.literal(""), z.null()]).optional().transform((v) => (v ? new Date(v) : null)),
+  assigneeId: uuidOrNull,
+  entityType: z.enum(["customer", "lead", "job", "estimate"]).optional().nullable(),
+  entityId: uuidOrNull,
+});
+
+export const createTask = defineCommand({
+  name: "tasks.create",
+  permission: null,
+  input: taskInput.extend({ sourceKey: z.string().max(200).optional() }),
+  run: async ({ tx, actor, emit }, input) => {
+    const [row] = await tx
+      .insert(tasks)
+      .values({ organizationId: actor.organizationId, ...input, assigneeId: input.assigneeId ?? actor.userId, createdBy: actor.userId })
+      .onConflictDoNothing({ target: [tasks.organizationId, tasks.sourceKey] })
+      .returning({ id: tasks.id });
+    if (row) await emit({ type: "task.created", entityType: "task", entityId: row.id, payload: { assigneeId: input.assigneeId ?? actor.userId, title: input.title } });
+    return row ?? null;
+  },
+});
+
+export const setTaskDone = defineCommand({
+  name: "tasks.setDone",
+  permission: null,
+  input: z.object({ id: z.uuid(), done: z.boolean() }),
+  run: async ({ tx, actor }, input) => {
+    const res = await tx
+      .update(tasks)
+      .set({ completedAt: input.done ? new Date() : null, completedBy: input.done ? actor.userId : null })
+      .where(and(eq(tasks.id, input.id), eq(tasks.organizationId, actor.organizationId)))
+      .returning({ id: tasks.id });
+    if (!res.length) throw notFound("Task");
+  },
+});
+
+export const deleteTask = defineCommand({
+  name: "tasks.delete",
+  permission: null,
+  input: z.object({ id: z.uuid() }),
+  run: async ({ tx, actor }, input) => {
+    await tx.update(tasks).set({ deletedAt: new Date() }).where(and(eq(tasks.id, input.id), eq(tasks.organizationId, actor.organizationId)));
+  },
+});
+
+export async function listMyOpenTasks(actor: Actor, opts: { dueBefore?: Date; limit?: number } = {}) {
+  return query(actor, null, (tx) =>
+    tx
+      .select()
+      .from(tasks)
+      .where(
+        and(
+          eq(tasks.organizationId, actor.organizationId),
+          eq(tasks.assigneeId, actor.userId!),
+          isNull(tasks.completedAt),
+          isNull(tasks.deletedAt),
+          opts.dueBefore ? or(isNull(tasks.dueAt), lte(tasks.dueAt, opts.dueBefore)) : undefined,
+        ),
+      )
+      .orderBy(sql`${tasks.dueAt} asc nulls last`, asc(tasks.createdAt))
+      .limit(opts.limit ?? 50),
+  );
+}
+
+export async function listEntityTasks(actor: Actor, entity: string, entityId: string) {
+  return query(actor, null, (tx) =>
+    tx
+      .select({ task: tasks, assigneeName: user.name })
+      .from(tasks)
+      .leftJoin(user, eq(user.id, tasks.assigneeId))
+      .where(and(eq(tasks.organizationId, actor.organizationId), eq(tasks.entityType, entity), eq(tasks.entityId, entityId), isNull(tasks.deletedAt)))
+      .orderBy(sql`${tasks.completedAt} asc nulls first`, sql`${tasks.dueAt} asc nulls last`),
+  );
+}
