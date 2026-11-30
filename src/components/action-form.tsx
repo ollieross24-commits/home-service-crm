@@ -56,7 +56,8 @@ export function ActionForm({
         onSubmit={(e) => {
           // Submit manually so React doesn't reset the inputs when validation fails.
           e.preventDefault();
-          const fd = new FormData(e.currentTarget);
+          const submitter = (e.nativeEvent as SubmitEvent).submitter as HTMLElement | null;
+          const fd = new FormData(e.currentTarget, submitter);
           startTransition(() => formAction(fd));
         }}
       >

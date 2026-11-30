@@ -385,7 +385,7 @@ export async function getCustomerProfile(actor: Actor, id: string) {
       .leftJoin(leadSources, eq(leadSources.id, customers.leadSourceId))
       .where(and(eq(customers.id, id), eq(customers.organizationId, actor.organizationId)));
     if (!c) throw notFound("Customer");
-    if (c.customer.mergedIntoId) return { mergedIntoId: c.customer.mergedIntoId } as const;
+    if (c.customer.mergedIntoId) return { mergedIntoId: c.customer.mergedIntoId as string } as const;
     const [addr, jobRows, estRows, noteRows, taskRows, statsRow, referredBy] = await Promise.all([
       tx.select().from(addresses).where(and(eq(addresses.customerId, id), isNull(addresses.deletedAt))).orderBy(desc(addresses.isPrimary), asc(addresses.createdAt)),
       tx

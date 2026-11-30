@@ -25,6 +25,7 @@ import {
   setStatusAction,
   updateProfileAction,
 } from "./actions";
+import { CrewsPanel } from "./crews";
 
 type Member = {
   id: string;
@@ -67,6 +68,7 @@ export function TeamView(props: {
   permissionGroups: PermGroup[];
   openInvite: boolean;
   initialTab: string;
+  crews: { id: string; name: string; color: string; members: { userId: string; name: string; isLead: boolean }[] }[];
 }) {
   const [inviteOpen, setInviteOpen] = useState(props.openInvite && props.canManage);
   const [inviteLink, setInviteLink] = useState<string | null>(null);
@@ -83,6 +85,7 @@ export function TeamView(props: {
         <TabsList className="border-0">
           <TabsTrigger value="members">Members · {active.length}</TabsTrigger>
           <TabsTrigger value="invites">Invitations · {props.invites.length}</TabsTrigger>
+          <TabsTrigger value="crews">Crews · {props.crews.length}</TabsTrigger>
           <TabsTrigger value="roles">Roles & permissions</TabsTrigger>
         </TabsList>
         {props.canManage && (
@@ -230,6 +233,10 @@ export function TeamView(props: {
         </Card>
       </TabsContent>
 
+      <TabsContent value="crews">
+        <CrewsPanel crews={props.crews} members={active.map((m) => ({ userId: m.userId, name: m.name }))} canManage={props.canManage} />
+      </TabsContent>
+
       <TabsContent value="roles">
         <div className="mb-3 flex justify-end">
           {props.canManageRoles && (
@@ -284,7 +291,7 @@ export function TeamView(props: {
               <DialogBody>
                 <p className="text-[13.5px]">Share this link with them. It works once and expires in 7 days.</p>
                 <div className="flex gap-2">
-                  <Input readOnly value={inviteLink} onFocus={(e) => e.currentTarget.select()} />
+                  <Input readOnly aria-label="Invitation link" value={inviteLink} onFocus={(e) => e.currentTarget.select()} />
                   <Button
                     variant="secondary"
                     onClick={() => {

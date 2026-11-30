@@ -33,7 +33,7 @@ describe("customers", () => {
     expect((await listCustomers(actor, { q: "queen" })).rows).toHaveLength(1);
     if (!res.ok) return;
     const p = await getCustomerProfile(actor, res.data.id);
-    if (p.mergedIntoId) throw new Error();
+    if (p.mergedIntoId !== null) throw new Error();
     expect(p.customer.email).toBe("jane@example.com");
     expect(p.addresses[0].postalCode).toBe("C1A 4A1");
     expect(p.addresses[0].province).toBe("PE");
@@ -66,7 +66,7 @@ describe("customers", () => {
     expect(good.ok).toBe(true);
     if (!good.ok) return;
     const p = await getCustomerProfile(actor, good.data.id);
-    if (p.mergedIntoId) throw new Error();
+    if (p.mergedIntoId !== null) throw new Error();
     expect(p.customer.customFields).toEqual({ gate_code: "1234" });
   });
 
@@ -78,7 +78,7 @@ describe("customers", () => {
     const res = await mergeCustomers(actor, { sourceId: b.data.id, targetId: a.data.id });
     expect(res.ok).toBe(true);
     const p = await getCustomerProfile(actor, a.data.id);
-    if (p.mergedIntoId) throw new Error();
+    if (p.mergedIntoId !== null) throw new Error();
     expect(p.addresses.map((x) => x.line1).sort()).toEqual(["1 First St", "2 Second St"]);
     expect(p.addresses.filter((x) => x.isPrimary)).toHaveLength(1);
     expect(p.customer.tags.sort()).toEqual(["a", "b"]);
@@ -142,7 +142,7 @@ describe("leads", () => {
     expect(rows[0].stageKind).toBe("won");
     expect(rows[0].customerId).toBe(conv.data.customerId);
     const p = await getCustomerProfile(actor, conv.data.customerId);
-    if (p.mergedIntoId) throw new Error();
+    if (p.mergedIntoId !== null) throw new Error();
     expect(p.addresses[0].line1).toBe("7 Water St");
     // converting twice is harmless
     const again = await convertLead(actor, { id: lead.data.id });

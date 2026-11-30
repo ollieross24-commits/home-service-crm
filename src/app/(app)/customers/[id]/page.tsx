@@ -1,0 +1,289 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
+import { Mail, MessageSquare, Phone } from "lucide-react";
+import { requirePagePermission } from "@/server/auth/context";
+import { can } from "@/server/domain/_core/actor";
+import { getCustomerProfile } from "@/server/domain/customers";
+import { listLeadSources } from "@/server/domain/leads";
+import { listCustomFields } from "@/server/domain/custom-fields";
+import { listNotes, listEntityTasks } from "@/server/domain/notes";
+import { assignableMembers } from "@/server/domain/jobs";
+import { DomainError } from "@/server/domain/_core/errors";
+import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Alert } from "@/components/ui/misc";
+import { buttonVariants } from "@/components/ui/button";
+import { EstimateStatusBadge, JobStatusBadge, PaymentBadge } from "@/components/crm/status";
+import { NotesPanel, TasksPanel } from "@/components/crm/notes-tasks";
+import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
+import { formatMoney } from "@/lib/money";
+import { formatPhone, toE164 } from "@/lib/phone";
+import { fmtTz } from "@/lib/tz-input";
+import { CustomerActions, AddressList } from "./customer-client";
+
+export const metadata: Metadata = { title: "Customer" };
+
+export default async function CustomerPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ merged?: string }> }) {
+  const actor = await requirePagePermission("customers.view");
+  const { id } = await params;
+  const sp = await searchParams;
+  const result = await getCustomerProfile(actor, id).catch((e) => {
+    if (e instanceof DomainError && e.code === "NOT_FOUND") notFound();
+    throw e;
+  });
+  if (result.mergedIntoId !== null) redirect(`/customers/${result.mergedIntoId}`);
+  const data = result;
+  const [sources, fields, notes, tasks, members] = await Promise.all([
+    listLeadSources(actor, true),
+    listCustomFields(actor, "customer"),
+    listNotes(actor, "customer", id),
+    listEntityTasks(actor, "customer", id),
+    assignableMembers(actor),
+  ]);
+  const c = data.customer;
+  const tz = actor.timezone;
+  const path = `/customers/${id}`;
+  const upcoming = data.jobs.filter((j) => ["scheduled", "rescheduled", "en_route", "started", "unscheduled"].includes(j.status));
+  const e164 = toE164(c.phone);
+
+  return (
+    <div className="space-y-5">
+      {sp.merged && <Alert tone="success">Customers merged. All jobs, estimates, addresses and notes are now on this record.</Alert>}
+      {c.archivedAt && <Alert tone="warning">This customer is archived. They don&apos;t appear in lists or searches.</Alert>}
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+        <div className="min-w-0">
+          <p className="text-[13px] text-muted-foreground">
+            <Link href="/customers" className="hover:underline">
+              Customers
+            </Link>{" "}
+            /
+          </p>
+          <h1 className="mt-0.5 text-[22px] font-semibold tracking-tight">{c.displayName}</h1>
+          <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+            <Badge tone={c.type === "commercial" ? "info" : "neutral"}>{c.type === "commercial" ? "Commercial" : "Residential"}</Badge>
+            {data.sourceName && <Badge>Source: {data.sourceName}</Badge>}
+            {c.tags.map((t) => (
+              <Badge key={t} tone="primary">
+                {t}
+              </Badge>
+            ))}
+            {c.cardOnFile && <Badge tone="success">Card on file</Badge>}
+          </div>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {e164 && (
+              <>
+                <a href={`tel:${e164}`} className={buttonVariants({ variant: "secondary", size: "sm" })}>
+                  <Phone /> {formatPhone(c.phone)}
+                </a>
+                <a href={`sms:${e164}`} className={buttonVariants({ variant: "secondary", size: "sm" })}>
+                  <MessageSquare /> Text
+                </a>
+              </>
+            )}
+            {c.email && (
+              <a href={`mailto:${c.email}`} className={buttonVariants({ variant: "secondary", size: "sm" })}>
+                <Mail /> {c.email}
+              </a>
+            )}
+          </div>
+        </div>
+        <CustomerActions
+          customer={{
+            id: c.id,
+            displayName: c.displayName,
+            archived: !!c.archivedAt,
+            form: {
+              id: c.id,
+              type: c.type,
+              firstName: c.firstName,
+              lastName: c.lastName,
+              companyName: c.companyName,
+              email: c.email,
+              phone: c.phone,
+              altPhone: c.altPhone,
+              tags: c.tags,
+              leadSourceId: c.leadSourceId,
+              smsOptIn: c.smsOptIn,
+              emailOptIn: c.emailOptIn,
+              marketingConsentAt: c.marketingConsentAt?.toISOString() ?? null,
+              customFields: c.customFields as Record<string, unknown>,
+            },
+          }}
+          sources={sources.map((s) => ({ id: s.id, name: s.name }))}
+          customFields={fields.map((f) => ({ key: f.key, label: f.label, type: f.type, options: f.options, required: f.required }))}
+          perms={{ edit: can(actor, "customers.edit"), archive: can(actor, "customers.delete"), merge: can(actor, "customers.merge"), estimate: can(actor, "estimates.create"), job: can(actor, "jobs.create") }}
+        />
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <Stat label="Lifetime revenue" value={formatMoney(data.stats.completedRevenueCents)} hint="Completed jobs, before tax" />
+        <Stat label="Completed jobs" value={String(data.stats.completedJobs)} />
+        <Stat label="Upcoming jobs" value={String(data.stats.upcomingJobs)} />
+        <Stat label="Customer since" value={fmtTz(c.createdAt, tz, "MMM yyyy")} hint={data.stats.lastJobAt ? `Last service ${fmtTz(data.stats.lastJobAt, tz, "MMM d, yyyy")}` : "No completed jobs yet"} />
+      </div>
+
+      <div className="grid gap-5 xl:grid-cols-3">
+        <div className="space-y-5 xl:col-span-2">
+          <Card>
+            <CardHeader
+              title="Jobs"
+              actions={
+                can(actor, "jobs.create") && (
+                  <Link href={`/jobs/new?customer=${id}`} className={buttonVariants({ size: "sm", variant: "secondary" })}>
+                    New job
+                  </Link>
+                )
+              }
+            />
+            {data.jobs.length === 0 ? (
+              <CardBody className="text-[13.5px] text-muted-foreground">No jobs yet.</CardBody>
+            ) : (
+              <Table>
+                <THead>
+                  <TR>
+                    <TH>#</TH>
+                    <TH>Job</TH>
+                    <TH>When</TH>
+                    <TH>Status</TH>
+                    <TH className="text-right">Total</TH>
+                  </TR>
+                </THead>
+                <TBody>
+                  {[...upcoming, ...data.jobs.filter((j) => !upcoming.includes(j))].slice(0, 25).map((j) => (
+                    <TR key={j.id}>
+                      <TD className="tabular text-muted-foreground">{j.number}</TD>
+                      <TD>
+                        <Link href={`/jobs/${j.id}`} className="font-medium hover:text-primary hover:underline">
+                          {j.title ?? "Job"}
+                        </Link>
+                      </TD>
+                      <TD className="whitespace-nowrap text-muted-foreground">{j.startsAt ? fmtTz(j.startsAt, tz, "EEE MMM d, h:mm a") : "Not scheduled"}</TD>
+                      <TD>
+                        <div className="flex gap-1">
+                          <JobStatusBadge status={j.status} />
+                          {j.status === "completed" && <PaymentBadge status={j.paymentStatus} />}
+                        </div>
+                      </TD>
+                      <TD className="text-right tabular">{formatMoney(j.totalCents)}</TD>
+                    </TR>
+                  ))}
+                </TBody>
+              </Table>
+            )}
+          </Card>
+
+          <Card>
+            <CardHeader
+              title="Estimates"
+              actions={
+                can(actor, "estimates.create") && (
+                  <Link href={`/estimates/new?customer=${id}`} className={buttonVariants({ size: "sm", variant: "secondary" })}>
+                    New estimate
+                  </Link>
+                )
+              }
+            />
+            {data.estimates.length === 0 ? (
+              <CardBody className="text-[13.5px] text-muted-foreground">No estimates yet.</CardBody>
+            ) : (
+              <Table>
+                <TBody>
+                  {data.estimates.map((e) => (
+                    <TR key={e.id}>
+                      <TD className="tabular text-muted-foreground">#{e.number}</TD>
+                      <TD>
+                        <Link href={`/estimates/${e.id}`} className="font-medium hover:text-primary hover:underline">
+                          {e.title ?? "Estimate"}
+                        </Link>
+                      </TD>
+                      <TD className="text-muted-foreground">{fmtTz(e.createdAt, tz, "MMM d, yyyy")}</TD>
+                      <TD>
+                        <EstimateStatusBadge status={e.status} />
+                      </TD>
+                      <TD className="text-right tabular">{formatMoney(e.totalCents)}</TD>
+                    </TR>
+                  ))}
+                </TBody>
+              </Table>
+            )}
+          </Card>
+
+          <Card>
+            <CardHeader title="Notes" />
+            <CardBody>
+              <NotesPanel
+                entityType="customer"
+                entityId={id}
+                path={path}
+                canEdit={can(actor, "customers.edit")}
+                notes={notes.map((n) => ({ id: n.id, body: n.body, pinned: n.pinned, createdAt: n.createdAt.toISOString(), authorName: n.authorName }))}
+              />
+            </CardBody>
+          </Card>
+        </div>
+
+        <div className="space-y-5">
+          <Card>
+            <CardHeader title="Addresses" />
+            <CardBody>
+              <AddressList customerId={id} canEdit={can(actor, "customers.edit")} addresses={data.addresses.map((a) => ({ id: a.id, label: a.label, line1: a.line1, line2: a.line2, city: a.city, province: a.province, postalCode: a.postalCode, accessNotes: a.accessNotes, isPrimary: a.isPrimary }))} />
+            </CardBody>
+          </Card>
+          <Card>
+            <CardHeader title="Tasks" />
+            <CardBody>
+              <TasksPanel
+                entityType="customer"
+                entityId={id}
+                path={path}
+                members={members.map((m) => ({ userId: m.userId, name: m.name }))}
+                tasks={tasks.map((t) => ({ id: t.task.id, title: t.task.title, dueAt: t.task.dueAt?.toISOString() ?? null, completedAt: t.task.completedAt?.toISOString() ?? null, assigneeName: t.assigneeName }))}
+              />
+            </CardBody>
+          </Card>
+          <Card>
+            <CardHeader title="Details" />
+            <CardBody className="space-y-2 text-[13.5px]">
+              <Detail label="Alternate phone" value={c.altPhone ? formatPhone(c.altPhone) : "—"} />
+              <Detail label="Appointment texts" value={c.smsOptIn ? "Yes" : "No"} />
+              <Detail label="Job emails" value={c.emailOptIn ? "Yes" : "No"} />
+              <Detail label="Marketing consent" value={c.marketingConsentAt ? `Yes · ${fmtTz(c.marketingConsentAt, tz, "MMM d, yyyy")}` : "No"} />
+              {data.referredBy && <Detail label="Referred by" value={<Link className="text-primary hover:underline" href={`/customers/${data.referredBy.id}`}>{data.referredBy.name}</Link>} />}
+              {fields.map((f) => (
+                <Detail key={f.key} label={f.label} value={formatCustom((c.customFields as Record<string, unknown>)[f.key])} />
+              ))}
+              <p className="pt-2 text-[12px] text-subtle-foreground">Invoices, payments, balances, service plans and conversations appear here as those modules go live.</p>
+            </CardBody>
+          </Card>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function formatCustom(v: unknown) {
+  if (v === undefined || v === null || v === "") return "—";
+  if (v === true) return "Yes";
+  if (v === false) return "No";
+  return String(v);
+}
+
+function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
+  return (
+    <Card className="px-4 py-3">
+      <p className="text-[12px] font-medium uppercase tracking-wide text-muted-foreground">{label}</p>
+      <p className="mt-1 text-[20px] font-semibold tabular">{value}</p>
+      {hint && <p className="text-[12px] text-subtle-foreground">{hint}</p>}
+    </Card>
+  );
+}
+
+function Detail({ label, value }: { label: string; value: React.ReactNode }) {
+  return (
+    <div className="flex justify-between gap-3">
+      <span className="text-muted-foreground">{label}</span>
+      <span className="text-right">{value}</span>
+    </div>
+  );
+}

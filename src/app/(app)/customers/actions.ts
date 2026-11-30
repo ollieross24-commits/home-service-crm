@@ -1,0 +1,68 @@
+"use server";
+import { redirect } from "next/navigation";
+import { requireActor } from "@/server/auth/context";
+import { addAddress, createCustomer, mergeCustomers, removeAddress, setCustomerArchived, updateAddress, updateCustomer } from "@/server/domain/customers";
+import { formObject, fromResult, safeAction } from "@/server/actions/run";
+import type { ActionState } from "@/lib/action-state";
+
+function customerPayload(o: Record<string, unknown>) {
+  const custom: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(o)) if (k.startsWith("cf_")) custom[k.slice(3)] = v;
+  return {
+    type: o.type as "residential" | "commercial",
+    firstName: o.firstName as string,
+    lastName: o.lastName as string,
+    companyName: o.companyName as string,
+    email: o.email as string,
+    phone: o.phone as string,
+    altPhone: o.altPhone as string,
+    tags: (o.tags as string) ?? "",
+    leadSourceId: o.leadSourceId as string,
+    smsOptIn: o.smsOptIn === true,
+    emailOptIn: o.emailOptIn === true,
+    marketingConsent: o.marketingConsent === true,
+    customFields: custom,
+  };
+}
+
+export async function createCustomerAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return safeAction(async () => {
+    const o = formObject(fd);
+    const address = o.line1 ? { line1: o.line1, line2: o.line2, city: o.city, province: o.province, postalCode: o.postalCode, accessNotes: o.accessNotes } : null;
+    const res = await createCustomer(await requireActor(), { ...customerPayload(o), address: address as never, allowDuplicate: o.allowDuplicate === "true" });
+    if (!res.ok) return { ...fromResult(res), data: { duplicate: res.error.code === "CONFLICT" } };
+    redirect(`/customers/${res.data.id}`);
+  });
+}
+
+export async function updateCustomerAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return safeAction(async () => {
+    const o = formObject(fd);
+    const id = String(o.id);
+    return fromResult(await updateCustomer(await requireActor(), { id, ...customerPayload(o) }), "Customer saved", `/customers/${id}`);
+  });
+}
+
+export async function saveAddressAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return safeAction(async () => {
+    const o = formObject(fd) as Record<string, string | boolean>;
+    const actor = await requireActor();
+    const base = { label: o.label, line1: o.line1, line2: o.line2, city: o.city, province: o.province, postalCode: o.postalCode, accessNotes: o.accessNotes, isPrimary: o.isPrimary === true } as never;
+    const res = o.id ? await updateAddress(actor, { ...(base as object), id: String(o.id) } as never) : await addAddress(actor, { ...(base as object), customerId: String(o.customerId) } as never);
+    return fromResult(res, "Address saved", `/customers/${o.customerId}`);
+  });
+}
+
+export async function removeAddressAction(id: string, customerId: string) {
+  return fromResult(await removeAddress(await requireActor(), { id }), "Address removed", `/customers/${customerId}`);
+}
+
+export async function archiveCustomerAction(id: string, archived: boolean) {
+  return fromResult(await setCustomerArchived(await requireActor(), { id, archived }), archived ? "Customer archived" : "Customer restored", `/customers/${id}`);
+}
+
+export async function mergeCustomerAction(sourceId: string, targetId: string) {
+  const res = await mergeCustomers(await requireActor(), { sourceId, targetId });
+  if (res.ok) redirect(`/customers/${targetId}?merged=1`);
+  return fromResult(res);
+}

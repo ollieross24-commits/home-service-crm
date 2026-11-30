@@ -1,0 +1,152 @@
+import { expect, test, type Page } from "@playwright/test";
+import { OWNER, db, signIn, signOut } from "./support";
+
+test.describe.configure({ mode: "serial" });
+
+const PW = "brand-new-password-1"; // set by 01-foundation's password reset test
+const TECH = { name: "Keegan Woikin", email: "keegan@rosswashes.test", password: "keegan-password-1" };
+
+async function owner(page: Page) {
+  await signIn(page, OWNER.email, PW);
+}
+
+test("owner invites a technician who joins", async ({ page }) => {
+  await owner(page);
+  await page.goto("/team");
+  await page.getByRole("button", { name: "Invite" }).click();
+  await page.getByRole("dialog").getByLabel("Email").fill(TECH.email);
+  await page.getByRole("dialog").getByLabel("Name").fill(TECH.name);
+  await page.getByRole("combobox", { name: "Role" }).selectOption({ label: "Technician" });
+  await page.getByRole("button", { name: "Send invitation" }).click();
+  const link = await page.getByLabel("Invitation link").inputValue();
+  await page.getByRole("button", { name: "Done" }).click();
+  await signOut(page);
+  await page.goto(link.replace(/^https?:\/\/[^/]+/, ""));
+  await page.getByLabel("Choose a password").fill(TECH.password);
+  await page.getByRole("button", { name: "Create account & join" }).click();
+  await page.waitForURL(/\/field/);
+  await expect(page.getByText("Nothing on your schedule today")).toBeVisible();
+});
+
+test("lead → estimate → customer accepts online with signature and books a time", async ({ page, browser }) => {
+  await owner(page);
+  // create lead
+  await page.goto("/leads?new=1");
+  const dlg = page.getByRole("dialog");
+  await dlg.getByLabel("First name").fill("Jane");
+  await dlg.getByLabel("Last name").fill("Smith");
+  await dlg.getByLabel("Phone").fill("902-555-0142");
+  await dlg.getByLabel("Email").fill("jane@customer.test");
+  await dlg.getByLabel("Address").fill("44 Queen St");
+  await dlg.getByLabel("City").fill("Charlottetown");
+  await dlg.getByLabel("Source").selectOption({ label: "Door Knock" });
+  await dlg.getByLabel("Window Cleaning").check();
+  await dlg.getByRole("button", { name: "Add lead" }).click();
+  await expect(page.getByText("Lead added")).toBeVisible();
+  await page.getByRole("link", { name: "Jane Smith" }).first().click();
+  await page.waitForURL(/\/leads\/[0-9a-f-]+$/);
+
+  // estimate from lead
+  await page.getByRole("link", { name: "Create estimate" }).click();
+  await page.waitForURL(/\/estimates\/new\?lead=/);
+  await page.getByLabel("Title").fill("Spring clean");
+  await page.getByRole("combobox", { name: "Add a service from the price book" }).selectOption({ label: "Window Cleaning · $250.00" });
+  await page.getByRole("button", { name: "Custom item" }).click();
+  await page.getByLabel("Item 2 name").fill("Gutter flush");
+  await page.getByLabel("Item 2 price").fill("120");
+  await page.getByText("Optional add-on (customer chooses)").nth(1).click();
+  await expect(page.getByText("$287.50").first()).toBeVisible(); // 250 + 15% HST, add-on excluded
+  await page.getByRole("button", { name: "Save estimate" }).click();
+  await page.waitForURL(/\/estimates\/[0-9a-f-]+$/);
+  await expect(page.getByRole("heading", { name: /Estimate #\d+/ })).toBeVisible();
+
+  // Email isn't connected → sending reports it honestly; mark sent manually
+  await page.getByRole("button", { name: "Send" }).click();
+  await page.getByRole("button", { name: "Send email" }).click();
+  await expect(page.getByText(/Email isn't connected, so nothing was sent/)).toBeVisible();
+  await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name: /Mark as sent/ }).click();
+  await expect(page.getByText("Marked as sent")).toBeVisible();
+  const [row] = await db`select public_token from estimates order by created_at desc limit 1`;
+
+  // customer opens link in a fresh browser
+  const ctx = await browser.newContext();
+  const cust = await ctx.newPage();
+  await cust.goto(`/p/estimate/${row.public_token}`);
+  await expect(cust.getByText("Prepared for")).toBeVisible();
+  await cust.getByLabel("Add Gutter flush").click();
+  await expect(cust.getByText("$425.50").first()).toBeVisible(); // (250+120)*1.15
+  // pick the first available day/time
+  await cust.locator("button", { hasText: /AM|PM/ }).first().click();
+  const canvas = cust.getByLabel("Draw your signature");
+  const box = (await canvas.boundingBox())!;
+  await cust.mouse.move(box.x + 20, box.y + 40);
+  await cust.mouse.down();
+  await cust.mouse.move(box.x + 120, box.y + 80, { steps: 8 });
+  await cust.mouse.move(box.x + 200, box.y + 30, { steps: 8 });
+  await cust.mouse.up();
+  await cust.getByText("I accept this estimate").click();
+  await cust.getByRole("button", { name: "Accept & book" }).click();
+  await expect(cust.getByText("Thank you — this estimate is accepted.")).toBeVisible();
+  await expect(cust.getByText(/You're booked for/)).toBeVisible();
+  await ctx.close();
+
+  // staff side: estimate accepted, job scheduled, lead converted
+  await page.reload();
+  await expect(page.getByText(/Accepted and signed by Jane Smith/)).toBeVisible();
+  await page.getByRole("link", { name: "Open the job" }).click();
+  await expect(page.getByText("Scheduled").first()).toBeVisible();
+  await expect(page.getByText("Gutter flush")).toBeVisible();
+  await expect(page.getByText("$425.50")).toBeVisible();
+  const [lead] = await db`select customer_id from leads where display_name = 'Jane Smith'`;
+  expect(lead.customer_id).toBeTruthy();
+});
+
+test("office assigns the technician; tech completes the job from My day", async ({ page, browser }) => {
+  await owner(page);
+  await page.goto("/jobs");
+  await page.getByRole("link", { name: "Jane Smith" }).first().click();
+  await page.getByRole("button", { name: "Reschedule" }).click();
+  await page.getByRole("dialog").getByText(TECH.name).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Scheduled", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText(TECH.name).first()).toBeVisible();
+
+  const ctx = await browser.newContext({ permissions: [] });
+  const tech = await ctx.newPage();
+  await tech.goto("/login");
+  await tech.getByLabel("Email").fill(TECH.email);
+  await tech.getByLabel("Password").fill(TECH.password);
+  await tech.getByRole("button", { name: "Sign in" }).click();
+  await tech.waitForURL(/\/field/);
+  // the job may be later this week rather than today
+  const [job] = await db`select id from jobs order by created_at desc limit 1`;
+  await tech.goto(`/jobs/${job.id}`);
+  await tech.getByRole("button", { name: "Start job" }).click();
+  await expect(tech.getByText("Job started")).toBeVisible();
+  await tech.getByRole("button", { name: "Complete job" }).click();
+  await expect(tech.getByText("Job completed")).toBeVisible();
+  // technicians can't see the internal settings
+  await tech.goto("/settings");
+  await expect(tech).toHaveURL(/no-access/);
+  await ctx.close();
+
+  // revenue shows on the dashboard and customer profile
+  await page.goto("/dashboard?period=month");
+  await expect(page.getByText("Completed revenue").first()).toBeVisible();
+  await expect(page.getByText("$370.00").first()).toBeVisible(); // pre-tax
+});
+
+test("calendar shows jobs and the customer list exports CSV", async ({ page }) => {
+  await owner(page);
+  await page.goto("/calendar?view=month");
+  await expect(page.getByRole("link", { name: /Jane Smith/ }).first()).toBeVisible();
+  await page.goto("/customers");
+  await expect(page.getByRole("link", { name: "Jane Smith" })).toBeVisible();
+  const download = page.waitForEvent("download");
+  await page.getByRole("link", { name: "Export CSV" }).click();
+  const file = await download;
+  const text = await (await file.createReadStream()).toArray();
+  expect(Buffer.concat(text).toString()).toContain("Jane Smith");
+});

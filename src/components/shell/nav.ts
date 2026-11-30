@@ -15,13 +15,14 @@ export type NavItem = {
 export type NavGroup = { key: string; label: string; items: NavItem[] };
 
 // Which phases are live. Update as modules ship.
-export const LIVE_MODULES = new Set<string>(["dashboard", "team", "settings"]);
+export const LIVE_MODULES = new Set<string>(["dashboard", "team", "settings", "calendar", "leads", "customers", "estimates", "jobs", "field"]);
 
 export const NAV: NavGroup[] = [
   {
     key: "overview",
     label: "Overview",
     items: [
+      { key: "field", label: "My day", href: "/field", icon: "Sun", anyOf: ["jobs.update_status"], phase: 2, description: "Your jobs today with one-tap call, text, navigate and status updates." },
       { key: "dashboard", label: "Dashboard", href: "/dashboard", icon: "LayoutDashboard", anyOf: ["dashboard.view"], phase: 2, description: "Today at a glance: jobs, revenue, crew and what needs attention." },
       { key: "calendar", label: "Calendar", href: "/calendar", icon: "CalendarDays", anyOf: ["calendar.view"], phase: 2, description: "Day, week, month and crew views with drag-and-drop scheduling." },
       { key: "inbox", label: "Inbox", href: "/inbox", icon: "Inbox", anyOf: ["inbox.view"], phase: 6, description: "SMS (Quo), email, calls and team chat in one place." },
@@ -74,5 +75,9 @@ export const ALL_NAV_ITEMS = NAV.flatMap((g) => g.items);
 export type QuickActionDef = { label: string; href: string; anyOf: Permission[]; module: string };
 
 export const QUICK_ACTIONS: QuickActionDef[] = [
+  { label: "New job", href: "/jobs/new", anyOf: ["jobs.create"], module: "jobs" },
+  { label: "New estimate", href: "/estimates/new", anyOf: ["estimates.create"], module: "estimates" },
+  { label: "New customer", href: "/customers?new=1", anyOf: ["customers.create"], module: "customers" },
+  { label: "New lead", href: "/leads?new=1", anyOf: ["leads.create"], module: "leads" },
   { label: "Invite team member", href: "/team?invite=1", anyOf: ["team.manage"], module: "team" },
 ];

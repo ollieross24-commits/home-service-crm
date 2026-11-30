@@ -20,7 +20,7 @@ test("first run: owner creates account and business", async ({ page }) => {
 
   await page.waitForURL(/\/dashboard/);
   await expect(page.getByRole("heading", { name: /Good (morning|afternoon|evening), Ollie/ })).toBeVisible();
-  await expect(page.getByText("Get set up")).toBeVisible();
+  await expect(page.getByText("Finish setting up")).toBeVisible();
 });
 
 test("setup is closed once a business exists", async ({ browser }) => {
@@ -69,7 +69,7 @@ test("owner invites a technician; email isn't connected so the link is shown", a
   await page.getByRole("combobox", { name: "Role" }).selectOption({ label: "Technician" });
   await page.getByRole("button", { name: "Send invitation" }).click();
   await expect(page.getByText(/Email isn't connected/)).toBeVisible();
-  const link = await page.getByRole("textbox").inputValue();
+  const link = await page.getByLabel("Invitation link").inputValue();
   expect(link).toContain("/invite/");
 
   const mail = await lastEmailTo(TECH.email);
@@ -82,13 +82,13 @@ test("owner invites a technician; email isn't connected so the link is shown", a
   await expect(page.getByRole("heading", { name: "Join Ross' Washes" })).toBeVisible();
   await page.getByLabel("Choose a password").fill(TECH.password);
   await page.getByRole("button", { name: "Create account & join" }).click();
-  await page.waitForURL(/\/(calendar|jobs|inbox)/);
+  await page.waitForURL(/\/field/);
 
   // Technicians don't have dashboard.view → sent to no-access with permission reason; nav is limited
   await page.goto("/team");
   await expect(page).toHaveURL(/no-access/);
-  await page.goto("/calendar");
-  await expect(page.getByText("Calendar isn't built yet")).toBeVisible();
+  await page.goto("/payroll");
+  await expect(page.getByText("Payroll isn't built yet")).toBeVisible();
   await expect(page.getByRole("link", { name: "Settings" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Payroll" })).toBeVisible();
 
@@ -112,7 +112,7 @@ test("owner gets notified, then deactivates the technician who loses access", as
   await tech.getByLabel("Email").fill(TECH.email);
   await tech.getByLabel("Password").fill(TECH.password);
   await tech.getByRole("button", { name: "Sign in" }).click();
-  await tech.waitForURL(/\/(calendar|jobs|inbox)/);
+  await tech.waitForURL(/\/field/);
 
   await page.goto("/team");
   await page.getByRole("button", { name: "Actions for Cohen Stewart" }).click();
@@ -120,7 +120,7 @@ test("owner gets notified, then deactivates the technician who loses access", as
   await page.getByRole("menuitem", { name: "Deactivate" }).click();
   await expect(page.getByText("Deactivated and signed out")).toBeVisible();
 
-  await tech.goto("/calendar");
+  await tech.goto("/field");
   await expect(tech).toHaveURL(/\/login/);
   await techCtx.close();
 });

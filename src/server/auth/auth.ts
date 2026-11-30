@@ -88,7 +88,7 @@ export const auth = betterAuth({
     window: 60,
     max: 100,
     customRules: {
-      "/sign-in/email": { window: 60, max: 8 },
+      "/sign-in/email": { window: 60, max: Number(process.env.AUTH_SIGNIN_LIMIT_PER_MIN ?? 8) },
       "/sign-up/email": { window: 60, max: 5 },
       "/request-password-reset": { window: 300, max: 5 },
     },

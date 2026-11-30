@@ -1,6 +1,7 @@
 import "server-only";
 import { and, eq, ilike, or } from "drizzle-orm";
-import { memberships, user } from "@/server/db/schema";
+import { customers, estimates, jobs, leads, memberships, user } from "@/server/db/schema";
+import { isNull, desc } from "drizzle-orm";
 import { query } from "../_core/command";
 import { can, type Actor } from "../_core/actor";
 
@@ -21,6 +22,52 @@ const providers: Provider[] = [
         .limit(5),
     );
     return rows.map((r) => ({ type: "Team", id: r.id, title: r.name, subtitle: r.title ?? r.email, href: `/team?member=${r.id}` }));
+  },
+  async (actor, q) => {
+    if (!can(actor, "customers.view")) return [];
+    const digits = q.replace(/\D/g, "");
+    const rows = await query(actor, null, (tx) =>
+      tx
+        .select({ id: customers.id, name: customers.displayName, phone: customers.phone, email: customers.email })
+        .from(customers)
+        .where(and(eq(customers.organizationId, actor.organizationId), isNull(customers.deletedAt), or(ilike(customers.displayName, `%${q}%`), ilike(customers.email, `%${q}%`), digits.length >= 3 ? ilike(customers.phoneNormalized, `%${digits}%`) : undefined)))
+        .limit(6),
+    );
+    return rows.map((r) => ({ type: "Customers", id: r.id, title: r.name, subtitle: r.phone ?? r.email ?? undefined, href: `/customers/${r.id}` }));
+  },
+  async (actor, q) => {
+    if (!can(actor, "leads.view")) return [];
+    const rows = await query(actor, null, (tx) =>
+      tx
+        .select({ id: leads.id, name: leads.displayName, address: leads.addressLine1 })
+        .from(leads)
+        .where(and(eq(leads.organizationId, actor.organizationId), isNull(leads.deletedAt), isNull(leads.customerId), or(ilike(leads.displayName, `%${q}%`), ilike(leads.email, `%${q}%`), ilike(leads.addressLine1, `%${q}%`))))
+        .limit(5),
+    );
+    return rows.map((r) => ({ type: "Leads", id: r.id, title: r.name, subtitle: r.address ?? undefined, href: `/leads/${r.id}` }));
+  },
+  async (actor, q) => {
+    if (!can(actor, "jobs.view")) return [];
+    const num = /^#?\d+$/.test(q) ? Number(q.replace("#", "")) : null;
+    const rows = await query(actor, null, (tx) =>
+      tx
+        .select({ id: jobs.id, number: jobs.number, title: jobs.title, customer: customers.displayName, status: jobs.status })
+        .from(jobs)
+        .innerJoin(customers, eq(customers.id, jobs.customerId))
+        .where(and(eq(jobs.organizationId, actor.organizationId), isNull(jobs.deletedAt), num ? eq(jobs.number, num) : or(ilike(jobs.title, `%${q}%`), ilike(customers.displayName, `%${q}%`))))
+        .orderBy(desc(jobs.createdAt))
+        .limit(5),
+    );
+    return rows.map((r) => ({ type: "Jobs", id: r.id, title: `#${r.number} ${r.customer}`, subtitle: `${r.title ?? ""} · ${r.status}`, href: `/jobs/${r.id}` }));
+  },
+  async (actor, q) => {
+    if (!can(actor, "estimates.view")) return [];
+    const num = /^#?\d+$/.test(q) ? Number(q.replace("#", "")) : null;
+    if (!num) return [];
+    const rows = await query(actor, null, (tx) =>
+      tx.select({ id: estimates.id, number: estimates.number, title: estimates.title, status: estimates.status }).from(estimates).where(and(eq(estimates.organizationId, actor.organizationId), eq(estimates.number, num), isNull(estimates.deletedAt))).limit(3),
+    );
+    return rows.map((r) => ({ type: "Estimates", id: r.id, title: `Estimate #${r.number}`, subtitle: `${r.title ?? ""} · ${r.status}`, href: `/estimates/${r.id}` }));
   },
 ];
 
