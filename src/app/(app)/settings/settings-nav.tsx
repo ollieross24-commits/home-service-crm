@@ -1,0 +1,33 @@
+"use client";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { cn } from "@/lib/utils";
+
+const ITEMS = [
+  { href: "/settings", label: "Company" },
+  { href: "/settings/hours", label: "Hours & holidays" },
+  { href: "/settings/operations", label: "Scheduling & billing" },
+  { href: "/settings/taxes", label: "Tax rates" },
+  { href: "/settings/integrations", label: "Integrations" },
+  { href: "/settings/audit", label: "Audit log" },
+];
+
+export function SettingsNav() {
+  const path = usePathname();
+  return (
+    <nav className="flex shrink-0 gap-1 overflow-x-auto md:w-52 md:flex-col" aria-label="Settings">
+      {ITEMS.map((i) => (
+        <Link
+          key={i.href}
+          href={i.href}
+          className={cn(
+            "whitespace-nowrap rounded-md px-3 py-1.5 text-[13.5px] text-muted-foreground hover:bg-surface-2 hover:text-foreground",
+            path === i.href && "bg-surface-2 font-medium text-foreground",
+          )}
+        >
+          {i.label}
+        </Link>
+      ))}
+    </nav>
+  );
+}

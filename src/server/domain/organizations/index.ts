@@ -137,7 +137,7 @@ export const updateCompanyProfile = defineCommand({
     legalName: optionalText(),
     email: z.union([z.email(), z.literal("")]).optional().transform((v) => v || null),
     phone: optionalText(40),
-    website: optionalText(200),
+    website: z.union([z.url("Enter a full web address, like https://example.com"), z.literal("")]).optional().transform((v) => v || null),
     addressLine1: optionalText(),
     addressLine2: optionalText(),
     city: optionalText(80),

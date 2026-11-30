@@ -1,0 +1,9 @@
+{
+  "name": "Ross' Washes CRM",
+  "short_name": "Ross' Washes",
+  "start_url": "/dashboard",
+  "display": "standalone",
+  "background_color": "#f8f9fb",
+  "theme_color": "#0e7490",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

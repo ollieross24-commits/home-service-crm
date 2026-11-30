@@ -4,8 +4,8 @@ Maps every requirement in the Master Build Prompt to a status. Statuses: Not sta
 
 | ID | Module | Requirement | Status |
 |---|---|---|---|
-| A1 | A Dashboard (P2) | Personalized greeting | Not started |
-| A2 | A Dashboard (P2) | Today's date | Not started |
+| A1 | A Dashboard (P2) | Personalized greeting | Tested |
+| A2 | A Dashboard (P2) | Today's date | Tested |
 | A3 | A Dashboard (P2) | Today's priorities | Not started |
 | A4 | A Dashboard (P2) | Customizable widgets | Not started |
 | A5 | A Dashboard (P2) | Revenue | Not started |
@@ -159,10 +159,10 @@ Maps every requirement in the Master Build Prompt to a status. Statuses: Not sta
 | J12 | J Inbox (P6) | Conversation history | Not started |
 | J13 | J Inbox (P6) | Delivery status | Not started |
 | J14 | J Inbox (P6) | Consent tracking | Not started |
-| K1 | K Team (P5) | Directory | Not started |
-| K2 | K Team (P5) | Roles | Not started |
-| K3 | K Team (P5) | Invitations | Not started |
-| K4 | K Team (P5) | Access control | Not started |
+| K1 | K Team (P5) | Directory | Tested |
+| K2 | K Team (P5) | Roles | Tested |
+| K3 | K Team (P5) | Invitations | Tested |
+| K4 | K Team (P5) | Access control | Tested |
 | K5 | K Team (P5) | Availability | Not started |
 | K6 | K Team (P5) | Shifts | Not started |
 | K7 | K Team (P5) | Weekly schedules | Not started |
@@ -285,14 +285,14 @@ Maps every requirement in the Master Build Prompt to a status. Statuses: Not sta
 | R12 | R Settings (P1+) | Objection scripts | Not started |
 | R13 | R Settings (P1+) | Quick replies | Not started |
 | R14 | R Settings (P1+) | Agreement templates | Not started |
-| R15 | R Settings (P1+) | Confirmation terms | Not started |
+| R15 | R Settings (P1+) | Confirmation terms | Tested |
 | R16 | R Settings (P1+) | Notification prefs | Not started |
-| R17 | R Settings (P1+) | Company hours | Not started |
-| R18 | R Settings (P1+) | Holidays | Not started |
-| R19 | R Settings (P1+) | Min price | Not started |
-| R20 | R Settings (P1+) | Min duration | Not started |
-| R21 | R Settings (P1+) | Logo/branding | Not started |
-| R22 | R Settings (P1+) | Tax rates | Not started |
+| R17 | R Settings (P1+) | Company hours | Tested |
+| R18 | R Settings (P1+) | Holidays | Tested |
+| R19 | R Settings (P1+) | Min price | Tested |
+| R20 | R Settings (P1+) | Min duration | Tested |
+| R21 | R Settings (P1+) | Logo/branding | Implemented |
+| R22 | R Settings (P1+) | Tax rates | Tested |
 | S1 | S API & integrations (P8) | REST API | Not started |
 | S2 | S API & integrations (P8) | API keys | Not started |
 | S3 | S API & integrations (P8) | API permissions | Not started |
@@ -322,23 +322,23 @@ Maps every requirement in the Master Build Prompt to a status. Statuses: Not sta
 | AI7 | AI assistant (P8) | Org-scoped | Not started |
 | AI8 | AI assistant (P8) | Action log | Not started |
 | AI9 | AI assistant (P8) | No invented data | Not started |
-| Platform1 | Platform (P1) | Multi-tenant RLS | Not started |
-| Platform2 | Platform (P1) | Server authorization | Not started |
-| Platform3 | Platform (P1) | Email/password | Not started |
-| Platform4 | Platform (P1) | Password reset | Not started |
-| Platform5 | Platform (P1) | Invites | Not started |
-| Platform6 | Platform (P1) | Roles + custom roles | Not started |
-| Platform7 | Platform (P1) | Granular permissions | Not started |
-| Platform8 | Platform (P1) | Deactivation | Not started |
-| Platform9 | Platform (P1) | Session management | Not started |
-| Platform10 | Platform (P1) | Audit logs | Not started |
-| Platform11 | Platform (P1) | Rate limiting | Not started |
+| Platform1 | Platform (P1) | Multi-tenant RLS | Tested |
+| Platform2 | Platform (P1) | Server authorization | Tested |
+| Platform3 | Platform (P1) | Email/password | Tested |
+| Platform4 | Platform (P1) | Password reset | Tested |
+| Platform5 | Platform (P1) | Invites | Tested |
+| Platform6 | Platform (P1) | Roles + custom roles | Tested |
+| Platform7 | Platform (P1) | Granular permissions | Tested |
+| Platform8 | Platform (P1) | Deactivation | Tested |
+| Platform9 | Platform (P1) | Session management | Tested |
+| Platform10 | Platform (P1) | Audit logs | Tested |
+| Platform11 | Platform (P1) | Rate limiting | Tested |
 | Platform12 | Platform (P1) | Secure uploads | Not started |
-| Platform13 | Platform (P1) | Light/dark mode | Not started |
-| Platform14 | Platform (P1) | Global search | Not started |
-| Platform15 | Platform (P1) | Notifications | Not started |
-| Platform16 | Platform (P1) | Quick-create | Not started |
-| Platform17 | Platform (P1) | Grouped nav (19 items) | Not started |
+| Platform13 | Platform (P1) | Light/dark mode | Tested |
+| Platform14 | Platform (P1) | Global search | Tested |
+| Platform15 | Platform (P1) | Notifications | Tested |
+| Platform16 | Platform (P1) | Quick-create | Tested |
+| Platform17 | Platform (P1) | Grouped nav (19 items) | Tested |
 | Platform18 | Platform (P1) | Mobile field PWA | Not started |
 | Platform19 | Platform (P1) | Offline-tolerant field updates | Not started |
 | Workflows1 | Workflows | W1 Lead→paid→review | Not started |

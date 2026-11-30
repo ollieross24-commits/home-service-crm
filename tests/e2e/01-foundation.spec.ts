@@ -1,0 +1,165 @@
+import { expect, test } from "@playwright/test";
+import { OWNER, extractLink, lastEmailTo, signIn, signOut } from "./support";
+
+test.describe.configure({ mode: "serial" });
+
+const TECH = { name: "Cohen Stewart", email: "cohen@rosswashes.test", password: "tech-password-123" };
+
+test("first run: owner creates account and business", async ({ page }) => {
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/login/);
+  await page.goto("/setup");
+  await page.getByLabel("Your name").fill(OWNER.name);
+  await page.getByLabel("Email").fill(OWNER.email);
+  await page.getByLabel("Password").fill(OWNER.password);
+  await page.getByRole("button", { name: "Continue" }).click();
+
+  await expect(page.getByText("Step 2 of 2")).toBeVisible();
+  await page.getByLabel("Business name").fill("Ross' Washes");
+  await page.getByRole("button", { name: "Create business" }).click();
+
+  await page.waitForURL(/\/dashboard/);
+  await expect(page.getByRole("heading", { name: /Good (morning|afternoon|evening), Ollie/ })).toBeVisible();
+  await expect(page.getByText("Get set up")).toBeVisible();
+});
+
+test("setup is closed once a business exists", async ({ browser }) => {
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+  await page.goto("/setup");
+  await expect(page).toHaveURL(/\/login/);
+  await ctx.close();
+});
+
+test("owner edits company settings, hours and tax rates", async ({ page }) => {
+  await signIn(page, OWNER.email, OWNER.password);
+  await page.goto("/settings");
+  await page.getByLabel("Phone").fill("902-555-0100");
+  await page.getByLabel("Address", { exact: true }).fill("12 Harbour St");
+  await page.getByLabel("City").fill("Charlottetown");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText("Company details saved")).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel("City")).toHaveValue("Charlottetown");
+
+  // Validation error is shown, nothing saved
+  await page.getByLabel("Website").fill("not a url");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText("Please check the highlighted fields.").first()).toBeVisible();
+
+  await page.goto("/settings/taxes");
+  await expect(page.getByRole("cell", { name: "15.00%" })).toBeVisible();
+
+  await page.goto("/settings/hours");
+  await expect(page.getByText("Islander Day").first()).toBeVisible();
+  await page.getByLabel("Sunday open").click();
+  await page.getByRole("button", { name: "Save hours" }).click();
+  await expect(page.getByText("Business hours saved")).toBeVisible();
+
+  await page.goto("/settings/audit");
+  await expect(page.getByText("Company").first()).toBeVisible();
+});
+
+test("owner invites a technician; email isn't connected so the link is shown", async ({ page }) => {
+  await signIn(page, OWNER.email, OWNER.password);
+  await page.goto("/team");
+  await page.getByRole("button", { name: "Invite" }).click();
+  await page.getByRole("dialog").getByLabel("Email").fill(TECH.email);
+  await page.getByRole("dialog").getByLabel("Name").fill(TECH.name);
+  await page.getByRole("combobox", { name: "Role" }).selectOption({ label: "Technician" });
+  await page.getByRole("button", { name: "Send invitation" }).click();
+  await expect(page.getByText(/Email isn't connected/)).toBeVisible();
+  const link = await page.getByRole("textbox").inputValue();
+  expect(link).toContain("/invite/");
+
+  const mail = await lastEmailTo(TECH.email);
+  expect(mail?.status).toBe("not_sent");
+  await page.getByRole("button", { name: "Done" }).click();
+  await signOut(page);
+
+  // Technician accepts
+  await page.goto(link.replace(/^https?:\/\/[^/]+/, ""));
+  await expect(page.getByRole("heading", { name: "Join Ross' Washes" })).toBeVisible();
+  await page.getByLabel("Choose a password").fill(TECH.password);
+  await page.getByRole("button", { name: "Create account & join" }).click();
+  await page.waitForURL(/\/(calendar|jobs|inbox)/);
+
+  // Technicians don't have dashboard.view → sent to no-access with permission reason; nav is limited
+  await page.goto("/team");
+  await expect(page).toHaveURL(/no-access/);
+  await page.goto("/calendar");
+  await expect(page.getByText("Calendar isn't built yet")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Settings" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Payroll" })).toBeVisible();
+
+  // Invitation can't be reused
+  await signOut(page);
+  await page.goto(link.replace(/^https?:\/\/[^/]+/, ""));
+  await expect(page.getByText("This invitation was already used.")).toBeVisible();
+});
+
+test("owner gets notified, then deactivates the technician who loses access", async ({ page, browser }) => {
+  await signIn(page, OWNER.email, OWNER.password);
+  // event processed after the accept; notification should exist
+  await page.getByRole("button", { name: /Notifications/ }).click();
+  await expect(page.getByText("Cohen Stewart joined the team")).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  // Tech signs in in a separate browser
+  const techCtx = await browser.newContext();
+  const tech = await techCtx.newPage();
+  await tech.goto("/login");
+  await tech.getByLabel("Email").fill(TECH.email);
+  await tech.getByLabel("Password").fill(TECH.password);
+  await tech.getByRole("button", { name: "Sign in" }).click();
+  await tech.waitForURL(/\/(calendar|jobs|inbox)/);
+
+  await page.goto("/team");
+  await page.getByRole("button", { name: "Actions for Cohen Stewart" }).click();
+  page.once("dialog", (d) => d.accept());
+  await page.getByRole("menuitem", { name: "Deactivate" }).click();
+  await expect(page.getByText("Deactivated and signed out")).toBeVisible();
+
+  await tech.goto("/calendar");
+  await expect(tech).toHaveURL(/\/login/);
+  await techCtx.close();
+});
+
+test("password reset via emailed link", async ({ page }) => {
+  await page.goto("/forgot-password");
+  await page.getByLabel("Email").fill(OWNER.email);
+  await page.getByRole("button", { name: "Send reset link" }).click();
+  await expect(page.getByText("Check your email")).toBeVisible();
+  const mail = await lastEmailTo(OWNER.email);
+  const link = extractLink(mail!.html, "reset-password");
+  expect(link).toBeTruthy();
+  await page.goto(link!);
+  await page.waitForURL(/reset-password\?token=/);
+  await page.getByLabel("New password").fill("brand-new-password-1");
+  await page.getByLabel("Confirm password").fill("brand-new-password-1");
+  await page.getByRole("button", { name: "Save new password" }).click();
+  await expect(page.getByText("Your password was changed")).toBeVisible();
+  await page.getByLabel("Email").fill(OWNER.email);
+  await page.getByLabel("Password").fill("brand-new-password-1");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.waitForURL(/\/dashboard/);
+  OWNER.password = "brand-new-password-1";
+});
+
+test("wrong password is rejected", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(OWNER.email);
+  await page.getByLabel("Password").fill("definitely-wrong");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(page).toHaveURL(/\/login/);
+});
+
+test("command palette finds pages and people", async ({ page }) => {
+  await signIn(page, OWNER.email, "brand-new-password-1");
+  await page.keyboard.press("Control+k");
+  await page.getByRole("textbox", { name: "Search" }).fill("cohen");
+  await expect(page.getByRole("option", { name: /Cohen Stewart/ })).toBeVisible();
+  await page.getByRole("textbox", { name: "Search" }).fill("tax");
+  await page.keyboard.press("Escape");
+});

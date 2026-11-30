@@ -1,0 +1,80 @@
+"use client";
+import { Dialog as D } from "radix-ui";
+import { X } from "lucide-react";
+import type { ComponentProps, ReactNode } from "react";
+import { cn } from "@/lib/utils";
+
+export const Dialog = D.Root;
+export const DialogTrigger = D.Trigger;
+export const DialogClose = D.Close;
+
+export function DialogContent({
+  title,
+  description,
+  children,
+  className,
+  size = "md",
+  ...props
+}: ComponentProps<typeof D.Content> & { title: ReactNode; description?: ReactNode; size?: "sm" | "md" | "lg" | "xl" }) {
+  const width = { sm: "max-w-sm", md: "max-w-lg", lg: "max-w-2xl", xl: "max-w-4xl" }[size];
+  return (
+    <D.Portal>
+      <D.Overlay className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[1px] data-[state=open]:animate-in data-[state=open]:fade-in-0" />
+      <D.Content
+        className={cn(
+          "fixed left-1/2 top-[8vh] z-50 flex max-h-[84vh] w-[calc(100%-2rem)] -translate-x-1/2 flex-col rounded-lg border border-border bg-surface shadow-lg focus:outline-none",
+          width,
+          className,
+        )}
+        {...props}
+      >
+        <div className="flex items-start justify-between gap-4 border-b border-border px-5 py-4">
+          <div>
+            <D.Title className="text-[15px] font-semibold">{title}</D.Title>
+            {description ? <D.Description className="mt-1 text-[13px] text-muted-foreground">{description}</D.Description> : <D.Description className="sr-only">{typeof title === "string" ? title : "Dialog"}</D.Description>}
+          </div>
+          <D.Close className="rounded p-1 text-muted-foreground hover:bg-surface-2 hover:text-foreground" aria-label="Close">
+            <X className="size-4" />
+          </D.Close>
+        </div>
+        <div className="min-h-0 overflow-y-auto">{children}</div>
+      </D.Content>
+    </D.Portal>
+  );
+}
+
+export function DialogBody({ className, ...props }: ComponentProps<"div">) {
+  return <div className={cn("space-y-4 px-5 py-4", className)} {...props} />;
+}
+
+export function DialogFooter({ className, ...props }: ComponentProps<"div">) {
+  return <div className={cn("flex items-center justify-end gap-2 border-t border-border px-5 py-3", className)} {...props} />;
+}
+
+export function Sheet({ children, ...props }: ComponentProps<typeof D.Root>) {
+  return <D.Root {...props}>{children}</D.Root>;
+}
+
+export function SheetContent({ title, children, side = "right", className }: { title: ReactNode; children: ReactNode; side?: "left" | "right"; className?: string }) {
+  return (
+    <D.Portal>
+      <D.Overlay className="fixed inset-0 z-50 bg-black/40" />
+      <D.Content
+        className={cn(
+          "fixed inset-y-0 z-50 flex w-[min(92vw,440px)] flex-col bg-surface shadow-lg focus:outline-none",
+          side === "right" ? "right-0 border-l border-border" : "left-0 border-r border-border",
+          className,
+        )}
+      >
+        <div className="flex items-center justify-between border-b border-border px-4 py-3">
+          <D.Title className="text-[15px] font-semibold">{title}</D.Title>
+          <D.Description className="sr-only">{typeof title === "string" ? title : "Panel"}</D.Description>
+          <D.Close className="rounded p-1 text-muted-foreground hover:bg-surface-2" aria-label="Close">
+            <X className="size-4" />
+          </D.Close>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
+      </D.Content>
+    </D.Portal>
+  );
+}

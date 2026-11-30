@@ -10,8 +10,8 @@ Status: **Draft — awaiting owner approval** · Last updated: 2026-11-30
 | Database | PostgreSQL (Supabase) | Relational, row-level security (RLS), storage, realtime. |
 | Data access | Drizzle ORM + hand-reviewed SQL migrations | Typed queries; RLS policies, triggers and constraints written in SQL. |
 | Validation | Zod | Same schema for forms, API, AI tools. |
-| Auth | Supabase Auth (email/password, reset, invites) | Sessions via HTTP-only cookies (`@supabase/ssr`). |
-| Background jobs | Inngest | Retries, cron, step functions, idempotency keys; runs on Vercel. |
+| Auth | Better Auth (email/password, reset, sessions, rate limits) running inside the app, data in Postgres | Works identically locally and in production; invite-only sign-up enforced server-side. |
+| Background jobs | Transactional outbox (`domain_events`) + in-app processor (`event_consumptions` per consumer), triggered right after each command and by Vercel Cron every minute | No external service; retries with backoff; exactly-once success per consumer. Inngest can replace the runner later without changing producers. |
 | UI | Tailwind CSS + shadcn/ui (Radix) + lucide icons, custom theme, light/dark | Accessible primitives, original look. |
 | Calendar DnD | dnd-kit, custom scheduler | Crew/resource views without paid libraries. |
 | Charts | Recharts | |
@@ -87,8 +87,16 @@ Installable, service worker caches the app shell and today's jobs. Status update
 
 Claude with tool definitions mapped to domain queries/commands. The assistant acts **as the logged-in user** (same permission checks). Read tools run directly; write tools return a proposed action the user must confirm; bulk messages and refunds always require explicit confirmation. Every tool call is logged in `ai_actions`. The MCP server exposes the same tools with API-key auth.
 
+## 9a. Decisions made during Phase 1 (2026-11-30)
+
+- **Docker is unavailable in the build sandbox**, so local development runs on plain PostgreSQL 16 rather than the Supabase CLI stack. Production still targets Supabase Postgres (or any Postgres 15+).
+- **Tenant isolation** is enforced with Postgres row-level security keyed on transaction-local settings (`app.org_id`, `app.user_id`). Requests use the `crm_app` role (subject to RLS); migrations, auth, webhooks and background jobs use the owner role and must filter by organization explicitly.
+- **Audit logs** are written by database triggers, so every change to sensitive tables is captured with the acting user even if application code forgets.
+- **Next.js 16** with Cache Components disabled: nearly every view is per-user live data.
+- **Forms** submit through server actions; validation errors keep the user's input.
+
 ## 10. Environments
 
-- Local: Supabase CLI (Docker) + Next dev + Inngest dev server. Integrations in test mode.
+- Local: PostgreSQL 16 + `npm run dev`. Integrations in test mode / not connected.
 - Preview/Prod: Vercel + Supabase project (Canada region `ca-central-1` if available on plan).
 - Backups: Supabase daily backups + PITR when on paid plan; monthly restore drill documented.

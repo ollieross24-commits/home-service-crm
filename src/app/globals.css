@@ -1,26 +1,132 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+  Design tokens. Neutral "ink" surfaces with a deep harbour-teal accent.
+  Every color used by components comes from these tokens so light/dark stay consistent.
+*/
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: oklch(0.985 0.002 247);
+  --surface: oklch(1 0 0);
+  --surface-2: oklch(0.97 0.003 247);
+  --foreground: oklch(0.22 0.015 255);
+  --muted-foreground: oklch(0.5 0.015 255);
+  --subtle-foreground: oklch(0.62 0.012 255);
+  --border: oklch(0.91 0.005 255);
+  --border-strong: oklch(0.85 0.008 255);
+  --ring: oklch(0.55 0.1 200);
+
+  --primary: oklch(0.47 0.09 205);
+  --primary-hover: oklch(0.42 0.09 205);
+  --primary-foreground: oklch(0.99 0 0);
+  --primary-soft: oklch(0.95 0.025 200);
+  --primary-soft-foreground: oklch(0.38 0.08 205);
+
+  --success: oklch(0.55 0.13 155);
+  --success-soft: oklch(0.95 0.04 155);
+  --warning: oklch(0.68 0.14 70);
+  --warning-soft: oklch(0.96 0.05 85);
+  --danger: oklch(0.56 0.19 25);
+  --danger-soft: oklch(0.96 0.03 25);
+  --info: oklch(0.56 0.14 250);
+  --info-soft: oklch(0.95 0.03 250);
+
+  --sidebar: oklch(0.975 0.003 247);
+  --sidebar-active: oklch(0.93 0.006 247);
+
+  --radius: 0.5rem;
+  --shadow-sm: 0 1px 2px 0 rgb(15 23 42 / 0.05);
+  --shadow-md: 0 4px 12px -2px rgb(15 23 42 / 0.08), 0 2px 4px -2px rgb(15 23 42 / 0.05);
+  --shadow-lg: 0 16px 40px -8px rgb(15 23 42 / 0.18);
+}
+
+.dark {
+  --background: oklch(0.17 0.008 255);
+  --surface: oklch(0.205 0.009 255);
+  --surface-2: oklch(0.24 0.01 255);
+  --foreground: oklch(0.95 0.004 255);
+  --muted-foreground: oklch(0.72 0.012 255);
+  --subtle-foreground: oklch(0.6 0.012 255);
+  --border: oklch(0.3 0.01 255);
+  --border-strong: oklch(0.37 0.012 255);
+  --ring: oklch(0.68 0.1 200);
+
+  --primary: oklch(0.7 0.11 200);
+  --primary-hover: oklch(0.76 0.1 200);
+  --primary-foreground: oklch(0.18 0.02 220);
+  --primary-soft: oklch(0.3 0.045 210);
+  --primary-soft-foreground: oklch(0.85 0.08 200);
+
+  --success: oklch(0.7 0.14 155);
+  --success-soft: oklch(0.3 0.05 155);
+  --warning: oklch(0.78 0.14 80);
+  --warning-soft: oklch(0.32 0.05 80);
+  --danger: oklch(0.68 0.18 25);
+  --danger-soft: oklch(0.3 0.06 25);
+  --info: oklch(0.7 0.13 250);
+  --info-soft: oklch(0.3 0.05 250);
+
+  --sidebar: oklch(0.19 0.008 255);
+  --sidebar-active: oklch(0.26 0.01 255);
+
+  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.3);
+  --shadow-md: 0 4px 12px -2px rgb(0 0 0 / 0.4);
+  --shadow-lg: 0 16px 40px -8px rgb(0 0 0 / 0.6);
 }
 
 @theme inline {
   --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-subtle-foreground: var(--subtle-foreground);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-ring: var(--ring);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-soft-foreground: var(--primary-soft-foreground);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-active: var(--sidebar-active);
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --radius-sm: calc(var(--radius) - 2px);
+  --radius-md: var(--radius);
+  --radius-lg: calc(var(--radius) + 2px);
+  --shadow-sm: var(--shadow-sm);
+  --shadow-md: var(--shadow-md);
+  --shadow-lg: var(--shadow-lg);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  * {
+    border-color: var(--border);
   }
-}
-
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-feature-settings: "cv11", "ss01";
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
 }

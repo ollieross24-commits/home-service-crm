@@ -18,3 +18,14 @@ Failed payment · duplicate webhook · partial payment · partial refund · disp
 
 ## Checklist statuses
 Not started → In progress → Implemented → Tested → Verified (only after the test run is recorded in CHANGELOG).
+
+## How to run
+
+```bash
+npm test            # unit + integration (uses database crm_test)
+npm run e2e         # browser tests (uses database crm_e2e, starts the app on :3100)
+```
+
+## Latest results (2026-11-30)
+- Vitest: 21 passed (tenancy ×7, team ×7, permissions ×4, holidays ×3).
+- Playwright desktop: 8 passed (first-run setup, setup closed, settings + validation, invite → accept → limited access, notification + deactivation, password reset, wrong password, search).

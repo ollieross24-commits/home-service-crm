@@ -9,6 +9,7 @@ import { sendEmail } from "@/server/integrations/email";
 import { emailLayout } from "@/server/integrations/email/templates";
 import { escapeHtml } from "@/lib/html";
 import { slugify } from "@/lib/utils";
+import { scheduleEventProcessing } from "@/server/events/schedule";
 import { defineCommand, query } from "../_core/command";
 import type { Actor } from "../_core/actor";
 import { conflict, forbidden, invalid, notFound, precondition } from "../_core/errors";
@@ -238,6 +239,7 @@ export async function acceptInvitation(userId: string, userEmail: string, token:
     await tx.execute(sql`insert into domain_events (organization_id, type, entity_type, entity_id, actor_user_id, payload)
       values (${inv.organizationId}, 'member.joined', 'user', ${userId}, ${userId}, ${JSON.stringify({ email: inv.email })}::jsonb)`);
   });
+  scheduleEventProcessing();
   return { organizationId: inv.organizationId };
 }
 

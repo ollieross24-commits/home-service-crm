@@ -1,0 +1,36 @@
+import { defineConfig, devices } from "@playwright/test";
+import { config } from "dotenv";
+import { existsSync } from "node:fs";
+
+const CHROMIUM = process.env.PW_CHROMIUM_PATH ?? "/opt/pw-browsers/chromium";
+
+const env = config({ path: ".env.e2e", processEnv: {} }).parsed ?? {};
+
+export default defineConfig({
+  testDir: "tests/e2e",
+  fullyParallel: false,
+  workers: 1,
+  retries: 0,
+  timeout: 60_000,
+  expect: { timeout: 10_000 },
+  reporter: [["list"]],
+  globalSetup: "./tests/e2e/global-setup.ts",
+  use: {
+    baseURL: "http://localhost:3100",
+    trace: "off",
+    screenshot: "only-on-failure",
+    // Use the preinstalled Chromium when present (CI images / cloud sandboxes).
+    launchOptions: existsSync(CHROMIUM) ? { executablePath: CHROMIUM } : {},
+  },
+  projects: [
+    { name: "desktop", use: { ...devices["Desktop Chrome"] } },
+    { name: "mobile", use: { ...devices["Pixel 7"] }, testMatch: /mobile\..*\.spec\.ts/ },
+  ],
+  webServer: {
+    command: "npx next dev -p 3100",
+    url: "http://localhost:3100/login",
+    reuseExistingServer: true,
+    timeout: 180_000,
+    env: { ...env, NEXT_TELEMETRY_DISABLED: "1" },
+  },
+});
