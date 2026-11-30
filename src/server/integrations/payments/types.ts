@@ -1,0 +1,33 @@
+export type CheckoutRequest = {
+  organizationId: string;
+  invoiceId: string;
+  invoiceNumber: number;
+  customerId: string;
+  customerEmail: string | null;
+  amountCents: number;
+  tipCents: number;
+  currency: string;
+  description: string;
+  successUrl: string;
+  cancelUrl: string;
+  /** Ask the customer's permission to save the card for future visits. */
+  saveCard: boolean;
+};
+
+export type CheckoutSession = { url: string; ref: string };
+
+export type ProviderEvent =
+  | { kind: "payment.succeeded"; eventId: string; organizationId: string | null; invoiceId: string | null; checkoutRef: string | null; paymentRef: string; amountCents: number; tipCents: number; feeCents: number | null; at: Date; card?: { brand: string; last4: string; expMonth: number; expYear: number } | null; providerCustomerId?: string | null; paymentMethodId?: string | null }
+  | { kind: "payment.failed"; eventId: string; organizationId: string | null; invoiceId: string | null; checkoutRef: string | null; paymentRef: string; amountCents: number; reason: string; at: Date }
+  | { kind: "refund.updated"; eventId: string; paymentRef: string; refundRef: string; amountCents: number; status: "pending" | "succeeded" | "failed" | "canceled"; at: Date }
+  | { kind: "dispute.updated"; eventId: string; paymentRef: string; disputeRef: string; amountCents: number; status: string; reason: string | null; evidenceDueBy: Date | null; closed: boolean; at: Date }
+  | { kind: "ignored"; eventId: string; type: string };
+
+export interface PaymentProvider {
+  readonly name: "stripe";
+  isConfigured(): boolean;
+  createCheckout(req: CheckoutRequest): Promise<CheckoutSession>;
+  refund(paymentRef: string, amountCents: number, reason?: string): Promise<{ ref: string; status: "pending" | "succeeded" | "failed" | "canceled" }>;
+  /** Verifies the signature and normalizes the event. Throws on a bad signature. */
+  parseWebhook(rawBody: string, signature: string | null): Promise<{ eventId: string; type: string; payload: unknown; normalized: ProviderEvent }>;
+}

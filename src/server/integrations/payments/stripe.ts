@@ -1,0 +1,123 @@
+import "server-only";
+import Stripe from "stripe";
+import type { CheckoutRequest, PaymentProvider, ProviderEvent } from "./types";
+
+function client() {
+  const key = process.env.STRIPE_SECRET_KEY;
+  if (!key) throw new Error("Stripe isn't connected");
+  return new Stripe(key);
+}
+
+const md = (o: Stripe.Metadata | null | undefined, k: string) => (o && typeof o[k] === "string" ? (o[k] as string) : null);
+
+export const stripeProvider: PaymentProvider = {
+  name: "stripe",
+  isConfigured: () => Boolean(process.env.STRIPE_SECRET_KEY && process.env.STRIPE_WEBHOOK_SECRET),
+
+  async createCheckout(req: CheckoutRequest) {
+    const s = client();
+    const metadata = { organization_id: req.organizationId, invoice_id: req.invoiceId, customer_id: req.customerId, tip_cents: String(req.tipCents) };
+    const lineItems: Stripe.Checkout.SessionCreateParams.LineItem[] = [
+      { quantity: 1, price_data: { currency: req.currency.toLowerCase(), unit_amount: req.amountCents, product_data: { name: req.description } } },
+    ];
+    if (req.tipCents > 0) lineItems.push({ quantity: 1, price_data: { currency: req.currency.toLowerCase(), unit_amount: req.tipCents, product_data: { name: "Tip for the crew" } } });
+    const session = await s.checkout.sessions.create({
+      mode: "payment",
+      line_items: lineItems,
+      customer_email: req.customerEmail ?? undefined,
+      customer_creation: req.saveCard ? "always" : "if_required",
+      payment_intent_data: { metadata, setup_future_usage: req.saveCard ? "off_session" : undefined },
+      metadata,
+      success_url: req.successUrl,
+      cancel_url: req.cancelUrl,
+    });
+    if (!session.url) throw new Error("Stripe didn't return a checkout link");
+    return { url: session.url, ref: session.id };
+  },
+
+  async refund(paymentRef, amountCents, reason) {
+    const r = await client().refunds.create({ payment_intent: paymentRef, amount: amountCents, metadata: reason ? { reason } : undefined });
+    return { ref: r.id, status: (r.status === "succeeded" ? "succeeded" : r.status === "failed" ? "failed" : r.status === "canceled" ? "canceled" : "pending") as "pending" };
+  },
+
+  async parseWebhook(rawBody, signature) {
+    const secret = process.env.STRIPE_WEBHOOK_SECRET;
+    if (!secret) throw new Error("Stripe webhook secret isn't configured");
+    if (!signature) throw new Error("Missing Stripe-Signature header");
+    // Signature verification is the gate: nothing in the body is trusted before it passes.
+    const event = Stripe.webhooks.constructEvent(rawBody, signature, secret);
+    return { eventId: event.id, type: event.type, payload: event, normalized: normalize(event) };
+  },
+};
+
+function normalize(event: Stripe.Event): ProviderEvent {
+  const at = new Date(event.created * 1000);
+  switch (event.type) {
+    case "checkout.session.completed":
+    case "checkout.session.async_payment_succeeded": {
+      const s = event.data.object as Stripe.Checkout.Session;
+      if (s.payment_status !== "paid") return { kind: "ignored", eventId: event.id, type: event.type };
+      const tip = Number(md(s.metadata, "tip_cents") ?? 0);
+      const pi = typeof s.payment_intent === "string" ? s.payment_intent : (s.payment_intent?.id ?? s.id);
+      return {
+        kind: "payment.succeeded",
+        eventId: event.id,
+        organizationId: md(s.metadata, "organization_id"),
+        invoiceId: md(s.metadata, "invoice_id"),
+        checkoutRef: s.id,
+        paymentRef: pi,
+        amountCents: (s.amount_total ?? 0) - tip,
+        tipCents: tip,
+        feeCents: null,
+        at,
+        providerCustomerId: typeof s.customer === "string" ? s.customer : (s.customer?.id ?? null),
+      };
+    }
+    case "checkout.session.async_payment_failed": {
+      const s = event.data.object as Stripe.Checkout.Session;
+      const pi = typeof s.payment_intent === "string" ? s.payment_intent : s.id;
+      return { kind: "payment.failed", eventId: event.id, organizationId: md(s.metadata, "organization_id"), invoiceId: md(s.metadata, "invoice_id"), checkoutRef: s.id, paymentRef: pi, amountCents: s.amount_total ?? 0, reason: "The bank declined the payment", at };
+    }
+    case "payment_intent.payment_failed": {
+      const pi = event.data.object as Stripe.PaymentIntent;
+      return {
+        kind: "payment.failed",
+        eventId: event.id,
+        organizationId: md(pi.metadata, "organization_id"),
+        invoiceId: md(pi.metadata, "invoice_id"),
+        checkoutRef: null,
+        paymentRef: pi.id,
+        amountCents: pi.amount,
+        reason: pi.last_payment_error?.message ?? "Payment failed",
+        at,
+      };
+    }
+    case "refund.created":
+    case "refund.updated": {
+      const r = event.data.object as Stripe.Refund;
+      const pi = typeof r.payment_intent === "string" ? r.payment_intent : (r.payment_intent?.id ?? "");
+      const status = r.status === "succeeded" ? "succeeded" : r.status === "failed" ? "failed" : r.status === "canceled" ? "canceled" : "pending";
+      return { kind: "refund.updated", eventId: event.id, paymentRef: pi, refundRef: r.id, amountCents: r.amount, status, at };
+    }
+    case "charge.dispute.created":
+    case "charge.dispute.updated":
+    case "charge.dispute.closed": {
+      const d = event.data.object as Stripe.Dispute;
+      const pi = typeof d.payment_intent === "string" ? d.payment_intent : (d.payment_intent?.id ?? "");
+      return {
+        kind: "dispute.updated",
+        eventId: event.id,
+        paymentRef: pi,
+        disputeRef: d.id,
+        amountCents: d.amount,
+        status: d.status,
+        reason: d.reason ?? null,
+        evidenceDueBy: d.evidence_details?.due_by ? new Date(d.evidence_details.due_by * 1000) : null,
+        closed: event.type === "charge.dispute.closed",
+        at,
+      };
+    }
+    default:
+      return { kind: "ignored", eventId: event.id, type: event.type };
+  }
+}
