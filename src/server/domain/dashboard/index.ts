@@ -2,7 +2,7 @@ import "server-only";
 import { TZDate } from "@date-fns/tz";
 import { addDays, addMonths, addWeeks, addYears, startOfMonth, startOfWeek, startOfYear } from "date-fns";
 import { and, asc, eq, gte, inArray, isNull, lt, sql } from "drizzle-orm";
-import { customers, estimates, jobAssignments, jobs, leads, memberships, tasks, user } from "@/server/db/schema";
+import { customers, estimates, jobs, leads, memberships, tasks, user } from "@/server/db/schema";
 import { query } from "../_core/command";
 import { can, type Actor } from "../_core/actor";
 
@@ -21,7 +21,7 @@ export function periodRange(period: Period, tz: string, now = new Date()) {
       prev = (d) => addDays(d, -1);
       break;
     case "week":
-      start = startOfWeek(z, { weekStartsOn: 1 });
+      start = startOfWeek(z, { weekStartsOn: 0 });
       start.setHours(0, 0, 0, 0);
       next = (d) => addWeeks(d, 1);
       prev = (d) => addWeeks(d, -1);
