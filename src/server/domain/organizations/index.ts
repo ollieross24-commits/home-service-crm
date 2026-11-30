@@ -1,0 +1,273 @@
+import "server-only";
+import { z } from "zod";
+import { and, asc, count, eq, ne } from "drizzle-orm";
+import { systemDb, withSystemTenant, type Tx } from "@/server/db/client";
+import { holidays, memberships, organizations, roles, taxRates, type BusinessHours } from "@/server/db/schema";
+import { SYSTEM_ROLES, type SystemRoleKey } from "@/server/auth/permissions";
+import { defineCommand, query } from "../_core/command";
+import type { Actor } from "../_core/actor";
+import { conflict, notFound, precondition } from "../_core/errors";
+import { slugify } from "@/lib/utils";
+import { statutoryHolidays } from "@/lib/holidays";
+
+export const DEFAULT_BUSINESS_HOURS: BusinessHours = {
+  mon: { open: "08:00", close: "18:00" },
+  tue: { open: "08:00", close: "18:00" },
+  wed: { open: "08:00", close: "18:00" },
+  thu: { open: "08:00", close: "18:00" },
+  fri: { open: "08:00", close: "18:00" },
+  sat: { open: "09:00", close: "15:00" },
+  sun: null,
+};
+
+const PROVINCE_TAX: Record<string, { name: string; rateBps: number }[]> = {
+  // Defaults offered at setup; businesses can change them.
+  PE: [{ name: "HST", rateBps: 1500 }],
+  NS: [{ name: "HST", rateBps: 1400 }],
+  NB: [{ name: "HST", rateBps: 1500 }],
+  NL: [{ name: "HST", rateBps: 1500 }],
+  ON: [{ name: "HST", rateBps: 1300 }],
+};
+
+export async function seedSystemRoles(tx: Tx, organizationId: string) {
+  const rows = await tx
+    .insert(roles)
+    .values(
+      (Object.keys(SYSTEM_ROLES) as SystemRoleKey[]).map((key) => ({
+        organizationId,
+        key,
+        name: SYSTEM_ROLES[key].name,
+        description: SYSTEM_ROLES[key].description,
+        isSystem: true,
+        permissions: SYSTEM_ROLES[key].permissions,
+      })),
+    )
+    .returning({ id: roles.id, key: roles.key });
+  return Object.fromEntries(rows.map((r) => [r.key, r.id])) as Record<SystemRoleKey, string>;
+}
+
+export const setupOrganizationInput = z.object({
+  name: z.string().trim().min(2, "Enter your business name").max(120),
+  province: z.string().length(2),
+  timezone: z.string().min(3).default("America/Halifax"),
+  phone: z.string().trim().max(40).optional().or(z.literal("")),
+  email: z.email().optional().or(z.literal("")),
+});
+
+/**
+ * First-run setup. Creates the organization, system roles, owner membership, default tax rate and holidays.
+ * Allowed only when the user has no membership yet and (for now) no organization exists.
+ */
+export async function setupOrganization(userId: string, raw: z.input<typeof setupOrganizationInput>) {
+  const input = setupOrganizationInput.parse(raw);
+  const db = systemDb();
+  const [{ n }] = await db.select({ n: count() }).from(organizations);
+  if (n > 0 && process.env.ALLOW_MULTIPLE_ORGS !== "true") {
+    throw precondition("This installation already has a business set up. Ask the owner for an invitation.");
+  }
+  const [{ m }] = await db.select({ m: count() }).from(memberships).where(eq(memberships.userId, userId));
+  if (m > 0) throw conflict("You already belong to a business.");
+
+  const orgId = crypto.randomUUID();
+  await withSystemTenant({ organizationId: orgId, userId }, async (tx) => {
+    let slug = slugify(input.name) || "business";
+    const [{ s }] = await tx.select({ s: count() }).from(organizations).where(eq(organizations.slug, slug));
+    if (s > 0) slug = `${slug}-${orgId.slice(0, 6)}`;
+    await tx.insert(organizations).values({
+      id: orgId,
+      name: input.name,
+      slug,
+      province: input.province,
+      timezone: input.timezone,
+      phone: input.phone || null,
+      email: input.email || null,
+      businessHours: DEFAULT_BUSINESS_HOURS,
+      settings: {
+        bookingIntervalMinutes: 30,
+        defaultTravelBufferMinutes: 15,
+        invoiceDueDays: 14,
+        estimateValidDays: 30,
+        minBookingNoticeHours: 24,
+      },
+    });
+    const roleIds = await seedSystemRoles(tx, orgId);
+    await tx.insert(memberships).values({ organizationId: orgId, userId, roleId: roleIds.owner, status: "active", title: "Owner" });
+    const taxes = PROVINCE_TAX[input.province] ?? [{ name: "GST", rateBps: 500 }];
+    await tx.insert(taxRates).values(taxes.map((t, i) => ({ organizationId: orgId, name: t.name, rateBps: t.rateBps, isDefault: i === 0 })));
+    const year = new Date().getFullYear();
+    const hol = [...(statutoryHolidays(input.province, year) ?? []), ...(statutoryHolidays(input.province, year + 1) ?? [])];
+    if (hol.length) {
+      await tx.insert(holidays).values(hol.map((h) => ({ organizationId: orgId, date: h.date, name: h.name, closed: true }))).onConflictDoNothing();
+    }
+  });
+  return { organizationId: orgId };
+}
+
+// ---------- Queries ----------
+
+export async function getOrganization(actor: Actor) {
+  return query(actor, null, async (tx) => {
+    const [org] = await tx.select().from(organizations).where(eq(organizations.id, actor.organizationId));
+    if (!org) throw notFound("Business");
+    return org;
+  });
+}
+
+export async function listTaxRates(actor: Actor) {
+  return query(actor, null, (tx) =>
+    tx.select().from(taxRates).where(eq(taxRates.organizationId, actor.organizationId)).orderBy(asc(taxRates.name)),
+  );
+}
+
+export async function listHolidays(actor: Actor) {
+  return query(actor, null, (tx) =>
+    tx.select().from(holidays).where(eq(holidays.organizationId, actor.organizationId)).orderBy(asc(holidays.date)),
+  );
+}
+
+// ---------- Commands ----------
+
+const optionalText = (max = 200) => z.string().trim().max(max).optional().transform((v) => (v ? v : null));
+
+export const updateCompanyProfile = defineCommand({
+  name: "organizations.updateProfile",
+  permission: "settings.manage",
+  input: z.object({
+    name: z.string().trim().min(2).max(120),
+    legalName: optionalText(),
+    email: z.union([z.email(), z.literal("")]).optional().transform((v) => v || null),
+    phone: optionalText(40),
+    website: optionalText(200),
+    addressLine1: optionalText(),
+    addressLine2: optionalText(),
+    city: optionalText(80),
+    province: z.string().length(2),
+    postalCode: optionalText(10),
+    timezone: z.string().min(3),
+    taxNumber: optionalText(40),
+    logoUrl: z.union([z.url(), z.literal("")]).optional().transform((v) => v || null),
+    primaryColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+  }),
+  run: async ({ tx, actor, emit }, input) => {
+    const { primaryColor, ...rest } = input;
+    const [cur] = await tx.select({ branding: organizations.branding }).from(organizations).where(eq(organizations.id, actor.organizationId));
+    await tx
+      .update(organizations)
+      .set({ ...rest, branding: { ...(cur?.branding ?? {}), ...(primaryColor ? { primaryColor } : {}) } })
+      .where(eq(organizations.id, actor.organizationId));
+    await emit({ type: "organization.updated", entityType: "organization", entityId: actor.organizationId });
+  },
+});
+
+const timeStr = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use HH:MM");
+const dayHours = z
+  .object({ open: timeStr, close: timeStr })
+  .refine((d) => d.open < d.close, "Closing time must be after opening time")
+  .nullable();
+
+export const updateBusinessHours = defineCommand({
+  name: "organizations.updateBusinessHours",
+  permission: "settings.manage",
+  input: z.object({ mon: dayHours, tue: dayHours, wed: dayHours, thu: dayHours, fri: dayHours, sat: dayHours, sun: dayHours }),
+  run: async ({ tx, actor }, input) => {
+    await tx.update(organizations).set({ businessHours: input }).where(eq(organizations.id, actor.organizationId));
+  },
+});
+
+export const updateOperationalSettings = defineCommand({
+  name: "organizations.updateOperationalSettings",
+  permission: "settings.manage",
+  input: z.object({
+    bookingIntervalMinutes: z.coerce.number().int().refine((v) => [15, 30, 60].includes(v), "Choose 15, 30 or 60"),
+    minJobPriceCents: z.coerce.number().int().min(0).max(10_000_000),
+    minJobDurationMinutes: z.coerce.number().int().min(0).max(24 * 60),
+    defaultTravelBufferMinutes: z.coerce.number().int().min(0).max(240),
+    invoiceDueDays: z.coerce.number().int().min(0).max(120),
+    estimateValidDays: z.coerce.number().int().min(1).max(365),
+    minBookingNoticeHours: z.coerce.number().int().min(0).max(24 * 30),
+    googleReviewUrl: z.union([z.url(), z.literal("")]).optional(),
+    confirmationTerms: z.string().max(10_000).optional(),
+  }),
+  run: async ({ tx, actor }, input) => {
+    const [cur] = await tx.select({ settings: organizations.settings }).from(organizations).where(eq(organizations.id, actor.organizationId));
+    await tx
+      .update(organizations)
+      .set({ settings: { ...(cur?.settings ?? {}), ...input, googleReviewUrl: input.googleReviewUrl || undefined } })
+      .where(eq(organizations.id, actor.organizationId));
+  },
+});
+
+export const upsertTaxRate = defineCommand({
+  name: "organizations.upsertTaxRate",
+  permission: "settings.manage",
+  input: z.object({
+    id: z.uuid().optional(),
+    name: z.string().trim().min(1).max(40),
+    ratePercent: z.coerce.number().min(0).max(100),
+    isDefault: z.coerce.boolean().default(false),
+    active: z.coerce.boolean().default(true),
+  }),
+  run: async ({ tx, actor }, input) => {
+    const values = {
+      organizationId: actor.organizationId,
+      name: input.name,
+      rateBps: Math.round(input.ratePercent * 100),
+      isDefault: input.isDefault,
+      active: input.active,
+    };
+    let id = input.id;
+    if (id) {
+      const res = await tx.update(taxRates).set(values).where(and(eq(taxRates.id, id), eq(taxRates.organizationId, actor.organizationId))).returning({ id: taxRates.id });
+      if (!res.length) throw notFound("Tax rate");
+    } else {
+      [{ id }] = await tx.insert(taxRates).values(values).returning({ id: taxRates.id });
+    }
+    if (input.isDefault) {
+      await tx.update(taxRates).set({ isDefault: false }).where(and(eq(taxRates.organizationId, actor.organizationId), ne(taxRates.id, id!)));
+    }
+    return { id: id! };
+  },
+});
+
+export const addHoliday = defineCommand({
+  name: "organizations.addHoliday",
+  permission: "settings.manage",
+  input: z.object({
+    date: z.iso.date(),
+    name: z.string().trim().min(1).max(80),
+    closed: z.coerce.boolean().default(true),
+  }),
+  run: async ({ tx, actor }, input) => {
+    const [row] = await tx
+      .insert(holidays)
+      .values({ organizationId: actor.organizationId, ...input })
+      .onConflictDoUpdate({ target: [holidays.organizationId, holidays.date], set: { name: input.name, closed: input.closed } })
+      .returning({ id: holidays.id });
+    return row;
+  },
+});
+
+export const removeHoliday = defineCommand({
+  name: "organizations.removeHoliday",
+  permission: "settings.manage",
+  input: z.object({ id: z.uuid() }),
+  run: async ({ tx, actor }, input) => {
+    await tx.delete(holidays).where(and(eq(holidays.id, input.id), eq(holidays.organizationId, actor.organizationId)));
+  },
+});
+
+export const addStatutoryHolidays = defineCommand({
+  name: "organizations.addStatutoryHolidays",
+  permission: "settings.manage",
+  input: z.object({ year: z.coerce.number().int().min(2000).max(2100) }),
+  run: async ({ tx, actor }, input) => {
+    const [org] = await tx.select({ province: organizations.province }).from(organizations).where(eq(organizations.id, actor.organizationId));
+    const list = statutoryHolidays(org.province, input.year);
+    if (!list) throw precondition(`Statutory holidays for ${org.province} aren't configured yet. Add them manually.`);
+    await tx
+      .insert(holidays)
+      .values(list.map((h) => ({ organizationId: actor.organizationId, date: h.date, name: h.name, closed: true })))
+      .onConflictDoNothing();
+    return { added: list.length };
+  },
+});

@@ -1,0 +1,3 @@
+import "server-only";
+// Import modules that register event consumers here so the processor always loads them.
+import "@/server/domain/notifications/consumer";

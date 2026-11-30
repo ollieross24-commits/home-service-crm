@@ -1,0 +1,303 @@
+import {
+  boolean,
+  date,
+  index,
+  integer,
+  jsonb,
+  pgEnum,
+  pgTable,
+  text,
+  uniqueIndex,
+  uuid,
+  primaryKey,
+  char,
+} from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import { id, softDelete, timestamps, tstz } from "./_helpers";
+import { user } from "./auth";
+
+export type BusinessHours = Record<
+  "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun",
+  { open: string; close: string } | null
+>;
+
+export type OrgSettings = {
+  bookingIntervalMinutes?: number;
+  minJobPriceCents?: number;
+  minJobDurationMinutes?: number;
+  defaultTravelBufferMinutes?: number;
+  googleReviewUrl?: string;
+  confirmationTerms?: string;
+  invoiceDueDays?: number;
+  estimateValidDays?: number;
+  minBookingNoticeHours?: number;
+};
+
+export type Branding = { primaryColor?: string; accentColor?: string };
+
+export const organizations = pgTable("organizations", {
+  id: id(),
+  name: text("name").notNull(),
+  slug: text("slug").notNull().unique(),
+  legalName: text("legal_name"),
+  email: text("email"),
+  phone: text("phone"),
+  website: text("website"),
+  addressLine1: text("address_line1"),
+  addressLine2: text("address_line2"),
+  city: text("city"),
+  province: char("province", { length: 2 }).notNull().default("PE"),
+  postalCode: text("postal_code"),
+  country: char("country", { length: 2 }).notNull().default("CA"),
+  timezone: text("timezone").notNull().default("America/Halifax"),
+  currency: char("currency", { length: 3 }).notNull().default("CAD"),
+  taxNumber: text("tax_number"),
+  logoUrl: text("logo_url"),
+  branding: jsonb("branding").$type<Branding>().notNull().default({}),
+  businessHours: jsonb("business_hours").$type<BusinessHours>().notNull(),
+  settings: jsonb("settings").$type<OrgSettings>().notNull().default({}),
+  ...timestamps(),
+  ...softDelete(),
+});
+
+export const roles = pgTable(
+  "roles",
+  {
+    id: id(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    key: text("key").notNull(),
+    name: text("name").notNull(),
+    description: text("description"),
+    isSystem: boolean("is_system").notNull().default(false),
+    permissions: text("permissions").array().notNull().default(sql`'{}'::text[]`),
+    ...timestamps(),
+  },
+  (t) => [uniqueIndex("roles_org_key_uq").on(t.organizationId, t.key)],
+);
+
+export const membershipStatus = pgEnum("membership_status", ["active", "deactivated"]);
+
+export const memberships = pgTable(
+  "memberships",
+  {
+    id: id(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    roleId: uuid("role_id")
+      .notNull()
+      .references(() => roles.id),
+    status: membershipStatus("status").notNull().default("active"),
+    title: text("title"),
+    phone: text("phone"),
+    color: text("color"),
+    deactivatedAt: tstz("deactivated_at"),
+    ...timestamps(),
+  },
+  (t) => [
+    uniqueIndex("memberships_org_user_uq").on(t.organizationId, t.userId),
+    index("memberships_user_idx").on(t.userId),
+  ],
+);
+
+export const invitations = pgTable(
+  "invitations",
+  {
+    id: id(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    email: text("email").notNull(),
+    name: text("name"),
+    roleId: uuid("role_id")
+      .notNull()
+      .references(() => roles.id),
+    tokenHash: text("token_hash").notNull().unique(),
+    invitedBy: uuid("invited_by").references(() => user.id),
+    expiresAt: tstz("expires_at").notNull(),
+    acceptedAt: tstz("accepted_at"),
+    revokedAt: tstz("revoked_at"),
+    ...timestamps(),
+  },
+  (t) => [index("invitations_org_idx").on(t.organizationId), index("invitations_email_idx").on(t.email)],
+);
+
+export const auditLogs = pgTable(
+  "audit_logs",
+  {
+    id: id(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    actorUserId: uuid("actor_user_id"),
+    actorType: text("actor_type").notNull().default("user"),
+    action: text("action").notNull(),
+    entityType: text("entity_type").notNull(),
+    entityId: uuid("entity_id"),
+    before: jsonb("before"),
+    after: jsonb("after"),
+    ip: text("ip"),
+    createdAt: tstz("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    index("audit_logs_org_created_idx").on(t.organizationId, t.createdAt),
+    index("audit_logs_entity_idx").on(t.organizationId, t.entityType, t.entityId),
+  ],
+);
+
+// Transactional outbox. Written in the same transaction as the change it describes.
+export const domainEvents = pgTable(
+  "domain_events",
+  {
+    id: id(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    type: text("type").notNull(),
+    entityType: text("entity_type"),
+    entityId: uuid("entity_id"),
+    payload: jsonb("payload").notNull().default({}),
+    actorUserId: uuid("actor_user_id"),
+    occurredAt: tstz("occurred_at").notNull().defaultNow(),
+  },
+  (t) => [
+    index("domain_events_org_time_idx").on(t.organizationId, t.occurredAt),
+    index("domain_events_type_idx").on(t.type, t.occurredAt),
+    index("domain_events_entity_idx").on(t.organizationId, t.entityType, t.entityId),
+  ],
+);
+
+export const eventConsumptionStatus = pgEnum("event_consumption_status", ["done", "failed", "skipped"]);
+
+// One row per (consumer, event). Guarantees each consumer handles an event at most once successfully.
+export const eventConsumptions = pgTable(
+  "event_consumptions",
+  {
+    consumer: text("consumer").notNull(),
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => domainEvents.id, { onDelete: "cascade" }),
+    status: eventConsumptionStatus("status").notNull(),
+    attempts: integer("attempts").notNull().default(1),
+    lastError: text("last_error"),
+    nextAttemptAt: tstz("next_attempt_at"),
+    processedAt: tstz("processed_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.consumer, t.eventId] })],
+);
+
+export const taxRates = pgTable(
+  "tax_rates",
+  {
+    id: id(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    // basis points: 1500 = 15.00%
+    rateBps: integer("rate_bps").notNull(),
+    isDefault: boolean("is_default").notNull().default(false),
+    active: boolean("active").notNull().default(true),
+    ...timestamps(),
+  },
+  (t) => [index("tax_rates_org_idx").on(t.organizationId)],
+);
+
+export const holidays = pgTable(
+  "holidays",
+  {
+    id: id(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    date: date("date").notNull(),
+    name: text("name").notNull(),
+    closed: boolean("closed").notNull().default(true),
+    ...timestamps(),
+  },
+  (t) => [uniqueIndex("holidays_org_date_uq").on(t.organizationId, t.date)],
+);
+
+export const emailStatus = pgEnum("email_status", ["queued", "sent", "delivered", "bounced", "failed", "not_sent"]);
+
+// Every email the system tries to send, with its real outcome.
+export const outboundEmails = pgTable(
+  "outbound_emails",
+  {
+    id: id(),
+    organizationId: uuid("organization_id").references(() => organizations.id, { onDelete: "cascade" }),
+    toAddress: text("to_address").notNull(),
+    subject: text("subject").notNull(),
+    html: text("html").notNull(),
+    text: text("text"),
+    category: text("category").notNull(),
+    provider: text("provider"),
+    providerMessageId: text("provider_message_id"),
+    status: emailStatus("status").notNull().default("queued"),
+    error: text("error"),
+    entityType: text("entity_type"),
+    entityId: uuid("entity_id"),
+    sentAt: tstz("sent_at"),
+    createdAt: tstz("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("outbound_emails_org_idx").on(t.organizationId, t.createdAt)],
+);
+
+export const notifications = pgTable(
+  "notifications",
+  {
+    id: id(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    type: text("type").notNull(),
+    title: text("title").notNull(),
+    body: text("body"),
+    link: text("link"),
+    readAt: tstz("read_at"),
+    createdAt: tstz("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("notifications_user_idx").on(t.organizationId, t.userId, t.createdAt)],
+);
+
+export const integrationStatus = pgEnum("integration_status", ["not_connected", "connected", "error"]);
+
+export const integrations = pgTable(
+  "integrations",
+  {
+    id: id(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    provider: text("provider").notNull(),
+    status: integrationStatus("status").notNull().default("not_connected"),
+    // Non-secret config only. Secrets are stored encrypted in `credentials_encrypted`.
+    config: jsonb("config").notNull().default({}),
+    credentialsEncrypted: text("credentials_encrypted"),
+    lastError: text("last_error"),
+    connectedAt: tstz("connected_at"),
+    ...timestamps(),
+  },
+  (t) => [uniqueIndex("integrations_org_provider_uq").on(t.organizationId, t.provider)],
+);
+
+// Per-org sequential numbers (invoice #1001, estimate #2001 ...) without gaps from races.
+export const numberSequences = pgTable(
+  "number_sequences",
+  {
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    key: text("key").notNull(),
+    nextValue: integer("next_value").notNull().default(1001),
+  },
+  (t) => [primaryKey({ columns: [t.organizationId, t.key] })],
+);

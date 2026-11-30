@@ -1,0 +1,82 @@
+import "server-only";
+import postgres from "postgres";
+import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
+import { sql } from "drizzle-orm";
+import * as schema from "./schema";
+
+export type Schema = typeof schema;
+export type Db = PostgresJsDatabase<Schema>;
+export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
+export type DbOrTx = Db | Tx;
+
+type Clients = { ownerSql: postgres.Sql; appSql: postgres.Sql; ownerDb: Db; appDb: Db };
+
+const globalForDb = globalThis as unknown as { __crmDb?: Clients };
+
+function createClients(): Clients {
+  const ownerUrl = process.env.DATABASE_URL;
+  const appUrl = process.env.APP_DATABASE_URL;
+  if (!ownerUrl || !appUrl) throw new Error("DATABASE_URL and APP_DATABASE_URL must be set");
+  const ownerSql = postgres(ownerUrl, { max: 5, onnotice: () => {} });
+  const appSql = postgres(appUrl, { max: 10, onnotice: () => {} });
+  return {
+    ownerSql,
+    appSql,
+    ownerDb: drizzle(ownerSql, { schema }),
+    appDb: drizzle(appSql, { schema }),
+  };
+}
+
+function clients(): Clients {
+  if (!globalForDb.__crmDb) globalForDb.__crmDb = createClients();
+  return globalForDb.__crmDb;
+}
+
+/**
+ * Owner connection. Bypasses row-level security.
+ * Only for: auth library, migrations, background jobs, webhooks and tenant resolution.
+ * Every query through it must filter by organization explicitly.
+ */
+export const systemDb = (): Db => clients().ownerDb;
+
+/** Raw owner-connection client (postgres.js), e.g. for advisory locks on a reserved connection. */
+export const systemSql = (): postgres.Sql => clients().ownerSql;
+
+/**
+ * Run `fn` in a transaction on the RLS-restricted app connection,
+ * scoped to one organization and acting user.
+ */
+export async function withTenant<T>(
+  scope: { organizationId: string; userId: string | null },
+  fn: (tx: Tx) => Promise<T>,
+): Promise<T> {
+  return clients().appDb.transaction(async (tx) => {
+    await tx.execute(
+      sql`select set_config('app.org_id', ${scope.organizationId}, true), set_config('app.user_id', ${scope.userId ?? ""}, true)`,
+    );
+    return fn(tx);
+  });
+}
+
+/**
+ * Owner-connection transaction that still sets the org/user settings so audit triggers
+ * attribute changes correctly. Used by background jobs and webhooks.
+ */
+export async function withSystemTenant<T>(
+  scope: { organizationId: string; userId?: string | null },
+  fn: (tx: Tx) => Promise<T>,
+): Promise<T> {
+  return clients().ownerDb.transaction(async (tx) => {
+    await tx.execute(
+      sql`select set_config('app.org_id', ${scope.organizationId}, true), set_config('app.user_id', ${scope.userId ?? ""}, true)`,
+    );
+    return fn(tx);
+  });
+}
+
+export async function closeDb() {
+  const c = globalForDb.__crmDb;
+  if (!c) return;
+  await Promise.all([c.ownerSql.end(), c.appSql.end()]);
+  globalForDb.__crmDb = undefined;
+}

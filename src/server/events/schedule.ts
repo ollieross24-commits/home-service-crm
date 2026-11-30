@@ -1,0 +1,21 @@
+import "server-only";
+
+/**
+ * After a command commits events, process them soon after the response is sent.
+ * Vercel Cron (/api/cron/events) is the safety net that picks up anything missed.
+ */
+export function scheduleEventProcessing() {
+  if (process.env.EVENTS_INLINE === "off") return;
+  void import("next/server")
+    .then(({ after }) => {
+      try {
+        after(async () => {
+          const { processEvents } = await import("./processor");
+          await processEvents({ limit: 100 });
+        });
+      } catch {
+        // Not inside a request (tests, scripts): the cron endpoint or caller processes events.
+      }
+    })
+    .catch(() => {});
+}
