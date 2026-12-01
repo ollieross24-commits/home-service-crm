@@ -251,3 +251,25 @@ export const remittances = pgTable(
   },
   (t) => [uniqueIndex("remittances_org_period_uq").on(t.organizationId, t.period)],
 );
+
+/**
+ * Official payroll parameters for one jurisdiction ("CA" federal + CPP/EI, or a province) from one CRA T4127 edition.
+ * Entered from the published guide and marked verified by a person before any pay run can use them.
+ */
+export const payrollRuleSets = pgTable(
+  "payroll_rule_sets",
+  {
+    id: id(),
+    organizationId: org(),
+    jurisdiction: text("jurisdiction").notNull(), // "CA" or a province code
+    effectiveFrom: date("effective_from").notNull(),
+    edition: text("edition").notNull(), // e.g. "T4127 January 2027 (122nd edition)"
+    parameters: jsonb("parameters").notNull(),
+    sourceUrl: text("source_url"),
+    verifiedAt: tstz("verified_at"),
+    verifiedBy: uuid("verified_by").references(() => user.id, { onDelete: "set null" }),
+    createdBy: uuid("created_by").references(() => user.id, { onDelete: "set null" }),
+    ...timestamps(),
+  },
+  (t) => [uniqueIndex("payroll_rule_sets_uq").on(t.organizationId, t.jurisdiction, t.effectiveFrom)],
+);

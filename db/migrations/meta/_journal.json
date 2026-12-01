@@ -71,6 +71,20 @@
       "when": 1796096369478,
       "tag": "0009_people_payroll_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796118466151,
+      "tag": "0010_payroll_rule_sets",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796118466948,
+      "tag": "0011_payroll_rule_sets_rls",
+      "breakpoints": true
     }
   ]
 }
