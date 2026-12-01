@@ -1,6 +1,6 @@
 # Vending & kiosks
 
-Turned on per business (sign-up choice, or Settings → Company → Business type). Modules appear under **Vending** in the menu.
+A vending business is its own business in the app, separate from a service business. Pick "Vending" at sign-up, or, if you already run a service business, open the business switcher at the top of the menu and choose "Add a business". Vending pages appear under **Vending** in the menu, with an amber accent.
 
 ## Data
 - **Locations & hosts** (`vending_sites`): where machines live. The host is a customer record (so texting, invoices and history tie in). Each location has one host split: % of sales before HST, % of profit (sales − HST − processing fees − product cost), a flat monthly rent, or nothing.

@@ -1,12 +1,12 @@
 import "server-only";
 import { z } from "zod";
-import { and, asc, count, eq, ne } from "drizzle-orm";
+import { and, asc, count, eq, isNull, ne } from "drizzle-orm";
 import { systemDb, withSystemTenant, type Tx } from "@/server/db/client";
 import { holidays, memberships, organizations, roles, taxRates, type BusinessHours } from "@/server/db/schema";
 import { SYSTEM_ROLES, type SystemRoleKey } from "@/server/auth/permissions";
 import { defineCommand, query } from "../_core/command";
 import type { Actor } from "../_core/actor";
-import { conflict, notFound, precondition } from "../_core/errors";
+import { conflict, forbidden, notFound, precondition } from "../_core/errors";
 import { slugify } from "@/lib/utils";
 import { INDUSTRY_KEYS } from "@/lib/industries";
 import { publicSignupOpen } from "@/server/auth/auth";
@@ -65,15 +65,30 @@ export const setupOrganizationInput = z.object({
  */
 export const TRIAL_DAYS = Number(process.env.TRIAL_DAYS ?? 14);
 
-export async function setupOrganization(userId: string, raw: z.input<typeof setupOrganizationInput>) {
+/**
+ * Creates a business with the user as its owner. `additional` is for someone who already runs a business and wants a
+ * second, completely separate one (e.g. a vending business next to a cleaning business). Each business has its own
+ * customers, money, team and settings.
+ */
+export async function setupOrganization(userId: string, raw: z.input<typeof setupOrganizationInput>, opts: { additional?: boolean } = {}) {
   const input = setupOrganizationInput.parse(raw);
   const db = systemDb();
   const [{ n }] = await db.select({ n: count() }).from(organizations);
-  if (n > 0 && !publicSignupOpen()) {
-    throw precondition("New businesses can't be created here. Ask an owner for an invitation.");
+  const owned = await db
+    .select({ billingStatus: organizations.billingStatus })
+    .from(memberships)
+    .innerJoin(roles, eq(roles.id, memberships.roleId))
+    .innerJoin(organizations, eq(organizations.id, memberships.organizationId))
+    .where(and(eq(memberships.userId, userId), eq(memberships.status, "active"), eq(roles.key, "owner")));
+  if (opts.additional) {
+    if (!owned.length) throw forbidden("Only business owners can add another business.");
+  } else {
+    if (n > 0 && !publicSignupOpen()) throw precondition("New businesses can't be created here. Ask an owner for an invitation.");
+    const [{ m }] = await db.select({ m: count() }).from(memberships).where(eq(memberships.userId, userId));
+    if (m > 0) throw conflict("You already belong to a business.");
   }
-  const [{ m }] = await db.select({ m: count() }).from(memberships).where(eq(memberships.userId, userId));
-  if (m > 0) throw conflict("You already belong to a business.");
+  // The platform owner's extra businesses aren't charged either.
+  const exempt = n === 0 || owned.some((o) => o.billingStatus === "exempt");
 
   const orgId = crypto.randomUUID();
   await withSystemTenant({ organizationId: orgId, userId }, async (tx) => {
@@ -90,8 +105,8 @@ export async function setupOrganization(userId: string, raw: z.input<typeof setu
       email: input.email || null,
       industries: input.industries,
       // The first business on a fresh install is the platform owner's and never pays; everyone else starts a trial.
-      billingStatus: n === 0 ? "exempt" : "trialing",
-      trialEndsAt: n === 0 ? null : new Date(Date.now() + TRIAL_DAYS * 86400_000),
+      billingStatus: exempt ? "exempt" : "trialing",
+      trialEndsAt: exempt ? null : new Date(Date.now() + TRIAL_DAYS * 86400_000),
       businessHours: DEFAULT_BUSINESS_HOURS,
       settings: {
         bookingIntervalMinutes: 30,
@@ -316,3 +331,14 @@ export const setChargeTax = defineCommand({
     await tx.update(organizations).set({ settings: { ...(o?.settings ?? {}), chargeTax: input.chargeTax } }).where(eq(organizations.id, actor.organizationId));
   },
 });
+
+/** Every business the user is an active member of, for the business switcher. */
+export async function listMyBusinesses(userId: string) {
+  return systemDb()
+    .select({ id: organizations.id, name: organizations.name, industries: organizations.industries, roleName: roles.name, roleKey: roles.key })
+    .from(memberships)
+    .innerJoin(organizations, eq(organizations.id, memberships.organizationId))
+    .innerJoin(roles, eq(roles.id, memberships.roleId))
+    .where(and(eq(memberships.userId, userId), eq(memberships.status, "active"), isNull(organizations.deletedAt)))
+    .orderBy(asc(memberships.createdAt));
+}

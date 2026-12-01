@@ -24,9 +24,9 @@ export const NAV: NavGroup[] = [
     key: "overview",
     label: "Overview",
     items: [
-      { key: "field", label: "My day", href: "/field", icon: "Sun", anyOf: ["jobs.update_status"], phase: 2, description: "Your jobs today with one-tap call, text, navigate and status updates." },
-      { key: "dashboard", label: "Dashboard", href: "/dashboard", icon: "LayoutDashboard", anyOf: ["dashboard.view"], phase: 2, description: "Today at a glance: jobs, revenue, crew and what needs attention." },
-      { key: "calendar", label: "Calendar", href: "/calendar", icon: "CalendarDays", anyOf: ["calendar.view"], phase: 2, description: "Day, week, month and crew views with drag-and-drop scheduling." },
+      { key: "field", label: "My day", href: "/field", icon: "Sun", anyOf: ["jobs.update_status"], phase: 2, industry: "exterior_cleaning", description: "Your jobs today with one-tap call, text, navigate and status updates." },
+      { key: "dashboard", label: "Dashboard", href: "/dashboard", icon: "LayoutDashboard", anyOf: ["dashboard.view"], phase: 2, industry: "exterior_cleaning", description: "Today at a glance: jobs, revenue, crew and what needs attention." },
+      { key: "calendar", label: "Calendar", href: "/calendar", icon: "CalendarDays", anyOf: ["calendar.view"], phase: 2, industry: "exterior_cleaning", description: "Day, week, month and crew views with drag-and-drop scheduling." },
       { key: "inbox", label: "Inbox", href: "/inbox", icon: "Inbox", anyOf: ["inbox.view"], phase: 6, description: "SMS (Quo), email, calls and team chat in one place." },
     ],
   },
@@ -36,7 +36,7 @@ export const NAV: NavGroup[] = [
     items: [
       { key: "leads", label: "Leads", href: "/leads", icon: "Magnet", anyOf: ["leads.view"], phase: 2, description: "Pipeline board, table and funnel with sources and follow-ups." },
       { key: "customers", label: "Customers", href: "/customers", icon: "Users", anyOf: ["customers.view"], phase: 2, description: "Every customer's jobs, money, plans and conversations." },
-      { key: "estimates", label: "Estimates", href: "/estimates", icon: "FileText", anyOf: ["estimates.view"], phase: 2, description: "Quotes from the price book with online acceptance and signatures." },
+      { key: "estimates", label: "Estimates", href: "/estimates", icon: "FileText", anyOf: ["estimates.view"], phase: 2, industry: "exterior_cleaning", description: "Quotes from the price book with online acceptance and signatures." },
       { key: "canvassing", label: "Canvassing", href: "/canvassing", icon: "MapPinned", anyOf: ["canvassing.view"], phase: 7, description: "Door-to-door map with pins, territories and leaderboards." },
       { key: "marketing", label: "Marketing", href: "/marketing", icon: "Megaphone", anyOf: ["marketing.view"], phase: 7, description: "Campaigns, segments, referrals, QR codes and review requests." },
     ],
@@ -45,8 +45,8 @@ export const NAV: NavGroup[] = [
     key: "operations",
     label: "Operations",
     items: [
-      { key: "jobs", label: "Jobs", href: "/jobs", icon: "Briefcase", anyOf: ["jobs.view", "jobs.view_assigned"], phase: 2, description: "All jobs with status, crew, checklist, photos and payment." },
-      { key: "service-plans", label: "Service Plans", href: "/service-plans", icon: "Repeat", anyOf: ["service_plans.view"], phase: 4, description: "Recurring maintenance plans, agreements, renewals and ARR." },
+      { key: "jobs", label: "Jobs", href: "/jobs", icon: "Briefcase", anyOf: ["jobs.view", "jobs.view_assigned"], phase: 2, industry: "exterior_cleaning", description: "All jobs with status, crew, checklist, photos and payment." },
+      { key: "service-plans", label: "Service Plans", href: "/service-plans", icon: "Repeat", anyOf: ["service_plans.view"], phase: 4, industry: "exterior_cleaning", description: "Recurring maintenance plans, agreements, renewals and ARR." },
       { key: "team", label: "Team", href: "/team", icon: "UsersRound", anyOf: ["team.view", "team.time_clock"], phase: 1, description: "Team members, roles, invitations, availability and time clock." },
       { key: "time", label: "Time clock", href: "/time", icon: "Timer", anyOf: ["team.time_clock", "team.manage_time"], phase: 5, description: "Clock in and out, breaks and timesheets." },
       { key: "payroll", label: "Payroll", href: "/payroll", icon: "Wallet", anyOf: ["payroll.view", "payroll.view_own"], phase: 5, description: "Pay runs with CRA deductions, pay stubs and remittances." },
@@ -80,7 +80,7 @@ export const NAV: NavGroup[] = [
     key: "system",
     label: "System",
     items: [
-      { key: "automations", label: "Automations", href: "/automations", icon: "Workflow", anyOf: ["automations.view"], phase: 7, description: "Triggers, conditions and actions with run history." },
+      { key: "automations", label: "Automations", href: "/automations", icon: "Workflow", anyOf: ["automations.view"], phase: 7, industry: "exterior_cleaning", description: "Triggers, conditions and actions with run history." },
       { key: "settings", label: "Settings", href: "/settings", icon: "Settings", anyOf: ["settings.view", "settings.manage"], phase: 1, description: "Company, hours, holidays, taxes, integrations and audit log." },
     ],
   },
@@ -98,5 +98,6 @@ export const QUICK_ACTIONS: QuickActionDef[] = [
   { label: "New expense", href: "/expenses?new=1", anyOf: ["expenses.create"], module: "expenses" },
   { label: "New customer", href: "/customers?new=1", anyOf: ["customers.create"], module: "customers" },
   { label: "New lead", href: "/leads?new=1", anyOf: ["leads.create"], module: "leads" },
+  { label: "New machine", href: "/vending/machines?new=1", anyOf: ["vending.manage"], module: "vending-machines" },
   { label: "Invite team member", href: "/team?invite=1", anyOf: ["team.manage"], module: "team" },
 ];

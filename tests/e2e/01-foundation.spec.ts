@@ -16,7 +16,7 @@ test("first run: owner creates account and business", async ({ page }) => {
 
   await expect(page.getByText("Step 2 of 2")).toBeVisible();
   await page.getByLabel("Business name").fill("Ross' Washes");
-  await expect(page.getByRole("checkbox", { name: /Exterior cleaning/ })).toBeChecked();
+  await expect(page.getByRole("radio", { name: /exterior cleaning/i })).toBeChecked();
   await page.getByRole("button", { name: "Create business" }).click();
 
   await page.waitForURL(/\/dashboard/);

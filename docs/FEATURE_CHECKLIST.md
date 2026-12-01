@@ -347,7 +347,8 @@ Maps every requirement in the Master Build Prompt to a status. Statuses: Not sta
 | Workflows4 | Workflows | W4 Customer texting | Tested |
 | Workflows5 | Workflows | W5 Payroll | Tested |
 | Workflows6 | Workflows | W6 Marketing | Tested |
-| V1 | V Vending (P10) | Public sign-up with industry choice (cleaning / vending / both) | Tested |
+| V1 | V Vending (P10) | Public sign-up with industry choice (service or vending; owners add a second business from the switcher) | Tested |
+| V1b | V Vending (P10) | Separate businesses per owner with a business switcher (own data, accent, home) | Tested |
 | V2 | V Vending (P10) | Turn vending on for an existing business (roles + price book) | Tested |
 | V3 | V Vending (P10) | Locations & hosts with commission split (% sales, % profit, flat monthly) | Tested |
 | V4 | V Vending (P10) | Machines: snack, drink, combo, coffee, fresh food, rental kiosk; status; codes | Tested |

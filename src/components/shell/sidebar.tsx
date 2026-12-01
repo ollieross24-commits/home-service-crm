@@ -7,21 +7,25 @@ import { cn } from "@/lib/utils";
 import { Tooltip } from "@/components/ui/switch";
 import { NAV_ICONS } from "./icons";
 import { LIVE_MODULES, type NavGroup } from "./nav";
+import { BusinessSwitcher, type Business } from "./business-switcher";
 
 const STORAGE_KEY = "crm.sidebar";
 
-export function SidebarNav({ groups, orgName, onNavigate, compactAllowed = true }: { groups: NavGroup[]; orgName: string; onNavigate?: () => void; compactAllowed?: boolean }) {
+export type SwitcherProps = { businesses: Business[]; currentId: string; canAdd: boolean };
+
+export function SidebarNav({ groups, orgName, switcher, onNavigate, compactAllowed = true }: { groups: NavGroup[]; orgName: string; switcher: SwitcherProps; onNavigate?: () => void; compactAllowed?: boolean }) {
   const pathname = usePathname();
   const [prefs, save] = useLocalStorage<{ collapsed: boolean; closedGroups: string[] }>(STORAGE_KEY, { collapsed: false, closedGroups: [] });
   const collapsed = compactAllowed && prefs.collapsed;
 
   return (
     <nav className={cn("flex h-full flex-col bg-sidebar transition-[width] duration-150", collapsed ? "w-[60px]" : "w-[232px]")} aria-label="Main">
-      <div className={cn("flex h-14 items-center gap-2 border-b border-border px-3", collapsed && "justify-center px-0")}>
-        <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-primary text-[13px] font-bold text-primary-foreground">
-          {orgName.slice(0, 1).toUpperCase()}
-        </div>
-        {!collapsed && <span className="truncate text-[14px] font-semibold">{orgName}</span>}
+      <div className={cn("flex h-14 items-center border-b border-border px-2", collapsed && "justify-center px-0")}>
+        {switcher.businesses.length ? (
+          <BusinessSwitcher businesses={switcher.businesses} currentId={switcher.currentId} canAdd={switcher.canAdd} collapsed={collapsed} />
+        ) : (
+          <span className="truncate px-1 text-[14px] font-semibold">{orgName}</span>
+        )}
       </div>
       <div className="flex-1 overflow-y-auto px-2 py-3">
         {groups.map((g) => {

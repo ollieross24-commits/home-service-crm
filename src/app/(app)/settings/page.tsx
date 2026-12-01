@@ -13,7 +13,7 @@ export default async function CompanySettingsPage() {
   return (
     <div className="space-y-5">
       <CompanyForm org={org} canEdit={can(actor, "settings.manage")} />
-      <IndustriesForm current={org.industries} canEdit={can(actor, "settings.manage")} />
+      <IndustriesForm current={org.industries} name={org.name} canAdd={actor.roleKey === "owner"} />
     </div>
   );
 }

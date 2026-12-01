@@ -19,6 +19,7 @@ import { formatMoney } from "@/lib/money";
 import { fmtTz } from "@/lib/tz-input";
 import { outstandingPayroll } from "@/server/domain/payroll";
 import { planAnalytics } from "@/server/domain/plans";
+import { homeFor } from "@/lib/industries";
 import { cn } from "@/lib/utils";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -37,6 +38,8 @@ const PERIODS: { key: Period; label: string; prev: string }[] = [
 
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ period?: string }> }) {
   const actor = await requireActor();
+  // A vending business has its own home screen.
+  if (homeFor(actor.industries) !== "/dashboard") redirect(homeFor(actor.industries));
   if (!can(actor, "dashboard.view")) {
     const home = ALL_NAV_ITEMS.find((i) => i.key !== "dashboard" && canAny(actor, i.anyOf));
     redirect(home?.href ?? "/account");

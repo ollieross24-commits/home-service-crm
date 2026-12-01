@@ -41,6 +41,16 @@
   --shadow-lg: 0 16px 40px -8px rgb(15 23 42 / 0.18);
 }
 
+:root[data-biz="vending"],
+[data-biz="vending"] {
+  /* Vending businesses use an amber accent so it's always clear which business you're in. */
+  --primary: oklch(0.55 0.14 58);
+  --primary-hover: oklch(0.5 0.14 58);
+  --primary-foreground: oklch(0.99 0 0);
+  --primary-soft: oklch(0.96 0.035 80);
+  --primary-soft-foreground: oklch(0.42 0.11 55);
+}
+
 .dark {
   --background: oklch(0.17 0.008 255);
   --surface: oklch(0.205 0.009 255);
@@ -133,4 +143,13 @@
   .tabular {
     font-variant-numeric: tabular-nums;
   }
+}
+
+.dark[data-biz="vending"],
+.dark [data-biz="vending"] {
+  --primary: oklch(0.78 0.13 70);
+  --primary-hover: oklch(0.83 0.12 72);
+  --primary-foreground: oklch(0.2 0.03 60);
+  --primary-soft: oklch(0.32 0.06 65);
+  --primary-soft-foreground: oklch(0.88 0.09 75);
 }

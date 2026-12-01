@@ -15,10 +15,9 @@ test("a new vending business signs up, sets up a machine, restocks, gets a QR re
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByText("Step 2 of 2")).toBeVisible();
   await page.getByLabel("Business name").fill("Island Vending");
-  await page.getByRole("checkbox", { name: /Exterior cleaning/ }).uncheck();
-  await page.getByRole("checkbox", { name: /Vending/ }).check();
+  await page.getByRole("radio", { name: /Vending/ }).check();
   await page.getByRole("button", { name: "Create business" }).click();
-  await page.waitForURL(/\/dashboard/);
+  await page.waitForURL(/\/vending$/);
   await expect(page.getByRole("link", { name: "Restock board" })).toBeVisible();
 
   // it can't see the other business's customers
@@ -116,4 +115,35 @@ test("a new vending business signs up, sets up a machine, restocks, gets a QR re
   await expect(page.getByText("Scan to tell us")).toBeVisible();
   void request;
   void env;
+});
+
+test("an owner runs a separate vending business next to the service business and switches between them", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByLabel("Email").fill("owner@rosswashes.test");
+  await page.getByLabel("Password").fill("brand-new-password-1");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.waitForURL(/\/dashboard/);
+  await expect(page.getByRole("link", { name: "Restock board" })).toHaveCount(0); // service business: no vending menu
+  await page.getByRole("button", { name: /Switch business/ }).click();
+  await page.getByRole("menuitem", { name: "Add a business" }).click();
+  await page.waitForURL(/\/businesses\/new/);
+  await page.getByLabel("Business name").fill("Ross Vending");
+  await page.getByRole("radio", { name: /Vending & kiosks/ }).check();
+  await page.getByRole("button", { name: "Create business" }).click();
+  await page.waitForURL(/\/vending$/);
+  await expect(page.getByRole("button", { name: "Business: Ross Vending. Switch business" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Estimates" })).toHaveCount(0); // vending business: no service menu
+  await page.goto("/customers");
+  await expect(page.getByText("Jane Smith")).toHaveCount(0); // separate customers
+  const accent = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--primary"));
+  expect(accent).toContain("58");
+  // switch back
+  await page.getByRole("button", { name: /Switch business/ }).click();
+  await page.getByRole("menuitem", { name: /Ross' Washes/ }).click();
+  await page.waitForURL(/\/dashboard/);
+  await expect(page.getByRole("button", { name: "Business: Ross' Washes. Switch business" })).toBeVisible();
+  await page.goto("/customers");
+  await expect(page.getByText("Jane Smith").first()).toBeVisible();
+  const [v] = await db`select billing_status from organizations where name = 'Ross Vending'`;
+  expect(v.billing_status).toBe("exempt");
 });

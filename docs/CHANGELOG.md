@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-01 — Vending is its own business, with a switcher
+- A business is now either a service business (exterior cleaning) or a vending business, never both. An owner who runs both adds the second one from the business switcher at the top of the menu ("Add a business"). Each has its own customers, leads, money, team, settings and home screen.
+- The switcher lists every business you belong to with your role in each. Picking one opens that business's home: the dashboard for service, the restock board for vending. Your choice is remembered on that device.
+- Vending businesses use an amber accent and service businesses teal, so it's clear which one you're in.
+- A second business inherits the owner's billing: if the first is exempt the new one is too, otherwise it starts its own 14-day trial. Only owners can add businesses.
+- Sign-up asks for one business type. Settings → Company no longer switches the type; it points to "Add a business". Existing businesses set to both keep working as before.
+- Tests: 150 unit/integration, 27 end-to-end — all passing.
+
 ## 2026-12-01 — Tax is one switch
 - Owner decision: tax rules and filing are left to the business. Settings → Tax is now a single switch, "Add 15% tax to new estimates, invoices, jobs and plans" (on by default). Each estimate, invoice, job and plan has its own "Add 15% tax" checkbox instead of per-line tax rates.
 - Removed: the tax-rate table, per-service tax settings in the price book, the GST/HST return report, the HST field on expenses (one amount now), and automatic tax-included math on vending sales, payouts and margins. Documents only show a "Tax (15%)" line when tax was added. The optional tax number still prints on invoices.

@@ -141,6 +141,17 @@ test("screens", async ({ browser }) => {
   await shot("settings-integrations", "/settings/integrations");
   const pub = ((await db.unsafe("select public_id from web_forms limit 1"))[0] as unknown as { public_id: string }).public_id;
   await shot("public-website-form", `/f/${pub}`);
+  // business switcher (Ross' Washes + Ross Vending)
+  await page.goto("/dashboard");
+  await page.getByRole("button", { name: "Open menu" }).click();
+  await page.getByRole("button", { name: /Switch business/ }).first().click();
+  await shot("business-switcher");
+  await page.getByRole("menuitem", { name: /Ross Vending/ }).click();
+  await page.waitForURL(/\/vending$/);
+  await shot("vending-business-home");
+  await page.getByRole("button", { name: "Open menu" }).click();
+  await shot("vending-business-menu");
+  await page.keyboard.press("Escape");
   await page.context().clearCookies();
   await login(page, "vera@islandvending.test", "vending-password-1");
   await shot("vending-restock-board", "/vending");

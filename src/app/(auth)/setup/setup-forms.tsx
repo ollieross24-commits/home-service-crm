@@ -52,10 +52,11 @@ export function SetupForms({ step, defaultEmail }: { step: "account" | "business
       <TextField name="name" label="Business name" required autoFocus />
       <fieldset>
         <legend className="mb-1.5 text-[13.5px] font-medium">What does your business do?</legend>
+        <p className="mb-2 text-[12.5px] text-muted-foreground">Run both? Pick one now and add the other as a separate business later.</p>
         <div className="space-y-2">
           {INDUSTRIES.map((i, n) => (
             <label key={i.key} className="flex items-start gap-2.5 rounded-lg border border-border p-3 text-[13.5px] has-[:checked]:border-primary has-[:checked]:bg-primary-soft/40">
-              <input type="checkbox" name="industries[]" value={i.key} defaultChecked={n === 0} className="mt-0.5 size-4 accent-[var(--color-primary)]" />
+              <input type="radio" name="industries[]" value={i.key} defaultChecked={n === 0} className="mt-0.5 size-4 accent-[var(--color-primary)]" />
               <span>
                 <span className="font-medium">{i.label}</span>
                 <span className="block text-muted-foreground">{i.description}</span>

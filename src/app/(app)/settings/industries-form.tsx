@@ -1,31 +1,25 @@
-"use client";
-import { ActionForm, FormError, SubmitButton } from "@/components/action-form";
+import Link from "next/link";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
-import { INDUSTRIES } from "@/lib/industries";
-import { saveIndustriesAction } from "./actions";
+import { BusinessMark } from "@/components/shell/business-switcher";
+import { businessKind, KIND_LABEL } from "@/lib/industries";
 
-export function IndustriesForm({ current, canEdit }: { current: string[]; canEdit: boolean }) {
+/** Each business is one kind. Running another kind means adding a separate business. */
+export function IndustriesForm({ current, name, canAdd }: { current: string[]; name: string; canAdd: boolean }) {
+  const kind = businessKind(current);
   return (
     <Card>
-      <CardHeader title="Business type" description="Turns on the tools for each kind of work. You can run more than one." />
-      <CardBody>
-        <ActionForm action={saveIndustriesAction} className="space-y-3">
-          <FormError />
-          {INDUSTRIES.map((i) => (
-            <label key={i.key} className="flex items-start gap-2.5 text-[13.5px]">
-              <input type="checkbox" name="industries[]" value={i.key} defaultChecked={current.includes(i.key)} disabled={!canEdit} className="mt-0.5 size-4 accent-[var(--primary)]" />
-              <span>
-                <span className="font-medium">{i.label}</span>
-                <span className="block text-muted-foreground">{i.description}</span>
-              </span>
-            </label>
-          ))}
-          {canEdit && (
-            <div className="flex justify-end">
-              <SubmitButton>Save</SubmitButton>
-            </div>
-          )}
-        </ActionForm>
+      <CardHeader title="Business type" />
+      <CardBody className="flex flex-wrap items-center gap-3 text-[14px]">
+        <BusinessMark name={name} kind={kind} />
+        <span className="min-w-0 flex-1">
+          {name} is a {KIND_LABEL[kind].toLowerCase()}.
+          <span className="block text-[13px] text-muted-foreground">Running another kind of business? Add it separately; it gets its own customers, money and team, and you switch from the top of the menu.</span>
+        </span>
+        {canAdd && (
+          <Link href="/businesses/new" className="rounded-md border border-border px-3 py-1.5 text-[13.5px] font-medium hover:bg-surface-2">
+            Add a business
+          </Link>
+        )}
       </CardBody>
     </Card>
   );

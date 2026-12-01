@@ -8,7 +8,6 @@ import {
   updateBusinessHours,
   updateCompanyProfile,
   updateOperationalSettings,
-  updateIndustries,
   setChargeTax,
 } from "@/server/domain/organizations";
 import { formObject, fromResult, safeAction } from "@/server/actions/run";
@@ -58,14 +57,6 @@ export async function addStatutoryAction(year: number) {
   return fromResult(await addStatutoryHolidays(await requireActor(), { year }), `Statutory holidays for ${year} added`, "/settings/hours");
 }
 
-export async function saveIndustriesAction(_: ActionState, fd: FormData): Promise<ActionState> {
-  return safeAction(async () => {
-    const industries = fd.getAll("industries[]").map(String);
-    const r = await updateIndustries(await requireActor(), { industries: industries as never });
-    if (r.ok) revalidatePath("/", "layout");
-    return fromResult(r, "Business type saved");
-  });
-}
 
 export async function setChargeTaxAction(chargeTax: boolean) {
   return fromResult(await setChargeTax(await requireActor(), { chargeTax }), "Saved", "/settings/taxes");

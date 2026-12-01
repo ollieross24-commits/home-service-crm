@@ -5,6 +5,8 @@ import { eq } from "drizzle-orm";
 import { systemDb } from "@/server/db/client";
 import { organizations } from "@/server/db/schema";
 import { billingState } from "@/server/domain/billing";
+import { listMyBusinesses } from "@/server/domain/organizations";
+import { businessKind } from "@/lib/industries";
 import { requireActor } from "@/server/auth/context";
 import { canAny } from "@/server/domain/_core/actor";
 import { listMyNotifications } from "@/server/domain/notifications";
@@ -18,8 +20,15 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   // Data is never deleted: when the subscription ends, everything waits behind the billing page.
   if (!billing.allowed) redirect("/billing");
   const groups = NAV.map((g) => ({ ...g, items: g.items.filter((i) => canAny(actor, i.anyOf) && (!i.industry || (actor.industries ?? []).includes(i.industry))) })).filter((g) => g.items.length > 0);
-  const quickActions = QUICK_ACTIONS.filter((a) => LIVE_MODULES.has(a.module) && canAny(actor, a.anyOf)).map(({ label, href }) => ({ label, href }));
+  const visible = new Set(groups.flatMap((g) => g.items.map((i) => i.key)));
+  const quickActions = QUICK_ACTIONS.filter((a) => LIVE_MODULES.has(a.module) && visible.has(a.module) && canAny(actor, a.anyOf)).map(({ label, href }) => ({ label, href }));
   const { unread } = await listMyNotifications(actor, 1);
+  const mine = await listMyBusinesses(actor.userId!);
+  const switcher = {
+    currentId: actor.organizationId,
+    canAdd: mine.some((b) => b.roleKey === "owner"),
+    businesses: mine.map((b) => ({ id: b.id, name: b.name, roleName: b.roleName, kind: businessKind(b.industries) })),
+  };
   return (
     <AppShell
       user={{ name: actor.userName, email: actor.userEmail }}
@@ -28,6 +37,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       groups={groups}
       quickActions={quickActions}
       unread={unread}
+      switcher={switcher}
     >
       {billing.enforced && billing.message && (billing.status === "past_due" || (billing.status === "trialing" && (billing.trialDaysLeft ?? 0) <= 7)) && (
         <div className="mb-4 flex flex-wrap items-center gap-2 rounded-lg border border-warning/40 bg-warning-soft px-4 py-2.5 text-[13.5px]">

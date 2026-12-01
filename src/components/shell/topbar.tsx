@@ -11,7 +11,7 @@ import { Sheet, SheetContent } from "@/components/ui/dialog";
 import { authClient } from "@/lib/auth-client";
 import { CommandPalette } from "./command-palette";
 import { NotificationsBell } from "./notifications";
-import { SidebarNav } from "./sidebar";
+import { SidebarNav, type SwitcherProps } from "./sidebar";
 import type { NavGroup } from "./nav";
 
 export type QuickAction = { label: string; href: string };
@@ -23,6 +23,7 @@ export function Topbar({
   groups,
   quickActions,
   unread,
+  switcher,
 }: {
   user: { name: string; email: string | null };
   orgName: string;
@@ -30,6 +31,7 @@ export function Topbar({
   groups: NavGroup[];
   quickActions: QuickAction[];
   unread: number;
+  switcher: SwitcherProps;
 }) {
   const router = useRouter();
   const { theme, setTheme } = useTheme();
@@ -54,7 +56,7 @@ export function Topbar({
       </Button>
       <Sheet open={mobileNav} onOpenChange={setMobileNav}>
         <SheetContent title="Menu" side="left" className="w-[260px]">
-          <SidebarNav groups={groups} orgName={orgName} onNavigate={() => setMobileNav(false)} compactAllowed={false} />
+          <SidebarNav groups={groups} orgName={orgName} switcher={switcher} onNavigate={() => setMobileNav(false)} compactAllowed={false} />
         </SheetContent>
       </Sheet>
 
