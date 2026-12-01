@@ -15,7 +15,7 @@ export type NavItem = {
 export type NavGroup = { key: string; label: string; items: NavItem[] };
 
 // Which phases are live. Update as modules ship.
-export const LIVE_MODULES = new Set<string>(["dashboard", "team", "settings", "calendar", "leads", "customers", "estimates", "jobs", "field", "invoices", "payments", "expenses", "profit", "reports"]);
+export const LIVE_MODULES = new Set<string>(["dashboard", "team", "settings", "calendar", "leads", "customers", "estimates", "jobs", "field", "invoices", "payments", "expenses", "profit", "reports", "service-plans"]);
 
 export const NAV: NavGroup[] = [
   {
@@ -77,6 +77,7 @@ export type QuickActionDef = { label: string; href: string; anyOf: Permission[];
 export const QUICK_ACTIONS: QuickActionDef[] = [
   { label: "New job", href: "/jobs/new", anyOf: ["jobs.create"], module: "jobs" },
   { label: "New estimate", href: "/estimates/new", anyOf: ["estimates.create"], module: "estimates" },
+  { label: "New service plan", href: "/service-plans/new", anyOf: ["service_plans.create"], module: "service-plans" },
   { label: "New invoice", href: "/invoices/new", anyOf: ["invoices.create"], module: "invoices" },
   { label: "New expense", href: "/expenses?new=1", anyOf: ["expenses.create"], module: "expenses" },
   { label: "New customer", href: "/customers?new=1", anyOf: ["customers.create"], module: "customers" },

@@ -225,6 +225,30 @@ export default async function CustomerPage({ params, searchParams }: { params: P
 
         <div className="space-y-5">
           <Card>
+            <CardHeader
+              title="Service plans"
+              actions={
+                can(actor, "service_plans.create") && (
+                  <Link href={`/service-plans/new?customer=${id}`} className={buttonVariants({ size: "sm", variant: "secondary" })}>
+                    New plan
+                  </Link>
+                )
+              }
+            />
+            <CardBody className="space-y-2">
+              {data.plans.length === 0 && <p className="text-[13.5px] text-muted-foreground">No maintenance plan.</p>}
+              {data.plans.map((pl) => (
+                <Link key={pl.id} href={`/service-plans/${pl.id}`} className="flex items-center justify-between rounded-md border border-border px-3 py-2 text-[13.5px] hover:bg-surface-2">
+                  <span>
+                    {pl.name}
+                    <span className="block text-[12px] text-muted-foreground">until {pl.endDate} · {formatMoney(pl.contractValueCents)}</span>
+                  </span>
+                  <Badge tone={pl.status === "active" ? "success" : "neutral"}>{pl.status.replace("_", " ")}</Badge>
+                </Link>
+              ))}
+            </CardBody>
+          </Card>
+          <Card>
             <CardHeader title="Addresses" />
             <CardBody>
               <AddressList customerId={id} canEdit={can(actor, "customers.edit")} addresses={data.addresses.map((a) => ({ id: a.id, label: a.label, line1: a.line1, line2: a.line2, city: a.city, province: a.province, postalCode: a.postalCode, accessNotes: a.accessNotes, isPrimary: a.isPrimary }))} />
@@ -256,7 +280,7 @@ export default async function CustomerPage({ params, searchParams }: { params: P
               <Detail label="Upcoming jobs" value={String(data.stats.upcomingJobs)} />
               <Detail label="Total paid" value={formatMoney(data.stats.paidCents)} />
               <p className="pt-2 text-[12px] text-subtle-foreground">
-                <Link className="text-primary hover:underline" href={`/invoices?q=${encodeURIComponent(c.displayName)}`}>See invoices</Link>. Service plans and conversations appear here as those modules go live.
+                <Link className="text-primary hover:underline" href={`/invoices?q=${encodeURIComponent(c.displayName)}`}>See invoices</Link>. Conversations appear here once the inbox is live.
               </p>
             </CardBody>
           </Card>

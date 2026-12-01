@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-01 — Phase 4: Recurring service plans
+- Plans with monthly, every-2-weeks, quarterly, 3×/year, 2×/year, annual or custom (every N days/weeks/months) schedules; terms of 3–36 months; plan discounts; per-visit or up-front billing; auto-renew with reminder window.
+- Plan builder with live visit dates, per-visit price, contract value and ARR.
+- Agreement templates with merge fields and versioning; agreement text frozen and fingerprinted when sent; signed agreements can't be altered (database trigger); online signing or "signed on paper".
+- Visits generated on signing; jobs created automatically ~30 days before each visit, exactly once (locked and linked one-to-one); visit status follows its job; per-visit plans invoice automatically when the visit's job is completed.
+- Cancel (stops future visits and cancels unstarted jobs), skip a visit, renewal reminders, auto-renewal into one new term, expiry.
+- Plans dashboard: active/pending, ARR, ARR over 12 months, renewals in 60 days, service-line and frequency mix, remaining visits, plan revenue by year; plans on customer profiles.
+- Daily scheduled run (/api/cron/daily) for visit jobs and renewals.
+- Tests: 83 unit/integration, 16 end-to-end — all passing.
+
 ## 2026-12-01 — Phase 3: Money
 - Invoices: from jobs or manual, draft → issue (posts to books) → email (honest status) / copy link, reminders, void with reversal; customer pay page with tip options and save-card consent; payment instructions setting.
 - Payments: cash/e-Transfer/cheque/other recorded with tips and overpayment protection; Stripe checkout behind a provider interface; verified, idempotent webhooks (payments, failures, refunds, disputes); refunds with proportional HST; payments list.

@@ -7,6 +7,7 @@ const ITEMS = [
   { href: "/settings", label: "Company" },
   { href: "/settings/pricebook", label: "Price book" },
   { href: "/settings/customization", label: "Fields & pipeline" },
+  { href: "/settings/agreements", label: "Agreements" },
   { href: "/settings/hours", label: "Hours & holidays" },
   { href: "/settings/operations", label: "Scheduling & billing" },
   { href: "/settings/taxes", label: "Tax rates" },

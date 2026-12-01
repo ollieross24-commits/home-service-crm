@@ -26,7 +26,7 @@ npm test            # unit + integration (uses database crm_test)
 npm run e2e         # browser tests (uses database crm_e2e, starts the app on :3100)
 ```
 
-## Latest results (2026-12-01, end of Phase 3)
-- Vitest: 68 passed — adds money (12: invoices, partial/full payments with tips, refunds, void, balanced books, unbalanced-entry rejection, Stripe webhook idempotency/failure/no-downgrade/dashboard refunds/disputes, real Stripe signature verification, expenses with ITCs and corrections) and files (2).
-- Playwright desktop: 15 passed — adds: invoice a completed job → email-not-connected handling → customer pay page → partial e-Transfer → cash with tip → refund → P&L and HST figures; expense with receipt upload → ITC; report CSV export.
+## Latest results (2026-12-01, end of Phase 4)
+- Vitest: 83 passed — adds plan schedule math (6) and plan lifecycle (9): pricing, agreement rendering/signing/immutability, visit job generation exactly once (including concurrent runs), visit completion → invoice, cancellation, reminders, auto-renew once, expiry, up-front billing, analytics, custom intervals.
+- Playwright desktop: 16 passed — adds: build plan → send (email not connected) → customer signs online → visits created → daily run creates first visit job (and rejects unauthenticated calls) → ARR on plans dashboard.
 - Not tested against live Stripe (no account connected in this environment). Webhook handling is tested with real signature verification from the Stripe SDK and normalized events.

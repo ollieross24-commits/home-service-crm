@@ -2,7 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { and, asc, desc, eq, ilike, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import type { Tx } from "@/server/db/client";
-import { addresses, customers, estimates, jobs, leadSources, leads, notes, tasks } from "@/server/db/schema";
+import { addresses, customers, estimates, jobs, leadSources, leads, notes, servicePlans, tasks } from "@/server/db/schema";
 import { normalizePhone } from "@/lib/phone";
 import { defineCommand, query, type CommandContext } from "../_core/command";
 import type { Actor } from "../_core/actor";
@@ -393,6 +393,11 @@ export async function getCustomerProfile(actor: Actor, id: string) {
       .where(and(eq(customers.id, id), eq(customers.organizationId, actor.organizationId)));
     if (!c) throw notFound("Customer");
     if (c.customer.mergedIntoId) return { mergedIntoId: c.customer.mergedIntoId as string } as const;
+    const planRows = await tx
+      .select({ id: servicePlans.id, number: servicePlans.number, name: servicePlans.name, status: servicePlans.status, endDate: servicePlans.endDate, contractValueCents: servicePlans.contractValueCents })
+      .from(servicePlans)
+      .where(and(eq(servicePlans.customerId, id), isNull(servicePlans.deletedAt)))
+      .orderBy(desc(servicePlans.createdAt));
     const [addr, jobRows, estRows, noteRows, taskRows, statsRow, referredBy] = await Promise.all([
       tx.select().from(addresses).where(and(eq(addresses.customerId, id), isNull(addresses.deletedAt))).orderBy(desc(addresses.isPrimary), asc(addresses.createdAt)),
       tx
@@ -429,6 +434,7 @@ export async function getCustomerProfile(actor: Actor, id: string) {
       sourceName: c.sourceName,
       referredBy: referredBy[0] ?? null,
       addresses: addr,
+      plans: planRows,
       jobs: jobRows,
       estimates: estRows,
       notes: noteRows,

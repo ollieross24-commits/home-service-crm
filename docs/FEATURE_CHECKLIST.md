@@ -9,12 +9,12 @@ Maps every requirement in the Master Build Prompt to a status. Statuses: Not sta
 | A3 | A Dashboard (P2) | Today's priorities | Tested |
 | A4 | A Dashboard (P2) | Customizable widgets | Not started |
 | A5 | A Dashboard (P2) | Revenue | Tested |
-| A6 | A Dashboard (P2) | Profit | Not started |
-| A7 | A Dashboard (P2) | Expenses | Not started |
-| A8 | A Dashboard (P2) | Cash flow | Not started |
-| A9 | A Dashboard (P2) | ARR | Not started |
-| A10 | A Dashboard (P2) | Collected revenue | Not started |
-| A11 | A Dashboard (P2) | Last payment | Not started |
+| A6 | A Dashboard (P2) | Profit | Implemented |
+| A7 | A Dashboard (P2) | Expenses | Implemented |
+| A8 | A Dashboard (P2) | Cash flow | Implemented |
+| A9 | A Dashboard (P2) | ARR | Implemented |
+| A10 | A Dashboard (P2) | Collected revenue | Implemented |
+| A11 | A Dashboard (P2) | Last payment | Implemented |
 | A12 | A Dashboard (P2) | Inbox preview | Not started |
 | A13 | A Dashboard (P2) | Today's jobs | Tested |
 | A14 | A Dashboard (P2) | Crew availability | Tested |
@@ -116,20 +116,20 @@ Maps every requirement in the Master Build Prompt to a status. Statuses: Not sta
 | G9 | G Jobs (P2) | Customer terms | Tested |
 | G10 | G Jobs (P2) | Minimum price | Tested |
 | G11 | G Jobs (P2) | Minimum length | Tested |
-| H1 | H Service plans (P4) | Frequencies incl. custom | Not started |
-| H2 | H Service plans (P4) | Agreement templates | Not started |
-| H3 | H Service plans (P4) | Online signing | Not started |
-| H4 | H Service plans (P4) | Pending/active/cancelled | Not started |
-| H5 | H Service plans (P4) | Auto-renew | Not started |
-| H6 | H Service plans (P4) | Renewal reminders | Not started |
-| H7 | H Service plans (P4) | Next service date | Not started |
-| H8 | H Service plans (P4) | Contract value | Not started |
-| H9 | H Service plans (P4) | Annualized revenue | Not started |
-| H10 | H Service plans (P4) | Remaining visits | Not started |
-| H11 | H Service plans (P4) | Service history | Not started |
-| H12 | H Service plans (P4) | Plan pricing/discounts | Not started |
-| H13 | H Service plans (P4) | Auto job generation (no duplicates) | Not started |
-| H14 | H Service plans (P4) | Analytics dashboard (active, ARR, renewals 60d, ARR 12mo, service mix, frequency mix) | Not started |
+| H1 | H Service plans (P4) | Frequencies incl. custom | Tested |
+| H2 | H Service plans (P4) | Agreement templates | Tested |
+| H3 | H Service plans (P4) | Online signing | Tested |
+| H4 | H Service plans (P4) | Pending/active/cancelled | Tested |
+| H5 | H Service plans (P4) | Auto-renew | Tested |
+| H6 | H Service plans (P4) | Renewal reminders | Tested |
+| H7 | H Service plans (P4) | Next service date | Tested |
+| H8 | H Service plans (P4) | Contract value | Tested |
+| H9 | H Service plans (P4) | Annualized revenue | Tested |
+| H10 | H Service plans (P4) | Remaining visits | Tested |
+| H11 | H Service plans (P4) | Service history | Tested |
+| H12 | H Service plans (P4) | Plan pricing/discounts | Tested |
+| H13 | H Service plans (P4) | Auto job generation (no duplicates) | Tested |
+| H14 | H Service plans (P4) | Analytics dashboard (active, ARR, renewals 60d, ARR 12mo, service mix, frequency mix) | Tested |
 | I1 | I Canvassing (P7) | Map pins | Not started |
 | I2 | I Canvassing (P7) | Custom statuses | Not started |
 | I3 | I Canvassing (P7) | Rep attribution | Not started |
@@ -284,7 +284,7 @@ Maps every requirement in the Master Build Prompt to a status. Statuses: Not sta
 | R11 | R Settings (P1+) | Pin statuses | Not started |
 | R12 | R Settings (P1+) | Objection scripts | Not started |
 | R13 | R Settings (P1+) | Quick replies | Not started |
-| R14 | R Settings (P1+) | Agreement templates | Not started |
+| R14 | R Settings (P1+) | Agreement templates | Tested |
 | R15 | R Settings (P1+) | Confirmation terms | Tested |
 | R16 | R Settings (P1+) | Notification prefs | Not started |
 | R17 | R Settings (P1+) | Company hours | Tested |
@@ -341,8 +341,8 @@ Maps every requirement in the Master Build Prompt to a status. Statuses: Not sta
 | Platform17 | Platform (P1) | Grouped nav (19 items) | Tested |
 | Platform18 | Platform (P1) | Mobile field PWA | Not started |
 | Platform19 | Platform (P1) | Offline-tolerant field updates | Not started |
-| Workflows1 | Workflows | W1 Lead→paid→review | Not started |
-| Workflows2 | Workflows | W2 Recurring plan | Not started |
+| Workflows1 | Workflows | W1 Lead→paid→review | Tested (review request pending Phase 7) |
+| Workflows2 | Workflows | W2 Recurring plan | Tested |
 | Workflows3 | Workflows | W3 Door-to-door | Not started |
 | Workflows4 | Workflows | W4 Customer texting | Not started |
 | Workflows5 | Workflows | W5 Payroll | Not started |
