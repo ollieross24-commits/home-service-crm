@@ -1,10 +1,10 @@
 "use client";
+import { TimeAgo } from "@/components/ui/time-ago";
 import Link from "next/link";
 import { useOptimistic, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Magnet, Phone, Plus, Upload } from "lucide-react";
 import { toast } from "sonner";
-import { formatDistanceToNowStrict } from "date-fns";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge, Dot } from "@/components/ui/badge";
@@ -210,7 +210,7 @@ export function LeadsBoard({ stages, leads, canEdit }: { stages: Stage[]; leads:
                     {l.openTasks > 0 && <Badge tone="warning">{l.openTasks} task{l.openTasks > 1 ? "s" : ""}</Badge>}
                   </div>
                   <div className="mt-2 flex items-center justify-between text-[11.5px] text-subtle-foreground">
-                    <span>{formatDistanceToNowStrict(new Date(l.stageChangedAt))} in stage</span>
+                    <span><TimeAgo date={l.stageChangedAt} suffix={false} strict /> in stage</span>
                     <span className="flex items-center gap-1">
                       {l.phone && (
                         <a href={`tel:${l.phone}`} aria-label={`Call ${l.displayName}`} className="rounded p-1 hover:bg-surface-2">
@@ -277,7 +277,7 @@ export function LeadsTable({ leads }: { leads: Lead[] }) {
               <TD className="hidden text-muted-foreground lg:table-cell">{l.ownerName ?? "—"}</TD>
               <TD className="hidden whitespace-nowrap text-muted-foreground sm:table-cell">{l.phone ? formatPhone(l.phone) : "—"}</TD>
               <TD className="text-right tabular">{l.estimatedValueCents ? formatMoney(l.estimatedValueCents) : "—"}</TD>
-              <TD className="hidden whitespace-nowrap text-muted-foreground md:table-cell">{formatDistanceToNowStrict(new Date(l.createdAt), { addSuffix: true })}</TD>
+              <TD className="hidden whitespace-nowrap text-muted-foreground md:table-cell"><TimeAgo date={l.createdAt} strict /></TD>
             </TR>
           ))}
         </TBody>

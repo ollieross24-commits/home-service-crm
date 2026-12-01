@@ -111,6 +111,10 @@
 }
 
 @layer base {
+  /* Grid columns may shrink below their content (wide tables scroll inside their card instead of widening the page). */
+  .grid > * {
+    min-width: 0;
+  }
   * {
     border-color: var(--border);
   }

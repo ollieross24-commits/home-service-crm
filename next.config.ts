@@ -4,6 +4,7 @@ import type { NextConfig } from "next";
 // app where almost every view is per-user and must be fresh. See docs/ARCHITECTURE.md.
 const nextConfig: NextConfig = {
   typedRoutes: false,
+  devIndicators: false,
   serverExternalPackages: ["postgres"],
   async headers() {
     return [

@@ -1,9 +1,9 @@
 "use client";
+import { TimeAgo } from "@/components/ui/time-ago";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Laptop, LogOut, Smartphone } from "lucide-react";
 import { toast } from "sonner";
-import { formatDistanceToNow } from "date-fns";
 import { authClient } from "@/lib/auth-client";
 import { Card, CardBody, CardFooter, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -129,7 +129,7 @@ export function AccountView({ name, email, sessions, currentToken: current }: { 
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[13.5px]">{describeAgent(s.userAgent)}</p>
                   <p className="text-[12.5px] text-muted-foreground">
-                    {s.ipAddress ?? "Unknown IP"} · active {formatDistanceToNow(new Date(s.updatedAt), { addSuffix: true })}
+                    {s.ipAddress ?? "Unknown IP"} · active <TimeAgo date={s.updatedAt} />
                   </p>
                 </div>
                 {isCurrent ? (

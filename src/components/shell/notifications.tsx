@@ -1,8 +1,8 @@
 "use client";
+import { TimeAgo } from "@/components/ui/time-ago";
 import Link from "next/link";
 import { useCallback, useEffect, useState, useTransition } from "react";
 import { Bell, CheckCheck } from "lucide-react";
-import { formatDistanceToNow } from "date-fns";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/misc";
@@ -71,7 +71,7 @@ export function NotificationsBell({ initialUnread }: { initialUnread: number }) 
                 <div className="min-w-0">
                   <p className="text-[13.5px] font-medium">{n.title}</p>
                   {n.body && <p className="text-[13px] text-muted-foreground">{n.body}</p>}
-                  <p className="mt-0.5 text-[12px] text-subtle-foreground">{formatDistanceToNow(new Date(n.createdAt), { addSuffix: true })}</p>
+                  <p className="mt-0.5 text-[12px] text-subtle-foreground"><TimeAgo date={n.createdAt} /></p>
                 </div>
               </div>
             );

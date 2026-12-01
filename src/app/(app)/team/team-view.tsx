@@ -1,10 +1,10 @@
 "use client";
+import { TimeAgo } from "@/components/ui/time-ago";
 import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Copy, MailPlus, MoreHorizontal, Pencil, Plus, ShieldCheck, Trash2, UserX, UserCheck, X } from "lucide-react";
 import { toast } from "sonner";
-import { formatDistanceToNow } from "date-fns";
 import type { ActionState } from "@/lib/action-state";
 import { ActionForm, FormError, SubmitButton } from "@/components/action-form";
 import { SelectField, TextField } from "@/components/form-fields";
@@ -218,7 +218,7 @@ export function TeamView(props: {
                     <TD>
                       <Badge>{i.roleName}</Badge>
                     </TD>
-                    <TD className="hidden text-muted-foreground sm:table-cell">{formatDistanceToNow(new Date(i.expiresAt), { addSuffix: true })}</TD>
+                    <TD className="hidden text-muted-foreground sm:table-cell"><TimeAgo date={i.expiresAt} /></TD>
                     <TD>
                       {props.canManage && (
                         <Button variant="danger-ghost" size="sm" disabled={pending} onClick={() => run(() => revokeInviteAction(i.id))}>

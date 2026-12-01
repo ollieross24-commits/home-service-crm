@@ -60,3 +60,98 @@ test("payments & subscription settings: the platform owner's business isn't char
   expect(vendor.billing_status).toBe("trialing");
   expect(vendor.trial_ends_at).not.toBeNull();
 });
+
+// ---- Phone screenshots of every screen (only with SHOTS=1) ----
+
+const SHOT_DIR = "/home/user/home-service-crm/screenshots";
+
+async function login(page: import("@playwright/test").Page, email: string, pw: string) {
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(pw);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.waitForURL(/\/(dashboard|field)/);
+}
+
+test("screens", async ({ browser }) => {
+  test.skip(!process.env.SHOTS, "only when taking screenshots");
+  test.setTimeout(600_000);
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  const page = await ctx.newPage();
+  page.on("console", (m) => {
+    if (m.type() === "error" && /Hydration/.test(m.text())) console.log(`HYDRATION-ERROR on ${page.url()}: ${m.text().slice(0, 400)}`);
+  });
+  let n = 0;
+  const shot = async (name: string, url?: string) => {
+    if (url) await page.goto(url);
+    await page.waitForLoadState("networkidle").catch(() => {});
+    await page.waitForTimeout(400);
+    const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    if (wide > 2) console.log(`OVERFLOW ${name} +${wide}px`);
+    await page.screenshot({ path: `${SHOT_DIR}/${String(++n).padStart(2, "0")}-${name}.png` });
+  };
+  await shot("login", "/login");
+  await shot("signup", "/signup");
+  await login(page, "owner@rosswashes.test", "brand-new-password-1");
+  const id = async (q: string) => ((await db.unsafe(q))[0] as unknown as { id: string })?.id;
+  await shot("dashboard", "/dashboard");
+  await page.getByRole("button", { name: "Open menu" }).click();
+  await shot("menu");
+  await page.keyboard.press("Escape");
+  await shot("my-day", "/field");
+  await shot("calendar", "/calendar");
+  await shot("inbox", "/inbox");
+  const conv = await id("select id from conversations limit 1");
+  if (conv) await shot("conversation", `/inbox/${conv}`);
+  await shot("team-chat", "/inbox/team");
+  await shot("leads", "/leads");
+  const lead = await id("select id from leads order by created_at desc limit 1");
+  await shot("lead", `/leads/${lead}`);
+  await shot("customers", "/customers");
+  await shot("customer", `/customers/${await id("select id from customers where display_name = 'Jane Smith'")}`);
+  await shot("estimates", "/estimates");
+  await shot("estimate", `/estimates/${await id("select id from estimates order by created_at limit 1")}`);
+  await shot("new-estimate", "/estimates/new");
+  await page.mouse.wheel(0, 700);
+  await shot("new-estimate-tax-switch");
+  await shot("jobs", "/jobs");
+  await shot("job", `/jobs/${await id("select id from jobs order by created_at limit 1")}`);
+  await shot("service-plans", "/service-plans");
+  await shot("service-plan", `/service-plans/${await id("select id from service_plans limit 1")}`);
+  await shot("canvassing", "/canvassing");
+  await shot("marketing", "/marketing");
+  await shot("automations", "/automations");
+  await shot("invoices", "/invoices");
+  const inv = await id("select id from invoices order by created_at limit 1");
+  await shot("invoice", `/invoices/${inv}`);
+  const tok = ((await db.unsafe("select public_token from invoices order by created_at limit 1"))[0] as unknown as { public_token: string }).public_token;
+  await shot("customer-invoice-page", `/p/invoice/${tok}`);
+  await shot("payments", "/payments");
+  await shot("expenses", "/expenses");
+  await shot("profit", "/profit");
+  await shot("reports", "/reports");
+  await shot("team", "/team");
+  await shot("time-clock", "/time");
+  await shot("payroll", "/payroll");
+  await shot("settings-company", "/settings");
+  await shot("settings-tax", "/settings/taxes");
+  await shot("settings-website-forms", "/settings/forms");
+  await shot("form-builder", `/settings/forms/${await id("select id from web_forms limit 1")}`);
+  await shot("settings-payments-subscription", "/settings/billing");
+  await shot("settings-integrations", "/settings/integrations");
+  const pub = ((await db.unsafe("select public_id from web_forms limit 1"))[0] as unknown as { public_id: string }).public_id;
+  await shot("public-website-form", `/f/${pub}`);
+  await page.context().clearCookies();
+  await login(page, "vera@islandvending.test", "vending-password-1");
+  await shot("vending-restock-board", "/vending");
+  await shot("vending-machines", "/vending/machines");
+  await shot("vending-machine", `/vending/machines/${await id("select id from vending_machines limit 1")}`);
+  await shot("vending-locations", "/vending/locations");
+  await shot("vending-products", "/vending/products");
+  await shot("vending-routes", "/vending/routes");
+  await shot("vending-payouts", "/vending/payouts");
+  await shot("vending-profit", "/vending/profit");
+  const tokm = ((await db.unsafe("select public_token from vending_machines limit 1"))[0] as unknown as { public_token: string }).public_token;
+  await shot("vending-qr-report-page", `/m/${tokm}`);
+  await ctx.close();
+});

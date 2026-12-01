@@ -125,7 +125,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           </h1>
           <p className="text-[13.5px] text-muted-foreground">
             {d.todayJobs.length ? `${d.todayJobs.length} job${d.todayJobs.length > 1 ? "s" : ""} today` : "No jobs today"}
-            {attention.length ? ` · ${attention.reduce((s, a) => s + a.n, 0)} things need attention` : ""}
+            {attention.length ? ` · ${plural(attention.reduce((s, a) => s + a.n, 0), "thing needs", "things need")} attention` : ""}
           </p>
         </div>
         <div className="flex gap-1 rounded-md bg-surface-2 p-1" role="tablist" aria-label="Period">
@@ -156,12 +156,12 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           <Kpi
             label="Completed revenue"
             value={formatMoney(d.completed.revenueCents)}
-            sub={delta === null ? `${d.completed.count} jobs · nothing ${p.prev}` : `${d.completed.count} jobs · ${delta >= 0 ? "+" : ""}${delta}% vs ${p.prev}`}
+            sub={delta === null ? `${plural(d.completed.count, "job")} · nothing ${p.prev}` : `${plural(d.completed.count, "job")} · ${delta >= 0 ? "+" : ""}${delta}% vs ${p.prev}`}
             hint="Completed jobs, before tax, after discounts"
           />
           <Kpi label="Booked, not done" value={formatMoney(d.booked.valueCents)} sub={`${d.booked.count} scheduled jobs ${p.label.toLowerCase()}`} />
           <Kpi label="Estimates out" value={formatMoney(d.openEstimates.valueCents)} sub={`${d.openEstimates.count} awaiting an answer`} />
-          <Kpi label="New leads" value={String(d.newLeads)} sub={`${d.wonEstimates.count} estimates won · ${formatMoney(d.wonEstimates.valueCents)}`} />
+          <Kpi label="New leads" value={String(d.newLeads)} sub={`${plural(d.wonEstimates.count, "estimate")} won · ${formatMoney(d.wonEstimates.valueCents)}`} />
         </div>
       )}
 
@@ -300,7 +300,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
                     <span className="w-4 text-muted-foreground tabular">{i + 1}</span>
                     <Avatar name={r.name} size={24} />
                     <span className="flex-1 truncate">{r.name}</span>
-                    <span className="text-muted-foreground">{r.jobs} jobs</span>
+                    <span className="text-muted-foreground">{plural(r.jobs, "job")}</span>
                     <span className="w-20 text-right font-medium tabular">{formatMoney(r.revenueCents, "CAD", { showCents: false })}</span>
                   </li>
                 ))}
@@ -356,4 +356,9 @@ function Kpi({ label, value, sub, hint }: { label: string; value: string; sub?: 
       {sub && <p className="text-[12px] text-subtle-foreground">{sub}</p>}
     </Card>
   );
+}
+
+/** "1 job", "2 jobs"; pass the plural when it isn't just +s. */
+function plural(n: number, one: string, many = `${one}s`) {
+  return `${n} ${n === 1 ? one : many}`;
 }

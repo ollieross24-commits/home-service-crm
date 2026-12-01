@@ -1,9 +1,9 @@
 "use client";
+import { TimeAgo } from "@/components/ui/time-ago";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Pin, PinOff, Trash2, Plus } from "lucide-react";
 import { toast } from "sonner";
-import { formatDistanceToNow } from "date-fns";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/switch";
@@ -64,7 +64,7 @@ export function NotesPanel({ entityType, entityId, path, notes, canEdit }: { ent
               <p className="whitespace-pre-wrap text-[13.5px]">{n.body}</p>
               <div className="mt-1.5 flex items-center justify-between text-[12px] text-muted-foreground">
                 <span>
-                  {n.authorName ?? "Someone"} · {formatDistanceToNow(new Date(n.createdAt), { addSuffix: true })}
+                  {n.authorName ?? "Someone"} · <TimeAgo date={n.createdAt} />
                 </span>
                 {canEdit && (
                   <span className="flex gap-1">
@@ -146,7 +146,7 @@ export function TasksPanel({
                   <p className={cn("text-[13.5px]", t.completedAt && "text-muted-foreground line-through")}>{t.title}</p>
                   <p className={cn("text-[12px] text-muted-foreground", overdue && "text-danger")}>
                     {t.assigneeName ?? "Unassigned"}
-                    {t.dueAt && ` · due ${formatDistanceToNow(new Date(t.dueAt), { addSuffix: true })}`}
+                    {t.dueAt && ` · due $<TimeAgo date={t.dueAt} />`}
                   </p>
                 </div>
                 <Button variant="ghost" size="icon-sm" aria-label="Delete task" onClick={() => run(() => deleteTaskAction(t.id, path))}>
