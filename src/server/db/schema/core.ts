@@ -60,6 +60,17 @@ export const organizations = pgTable("organizations", {
   settings: jsonb("settings").$type<OrgSettings>().notNull().default({}),
   /** Which business types this account runs: "exterior_cleaning", "vending". Decides which modules show. */
   industries: text("industries").array().notNull().default(sql`'{exterior_cleaning}'::text[]`),
+  // --- CRM subscription (this business paying the platform) ---
+  /** exempt (platform owner / grandfathered) | trialing | active | past_due | canceled */
+  billingStatus: text("billing_status").notNull().default("trialing"),
+  trialEndsAt: tstz("trial_ends_at"),
+  billingCustomerId: text("billing_customer_id"),
+  billingSubscriptionId: text("billing_subscription_id"),
+  billingPeriodEnd: tstz("billing_period_end"),
+  // --- The business's own Stripe account (Stripe Connect) for its customers' payments ---
+  stripeAccountId: text("stripe_account_id"),
+  stripeChargesEnabled: boolean("stripe_charges_enabled").notNull().default(false),
+  stripeDetailsSubmitted: boolean("stripe_details_submitted").notNull().default(false),
   ...timestamps(),
   ...softDelete(),
 });

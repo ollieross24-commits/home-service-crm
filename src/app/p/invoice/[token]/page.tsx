@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getPublicInvoice } from "@/server/domain/invoices";
-import { paymentsStatus } from "@/server/integrations/payments";
+import { cardAccountFor } from "@/server/domain/payments";
 import { InvoiceDocument } from "@/components/crm/invoice-document";
 import { Alert } from "@/components/ui/misc";
 import { formatInTz } from "@/lib/dates";
@@ -16,7 +16,7 @@ export default async function PublicInvoicePage({ params, searchParams }: { para
   if (!d) notFound();
   const i = d.invoice;
   const tz = d.org.timezone;
-  const card = paymentsStatus().connected;
+  const card = !!cardAccountFor(d.org);
   return (
     <div className="mx-auto max-w-3xl space-y-5">
       {sp.checkout === "success" && i.status !== "paid" && (

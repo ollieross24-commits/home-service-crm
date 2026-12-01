@@ -10,8 +10,10 @@ const ITEMS = [
   { href: "/settings/agreements", label: "Agreements" },
   { href: "/settings/hours", label: "Hours & holidays" },
   { href: "/settings/operations", label: "Scheduling & billing" },
+  { href: "/settings/forms", label: "Website forms" },
   { href: "/settings/quote-form", label: "Quote form & QR" },
   { href: "/settings/taxes", label: "Tax rates" },
+  { href: "/settings/billing", label: "Payments & subscription" },
   { href: "/settings/integrations", label: "Integrations" },
   { href: "/settings/audit", label: "Audit log" },
 ];

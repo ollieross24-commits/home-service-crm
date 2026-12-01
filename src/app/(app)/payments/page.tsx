@@ -4,7 +4,10 @@ import { Suspense } from "react";
 import { CreditCard } from "lucide-react";
 import { requirePagePermission } from "@/server/auth/context";
 import { listPayments } from "@/server/domain/payments";
-import { paymentsStatus } from "@/server/integrations/payments";
+import { eq } from "drizzle-orm";
+import { cardAccountFor } from "@/server/domain/payments";
+import { systemDb } from "@/server/db/client";
+import { organizations } from "@/server/db/schema";
 import { Card } from "@/components/ui/card";
 import { Alert, EmptyState, PageHeader } from "@/components/ui/misc";
 import { Badge } from "@/components/ui/badge";
@@ -21,15 +24,16 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
   const actor = await requirePagePermission("payments.view");
   const sp = await searchParams;
   const d = await listPayments(actor, { status: sp.status, method: sp.method, page: Number(sp.page) || 1 });
-  const stripe = paymentsStatus();
+  const [orgRow] = await systemDb().select().from(organizations).where(eq(organizations.id, actor.organizationId));
+  const stripe = { connected: !!cardAccountFor(orgRow) };
   return (
     <>
       <PageHeader title="Payments" description="Every payment, refund and dispute. Card payments only show as succeeded once Stripe confirms them." />
       {!stripe.connected && (
         <Alert tone="info" className="mb-4" title="Card payments aren&apos;t connected">
           Customers can&apos;t pay invoices by card online yet. Record cash, e-Transfer and cheque payments on each invoice. Connect Stripe in{" "}
-          <Link href="/settings/integrations" className="text-primary hover:underline">
-            Settings → Integrations
+          <Link href="/settings/billing" className="text-primary hover:underline">
+            Settings → Payments &amp; subscription
           </Link>
           .
         </Alert>

@@ -1,0 +1,41 @@
+import { NextResponse } from "next/server";
+import { submitForm } from "@/server/domain/forms";
+
+const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type" };
+
+export function OPTIONS() {
+  return new NextResponse(null, { status: 204, headers: CORS });
+}
+
+/**
+ * Website form submissions. Accepts JSON (fetch from any site) or a normal HTML form post
+ * (application/x-www-form-urlencoded or multipart). Normal posts are redirected to the form's thank-you page.
+ */
+export async function POST(req: Request, { params }: { params: Promise<{ publicId: string }> }) {
+  const { publicId } = await params;
+  const type = req.headers.get("content-type") ?? "";
+  const isJson = type.includes("application/json");
+  let data: Record<string, unknown> = {};
+  try {
+    if (isJson) data = (await req.json()) as Record<string, unknown>;
+    else {
+      const fd = await req.formData();
+      for (const k of new Set(fd.keys())) {
+        const all = fd.getAll(k).filter((v) => typeof v === "string") as string[];
+        data[k.replace(/\[\]$/, "")] = all.length > 1 || k.endsWith("[]") ? all : all[0];
+      }
+    }
+  } catch {
+    return NextResponse.json({ ok: false, message: "Couldn't read the form." }, { status: 400, headers: CORS });
+  }
+  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? req.headers.get("x-real-ip");
+  const r = await submitForm(publicId, data, { ip, pageUrl: typeof data._page === "string" ? data._page : req.headers.get("referer"), referrer: req.headers.get("referer") });
+  if (!isJson && !req.headers.get("accept")?.includes("application/json")) {
+    const base = new URL(req.url).origin;
+    const target = r.ok ? (r.data.redirectUrl ?? `${base}/f/${publicId}?sent=1`) : `${base}/f/${publicId}?error=${encodeURIComponent(r.error.message)}`;
+    return NextResponse.redirect(target, { status: 303, headers: CORS });
+  }
+  return r.ok
+    ? NextResponse.json({ ok: true, message: r.data.successMessage, redirectUrl: r.data.redirectUrl }, { headers: CORS })
+    : NextResponse.json({ ok: false, message: r.error.message, fieldErrors: r.error.fieldErrors }, { status: r.error.code === "NOT_FOUND" ? 404 : r.error.code === "PRECONDITION" ? 429 : 422, headers: CORS });
+}

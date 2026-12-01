@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import Stripe from "stripe";
 import { eq, sql } from "drizzle-orm";
 import { systemDb, withTenant } from "@/server/db/client";
-import { journalLines, payments, webhookEvents } from "@/server/db/schema";
+import { journalLines, organizations, payments, webhookEvents } from "@/server/db/schema";
 import { createCustomer } from "@/server/domain/customers";
 import { createJob, getJob, transitionJobStatus } from "@/server/domain/jobs";
 import { createInvoiceFromJob, getInvoice, issueInvoice, voidInvoice, getPublicInvoice } from "@/server/domain/invoices";
@@ -19,6 +19,8 @@ const yearAgo = "2000-01-01";
 
 async function completedJob(priceCents = 20000) {
   const o = await createOrgWithOwner();
+  // the platform owner's own business takes card payments on the platform Stripe account
+  await systemDb().update(organizations).set({ billingStatus: "exempt" }).where(eq(organizations.id, o.actor.organizationId));
   const c = await createCustomer(o.actor, { firstName: "Pay", lastName: "Er", email: "payer@example.com", address: { line1: "1 Main" } });
   if (!c.ok) throw new Error();
   const j = await createJob(o.actor, { customerId: c.data.id, items: [{ name: "Windows", quantity: 1, unitPriceCents: priceCents, taxRateBps: 1500 }], startsAt: businessSlot().toISOString() });
@@ -192,6 +194,7 @@ describe("card payments via provider webhooks", () => {
   });
 
   it("failed card payment is recorded and leaves the invoice open", async () => {
+    setPaymentProviderForTests(fake);
     const { actor, invoiceId } = await completedJob();
     await issueInvoice(actor, { id: invoiceId });
     await handleProviderEvent("stripe", "evt_f", "payment_intent.payment_failed", {}, { kind: "payment.failed", eventId: "evt_f", organizationId: actor.organizationId, invoiceId, checkoutRef: null, paymentRef: "pi_bad", amountCents: 23000, reason: "Card declined", at: new Date() });
@@ -205,6 +208,7 @@ describe("card payments via provider webhooks", () => {
     const { actor, invoiceId } = await completedJob();
     await issueInvoice(actor, { id: invoiceId });
     const base = { organizationId: actor.organizationId, invoiceId, checkoutRef: null, paymentRef: "pi_9", amountCents: 23000, tipCents: 0, feeCents: null, at: new Date() };
+    setPaymentProviderForTests(fake);
     await handleProviderEvent("stripe", "e1", "payment_intent.succeeded", {}, { kind: "payment.succeeded", eventId: "e1", ...base });
     await handleProviderEvent("stripe", "e2", "refund.created", {}, { kind: "refund.updated", eventId: "e2", paymentRef: "pi_9", refundRef: "re_1", amountCents: 2300, status: "pending", at: new Date() });
     expect((await profitAndLoss(actor, yearAgo, tomorrow)).refundsCents).toBe(0); // pending isn't booked

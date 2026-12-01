@@ -14,7 +14,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Invalid signature" }, { status: 400 });
   }
   try {
-    const result = await handleProviderEvent("stripe", parsed.eventId, parsed.type, parsed.payload, parsed.normalized);
+    const result = await handleProviderEvent("stripe", parsed.eventId, parsed.type, parsed.payload, parsed.normalized, parsed.account);
     return NextResponse.json({ received: true, result });
   } catch (e) {
     console.error("stripe webhook failed", e);

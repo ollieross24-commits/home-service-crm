@@ -1,0 +1,68 @@
+import { describe, expect, it } from "vitest";
+import { eq } from "drizzle-orm";
+import { systemDb } from "@/server/db/client";
+import { formSubmissions, leadSources, leads, notifications } from "@/server/db/schema";
+import { defaultFormFields, getForm, saveForm, submitForm } from "@/server/domain/forms";
+import { processEvents } from "@/server/events/processor";
+import { addMember, createOrgWithOwner } from "../support/factories";
+
+const ip = () => `10.7.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}`;
+
+async function setup() {
+  const o = await createOrgWithOwner();
+  const fields = [...(await defaultFormFields(o.actor)), { id: "storeys", label: "How many storeys?", type: "select" as const, required: true, options: ["1", "2", "3+"], mapTo: "none" as const }];
+  const f = await saveForm.orThrow(o.actor, { name: "Spring quote", fields, settings: { sourceKey: "facebook", askConsent: true, successMessage: "Got it!" } });
+  return { ...o, f };
+}
+
+describe("website forms", () => {
+  it("a submission becomes a lead: name split, contact, address, services, extra answers in notes, source and UTM, consent", async () => {
+    const o = await setup();
+    const r = await submitForm(o.f.publicId, { name: "Mary Ann Smith", phone: "(902) 555-0123", email: "mary@example.com", address: "4 Pine Rd", services: ["Window Cleaning", "Gutter Cleaning"], message: "Big house", storeys: "2", _consent: "yes" }, { ip: ip(), pageUrl: "https://rosswashes.ca/quote?utm_source=facebook&utm_campaign=spring" });
+    expect(r.ok && r.data.successMessage).toBe("Got it!");
+    const [l] = await systemDb().select({ l: leads, src: leadSources.key }).from(leads).leftJoin(leadSources, eq(leadSources.id, leads.sourceId)).where(eq(leads.organizationId, o.actor.organizationId));
+    expect(l.l).toMatchObject({ firstName: "Mary", lastName: "Ann Smith", phone: "(902) 555-0123", email: "mary@example.com", addressLine1: "4 Pine Rd", servicesInterested: ["Window Cleaning", "Gutter Cleaning"], utmSource: "facebook", utmCampaign: "spring", createdBy: null });
+    expect(l.l.message).toBe("Form: Spring quote\nBig house\nHow many storeys?: 2");
+    expect(l.src).toBe("facebook");
+    expect(l.l.marketingConsentAt).not.toBeNull();
+    const d = await getForm(o.actor, o.f.id);
+    expect(d.submissions).toHaveLength(1);
+    expect(d.submissions[0].s.pageUrl).toMatch(/rosswashes\.ca/);
+    await processEvents();
+    const n = await systemDb().select().from(notifications).where(eq(notifications.userId, o.actor.userId!));
+    expect(n.some((x) => x.type === "lead.created")).toBe(true);
+  });
+
+  it("validates required answers, email and phone format, and needs a way to reach the person", async () => {
+    const o = await setup();
+    const r1 = await submitForm(o.f.publicId, { name: "No Contact", storeys: "1" }, { ip: ip() });
+    expect(!r1.ok && r1.error.message).toMatch(/phone number or email/);
+    const r2 = await submitForm(o.f.publicId, { email: "not-an-email", phone: "123" }, { ip: ip() });
+    expect(!r2.ok && r2.error.fieldErrors).toMatchObject({ name: ["Required"], email: ["Enter a valid email"], phone: ["Enter a 10-digit phone number"], storeys: ["Required"] });
+    expect(await systemDb().select().from(leads).where(eq(leads.organizationId, o.actor.organizationId))).toHaveLength(0);
+  });
+
+  it("answers can be matched by question label (for plain HTML forms); bots and floods are stopped", async () => {
+    const o = await setup();
+    expect((await submitForm(o.f.publicId, { "Your name": "Label Match", Email: "lm@example.com", "How many storeys?": "1" }, { ip: ip() })).ok).toBe(true);
+    expect((await submitForm(o.f.publicId, { name: "Bot", email: "b@example.com", storeys: "1", _gotcha: "x" }, { ip: ip() })).ok).toBe(true);
+    expect(await systemDb().select().from(formSubmissions).where(eq(formSubmissions.formId, o.f.id))).toHaveLength(1); // bot stored nothing
+    const addr = ip();
+    const res = [];
+    for (let i = 0; i < 6; i++) res.push((await submitForm(o.f.publicId, { name: `P${i}`, email: `p${i}@example.com`, storeys: "1" }, { ip: addr })).ok);
+    expect(res.filter(Boolean)).toHaveLength(5);
+  });
+
+  it("forms need a contact question and options; switched-off forms take nothing; only managers edit forms", async () => {
+    const o = await setup();
+    expect((await saveForm(o.actor, { name: "X", fields: [{ id: "n", label: "Name", type: "text", required: true, mapTo: "fullName" }], settings: {} })).ok).toBe(false);
+    expect((await saveForm(o.actor, { name: "X", fields: [{ id: "e", label: "Email", type: "email", required: true, mapTo: "email" }, { id: "c", label: "Pick", type: "select", required: false, mapTo: "none" }], settings: {} })).ok).toBe(false);
+    const d = await getForm(o.actor, o.f.id);
+    await saveForm.orThrow(o.actor, { id: o.f.id, name: d.form.name, fields: d.form.fields, settings: d.form.settings, active: false });
+    expect((await submitForm(o.f.publicId, { name: "Late", email: "l@example.com", storeys: "1" }, { ip: ip() })).ok).toBe(false);
+    const tech = await addMember(o.actor, "technician", "Tim Tech");
+    expect((await saveForm(tech.actor, { name: "Y", fields: d.form.fields, settings: {} })).ok).toBe(false);
+    const other = await createOrgWithOwner("Other");
+    await expect(getForm(other.actor, o.f.id)).rejects.toThrow(/not found/);
+  });
+});

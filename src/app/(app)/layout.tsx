@@ -1,4 +1,10 @@
 import type { ReactNode } from "react";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { eq } from "drizzle-orm";
+import { systemDb } from "@/server/db/client";
+import { organizations } from "@/server/db/schema";
+import { billingState } from "@/server/domain/billing";
 import { requireActor } from "@/server/auth/context";
 import { canAny } from "@/server/domain/_core/actor";
 import { listMyNotifications } from "@/server/domain/notifications";
@@ -7,6 +13,10 @@ import { LIVE_MODULES, NAV, QUICK_ACTIONS } from "@/components/shell/nav";
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const actor = await requireActor();
+  const [org] = await systemDb().select({ billingStatus: organizations.billingStatus, trialEndsAt: organizations.trialEndsAt, billingPeriodEnd: organizations.billingPeriodEnd }).from(organizations).where(eq(organizations.id, actor.organizationId));
+  const billing = billingState(org);
+  // Data is never deleted: when the subscription ends, everything waits behind the billing page.
+  if (!billing.allowed) redirect("/billing");
   const groups = NAV.map((g) => ({ ...g, items: g.items.filter((i) => canAny(actor, i.anyOf) && (!i.industry || (actor.industries ?? []).includes(i.industry))) })).filter((g) => g.items.length > 0);
   const quickActions = QUICK_ACTIONS.filter((a) => LIVE_MODULES.has(a.module) && canAny(actor, a.anyOf)).map(({ label, href }) => ({ label, href }));
   const { unread } = await listMyNotifications(actor, 1);
@@ -19,6 +29,14 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       quickActions={quickActions}
       unread={unread}
     >
+      {billing.enforced && billing.message && (billing.status === "past_due" || (billing.status === "trialing" && (billing.trialDaysLeft ?? 0) <= 7)) && (
+        <div className="mb-4 flex flex-wrap items-center gap-2 rounded-lg border border-warning/40 bg-warning-soft px-4 py-2.5 text-[13.5px]">
+          <span className="flex-1">{billing.message}</span>
+          <Link href="/settings/billing" className="font-medium text-primary hover:underline">
+            {billing.status === "past_due" ? "Update card" : "Subscribe"}
+          </Link>
+        </div>
+      )}
       {children}
     </AppShell>
   );

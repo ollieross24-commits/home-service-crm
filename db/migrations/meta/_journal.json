@@ -190,6 +190,27 @@
       "when": 1796149391544,
       "tag": "0026_remove_ai_permissions",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1796151524699,
+      "tag": "0027_billing_connect",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1796151903616,
+      "tag": "0028_web_forms",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1796151904798,
+      "tag": "0029_web_forms_rls",
+      "breakpoints": true
     }
   ]
 }

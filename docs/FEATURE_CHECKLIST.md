@@ -94,9 +94,9 @@ Maps every requirement in the Master Build Prompt to a status. Statuses: Not sta
 | E13 | E Estimates (P2) | Convert to job | Tested |
 | E14 | E Estimates (P2) | Created-by tracking | Tested |
 | E15 | E Estimates (P2) | Customer-facing page | Tested |
-| F1 | F Quote forms (P7) | Embeddable | Implemented |
+| F1 | F Quote forms (P7) | Embeddable | Tested |
 | F2 | F Quote forms (P7) | Multi-step | Not started |
-| F3 | F Quote forms (P7) | Custom questions | Not started |
+| F3 | F Quote forms (P7) | Custom questions | Tested |
 | F4 | F Quote forms (P7) | Service selection | Tested |
 | F5 | F Quote forms (P7) | Address | Tested |
 | F6 | F Quote forms (P7) | Contact info | Tested |
@@ -367,3 +367,7 @@ Maps every requirement in the Master Build Prompt to a status. Statuses: Not sta
 | V18 | V Vending (P10) | Direct integrations with Nayax/Cantaloupe/kiosk platforms | Not started |
 | V19 | V Vending (P10) | Multiple payees per location (e.g. host + locator/investor split) | Not started |
 | V20 | V Vending (P10) | Telemetry-based fill levels (from machine reader data) | Not started |
+| B1 | Platform billing & forms | CRM subscription: 14-day trial, Stripe Checkout, webhooks, paywall, portal | Tested (simulated Stripe) |
+| B2 | Platform billing & forms | Stripe Connect: each business's own Stripe for customer payments | Tested (simulated Stripe) |
+| B3 | Platform billing & forms | Website form builder + embed script/iframe/HTML post/JSON | Tested |
+| B4 | Platform billing & forms | Clickjacking protection (frame-ancestors) | Tested |

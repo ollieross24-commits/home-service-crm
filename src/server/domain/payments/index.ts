@@ -146,7 +146,7 @@ export const refundPayment = defineCommand({
     let providerRef: string | null = null;
     if (p.provider === "stripe") {
       if (!p.providerRef) throw precondition("This card payment has no Stripe reference.");
-      const res = await paymentProvider().refund(p.providerRef, input.amount, input.reason);
+      const res = await paymentProvider().refund(p.providerRef, input.amount, input.reason, p.providerAccount);
       status = res.status;
       providerRef = res.ref;
     }
@@ -165,9 +165,20 @@ export const refundPayment = defineCommand({
 
 // ---------- Card checkout (public) ----------
 
+/**
+ * Which Stripe account takes a business's card payments: its own connected account once Stripe has enabled
+ * charges on it; the platform's own account only for the platform owner's business (billing "exempt").
+ * Anyone else can't take cards until they connect Stripe — their money must never land in someone else's account.
+ */
+export function cardAccountFor(org: { billingStatus: string; stripeAccountId: string | null; stripeChargesEnabled: boolean }): { account: string | null } | null {
+  if (!paymentProvider().isConfigured()) return null;
+  if (org.stripeAccountId && org.stripeChargesEnabled) return { account: org.stripeAccountId };
+  if (org.billingStatus === "exempt" && !org.stripeAccountId) return { account: null };
+  return null;
+}
+
 export async function startCardCheckout(token: string, tipCents: number, opts: { saveCard: boolean }) {
   const provider = paymentProvider();
-  if (!provider.isConfigured()) throw precondition("Online card payments aren't set up yet. Please pay another way.");
   const db = systemDb();
   const [row] = await db
     .select({ invoice: invoices, customer: customers, org: organizations })
@@ -176,6 +187,8 @@ export async function startCardCheckout(token: string, tipCents: number, opts: {
     .innerJoin(organizations, eq(organizations.id, invoices.organizationId))
     .where(eq(invoices.publicToken, token));
   if (!row || row.invoice.status === "draft" || row.invoice.status === "void") throw notFound("Invoice");
+  const acct = cardAccountFor(row.org);
+  if (!acct) throw precondition("Online card payments aren't set up yet. Please pay another way.");
   const balance = row.invoice.totalCents - row.invoice.amountPaidCents;
   if (balance <= 0) throw precondition("This invoice is already paid.");
   if (tipCents < 0 || tipCents > Math.max(balance, 50_000)) throw invalid("Choose a valid tip.");
@@ -193,12 +206,13 @@ export async function startCardCheckout(token: string, tipCents: number, opts: {
     successUrl: `${url}?checkout=success`,
     cancelUrl: `${url}?checkout=cancelled`,
     saveCard: opts.saveCard,
+    stripeAccount: acct.account,
   });
   // A pending record so staff can see the attempt. It only becomes "succeeded" from a verified webhook.
   await withSystemTenant({ organizationId: row.org.id }, (tx) =>
     tx
       .insert(payments)
-      .values({ organizationId: row.org.id, invoiceId: row.invoice.id, customerId: row.customer.id, provider: "stripe", method: "card", status: "pending", amountCents: balance, tipCents, providerCheckoutRef: session.ref })
+      .values({ organizationId: row.org.id, invoiceId: row.invoice.id, customerId: row.customer.id, provider: "stripe", method: "card", status: "pending", amountCents: balance, tipCents, providerCheckoutRef: session.ref, providerAccount: acct.account })
       .onConflictDoNothing(),
   );
   return session.url;
@@ -210,7 +224,7 @@ export async function startCardCheckout(token: string, tipCents: number, opts: {
  * Store and apply a verified provider event exactly once. Re-delivered events are acknowledged without effect.
  * Returns what happened, for logging and tests.
  */
-export async function handleProviderEvent(provider: "stripe", eventId: string, type: string, payload: unknown, ev: ProviderEvent): Promise<"processed" | "duplicate" | "ignored"> {
+export async function handleProviderEvent(provider: "stripe", eventId: string, type: string, payload: unknown, ev: ProviderEvent, account: string | null = null): Promise<"processed" | "duplicate" | "ignored"> {
   const db = systemDb();
   const inserted = await db
     .insert(webhookEvents)
@@ -222,7 +236,7 @@ export async function handleProviderEvent(provider: "stripe", eventId: string, t
     if (prev?.processedAt) return "duplicate";
   }
   try {
-    const orgId = await applyEvent(ev);
+    const orgId = await applyEvent(ev, account);
     await db.update(webhookEvents).set({ processedAt: new Date(), organizationId: orgId, attempts: sql`${webhookEvents.attempts} + 1`, error: null }).where(and(eq(webhookEvents.provider, provider), eq(webhookEvents.eventId, eventId)));
     scheduleEventProcessing();
     return ev.kind === "ignored" ? "ignored" : "processed";
@@ -232,9 +246,13 @@ export async function handleProviderEvent(provider: "stripe", eventId: string, t
   }
 }
 
-async function applyEvent(ev: ProviderEvent): Promise<string | null> {
+async function applyEvent(ev: ProviderEvent, account: string | null): Promise<string | null> {
   const db = systemDb();
   if (ev.kind === "ignored") return null;
+  if (ev.kind === "account.updated") {
+    const [o] = await db.update(organizations).set({ stripeChargesEnabled: ev.chargesEnabled, stripeDetailsSubmitted: ev.detailsSubmitted }).where(eq(organizations.stripeAccountId, ev.accountId)).returning({ id: organizations.id });
+    return o?.id ?? null;
+  }
 
   if (ev.kind === "payment.succeeded" || ev.kind === "payment.failed") {
     // Find the payment by checkout or payment reference; fall back to the invoice from metadata.
@@ -248,6 +266,9 @@ async function applyEvent(ev: ProviderEvent): Promise<string | null> {
     if (!orgId || !invoiceId) return null;
     const [org] = await db.select().from(organizations).where(eq(organizations.id, orgId));
     if (!org) return null;
+    // The event must come from the Stripe account that business actually takes payments on.
+    const route = existing ? { account: existing.providerAccount ?? null } : cardAccountFor(org);
+    if (!route || route.account !== account) return null;
     await withSystemTenant({ organizationId: orgId }, async (tx) => {
       const [lock] = await tx.execute<{ id: string }>(sql`select id from invoices where id = ${invoiceId} and organization_id = ${orgId} for update`);
       if (!lock) return;
@@ -289,7 +310,7 @@ async function applyEvent(ev: ProviderEvent): Promise<string | null> {
 
   if (ev.kind === "refund.updated") {
     const [pay] = await db.select().from(payments).where(and(eq(payments.provider, "stripe"), eq(payments.providerRef, ev.paymentRef)));
-    if (!pay) return null;
+    if (!pay || (pay.providerAccount ?? null) !== account) return null;
     await withSystemTenant({ organizationId: pay.organizationId }, async (tx) => {
       let [r] = await tx.select().from(refunds).where(eq(refunds.providerRef, ev.refundRef));
       if (!r) {
@@ -310,7 +331,7 @@ async function applyEvent(ev: ProviderEvent): Promise<string | null> {
 
   if (ev.kind === "dispute.updated") {
     const [pay] = await db.select().from(payments).where(and(eq(payments.provider, "stripe"), eq(payments.providerRef, ev.paymentRef)));
-    if (!pay) return null;
+    if (!pay || (pay.providerAccount ?? null) !== account) return null;
     await withSystemTenant({ organizationId: pay.organizationId }, async (tx) => {
       const [prior] = await tx.select().from(disputes).where(eq(disputes.providerRef, ev.disputeRef));
       const [d] = await tx

@@ -6,6 +6,9 @@ import { query } from "@/server/domain/_core/command";
 import { outboundEmails } from "@/server/db/schema";
 import { emailProviderStatus } from "@/server/integrations/email";
 import { paymentsStatus } from "@/server/integrations/payments";
+import { cardAccountFor } from "@/server/domain/payments";
+import { systemDb } from "@/server/db/client";
+import { organizations } from "@/server/db/schema";
 import { storageStatus } from "@/server/integrations/storage";
 import { smsStatus } from "@/server/integrations/sms";
 import { listNumbers } from "@/server/domain/inbox";
@@ -23,6 +26,8 @@ type Status = "connected" | "not_connected" | "planned";
 export default async function IntegrationsPage() {
   const actor = await requirePagePermission(["settings.view", "settings.integrations"]);
   const email = emailProviderStatus();
+  const [orgRow] = await systemDb().select().from(organizations).where(eq(organizations.id, actor.organizationId));
+  const cards = cardAccountFor(orgRow);
   const sms = smsStatus();
   const numbers = await listNumbers(actor);
   const hook = `${process.env.APP_URL ?? "<your app URL>"}/api/webhooks/quo`;
@@ -40,12 +45,14 @@ export default async function IntegrationsPage() {
         : "Not connected. Emails are recorded below but not delivered. To connect: create a Resend account, verify rosswashespei.ca, and set RESEND_API_KEY and EMAIL_FROM in the server environment.",
     },
     {
-      name: "Stripe",
-      purpose: "Card payments on invoices, saved cards, refunds and disputes.",
-      status: paymentsStatus().connected ? "connected" : "not_connected",
-      detail: paymentsStatus().connected
-        ? `Connected (${paymentsStatus().mode} mode). Webhook: ${process.env.APP_URL ?? ""}/api/webhooks/stripe`
-        : `Not connected. Customers can't pay by card online. To connect: in your Stripe dashboard create a webhook to ${process.env.APP_URL ?? "<your app URL>"}/api/webhooks/stripe for checkout.session.*, payment_intent.payment_failed, refund.* and charge.dispute.* events, then set STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET on the server.`,
+      name: "Stripe (card payments)",
+      purpose: "Customers pay invoices by card into your own Stripe account; refunds and disputes sync back.",
+      status: cards ? "connected" : "not_connected",
+      detail: cards
+        ? cards.account
+          ? `Connected to your Stripe account ${cards.account} (${paymentsStatus().mode} mode).`
+          : `Using the platform's own Stripe account (${paymentsStatus().mode} mode). Webhook: ${process.env.APP_URL ?? ""}/api/webhooks/stripe`
+        : "Not connected. Connect your Stripe account under Settings → Payments & subscription.",
     },
     {
       name: "File storage",

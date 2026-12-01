@@ -30,13 +30,13 @@ export const stripeProvider: PaymentProvider = {
       metadata,
       success_url: req.successUrl,
       cancel_url: req.cancelUrl,
-    });
+    }, req.stripeAccount ? { stripeAccount: req.stripeAccount } : undefined);
     if (!session.url) throw new Error("Stripe didn't return a checkout link");
     return { url: session.url, ref: session.id };
   },
 
-  async refund(paymentRef, amountCents, reason) {
-    const r = await client().refunds.create({ payment_intent: paymentRef, amount: amountCents, metadata: reason ? { reason } : undefined });
+  async refund(paymentRef, amountCents, reason, stripeAccount) {
+    const r = await client().refunds.create({ payment_intent: paymentRef, amount: amountCents, metadata: reason ? { reason } : undefined }, stripeAccount ? { stripeAccount } : undefined);
     return { ref: r.id, status: (r.status === "succeeded" ? "succeeded" : r.status === "failed" ? "failed" : r.status === "canceled" ? "canceled" : "pending") as "pending" };
   },
 
@@ -45,8 +45,16 @@ export const stripeProvider: PaymentProvider = {
     if (!secret) throw new Error("Stripe webhook secret isn't configured");
     if (!signature) throw new Error("Missing Stripe-Signature header");
     // Signature verification is the gate: nothing in the body is trusted before it passes.
-    const event = Stripe.webhooks.constructEvent(rawBody, signature, secret);
-    return { eventId: event.id, type: event.type, payload: event, normalized: normalize(event) };
+    // The platform endpoint and the Connect endpoint (events from businesses' own accounts) have separate secrets.
+    let event: Stripe.Event;
+    try {
+      event = Stripe.webhooks.constructEvent(rawBody, signature, secret);
+    } catch (e) {
+      const connectSecret = process.env.STRIPE_CONNECT_WEBHOOK_SECRET;
+      if (!connectSecret) throw e;
+      event = Stripe.webhooks.constructEvent(rawBody, signature, connectSecret);
+    }
+    return { eventId: event.id, type: event.type, payload: event, normalized: normalize(event), account: event.account ?? null };
   },
 };
 
@@ -116,6 +124,10 @@ function normalize(event: Stripe.Event): ProviderEvent {
         closed: event.type === "charge.dispute.closed",
         at,
       };
+    }
+    case "account.updated": {
+      const a = event.data.object as Stripe.Account;
+      return { kind: "account.updated", eventId: event.id, accountId: a.id, chargesEnabled: !!a.charges_enabled, detailsSubmitted: !!a.details_submitted };
     }
     default:
       return { kind: "ignored", eventId: event.id, type: event.type };

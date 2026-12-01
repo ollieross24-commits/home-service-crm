@@ -104,6 +104,8 @@ export const payments = pgTable(
     /** Provider object id (e.g. Stripe PaymentIntent). Unique so webhooks can't double-record. */
     providerRef: text("provider_ref"),
     providerCheckoutRef: text("provider_checkout_ref"),
+    /** Connected Stripe account the charge was made on (null = the platform's own account). */
+    providerAccount: text("provider_account"),
     reference: text("reference"),
     failureReason: text("failure_reason"),
     receivedAt: tstz("received_at"),

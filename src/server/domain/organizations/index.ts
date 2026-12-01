@@ -63,6 +63,8 @@ export const setupOrganizationInput = z.object({
  * First-run setup. Creates the organization, system roles, owner membership, default tax rate and holidays.
  * Allowed only when the user has no membership yet and (for now) no organization exists.
  */
+export const TRIAL_DAYS = Number(process.env.TRIAL_DAYS ?? 14);
+
 export async function setupOrganization(userId: string, raw: z.input<typeof setupOrganizationInput>) {
   const input = setupOrganizationInput.parse(raw);
   const db = systemDb();
@@ -87,6 +89,9 @@ export async function setupOrganization(userId: string, raw: z.input<typeof setu
       phone: input.phone || null,
       email: input.email || null,
       industries: input.industries,
+      // The first business on a fresh install is the platform owner's and never pays; everyone else starts a trial.
+      billingStatus: n === 0 ? "exempt" : "trialing",
+      trialEndsAt: n === 0 ? null : new Date(Date.now() + TRIAL_DAYS * 86400_000),
       businessHours: DEFAULT_BUSINESS_HOURS,
       settings: {
         bookingIntervalMinutes: 30,

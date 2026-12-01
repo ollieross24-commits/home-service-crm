@@ -12,6 +12,8 @@ export type CheckoutRequest = {
   cancelUrl: string;
   /** Ask the customer's permission to save the card for future visits. */
   saveCard: boolean;
+  /** The business's connected Stripe account; null = charge on the platform's own account. */
+  stripeAccount: string | null;
 };
 
 export type CheckoutSession = { url: string; ref: string };
@@ -21,13 +23,15 @@ export type ProviderEvent =
   | { kind: "payment.failed"; eventId: string; organizationId: string | null; invoiceId: string | null; checkoutRef: string | null; paymentRef: string; amountCents: number; reason: string; at: Date }
   | { kind: "refund.updated"; eventId: string; paymentRef: string; refundRef: string; amountCents: number; status: "pending" | "succeeded" | "failed" | "canceled"; at: Date }
   | { kind: "dispute.updated"; eventId: string; paymentRef: string; disputeRef: string; amountCents: number; status: string; reason: string | null; evidenceDueBy: Date | null; closed: boolean; at: Date }
+  | { kind: "account.updated"; eventId: string; accountId: string; chargesEnabled: boolean; detailsSubmitted: boolean }
   | { kind: "ignored"; eventId: string; type: string };
 
 export interface PaymentProvider {
   readonly name: "stripe";
   isConfigured(): boolean;
   createCheckout(req: CheckoutRequest): Promise<CheckoutSession>;
-  refund(paymentRef: string, amountCents: number, reason?: string): Promise<{ ref: string; status: "pending" | "succeeded" | "failed" | "canceled" }>;
+  refund(paymentRef: string, amountCents: number, reason?: string, stripeAccount?: string | null): Promise<{ ref: string; status: "pending" | "succeeded" | "failed" | "canceled" }>;
   /** Verifies the signature and normalizes the event. Throws on a bad signature. */
-  parseWebhook(rawBody: string, signature: string | null): Promise<{ eventId: string; type: string; payload: unknown; normalized: ProviderEvent }>;
+  /** `account` is set for events from a connected (business) account. */
+  parseWebhook(rawBody: string, signature: string | null): Promise<{ eventId: string; type: string; payload: unknown; normalized: ProviderEvent; account: string | null }>;
 }

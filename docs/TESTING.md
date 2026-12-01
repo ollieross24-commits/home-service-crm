@@ -26,7 +26,11 @@ npm test            # unit + integration (uses database crm_test)
 npm run e2e         # browser tests (uses database crm_e2e, starts the app on :3100)
 ```
 
-## Latest results (2026-12-01, vending + open sign-up)
+## Latest results (2026-12-01, subscriptions, Connect, forms)
+- Vitest: 146 passed — adds billing/Connect (5): trial and paywall rules, subscribe keeps trial, webhooks activate/past-due/cancel once, cross-business protection, owners only, exempt untouched, card payments routed to the connected account and wrong-account events ignored, account.updated; forms (4): field mapping, notes, source/UTM, consent, validation, label matching, honeypot, rate limit, inactive forms, permissions, isolation.
+- Playwright desktop: 25 passed — adds building a form and submitting it through the embed script on an outside page, a plain HTML form post (303 to thank-you), framing headers, and the payments & subscription settings page.
+
+## Results with vending + open sign-up
 - Vitest: 137 passed — adds vending (9): setup and machine codes, sales from counts with stock deduction and HST-split cash posting, forecast and load list, QR reports (refund needs contact, alerts, auto-resolve on restock), host payout math/once-only posting/overlap, rental CSV import with bad rows, selling a machine with margin, tenant isolation and permissions, switching vending on for an existing business. Plus regression checks for list totals computed in subqueries.
 - Playwright desktop: 23 passed — adds signing up a separate vending business (can't see the other business's customers), product/location/machine/slots setup, two restock visits with cash, public QR sell-out report, route from the restock board, host payout calculated and paid, profit report and printable sticker.
 

@@ -25,3 +25,5 @@
 | 21 | Card-reader and kiosk platform data is entered or imported by CSV; no live API connection. Fill levels are estimated from sales history, not telemetry. | Manual monthly step. | Integrate Nayax/Cantaloupe APIs when accounts are available. |
 | 22 | One host split per location; no investor/locator splits. Machine purchases are expenses, not depreciated assets. | Fine for a small operator. | Add multiple payees; asset register with CCA classes. |
 | 23 | Public sign-up has no email verification (email isn't connected) — anyone can create a business with any email. | Spam businesses possible. | Require email verification once Resend is connected; add a CAPTCHA. |
+| 24 | Subscriptions and Stripe Connect are built against Stripe's documented APIs but tested only with simulated Stripe; no live Stripe account here. | First live subscription/connection should be watched. | Run one test-mode subscription and one Connect onboarding before launch (docs/BILLING_AND_FORMS.md). |
+| 25 | Website forms don't support file/photo uploads or multi-step pages yet. | Customers describe the job in text. | Add uploads (storage exists). |

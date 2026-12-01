@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-01 — Subscriptions, Stripe Connect and website forms
+- Businesses that sign up get a 14-day trial, then subscribe through Stripe Checkout on the platform's Stripe account; webhooks activate, flag failed payments and pause accounts (data kept). Settings → Payments & subscription; Stripe customer portal for card changes and cancelling. Your business and existing businesses are exempt.
+- Stripe Connect: each business connects its own Stripe in one click; its customers' card payments, refunds and disputes go through its own account. Businesses that haven't connected can't take cards (fixes the risk of every business's payments landing in the platform account). Webhook events are checked against the account the payment was made on.
+- Website form builder: custom questions mapped to lead fields, embed by one line of script, iframe, or posting from your own HTML form/JSON; validation, spam protection, UTM capture, consent, submissions list.
+- Security: the app now refuses to be shown inside other websites (clickjacking protection); only public forms can be embedded.
+- Tests: 146 unit/integration, 25 end-to-end — all passing.
+
 ## 2026-12-01 — No AI in the app
 - At the owner's request there are no AI features inside the website. Removed the AI permissions (and from existing roles), the planned "Claude AI" integration entry and the "receipt reading arrives with AI" note. Docs and roadmap updated: Phase 8 is now the integrations API only.
 

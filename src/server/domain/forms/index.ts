@@ -1,0 +1,202 @@
+import "server-only";
+import { z } from "zod";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { systemDb } from "@/server/db/client";
+import { formSubmissions, leadSources, leads, organizations, services, webForms, type FormField, type FormSettings } from "@/server/db/schema";
+import { generateToken } from "@/server/auth/tokens";
+import { rateLimit } from "@/server/security/rate-limit";
+import { q } from "@/server/db/qualified";
+import { defineCommand, query } from "../_core/command";
+import { systemActor, type Actor } from "../_core/actor";
+import { notFound, type Result } from "../_core/errors";
+import { createLead } from "../leads";
+
+export const FIELD_TYPES = ["text", "textarea", "email", "phone", "number", "date", "select", "checkboxes", "address"] as const;
+export const FIELD_MAPS = ["fullName", "firstName", "lastName", "company", "email", "phone", "address", "city", "postalCode", "services", "message", "none"] as const;
+
+export function formUrls(publicId: string) {
+  const base = process.env.APP_URL ?? "http://localhost:3000";
+  return { page: `${base}/f/${publicId}`, submit: `${base}/api/forms/${publicId}`, script: `${base}/embed.js` };
+}
+
+const fieldSchema = z.object({
+  id: z.string().regex(/^[a-z0-9_]{1,40}$/, "Field ids are lowercase letters, numbers and _"),
+  label: z.string().trim().min(1, "Every question needs a label").max(200),
+  type: z.enum(FIELD_TYPES),
+  required: z.boolean().default(false),
+  options: z.array(z.string().trim().min(1).max(100)).max(50).optional(),
+  placeholder: z.string().max(120).optional(),
+  mapTo: z.enum(FIELD_MAPS).default("none"),
+});
+
+const formInput = z
+  .object({
+    id: z.uuid().optional(),
+    name: z.string().trim().min(1, "Name the form").max(100),
+    fields: z.array(fieldSchema).min(1, "Add at least one question").max(40),
+    settings: z.object({
+      title: z.string().max(120).optional(),
+      intro: z.string().max(1000).optional(),
+      submitLabel: z.string().max(40).optional(),
+      successMessage: z.string().max(500).optional(),
+      redirectUrl: z.union([z.url(), z.literal("")]).optional(),
+      sourceKey: z.string().max(40).optional(),
+      askConsent: z.boolean().optional(),
+      accentColor: z.union([z.string().regex(/^#[0-9a-f]{6}$/i), z.literal("")]).optional(),
+    }),
+    active: z.boolean().default(true),
+  })
+  .refine((v) => new Set(v.fields.map((f) => f.id)).size === v.fields.length, { message: "Two questions have the same id", path: ["fields"] })
+  .refine((v) => v.fields.some((f) => ["email", "phone"].includes(f.mapTo)), { message: "Add a phone or email question so you can reach people", path: ["fields"] })
+  .refine((v) => v.fields.every((f) => !["select", "checkboxes"].includes(f.type) || (f.options?.length ?? 0) > 0), { message: "Choice questions need options", path: ["fields"] });
+
+export const saveForm = defineCommand({
+  name: "forms.save",
+  permission: "settings.manage",
+  input: formInput,
+  run: async ({ tx, actor, emit }, input) => {
+    const values = { name: input.name, fields: input.fields as FormField[], settings: input.settings as FormSettings, active: input.active };
+    if (input.id) {
+      const [f] = await tx.update(webForms).set(values).where(and(eq(webForms.id, input.id), eq(webForms.organizationId, actor.organizationId))).returning({ id: webForms.id, publicId: webForms.publicId });
+      if (!f) throw notFound("Form");
+      return f;
+    }
+    const [f] = await tx.insert(webForms).values({ organizationId: actor.organizationId, ...values, publicId: generateToken().slice(0, 16) }).returning({ id: webForms.id, publicId: webForms.publicId });
+    await emit({ type: "form.created", entityType: "web_form", entityId: f.id });
+    return f;
+  },
+});
+
+export const deleteForm = defineCommand({
+  name: "forms.delete",
+  permission: "settings.manage",
+  input: z.object({ id: z.uuid() }),
+  run: async ({ tx, actor }, input) => {
+    await tx.delete(webForms).where(and(eq(webForms.id, input.id), eq(webForms.organizationId, actor.organizationId)));
+  },
+});
+
+/** A starting point: contact details, address, the price book's services and a notes box. */
+export async function defaultFormFields(actor: Actor): Promise<FormField[]> {
+  const svc = await query(actor, null, (tx) => tx.select({ name: services.name }).from(services).where(and(eq(services.organizationId, actor.organizationId), eq(services.active, true))).orderBy(asc(services.sortOrder)));
+  return [
+    { id: "name", label: "Your name", type: "text", required: true, mapTo: "fullName" },
+    { id: "phone", label: "Phone", type: "phone", required: false, mapTo: "phone" },
+    { id: "email", label: "Email", type: "email", required: false, mapTo: "email" },
+    { id: "address", label: "Address", type: "address", required: false, mapTo: "address" },
+    ...(svc.length ? [{ id: "services", label: "What do you need?", type: "checkboxes" as const, required: false, options: svc.map((s) => s.name), mapTo: "services" as const }] : []),
+    { id: "message", label: "Anything else we should know?", type: "textarea", required: false, mapTo: "message" },
+  ];
+}
+
+export async function listForms(actor: Actor) {
+  return query(actor, "settings.view", (tx) =>
+    tx
+      .select({
+        f: webForms,
+        submissions: sql<number>`(select count(*)::int from form_submissions s where s.form_id = ${q(webForms.id)})`,
+        last: sql<Date | null>`(select max(created_at) from form_submissions s where s.form_id = ${q(webForms.id)})`,
+      })
+      .from(webForms)
+      .where(eq(webForms.organizationId, actor.organizationId))
+      .orderBy(asc(webForms.createdAt)),
+  );
+}
+
+export async function getForm(actor: Actor, id: string) {
+  return query(actor, "settings.view", async (tx) => {
+    const [f] = await tx.select().from(webForms).where(and(eq(webForms.id, id), eq(webForms.organizationId, actor.organizationId)));
+    if (!f) throw notFound("Form");
+    const subs = await tx.select({ s: formSubmissions, lead: leads.displayName }).from(formSubmissions).leftJoin(leads, eq(leads.id, formSubmissions.leadId)).where(eq(formSubmissions.formId, id)).orderBy(desc(formSubmissions.createdAt)).limit(50);
+    return { form: f, submissions: subs };
+  });
+}
+
+/** The public view of a form (no login). */
+export async function getPublicForm(publicId: string) {
+  const [row] = await systemDb().select({ f: webForms, orgName: organizations.name, orgPhone: organizations.phone }).from(webForms).innerJoin(organizations, eq(organizations.id, webForms.organizationId)).where(eq(webForms.publicId, publicId));
+  if (!row || !row.f.active) return null;
+  return { publicId, name: row.f.name, fields: row.f.fields, settings: row.f.settings, orgName: row.orgName, orgPhone: row.orgPhone };
+}
+
+const str = (v: unknown) => (Array.isArray(v) ? v.map(String).join(", ") : v == null ? "" : String(v)).trim();
+const arr = (v: unknown) => (Array.isArray(v) ? v.map(String) : v == null || v === "" ? [] : String(v).split(/\s*,\s*/)).map((x) => x.trim()).filter(Boolean);
+
+export type SubmitMeta = { ip: string | null; pageUrl?: string | null; referrer?: string | null };
+
+/**
+ * Turns one website submission into a lead. Works for the hosted/embedded form and for plain HTML forms on any
+ * site that post here. Field values are matched by the question's id (or its label). Spam: honeypot + per-IP limit.
+ */
+export async function submitForm(publicId: string, data: Record<string, unknown>, meta: SubmitMeta): Promise<Result<{ leadId: string | null; successMessage: string; redirectUrl: string | null }>> {
+  const form = await getPublicForm(publicId);
+  if (!form) return { ok: false, error: { code: "NOT_FOUND", message: "This form isn't accepting responses." } };
+  const ok = (leadId: string | null) => ({ ok: true as const, data: { leadId, successMessage: form.settings.successMessage || "Thanks! We got your request and will be in touch shortly.", redirectUrl: form.settings.redirectUrl || null } });
+  if (str(data._gotcha) || str(data.website_url)) return ok(null); // bots fill hidden fields
+  const value = (f: FormField) => data[f.id] ?? data[f.label];
+  const errors: Record<string, string[]> = {};
+  for (const f of form.fields) {
+    const v = f.type === "checkboxes" ? arr(value(f)) : str(value(f));
+    if (f.required && (Array.isArray(v) ? !v.length : !v)) errors[f.id] = ["Required"];
+    else if (!Array.isArray(v) && v && f.type === "email" && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) errors[f.id] = ["Enter a valid email"];
+    else if (!Array.isArray(v) && v && f.type === "phone" && v.replace(/\D/g, "").length < 10) errors[f.id] = ["Enter a 10-digit phone number"];
+    else if (!Array.isArray(v) && v.length > 5000) errors[f.id] = ["Too long"];
+  }
+  if (Object.keys(errors).length) return { ok: false, error: { code: "VALIDATION", message: "Please check the highlighted fields.", fieldErrors: errors } };
+  const contact = form.fields.filter((f) => f.mapTo === "email" || f.mapTo === "phone").some((f) => str(value(f)));
+  if (!contact) return { ok: false, error: { code: "VALIDATION", message: "Leave a phone number or email so we can reach you.", fieldErrors: Object.fromEntries(form.fields.filter((f) => f.mapTo === "phone" || f.mapTo === "email").map((f) => [f.id, ["Phone or email needed"]])) } };
+  if (!(await rateLimit(`form:${publicId}:${meta.ip ?? "unknown"}`, 5, 600))) return { ok: false, error: { code: "PRECONDITION", message: "Too many submissions. Please try again in a few minutes." } };
+
+  const db = systemDb();
+  const [row] = await db.select({ f: webForms, org: organizations }).from(webForms).innerJoin(organizations, eq(organizations.id, webForms.organizationId)).where(eq(webForms.publicId, publicId));
+  const lead: Record<string, unknown> = { servicesInterested: [] as string[] };
+  const notes: string[] = [];
+  const answers: Record<string, string | string[]> = {};
+  for (const f of form.fields) {
+    const raw = value(f);
+    const v = f.type === "checkboxes" ? arr(raw) : str(raw);
+    if (Array.isArray(v) ? !v.length : !v) continue;
+    answers[f.id] = v;
+    const text = Array.isArray(v) ? v.join(", ") : v;
+    switch (f.mapTo) {
+      case "fullName": {
+        const [first, ...rest] = text.split(/\s+/);
+        lead.firstName = first;
+        lead.lastName = rest.join(" ") || null;
+        break;
+      }
+      case "services":
+        (lead.servicesInterested as string[]).push(...(Array.isArray(v) ? v : [v]));
+        break;
+      case "address":
+        lead.addressLine1 = text;
+        break;
+      case "message":
+        notes.unshift(text);
+        break;
+      case "none":
+        notes.push(`${f.label}: ${text}`);
+        break;
+      default:
+        lead[{ firstName: "firstName", lastName: "lastName", company: "companyName", email: "email", phone: "phone", city: "city", postalCode: "postalCode" }[f.mapTo]] = text;
+    }
+  }
+  const utm = (k: string) => str(data[`utm_${k}`]) || (meta.pageUrl ? (() => { try { return new URL(meta.pageUrl!).searchParams.get(`utm_${k}`) ?? ""; } catch { return ""; } })() : "");
+  const [src] = await db.select({ id: leadSources.id }).from(leadSources).where(and(eq(leadSources.organizationId, row.org.id), eq(leadSources.key, form.settings.sourceKey || "website")));
+  const consent = form.settings.askConsent && ["on", "true", "yes", "1"].includes(str(data._consent).toLowerCase());
+  const r = await createLead(systemActor(row.org), {
+    ...lead,
+    province: lead.addressLine1 ? row.org.province : null,
+    message: [`Form: ${form.name}`, ...notes].join("\n").slice(0, 5000),
+    sourceId: src?.id ?? null,
+    utmSource: utm("source") || "website-form",
+    utmMedium: utm("medium") || null,
+    utmCampaign: utm("campaign") || null,
+    allowDuplicate: true,
+  } as never);
+  if (!r.ok) return { ok: false, error: { ...r.error, message: r.error.code === "VALIDATION" ? "Please check your details." : r.error.message } };
+  if (consent) await db.update(leads).set({ marketingConsentAt: new Date(), marketingConsentSource: `Website form: ${form.name}` }).where(eq(leads.id, r.data.id));
+  await db.insert(formSubmissions).values({ organizationId: row.org.id, formId: row.f.id, leadId: r.data.id, data: answers, pageUrl: meta.pageUrl?.slice(0, 500) ?? null, referrer: meta.referrer?.slice(0, 500) ?? null });
+  return ok(r.data.id);
+}
+
