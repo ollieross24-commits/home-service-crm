@@ -15,6 +15,8 @@ export type Actor = {
   roleKey: string | null;
   roleName: string | null;
   permissions: readonly string[];
+  /** Business types the organization runs (decides which modules show). */
+  industries?: readonly string[];
 };
 
 export function can(actor: Actor, perm: Permission): boolean {

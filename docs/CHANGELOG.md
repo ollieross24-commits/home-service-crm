@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-01 — Open sign-up and the vending & kiosk module
+- Anyone can create an account and their own business from the login page (set `PUBLIC_SIGNUP=false` to make it invitation-only). Each business is fully separate. At sign-up you pick what the business does: exterior cleaning, vending, or both; change it later in Settings → Company → Business type.
+- Vending businesses start with a location pipeline (New location → Contacted → Site visit → Proposal sent → Placed) and vending price-book items.
+- New Vending section: restock board, machines, locations & hosts, products & stock, routes, host payouts and vending profit (see docs/VENDING.md). Includes per-machine QR codes with a public problem-report page, printable stickers, rental kiosks, card/rental CSV import, host commission splits and payouts, and selling machines with margins.
+- New ledger accounts (created for existing businesses too): Vending & kiosk sales, Equipment sales, Vending products, Host commissions.
+- Fix: several list totals (pay run totals, campaign sent counts, plan visit counts and others) could read the wrong rows because a column reference inside a subquery wasn't qualified. All such references are now fully qualified, with regression tests.
+- Tests: 137 unit/integration, 23 end-to-end — all passing.
+
 ## 2026-12-01 — Phase 7 (part 3): Canvassing
 - Door-to-door map (OpenStreetMap tiles via Leaflet, no API key): tap the map or press "Door here" to log the house you're at; seven door outcomes (Not home, Come back, Not interested, Interested, Quoted, Sold, Do not knock) with colours and a legend that filters the map.
 - Each door keeps its full visit history (who, when, outcome, note) and current status; reps log repeat visits in one tap; "Create lead" turns a door into a lead with the Door Knock source and the door's location, once.

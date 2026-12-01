@@ -1,4 +1,5 @@
 import "server-only";
+import { and, eq } from "drizzle-orm";
 import type { Tx } from "@/server/db/client";
 import { checklistTemplates, jobIndicators, leadSources, leadStages, serviceCategories, services } from "@/server/db/schema";
 
@@ -42,7 +43,16 @@ export async function seedOrgDefaults(tx: Tx, organizationId: string, industries
   const vending = industries.includes("vending");
   await tx.insert(leadSources).values(DEFAULT_LEAD_SOURCES.map(([key, name], i) => ({ organizationId, key, name, isSystem: true, sortOrder: i })));
   await tx.insert(leadStages).values((cleaning ? DEFAULT_LEAD_STAGES : VENDING_LEAD_STAGES).map((s, i) => ({ organizationId, ...s, sortOrder: i })));
-  if (vending) {
+  if (vending) await seedVendingServices(tx, organizationId);
+  if (!cleaning) return;
+  await seedCleaningDefaults(tx, organizationId);
+}
+
+/** Price-book items for selling and servicing machines. Safe to call once when vending is switched on. */
+export async function seedVendingServices(tx: Tx, organizationId: string) {
+  const [has] = await tx.select({ id: serviceCategories.id }).from(serviceCategories).where(and(eq(serviceCategories.organizationId, organizationId), eq(serviceCategories.name, "Vending")));
+  if (has) return;
+  {
     const [vc] = await tx.insert(serviceCategories).values({ organizationId, name: "Vending" }).returning({ id: serviceCategories.id });
     await tx.insert(services).values([
       { organizationId, categoryId: vc.id, name: "Vending machine sale", unit: "each" as const, defaultPriceCents: 0, defaultDurationMinutes: 60, color: "#0ea5e9", sortOrder: 10 },
@@ -50,7 +60,9 @@ export async function seedOrgDefaults(tx: Tx, organizationId: string, industries
       { organizationId, categoryId: vc.id, name: "Machine service call", unit: "flat" as const, defaultPriceCents: 0, defaultDurationMinutes: 60, color: "#f59e0b", sortOrder: 12 },
     ]);
   }
-  if (!cleaning) return;
+}
+
+async function seedCleaningDefaults(tx: Tx, organizationId: string) {
   const [cat] = await tx.insert(serviceCategories).values({ organizationId, name: "Exterior cleaning" }).returning({ id: serviceCategories.id });
   const svc = await tx
     .insert(services)

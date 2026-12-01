@@ -26,6 +26,7 @@ export async function loadActor(userId: string, preferredOrgId?: string | null):
       organizationName: organizations.name,
       timezone: organizations.timezone,
       currency: organizations.currency,
+      industries: organizations.industries,
       roleKey: roles.key,
       roleName: roles.name,
       permissions: roles.permissions,
@@ -50,6 +51,7 @@ export async function loadActor(userId: string, preferredOrgId?: string | null):
     roleKey: chosen.roleKey,
     roleName: chosen.roleName,
     permissions: chosen.permissions,
+    industries: chosen.industries,
   };
 }
 

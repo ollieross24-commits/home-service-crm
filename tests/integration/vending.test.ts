@@ -160,3 +160,22 @@ describe("host payouts, rentals, machine sales and profit", () => {
     expect((await saveProduct(sales.actor, { name: "X", unitCost: "1", price: "2" })).ok).toBe(false);
   });
 });
+
+describe("switching vending on for an existing business", () => {
+  it("adds vending price-book items and gives existing team roles their vending access", async () => {
+    const { updateIndustries } = await import("@/server/domain/organizations");
+    const { actorFor } = await import("../support/factories");
+    const o = await createOrgWithOwner("Cleaning Co");
+    const office = await addMember(o.actor, "office", "Olive Office");
+    // simulate a business created before vending existed
+    const { roles } = await import("@/server/db/schema");
+    await systemDb().update(roles).set({ permissions: sql`array(select p from unnest(${roles.permissions}) p where p not like 'vending.%')` }).where(and(eq(roles.organizationId, o.actor.organizationId), eq(roles.key, "office")));
+    expect((await actorFor(office.user.id, o.actor.organizationId)).permissions).not.toContain("vending.view");
+    await updateIndustries.orThrow(o.actor, { industries: ["exterior_cleaning", "vending"] });
+    const fresh = await actorFor(office.user.id, o.actor.organizationId);
+    expect(fresh.permissions).toEqual(expect.arrayContaining(["vending.view", "vending.manage", "vending.service"]));
+    expect(fresh.industries).toEqual(["exterior_cleaning", "vending"]);
+    expect((await saveProduct(fresh, { name: "Gum", unitCost: "0.2", price: "1" })).ok).toBe(true);
+    expect((await updateIndustries(o.actor, { industries: [] })).ok).toBe(false);
+  });
+});

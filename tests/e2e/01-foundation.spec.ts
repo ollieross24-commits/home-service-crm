@@ -16,6 +16,7 @@ test("first run: owner creates account and business", async ({ page }) => {
 
   await expect(page.getByText("Step 2 of 2")).toBeVisible();
   await page.getByLabel("Business name").fill("Ross' Washes");
+  await expect(page.getByRole("checkbox", { name: /Exterior cleaning/ })).toBeChecked();
   await page.getByRole("button", { name: "Create business" }).click();
 
   await page.waitForURL(/\/dashboard/);
@@ -23,11 +24,12 @@ test("first run: owner creates account and business", async ({ page }) => {
   await expect(page.getByText("Finish setting up")).toBeVisible();
 });
 
-test("setup is closed once a business exists", async ({ browser }) => {
+test("sign-up stays open for new businesses (from the login page)", async ({ browser }) => {
   const ctx = await browser.newContext();
   const page = await ctx.newPage();
-  await page.goto("/setup");
-  await expect(page).toHaveURL(/\/login/);
+  await page.goto("/login");
+  await page.getByRole("link", { name: "Create an account" }).click();
+  await expect(page.getByRole("heading", { name: "Create your account" })).toBeVisible();
   await ctx.close();
 });
 

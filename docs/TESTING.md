@@ -26,7 +26,11 @@ npm test            # unit + integration (uses database crm_test)
 npm run e2e         # browser tests (uses database crm_e2e, starts the app on :3100)
 ```
 
-## Latest results (2026-12-01, Phase 7 part 3)
+## Latest results (2026-12-01, vending + open sign-up)
+- Vitest: 137 passed — adds vending (9): setup and machine codes, sales from counts with stock deduction and HST-split cash posting, forecast and load list, QR reports (refund needs contact, alerts, auto-resolve on restock), host payout math/once-only posting/overlap, rental CSV import with bad rows, selling a machine with margin, tenant isolation and permissions, switching vending on for an existing business. Plus regression checks for list totals computed in subqueries.
+- Playwright desktop: 23 passed — adds signing up a separate vending business (can't see the other business's customers), product/location/machine/slots setup, two restock visits with cash, public QR sell-out report, route from the restock board, host payout calculated and paid, profit report and printable sticker.
+
+## Results at Phase 7 part 3
 - Vitest: 128 passed — adds canvassing (5): default statuses, drop/visit/history, lead from a door once with Door Knock source, leaderboard counts, permissions (others' doors, territories), location sharing visibility/freshness/stop, tenant isolation.
 - Playwright desktop: 22 passed — adds logging the door at a simulated GPS position, opening it from the map, creating a lead from it and seeing the leaderboard. (Map tiles don't load in the test sandbox; the map itself and markers do.)
 

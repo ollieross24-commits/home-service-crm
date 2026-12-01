@@ -10,12 +10,14 @@ export type NavItem = {
   /** Roadmap phase in which the module ships. Items whose phase isn't built yet show a "Planned" page. */
   phase: number;
   description: string;
+  /** Only shown to businesses that run this industry. */
+  industry?: "vending" | "exterior_cleaning";
 };
 
 export type NavGroup = { key: string; label: string; items: NavItem[] };
 
 // Which phases are live. Update as modules ship.
-export const LIVE_MODULES = new Set<string>(["dashboard", "team", "settings", "calendar", "leads", "customers", "estimates", "jobs", "field", "invoices", "payments", "expenses", "profit", "reports", "service-plans", "time", "payroll", "inbox", "automations", "marketing", "canvassing"]);
+export const LIVE_MODULES = new Set<string>(["dashboard", "team", "settings", "calendar", "leads", "customers", "estimates", "jobs", "field", "invoices", "payments", "expenses", "profit", "reports", "service-plans", "time", "payroll", "inbox", "automations", "marketing", "canvassing", "vending", "vending-machines", "vending-locations", "vending-products", "vending-routes", "vending-payouts", "vending-profit"]);
 
 export const NAV: NavGroup[] = [
   {
@@ -48,6 +50,19 @@ export const NAV: NavGroup[] = [
       { key: "team", label: "Team", href: "/team", icon: "UsersRound", anyOf: ["team.view", "team.time_clock"], phase: 1, description: "Team members, roles, invitations, availability and time clock." },
       { key: "time", label: "Time clock", href: "/time", icon: "Timer", anyOf: ["team.time_clock", "team.manage_time"], phase: 5, description: "Clock in and out, breaks and timesheets." },
       { key: "payroll", label: "Payroll", href: "/payroll", icon: "Wallet", anyOf: ["payroll.view", "payroll.view_own"], phase: 5, description: "Pay runs with CRA deductions, pay stubs and remittances." },
+    ],
+  },
+  {
+    key: "vending",
+    label: "Vending",
+    items: [
+      { key: "vending", label: "Restock board", href: "/vending", icon: "Gauge", anyOf: ["vending.view"], phase: 10, industry: "vending", description: "Which machines need a visit, open problem reports and today's numbers." },
+      { key: "vending-machines", label: "Machines", href: "/vending/machines", icon: "Box", anyOf: ["vending.view"], phase: 10, industry: "vending", description: "Every machine and kiosk with its slots, QR code, visits and sales." },
+      { key: "vending-locations", label: "Locations & hosts", href: "/vending/locations", icon: "Building2", anyOf: ["vending.view"], phase: 10, industry: "vending", description: "Where machines are placed and each host's commission." },
+      { key: "vending-products", label: "Products & stock", href: "/vending/products", icon: "Package", anyOf: ["vending.view"], phase: 10, industry: "vending", description: "Products, costs, prices and warehouse stock." },
+      { key: "vending-routes", label: "Routes", href: "/vending/routes", icon: "Route", anyOf: ["vending.view"], phase: 10, industry: "vending", description: "Restock routes with pick lists." },
+      { key: "vending-payouts", label: "Host payouts", href: "/vending/payouts", icon: "HandCoins", anyOf: ["vending.payouts"], phase: 10, industry: "vending", description: "Calculate and pay host commissions." },
+      { key: "vending-profit", label: "Vending profit", href: "/vending/profit", icon: "PiggyBank", anyOf: ["vending.view"], phase: 10, industry: "vending", description: "Profit per machine and machine sales margins." },
     ],
   },
   {

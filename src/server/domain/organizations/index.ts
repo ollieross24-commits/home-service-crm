@@ -11,7 +11,7 @@ import { slugify } from "@/lib/utils";
 import { INDUSTRY_KEYS } from "@/lib/industries";
 import { publicSignupOpen } from "@/server/auth/auth";
 import { statutoryHolidays } from "@/lib/holidays";
-import { seedOrgDefaults } from "./seed";
+import { seedOrgDefaults, seedVendingServices } from "./seed";
 import { ensureLedger } from "../ledger";
 
 export const DEFAULT_BUSINESS_HOURS: BusinessHours = {
@@ -278,5 +278,25 @@ export const addStatutoryHolidays = defineCommand({
       .values(list.map((h) => ({ organizationId: actor.organizationId, date: h.date, name: h.name, closed: true })))
       .onConflictDoNothing();
     return { added: list.length };
+  },
+});
+
+export const updateIndustries = defineCommand({
+  name: "organizations.updateIndustries",
+  permission: "settings.manage",
+  input: z.object({ industries: z.array(z.enum(INDUSTRY_KEYS)).min(1, "Choose at least one") }),
+  run: async ({ tx, actor, emit }, input) => {
+    await tx.update(organizations).set({ industries: input.industries }).where(eq(organizations.id, actor.organizationId));
+    if (input.industries.includes("vending")) {
+      await seedVendingServices(tx, actor.organizationId);
+      // System roles were stored when the business was created; give them their default vending access now.
+      const sys = await tx.select().from(roles).where(and(eq(roles.organizationId, actor.organizationId), eq(roles.isSystem, true)));
+      for (const r of sys) {
+        const defaults = SYSTEM_ROLES[r.key as SystemRoleKey]?.permissions.filter((p) => p.startsWith("vending.")) ?? [];
+        const missing = defaults.filter((p) => !r.permissions.includes(p) && !r.permissions.includes("*"));
+        if (missing.length) await tx.update(roles).set({ permissions: [...r.permissions, ...missing] }).where(eq(roles.id, r.id));
+      }
+    }
+    await emit({ type: "organization.industries_changed", entityType: "organization", entityId: actor.organizationId, payload: { industries: input.industries } });
   },
 });

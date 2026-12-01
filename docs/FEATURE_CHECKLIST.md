@@ -343,7 +343,27 @@ Maps every requirement in the Master Build Prompt to a status. Statuses: Not sta
 | Platform19 | Platform (P1) | Offline-tolerant field updates | Not started |
 | Workflows1 | Workflows | W1 Lead→paid→review | Tested (review request pending Phase 7) |
 | Workflows2 | Workflows | W2 Recurring plan | Tested |
-| Workflows3 | Workflows | W3 Door-to-door | Not started |
-| Workflows4 | Workflows | W4 Customer texting | Not started |
-| Workflows5 | Workflows | W5 Payroll | Not started |
-| Workflows6 | Workflows | W6 Marketing | Not started |
+| Workflows3 | Workflows | W3 Door-to-door | Tested |
+| Workflows4 | Workflows | W4 Customer texting | Tested |
+| Workflows5 | Workflows | W5 Payroll | Tested |
+| Workflows6 | Workflows | W6 Marketing | Tested |
+| V1 | V Vending (P10) | Public sign-up with industry choice (cleaning / vending / both) | Tested |
+| V2 | V Vending (P10) | Turn vending on for an existing business (roles + price book) | Tested |
+| V3 | V Vending (P10) | Locations & hosts with commission split (% sales, % profit, flat monthly) | Tested |
+| V4 | V Vending (P10) | Machines: snack, drink, combo, coffee, fresh food, rental kiosk; status; codes | Tested |
+| V5 | V Vending (P10) | Slot layout (planogram) with capacity and price overrides | Tested |
+| V6 | V Vending (P10) | Products, costs, prices, margins, cases, reorder point | Tested |
+| V7 | V Vending (P10) | Warehouse stock: receive, count, auto-deduct on machine load | Tested |
+| V8 | V Vending (P10) | Restock visits: sales from counts, expired removals, cash collected, variance | Tested |
+| V9 | V Vending (P10) | Card/cashless and rental income entry + CSV import | Tested |
+| V10 | V Vending (P10) | Restock forecast (estimated fill from sales rate) and restock board | Tested |
+| V11 | V Vending (P10) | Routes with stops, load list, directions, visit linking | Tested |
+| V12 | V Vending (P10) | QR code per machine + printable sticker | Tested |
+| V13 | V Vending (P10) | Public QR issue reports (sold out, lost money/refund, broken, rental issue) + alerts | Tested |
+| V14 | V Vending (P10) | Host payouts: calculate, save, pay, books | Tested |
+| V15 | V Vending (P10) | Selling machines: invoice + margin | Tested |
+| V16 | V Vending (P10) | Profit per machine incl. host share; rentals and units lost | Tested |
+| V17 | V Vending (P10) | Vending leads pipeline (New location → Placed) | Tested |
+| V18 | V Vending (P10) | Direct integrations with Nayax/Cantaloupe/kiosk platforms | Not started |
+| V19 | V Vending (P10) | Multiple payees per location (e.g. host + locator/investor split) | Not started |
+| V20 | V Vending (P10) | Telemetry-based fill levels (from machine reader data) | Not started |

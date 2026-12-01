@@ -44,6 +44,9 @@ AI assistant (read tools, then confirm-before-write tools), REST API + API keys 
 ## Phase 9 — Production readiness
 Security review, performance, Sentry, backups + restore drill, optional RevDek data import, docs, final QA, deploy to production.
 
+## Phase 10 — Vending & kiosks (owner request, Dec 2026) — built
+Open sign-up with industry choice; locations/hosts with splits; machines, slots, products, warehouse stock; restock visits and forecasting; routes with load lists; QR problem reports; card/rental revenue and CSV import; host payouts; machine sales; vending profit. See docs/VENDING.md.
+
 ## Order changes vs. the brief
 - Event outbox + job runner and email moved into Phase 1 — everything downstream depends on them.
 - Bookkeeping added to Phase 3 (replaces QuickBooks).

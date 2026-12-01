@@ -1,4 +1,5 @@
 "use server";
+import { revalidatePath } from "next/cache";
 import { requireActor } from "@/server/auth/context";
 import {
   addHoliday,
@@ -8,6 +9,7 @@ import {
   updateCompanyProfile,
   updateOperationalSettings,
   upsertTaxRate,
+  updateIndustries,
 } from "@/server/domain/organizations";
 import { formObject, fromResult, safeAction } from "@/server/actions/run";
 import type { ActionState } from "@/lib/action-state";
@@ -70,4 +72,13 @@ export async function removeHolidayAction(id: string) {
 
 export async function addStatutoryAction(year: number) {
   return fromResult(await addStatutoryHolidays(await requireActor(), { year }), `Statutory holidays for ${year} added`, "/settings/hours");
+}
+
+export async function saveIndustriesAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return safeAction(async () => {
+    const industries = fd.getAll("industries[]").map(String);
+    const r = await updateIndustries(await requireActor(), { industries: industries as never });
+    if (r.ok) revalidatePath("/", "layout");
+    return fromResult(r, "Business type saved");
+  });
 }
