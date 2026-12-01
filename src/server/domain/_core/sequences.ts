@@ -2,7 +2,7 @@ import "server-only";
 import { sql } from "drizzle-orm";
 import type { Tx } from "@/server/db/client";
 
-const START: Record<string, number> = { estimate: 1001, job: 1001, invoice: 1001 };
+const START: Record<string, number> = { estimate: 1001, job: 1001, invoice: 1001, plan: 101 };
 
 /** Atomically allocate the next number in a per-organization sequence (gap-free within committed transactions). */
 export async function nextNumber(tx: Tx, organizationId: string, key: string): Promise<number> {

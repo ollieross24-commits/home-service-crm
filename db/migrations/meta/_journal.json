@@ -43,6 +43,20 @@
       "when": 1796082513973,
       "tag": "0005_money_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796095495123,
+      "tag": "0006_service_plans",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796095495845,
+      "tag": "0007_service_plans_rls",
+      "breakpoints": true
     }
   ]
 }
