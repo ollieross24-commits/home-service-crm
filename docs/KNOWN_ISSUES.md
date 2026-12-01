@@ -21,4 +21,3 @@
 | 17 | Alerts are in-app and optional email; no push notifications to phones or SMS copies to staff. | Staff must open the app to see alerts. | Web push in Phase 9. |
 | 18 | Quote form has no photo upload, multi-step flow or custom questions yet. | Customers describe the job in the notes box. | Add uploads (file storage exists) and custom fields. |
 | 19 | Canvassing uses OpenStreetMap tiles (free, light-use policy) — no satellite view, Street View or address lookup yet; addresses are typed in. Door outcomes are a fixed default set (editable list UI not built). | Fine for a small team. | Google Maps key for satellite/Street View/geocoding; a status editor in Settings. |
-| 5 | (updated) Calendar mileage still needs Google Maps. | | |
