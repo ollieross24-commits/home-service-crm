@@ -26,7 +26,11 @@ npm test            # unit + integration (uses database crm_test)
 npm run e2e         # browser tests (uses database crm_e2e, starts the app on :3100)
 ```
 
-## Latest results (2026-12-01, Phase 6 part 2)
+## Latest results (2026-12-01, Phase 7 part 1)
+- Vitest: 117 passed — adds automations (5): reminder planned once per start time and re-planned when the job moves, review request rules (link required, once per 6 months, STOP line), overdue reminder skipped once paid, switching off cancels waiting runs, undeliverable texts recorded as failed, staff-entered leads get no auto-reply; quote form (4): lead with QR source and consent carried to customer, contact required, honeypot, rate limit, instant reply.
+- Playwright desktop: 20 passed — adds visitor submits the quote form from the QR link (validation, services, consent) → lead with QR source; QR code shown in settings; switch on an automation and change its timing.
+
+## Results at Phase 6 part 2
 - Vitest: 108 passed — adds texting an estimate (not marked sent unless Quo accepted it) and notifications (4): lead alert goes to others but not the creator, in-app off and email copy preferences (email copy recorded as not sent while email is disconnected), processed once, time-off request/decision alerts, stale events skipped, unknown types rejected.
 - Playwright desktop: 19 passed — the team chat test now also saves notification settings as a technician and checks only permitted alerts are offered.
 

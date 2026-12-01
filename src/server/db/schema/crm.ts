@@ -242,6 +242,9 @@ export const leads = pgTable(
     estimatedValueCents: bigint("estimated_value_cents", { mode: "number" }),
     servicesInterested: text("services_interested").array().notNull().default(sql`'{}'::text[]`),
     message: text("message"),
+    /** Express consent to promotional messages (CASL), e.g. ticked on the quote form. */
+    marketingConsentAt: tstz("marketing_consent_at"),
+    marketingConsentSource: text("marketing_consent_source"),
     lostReason: text("lost_reason"),
     utmSource: text("utm_source"),
     utmMedium: text("utm_medium"),

@@ -1,0 +1,17 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { getQuoteForm } from "@/server/domain/quote-form";
+import { QuoteForm } from "./quote-form";
+
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const f = await getQuoteForm((await params).slug);
+  return { title: f ? `Request a quote · ${f.org.name}` : "Request a quote" };
+}
+
+export default async function QuotePage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ src?: string; embed?: string }> }) {
+  const { slug } = await params;
+  const sp = await searchParams;
+  const f = await getQuoteForm(slug);
+  if (!f) notFound();
+  return <QuoteForm slug={slug} org={f.org} services={f.services} src={sp.src === "qr" ? "qr" : "website"} embed={sp.embed === "1"} />;
+}

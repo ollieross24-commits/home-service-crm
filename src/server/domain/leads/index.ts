@@ -1,7 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { and, asc, desc, eq, gte, ilike, isNull, lt, or, sql, type SQL } from "drizzle-orm";
-import { leadSources, leadStages, leads, user } from "@/server/db/schema";
+import { customers, leadSources, leadStages, leads, user } from "@/server/db/schema";
 import type { Tx } from "@/server/db/client";
 import { normalizePhone } from "@/lib/phone";
 import { defineCommand, query } from "../_core/command";
@@ -233,6 +233,8 @@ export const convertLead = defineCommand({
       customerId = created.id;
       addressId = created.addressId;
     }
+    if (lead.marketingConsentAt)
+      await tx.update(customers).set({ marketingConsentAt: lead.marketingConsentAt, marketingConsentSource: lead.marketingConsentSource }).where(and(eq(customers.id, customerId!), isNull(customers.marketingConsentAt)));
     const [won] = await tx.select({ id: leadStages.id }).from(leadStages).where(and(eq(leadStages.organizationId, actor.organizationId), eq(leadStages.kind, "won"))).orderBy(asc(leadStages.sortOrder)).limit(1);
     await tx
       .update(leads)

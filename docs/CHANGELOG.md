@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-01 — Phase 7 (part 1): Quote form, QR code, automations
+- Public request-a-quote page (/q/<business>) with services from the price book, address, notes and an optional marketing-consent checkbox (CASL express consent, recorded with source and time and carried to the customer on conversion). Spam honeypot and per-address rate limit. Each request becomes a lead (source Website, or QR code when scanned) and alerts the team.
+- Settings → Quote form & QR: share link, website embed code, QR code (PNG and print SVG).
+- Automations with run history: appointment reminder (before scheduled jobs; re-planned when a job moves), review request (after completion; needs the review link; once per customer per 6 months; opt-out line), overdue invoice reminder, estimate follow-up, instant reply to website leads. Text with email fallback, editable messages with merge fields, on/off, cancel planned runs. Conditions are re-checked right before sending; undeliverable messages are recorded as failed with the reason.
+- The every-minute cron now also plans and sends due automations.
+- Tests: 117 unit/integration, 20 end-to-end — all passing.
+
 ## 2026-12-01 — Phase 6 (part 2): Texting documents and notifications
 - "Text" buttons on estimates, invoices (or a reminder when there's a balance) and service plans (to sign). A document is only marked sent when Quo accepted the text; otherwise the reason is shown.
 - Alerts for: new leads, estimates opened/accepted/declined, job assignments, payments, plans signed, time-off requests and decisions, pay stubs ready and paid, new team members, incoming texts, assignments and chat mentions. The person who caused an event isn't alerted about it; events older than a day never produce alerts.

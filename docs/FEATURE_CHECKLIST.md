@@ -57,7 +57,7 @@ Maps every requirement in the Master Build Prompt to a status. Statuses: Not sta
 | C7 | C Leads (P2) | Source tracking | Tested |
 | C8 | C Leads (P2) | Custom sources | Tested |
 | C9 | C Leads (P2) | Facebook/Instagram Lead Ads (DEFERRED D5) | Deferred (owner) |
-| C10 | C Leads (P2) | QR campaign tracking | Not started |
+| C10 | C Leads (P2) | QR campaign tracking | Tested |
 | C11 | C Leads (P2) | Duplicate detection | Tested |
 | C12 | C Leads (P2) | Follow-up tasks | Tested |
 | C13 | C Leads (P2) | Convert to customer | Tested |
@@ -94,17 +94,17 @@ Maps every requirement in the Master Build Prompt to a status. Statuses: Not sta
 | E13 | E Estimates (P2) | Convert to job | Tested |
 | E14 | E Estimates (P2) | Created-by tracking | Tested |
 | E15 | E Estimates (P2) | Customer-facing page | Tested |
-| F1 | F Quote forms (P7) | Embeddable | Not started |
+| F1 | F Quote forms (P7) | Embeddable | Implemented |
 | F2 | F Quote forms (P7) | Multi-step | Not started |
 | F3 | F Quote forms (P7) | Custom questions | Not started |
-| F4 | F Quote forms (P7) | Service selection | Not started |
-| F5 | F Quote forms (P7) | Address | Not started |
-| F6 | F Quote forms (P7) | Contact info | Not started |
+| F4 | F Quote forms (P7) | Service selection | Tested |
+| F5 | F Quote forms (P7) | Address | Tested |
+| F6 | F Quote forms (P7) | Contact info | Tested |
 | F7 | F Quote forms (P7) | Photo uploads | Not started |
 | F8 | F Quote forms (P7) | Conditional questions | Not started |
 | F9 | F Quote forms (P7) | Optional price visibility | Not started |
-| F10 | F Quote forms (P7) | Auto lead creation | Not started |
-| F11 | F Quote forms (P7) | Campaign attribution | Not started |
+| F10 | F Quote forms (P7) | Auto lead creation | Tested |
+| F11 | F Quote forms (P7) | Campaign attribution | Tested |
 | G1 | G Jobs (P2) | All job fields | Tested |
 | G2 | G Jobs (P2) | Statuses (6) | Tested |
 | G3 | G Jobs (P2) | Checklist | Tested |
@@ -252,25 +252,25 @@ Maps every requirement in the Master Build Prompt to a status. Statuses: Not sta
 | O16 | O Reports (P3/P8) | Profitability | Tested |
 | O17 | O Reports (P3/P8) | Date filters | Tested |
 | O18 | O Reports (P3/P8) | CSV/Excel/JSON export | Implemented (partial) |
-| P1 | P Automations (P7) | 16 triggers | Not started |
-| P2 | P Automations (P7) | 8 actions | Not started |
-| P3 | P Automations (P7) | Templates | Not started |
-| P4 | P Automations (P7) | Enable/disable | Not started |
-| P5 | P Automations (P7) | Execution history | Not started |
-| P6 | P Automations (P7) | Error logs | Not started |
-| P7 | P Automations (P7) | Retries | Not started |
-| P8 | P Automations (P7) | Duplicate prevention | Not started |
-| P9 | P Automations (P7) | Consent checks | Not started |
+| P1 | P Automations (P7) | 16 triggers | In progress |
+| P2 | P Automations (P7) | 8 actions | In progress |
+| P3 | P Automations (P7) | Templates | Tested |
+| P4 | P Automations (P7) | Enable/disable | Tested |
+| P5 | P Automations (P7) | Execution history | Tested |
+| P6 | P Automations (P7) | Error logs | Tested |
+| P7 | P Automations (P7) | Retries | Implemented |
+| P8 | P Automations (P7) | Duplicate prevention | Tested |
+| P9 | P Automations (P7) | Consent checks | Tested |
 | Q1 | Q Marketing (P7) | SMS campaigns | Not started |
 | Q2 | Q Marketing (P7) | Segmentation | Not started |
 | Q3 | Q Marketing (P7) | Email campaigns | Not started |
 | Q4 | Q Marketing (P7) | Seasonal promos | Not started |
 | Q5 | Q Marketing (P7) | Referrals | Not started |
-| Q6 | Q Marketing (P7) | QR codes | Not started |
-| Q7 | Q Marketing (P7) | Google review link (D6) | Not started |
+| Q6 | Q Marketing (P7) | QR codes | Tested |
+| Q7 | Q Marketing (P7) | Google review link (D6) | Tested |
 | Q8 | Q Marketing (P7) | Attribution | Not started |
 | Q9 | Q Marketing (P7) | Performance | Not started |
-| Q10 | Q Marketing (P7) | Consent + unsubscribe (CASL) | Not started |
+| Q10 | Q Marketing (P7) | Consent + unsubscribe (CASL) | In progress |
 | R1 | R Settings (P1+) | Price book | Tested |
 | R2 | R Settings (P1+) | Services | Tested |
 | R3 | R Settings (P1+) | Categories | Tested |
