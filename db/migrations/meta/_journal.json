@@ -148,6 +148,20 @@
       "when": 1796124197048,
       "tag": "0020_marketing_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796124734898,
+      "tag": "0021_canvassing",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1796124735838,
+      "tag": "0022_canvassing_rls",
+      "breakpoints": true
     }
   ]
 }

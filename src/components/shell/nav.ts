@@ -15,7 +15,7 @@ export type NavItem = {
 export type NavGroup = { key: string; label: string; items: NavItem[] };
 
 // Which phases are live. Update as modules ship.
-export const LIVE_MODULES = new Set<string>(["dashboard", "team", "settings", "calendar", "leads", "customers", "estimates", "jobs", "field", "invoices", "payments", "expenses", "profit", "reports", "service-plans", "time", "payroll", "inbox", "automations", "marketing"]);
+export const LIVE_MODULES = new Set<string>(["dashboard", "team", "settings", "calendar", "leads", "customers", "estimates", "jobs", "field", "invoices", "payments", "expenses", "profit", "reports", "service-plans", "time", "payroll", "inbox", "automations", "marketing", "canvassing"]);
 
 export const NAV: NavGroup[] = [
   {

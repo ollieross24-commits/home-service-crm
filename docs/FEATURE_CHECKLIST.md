@@ -130,21 +130,21 @@ Maps every requirement in the Master Build Prompt to a status. Statuses: Not sta
 | H12 | H Service plans (P4) | Plan pricing/discounts | Tested |
 | H13 | H Service plans (P4) | Auto job generation (no duplicates) | Tested |
 | H14 | H Service plans (P4) | Analytics dashboard (active, ARR, renewals 60d, ARR 12mo, service mix, frequency mix) | Tested |
-| I1 | I Canvassing (P7) | Map pins | Not started |
-| I2 | I Canvassing (P7) | Custom statuses | Not started |
-| I3 | I Canvassing (P7) | Rep attribution | Not started |
-| I4 | I Canvassing (P7) | Date filters | Not started |
-| I5 | I Canvassing (P7) | Territory drawing | Not started |
-| I6 | I Canvassing (P7) | Territory assignment | Not started |
-| I7 | I Canvassing (P7) | Team location (foreground, D9) | Not started |
+| I1 | I Canvassing (P7) | Map pins | Tested |
+| I2 | I Canvassing (P7) | Custom statuses | In progress |
+| I3 | I Canvassing (P7) | Rep attribution | Tested |
+| I4 | I Canvassing (P7) | Date filters | In progress |
+| I5 | I Canvassing (P7) | Territory drawing | Implemented |
+| I6 | I Canvassing (P7) | Territory assignment | Tested |
+| I7 | I Canvassing (P7) | Team location (foreground, D9) | Tested |
 | I8 | I Canvassing (P7) | Satellite/road | Not started |
 | I9 | I Canvassing (P7) | Street View | Not started |
-| I10 | I Canvassing (P7) | Manual pins | Not started |
+| I10 | I Canvassing (P7) | Manual pins | Tested |
 | I11 | I Canvassing (P7) | Objection scripts | Not started |
 | I12 | I Canvassing (P7) | Area messaging | Not started |
-| I13 | I Canvassing (P7) | Pin counts | Not started |
-| I14 | I Canvassing (P7) | Leaderboards | Not started |
-| I15 | I Canvassing (P7) | 13 default pin types | Not started |
+| I13 | I Canvassing (P7) | Pin counts | Implemented |
+| I14 | I Canvassing (P7) | Leaderboards | Tested |
+| I15 | I Canvassing (P7) | 13 default pin types | In progress |
 | J1 | J Inbox (P6) | SMS (Quo) | Tested (simulated Quo) |
 | J2 | J Inbox (P6) | Email | Not started |
 | J3 | J Inbox (P6) | Team chat | Tested |

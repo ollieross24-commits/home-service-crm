@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-01 — Phase 7 (part 3): Canvassing
+- Door-to-door map (OpenStreetMap tiles via Leaflet, no API key): tap the map or press "Door here" to log the house you're at; seven door outcomes (Not home, Come back, Not interested, Interested, Quoted, Sold, Do not knock) with colours and a legend that filters the map.
+- Each door keeps its full visit history (who, when, outcome, note) and current status; reps log repeat visits in one tap; "Create lead" turns a door into a lead with the Door Knock source and the door's location, once.
+- Territories: managers outline an area on the map and assign it to a rep.
+- Live team locations: a rep can share their position while the map is open (sent once a minute, removed when they leave or turn it off); only people with "See team locations" see it, and only positions from the last 15 minutes.
+- Leaderboard for today / this week / this month: doors, conversations, leads and sales per rep.
+- Tests: 128 unit/integration, 22 end-to-end — all passing.
+
 ## 2026-12-01 — Phase 7 (part 2): Marketing campaigns
 - Text and email campaigns to a customer segment (tags, town, last service — including win-back, with or without a service plan) with a live count of who will receive it and why others are left out.
 - CASL built in: only customers with express consent (opted in, e.g. on the quote form) or implied consent (a completed job in the last 2 years) are included; unsubscribed people are excluded and re-checked right before each message. Texts end with "Reply STOP to opt out."; emails carry the business name, address, phone and a signed one-click unsubscribe link (/u/…) that takes effect immediately.

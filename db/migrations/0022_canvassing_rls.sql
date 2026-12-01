@@ -1,0 +1,17 @@
+SELECT app_enable_tenant_rls('canvass_statuses');
+--> statement-breakpoint
+SELECT app_enable_tenant_rls('territories');
+--> statement-breakpoint
+SELECT app_enable_tenant_rls('canvass_pins');
+--> statement-breakpoint
+SELECT app_enable_tenant_rls('canvass_visits');
+--> statement-breakpoint
+SELECT app_enable_tenant_rls('team_locations');
+--> statement-breakpoint
+SELECT app_add_updated_at_trigger('territories');
+--> statement-breakpoint
+SELECT app_add_updated_at_trigger('canvass_pins');
+--> statement-breakpoint
+SELECT app_add_audit_trigger('territories');
+--> statement-breakpoint
+SELECT app_add_audit_trigger('canvass_statuses');

@@ -76,3 +76,31 @@ test("email campaign: live audience count, draft, send (recorded as not sent), u
   await expect(visitor.getByText("You're unsubscribed.")).toBeVisible();
   await ctx.close();
 });
+
+test("canvassing: log the door you're at, create a lead from it, see the leaderboard", async ({ browser }) => {
+  const ctx = await browser.newContext({ geolocation: { latitude: 46.2382, longitude: -63.1311 }, permissions: ["geolocation"] });
+  const page = await ctx.newPage();
+  await signIn(page, OWNER.email, PW);
+  await page.goto("/canvassing");
+  await expect(page.getByRole("application", { name: "Canvassing map" })).toBeVisible();
+  await page.getByRole("button", { name: "Door here" }).click();
+  await expect(page.getByText("New door")).toBeVisible();
+  await page.getByLabel("Address").fill("10 Queen St");
+  await page.getByRole("complementary").getByRole("button", { name: "Interested", exact: true }).click();
+  await expect(page.getByText("Door saved")).toBeVisible();
+  const [pin] = await db`select id, lat, lng, address from canvass_pins where address = '10 Queen St'`;
+  expect(Number(pin.lat)).toBeCloseTo(46.2382, 3);
+
+  await page.reload();
+  await page.locator("path.leaflet-interactive").first().click();
+  await expect(page.getByText("1 visit")).toBeVisible();
+  await page.getByRole("button", { name: "Create lead" }).click();
+  await page.getByLabel("First name").fill("Kim");
+  await page.getByLabel("Phone").fill("902-555-0144");
+  await page.getByRole("button", { name: "Save lead" }).click();
+  await expect(page.getByRole("link", { name: "Open lead" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Leaderboard" }).click();
+  await expect(page.getByRole("cell", { name: OWNER.name })).toBeVisible();
+  await ctx.close();
+});

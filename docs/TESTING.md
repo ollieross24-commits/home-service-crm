@@ -26,7 +26,11 @@ npm test            # unit + integration (uses database crm_test)
 npm run e2e         # browser tests (uses database crm_e2e, starts the app on :3100)
 ```
 
-## Latest results (2026-12-01, Phase 7 part 2)
+## Latest results (2026-12-01, Phase 7 part 3)
+- Vitest: 128 passed — adds canvassing (5): default statuses, drop/visit/history, lead from a door once with Door Knock source, leaderboard counts, permissions (others' doors, territories), location sharing visibility/freshness/stop, tenant isolation.
+- Playwright desktop: 22 passed — adds logging the door at a simulated GPS position, opening it from the map, creating a lead from it and seeing the leaderboard. (Map tiles don't load in the test sandbox; the map itself and markers do.)
+
+## Results at Phase 7 part 2
 - Vitest: 123 passed — adds marketing (6): CASL audience (express, implied within 2 years, no consent, opted out, no address; texting STOP doesn't unsubscribe email), segment filters, audience frozen at launch and late opt-outs skipped, STOP line, email recorded as not sent with unsubscribe link, empty audience blocked, schedule then stop, signed unsubscribe tokens (tampering rejected) and consent removal, merge with shared campaign.
 - Playwright desktop: 21 passed — adds building an email campaign with a live audience count, sending through the cron endpoint (recorded as not sent), and unsubscribing from the emailed link.
 

@@ -56,3 +56,6 @@ Geocoding addresses on save (cached), Maps/Satellite/Street View on canvassing, 
 ## Receipt OCR
 
 Claude vision on uploaded receipt → suggested vendor/date/amount/HST/category; user confirms before saving.
+
+## OpenStreetMap (canvassing map)
+- Map tiles load in the user's browser from tile.openstreetmap.org with the required attribution. OSM's tile policy allows light use like a small sales team; heavy use should switch to a paid tile provider or Google Maps.

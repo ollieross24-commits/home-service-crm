@@ -8,3 +8,4 @@ export * from "./people";
 export * from "./inbox";
 export * from "./automations";
 export * from "./marketing";
+export * from "./canvassing";
