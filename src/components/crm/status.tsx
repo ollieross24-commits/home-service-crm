@@ -43,3 +43,17 @@ export function PaymentBadge({ status }: { status: string }) {
 }
 
 export const JOB_STATUS_LABEL = Object.fromEntries(Object.entries(JOB).map(([k, v]) => [k, v.label]));
+
+const INVOICE: Record<string, { label: string; tone: "neutral" | "primary" | "success" | "warning" | "danger" | "info" }> = {
+  draft: { label: "Draft", tone: "neutral" },
+  open: { label: "Unpaid", tone: "info" },
+  partially_paid: { label: "Partly paid", tone: "warning" },
+  paid: { label: "Paid", tone: "success" },
+  void: { label: "Void", tone: "neutral" },
+};
+
+export function InvoiceStatusBadge({ status, overdue }: { status: string; overdue?: boolean }) {
+  if (overdue) return <Badge tone="danger">Overdue</Badge>;
+  const s = INVOICE[status] ?? { label: status, tone: "neutral" as const };
+  return <Badge tone={s.tone}>{s.label}</Badge>;
+}

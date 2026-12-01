@@ -31,6 +31,8 @@ export type OrgSettings = {
   invoiceDueDays?: number;
   estimateValidDays?: number;
   minBookingNoticeHours?: number;
+  /** Shown on invoices for non-card payments, e.g. e-Transfer address. */
+  paymentInstructions?: string;
 };
 
 export type Branding = { primaryColor?: string; accentColor?: string };

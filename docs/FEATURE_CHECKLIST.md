@@ -109,9 +109,9 @@ Maps every requirement in the Master Build Prompt to a status. Statuses: Not sta
 | G2 | G Jobs (P2) | Statuses (6) | Tested |
 | G3 | G Jobs (P2) | Checklist | Tested |
 | G4 | G Jobs (P2) | Custom fields | Tested |
-| G5 | G Jobs (P2) | Photos | Not started |
+| G5 | G Jobs (P2) | Photos | Tested |
 | G6 | G Jobs (P2) | History | Not started |
-| G7 | G Jobs (P2) | Payment status | Implemented (partial) |
+| G7 | G Jobs (P2) | Payment status | Tested |
 | G8 | G Jobs (P2) | Confirmation links | Implemented (partial) |
 | G9 | G Jobs (P2) | Customer terms | Tested |
 | G10 | G Jobs (P2) | Minimum price | Tested |
@@ -203,55 +203,55 @@ Maps every requirement in the Master Build Prompt to a status. Statuses: Not sta
 | L29 | L Payroll (P5) | PDOC match tests | Not started |
 | M1 | M Invoices & payments (P3) | Generation | Not started |
 | M2 | M Invoices & payments (P3) | Items | Not started |
-| M3 | M Invoices & payments (P3) | Tax | Not started |
-| M4 | M Invoices & payments (P3) | Discounts | Not started |
-| M5 | M Invoices & payments (P3) | Tips | Not started |
-| M6 | M Invoices & payments (P3) | Due dates | Not started |
-| M7 | M Invoices & payments (P3) | Reminders | Not started |
-| M8 | M Invoices & payments (P3) | Partial payments | Not started |
-| M9 | M Invoices & payments (P3) | Receipts | Not started |
-| M10 | M Invoices & payments (P3) | Refunds | Not started |
-| M11 | M Invoices & payments (P3) | Failed payments | Not started |
-| M12 | M Invoices & payments (P3) | Disputes | Not started |
+| M3 | M Invoices & payments (P3) | Tax | Tested |
+| M4 | M Invoices & payments (P3) | Discounts | Tested |
+| M5 | M Invoices & payments (P3) | Tips | Tested |
+| M6 | M Invoices & payments (P3) | Due dates | Tested |
+| M7 | M Invoices & payments (P3) | Reminders | Tested |
+| M8 | M Invoices & payments (P3) | Partial payments | Tested |
+| M9 | M Invoices & payments (P3) | Receipts | Tested |
+| M10 | M Invoices & payments (P3) | Refunds | Tested |
+| M11 | M Invoices & payments (P3) | Failed payments | Tested |
+| M12 | M Invoices & payments (P3) | Disputes | Tested |
 | M13 | M Invoices & payments (P3) | History | Not started |
-| M14 | M Invoices & payments (P3) | Payment links | Not started |
-| M15 | M Invoices & payments (P3) | Stripe (direct, D3) | Not started |
-| M16 | M Invoices & payments (P3) | Saved cards w/ consent | Not started |
-| M17 | M Invoices & payments (P3) | Webhook verification + idempotency | Not started |
-| M18 | M Invoices & payments (P3) | Provider abstraction | Not started |
+| M14 | M Invoices & payments (P3) | Payment links | Tested |
+| M15 | M Invoices & payments (P3) | Stripe (direct, D3) | Implemented (partial) |
+| M16 | M Invoices & payments (P3) | Saved cards w/ consent | Tested |
+| M17 | M Invoices & payments (P3) | Webhook verification + idempotency | Tested |
+| M18 | M Invoices & payments (P3) | Provider abstraction | Tested |
 | M19 | M Invoices & payments (P3) | Whop (REMOVED D3) | Removed (owner) |
-| N1 | N Expenses, profit, bookkeeping (P3) | Manual expenses | Not started |
-| N2 | N Expenses, profit, bookkeeping (P3) | Receipt upload | Not started |
+| N1 | N Expenses, profit, bookkeeping (P3) | Manual expenses | Tested |
+| N2 | N Expenses, profit, bookkeeping (P3) | Receipt upload | Tested |
 | N3 | N Expenses, profit, bookkeeping (P3) | Receipt OCR | Not started |
-| N4 | N Expenses, profit, bookkeeping (P3) | Categories | Not started |
-| N5 | N Expenses, profit, bookkeeping (P3) | Custom categories | Not started |
-| N6 | N Expenses, profit, bookkeeping (P3) | Monthly spend | Not started |
-| N7 | N Expenses, profit, bookkeeping (P3) | Exports | Not started |
-| N8 | N Expenses, profit, bookkeeping (P3) | Profit breakdown (completed/collected/AR/opex/crew/refunds/net cash) | Not started |
-| N9 | N Expenses, profit, bookkeeping (P3) | Ledger auto-posting | Not started |
-| N10 | N Expenses, profit, bookkeeping (P3) | HST/ITC report | Not started |
-| N11 | N Expenses, profit, bookkeeping (P3) | P&L | Not started |
-| N12 | N Expenses, profit, bookkeeping (P3) | Balance sheet | Not started |
-| N13 | N Expenses, profit, bookkeeping (P3) | Bank CSV reconciliation | Not started |
+| N4 | N Expenses, profit, bookkeeping (P3) | Categories | Tested |
+| N5 | N Expenses, profit, bookkeeping (P3) | Custom categories | Tested |
+| N6 | N Expenses, profit, bookkeeping (P3) | Monthly spend | Tested |
+| N7 | N Expenses, profit, bookkeeping (P3) | Exports | Tested |
+| N8 | N Expenses, profit, bookkeeping (P3) | Profit breakdown (completed/collected/AR/opex/crew/refunds/net cash) | Tested |
+| N9 | N Expenses, profit, bookkeeping (P3) | Ledger auto-posting | Tested |
+| N10 | N Expenses, profit, bookkeeping (P3) | HST/ITC report | Tested |
+| N11 | N Expenses, profit, bookkeeping (P3) | P&L | Tested |
+| N12 | N Expenses, profit, bookkeeping (P3) | Balance sheet | Tested |
+| N13 | N Expenses, profit, bookkeeping (P3) | Bank CSV reconciliation | Implemented (partial) |
 | N14 | N Expenses, profit, bookkeeping (P3) | QuickBooks (REMOVED D7) | Removed (owner) |
-| O1 | O Reports (P3/P8) | Collected revenue | Not started |
-| O2 | O Reports (P3/P8) | Completed revenue | Not started |
-| O3 | O Reports (P3/P8) | Net cash flow | Not started |
+| O1 | O Reports (P3/P8) | Collected revenue | Tested |
+| O2 | O Reports (P3/P8) | Completed revenue | Tested |
+| O3 | O Reports (P3/P8) | Net cash flow | Tested |
 | O4 | O Reports (P3/P8) | Avg weekly revenue | Not started |
-| O5 | O Reports (P3/P8) | Monthly revenue | Not started |
-| O6 | O Reports (P3/P8) | Top customers | Not started |
+| O5 | O Reports (P3/P8) | Monthly revenue | Tested |
+| O6 | O Reports (P3/P8) | Top customers | Tested |
 | O7 | O Reports (P3/P8) | Plan ARR | Not started |
 | O8 | O Reports (P3/P8) | Active vs pending plans | Not started |
 | O9 | O Reports (P3/P8) | Remaining visits | Not started |
-| O10 | O Reports (P3/P8) | Crew performance | Not started |
-| O11 | O Reports (P3/P8) | Sales performance | Not started |
-| O12 | O Reports (P3/P8) | Lead conversion | Not started |
-| O13 | O Reports (P3/P8) | Lead sources | Not started |
-| O14 | O Reports (P3/P8) | Retention | Not started |
-| O15 | O Reports (P3/P8) | Expense categories | Not started |
-| O16 | O Reports (P3/P8) | Profitability | Not started |
-| O17 | O Reports (P3/P8) | Date filters | Not started |
-| O18 | O Reports (P3/P8) | CSV/Excel/JSON export | Not started |
+| O10 | O Reports (P3/P8) | Crew performance | Tested |
+| O11 | O Reports (P3/P8) | Sales performance | Tested |
+| O12 | O Reports (P3/P8) | Lead conversion | Tested |
+| O13 | O Reports (P3/P8) | Lead sources | Tested |
+| O14 | O Reports (P3/P8) | Retention | Tested |
+| O15 | O Reports (P3/P8) | Expense categories | Tested |
+| O16 | O Reports (P3/P8) | Profitability | Tested |
+| O17 | O Reports (P3/P8) | Date filters | Tested |
+| O18 | O Reports (P3/P8) | CSV/Excel/JSON export | Implemented (partial) |
 | P1 | P Automations (P7) | 16 triggers | Not started |
 | P2 | P Automations (P7) | 8 actions | Not started |
 | P3 | P Automations (P7) | Templates | Not started |
@@ -280,7 +280,7 @@ Maps every requirement in the Master Build Prompt to a status. Statuses: Not sta
 | R7 | R Settings (P1+) | Customer fields | Tested |
 | R8 | R Settings (P1+) | Job fields | Tested |
 | R9 | R Settings (P1+) | Lead sources | Tested |
-| R10 | R Settings (P1+) | Payment methods | Not started |
+| R10 | R Settings (P1+) | Payment methods | Tested |
 | R11 | R Settings (P1+) | Pin statuses | Not started |
 | R12 | R Settings (P1+) | Objection scripts | Not started |
 | R13 | R Settings (P1+) | Quick replies | Not started |

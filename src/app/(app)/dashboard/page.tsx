@@ -8,7 +8,9 @@ import { addDays, addMonths, format } from "date-fns";
 import { requireActor } from "@/server/auth/context";
 import { can, canAny } from "@/server/domain/_core/actor";
 import { query } from "@/server/domain/_core/command";
-import { dashboardData, type Period } from "@/server/domain/dashboard";
+import { dashboardData, periodRange, type Period } from "@/server/domain/dashboard";
+import { completedVsCollected, profitAndLoss, receivablesAging } from "@/server/domain/accounting";
+import { listPayments } from "@/server/domain/payments";
 import { invitations, memberships, organizations, taxRates } from "@/server/db/schema";
 import { emailProviderStatus } from "@/server/integrations/email";
 import { ALL_NAV_ITEMS } from "@/components/shell/nav";
@@ -60,6 +62,19 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     { label: "First customer", done: d.todayJobs.length > 0 || d.completed.count > 0 || d.newLeads > 0, href: "/customers?new=1" },
   ];
   const doneCount = steps.filter((s) => s.done).length;
+  const money = can(actor, "accounting.view")
+    ? await (async () => {
+        const pr = periodRange(period, tz);
+        const local = (dt: Date) => fmtTz(dt, tz, "yyyy-MM-dd");
+        const [cvc, pl, aging, last] = await Promise.all([
+          completedVsCollected(actor, pr.start.toISOString(), pr.end.toISOString()),
+          profitAndLoss(actor, local(pr.start), local(pr.end)),
+          receivablesAging(actor, local(new Date())),
+          can(actor, "payments.view") ? listPayments(actor, { status: "succeeded" }) : Promise.resolve(null),
+        ]);
+        return { cvc, pl, outstanding: aging.reduce((s, a) => s + a.amountCents, 0), last: last?.rows[0] ?? null };
+      })()
+    : null;
   const p = PERIODS.find((x) => x.key === period)!;
   const delta = d.completed.prevRevenueCents ? Math.round(((d.completed.revenueCents - d.completed.prevRevenueCents) / d.completed.prevRevenueCents) * 100) : null;
 
@@ -296,13 +311,35 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             </CardBody>
           </Card>
           <Card>
-            <CardHeader title="Money, profit & plans" />
-            <CardBody className="text-[13px] text-muted-foreground">
-              Collected payments, expenses, profit, cash flow, annual recurring revenue and crew payroll owed appear here once invoicing (Phase 3), service plans (Phase 4) and payroll (Phase 5) are live. They aren&apos;t shown until there is real data behind them.
-            </CardBody>
+            <CardHeader title={`Money · ${p.label.toLowerCase()}`} actions={<Link href="/profit" className="text-[13px] text-primary hover:underline">Books</Link>} />
+            {money ? (
+              <CardBody className="space-y-2 text-[13.5px]">
+                <MoneyRow label="Collected (before tax)" v={money.cvc.collectedCents} />
+                <MoneyRow label="Expenses" v={-money.pl.operatingExpensesCents} />
+                <MoneyRow label="Net profit" v={money.pl.netProfitCents} strong />
+                <MoneyRow label="Owed to you now" v={money.outstanding} />
+                {money.last && (
+                  <p className="pt-1 text-[12.5px] text-muted-foreground">
+                    Last payment: {formatMoney(money.last.payment.amountCents)} from {money.last.customerName}, {fmtTz(money.last.payment.receivedAt ?? money.last.payment.createdAt, tz, "MMM d")}
+                  </p>
+                )}
+                <p className="pt-1 text-[12px] text-subtle-foreground">Recurring revenue and crew payroll appear once service plans and payroll are live.</p>
+              </CardBody>
+            ) : (
+              <CardBody className="text-[13px] text-muted-foreground">You don&apos;t have access to the books.</CardBody>
+            )}
           </Card>
         </div>
       )}
+    </div>
+  );
+}
+
+function MoneyRow({ label, v, strong }: { label: string; v: number; strong?: boolean }) {
+  return (
+    <div className={cn("flex justify-between", strong && "border-t border-border pt-2 font-semibold")}>
+      <span className={strong ? "" : "text-muted-foreground"}>{label}</span>
+      <span className={cn("tabular", v < 0 && "text-danger")}>{v < 0 ? `−${formatMoney(-v)}` : formatMoney(v)}</span>
     </div>
   );
 }

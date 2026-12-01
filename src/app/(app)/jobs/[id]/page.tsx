@@ -8,6 +8,8 @@ import { getJob } from "@/server/domain/jobs";
 import { listNotes } from "@/server/domain/notes";
 import { listEntityFiles } from "@/server/domain/files";
 import { JobPhotos } from "./job-photos";
+import { invoiceForJob } from "@/server/domain/invoices";
+import { JobInvoiceButton } from "./invoice-button";
 import { DomainError } from "@/server/domain/_core/errors";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Alert, Avatar } from "@/components/ui/misc";
@@ -32,6 +34,7 @@ export default async function JobPage({ params, searchParams }: { params: Promis
     throw e;
   });
   const [notes, opts, editor, photos] = await Promise.all([listNotes(actor, "job", id), schedulingOptions(actor), can(actor, "jobs.edit") ? editorServices(actor) : Promise.resolve(null), listEntityFiles(actor, "job", id)]);
+  const jobInvoice = can(actor, "invoices.view") ? await invoiceForJob(actor, id) : null;
   const { job, customer, address } = data;
   const tz = actor.timezone;
   const e164 = toE164(customer.phone);
@@ -60,7 +63,10 @@ export default async function JobPage({ params, searchParams }: { params: Promis
             )}
           </div>
         </div>
-        {canStatus && <JobStatusActions jobId={id} status={job.status} canEdit={can(actor, "jobs.edit")} canDelete={can(actor, "jobs.delete")} />}
+        <div className="flex flex-wrap gap-2">
+          {(jobInvoice || (can(actor, "invoices.create") && job.status !== "cancelled")) && <JobInvoiceButton jobId={id} invoice={jobInvoice} />}
+          {canStatus && <JobStatusActions jobId={id} status={job.status} canEdit={can(actor, "jobs.edit")} canDelete={can(actor, "jobs.delete")} />}
+        </div>
       </div>
 
       <div className="grid gap-5 xl:grid-cols-3">

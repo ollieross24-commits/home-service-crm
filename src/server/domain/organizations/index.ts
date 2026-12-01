@@ -191,6 +191,7 @@ export const updateOperationalSettings = defineCommand({
     minBookingNoticeHours: z.coerce.number().int().min(0).max(24 * 30),
     googleReviewUrl: z.union([z.url(), z.literal("")]).optional(),
     confirmationTerms: z.string().max(10_000).optional(),
+    paymentInstructions: z.string().max(2000).optional(),
   }),
   run: async ({ tx, actor }, input) => {
     const [cur] = await tx.select({ settings: organizations.settings }).from(organizations).where(eq(organizations.id, actor.organizationId));

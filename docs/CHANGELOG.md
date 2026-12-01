@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-01 — Phase 3: Money
+- Invoices: from jobs or manual, draft → issue (posts to books) → email (honest status) / copy link, reminders, void with reversal; customer pay page with tip options and save-card consent; payment instructions setting.
+- Payments: cash/e-Transfer/cheque/other recorded with tips and overpayment protection; Stripe checkout behind a provider interface; verified, idempotent webhooks (payments, failures, refunds, disputes); refunds with proportional HST; payments list.
+- Built-in bookkeeping (see docs/ACCOUNTING.md): chart of accounts, automatic double-entry postings, balanced-entry database check, P&L, GST/HST return figures, balance sheet, cash flow, receivables aging, journal + CSV export.
+- Expenses with receipt photos/PDFs, categories (custom categories get their own account), HST input tax credits, corrections by reversal.
+- File storage (local disk or any S3-compatible bucket) with content-type sniffing; job before/after photos from the phone camera.
+- Reports: monthly revenue, top customers, crew performance, sales performance, lead sources, retention, expenses by category, invoices — CSV and JSON export.
+- Dashboard money card (collected, expenses, net profit, owed, last payment); customer balance and total paid.
+- Tests: 68 unit/integration, 15 end-to-end — all passing.
+
 ## 2026-11-30 — Phase 2: Core CRM
 - Price book, custom fields, lead sources, pipeline stages, checklists, job indicators, crews.
 - Customers: list/search/filter/sort/paginate, CSV export, profile (stats, jobs, estimates, notes, tasks, addresses, consent), duplicate detection, merge, archive.

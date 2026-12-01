@@ -5,6 +5,8 @@ import { requirePagePermission } from "@/server/auth/context";
 import { query } from "@/server/domain/_core/command";
 import { outboundEmails } from "@/server/db/schema";
 import { emailProviderStatus } from "@/server/integrations/email";
+import { paymentsStatus } from "@/server/integrations/payments";
+import { storageStatus } from "@/server/integrations/storage";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
@@ -30,7 +32,20 @@ export default async function IntegrationsPage() {
         ? `Sending as ${email.from}`
         : "Not connected. Emails are recorded below but not delivered. To connect: create a Resend account, verify rosswashespei.ca, and set RESEND_API_KEY and EMAIL_FROM in the server environment.",
     },
-    { name: "Stripe", purpose: "Card payments, saved cards, refunds and payouts.", status: "planned", detail: "Arrives in Phase 3 (Money)." },
+    {
+      name: "Stripe",
+      purpose: "Card payments on invoices, saved cards, refunds and disputes.",
+      status: paymentsStatus().connected ? "connected" : "not_connected",
+      detail: paymentsStatus().connected
+        ? `Connected (${paymentsStatus().mode} mode). Webhook: ${process.env.APP_URL ?? ""}/api/webhooks/stripe`
+        : `Not connected. Customers can't pay by card online. To connect: in your Stripe dashboard create a webhook to ${process.env.APP_URL ?? "<your app URL>"}/api/webhooks/stripe for checkout.session.*, payment_intent.payment_failed, refund.* and charge.dispute.* events, then set STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET on the server.`,
+    },
+    {
+      name: "File storage",
+      purpose: "Job photos, receipts and documents.",
+      status: storageStatus().kind === "s3" ? "connected" : "not_connected",
+      detail: storageStatus().kind === "s3" ? "Using an S3-compatible bucket." : "Using the server's local disk. Fine for testing; before going live set the S3_* settings (e.g. a private Supabase Storage bucket) so files aren't lost on redeploy.",
+    },
     { name: "Quo (OpenPhone)", purpose: "Two-way SMS and call history in the Inbox.", status: "planned", detail: "Arrives in Phase 6 (Communications). You'll need a Quo API key." },
     { name: "Google Maps", purpose: "Address lookup, routes, distance and the canvassing map.", status: "planned", detail: "Arrives with the calendar (Phase 2) and canvassing (Phase 7)." },
     { name: "Claude AI", purpose: "AI business assistant and receipt reading.", status: "planned", detail: "Arrives in Phase 8 (Intelligence)." },

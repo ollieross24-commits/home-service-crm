@@ -25,6 +25,7 @@ export function OperationsForm({ settings, canEdit }: { settings: OrgSettings; c
             <TextField name="estimateValidDays" label="Estimates valid for (days)" type="number" min={1} defaultValue={settings.estimateValidDays ?? 30} />
             <TextField name="invoiceDueDays" label="Invoices due after (days)" type="number" min={0} defaultValue={settings.invoiceDueDays ?? 14} />
             <TextField name="googleReviewUrl" label="Google review link" type="url" defaultValue={settings.googleReviewUrl ?? ""} placeholder="https://g.page/r/…/review" hint="Sent to customers when asking for a review." />
+            <TextAreaField name="paymentInstructions" label="How to pay (other than card)" defaultValue={settings.paymentInstructions ?? ""} rows={3} className="sm:col-span-2" hint="Shown on invoices, e.g. Interac e-Transfer to pay@rosswashespei.ca (auto-deposit on)." />
             <TextAreaField name="confirmationTerms" label="Job confirmation terms" defaultValue={settings.confirmationTerms ?? ""} rows={5} className="sm:col-span-2" hint="Customers see and accept these when confirming a booking." />
           </fieldset>
         </CardBody>

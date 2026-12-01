@@ -26,6 +26,7 @@ npm test            # unit + integration (uses database crm_test)
 npm run e2e         # browser tests (uses database crm_e2e, starts the app on :3100)
 ```
 
-## Latest results (2026-11-30, end of Phase 2)
-- Vitest: 54 passed — tenancy, team, customers & leads, jobs & estimates, money math, permissions, holidays.
-- Playwright desktop: 12 passed — Phase 1 flows plus technician onboarding; lead → estimate → customer signs, picks add-on, books → job scheduled & lead converted; tech starts/completes; dashboard revenue; calendar; CSV export.
+## Latest results (2026-12-01, end of Phase 3)
+- Vitest: 68 passed — adds money (12: invoices, partial/full payments with tips, refunds, void, balanced books, unbalanced-entry rejection, Stripe webhook idempotency/failure/no-downgrade/dashboard refunds/disputes, real Stripe signature verification, expenses with ITCs and corrections) and files (2).
+- Playwright desktop: 15 passed — adds: invoice a completed job → email-not-connected handling → customer pay page → partial e-Transfer → cash with tip → refund → P&L and HST figures; expense with receipt upload → ITC; report CSV export.
+- Not tested against live Stripe (no account connected in this environment). Webhook handling is tested with real signature verification from the Stripe SDK and normalized events.

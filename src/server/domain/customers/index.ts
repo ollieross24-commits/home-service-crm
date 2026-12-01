@@ -436,9 +436,16 @@ export async function getCustomerProfile(actor: Actor, id: string) {
         completedRevenueCents: Number(statsRow[0].completedRevenue),
         completedJobs: statsRow[0].completedJobs,
         upcomingJobs: statsRow[0].upcomingJobs,
+        ...(await tx
+          .execute<{ outstanding: number; paid: number; last_payment: string | null }>(
+            sql`select coalesce(sum(total_cents - amount_paid_cents) filter (where status in ('open','partially_paid')),0)::bigint as outstanding,
+                       coalesce(sum(amount_paid_cents),0)::bigint as paid,
+                       (select max(received_at)::text from payments p where p.customer_id = ${id} and p.status = 'succeeded') as last_payment
+                from invoices where customer_id = ${id}`,
+          )
+          .then(([r]) => ({ outstandingCents: Number(r.outstanding), paidCents: Number(r.paid), lastPaymentAt: r.last_payment }))),
         firstJobAt: statsRow[0].firstJob,
         lastJobAt: statsRow[0].lastJob,
-        // Outstanding balance & payments arrive with invoices (Phase 3)
       },
     } as const;
   });

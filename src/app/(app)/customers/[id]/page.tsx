@@ -119,7 +119,7 @@ export default async function CustomerPage({ params, searchParams }: { params: P
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat label="Lifetime revenue" value={formatMoney(data.stats.completedRevenueCents)} hint="Completed jobs, before tax" />
         <Stat label="Completed jobs" value={String(data.stats.completedJobs)} />
-        <Stat label="Upcoming jobs" value={String(data.stats.upcomingJobs)} />
+        <Stat label="Balance owing" value={formatMoney(data.stats.outstandingCents)} hint={data.stats.lastPaymentAt ? `Last payment ${fmtTz(data.stats.lastPaymentAt, tz, "MMM d, yyyy")}` : "No payments yet"} />
         <Stat label="Customer since" value={fmtTz(c.createdAt, tz, "MMM yyyy")} hint={data.stats.lastJobAt ? `Last service ${fmtTz(data.stats.lastJobAt, tz, "MMM d, yyyy")}` : "No completed jobs yet"} />
       </div>
 
@@ -253,7 +253,11 @@ export default async function CustomerPage({ params, searchParams }: { params: P
               {fields.map((f) => (
                 <Detail key={f.key} label={f.label} value={formatCustom((c.customFields as Record<string, unknown>)[f.key])} />
               ))}
-              <p className="pt-2 text-[12px] text-subtle-foreground">Invoices, payments, balances, service plans and conversations appear here as those modules go live.</p>
+              <Detail label="Upcoming jobs" value={String(data.stats.upcomingJobs)} />
+              <Detail label="Total paid" value={formatMoney(data.stats.paidCents)} />
+              <p className="pt-2 text-[12px] text-subtle-foreground">
+                <Link className="text-primary hover:underline" href={`/invoices?q=${encodeURIComponent(c.displayName)}`}>See invoices</Link>. Service plans and conversations appear here as those modules go live.
+              </p>
             </CardBody>
           </Card>
         </div>

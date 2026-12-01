@@ -143,3 +143,21 @@ export async function trialBalance(actor: Actor) {
   const cr = rows.reduce((s, r) => s + r.credit, 0);
   return { debitCents: dr, creditCents: cr, balanced: dr === cr };
 }
+
+/**
+ * Completed vs collected (docs/PRODUCT_SPEC.md §7):
+ * - completed: pre-tax value of jobs completed in the range
+ * - collected: pre-tax portion of payments received in the range, less refunds issued in the range
+ */
+export async function completedVsCollected(actor: Actor, fromIso: string, toIso: string) {
+  return query(actor, "accounting.view", async (tx) => {
+    const [r] = await tx.execute<{ completed: number; collected: number; refunded: number }>(sql`
+      select
+        (select coalesce(sum(subtotal_cents - discount_cents),0) from jobs where organization_id = ${actor.organizationId} and deleted_at is null and status = 'completed' and completed_at >= ${fromIso} and completed_at < ${toIso})::bigint as completed,
+        (select coalesce(sum(round(p.amount_cents::numeric * (i.subtotal_cents - i.discount_cents) / nullif(i.total_cents,0))),0) from payments p join invoices i on i.id = p.invoice_id
+           where p.organization_id = ${actor.organizationId} and p.status = 'succeeded' and p.received_at >= ${fromIso} and p.received_at < ${toIso})::bigint as collected,
+        (select coalesce(sum(round(r.amount_cents::numeric * (i.subtotal_cents - i.discount_cents) / nullif(i.total_cents,0))),0) from refunds r join payments p on p.id = r.payment_id join invoices i on i.id = p.invoice_id
+           where r.organization_id = ${actor.organizationId} and r.status = 'succeeded' and r.refunded_at >= ${fromIso} and r.refunded_at < ${toIso})::bigint as refunded`);
+    return { completedCents: Number(r.completed), collectedCents: Number(r.collected) - Number(r.refunded), refundedCents: Number(r.refunded) };
+  });
+}

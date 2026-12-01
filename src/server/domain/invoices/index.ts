@@ -417,3 +417,14 @@ const markViewed = defineCommand({
 export function assertInvoiceInput(v: unknown) {
   if (!v) throw invalid("Missing invoice");
 }
+
+export async function invoiceForJob(actor: Actor, jobId: string) {
+  return query(actor, null, async (tx) => {
+    const [row] = await tx
+      .select({ id: invoices.id, number: invoices.number, status: invoices.status, totalCents: invoices.totalCents, amountPaidCents: invoices.amountPaidCents })
+      .from(invoices)
+      .where(and(eq(invoices.jobId, jobId), eq(invoices.organizationId, actor.organizationId), ne(invoices.status, "void")))
+      .limit(1);
+    return row ?? null;
+  });
+}
