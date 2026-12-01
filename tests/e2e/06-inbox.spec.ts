@@ -107,4 +107,14 @@ test("team chat: channel message with @mention notifies; direct messages", async
   await page.getByLabel("Chat message", { exact: true }).fill("Got it 👍");
   await page.getByRole("button", { name: "Send message" }).click();
   await expect(page.getByLabel("Chat messages").getByText("Got it 👍")).toBeVisible();
+
+  // notification settings
+  await page.goto("/account");
+  await expect(page.getByText("I'm assigned to a job")).toBeVisible();
+  await expect(page.getByText("New lead")).toHaveCount(0); // technicians can't see leads, so it isn't offered
+  await page.getByRole("switch", { name: "Direct messages and @mentions in team chat: in app" }).click();
+  await page.getByRole("button", { name: "Save notification settings" }).click();
+  await expect(page.getByText("Notification settings saved")).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("switch", { name: "Direct messages and @mentions in team chat: in app" })).toHaveAttribute("aria-checked", "false");
 });

@@ -26,7 +26,11 @@ npm test            # unit + integration (uses database crm_test)
 npm run e2e         # browser tests (uses database crm_e2e, starts the app on :3100)
 ```
 
-## Latest results (2026-12-01, Phase 6 part 1)
+## Latest results (2026-12-01, Phase 6 part 2)
+- Vitest: 108 passed — adds texting an estimate (not marked sent unless Quo accepted it) and notifications (4): lead alert goes to others but not the creator, in-app off and email copy preferences (email copy recorded as not sent while email is disconnected), processed once, time-off request/decision alerts, stale events skipped, unknown types rejected.
+- Playwright desktop: 19 passed — the team chat test now also saves notification settings as a technician and checks only permitted alerts are offered.
+
+## Results at Phase 6 part 1
 - Vitest: 103 passed — adds inbox (9): Quo signature (tampering, wrong key, stale timestamp), event parsing, not-sent when disconnected, send + threaded reply + customer match + notification, delivery status and duplicate webhooks, STOP/START consent, unknown numbers and cross-business isolation, assignment and permission enforcement, team chat (mentions, DMs privacy, unread).
 - Playwright desktop: 19 passed — adds: add Quo number → text a customer from their profile (stored as "Not sent" with reason) → bad signature rejected → signed inbound webhook arrives once → unread filter clears → saved reply → STOP disables the composer → close; team chat @mention notification and DM between owner and technician.
 - No live Quo account in this environment.

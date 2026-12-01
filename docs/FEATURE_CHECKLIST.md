@@ -286,7 +286,7 @@ Maps every requirement in the Master Build Prompt to a status. Statuses: Not sta
 | R13 | R Settings (P1+) | Quick replies | Not started |
 | R14 | R Settings (P1+) | Agreement templates | Tested |
 | R15 | R Settings (P1+) | Confirmation terms | Tested |
-| R16 | R Settings (P1+) | Notification prefs | Not started |
+| R16 | R Settings (P1+) | Notification prefs | Tested |
 | R17 | R Settings (P1+) | Company hours | Tested |
 | R18 | R Settings (P1+) | Holidays | Tested |
 | R19 | R Settings (P1+) | Min price | Tested |

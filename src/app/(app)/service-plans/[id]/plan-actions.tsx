@@ -10,6 +10,7 @@ import { Dropdown, DropdownContent, DropdownItem, DropdownSeparator, DropdownTri
 import { Textarea } from "@/components/ui/input";
 import { Field } from "@/components/ui/field";
 import { Alert } from "@/components/ui/misc";
+import { TextDocButton } from "@/components/crm/text-doc-button";
 import { cancelPlanAction, offlineAction, prepareLinkAction, sendPlanAction, skipVisitAction } from "../actions";
 
 export function PlanActions({ plan, perms }: { plan: { id: string; status: string; publicUrl: string | null; customerId: string }; perms: { edit: boolean; cancel: boolean; create: boolean } }) {
@@ -55,6 +56,7 @@ export function PlanActions({ plan, perms }: { plan: { id: string; status: strin
           <Copy /> Copy signing link
         </Button>
       )}
+      {perms.edit && unsigned && <TextDocButton kind="plan" id={plan.id} label="Text to sign" />}
       <Dropdown>
         <DropdownTrigger asChild>
           <Button variant="secondary" size="icon" aria-label="More actions">

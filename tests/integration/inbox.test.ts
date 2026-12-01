@@ -7,6 +7,8 @@ import { getConversation, handleSmsEvent, listChannels, listChatMessages, listCo
 import { setSmsProviderForTests, type SmsEvent, type SmsProvider } from "@/server/integrations/sms";
 import { parseQuoEvent, signQuoPayloadForTests, verifyQuoSignature } from "@/server/integrations/sms/quo";
 import { addMember, createOrgWithOwner } from "../support/factories";
+import { createEstimate, getEstimate } from "@/server/domain/estimates";
+import { textEstimate } from "@/server/domain/doc-texts";
 
 const rnd = () => String(Math.floor(1000000 + Math.random() * 8999999));
 const sent: { to: string; body: string; from: string }[] = [];
@@ -175,5 +177,23 @@ describe("team chat", () => {
     expect((await listChannels(o.actor)).find((c) => c.id === dm.id)?.name).toBe("Cohen Stewart");
     await expect(listChatMessages(sales.actor, dm.id)).rejects.toThrow();
     expect((await listChannels(sales.actor)).some((c) => c.id === dm.id)).toBe(false);
+  });
+});
+
+describe("texting documents", () => {
+  const line = { serviceId: null, name: "Window Cleaning", quantity: 1, unitPriceCents: 25000, taxRateId: null, optional: false, selected: true, durationMinutes: 60 };
+  it("an estimate is only marked sent when Quo accepted the text", async () => {
+    const o = await setup();
+    const est = await createEstimate.orThrow(o.actor, { customerId: o.cust.id, items: [line] } as never);
+    setSmsProviderForTests({ ...fake, isConfigured: () => false });
+    const r1 = await textEstimate(o.actor, est.id);
+    expect(r1.ok).toBe(false);
+    expect(r1.message).toMatch(/Nothing was sent/);
+    expect((await getEstimate(o.actor, est.id)).estimate.status).toBe("draft");
+    setSmsProviderForTests(fake);
+    const r2 = await textEstimate(o.actor, est.id);
+    expect(r2.ok).toBe(true);
+    expect(sent.at(-1)?.body).toMatch(/estimate #\d+ .*\/p\/estimate\//);
+    expect((await getEstimate(o.actor, est.id)).estimate.status).toBe("sent");
   });
 });

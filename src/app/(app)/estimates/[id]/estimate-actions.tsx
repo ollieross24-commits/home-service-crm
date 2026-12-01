@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui/field";
 import { Checkbox } from "@/components/ui/switch";
 import { Alert } from "@/components/ui/misc";
+import { TextDocButton } from "@/components/crm/text-doc-button";
 import { acceptByStaffAction, deleteEstimateAction, duplicateEstimateAction, markSentAction, sendEstimateAction } from "../actions";
 
 export function EstimateActions({
@@ -51,6 +52,7 @@ export function EstimateActions({
       >
         <Copy /> Copy link
       </Button>
+      {perms.send && open && <TextDocButton kind="estimate" id={estimate.id} />}
       {perms.accept && open && (
         <Button variant="secondary" onClick={() => setAcceptOpen(true)}>
           <Check /> Mark accepted

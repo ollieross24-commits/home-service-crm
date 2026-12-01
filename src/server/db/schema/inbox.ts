@@ -140,3 +140,21 @@ export const chatMessages = pgTable(
   },
   (t) => [index("chat_messages_channel_idx").on(t.channelId, t.createdAt)],
 );
+
+// ---------- Notification preferences ----------
+
+/** Per-person choice for one notification type. No row = the type's default. */
+export const notificationPreferences = pgTable(
+  "notification_preferences",
+  {
+    organizationId: org(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    type: text("type").notNull(),
+    inApp: boolean("in_app").notNull().default(true),
+    email: boolean("email").notNull().default(false),
+    updatedAt: tstz("updated_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.organizationId, t.userId, t.type] })],
+);

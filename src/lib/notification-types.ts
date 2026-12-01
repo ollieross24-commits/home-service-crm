@@ -1,0 +1,22 @@
+/** Every kind of alert the app sends, for the preferences screen. `perm` = who can receive it (any of). */
+export type NotificationType = { key: string; label: string; group: string; perm?: string[]; defaultEmail?: boolean };
+
+export const NOTIFICATION_TYPES: NotificationType[] = [
+  { key: "sms.received", label: "A customer texts in", group: "Inbox", perm: ["inbox.send"] },
+  { key: "conversation.assigned", label: "A conversation is assigned to me", group: "Inbox", perm: ["inbox.view"] },
+  { key: "chat.message", label: "Direct messages and @mentions in team chat", group: "Inbox", perm: ["inbox.team_chat"] },
+  { key: "lead.created", label: "New lead", group: "Sales", perm: ["leads.view"] },
+  { key: "estimate.viewed", label: "A customer opens an estimate", group: "Sales", perm: ["estimates.view"] },
+  { key: "estimate.accepted", label: "An estimate is accepted", group: "Sales", perm: ["estimates.view"] },
+  { key: "estimate.declined", label: "An estimate is declined", group: "Sales", perm: ["estimates.view"] },
+  { key: "service_plan.signed", label: "A service plan is signed", group: "Sales", perm: ["service_plans.view"] },
+  { key: "service_plan.renewal_due", label: "A service plan is due for renewal", group: "Sales", perm: ["service_plans.view"] },
+  { key: "job.assigned", label: "I'm assigned to a job", group: "Jobs", perm: ["jobs.view", "jobs.view_assigned"] },
+  { key: "payment.received", label: "A payment comes in", group: "Money", perm: ["payments.view"] },
+  { key: "time_off.requested", label: "Someone requests time off", group: "Team", perm: ["team.manage"] },
+  { key: "time_off.decided", label: "My time-off request is answered", group: "Team" },
+  { key: "member.joined", label: "Someone joins the team", group: "Team", perm: ["team.manage"] },
+  { key: "payroll.stub_ready", label: "My pay stub is ready / I've been paid", group: "Pay", perm: ["payroll.view_own", "payroll.view"] },
+];
+
+export const NOTIFICATION_TYPE_KEYS = new Set(NOTIFICATION_TYPES.map((t) => t.key));

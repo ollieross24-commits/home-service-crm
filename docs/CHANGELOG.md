@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-01 — Phase 6 (part 2): Texting documents and notifications
+- "Text" buttons on estimates, invoices (or a reminder when there's a balance) and service plans (to sign). A document is only marked sent when Quo accepted the text; otherwise the reason is shown.
+- Alerts for: new leads, estimates opened/accepted/declined, job assignments, payments, plans signed, time-off requests and decisions, pay stubs ready and paid, new team members, incoming texts, assignments and chat mentions. The person who caused an event isn't alerted about it; events older than a day never produce alerts.
+- Notification settings on the Account page: per alert, in-app on/off and an email copy. Only alerts you have access to are offered.
+- Tests: 108 unit/integration, 19 end-to-end — all passing.
+
 ## 2026-12-01 — Phase 6 (part 1): Inbox and team chat
 - Inbox: SMS conversations through Quo, one thread per phone number, matched to customers (or leads) by phone; open/unread/mine/closed filters and search; assign to a team member (they're notified); close/reopen; unread counts cleared on reading; refreshes every few seconds.
 - Sending: from a conversation, a new number, or a customer profile ("Text" button). Honest status per message: not sent (with the reason), queued, sent, delivered, failed. Saved replies.

@@ -1,34 +1,89 @@
 import "server-only";
 import { z } from "zod";
-import { and, count, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, count, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { systemDb } from "@/server/db/client";
-import { memberships, notifications, roles } from "@/server/db/schema";
+import { memberships, notificationPreferences, notifications, organizations, roles, user } from "@/server/db/schema";
+import { sendEmail } from "@/server/integrations/email";
+import { emailLayout } from "@/server/integrations/email/templates";
+import { escapeHtml } from "@/lib/html";
+import { NOTIFICATION_TYPE_KEYS } from "@/lib/notification-types";
 import { hasPermission, type Permission } from "@/server/auth/permissions";
 import { defineCommand, query } from "../_core/command";
 import type { Actor } from "../_core/actor";
 
+type Note = { type: string; title: string; body?: string; link?: string };
+
+/**
+ * Delivers to the given people, honoring each person's preferences: in-app (default on) and an email copy
+ * (default off). Email copies go through the normal email path, so they're recorded honestly when email isn't connected.
+ */
+async function deliver(organizationId: string, userIds: string[], n: Note) {
+  if (!userIds.length) return 0;
+  const db = systemDb();
+  const prefs = await db
+    .select()
+    .from(notificationPreferences)
+    .where(and(eq(notificationPreferences.organizationId, organizationId), eq(notificationPreferences.type, n.type), inArray(notificationPreferences.userId, userIds)));
+  const pref = (u: string) => prefs.find((p) => p.userId === u);
+  const inApp = userIds.filter((u) => pref(u)?.inApp ?? true);
+  if (inApp.length) await db.insert(notifications).values(inApp.map((userId) => ({ organizationId, userId, ...n })));
+  const emailTo = userIds.filter((u) => pref(u)?.email);
+  if (emailTo.length) {
+    const [org] = await db.select({ name: organizations.name }).from(organizations).where(eq(organizations.id, organizationId));
+    const people = await db.select({ id: user.id, email: user.email }).from(user).where(inArray(user.id, emailTo));
+    const url = n.link ? `${process.env.APP_URL ?? ""}${n.link}` : undefined;
+    for (const p of people)
+      await sendEmail({
+        organizationId,
+        to: p.email,
+        subject: n.title,
+        category: `notification.${n.type}`,
+        html: emailLayout({ businessName: org?.name ?? "", heading: n.title, bodyHtml: n.body ? `<p>${escapeHtml(n.body)}</p>` : "", action: url ? { label: "Open", url } : undefined }),
+        text: [n.title, n.body, url].filter(Boolean).join("\n"),
+      });
+  }
+  return inApp.length;
+}
+
 /** System-side: notify every active member who has a permission. */
-export async function notifyMembersWithPermission(
-  organizationId: string,
-  permission: Permission,
-  n: { type: string; title: string; body?: string; link?: string },
-  opts: { excludeUserId?: string | null } = {},
-) {
+export async function notifyMembersWithPermission(organizationId: string, permission: Permission | Permission[], n: Note, opts: { excludeUserId?: string | null } = {}) {
   const db = systemDb();
   const members = await db
     .select({ userId: memberships.userId, permissions: roles.permissions })
     .from(memberships)
     .innerJoin(roles, eq(roles.id, memberships.roleId))
     .where(and(eq(memberships.organizationId, organizationId), eq(memberships.status, "active")));
-  const targets = members.filter((m) => hasPermission(m.permissions, permission) && m.userId !== opts.excludeUserId);
-  if (!targets.length) return 0;
-  await db.insert(notifications).values(targets.map((t) => ({ organizationId, userId: t.userId, ...n })));
-  return targets.length;
+  const perms = [permission].flat();
+  const targets = members.filter((m) => perms.some((p) => hasPermission(m.permissions, p)) && m.userId !== opts.excludeUserId).map((m) => m.userId);
+  return deliver(organizationId, targets, n);
 }
 
-export async function notifyUser(organizationId: string, userId: string, n: { type: string; title: string; body?: string; link?: string }) {
-  await systemDb().insert(notifications).values({ organizationId, userId, ...n });
+export async function notifyUser(organizationId: string, userId: string, n: Note) {
+  return deliver(organizationId, [userId], n);
 }
+
+export async function notifyUsers(organizationId: string, userIds: string[], n: Note, opts: { excludeUserId?: string | null } = {}) {
+  return deliver(organizationId, [...new Set(userIds)].filter((u) => u !== opts.excludeUserId), n);
+}
+
+// ---------- Preferences ----------
+
+export async function myNotificationPreferences(actor: Actor) {
+  return query(actor, null, (tx) => tx.select().from(notificationPreferences).where(and(eq(notificationPreferences.organizationId, actor.organizationId), eq(notificationPreferences.userId, actor.userId!))));
+}
+
+export const saveNotificationPreferences = defineCommand({
+  name: "notifications.savePreferences",
+  permission: null,
+  input: z.object({ prefs: z.array(z.object({ type: z.string().refine((t) => NOTIFICATION_TYPE_KEYS.has(t), "Unknown notification"), inApp: z.boolean(), email: z.boolean() })).max(100) }),
+  run: async ({ tx, actor }, input) => {
+    for (const p of input.prefs)
+      await tx
+        .insert(notificationPreferences)
+        .values({ organizationId: actor.organizationId, userId: actor.userId!, type: p.type, inApp: p.inApp, email: p.email })
+        .onConflictDoUpdate({ target: [notificationPreferences.organizationId, notificationPreferences.userId, notificationPreferences.type], set: { inApp: p.inApp, email: p.email, updatedAt: new Date() } });
+  },
+});
 
 export async function listMyNotifications(actor: Actor, limit = 30) {
   return query(actor, null, async (tx) => {

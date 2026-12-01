@@ -7,7 +7,7 @@
 | 3 | Quo integration is built and tested with simulated webhooks only; payload fields and signature format unverified against live Quo. Calls, MMS sending and texts sent from the Quo app aren't in the inbox yet. | Inbox may miss messages until verified. | Connect Quo, send and receive one real text, check the webhook log in the database (webhook_events). |
 | 4 | Production file storage must be configured (S3_* settings). | Without it, files go to local disk and are lost on redeploy. | Create a private Supabase Storage bucket before going live. |
 | 5 | Calendar "distance tracker" and "performance view" need Google Maps / time-clock data. | Route links open Google Maps; no mileage totals. | Phase 5 (time clock) and Google Maps key. |
-| 6 | Estimates, invoices and reminders can't be sent by text yet (only the inbox can text). | Email or manual sharing. | Add "Text link" next to "Email" on estimates, invoices and plans. |
+| 6 | Automatic reminders (invoice overdue, appointment tomorrow) aren't sent by text or email on a schedule yet. | Send manually with the Text/Email buttons. | Automations (Phase 7). |
 | 7 | Self-booking capacity = number of active crews, else technicians (min 1). | Simple model; doesn't consider skills/areas. | Revisit with real usage. |
 | 8 | Stripe not connected in this environment; card flow tested with signed fixtures, not live payments. | First live payment should be watched. | Do a $1 test payment + refund after connecting Stripe. |
 | 9 | Stripe processing fees aren't fetched from the balance transaction yet. | Fees missing from expenses for card payments. | Add balance-transaction lookup on payment webhooks. |
@@ -18,4 +18,4 @@
 | 14 | Shifts and weekly schedules exist in the backend only; no scheduling screen yet. | Use availability, time off and the job calendar. | Build the schedule view. |
 | 15 | Rule-set entry is a JSON editor with a template. | Error-prone typing. | A field-by-field form, or import from a published file. |
 | 16 | Inbox updates by refreshing every few seconds, not live push. | New texts can take up to ~8 s to appear. | Supabase Realtime or SSE in production. |
-| 17 | Notification preferences (which alerts, email/SMS copies) not built. | Everyone gets in-app notifications only. | Phase 6 part 2. |
+| 17 | Alerts are in-app and optional email; no push notifications to phones or SMS copies to staff. | Staff must open the app to see alerts. | Web push in Phase 9. |

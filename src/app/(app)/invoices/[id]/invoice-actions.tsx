@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogContent, DialogFooter } from "@/components/ui/dialog";
 import { Dropdown, DropdownContent, DropdownItem, DropdownSeparator, DropdownTrigger } from "@/components/ui/dropdown";
 import { Alert } from "@/components/ui/misc";
+import { TextDocButton } from "@/components/crm/text-doc-button";
 import { Input, Textarea } from "@/components/ui/input";
 import { Field } from "@/components/ui/field";
 import { centsToInput } from "@/lib/money";
@@ -66,6 +67,7 @@ export function InvoiceActions({ invoice, perms }: { invoice: { id: string; stat
       >
         <Copy /> Copy link
       </Button>
+      {perms.send && invoice.status !== "void" && invoice.status !== "paid" && <TextDocButton kind={open && invoice.status !== "draft" && invoice.balanceCents > 0 ? "invoice_reminder" : "invoice"} id={invoice.id} label={invoice.status === "draft" ? "Issue & text" : "Text"} />}
       <Dropdown>
         <DropdownTrigger asChild>
           <Button variant="secondary" size="icon" aria-label="More actions">
