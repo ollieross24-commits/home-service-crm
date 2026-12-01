@@ -30,7 +30,7 @@ export default async function PersonPage({ params }: { params: Promise<{ userId:
     seeRates ? listPayRates(actor, userId) : [],
     can(actor, "team.view") || can(actor, "team.time_clock") ? teamSchedule(actor, addDays(now, -30), addDays(now, 365), todayIso(actor.timezone).slice(0, 8) + "01", "9999-12-31") : null,
   ]);
-  const name = member?.name ?? "My profile";
+  const name = member?.name ?? actor.userName;
   return (
     <>
       <PageHeader title={name} description={[member?.roleName, member?.title, member?.email].filter(Boolean).join(" · ")} />

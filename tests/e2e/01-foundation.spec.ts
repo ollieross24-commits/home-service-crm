@@ -94,7 +94,7 @@ test("owner invites a technician; email isn't connected so the link is shown", a
   await expect(page.getByRole("heading", { name: "My pay" })).toBeVisible();
   await expect(page.getByText("No pay stubs yet")).toBeVisible();
   await page.goto("/inbox");
-  await expect(page.getByText("Inbox isn't built yet")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Inbox" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Settings" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Time clock" })).toBeVisible();
 

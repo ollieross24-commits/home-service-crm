@@ -7,7 +7,7 @@ Every integration shows its real connection status in Settings → Integrations 
 | Integration | Status | Phase | Owner needs to provide |
 |---|---|---|---|
 | Stripe | Planned | 3 | Stripe account (test + live keys), webhook endpoint set up by us |
-| Quo (OpenPhone) | Planned | 6 | Quo API key (Workspace settings → API), which phone number(s) |
+| Quo (OpenPhone) | Built, not connected | 6 | `QUO_API_KEY`, webhook signing secret `QUO_WEBHOOK_SECRET`, the Quo number added in Settings → Integrations |
 | Resend (email) | Planned | 1 | Account + DNS records on rosswashespei.ca |
 | Google Maps Platform | Planned | 2 / 7 | API key with billing enabled |
 | Google review link | Planned | 7 | Review URL (exists: business Google page) |
@@ -32,6 +32,16 @@ Every integration shows its real connection status in Settings → Integrations 
 - To verify during Phase 6: rate limits, MMS support via API, delivery-status webhooks, whether messages sent from the Quo app appear via webhook (so the inbox stays complete), and plan tier requirements.
 - Inbound webhook signature verification; messages deduped on Quo message id.
 - Consent: SMS marketing only to contacts with recorded consent (CASL); transactional messages (appointment reminders, invoices) allowed under existing business relationship. STOP handling honoured.
+
+### How it's wired (Phase 6)
+- Sending: `POST https://api.openphone.com/v1/messages` with the API key in `Authorization`, body `{ content, from, to: [number] }` (`from` = Quo number id `PN…` if entered, else the E.164 number). Code: `src/server/integrations/sms/quo.ts`.
+- Receiving: webhook `POST /api/webhooks/quo` for `message.received` and `message.delivered`. Signature header `openphone-signature: hmac;1;<timestamp>;<base64>` = HMAC-SHA256 over `<timestamp>.<raw body>` keyed with the base64-decoded signing secret; requests older than 10 minutes are refused.
+- Every event is logged in `webhook_events` and processed once; messages are also unique on the Quo message id.
+- Inbound texts are routed to the business that owns the receiving number (`messaging_numbers`), matched to a customer (then a lead) by phone, and notify the assignee or everyone who can send texts.
+- STOP/UNSUBSCRIBE/CANCEL/END/QUIT/ARRET opt the customer out (`customers.sms_opt_in = false`) and sending to them is refused; START/UNSTOP opts back in.
+- Without the key or a number, outgoing texts are stored with status **Not sent** and the reason. Nothing is reported as sent unless Quo accepted it.
+- Not yet: calls and voicemail, MMS sending, texts sent from the Quo app itself appearing in the inbox, per-business API keys (the key is a server setting while there's one business).
+- **Unverified against live Quo**: the payload field names and signature scheme follow Quo's documentation as understood at build time and are covered by simulated tests only. Send one real text each way after connecting and check the inbox.
 
 Note: the "Quo MCP connection" lets *Claude* talk to Quo in a chat session. The CRM itself needs its own Quo API key to send/receive inside the app.
 

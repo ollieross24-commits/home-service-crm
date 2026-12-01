@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-01 — Phase 6 (part 1): Inbox and team chat
+- Inbox: SMS conversations through Quo, one thread per phone number, matched to customers (or leads) by phone; open/unread/mine/closed filters and search; assign to a team member (they're notified); close/reopen; unread counts cleared on reading; refreshes every few seconds.
+- Sending: from a conversation, a new number, or a customer profile ("Text" button). Honest status per message: not sent (with the reason), queued, sent, delivered, failed. Saved replies.
+- Receiving: signed, idempotent Quo webhook; new texts notify the assignee or the office.
+- Consent: STOP/START keywords switch the customer's text opt-in; texting an opted-out customer is blocked.
+- Settings → Integrations shows Quo's real status and setup steps, and lets you add the texting number.
+- Team chat: #general plus custom channels, direct messages, @mentions and DMs notify, unread counts, delete own messages (managers can delete any).
+- Fix: form fields with a custom id now link their label correctly.
+- Tests: 103 unit/integration, 19 end-to-end — all passing.
+
 ## 2026-12-01 — Phase 5: Team, time clock and payroll
 - Time clock on My day and a Time clock page: clock in/out with location captured once per punch, unpaid breaks, weekly timesheets, manager add/edit/approve; paid time is locked.
 - Team member page: province of employment, SIN (encrypted, visible only with "View SIN & TD1"), TD1 claims, hire date, vacation override, CPP/EI exemptions; pay-rate history (hourly, per job, % of job, sales commission); availability; time-off requests and approvals.

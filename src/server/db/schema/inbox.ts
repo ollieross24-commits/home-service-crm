@@ -1,0 +1,142 @@
+import { boolean, index, integer, jsonb, pgEnum, pgTable, primaryKey, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import { id, softDelete, timestamps, tstz } from "./_helpers";
+import { organizations } from "./core";
+import { user } from "./auth";
+import { customers, leads } from "./crm";
+
+const org = () =>
+  uuid("organization_id")
+    .notNull()
+    .references(() => organizations.id, { onDelete: "cascade" });
+
+/** Business phone numbers connected through an SMS provider (Quo). Inbound webhooks find the organization by the number. */
+export const messagingNumbers = pgTable(
+  "messaging_numbers",
+  {
+    id: id(),
+    organizationId: org(),
+    provider: text("provider").notNull().default("quo"),
+    e164: text("e164").notNull(),
+    /** Provider's id for the number (Quo "PN…"), used when sending. */
+    providerNumberId: text("provider_number_id"),
+    label: text("label"),
+    active: boolean("active").notNull().default(true),
+    ...timestamps(),
+  },
+  (t) => [uniqueIndex("messaging_numbers_provider_e164_uq").on(t.provider, t.e164)],
+);
+
+export const conversationStatus = pgEnum("conversation_status", ["open", "closed"]);
+
+/** One SMS thread per outside phone number per organization. */
+export const conversations = pgTable(
+  "conversations",
+  {
+    id: id(),
+    organizationId: org(),
+    channel: text("channel").notNull().default("sms"),
+    contactPhone: text("contact_phone").notNull(), // E.164
+    contactName: text("contact_name"),
+    customerId: uuid("customer_id").references(() => customers.id, { onDelete: "set null" }),
+    leadId: uuid("lead_id").references(() => leads.id, { onDelete: "set null" }),
+    numberId: uuid("number_id").references(() => messagingNumbers.id, { onDelete: "set null" }),
+    assignedTo: uuid("assigned_to").references(() => user.id, { onDelete: "set null" }),
+    status: conversationStatus("status").notNull().default("open"),
+    unreadCount: integer("unread_count").notNull().default(0),
+    lastMessageAt: tstz("last_message_at"),
+    lastMessagePreview: text("last_message_preview"),
+    ...timestamps(),
+  },
+  (t) => [uniqueIndex("conversations_org_channel_phone_uq").on(t.organizationId, t.channel, t.contactPhone), index("conversations_org_last_idx").on(t.organizationId, t.lastMessageAt)],
+);
+
+export const messageDirection = pgEnum("message_direction", ["inbound", "outbound"]);
+export const messageStatus = pgEnum("message_status", ["queued", "sent", "delivered", "failed", "not_sent", "received"]);
+
+export const messages = pgTable(
+  "messages",
+  {
+    id: id(),
+    organizationId: org(),
+    conversationId: uuid("conversation_id")
+      .notNull()
+      .references(() => conversations.id, { onDelete: "cascade" }),
+    direction: messageDirection("direction").notNull(),
+    body: text("body").notNull().default(""),
+    media: jsonb("media").$type<{ url: string; type?: string }[]>().notNull().default([]),
+    status: messageStatus("status").notNull(),
+    provider: text("provider"),
+    providerMessageId: text("provider_message_id"),
+    error: text("error"),
+    sentBy: uuid("sent_by").references(() => user.id, { onDelete: "set null" }),
+    /** What triggered an outbound message, e.g. "manual", "estimate", "invoice", "review_request". */
+    category: text("category").notNull().default("manual"),
+    deliveredAt: tstz("delivered_at"),
+    createdAt: tstz("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    index("messages_conversation_idx").on(t.conversationId, t.createdAt),
+    uniqueIndex("messages_provider_id_uq").on(t.provider, t.providerMessageId).where(sql`provider_message_id is not null`),
+  ],
+);
+
+/** Saved replies for the inbox. */
+export const messageTemplates = pgTable("message_templates", {
+  id: id(),
+  organizationId: org(),
+  name: text("name").notNull(),
+  body: text("body").notNull(),
+  ...timestamps(),
+});
+
+// ---------- Team chat ----------
+
+export const chatChannels = pgTable(
+  "chat_channels",
+  {
+    id: id(),
+    organizationId: org(),
+    kind: text("kind").notNull().default("channel"), // channel | direct
+    name: text("name").notNull(),
+    /** For direct messages: the two user ids sorted and joined, so a pair has one DM. */
+    directKey: text("direct_key"),
+    createdBy: uuid("created_by").references(() => user.id, { onDelete: "set null" }),
+    ...timestamps(),
+    archivedAt: tstz("archived_at"),
+  },
+  (t) => [uniqueIndex("chat_channels_direct_uq").on(t.organizationId, t.directKey).where(sql`direct_key is not null`)],
+);
+
+export const chatMembers = pgTable(
+  "chat_members",
+  {
+    organizationId: org(),
+    channelId: uuid("channel_id")
+      .notNull()
+      .references(() => chatChannels.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    lastReadAt: tstz("last_read_at"),
+    joinedAt: tstz("joined_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.channelId, t.userId] })],
+);
+
+export const chatMessages = pgTable(
+  "chat_messages",
+  {
+    id: id(),
+    organizationId: org(),
+    channelId: uuid("channel_id")
+      .notNull()
+      .references(() => chatChannels.id, { onDelete: "cascade" }),
+    userId: uuid("user_id").references(() => user.id, { onDelete: "set null" }),
+    body: text("body").notNull(),
+    createdAt: tstz("created_at").notNull().defaultNow(),
+    editedAt: tstz("edited_at"),
+    ...softDelete(),
+  },
+  (t) => [index("chat_messages_channel_idx").on(t.channelId, t.createdAt)],
+);

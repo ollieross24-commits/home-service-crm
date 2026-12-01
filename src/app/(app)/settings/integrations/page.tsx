@@ -7,6 +7,10 @@ import { outboundEmails } from "@/server/db/schema";
 import { emailProviderStatus } from "@/server/integrations/email";
 import { paymentsStatus } from "@/server/integrations/payments";
 import { storageStatus } from "@/server/integrations/storage";
+import { smsStatus } from "@/server/integrations/sms";
+import { listNumbers } from "@/server/domain/inbox";
+import { can } from "@/server/domain/_core/actor";
+import { QuoNumbers } from "./quo-numbers";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
@@ -19,6 +23,9 @@ type Status = "connected" | "not_connected" | "planned";
 export default async function IntegrationsPage() {
   const actor = await requirePagePermission(["settings.view", "settings.integrations"]);
   const email = emailProviderStatus();
+  const sms = smsStatus();
+  const numbers = await listNumbers(actor);
+  const hook = `${process.env.APP_URL ?? "<your app URL>"}/api/webhooks/quo`;
   const recent = await query(actor, null, (tx) =>
     tx.select().from(outboundEmails).where(eq(outboundEmails.organizationId, actor.organizationId)).orderBy(desc(outboundEmails.createdAt)).limit(20),
   );
@@ -46,7 +53,18 @@ export default async function IntegrationsPage() {
       status: storageStatus().kind === "s3" ? "connected" : "not_connected",
       detail: storageStatus().kind === "s3" ? "Using an S3-compatible bucket." : "Using the server's local disk. Fine for testing; before going live set the S3_* settings (e.g. a private Supabase Storage bucket) so files aren't lost on redeploy.",
     },
-    { name: "Quo (OpenPhone)", purpose: "Two-way SMS and call history in the Inbox.", status: "planned", detail: "Arrives in Phase 6 (Communications). You'll need a Quo API key." },
+    {
+      name: "Quo (OpenPhone)",
+      purpose: "Two-way texting with customers in the Inbox; texts for estimates, invoices and reminders.",
+      status: sms.connected && sms.webhookSecret && numbers.some((n) => n.active) ? "connected" : "not_connected",
+      detail: !sms.connected
+        ? `Not connected. Texts are recorded in the Inbox but not delivered. To connect: in Quo go to Settings → API, create an API key and set QUO_API_KEY on the server. Then create a webhook to ${hook} for message.received and message.delivered, set QUO_WEBHOOK_SECRET to its signing secret, and add your Quo number below.`
+        : !sms.webhookSecret
+          ? `API key set, but incoming texts won't arrive until you create a Quo webhook to ${hook} (message.received, message.delivered) and set QUO_WEBHOOK_SECRET.`
+          : !numbers.some((n) => n.active)
+            ? "API key and webhook set. Add the Quo number you text from below."
+            : `Connected. Webhook: ${hook}`,
+    },
     { name: "Google Maps", purpose: "Address lookup, routes, distance and the canvassing map.", status: "planned", detail: "Arrives with the calendar (Phase 2) and canvassing (Phase 7)." },
     { name: "Claude AI", purpose: "AI business assistant and receipt reading.", status: "planned", detail: "Arrives in Phase 8 (Intelligence)." },
   ];
@@ -71,6 +89,8 @@ export default async function IntegrationsPage() {
           ))}
         </ul>
       </Card>
+
+      <QuoNumbers canManage={can(actor, "settings.manage")} numbers={numbers.map((n) => ({ id: n.id, e164: n.e164, providerNumberId: n.providerNumberId, label: n.label, active: n.active }))} />
 
       <Card>
         <CardHeader title="Recent emails" description="Every email the system tried to send, with its actual result." />

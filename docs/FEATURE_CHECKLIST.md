@@ -145,20 +145,20 @@ Maps every requirement in the Master Build Prompt to a status. Statuses: Not sta
 | I13 | I Canvassing (P7) | Pin counts | Not started |
 | I14 | I Canvassing (P7) | Leaderboards | Not started |
 | I15 | I Canvassing (P7) | 13 default pin types | Not started |
-| J1 | J Inbox (P6) | SMS (Quo) | Not started |
+| J1 | J Inbox (P6) | SMS (Quo) | Tested (simulated Quo) |
 | J2 | J Inbox (P6) | Email | Not started |
-| J3 | J Inbox (P6) | Team chat | Not started |
+| J3 | J Inbox (P6) | Team chat | Tested |
 | J4 | J Inbox (P6) | Calls | Not started |
-| J5 | J Inbox (P6) | Search | Not started |
-| J6 | J Inbox (P6) | Unread filter | Not started |
-| J7 | J Inbox (P6) | Customer link | Not started |
+| J5 | J Inbox (P6) | Search | Implemented |
+| J6 | J Inbox (P6) | Unread filter | Tested |
+| J7 | J Inbox (P6) | Customer link | Tested |
 | J8 | J Inbox (P6) | Job link | Not started |
-| J9 | J Inbox (P6) | Quick replies | Not started |
+| J9 | J Inbox (P6) | Quick replies | Tested |
 | J10 | J Inbox (P6) | Internal notes | Not started |
-| J11 | J Inbox (P6) | Team groups | Not started |
-| J12 | J Inbox (P6) | Conversation history | Not started |
-| J13 | J Inbox (P6) | Delivery status | Not started |
-| J14 | J Inbox (P6) | Consent tracking | Not started |
+| J11 | J Inbox (P6) | Team groups | Implemented |
+| J12 | J Inbox (P6) | Conversation history | Tested |
+| J13 | J Inbox (P6) | Delivery status | Tested |
+| J14 | J Inbox (P6) | Consent tracking | Tested |
 | K1 | K Team (P5) | Directory | Tested |
 | K2 | K Team (P5) | Roles | Tested |
 | K3 | K Team (P5) | Invitations | Tested |

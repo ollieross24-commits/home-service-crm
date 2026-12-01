@@ -31,6 +31,7 @@ export default defineConfig({
     url: "http://localhost:3100/login",
     reuseExistingServer: true,
     timeout: 180_000,
-    env: { ...env, NEXT_TELEMETRY_DISABLED: "1" },
+    // Test-only Quo webhook signing secret so the inbox test can post signed webhooks.
+    env: { QUO_WEBHOOK_SECRET: "ZTJlLW9ubHktcXVvLXNlY3JldA==", ...env, NEXT_TELEMETRY_DISABLED: "1" },
   },
 });

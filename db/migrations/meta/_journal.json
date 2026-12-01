@@ -85,6 +85,20 @@
       "when": 1796118466948,
       "tag": "0011_payroll_rule_sets_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796120561689,
+      "tag": "0012_inbox",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796120568208,
+      "tag": "0013_inbox_rls",
+      "breakpoints": true
     }
   ]
 }

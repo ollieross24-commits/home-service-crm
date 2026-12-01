@@ -76,9 +76,15 @@ export default async function CustomerPage({ params, searchParams }: { params: P
                 <a href={`tel:${e164}`} className={buttonVariants({ variant: "secondary", size: "sm" })}>
                   <Phone /> {formatPhone(c.phone)}
                 </a>
-                <a href={`sms:${e164}`} className={buttonVariants({ variant: "secondary", size: "sm" })}>
-                  <MessageSquare /> Text
-                </a>
+                {can(actor, "inbox.send") ? (
+                  <Link href={`/inbox/new?customer=${c.id}`} className={buttonVariants({ variant: "secondary", size: "sm" })}>
+                    <MessageSquare /> Text{!c.smsOptIn && " (opted out)"}
+                  </Link>
+                ) : (
+                  <a href={`sms:${e164}`} className={buttonVariants({ variant: "secondary", size: "sm" })}>
+                    <MessageSquare /> Text
+                  </a>
+                )}
               </>
             )}
             {c.email && (
