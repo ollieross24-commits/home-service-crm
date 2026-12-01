@@ -57,6 +57,20 @@
       "when": 1796095495845,
       "tag": "0007_service_plans_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796096368748,
+      "tag": "0008_people_payroll",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796096369478,
+      "tag": "0009_people_payroll_rls",
+      "breakpoints": true
     }
   ]
 }
