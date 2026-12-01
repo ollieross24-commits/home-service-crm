@@ -174,7 +174,7 @@ export function ExpensesView(p: {
                       Receipt attached
                     </a>
                   ) : (
-                    <span className="text-muted-foreground">Photo or PDF. Reading amounts from receipts automatically arrives with the AI phase.</span>
+                    <span className="text-muted-foreground">Photo or PDF.</span>
                   )}
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2">

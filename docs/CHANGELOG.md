@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026-12-01 — No AI in the app
+- At the owner's request there are no AI features inside the website. Removed the AI permissions (and from existing roles), the planned "Claude AI" integration entry and the "receipt reading arrives with AI" note. Docs and roadmap updated: Phase 8 is now the integrations API only.
+
 ## 2026-12-01 — Open sign-up and the vending & kiosk module
 - Anyone can create an account and their own business from the login page (set `PUBLIC_SIGNUP=false` to make it invitation-only). Each business is fully separate. At sign-up you pick what the business does: exterior cleaning, vending, or both; change it later in Settings → Company → Business type.
 - Vending businesses start with a location pipeline (New location → Contacted → Site visit → Proposal sent → Placed) and vending price-book items.

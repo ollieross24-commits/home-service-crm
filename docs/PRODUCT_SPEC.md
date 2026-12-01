@@ -4,7 +4,7 @@ Status: **Draft — awaiting owner approval** · Last updated: 2026-11-30
 
 ## 1. What this is
 
-An all-in-one operating system for an exterior cleaning business: leads, customers, estimates, jobs, scheduling, recurring service plans, canvassing, inbox, team, payroll, invoicing, payments, built-in bookkeeping, reporting, automations, marketing and an AI assistant — all on one connected database.
+An all-in-one operating system for an exterior cleaning business: leads, customers, estimates, jobs, scheduling, recurring service plans, canvassing, inbox, team, payroll, invoicing, payments, built-in bookkeeping, reporting, automations and marketing — all on one connected database. (No AI assistant inside the app for now — owner decision, Dec 2026.)
 
 The source of requirements is the owner's Master Build Prompt (Parts 1–11). There is no separate 27-section document; the Master Build Prompt *is* the functional spec. Every requirement in it is tracked in `FEATURE_CHECKLIST.md`.
 
@@ -69,7 +69,7 @@ None blocking. (Q1 answered 2026-11-30: employees.)
 
 ## 6. Modules (summary — detail lives in the Master Build Prompt, Part 5)
 
-A Dashboard · B Calendar/Scheduling · C Leads · D Customers · E Estimates · F Quote forms · G Jobs · H Service plans (priority) · I Canvassing · J Inbox · K Team · L Payroll · M Invoices & payments · N Expenses, profit & **bookkeeping** · O Reports · P Automations · Q Marketing · R Settings · S API/MCP · T Onboarding · AI assistant.
+A Dashboard · B Calendar/Scheduling · C Leads · D Customers · E Estimates · F Quote forms · G Jobs · H Service plans (priority) · I Canvassing · J Inbox · K Team · L Payroll · M Invoices & payments · N Expenses, profit & **bookkeeping** · O Reports · P Automations · Q Marketing · R Settings · S API/MCP · T Onboarding. (AI assistant removed from scope.)
 
 ### Changes from the original brief (approved by owner decisions above)
 
@@ -79,7 +79,7 @@ A Dashboard · B Calendar/Scheduling · C Leads · D Customers · E Estimates ·
 - **C/S:** Meta Lead Ads deferred.
 - **Q/S:** Google reviews = link only.
 
-## 7. Financial definitions (canonical — used by every screen, report and the AI)
+## 7. Financial definitions (canonical — used by every screen and report)
 
 All amounts in integer cents, CAD, in the business time zone.
 

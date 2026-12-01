@@ -18,7 +18,7 @@ Price book → customers (addresses, tags, custom fields, merge, archive) → le
 **Workflow test:** Lead → estimate → accept → book → assign → complete.
 
 ## Phase 3 — Money & bookkeeping
-Invoices, Stripe (Checkout/Payment Element, saved cards, refunds, disputes, webhooks), payment records, expenses + receipts + OCR, ledger auto-posting, HST report, P&L, bank CSV reconciliation, profit dashboard, financial reports & exports.
+Invoices, Stripe (Checkout/Payment Element, saved cards, refunds, disputes, webhooks), payment records, expenses + receipts, ledger auto-posting, HST report, P&L, bank CSV reconciliation, profit dashboard, financial reports & exports.
 **Workflow test:** Complete → invoice → pay (incl. failed, partial, duplicate webhook, partial refund) → ledger balances.
 
 ## Phase 4 — Recurring revenue
@@ -38,8 +38,8 @@ Quo integration (send, inbound webhook, delivery status, calls log), unified inb
 Canvassing map (pins, statuses, territories, scripts, leaderboards, foreground location), quote forms (embeddable), QR codes, referrals, review-link requests, segments & campaigns with CASL checks + unsubscribe, automation builder with templates/history/retries, onboarding checklist.
 **Workflow tests:** door-to-door → sale → job → commission; segment → campaign → approve → send → attribution.
 
-## Phase 8 — Intelligence
-AI assistant (read tools, then confirm-before-write tools), REST API + API keys + docs, MCP server, advanced reports (Excel/JSON exports).
+## Phase 8 — Integrations API
+REST API + API keys + docs, advanced reports (Excel/JSON exports). **No AI features inside the app** — removed at the owner's request (Dec 2026).
 
 ## Phase 9 — Production readiness
 Security review, performance, Sentry, backups + restore drill, optional RevDek data import, docs, final QA, deploy to production.

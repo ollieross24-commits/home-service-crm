@@ -222,7 +222,7 @@ Maps every requirement in the Master Build Prompt to a status. Statuses: Not sta
 | M19 | M Invoices & payments (P3) | Whop (REMOVED D3) | Removed (owner) |
 | N1 | N Expenses, profit, bookkeeping (P3) | Manual expenses | Tested |
 | N2 | N Expenses, profit, bookkeeping (P3) | Receipt upload | Tested |
-| N3 | N Expenses, profit, bookkeeping (P3) | Receipt OCR | Not started |
+| N3 | N Expenses, profit, bookkeeping (P3) | Receipt OCR | Removed (owner, Dec 2026) |
 | N4 | N Expenses, profit, bookkeeping (P3) | Categories | Tested |
 | N5 | N Expenses, profit, bookkeeping (P3) | Custom categories | Tested |
 | N6 | N Expenses, profit, bookkeeping (P3) | Monthly spend | Tested |
@@ -313,15 +313,15 @@ Maps every requirement in the Master Build Prompt to a status. Statuses: Not sta
 | T9 | T Onboarding (P7) | First job | Not started |
 | T10 | T Onboarding (P7) | First invoice | Not started |
 | T11 | T Onboarding (P7) | Progress tracking/resume | Not started |
-| AI1 | AI assistant (P8) | Persistent chat | Not started |
-| AI2 | AI assistant (P8) | Read tools (customers, jobs, estimates, invoices, payments, revenue) | Not started |
-| AI3 | AI assistant (P8) | Insights (overdue, unscheduled, inactive customers, crew availability) | Not started |
-| AI4 | AI assistant (P8) | Draft messages/estimates/reports | Not started |
-| AI5 | AI assistant (P8) | Write actions with confirmation | Not started |
-| AI6 | AI assistant (P8) | Permission-scoped | Not started |
-| AI7 | AI assistant (P8) | Org-scoped | Not started |
-| AI8 | AI assistant (P8) | Action log | Not started |
-| AI9 | AI assistant (P8) | No invented data | Not started |
+| AI1 | AI assistant (P8) | Persistent chat | Removed (owner, Dec 2026) |
+| AI2 | AI assistant (P8) | Read tools (customers, jobs, estimates, invoices, payments, revenue) | Removed (owner, Dec 2026) |
+| AI3 | AI assistant (P8) | Insights (overdue, unscheduled, inactive customers, crew availability) | Removed (owner, Dec 2026) |
+| AI4 | AI assistant (P8) | Draft messages/estimates/reports | Removed (owner, Dec 2026) |
+| AI5 | AI assistant (P8) | Write actions with confirmation | Removed (owner, Dec 2026) |
+| AI6 | AI assistant (P8) | Permission-scoped | Removed (owner, Dec 2026) |
+| AI7 | AI assistant (P8) | Org-scoped | Removed (owner, Dec 2026) |
+| AI8 | AI assistant (P8) | Action log | Removed (owner, Dec 2026) |
+| AI9 | AI assistant (P8) | No invented data | Removed (owner, Dec 2026) |
 | Platform1 | Platform (P1) | Multi-tenant RLS | Tested |
 | Platform2 | Platform (P1) | Server authorization | Tested |
 | Platform3 | Platform (P1) | Email/password | Tested |

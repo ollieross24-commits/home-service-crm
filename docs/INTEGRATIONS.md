@@ -11,7 +11,7 @@ Every integration shows its real connection status in Settings → Integrations 
 | Resend (email) | Planned | 1 | Account + DNS records on rosswashespei.ca |
 | Google Maps Platform | Planned | 2 / 7 | API key with billing enabled |
 | Google review link | Planned | 7 | Review URL (exists: business Google page) |
-| Claude API | Planned | 8 | Anthropic API key |
+| Claude API | Not planned | — | Removed: no AI in the app for now (owner decision) |
 | Sentry | Planned | 9 | Optional |
 | Meta Lead Ads | Deferred | — | — |
 | QuickBooks | Removed | — | Replaced by built-in bookkeeping |

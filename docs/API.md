@@ -22,4 +22,4 @@ Subscribers receive signed (`HMAC-SHA256`) domain events: `lead.created`, `job.c
 `/api/webhooks/stripe`, `/api/webhooks/quo`, `/api/webhooks/resend` — signature-verified, idempotent.
 
 ## MCP server
-Exposes the AI assistant's tool set over MCP with API-key auth, so Claude or other authorized agents can use the CRM with the same permissions and confirmation rules.
+Not planned (AI features removed from scope).

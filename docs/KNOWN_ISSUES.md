@@ -13,7 +13,7 @@
 | 9 | Stripe processing fees aren't fetched from the balance transaction yet. | Fees missing from expenses for card payments. | Add balance-transaction lookup on payment webhooks. |
 | 10 | Reports export CSV/JSON; native Excel (.xlsx) not yet. | CSV opens in Excel. | Add xlsx writer later if needed. |
 | 11 | Bank statement import & reconciliation UI not built (table exists). | Reconcile manually for now. | Phase 9 or on request. |
-| 12 | Receipt OCR needs the AI phase (Claude API key). | Amounts typed by hand. | Phase 8. |
+| 12 | No automatic receipt reading; AI features are out of scope for now (owner decision). | Amounts typed by hand. | Revisit only if the owner asks. |
 | 13 | Payroll gaps: stat holiday pay is a manual adjustment; tips aren't paid out through payroll; no PDF pay stubs, ROEs or electronic T4/PD7A filing; RRSP/union dues/taxable benefits not supported. | Some cases handled outside the app. | Add as needed. |
 | 14 | Shifts and weekly schedules exist in the backend only; no scheduling screen yet. | Use availability, time off and the job calendar. | Build the schedule view. |
 | 15 | Rule-set entry is a JSON editor with a template. | Error-prone typing. | A field-by-field form, or import from a published file. |

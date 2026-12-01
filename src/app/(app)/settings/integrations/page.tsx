@@ -66,7 +66,6 @@ export default async function IntegrationsPage() {
             : `Connected. Webhook: ${hook}`,
     },
     { name: "Google Maps", purpose: "Address lookup, routes, distance and the canvassing map.", status: "planned", detail: "Arrives with the calendar (Phase 2) and canvassing (Phase 7)." },
-    { name: "Claude AI", purpose: "AI business assistant and receipt reading.", status: "planned", detail: "Arrives in Phase 8 (Intelligence)." },
   ];
 
   const tone = { connected: "success", not_connected: "warning", planned: "neutral" } as const;

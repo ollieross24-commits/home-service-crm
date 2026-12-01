@@ -53,7 +53,6 @@ export const PERMISSION_GROUPS = {
   automations: { label: "Automations", perms: { view: "View automations", manage: "Manage automations" } },
   settings: { label: "Settings", perms: { view: "View settings", manage: "Manage company settings", integrations: "Manage integrations", billing: "Manage payment setup" } },
   audit: { label: "Audit log", perms: { view: "View audit log" } },
-  ai: { label: "AI assistant", perms: { use: "Use AI assistant", act: "Let AI perform actions" } },
   api: { label: "API", perms: { manage: "Manage API keys" } },
 } as const;
 
@@ -103,7 +102,6 @@ export const SYSTEM_ROLES: Record<SystemRoleKey, { name: string; description: st
       "vending.view",
       "vending.manage",
       "vending.service",
-      "ai.use",
     ].filter((p) => p !== "dashboard.financials" && p !== "invoices.void" && p !== "customers.delete"),
   },
   technician: {
@@ -151,7 +149,6 @@ export const SYSTEM_ROLES: Record<SystemRoleKey, { name: string; description: st
       "team.time_clock",
       "payroll.view_own",
       "payments.collect",
-      "ai.use",
     ],
   },
 };

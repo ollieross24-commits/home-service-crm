@@ -20,7 +20,7 @@ Status: **Draft — awaiting owner approval** · Last updated: 2026-11-30
 | SMS / calls | Quo API | Owner already uses it. |
 | Email | Resend | Simple API, domain verification, webhooks. |
 | PDFs | @react-pdf/renderer | Estimates, invoices, agreements, job sheets, pay stubs. |
-| AI | Claude API (tool use) + MCP server | Same permission-checked domain functions. |
+| AI | None — no AI features in the app (owner decision, Dec 2026). | |
 | Errors | Sentry | |
 | Tests | Vitest, pgTAP, Playwright | |
 
@@ -33,7 +33,7 @@ src/
     domain/<module>/   # business logic: commands + queries, the ONLY place that writes
     auth/              # session, permission checks (can(user, 'invoices.refund'))
     events/            # domain event emitter → outbox table → Inngest
-    integrations/      # providers: payments/, messaging/, email/, maps/, ai/
+    integrations/      # providers: payments/, messaging/, email/, maps/
     db/                # drizzle schema, client
   components/          # design system + module components
   lib/                 # money, dates/timezone, tax, formatting
@@ -43,7 +43,7 @@ tests/                 # unit, integration, db (pgTAP), e2e (Playwright)
 
 ### Rule: one path for every write
 
-UI server actions, REST API, automations, the AI assistant and the MCP server all call the same `server/domain` command functions. Each command:
+UI server actions, the REST API and automations all call the same `server/domain` command functions. Each command:
 
 1. Resolves the actor (user or API key) and organization.
 2. Checks permission server-side.
@@ -83,9 +83,9 @@ Double-entry general ledger. Domain commands post journal entries automatically 
 
 Installable, service worker caches the app shell and today's jobs. Status updates, notes, checklist ticks and photos queue in IndexedDB when offline and sync with idempotency keys. Location: `watchPosition` only while the canvassing screen is open and the rep has opted in; pings stored with rep + timestamp; owner-visible only.
 
-## 9. AI assistant
+## 9. AI assistant (removed from scope)
 
-Claude with tool definitions mapped to domain queries/commands. The assistant acts **as the logged-in user** (same permission checks). Read tools run directly; write tools return a proposed action the user must confirm; bulk messages and refunds always require explicit confirmation. Every tool call is logged in `ai_actions`. The MCP server exposes the same tools with API-key auth.
+Not being built. The original design was: Claude with tool definitions mapped to domain queries/commands. The assistant acts **as the logged-in user** (same permission checks). Read tools run directly; write tools return a proposed action the user must confirm; bulk messages and refunds always require explicit confirmation. Every tool call is logged in `ai_actions`. The MCP server exposes the same tools with API-key auth.
 
 ## 9a. Decisions made during Phase 1 (2026-11-30)
 
