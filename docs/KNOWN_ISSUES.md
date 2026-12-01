@@ -27,3 +27,4 @@
 | 23 | Public sign-up has no email verification (email isn't connected) — anyone can create a business with any email. | Spam businesses possible. | Require email verification once Resend is connected; add a CAPTCHA. |
 | 24 | Subscriptions and Stripe Connect are built against Stripe's documented APIs but tested only with simulated Stripe; no live Stripe account here. | First live subscription/connection should be watched. | Run one test-mode subscription and one Connect onboarding before launch (docs/BILLING_AND_FORMS.md). |
 | 25 | Website forms don't support file/photo uploads or multi-step pages yet. | Customers describe the job in text. | Add uploads (storage exists). |
+| 26 | On the free Vercel plan, reminders, follow-ups and scheduled campaigns run once a day. | Automations can be up to a day late. | Vercel Pro (per-minute job) or a Supabase pg_cron call to /api/cron/events. |

@@ -68,7 +68,7 @@ export function storage(): ObjectStorage {
   instance =
     S3_ENDPOINT && S3_BUCKET && S3_ACCESS_KEY_ID && S3_SECRET_ACCESS_KEY
       ? new S3(S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY, S3_REGION ?? "us-east-1")
-      : new LocalDisk(process.env.STORAGE_DIR ?? path.join(process.cwd(), ".storage"));
+      : new LocalDisk(process.env.STORAGE_DIR ?? (process.env.VERCEL ? "/tmp/.storage" : path.join(process.cwd(), ".storage")));
   return instance;
 }
 

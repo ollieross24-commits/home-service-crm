@@ -2,7 +2,21 @@ import type { NextConfig } from "next";
 
 // Cache Components is intentionally off: this is an authenticated, data-heavy
 // app where almost every view is per-user and must be fresh. See docs/ARCHITECTURE.md.
+// On Vercel the site's address is known at build time, so APP_URL and
+// BETTER_AUTH_URL don't have to be entered by hand.
+// Preview deployments use their own branch address so sign-in works there too.
+const vercelHost =
+  process.env.VERCEL_ENV === "production"
+    ? process.env.VERCEL_PROJECT_PRODUCTION_URL
+    : process.env.VERCEL_BRANCH_URL || process.env.VERCEL_URL;
+const siteUrl = process.env.APP_URL || (vercelHost ? `https://${vercelHost}` : undefined);
+const authUrl = process.env.BETTER_AUTH_URL || siteUrl;
+
 const nextConfig: NextConfig = {
+  env: {
+    ...(siteUrl ? { APP_URL: siteUrl } : {}),
+    ...(authUrl ? { BETTER_AUTH_URL: authUrl } : {}),
+  },
   typedRoutes: false,
   devIndicators: false,
   serverExternalPackages: ["postgres"],

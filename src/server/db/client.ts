@@ -17,8 +17,12 @@ function createClients(): Clients {
   const ownerUrl = process.env.DATABASE_URL;
   const appUrl = process.env.APP_DATABASE_URL;
   if (!ownerUrl || !appUrl) throw new Error("DATABASE_URL and APP_DATABASE_URL must be set");
-  const ownerSql = postgres(ownerUrl, { max: 5, onnotice: () => {} });
-  const appSql = postgres(appUrl, { max: 10, onnotice: () => {} });
+  // Serverless (Vercel) runs many small instances, so each keeps few connections.
+  // Supabase's transaction pooler (port 6543) doesn't support prepared statements.
+  const serverless = !!process.env.VERCEL;
+  const opts = (url: string, max: number) => ({ max: serverless ? Math.min(max, 3) : max, onnotice: () => {}, prepare: !url.includes(":6543") });
+  const ownerSql = postgres(ownerUrl, opts(ownerUrl, 5));
+  const appSql = postgres(appUrl, opts(appUrl, 10));
   return {
     ownerSql,
     appSql,

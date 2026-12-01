@@ -1,0 +1,49 @@
+# Deploying to Supabase + Vercel
+
+Everything below can be done from a phone. The database tables are created
+automatically on every Vercel deploy (`vercel-build` runs `scripts/migrate.ts`
+before `next build`).
+
+## 1. Supabase
+
+1. Create a project (Canada region if offered). Keep the database password.
+   If it has symbols like `@ : / ? #`, reset it to letters and numbers only;
+   otherwise it has to be URL-encoded in the connection strings.
+2. Tap **Connect** at the top of the project and copy the **Session pooler** string. It looks like
+   `postgresql://postgres.<ref>:[YOUR-PASSWORD]@aws-0-<region>.pooler.supabase.com:5432/postgres`.
+
+Optional but recommended: Project Settings → Data API → turn the Data API off.
+The app never uses it, and the deploy step already removes its table access.
+
+## 2. Vercel
+
+Import the GitHub repository (Add New → Project). Before pressing Deploy, open
+**Environment Variables** and add:
+
+| Name | Value |
+|---|---|
+| `DATABASE_URL` | The Session pooler string with your database password filled in. |
+| `APP_DATABASE_URL` | The same string with three changes: `postgres.<ref>` becomes `crm_app.<ref>`, the password becomes a new one you make up (letters and numbers), and `:5432` becomes `:6543`. |
+| `BETTER_AUTH_SECRET` | A long random string. |
+| `CRON_SECRET` | A long random string. |
+| `DATA_ENCRYPTION_KEY` | 32 random bytes, base64 (`openssl rand -base64 32`). |
+
+The deploy sets the `crm_app` password from `APP_DATABASE_URL`, so the made-up
+password is all it needs. `APP_URL` and `BETTER_AUTH_URL` are filled in from the
+Vercel address automatically; set them only when you add your own domain.
+
+Leave Stripe, Quo, Resend and S3 settings out for testing. Those features stay
+simulated, and uploaded files are kept only temporarily (see KNOWN_ISSUES).
+
+## 3. First sign-in
+
+Open the Vercel address and create an account. The first business made on a new
+database belongs to the platform owner and never pays.
+
+## Notes
+
+- The free Vercel plan only allows daily scheduled jobs, so `vercel.json` runs the
+  event/automation job once a day. Events still run straight after each action;
+  only reminders and scheduled campaigns wait for the daily run. On Vercel Pro, set
+  `/api/cron/events` back to `* * * * *`.
+- To deploy again after changes, push to `main`; the database updates itself.

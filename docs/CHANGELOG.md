@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-01 — Ready for Supabase + Vercel
+- Each Vercel deploy creates or updates the database tables first, sets the app's restricted database login, and removes Supabase's public Data API access to every table. That access would otherwise have exposed logins and sessions.
+- Works through Supabase's connection pooler (no prepared statements on the transaction pooler; fewer connections per serverless instance).
+- The site address is filled in from Vercel automatically, including preview deployments.
+- Scheduled jobs run daily to fit the free Vercel plan. Step-by-step guide in docs/DEPLOY.md.
+
 ## 2026-12-01 — Vending is its own business, with a switcher
 - A business is now either a service business (exterior cleaning) or a vending business, never both. An owner who runs both adds the second one from the business switcher at the top of the menu ("Add a business"). Each has its own customers, leads, money, team, settings and home screen.
 - The switcher lists every business you belong to with your role in each. Picking one opens that business's home: the dashboard for service, the restock board for vending. Your choice is remembered on that device.
