@@ -64,3 +64,8 @@ export async function deleteJobAction(id: string) {
   if (res.ok) redirect("/jobs");
   return fromResult(res);
 }
+
+export async function deletePhotoAction(jobId: string, fileId: string) {
+  const { deleteFile } = await import("@/server/domain/files");
+  return fromResult(await deleteFile(await requireActor(), { id: fileId }), "Deleted", `/jobs/${jobId}`);
+}

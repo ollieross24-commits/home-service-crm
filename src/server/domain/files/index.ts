@@ -1,0 +1,99 @@
+import "server-only";
+import { z } from "zod";
+import { and, desc, eq, isNull } from "drizzle-orm";
+import { files, jobAssignments, jobs } from "@/server/db/schema";
+import { storage, sniffType } from "@/server/integrations/storage";
+import { defineCommand, query } from "../_core/command";
+import { can, assertCan, type Actor } from "../_core/actor";
+import { forbidden, invalid, notFound } from "../_core/errors";
+
+export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+const EXT: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/heic": "heic", "application/pdf": "pdf" };
+
+export type UploadKind = "photo_before" | "photo_after" | "photo" | "receipt" | "document";
+
+/** Who may attach files to what. */
+async function assertCanAttach(actor: Actor, entityType: string | null, entityId: string | null) {
+  if (entityType === "job" && entityId) {
+    if (can(actor, "jobs.edit")) return;
+    assertCan(actor, "jobs.update_status");
+    const mine = await query(actor, null, (tx) =>
+      tx.select({ id: jobAssignments.id }).from(jobAssignments).where(and(eq(jobAssignments.jobId, entityId), eq(jobAssignments.userId, actor.userId!))),
+    );
+    if (!mine.length) throw forbidden("You're not assigned to this job.");
+    return;
+  }
+  if (entityType === "expense" || entityType === null) return assertCan(actor, ["expenses.create", "jobs.edit", "customers.edit"]);
+  assertCan(actor, ["customers.edit", "jobs.edit"]);
+}
+
+/** Validates (size + real file type), stores privately, and records metadata. */
+export async function uploadFile(actor: Actor, f: { name: string; bytes: Uint8Array; kind: UploadKind; entityType: string | null; entityId: string | null; caption?: string | null }) {
+  if (f.bytes.byteLength === 0) throw invalid("The file is empty.");
+  if (f.bytes.byteLength > MAX_UPLOAD_BYTES) throw invalid("Files can be up to 10 MB.");
+  const type = sniffType(f.bytes);
+  if (!type) throw invalid("Only photos (JPG, PNG, WebP, HEIC) and PDFs can be uploaded.");
+  if (f.kind.startsWith("photo") && type === "application/pdf") throw invalid("Choose a photo.");
+  await assertCanAttach(actor, f.entityType, f.entityId);
+  if (f.entityType === "job" && f.entityId) {
+    const [j] = await query(actor, null, (tx) => tx.select({ id: jobs.id }).from(jobs).where(and(eq(jobs.id, f.entityId!), eq(jobs.organizationId, actor.organizationId))));
+    if (!j) throw notFound("Job");
+  }
+  const id = crypto.randomUUID();
+  const key = `${actor.organizationId}/${new Date().toISOString().slice(0, 7)}/${id}.${EXT[type]}`;
+  await storage().put(key, f.bytes, type);
+  const cmd = defineCommand({
+    name: "files.record",
+    permission: null,
+    input: z.object({}),
+    run: async ({ tx, emit }) => {
+      await tx.insert(files).values({
+        id,
+        organizationId: actor.organizationId,
+        storageKey: key,
+        filename: f.name.replace(/[^\w.\- ]+/g, "_").slice(0, 120) || `${id}.${EXT[type]}`,
+        contentType: type,
+        sizeBytes: f.bytes.byteLength,
+        entityType: f.entityType,
+        entityId: f.entityId,
+        kind: f.kind,
+        caption: f.caption ?? null,
+        uploadedBy: actor.userId,
+      });
+      if (f.entityType === "job") await emit({ type: "job.photo_added", entityType: "job", entityId: f.entityId!, payload: { fileId: id, kind: f.kind } });
+    },
+  });
+  await cmd.orThrow(actor, {});
+  return { id, contentType: type };
+}
+
+/** Returns the file only if it belongs to the actor's organization (row-level security) and they can see its parent. */
+export async function readFileForActor(actor: Actor, id: string) {
+  const [row] = await query(actor, null, (tx) => tx.select().from(files).where(and(eq(files.id, id), eq(files.organizationId, actor.organizationId), isNull(files.deletedAt))));
+  if (!row) return null;
+  if (row.entityType === "expense" && !can(actor, "expenses.view")) return null;
+  const body = await storage().get(row.storageKey);
+  return body ? { meta: row, body } : null;
+}
+
+export async function listEntityFiles(actor: Actor, entityType: string, entityId: string) {
+  return query(actor, null, (tx) =>
+    tx
+      .select()
+      .from(files)
+      .where(and(eq(files.organizationId, actor.organizationId), eq(files.entityType, entityType), eq(files.entityId, entityId), isNull(files.deletedAt)))
+      .orderBy(desc(files.createdAt)),
+  );
+}
+
+export const deleteFile = defineCommand({
+  name: "files.delete",
+  permission: null,
+  input: z.object({ id: z.uuid() }),
+  run: async ({ tx, actor }, input) => {
+    const [row] = await tx.select().from(files).where(and(eq(files.id, input.id), eq(files.organizationId, actor.organizationId), isNull(files.deletedAt)));
+    if (!row) throw notFound("File");
+    if (row.uploadedBy !== actor.userId) assertCan(actor, ["jobs.edit", "expenses.edit"]);
+    await tx.update(files).set({ deletedAt: new Date() }).where(eq(files.id, row.id));
+  },
+});

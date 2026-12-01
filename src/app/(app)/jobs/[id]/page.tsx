@@ -6,6 +6,8 @@ import { requirePagePermission } from "@/server/auth/context";
 import { can } from "@/server/domain/_core/actor";
 import { getJob } from "@/server/domain/jobs";
 import { listNotes } from "@/server/domain/notes";
+import { listEntityFiles } from "@/server/domain/files";
+import { JobPhotos } from "./job-photos";
 import { DomainError } from "@/server/domain/_core/errors";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Alert, Avatar } from "@/components/ui/misc";
@@ -29,7 +31,7 @@ export default async function JobPage({ params, searchParams }: { params: Promis
     if (e instanceof DomainError && e.code === "NOT_FOUND") notFound();
     throw e;
   });
-  const [notes, opts, editor] = await Promise.all([listNotes(actor, "job", id), schedulingOptions(actor), can(actor, "jobs.edit") ? editorServices(actor) : Promise.resolve(null)]);
+  const [notes, opts, editor, photos] = await Promise.all([listNotes(actor, "job", id), schedulingOptions(actor), can(actor, "jobs.edit") ? editorServices(actor) : Promise.resolve(null), listEntityFiles(actor, "job", id)]);
   const { job, customer, address } = data;
   const tz = actor.timezone;
   const e164 = toE164(customer.phone);
@@ -179,6 +181,18 @@ export default async function JobPage({ params, searchParams }: { params: Promis
             <CardHeader title="Checklist" />
             <CardBody>
               <Checklist jobId={id} items={data.checklist.map((c) => ({ id: c.id, label: c.label, done: !!c.doneAt }))} canEdit={canStatus} />
+            </CardBody>
+          </Card>
+
+          <Card>
+            <CardHeader title="Photos" />
+            <CardBody>
+              <JobPhotos
+                jobId={id}
+                canUpload={canStatus}
+                canDeleteAny={can(actor, "jobs.edit")}
+                photos={photos.map((p) => ({ id: p.id, kind: p.kind, filename: p.filename, contentType: p.contentType, createdAt: p.createdAt.toISOString(), mine: p.uploadedBy === actor.userId }))}
+              />
             </CardBody>
           </Card>
 
