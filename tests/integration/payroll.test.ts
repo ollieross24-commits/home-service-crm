@@ -91,7 +91,7 @@ describe("payroll", () => {
     const today = new Date().toISOString().slice(0, 10);
     const run = await createPayRun(actor, { periodStart: "2026-11-01", periodEnd: today, payDate: today, frequency: "biweekly" });
     if (!run.ok) throw new Error(run.error.message);
-    let pr = await getPayRun(actor, run.data.id);
+    const pr = await getPayRun(actor, run.data.id);
     const techStub = pr.stubs.find((s) => s.stub.userId === tech.user.id)!;
     expect(techStub.lines.filter((l) => l.kind === "hourly").map((l) => l.amountCents)).toEqual([15000, 8800]);
     expect(techStub.stub.vacationPayCents).toBe(0); // rules not verified yet → no provincial vacation rule
