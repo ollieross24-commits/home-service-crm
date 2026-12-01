@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { OWNER, extractLink, lastEmailTo, signIn, signOut } from "./support";
+import { OWNER, db, extractLink, lastEmailTo, signIn, signOut } from "./support";
 
 test.describe.configure({ mode: "serial" });
 
@@ -81,16 +81,22 @@ test("owner invites a technician; email isn't connected so the link is shown", a
   await page.goto(link.replace(/^https?:\/\/[^/]+/, ""));
   await expect(page.getByRole("heading", { name: "Join Ross' Washes" })).toBeVisible();
   await page.getByLabel("Choose a password").fill(TECH.password);
+  await expect(page.getByLabel("Province you work in")).toHaveValue("PE");
   await page.getByRole("button", { name: "Create account & join" }).click();
   await page.waitForURL(/\/field/);
+  const [prof] = await db`select p.province from employee_profiles p join "user" u on u.id = p.user_id where u.email = ${TECH.email}`;
+  expect(prof.province).toBe("PE");
 
   // Technicians don't have dashboard.view → sent to no-access with permission reason; nav is limited
   await page.goto("/team");
   await expect(page).toHaveURL(/no-access/);
   await page.goto("/payroll");
-  await expect(page.getByText("Payroll isn't built yet")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "My pay" })).toBeVisible();
+  await expect(page.getByText("No pay stubs yet")).toBeVisible();
+  await page.goto("/inbox");
+  await expect(page.getByText("Inbox isn't built yet")).toBeVisible();
   await expect(page.getByRole("link", { name: "Settings" })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "Payroll" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Time clock" })).toBeVisible();
 
   // Invitation can't be reused
   await signOut(page);

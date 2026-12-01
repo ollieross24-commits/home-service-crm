@@ -20,7 +20,7 @@ Maps every requirement in the Master Build Prompt to a status. Statuses: Not sta
 | A14 | A Dashboard (P2) | Crew availability | Tested |
 | A15 | A Dashboard (P2) | Needs attention | Tested |
 | A16 | A Dashboard (P2) | Team leaderboard | Tested |
-| A17 | A Dashboard (P2) | Outstanding crew payroll | Not started |
+| A17 | A Dashboard (P2) | Outstanding crew payroll | Implemented |
 | A18 | A Dashboard (P2) | Upcoming 7-day schedule | Tested |
 | A19 | A Dashboard (P2) | Tasks | Tested |
 | A20 | A Dashboard (P2) | Revenue goals | Not started |
@@ -163,43 +163,43 @@ Maps every requirement in the Master Build Prompt to a status. Statuses: Not sta
 | K2 | K Team (P5) | Roles | Tested |
 | K3 | K Team (P5) | Invitations | Tested |
 | K4 | K Team (P5) | Access control | Tested |
-| K5 | K Team (P5) | Availability | Not started |
-| K6 | K Team (P5) | Shifts | Not started |
-| K7 | K Team (P5) | Weekly schedules | Not started |
-| K8 | K Team (P5) | Time clock | Not started |
-| K9 | K Team (P5) | Unpaid breaks | Not started |
+| K5 | K Team (P5) | Availability | Implemented |
+| K6 | K Team (P5) | Shifts | In progress |
+| K7 | K Team (P5) | Weekly schedules | In progress |
+| K8 | K Team (P5) | Time clock | Tested |
+| K9 | K Team (P5) | Unpaid breaks | Tested |
 | K10 | K Team (P5) | Job assignments | Not started |
 | K11 | K Team (P5) | Performance | Not started |
 | K12 | K Team (P5) | Leaderboards | Not started |
-| K13 | K Team (P5) | Pay rates | Not started |
-| K14 | K Team (P5) | Commissions | Not started |
-| L1 | L Payroll (P5) | Hourly | Not started |
-| L2 | L Payroll (P5) | Commission | Not started |
-| L3 | L Payroll (P5) | Flat-rate | Not started |
-| L4 | L Payroll (P5) | Daily/weekly/biweekly/monthly/custom periods | Not started |
-| L5 | L Payroll (P5) | Jobs completed | Not started |
-| L6 | L Payroll (P5) | Rates | Not started |
-| L7 | L Payroll (P5) | Earnings | Not started |
-| L8 | L Payroll (P5) | Owed | Not started |
-| L9 | L Payroll (P5) | Paid | Not started |
-| L10 | L Payroll (P5) | History | Not started |
-| L11 | L Payroll (P5) | Manual payment recording | Not started |
-| L12 | L Payroll (P5) | CSV export | Not started |
-| L13 | L Payroll (P5) | Rate history preserved | Not started |
-| L14 | L Payroll (P5) | Easy pay & log (D8) | Not started |
-| L16 | L Payroll (P5) | Employee onboarding with province selection | Not started |
-| L17 | L Payroll (P5) | Province rule sets by effective date (PEI loaded) | Not started |
-| L18 | L Payroll (P5) | TD1 federal/provincial claims | Not started |
-| L19 | L Payroll (P5) | SIN encrypted, restricted access | Not started |
-| L20 | L Payroll (P5) | CPP/CPP2/EI employee + employer | Not started |
-| L21 | L Payroll (P5) | Federal + PEI income tax (T4127) | Not started |
-| L22 | L Payroll (P5) | Vacation pay (PEI) | Not started |
+| K13 | K Team (P5) | Pay rates | Tested |
+| K14 | K Team (P5) | Commissions | Tested |
+| L1 | L Payroll (P5) | Hourly | Tested |
+| L2 | L Payroll (P5) | Commission | Tested |
+| L3 | L Payroll (P5) | Flat-rate | Implemented |
+| L4 | L Payroll (P5) | Daily/weekly/biweekly/monthly/custom periods | In progress |
+| L5 | L Payroll (P5) | Jobs completed | Implemented |
+| L6 | L Payroll (P5) | Rates | Tested |
+| L7 | L Payroll (P5) | Earnings | Tested |
+| L8 | L Payroll (P5) | Owed | Implemented |
+| L9 | L Payroll (P5) | Paid | Tested |
+| L10 | L Payroll (P5) | History | Tested |
+| L11 | L Payroll (P5) | Manual payment recording | Tested |
+| L12 | L Payroll (P5) | CSV export | Implemented |
+| L13 | L Payroll (P5) | Rate history preserved | Tested |
+| L14 | L Payroll (P5) | Easy pay & log (D8) | Tested |
+| L16 | L Payroll (P5) | Employee onboarding with province selection | Tested |
+| L17 | L Payroll (P5) | Province rule sets by effective date (PEI loaded) | In progress |
+| L18 | L Payroll (P5) | TD1 federal/provincial claims | Implemented |
+| L19 | L Payroll (P5) | SIN encrypted, restricted access | Tested |
+| L20 | L Payroll (P5) | CPP/CPP2/EI employee + employer | Tested |
+| L21 | L Payroll (P5) | Federal + PEI income tax (T4127) | Implemented |
+| L22 | L Payroll (P5) | Vacation pay (PEI) | Tested |
 | L23 | L Payroll (P5) | Stat holiday pay (PEI) | Not started |
-| L24 | L Payroll (P5) | YTD maximums | Not started |
-| L25 | L Payroll (P5) | Pay runs with review/approve | Not started |
-| L26 | L Payroll (P5) | Pay stubs (PDF) | Not started |
-| L27 | L Payroll (P5) | Remittance tracking | Not started |
-| L28 | L Payroll (P5) | T4 data + export | Not started |
+| L24 | L Payroll (P5) | YTD maximums | Tested |
+| L25 | L Payroll (P5) | Pay runs with review/approve | Tested |
+| L26 | L Payroll (P5) | Pay stubs (PDF) | In progress |
+| L27 | L Payroll (P5) | Remittance tracking | Tested |
+| L28 | L Payroll (P5) | T4 data + export | Implemented |
 | L29 | L Payroll (P5) | PDOC match tests | Not started |
 | M1 | M Invoices & payments (P3) | Generation | Not started |
 | M2 | M Invoices & payments (P3) | Items | Not started |

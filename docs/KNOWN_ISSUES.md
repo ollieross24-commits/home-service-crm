@@ -3,7 +3,7 @@
 | # | Issue | Impact | Next step |
 |---|---|---|---|
 | 1 | GitHub repo could not be created from this session (GitHub app lacks repo-creation permission). | Work can't be saved beyond this temporary container. | Owner creates an empty private repo, e.g. `home-service-crm`, and grants Claude access. |
-| 2 | Payroll deductions are regulated; formulas and rates change each January (and sometimes July). | Wrong deductions = CRA penalties. | Data-driven rule sets; PDOC comparison tests; load the 2027 T4127 edition before the first 2027 pay run. Owner reviews the first live pay runs against PDOC. |
+| 2 | Official CRA T4127 rates are not loaded: canada.ca couldn't be read from the build environment. Payroll can't be approved until someone enters and verifies them. | No approved pay runs until rates are entered. | Enter the current CA and PE figures under Payroll → Tax rates, verify, and compare the first run with PDOC (docs/PAYROLL.md). |
 | 3 | Quo API capabilities (MMS, delivery webhooks, app-sent messages) unverified. | Inbox completeness. | Verify with real key in Phase 6. |
 | 4 | Production file storage must be configured (S3_* settings). | Without it, files go to local disk and are lost on redeploy. | Create a private Supabase Storage bucket before going live. |
 | 5 | Calendar "distance tracker" and "performance view" need Google Maps / time-clock data. | Route links open Google Maps; no mileage totals. | Phase 5 (time clock) and Google Maps key. |
@@ -14,3 +14,6 @@
 | 10 | Reports export CSV/JSON; native Excel (.xlsx) not yet. | CSV opens in Excel. | Add xlsx writer later if needed. |
 | 11 | Bank statement import & reconciliation UI not built (table exists). | Reconcile manually for now. | Phase 9 or on request. |
 | 12 | Receipt OCR needs the AI phase (Claude API key). | Amounts typed by hand. | Phase 8. |
+| 13 | Payroll gaps: stat holiday pay is a manual adjustment; tips aren't paid out through payroll; no PDF pay stubs, ROEs or electronic T4/PD7A filing; RRSP/union dues/taxable benefits not supported. | Some cases handled outside the app. | Add as needed. |
+| 14 | Shifts and weekly schedules exist in the backend only; no scheduling screen yet. | Use availability, time off and the job calendar. | Build the schedule view. |
+| 15 | Rule-set entry is a JSON editor with a template. | Error-prone typing. | A field-by-field form, or import from a published file. |

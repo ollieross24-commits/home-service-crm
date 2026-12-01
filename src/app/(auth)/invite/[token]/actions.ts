@@ -13,6 +13,7 @@ const schema = z.object({
   token: z.string().min(10),
   name: z.string().trim().min(2, "Enter your name").max(120),
   password: z.string().min(10, "Use at least 10 characters").max(128),
+  province: z.enum(["PE", "NS", "NB", "NL", "ON", "MB", "SK", "AB", "BC", "YT", "NT", "NU"], { error: "Choose your province" }),
 });
 
 export async function signUpWithInviteAction(_: ActionState, fd: FormData): Promise<ActionState> {
@@ -25,7 +26,7 @@ export async function signUpWithInviteAction(_: ActionState, fd: FormData): Prom
       body: { email: inv.email, name: parsed.data.name, password: parsed.data.password, inviteToken: parsed.data.token } as never,
       headers: await headers(),
     });
-    await acceptInvitation(res.user.id, res.user.email, parsed.data.token);
+    await acceptInvitation(res.user.id, res.user.email, parsed.data.token, parsed.data.province);
     redirect("/dashboard");
   });
 }
@@ -34,7 +35,7 @@ export async function acceptInviteAction(_: ActionState, fd: FormData): Promise<
   return safeAction(async () => {
     const session = await getSession();
     if (!session) redirect("/login");
-    await acceptInvitation(session.user.id, session.user.email, String(fd.get("token")));
+    await acceptInvitation(session.user.id, session.user.email, String(fd.get("token")), String(fd.get("province") || "") || undefined);
     redirect("/dashboard");
   });
 }

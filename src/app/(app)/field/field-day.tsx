@@ -12,6 +12,7 @@ import { toE164 } from "@/lib/phone";
 import { fmtTz } from "@/lib/tz-input";
 import { cn } from "@/lib/utils";
 import { transitionAction } from "../jobs/actions";
+import { TimeClock } from "@/components/crm/time-clock";
 
 type J = { id: string; number: number; title: string | null; status: string; startsAt: string | null; endsAt: string | null; customerName: string; customerPhone: string | null; address: string | null; color: string | null };
 
@@ -20,7 +21,7 @@ function getLocation(): Promise<{ lat: number; lng: number } | null> {
   return new Promise((r) => navigator.geolocation.getCurrentPosition((p) => r({ lat: p.coords.latitude, lng: p.coords.longitude }), () => r(null), { timeout: 4000, maximumAge: 60000 }));
 }
 
-export function FieldDay({ heading, date, tz, today, upcoming }: { heading: string; date: string; tz: string; today: J[]; upcoming: J[] }) {
+export function FieldDay({ heading, date, tz, today, upcoming, clock }: { heading: string; date: string; tz: string; today: J[]; upcoming: J[]; clock: { entry: { clockInAt: string; breakMinutes: number; breakStartedAt: string | null } | null } | null }) {
   const done = today.filter((j) => j.status === "completed").length;
   return (
     <div className="mx-auto max-w-xl space-y-5">
@@ -31,6 +32,7 @@ export function FieldDay({ heading, date, tz, today, upcoming }: { heading: stri
           {today.length === 0 ? "No jobs assigned to you today." : `${done} of ${today.length} jobs done today`}
         </p>
       </div>
+      {clock && <TimeClock entry={clock.entry} />}
       {today.length === 0 ? (
         <Card>
           <EmptyState title="Nothing on your schedule today" description="Jobs assigned to you will show up here." />

@@ -2,7 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { and, asc, count, desc, eq, gt, isNull, sql } from "drizzle-orm";
 import { systemDb, withSystemTenant } from "@/server/db/client";
-import { invitations, memberships, organizations, roles, session, user } from "@/server/db/schema";
+import { employeeProfiles, invitations, memberships, organizations, roles, session, user } from "@/server/db/schema";
 import { ALL_PERMISSIONS, isPermission } from "@/server/auth/permissions";
 import { generateToken, hashToken } from "@/server/auth/tokens";
 import { sendEmail } from "@/server/integrations/email";
@@ -206,7 +206,7 @@ export async function getInvitationByToken(token: string) {
 /**
  * Accept an invitation for an authenticated user whose email matches. Creates the membership atomically.
  */
-export async function acceptInvitation(userId: string, userEmail: string, token: string) {
+export async function acceptInvitation(userId: string, userEmail: string, token: string, province?: string) {
   const db = systemDb();
   const [inv] = await db
     .select()
@@ -236,6 +236,8 @@ export async function acceptInvitation(userId: string, userEmail: string, token:
         target: [memberships.organizationId, memberships.userId],
         set: { roleId: inv.roleId, status: "active", deactivatedAt: null },
       });
+    if (province && /^[A-Z]{2}$/.test(province))
+      await tx.insert(employeeProfiles).values({ organizationId: inv.organizationId, userId, province }).onConflictDoUpdate({ target: [employeeProfiles.organizationId, employeeProfiles.userId], set: { province } });
     await tx.execute(sql`insert into domain_events (organization_id, type, entity_type, entity_id, actor_user_id, payload)
       values (${inv.organizationId}, 'member.joined', 'user', ${userId}, ${userId}, ${JSON.stringify({ email: inv.email })}::jsonb)`);
   });

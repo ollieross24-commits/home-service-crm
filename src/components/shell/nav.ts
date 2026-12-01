@@ -15,7 +15,7 @@ export type NavItem = {
 export type NavGroup = { key: string; label: string; items: NavItem[] };
 
 // Which phases are live. Update as modules ship.
-export const LIVE_MODULES = new Set<string>(["dashboard", "team", "settings", "calendar", "leads", "customers", "estimates", "jobs", "field", "invoices", "payments", "expenses", "profit", "reports", "service-plans"]);
+export const LIVE_MODULES = new Set<string>(["dashboard", "team", "settings", "calendar", "leads", "customers", "estimates", "jobs", "field", "invoices", "payments", "expenses", "profit", "reports", "service-plans", "time", "payroll"]);
 
 export const NAV: NavGroup[] = [
   {
@@ -46,6 +46,7 @@ export const NAV: NavGroup[] = [
       { key: "jobs", label: "Jobs", href: "/jobs", icon: "Briefcase", anyOf: ["jobs.view", "jobs.view_assigned"], phase: 2, description: "All jobs with status, crew, checklist, photos and payment." },
       { key: "service-plans", label: "Service Plans", href: "/service-plans", icon: "Repeat", anyOf: ["service_plans.view"], phase: 4, description: "Recurring maintenance plans, agreements, renewals and ARR." },
       { key: "team", label: "Team", href: "/team", icon: "UsersRound", anyOf: ["team.view", "team.time_clock"], phase: 1, description: "Team members, roles, invitations, availability and time clock." },
+      { key: "time", label: "Time clock", href: "/time", icon: "Timer", anyOf: ["team.time_clock", "team.manage_time"], phase: 5, description: "Clock in and out, breaks and timesheets." },
       { key: "payroll", label: "Payroll", href: "/payroll", icon: "Wallet", anyOf: ["payroll.view", "payroll.view_own"], phase: 5, description: "Pay runs with CRA deductions, pay stubs and remittances." },
     ],
   },

@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-01 — Phase 5: Team, time clock and payroll
+- Time clock on My day and a Time clock page: clock in/out with location captured once per punch, unpaid breaks, weekly timesheets, manager add/edit/approve; paid time is locked.
+- Team member page: province of employment, SIN (encrypted, visible only with "View SIN & TD1"), TD1 claims, hire date, vacation override, CPP/EI exemptions; pay-rate history (hourly, per job, % of job, sales commission); availability; time-off requests and approvals.
+- Province chosen when accepting an invitation (defaults to PEI).
+- Payroll: pay runs (weekly, every two weeks, twice a month, monthly) built from approved time, completed jobs and commissions; vacation pay by years of service; adjustments; CPP, CPP2, EI, federal and provincial tax from the T4127 formulas with year-to-date maximums; approval freezes stubs, locks time and posts to the books; record payments per person; CRA remittances with due dates; T4 box totals and CSV; employees see their own stubs.
+- CRA rates are entered as data and must be verified by a person before any pay run can be approved (see docs/PAYROLL.md).
+- Dashboard money card shows approved-but-unpaid crew pay and service-plan yearly value.
+- Tests: 94 unit/integration, 17 end-to-end — all passing.
+
 ## 2026-12-01 — Phase 4: Recurring service plans
 - Plans with monthly, every-2-weeks, quarterly, 3×/year, 2×/year, annual or custom (every N days/weeks/months) schedules; terms of 3–36 months; plan discounts; per-visit or up-front billing; auto-renew with reminder window.
 - Plan builder with live visit dates, per-visit price, contract value and ARR.

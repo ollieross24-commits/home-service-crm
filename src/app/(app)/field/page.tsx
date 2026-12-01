@@ -3,6 +3,8 @@ import { TZDate } from "@date-fns/tz";
 import { addDays } from "date-fns";
 import { requirePagePermission } from "@/server/auth/context";
 import { listJobs } from "@/server/domain/jobs";
+import { currentEntry } from "@/server/domain/people";
+import { can } from "@/server/domain/_core/actor";
 import { formatInTz, greeting } from "@/lib/dates";
 import { FieldDay } from "./field-day";
 
@@ -16,6 +18,7 @@ export default async function FieldPage() {
     listJobs(actor, { assigneeId: actor.userId!, from: new Date(startOfToday.getTime()), to: new Date(addDays(startOfToday, 1).getTime()), status: ["scheduled", "rescheduled", "en_route", "started", "completed"], pageSize: 50 }),
     listJobs(actor, { assigneeId: actor.userId!, from: new Date(addDays(startOfToday, 1).getTime()), to: new Date(addDays(startOfToday, 8).getTime()), status: ["scheduled", "rescheduled"], pageSize: 50 }),
   ]);
+  const entry = can(actor, "team.time_clock") ? await currentEntry(actor) : null;
   const ser = (j: (typeof today.rows)[number]) => ({
     id: j.id,
     number: j.number,
@@ -35,6 +38,7 @@ export default async function FieldPage() {
       tz={actor.timezone}
       today={today.rows.map(ser)}
       upcoming={upcoming.rows.map(ser)}
+      clock={can(actor, "team.time_clock") ? { entry: entry ? { clockInAt: entry.clockInAt.toISOString(), breakMinutes: entry.breakMinutes, breakStartedAt: entry.breakStartedAt?.toISOString() ?? null } : null } : null}
     />
   );
 }

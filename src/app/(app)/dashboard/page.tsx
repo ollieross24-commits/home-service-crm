@@ -17,6 +17,8 @@ import { ALL_NAV_ITEMS } from "@/components/shell/nav";
 import { formatInTz, greeting } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
 import { fmtTz } from "@/lib/tz-input";
+import { outstandingPayroll } from "@/server/domain/payroll";
+import { planAnalytics } from "@/server/domain/plans";
 import { cn } from "@/lib/utils";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -66,13 +68,15 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     ? await (async () => {
         const pr = periodRange(period, tz);
         const local = (dt: Date) => fmtTz(dt, tz, "yyyy-MM-dd");
-        const [cvc, pl, aging, last] = await Promise.all([
+        const [cvc, pl, aging, last, crew, plans] = await Promise.all([
           completedVsCollected(actor, pr.start.toISOString(), pr.end.toISOString()),
           profitAndLoss(actor, local(pr.start), local(pr.end)),
           receivablesAging(actor, local(new Date())),
           can(actor, "payments.view") ? listPayments(actor, { status: "succeeded" }) : Promise.resolve(null),
+          outstandingPayroll(actor),
+          can(actor, "service_plans.view") ? planAnalytics(actor, local(new Date())) : Promise.resolve(null),
         ]);
-        return { cvc, pl, outstanding: aging.reduce((s, a) => s + a.amountCents, 0), last: last?.rows[0] ?? null };
+        return { cvc, pl, outstanding: aging.reduce((s, a) => s + a.amountCents, 0), last: last?.rows[0] ?? null, crew, arr: plans?.arrCents ?? null };
       })()
     : null;
   const p = PERIODS.find((x) => x.key === period)!;
@@ -318,12 +322,13 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
                 <MoneyRow label="Expenses" v={-money.pl.operatingExpensesCents} />
                 <MoneyRow label="Net profit" v={money.pl.netProfitCents} strong />
                 <MoneyRow label="Owed to you now" v={money.outstanding} />
+                {money.crew && money.crew.count > 0 && <MoneyRow label={`Crew pay approved, not yet paid (${money.crew.count})`} v={-money.crew.totalCents} />}
+                {money.arr !== null && <MoneyRow label="Service plans, yearly value" v={money.arr} />}
                 {money.last && (
                   <p className="pt-1 text-[12.5px] text-muted-foreground">
                     Last payment: {formatMoney(money.last.payment.amountCents)} from {money.last.customerName}, {fmtTz(money.last.payment.receivedAt ?? money.last.payment.createdAt, tz, "MMM d")}
                   </p>
                 )}
-                <p className="pt-1 text-[12px] text-subtle-foreground">Recurring revenue and crew payroll appear once service plans and payroll are live.</p>
               </CardBody>
             ) : (
               <CardBody className="text-[13px] text-muted-foreground">You don&apos;t have access to the books.</CardBody>

@@ -26,7 +26,12 @@ npm test            # unit + integration (uses database crm_test)
 npm run e2e         # browser tests (uses database crm_e2e, starts the app on :3100)
 ```
 
-## Latest results (2026-12-01, end of Phase 4)
+## Latest results (2026-12-01, end of Phase 5)
+- Vitest: 94 passed — adds payroll engine (5: CPP/EI/tax against a hand calculation, yearly maximums, CPP2 band, exemptions, basic-amount phase-down and vacation steps) and payroll integration (6: time clock and breaks, overlapping entries, SIN validation/encryption/access, rate history and backdating, full cycle through books/remittance/T4, YTD CPP maximum).
+- Playwright desktop: 17 passed — adds: SIN and hourly rate on the team page → manual time entry → pay run blocked without verified rates → enter and verify CA and PE rate sets (verification refused until confirmed) → recalculate ($208 gross) → approve (time locked, books balanced) → record e-Transfer payment → remittance due → employee stub. Invitation acceptance now checks the province is stored.
+- Payroll formulas are tested with made-up round rates, not CRA figures. Matching PDOC for real figures is still to do (docs/PAYROLL.md).
+
+## Earlier results (end of Phase 4)
 - Vitest: 83 passed — adds plan schedule math (6) and plan lifecycle (9): pricing, agreement rendering/signing/immutability, visit job generation exactly once (including concurrent runs), visit completion → invoice, cancellation, reminders, auto-renew once, expiry, up-front billing, analytics, custom intervals.
 - Playwright desktop: 16 passed — adds: build plan → send (email not connected) → customer signs online → visits created → daily run creates first visit job (and rejects unauthenticated calls) → ARR on plans dashboard.
 - Not tested against live Stripe (no account connected in this environment). Webhook handling is tested with real signature verification from the Stripe SDK and normalized events.

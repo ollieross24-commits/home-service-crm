@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Copy, MailPlus, MoreHorizontal, Pencil, Plus, ShieldCheck, Trash2, UserX, UserCheck, X } from "lucide-react";
@@ -120,7 +121,7 @@ export function TeamView(props: {
                       <Avatar name={m.name} color={m.color} size={30} />
                       <div className="min-w-0">
                         <p className="truncate font-medium">
-                          {m.name} {m.userId === props.me.userId && <span className="text-[12px] font-normal text-muted-foreground">(you)</span>}
+                          <Link href={`/team/${m.userId}`} className="hover:underline">{m.name}</Link> {m.userId === props.me.userId && <span className="text-[12px] font-normal text-muted-foreground">(you)</span>}
                         </p>
                         <p className="truncate text-[12.5px] text-muted-foreground">{m.email}</p>
                       </div>
