@@ -26,10 +26,31 @@ export const DEFAULT_LEAD_STAGES = [
   { name: "Lost", kind: "lost", color: "#64748b" },
 ] as const;
 
+/** Vending pipelines track locations (future hosts) rather than homeowners. */
+export const VENDING_LEAD_STAGES = [
+  { name: "New location", kind: "open", color: "#3b82f6" },
+  { name: "Contacted", kind: "open", color: "#8b5cf6" },
+  { name: "Site visit", kind: "open", color: "#f59e0b" },
+  { name: "Proposal sent", kind: "open", color: "#ec4899" },
+  { name: "Placed", kind: "won", color: "#16a34a" },
+  { name: "Lost", kind: "lost", color: "#64748b" },
+] as const;
+
 /** Sensible starting data for a new business. Everything is editable afterwards. */
-export async function seedOrgDefaults(tx: Tx, organizationId: string) {
+export async function seedOrgDefaults(tx: Tx, organizationId: string, industries: readonly string[] = ["exterior_cleaning"]) {
+  const cleaning = industries.includes("exterior_cleaning");
+  const vending = industries.includes("vending");
   await tx.insert(leadSources).values(DEFAULT_LEAD_SOURCES.map(([key, name], i) => ({ organizationId, key, name, isSystem: true, sortOrder: i })));
-  await tx.insert(leadStages).values(DEFAULT_LEAD_STAGES.map((s, i) => ({ organizationId, ...s, sortOrder: i })));
+  await tx.insert(leadStages).values((cleaning ? DEFAULT_LEAD_STAGES : VENDING_LEAD_STAGES).map((s, i) => ({ organizationId, ...s, sortOrder: i })));
+  if (vending) {
+    const [vc] = await tx.insert(serviceCategories).values({ organizationId, name: "Vending" }).returning({ id: serviceCategories.id });
+    await tx.insert(services).values([
+      { organizationId, categoryId: vc.id, name: "Vending machine sale", unit: "each" as const, defaultPriceCents: 0, defaultDurationMinutes: 60, color: "#0ea5e9", sortOrder: 10 },
+      { organizationId, categoryId: vc.id, name: "Delivery & installation", unit: "flat" as const, defaultPriceCents: 0, defaultDurationMinutes: 120, color: "#22c55e", sortOrder: 11 },
+      { organizationId, categoryId: vc.id, name: "Machine service call", unit: "flat" as const, defaultPriceCents: 0, defaultDurationMinutes: 60, color: "#f59e0b", sortOrder: 12 },
+    ]);
+  }
+  if (!cleaning) return;
   const [cat] = await tx.insert(serviceCategories).values({ organizationId, name: "Exterior cleaning" }).returning({ id: serviceCategories.id });
   const svc = await tx
     .insert(services)

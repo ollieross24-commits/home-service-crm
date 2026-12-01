@@ -8,6 +8,8 @@ import { defineCommand, query } from "../_core/command";
 import type { Actor } from "../_core/actor";
 import { conflict, notFound, precondition } from "../_core/errors";
 import { slugify } from "@/lib/utils";
+import { INDUSTRY_KEYS } from "@/lib/industries";
+import { publicSignupOpen } from "@/server/auth/auth";
 import { statutoryHolidays } from "@/lib/holidays";
 import { seedOrgDefaults } from "./seed";
 import { ensureLedger } from "../ledger";
@@ -54,6 +56,7 @@ export const setupOrganizationInput = z.object({
   timezone: z.string().min(3).default("America/Halifax"),
   phone: z.string().trim().max(40).optional().or(z.literal("")),
   email: z.email().optional().or(z.literal("")),
+  industries: z.array(z.enum(INDUSTRY_KEYS)).min(1, "Choose at least one").default(["exterior_cleaning"]),
 });
 
 /**
@@ -64,8 +67,8 @@ export async function setupOrganization(userId: string, raw: z.input<typeof setu
   const input = setupOrganizationInput.parse(raw);
   const db = systemDb();
   const [{ n }] = await db.select({ n: count() }).from(organizations);
-  if (n > 0 && process.env.ALLOW_MULTIPLE_ORGS !== "true") {
-    throw precondition("This installation already has a business set up. Ask the owner for an invitation.");
+  if (n > 0 && !publicSignupOpen()) {
+    throw precondition("New businesses can't be created here. Ask an owner for an invitation.");
   }
   const [{ m }] = await db.select({ m: count() }).from(memberships).where(eq(memberships.userId, userId));
   if (m > 0) throw conflict("You already belong to a business.");
@@ -83,6 +86,7 @@ export async function setupOrganization(userId: string, raw: z.input<typeof setu
       timezone: input.timezone,
       phone: input.phone || null,
       email: input.email || null,
+      industries: input.industries,
       businessHours: DEFAULT_BUSINESS_HOURS,
       settings: {
         bookingIntervalMinutes: 30,
@@ -101,7 +105,7 @@ export async function setupOrganization(userId: string, raw: z.input<typeof setu
     if (hol.length) {
       await tx.insert(holidays).values(hol.map((h) => ({ organizationId: orgId, date: h.date, name: h.name, closed: true }))).onConflictDoNothing();
     }
-    await seedOrgDefaults(tx, orgId);
+    await seedOrgDefaults(tx, orgId, input.industries);
     await ensureLedger(tx, orgId);
   });
   return { organizationId: orgId };

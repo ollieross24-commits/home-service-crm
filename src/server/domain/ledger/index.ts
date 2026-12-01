@@ -35,6 +35,10 @@ export const DEFAULT_ACCOUNTS: { code: string; name: string; type: "asset" | "li
   { code: "5900", name: "Other expenses", type: "expense", key: "exp_other" },
   { code: "6000", name: "Wages", type: "expense", key: "wages" },
   { code: "6100", name: "Employer payroll contributions (CPP/EI)", type: "expense", key: "payroll_employer" },
+  { code: "4100", name: "Vending & kiosk sales", type: "income", key: "vending_sales" },
+  { code: "4200", name: "Equipment sales (machines sold)", type: "income", key: "equipment_sales" },
+  { code: "5060", name: "Vending products (cost of goods)", type: "expense", key: "vending_cogs" },
+  { code: "6200", name: "Host commissions", type: "expense", key: "host_commissions" },
 ];
 
 const DEFAULT_EXPENSE_CATEGORIES: [string, string][] = [
@@ -49,12 +53,22 @@ const DEFAULT_EXPENSE_CATEGORIES: [string, string][] = [
   ["Meals & entertainment", "exp_meals"],
   ["Bank & payment fees", "fees"],
   ["Other", "exp_other"],
+  ["Vending products", "vending_cogs"],
 ];
 
 /** Idempotently creates the chart of accounts and expense categories for an organization. */
 export async function ensureLedger(tx: Tx, organizationId: string) {
-  const [{ n }] = await tx.select({ n: sql<number>`count(*)::int` }).from(ledgerAccounts).where(eq(ledgerAccounts.organizationId, organizationId));
-  if (n > 0) return;
+  const existing = await tx.select({ key: ledgerAccounts.systemKey, code: ledgerAccounts.code }).from(ledgerAccounts).where(eq(ledgerAccounts.organizationId, organizationId));
+  if (existing.length > 0) {
+    // Accounts added in later versions are created for existing businesses too.
+    const missing = DEFAULT_ACCOUNTS.filter((a) => a.key && !existing.some((e) => e.key === a.key) && !existing.some((e) => e.code === a.code));
+    if (missing.length) {
+      const rows = await tx.insert(ledgerAccounts).values(missing.map((a) => ({ organizationId, code: a.code, name: a.name, type: a.type, systemKey: a.key ?? null, isContra: !!a.contra }))).onConflictDoNothing().returning({ id: ledgerAccounts.id, key: ledgerAccounts.systemKey });
+      const vc = rows.find((r) => r.key === "vending_cogs");
+      if (vc) await tx.insert(expenseCategories).values({ organizationId, name: "Vending products", accountId: vc.id }).onConflictDoNothing();
+    }
+    return;
+  }
   const rows = await tx
     .insert(ledgerAccounts)
     .values(DEFAULT_ACCOUNTS.map((a) => ({ organizationId, code: a.code, name: a.name, type: a.type, systemKey: a.key ?? null, isContra: !!a.contra })))

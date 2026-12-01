@@ -11,10 +11,14 @@ import { emailLayout } from "@/server/integrations/email/templates";
 import { escapeHtml } from "@/lib/html";
 import { hashToken } from "@/server/auth/tokens";
 
+/** Anyone may create an account to start their own business unless PUBLIC_SIGNUP=false. */
+export const publicSignupOpen = () => process.env.PUBLIC_SIGNUP !== "false";
+
 /**
- * Sign-up is closed by default. It is allowed only when:
+ * Sign-up is allowed when:
  *   1. no organization exists yet (first-run setup), or
- *   2. the request carries a valid, unexpired invitation token for the same email.
+ *   2. public sign-up is open (new accounts create their own, separate business), or
+ *   3. the request carries a valid, unexpired invitation token for the same email.
  */
 async function assertSignupAllowed(body: { email?: string; inviteToken?: string } | undefined) {
   const db = systemDb();
@@ -22,6 +26,7 @@ async function assertSignupAllowed(body: { email?: string; inviteToken?: string 
   if (n === 0) return;
   const email = body?.email?.toLowerCase().trim();
   const token = body?.inviteToken;
+  if (!token && publicSignupOpen()) return;
   if (!email || !token) throw new APIError("FORBIDDEN", { message: "Sign-up is by invitation only." });
   const [inv] = await db
     .select({ id: schema.invitations.id })

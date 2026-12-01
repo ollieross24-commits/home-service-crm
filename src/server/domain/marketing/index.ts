@@ -1,4 +1,5 @@
 import "server-only";
+import { q } from "@/server/db/qualified";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
@@ -285,8 +286,8 @@ export async function listCampaigns(actor: Actor) {
     tx
       .select({
         c: campaigns,
-        sent: sql<number>`(select count(*)::int from campaign_recipients r where r.campaign_id = ${campaigns.id} and r.status = 'sent')`,
-        failed: sql<number>`(select count(*)::int from campaign_recipients r where r.campaign_id = ${campaigns.id} and r.status in ('failed','not_sent'))`,
+        sent: sql<number>`(select count(*)::int from campaign_recipients r where r.campaign_id = ${q(campaigns.id)} and r.status = 'sent')`,
+        failed: sql<number>`(select count(*)::int from campaign_recipients r where r.campaign_id = ${q(campaigns.id)} and r.status in ('failed','not_sent'))`,
       })
       .from(campaigns)
       .where(eq(campaigns.organizationId, actor.organizationId))

@@ -1,4 +1,5 @@
 import "server-only";
+import { q } from "@/server/db/qualified";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { addDays, format, parseISO } from "date-fns";
@@ -624,9 +625,9 @@ export async function processRenewals(organizationId: string, opts: { today?: st
 
 // ---------- Queries ----------
 
-const nextVisit = sql<string | null>`(select min(v.due_on)::text from service_plan_visits v where v.plan_id = ${servicePlans.id} and v.status in ('upcoming','job_created'))`;
-const remaining = sql<number>`(select count(*)::int from service_plan_visits v where v.plan_id = ${servicePlans.id} and v.status in ('upcoming','job_created'))`;
-const completedVisits = sql<number>`(select count(*)::int from service_plan_visits v where v.plan_id = ${servicePlans.id} and v.status = 'completed')`;
+const nextVisit = sql<string | null>`(select min(v.due_on)::text from service_plan_visits v where v.plan_id = ${q(servicePlans.id)} and v.status in ('upcoming','job_created'))`;
+const remaining = sql<number>`(select count(*)::int from service_plan_visits v where v.plan_id = ${q(servicePlans.id)} and v.status in ('upcoming','job_created'))`;
+const completedVisits = sql<number>`(select count(*)::int from service_plan_visits v where v.plan_id = ${q(servicePlans.id)} and v.status = 'completed')`;
 
 export async function listPlans(actor: Actor, f: { status?: string; q?: string } = {}) {
   return query(actor, "service_plans.view", async (tx) => {

@@ -1,0 +1,1 @@
+ALTER TABLE "organizations" ADD COLUMN "industries" text[] DEFAULT '{exterior_cleaning}'::text[] NOT NULL;

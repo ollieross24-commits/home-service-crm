@@ -5,7 +5,7 @@ import { payStubs, timeEntries } from "@/server/db/schema";
 import { createCustomer } from "@/server/domain/customers";
 import { createJob, transitionJobStatus } from "@/server/domain/jobs";
 import { addTimeEntry, clockIn, clockOut, editTimeEntry, getEmployeeProfile, saveEmployeeProfile, setPayRate, toggleBreak } from "@/server/domain/people";
-import { approvePayRun, createPayRun, getPayRun, markStubPaid, myPayStubs, recordRemittance, remittanceSummary, saveRuleSet, t4Summary, verifyRuleSet, outstandingPayroll } from "@/server/domain/payroll";
+import { approvePayRun, listPayRuns, createPayRun, getPayRun, markStubPaid, myPayStubs, recordRemittance, remittanceSummary, saveRuleSet, t4Summary, verifyRuleSet, outstandingPayroll } from "@/server/domain/payroll";
 import { trialBalance, profitAndLoss } from "@/server/domain/accounting";
 import { addMember, businessSlot, createOrgWithOwner, expectDbError } from "../support/factories";
 
@@ -122,6 +122,10 @@ describe("payroll", () => {
 
     const ap = await approvePayRun(actor, { id: run.data.id });
     expect(ap.ok).toBe(true);
+    // regression: the pay run list's totals come from correlated subqueries
+    const listed = (await listPayRuns(actor)).find((r) => r.run.id === run.data.id)!;
+    expect(listed.people).toBe(1);
+    expect(Number(listed.gross)).toBe(26000);
     expect((await trialBalance(actor)).balanced).toBe(true);
     const pl = await profitAndLoss(actor, "2026-01-01", "2027-01-01");
     expect(pl.crewCompensationCents).toBe(26000 + s.employerCppCents + s.employerEiCents);

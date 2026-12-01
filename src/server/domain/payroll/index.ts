@@ -1,4 +1,5 @@
 import "server-only";
+import { q } from "@/server/db/qualified";
 import { z } from "zod";
 import { addDays, addMonths, differenceInCalendarYears, format, parseISO } from "date-fns";
 import { TZDate } from "@date-fns/tz";
@@ -140,7 +141,7 @@ export async function computeEarnings(tx: Tx, orgId: string, tz: string, userId:
   }
 
   const assigned = await tx
-    .select({ job: jobs, crewSize: sql<number>`(select count(*)::int from job_assignments x where x.job_id = ${jobs.id} and x.active)` })
+    .select({ job: jobs, crewSize: sql<number>`(select count(*)::int from job_assignments x where x.job_id = ${q(jobs.id)} and x.active)` })
     .from(jobs)
     .innerJoin(jobAssignments, and(eq(jobAssignments.jobId, jobs.id), eq(jobAssignments.userId, userId), eq(jobAssignments.active, true)))
     .where(and(eq(jobs.organizationId, orgId), eq(jobs.status, "completed"), isNull(jobs.deletedAt), gte(jobs.completedAt, from), lt(jobs.completedAt, to)));
@@ -441,10 +442,10 @@ export async function listPayRuns(actor: Actor) {
     tx
       .select({
         run: payRuns,
-        people: sql<number>`(select count(*)::int from pay_stubs s where s.pay_run_id = ${payRuns.id})`,
-        gross: sql<number>`(select coalesce(sum(gross_cents),0)::bigint from pay_stubs s where s.pay_run_id = ${payRuns.id})`,
-        net: sql<number>`(select coalesce(sum(net_cents),0)::bigint from pay_stubs s where s.pay_run_id = ${payRuns.id})`,
-        unpaid: sql<number>`(select coalesce(sum(net_cents),0)::bigint from pay_stubs s where s.pay_run_id = ${payRuns.id} and s.paid_at is null)`,
+        people: sql<number>`(select count(*)::int from pay_stubs s where s.pay_run_id = ${q(payRuns.id)})`,
+        gross: sql<number>`(select coalesce(sum(gross_cents),0)::bigint from pay_stubs s where s.pay_run_id = ${q(payRuns.id)})`,
+        net: sql<number>`(select coalesce(sum(net_cents),0)::bigint from pay_stubs s where s.pay_run_id = ${q(payRuns.id)})`,
+        unpaid: sql<number>`(select coalesce(sum(net_cents),0)::bigint from pay_stubs s where s.pay_run_id = ${q(payRuns.id)} and s.paid_at is null)`,
       })
       .from(payRuns)
       .where(eq(payRuns.organizationId, actor.organizationId))

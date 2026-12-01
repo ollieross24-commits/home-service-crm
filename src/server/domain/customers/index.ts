@@ -1,4 +1,5 @@
 import "server-only";
+import { q as qcol } from "@/server/db/qualified";
 import { z } from "zod";
 import { and, asc, desc, eq, ilike, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import type { Tx } from "@/server/db/client";
@@ -274,6 +275,8 @@ export const CUSTOMER_REFERENCES: { table: string; column: string }[] = [
   { table: "conversations", column: "customer_id" },
   { table: "campaign_recipients", column: "customer_id" },
   { table: "canvass_pins", column: "customer_id" },
+  { table: "vending_sites", column: "host_customer_id" },
+  { table: "vending_machines", column: "sold_to_customer_id" },
 ];
 
 export const mergeCustomers = defineCommand({
@@ -322,11 +325,11 @@ export const mergeCustomers = defineCommand({
 
 export type CustomerListFilters = { q?: string; tag?: string; status?: "active" | "archived" | "all"; sort?: "name" | "recent" | "revenue"; page?: number; pageSize?: number; sourceId?: string };
 
-const lifetimeRevenue = sql<number>`coalesce((select sum(j.total_cents) from jobs j where j.customer_id = ${customers.id} and j.status = 'completed' and j.deleted_at is null), 0)::bigint`;
-const jobCount = sql<number>`(select count(*) from jobs j where j.customer_id = ${customers.id} and j.deleted_at is null and j.status <> 'cancelled')::int`;
-const lastService = sql<Date | null>`(select max(j.completed_at) from jobs j where j.customer_id = ${customers.id} and j.status = 'completed' and j.deleted_at is null)`;
-const nextJob = sql<Date | null>`(select min(j.starts_at) from jobs j where j.customer_id = ${customers.id} and j.status in ('scheduled','en_route','started','rescheduled') and j.starts_at >= now() and j.deleted_at is null)`;
-const primaryAddress = sql<string | null>`(select concat_ws(', ', a.line1, a.city) from addresses a where a.customer_id = ${customers.id} and a.deleted_at is null order by a.is_primary desc, a.created_at limit 1)`;
+const lifetimeRevenue = sql<number>`coalesce((select sum(j.total_cents) from jobs j where j.customer_id = ${qcol(customers.id)} and j.status = 'completed' and j.deleted_at is null), 0)::bigint`;
+const jobCount = sql<number>`(select count(*) from jobs j where j.customer_id = ${qcol(customers.id)} and j.deleted_at is null and j.status <> 'cancelled')::int`;
+const lastService = sql<Date | null>`(select max(j.completed_at) from jobs j where j.customer_id = ${qcol(customers.id)} and j.status = 'completed' and j.deleted_at is null)`;
+const nextJob = sql<Date | null>`(select min(j.starts_at) from jobs j where j.customer_id = ${qcol(customers.id)} and j.status in ('scheduled','en_route','started','rescheduled') and j.starts_at >= now() and j.deleted_at is null)`;
+const primaryAddress = sql<string | null>`(select concat_ws(', ', a.line1, a.city) from addresses a where a.customer_id = ${qcol(customers.id)} and a.deleted_at is null order by a.is_primary desc, a.created_at limit 1)`;
 
 export async function listCustomers(actor: Actor, f: CustomerListFilters = {}) {
   const pageSize = Math.min(f.pageSize ?? 50, 200);
@@ -345,7 +348,7 @@ export async function listCustomers(actor: Actor, f: CustomerListFilters = {}) {
           ilike(customers.companyName, `%${q}%`),
           ilike(customers.email, `%${q}%`),
           digits.length >= 3 ? ilike(customers.phoneNormalized, `%${digits}%`) : undefined,
-          sql`exists (select 1 from addresses a where a.customer_id = ${customers.id} and a.deleted_at is null and (a.line1 ilike ${"%" + q + "%"} or a.city ilike ${"%" + q + "%"}))`,
+          sql`exists (select 1 from addresses a where a.customer_id = ${qcol(customers.id)} and a.deleted_at is null and (a.line1 ilike ${"%" + q + "%"} or a.city ilike ${"%" + q + "%"}))`,
         ),
       );
     }

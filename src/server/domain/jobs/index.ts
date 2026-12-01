@@ -1,4 +1,5 @@
 import "server-only";
+import { q } from "@/server/db/qualified";
 import { z } from "zod";
 import { and, asc, desc, eq, gt, gte, ilike, inArray, isNull, lt, or, sql, type SQL } from "drizzle-orm";
 import { addMinutes } from "date-fns";
@@ -483,16 +484,16 @@ export const deleteJob = defineCommand({
 
 // ---------- Queries ----------
 
-const assigneeAgg = sql<{ id: string; name: string }[]>`coalesce((select json_agg(json_build_object('id', u.id, 'name', u.name) order by u.name) from job_assignments ja join "user" u on u.id = ja.user_id where ja.job_id = ${jobs.id} and ja.active), '[]'::json)`;
-const serviceColor = sql<string | null>`(select s.color from job_items ji join services s on s.id = ji.service_id where ji.job_id = ${jobs.id} order by ji.sort_order limit 1)`;
-const itemCount = sql<number>`(select count(*)::int from job_items ji where ji.job_id = ${jobs.id})`;
-const addressText = sql<string | null>`(select concat_ws(', ', a.line1, a.city) from addresses a where a.id = ${jobs.addressId})`;
+const assigneeAgg = sql<{ id: string; name: string }[]>`coalesce((select json_agg(json_build_object('id', u.id, 'name', u.name) order by u.name) from job_assignments ja join "user" u on u.id = ja.user_id where ja.job_id = ${q(jobs.id)} and ja.active), '[]'::json)`;
+const serviceColor = sql<string | null>`(select s.color from job_items ji join services s on s.id = ji.service_id where ji.job_id = ${q(jobs.id)} order by ji.sort_order limit 1)`;
+const itemCount = sql<number>`(select count(*)::int from job_items ji where ji.job_id = ${q(jobs.id)})`;
+const addressText = sql<string | null>`(select concat_ws(', ', a.line1, a.city) from addresses a where a.id = ${q(jobs.addressId)})`;
 
 function visibilityFilter(actor: Actor): SQL | undefined {
   if (can(actor, "jobs.view")) return undefined;
   if (can(actor, "jobs.view_assigned"))
     return or(
-      sql`exists (select 1 from job_assignments ja where ja.job_id = ${jobs.id} and ja.user_id = ${actor.userId} and ja.active)`,
+      sql`exists (select 1 from job_assignments ja where ja.job_id = ${q(jobs.id)} and ja.user_id = ${actor.userId} and ja.active)`,
       eq(jobs.salespersonId, actor.userId!),
       eq(jobs.createdBy, actor.userId!),
     );
@@ -537,7 +538,7 @@ export async function listJobs(
     if (f.from) conds.push(gte(jobs.startsAt, f.from));
     if (f.to) conds.push(lt(jobs.startsAt, f.to));
     if (f.customerId) conds.push(eq(jobs.customerId, f.customerId));
-    if (f.assigneeId) conds.push(sql`exists (select 1 from job_assignments ja where ja.job_id = ${jobs.id} and ja.user_id = ${f.assigneeId} and ja.active)`);
+    if (f.assigneeId) conds.push(sql`exists (select 1 from job_assignments ja where ja.job_id = ${q(jobs.id)} and ja.user_id = ${f.assigneeId} and ja.active)`);
     if (f.q?.trim()) {
       const q = f.q.trim();
       conds.push(or(ilike(customers.displayName, `%${q}%`), ilike(jobs.title, `%${q}%`), /^\d+$/.test(q) ? eq(jobs.number, Number(q)) : undefined));

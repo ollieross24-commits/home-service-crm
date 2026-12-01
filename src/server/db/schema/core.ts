@@ -58,6 +58,8 @@ export const organizations = pgTable("organizations", {
   branding: jsonb("branding").$type<Branding>().notNull().default({}),
   businessHours: jsonb("business_hours").$type<BusinessHours>().notNull(),
   settings: jsonb("settings").$type<OrgSettings>().notNull().default({}),
+  /** Which business types this account runs: "exterior_cleaning", "vending". Decides which modules show. */
+  industries: text("industries").array().notNull().default(sql`'{exterior_cleaning}'::text[]`),
   ...timestamps(),
   ...softDelete(),
 });

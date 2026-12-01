@@ -28,6 +28,10 @@ export const PERMISSION_GROUPS = {
     label: "Canvassing",
     perms: { view: "Use canvassing map", manage: "Manage territories & statuses", view_team_location: "See team locations" },
   },
+  vending: {
+    label: "Vending",
+    perms: { view: "View machines & locations", manage: "Manage machines, products & locations", service: "Log restock visits & routes", payouts: "Calculate & pay host commissions", sell: "Sell machines" },
+  },
   inbox: { label: "Inbox", perms: { view: "View conversations", send: "Send messages", team_chat: "Team chat" } },
   team: {
     label: "Team",
@@ -96,6 +100,9 @@ export const SYSTEM_ROLES: Record<SystemRoleKey, { name: string; description: st
       "automations.view",
       "settings.view",
       "payroll.view_own",
+      "vending.view",
+      "vending.manage",
+      "vending.service",
       "ai.use",
     ].filter((p) => p !== "dashboard.financials" && p !== "invoices.void" && p !== "customers.delete"),
   },
@@ -113,6 +120,8 @@ export const SYSTEM_ROLES: Record<SystemRoleKey, { name: string; description: st
       "team.time_clock",
       "payroll.view_own",
       "payments.collect",
+      "vending.view",
+      "vending.service",
     ],
   },
   sales: {
@@ -135,6 +144,7 @@ export const SYSTEM_ROLES: Record<SystemRoleKey, { name: string; description: st
       "jobs.create",
       "jobs.view_prices",
       "canvassing.view",
+      "vending.view",
       "inbox.view",
       "inbox.send",
       "inbox.team_chat",

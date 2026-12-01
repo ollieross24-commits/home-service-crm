@@ -1,4 +1,5 @@
 import "server-only";
+import { q } from "@/server/db/qualified";
 import { TZDate } from "@date-fns/tz";
 import { addDays, addMonths, addWeeks, addYears, startOfMonth, startOfWeek, startOfYear } from "date-fns";
 import { and, asc, eq, gte, inArray, isNull, lt, sql } from "drizzle-orm";
@@ -96,8 +97,8 @@ export async function dashboardData(actor: Actor, period: Period) {
         endsAt: jobs.endsAt,
         customerName: customers.displayName,
         totalCents: jobs.totalCents,
-        address: sql<string | null>`(select concat_ws(', ', a.line1, a.city) from addresses a where a.id = ${jobs.addressId})`,
-        assignees: sql<{ id: string; name: string }[]>`coalesce((select json_agg(json_build_object('id', u.id, 'name', u.name)) from job_assignments ja join "user" u on u.id = ja.user_id where ja.job_id = ${jobs.id} and ja.active), '[]'::json)`,
+        address: sql<string | null>`(select concat_ws(', ', a.line1, a.city) from addresses a where a.id = ${q(jobs.addressId)})`,
+        assignees: sql<{ id: string; name: string }[]>`coalesce((select json_agg(json_build_object('id', u.id, 'name', u.name)) from job_assignments ja join "user" u on u.id = ja.user_id where ja.job_id = ${q(jobs.id)} and ja.active), '[]'::json)`,
       })
       .from(jobs)
       .innerJoin(customers, eq(customers.id, jobs.customerId))
@@ -143,7 +144,7 @@ export async function dashboardData(actor: Actor, period: Period) {
         userId: memberships.userId,
         name: user.name,
         color: memberships.color,
-        jobs: sql<number>`(select count(*)::int from job_assignments ja join jobs j on j.id = ja.job_id where ja.user_id = ${memberships.userId} and ja.active and j.deleted_at is null and j.status <> 'cancelled' and j.starts_at >= ${today.start.toISOString()} and j.starts_at < ${today.end.toISOString()})`,
+        jobs: sql<number>`(select count(*)::int from job_assignments ja join jobs j on j.id = ja.job_id where ja.user_id = ${q(memberships.userId)} and ja.active and j.deleted_at is null and j.status <> 'cancelled' and j.starts_at >= ${today.start.toISOString()} and j.starts_at < ${today.end.toISOString()})`,
         minutes: sql<number>`coalesce((select sum(extract(epoch from (j.ends_at - j.starts_at)) / 60)::int from job_assignments ja join jobs j on j.id = ja.job_id where ja.user_id = ${memberships.userId} and ja.active and j.deleted_at is null and j.status <> 'cancelled' and j.starts_at >= ${today.start.toISOString()} and j.starts_at < ${today.end.toISOString()}), 0)`,
       })
       .from(memberships)

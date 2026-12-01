@@ -5,7 +5,7 @@ import { campaignRecipients, campaigns, customers, jobs, outboundEmails } from "
 import { createCustomer, mergeCustomers } from "@/server/domain/customers";
 import { createJob, transitionJobStatus } from "@/server/domain/jobs";
 import { saveNumber } from "@/server/domain/inbox";
-import { cancelCampaign, computeAudience, launchCampaign, processCampaigns, saveCampaign, unsubscribe, unsubscribeInfo, unsubscribeToken } from "@/server/domain/marketing";
+import { cancelCampaign, computeAudience, listCampaigns, launchCampaign, processCampaigns, saveCampaign, unsubscribe, unsubscribeInfo, unsubscribeToken } from "@/server/domain/marketing";
 import { setSmsProviderForTests, type SmsProvider } from "@/server/integrations/sms";
 import { businessSlot, createOrgWithOwner } from "../support/factories";
 
@@ -67,6 +67,9 @@ describe("campaigns", () => {
     expect(sent.some((s) => s.body === "Hi Recent, Test Washes is booking spring cleans! Reply STOP to opt out.")).toBe(true);
     const [after] = await systemDb().select().from(campaigns).where(eq(campaigns.id, c.id));
     expect(after.status).toBe("sent");
+    // regression: list counts come from correlated subqueries
+    const listed = (await listCampaigns(o.actor)).find((x) => x.c.id === c.id)!;
+    expect(listed.sent).toBe(1);
   });
 
   it("email campaign is recorded as not sent while email is disconnected, with sender details and an unsubscribe link", async () => {

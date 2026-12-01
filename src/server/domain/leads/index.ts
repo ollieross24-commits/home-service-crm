@@ -1,4 +1,5 @@
 import "server-only";
+import { q } from "@/server/db/qualified";
 import { z } from "zod";
 import { and, asc, desc, eq, gte, ilike, isNull, lt, or, sql, type SQL } from "drizzle-orm";
 import { customers, leadSources, leadStages, leads, user } from "@/server/db/schema";
@@ -288,7 +289,7 @@ export async function listLeads(actor: Actor, f: LeadFilters = {}, limit = 500) 
         createdAt: leads.createdAt,
         stageChangedAt: leads.stageChangedAt,
         lastContactedAt: leads.lastContactedAt,
-        openTasks: sql<number>`(select count(*)::int from tasks t where t.entity_type = 'lead' and t.entity_id = ${leads.id} and t.completed_at is null and t.deleted_at is null)`,
+        openTasks: sql<number>`(select count(*)::int from tasks t where t.entity_type = 'lead' and t.entity_id = ${q(leads.id)} and t.completed_at is null and t.deleted_at is null)`,
       })
       .from(leads)
       .innerJoin(leadStages, eq(leadStages.id, leads.stageId))

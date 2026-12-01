@@ -1,4 +1,5 @@
 import "server-only";
+import { q } from "@/server/db/qualified";
 import { z } from "zod";
 import { and, desc, eq, gte, inArray, lt, sql, type SQL } from "drizzle-orm";
 import { systemDb, withSystemTenant, type Tx } from "@/server/db/client";
@@ -349,7 +350,7 @@ export async function listPayments(actor: Actor, f: { from?: Date; to?: Date; st
         invoiceNumber: invoices.number,
         recordedByName: user.name,
         refunded: sql<number>`coalesce((select sum(r.amount_cents) from refunds r where r.payment_id = ${payments.id} and r.status = 'succeeded'), 0)::bigint`,
-        disputed: sql<string | null>`(select d.status from disputes d where d.payment_id = ${payments.id} order by d.opened_at desc limit 1)`,
+        disputed: sql<string | null>`(select d.status from disputes d where d.payment_id = ${q(payments.id)} order by d.opened_at desc limit 1)`,
       })
       .from(payments)
       .innerJoin(customers, eq(customers.id, payments.customerId))

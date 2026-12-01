@@ -1,4 +1,5 @@
 import "server-only";
+import { q } from "@/server/db/qualified";
 import { z } from "zod";
 import { and, asc, count, desc, eq, gt, isNull, sql } from "drizzle-orm";
 import { systemDb, withSystemTenant } from "@/server/db/client";
@@ -71,7 +72,7 @@ export async function listRoles(actor: Actor) {
         description: roles.description,
         isSystem: roles.isSystem,
         permissions: roles.permissions,
-        memberCount: sql<number>`(select count(*)::int from memberships m where m.role_id = ${roles.id})`,
+        memberCount: sql<number>`(select count(*)::int from memberships m where m.role_id = ${q(roles.id)})`,
       })
       .from(roles)
       .where(eq(roles.organizationId, actor.organizationId))

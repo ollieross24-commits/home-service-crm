@@ -57,6 +57,12 @@ export function LoginForm({ next, resetDone }: { next?: string; resetDone?: bool
       <Button type="submit" className="w-full" size="lg" loading={loading}>
         Sign in
       </Button>
+      <p className="text-center text-[13px] text-muted-foreground">
+        New here?{" "}
+        <Link href="/signup" className="text-primary hover:underline">
+          Create an account
+        </Link>
+      </p>
     </form>
   );
 }

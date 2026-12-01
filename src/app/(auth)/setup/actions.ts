@@ -3,7 +3,8 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { count } from "drizzle-orm";
-import { auth } from "@/server/auth/auth";
+import { auth, publicSignupOpen } from "@/server/auth/auth";
+import { clientIp, rateLimit } from "@/server/security/rate-limit";
 import { getSession } from "@/server/auth/context";
 import { systemDb } from "@/server/db/client";
 import { organizations } from "@/server/db/schema";
@@ -21,11 +22,12 @@ const accountSchema = z.object({
 export async function createOwnerAccountAction(_: ActionState, fd: FormData): Promise<ActionState> {
   return safeAction(async () => {
     const [{ n }] = await systemDb().select({ n: count() }).from(organizations);
-    if (n > 0) return { ok: false, message: "This business is already set up. Ask the owner for an invitation.", at: Date.now() };
+    if (n > 0 && !publicSignupOpen()) return { ok: false, message: "New accounts are by invitation only. Ask a business owner to invite you.", at: Date.now() };
+    if (!(await rateLimit(`signup:${(await clientIp()) ?? "unknown"}`, 5, 3600))) return { ok: false, message: "Too many sign-ups from this network. Try again later.", at: Date.now() };
     const parsed = accountSchema.safeParse(formObject(fd));
     if (!parsed.success) return { ok: false, message: "Please check the highlighted fields.", fieldErrors: zodFieldErrors(parsed.error), at: Date.now() };
     await auth.api.signUpEmail({ body: parsed.data, headers: await headers() });
-    redirect("/setup");
+    redirect("/signup");
   });
 }
 
@@ -40,6 +42,7 @@ export async function createBusinessAction(_: ActionState, fd: FormData): Promis
       timezone: String(o.timezone ?? "America/Halifax"),
       phone: String(o.phone ?? ""),
       email: String(o.email ?? ""),
+      industries: ([o.industries ?? []].flat() as string[]).filter(Boolean) as never,
     });
     redirect("/dashboard");
   });
