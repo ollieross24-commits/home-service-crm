@@ -1,7 +1,8 @@
 import "server-only";
 import { z } from "zod";
 import { and, asc, eq } from "drizzle-orm";
-import { checklistTemplates, jobIndicators, serviceCategories, services, taxRates } from "@/server/db/schema";
+import { checklistTemplates, jobIndicators, organizations, serviceCategories, services, taxRates } from "@/server/db/schema";
+import { TAX_RATE_BPS } from "@/lib/tax";
 import { defineCommand, query } from "../_core/command";
 import type { Actor } from "../_core/actor";
 import { notFound } from "../_core/errors";
@@ -40,16 +41,12 @@ export async function listCategories(actor: Actor) {
   );
 }
 
-/** Tax rate (bps) that applies to a service: its own rate, else the org default, else none if not taxable. */
+/** Tax is one switch: 15% on new documents when the business has "charge tax" on (the default), else none. */
 export async function resolveServiceTax(actor: Actor) {
   return query(actor, null, async (tx) => {
-    const rates = await tx.select().from(taxRates).where(and(eq(taxRates.organizationId, actor.organizationId), eq(taxRates.active, true)));
-    const def = rates.find((r) => r.isDefault) ?? rates[0] ?? null;
-    const byId = new Map(rates.map((r) => [r.id, r.rateBps]));
-    return {
-      defaultRateBps: def?.rateBps ?? null,
-      rateFor: (svc: { taxable: boolean; taxRateId: string | null }) => (!svc.taxable ? null : svc.taxRateId ? (byId.get(svc.taxRateId) ?? def?.rateBps ?? null) : (def?.rateBps ?? null)),
-    };
+    const [o] = await tx.select({ settings: organizations.settings }).from(organizations).where(eq(organizations.id, actor.organizationId));
+    const rate = o?.settings.chargeTax === false ? null : TAX_RATE_BPS;
+    return { defaultRateBps: rate, rateFor: () => rate };
   });
 }
 

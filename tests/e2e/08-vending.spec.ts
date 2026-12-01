@@ -31,7 +31,7 @@ test("a new vending business signs up, sets up a machine, restocks, gets a QR re
   let d = page.getByRole("dialog");
   await d.getByLabel("Name").fill("Chips");
   await d.getByLabel("Your cost per unit ($)").fill("0.60");
-  await d.getByLabel("Selling price ($, incl. tax)").fill("2.30");
+  await d.getByLabel("Selling price ($)").fill("2.30");
   await d.getByLabel("Units per case").fill("24");
   await d.getByRole("button", { name: "Save" }).click();
   await expect(d).toBeHidden();
@@ -96,20 +96,20 @@ test("a new vending business signs up, sets up a machine, restocks, gets a QR re
   await page.waitForURL(/\/vending\/routes\/[0-9a-f-]{36}$/);
   await expect(page.getByRole("link", { name: "Start visit" })).toBeVisible();
 
-  // host payout for this month: 10% of sales before HST ($13.80 incl. tax → $12.00 → $1.20)
+  // host payout for this month: 10% of sales ($13.80 → $1.38); tax is left to the business
   await page.goto("/vending/payouts");
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Halifax" });
   await page.getByLabel("From", { exact: true }).fill(`${today.slice(0, 8)}01`);
   await page.getByLabel("To", { exact: true }).fill(today);
   await page.getByRole("button", { name: "Calculate" }).click();
-  await expect(page.getByText("$1.20").first()).toBeVisible();
+  await expect(page.getByText("$1.38").first()).toBeVisible();
   await page.getByRole("button", { name: "Save payout" }).click();
   await page.getByRole("button", { name: "Pay", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Record payment" }).click();
   await expect(page.getByText(/paid \d{4}-/)).toBeVisible();
 
   await page.goto("/vending/profit");
-  await expect(page.getByRole("cell", { name: "$12.00" }).first()).toBeVisible();
+  await expect(page.getByRole("cell", { name: "$13.80" }).first()).toBeVisible();
 
   // sticker page renders
   await page.goto(machineUrl.replace("/vending/machines/", "/print/machine/"));

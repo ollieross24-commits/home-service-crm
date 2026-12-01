@@ -11,6 +11,7 @@ import { moneyInput, optText } from "../_core/schemas";
 import { post } from "../ledger";
 import { createInvoice } from "../invoices";
 import { includedTax, vendingTaxBps } from "./catalog";
+import { TAX_RATE_BPS } from "@/lib/tax";
 
 // ---------- Host payouts ----------
 
@@ -44,10 +45,10 @@ export async function calcPayout(tx: Tx, organizationId: string, site: typeof ve
   let basis = "No commission";
   if (site.commissionType === "percent_gross") {
     amount = Math.round((gross - tax) * pct);
-    basis = `${site.commissionBps / 100}% of sales before tax`;
+    basis = `${site.commissionBps / 100}% of sales`;
   } else if (site.commissionType === "percent_net") {
     amount = Math.round(Math.max(0, net) * pct);
-    basis = `${site.commissionBps / 100}% of profit (sales − tax − fees − product cost)`;
+    basis = `${site.commissionBps / 100}% of profit (sales − fees − product cost)`;
   } else if (site.commissionType === "flat_monthly") {
     amount = site.flatMonthlyCents * months;
     basis = `Flat ${months} month${months === 1 ? "" : "s"}`;
@@ -153,7 +154,7 @@ export const sellMachine = defineCommand({
     if (!m) throw notFound("Machine");
     if (m.status === "sold") throw precondition("This machine was already sold.");
     if (input.price <= 0) throw invalid("Enter the sale price", { price: ["Enter the sale price"] });
-    const bps = input.chargeTax ? await vendingTaxBps(tx, actor.organizationId) : 0;
+    const bps = input.chargeTax ? TAX_RATE_BPS : 0;
     const desc = [m.make, m.model].filter(Boolean).join(" ");
     const inv = await createInvoice.inTx(ctx, {
       customerId: input.customerId,

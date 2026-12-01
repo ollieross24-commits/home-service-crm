@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { requirePagePermission } from "@/server/auth/context";
-import { balanceSheet, cashFlow, completedVsCollected, hstReport, journal, profitAndLoss, receivablesAging, trialBalance } from "@/server/domain/accounting";
+import { balanceSheet, cashFlow, completedVsCollected, journal, profitAndLoss, receivablesAging, trialBalance } from "@/server/domain/accounting";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Alert, PageHeader } from "@/components/ui/misc";
 import { UrlSelect } from "@/components/ui/search-input";
@@ -22,19 +22,17 @@ export default async function ProfitPage({ searchParams }: { searchParams: Promi
   const r = resolveRange(sp.range, actor.timezone);
   const tab = sp.tab ?? "overview";
   const today = formatInTz(new Date(), actor.timezone, "yyyy-MM-dd");
-  const [pl, cf, aging, cvc, hst, bs, tb, jr] = await Promise.all([
+  const [pl, cf, aging, cvc, bs, tb, jr] = await Promise.all([
     profitAndLoss(actor, r.from, r.to),
     cashFlow(actor, r.from, r.to),
     receivablesAging(actor, today),
     completedVsCollected(actor, r.fromIso, r.toIso),
-    hstReport(actor, r.from, r.to),
     balanceSheet(actor, r.to),
     trialBalance(actor),
     tab === "journal" ? journal(actor, r.from, r.to) : Promise.resolve([]),
   ]);
   const tabs = [
     ["overview", "Profit & cash"],
-    ["hst", "GST/HST"],
     ["balance", "Balance sheet"],
     ["journal", "Journal"],
   ];
@@ -116,22 +114,6 @@ export default async function ProfitPage({ searchParams }: { searchParams: Promi
         </div>
       )}
 
-      {tab === "hst" && (
-        <Card className="max-w-2xl">
-          <CardHeader title="GST/HST return figures" description={`${r.label}. Use these numbers when you file with the CRA. This app doesn't file for you.`} />
-          <Table>
-            <TBody>
-              <Row label="Sales and other revenue (line 101)" v={hst.salesCents} />
-              <Row label="GST/HST collected (line 105)" v={hst.taxCollectedCents} />
-              <Row label="Input tax credits (line 108)" v={hst.inputTaxCreditsCents} />
-              <Row label={hst.netTaxCents >= 0 ? "Net tax to remit (line 109)" : "Refund claimed (line 109)"} v={hst.netTaxCents} strong />
-            </TBody>
-          </Table>
-          <CardBody className="text-[12.5px] text-muted-foreground">
-            Collected tax comes from issued invoices (less refunds). Input tax credits come from the GST/HST you entered on expenses. Check with your accountant before filing — this report has not been reviewed by a tax professional.
-          </CardBody>
-        </Card>
-      )}
 
       {tab === "balance" && (
         <div className="grid gap-5 lg:grid-cols-2">

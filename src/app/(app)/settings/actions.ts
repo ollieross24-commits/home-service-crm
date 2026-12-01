@@ -8,8 +8,8 @@ import {
   updateBusinessHours,
   updateCompanyProfile,
   updateOperationalSettings,
-  upsertTaxRate,
   updateIndustries,
+  setChargeTax,
 } from "@/server/domain/organizations";
 import { formObject, fromResult, safeAction } from "@/server/actions/run";
 import type { ActionState } from "@/lib/action-state";
@@ -42,22 +42,6 @@ export async function saveOperationsAction(_: ActionState, fd: FormData): Promis
   });
 }
 
-export async function saveTaxAction(_: ActionState, fd: FormData): Promise<ActionState> {
-  return safeAction(async () => {
-    const o = formObject(fd) as Record<string, string | boolean>;
-    return fromResult(
-      await upsertTaxRate(await requireActor(), {
-        id: (o.id as string) || undefined,
-        name: String(o.name ?? ""),
-        ratePercent: Number(o.ratePercent),
-        isDefault: o.isDefault === true,
-        active: o.active === true,
-      }),
-      "Tax rate saved",
-      "/settings/taxes",
-    );
-  });
-}
 
 export async function addHolidayAction(_: ActionState, fd: FormData): Promise<ActionState> {
   return safeAction(async () => {
@@ -81,4 +65,8 @@ export async function saveIndustriesAction(_: ActionState, fd: FormData): Promis
     if (r.ok) revalidatePath("/", "layout");
     return fromResult(r, "Business type saved");
   });
+}
+
+export async function setChargeTaxAction(chargeTax: boolean) {
+  return fromResult(await setChargeTax(await requireActor(), { chargeTax }), "Saved", "/settings/taxes");
 }

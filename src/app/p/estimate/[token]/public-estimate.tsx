@@ -54,7 +54,7 @@ export function PublicEstimate(p: Props) {
         recipient={p.recipient}
         address={p.address}
         items={items}
-        totals={{ ...totals, taxLabel: "HST" }}
+        totals={totals}
         message={p.estimate.message}
         terms={p.estimate.terms}
         renderOptional={

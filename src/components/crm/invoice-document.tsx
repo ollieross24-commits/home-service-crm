@@ -40,7 +40,7 @@ export function InvoiceDocument({
           )}
           <p className="text-[13px] text-muted-foreground">{[org.addressLine1, org.city].filter(Boolean).join(", ")}</p>
           <p className="text-[13px] text-muted-foreground">{[org.phone, org.email].filter(Boolean).join(" · ")}</p>
-          {org.taxNumber && <p className="text-[12px] text-subtle-foreground">GST/HST {org.taxNumber}</p>}
+          {org.taxNumber && <p className="text-[12px] text-subtle-foreground">Tax # {org.taxNumber}</p>}
         </div>
         <div className="sm:text-right">
           <p className="text-[12px] font-semibold uppercase tracking-wider text-primary">{status === "void" ? "Void invoice" : "Invoice"}</p>
@@ -78,7 +78,7 @@ export function InvoiceDocument({
       <div className="ml-auto mt-5 w-full max-w-xs space-y-1 text-[14px]">
         <L label="Subtotal" v={formatMoney(totals.subtotalCents)} />
         {totals.discountCents > 0 && <L label="Discount" v={`−${formatMoney(totals.discountCents)}`} />}
-        <L label="HST" v={formatMoney(totals.taxCents)} />
+        {totals.taxCents > 0 && <L label="Tax (15%)" v={formatMoney(totals.taxCents)} />}
         <div className="flex justify-between border-t border-border pt-2 text-[16px] font-semibold">
           <span>Total</span>
           <span className="tabular">{formatMoney(totals.totalCents)}</span>

@@ -33,7 +33,7 @@ test("sign-up stays open for new businesses (from the login page)", async ({ bro
   await ctx.close();
 });
 
-test("owner edits company settings, hours and tax rates", async ({ page }) => {
+test("owner edits company settings, hours and the tax switch", async ({ page }) => {
   await signIn(page, OWNER.email, OWNER.password);
   await page.goto("/settings");
   await page.getByLabel("Phone").fill("902-555-0100");
@@ -50,7 +50,7 @@ test("owner edits company settings, hours and tax rates", async ({ page }) => {
   await expect(page.getByText("Please check the highlighted fields.").first()).toBeVisible();
 
   await page.goto("/settings/taxes");
-  await expect(page.getByRole("cell", { name: "15.00%" })).toBeVisible();
+  await expect(page.getByRole("switch", { name: "Add 15% tax to new estimates and invoices" })).toHaveAttribute("aria-checked", "true");
 
   await page.goto("/settings/hours");
   await expect(page.getByText("Islander Day").first()).toBeVisible();

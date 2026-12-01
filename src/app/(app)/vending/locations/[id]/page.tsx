@@ -24,7 +24,7 @@ export default async function SitePage({ params }: { params: Promise<{ id: strin
   if (!d) notFound();
   const s = d.s;
   const [hosts, payouts] = await Promise.all([can(actor, "vending.manage") ? listCustomers(actor, { pageSize: 200 }).then((r) => r.rows) : Promise.resolve([]), can(actor, "vending.payouts") ? listPayouts(actor, id) : Promise.resolve([])]);
-  const split = s.commissionType === "none" ? "No commission" : s.commissionType === "flat_monthly" ? `${formatMoney(s.flatMonthlyCents)} per month` : `${s.commissionBps / 100}% of ${s.commissionType === "percent_gross" ? "sales before tax" : "profit after product cost & fees"}`;
+  const split = s.commissionType === "none" ? "No commission" : s.commissionType === "flat_monthly" ? `${formatMoney(s.flatMonthlyCents)} per month` : `${s.commissionBps / 100}% of ${s.commissionType === "percent_gross" ? "sales" : "profit after product cost & fees"}`;
   return (
     <>
       <PageHeader

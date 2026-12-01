@@ -52,31 +52,26 @@ test("invoice a completed job, collect payments, refund, and see it in the books
   await page.getByRole("dialog").getByRole("button", { name: "Refund" }).click();
   await expect(page.getByText("Refund recorded")).toBeVisible();
 
-  // Books: revenue 370, refund 20 (pre-tax), HST 55.50 - 3.00
+  // Books: revenue 370, refund 20 (pre-tax)
   await page.goto("/profit");
   await expect(page.getByText("Service revenue")).toBeVisible();
   await expect(page.getByRole("row", { name: /Service revenue/ })).toContainText("$370.00");
   await expect(page.getByRole("row", { name: /Refunds & returns/ })).toContainText("$20.00");
-  await page.goto("/profit?tab=hst");
-  await expect(page.getByRole("row", { name: /collected \(line 105\)/ })).toContainText("$52.50");
 });
 
-test("expense with a receipt photo counts as an HST credit", async ({ page }) => {
+test("expense with a receipt photo is recorded", async ({ page }) => {
   await signIn(page, OWNER.email, PW);
   await page.goto("/expenses?new=1");
   const dlg = page.getByRole("dialog");
   await dlg.getByLabel("Attach receipt").setInputFiles(path.join(__dirname, "receipt.png"));
   await expect(dlg.getByText("Receipt attached")).toBeVisible();
   await dlg.getByLabel("Paid to").fill("Canadian Tire");
-  await dlg.getByLabel("Amount before tax ($)").fill("40");
-  await dlg.getByLabel("GST/HST paid ($)").fill("6");
+  await dlg.getByLabel("Amount ($)").fill("46");
   await dlg.getByRole("button", { name: "Save expense" }).click();
   await expect(page.getByText("Expense saved")).toBeVisible();
   await expect(page.getByRole("cell", { name: "Canadian Tire", exact: true })).toBeVisible();
   await expect(page.getByLabel("Open receipt")).toBeVisible();
-  await page.goto("/profit?tab=hst");
-  await expect(page.getByRole("row", { name: /Input tax credits/ })).toContainText("$6.00");
-  await expect(page.getByRole("row", { name: /Net tax to remit/ })).toContainText("$46.50");
+  await expect(page.getByRole("cell", { name: "$46.00" })).toBeVisible();
 });
 
 test("reports export CSV", async ({ page }) => {

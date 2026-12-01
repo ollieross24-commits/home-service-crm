@@ -1,5 +1,6 @@
 "use client";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
+import { TAX_RATE_BPS } from "@/lib/tax";
 import { GripVertical, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/input";
@@ -88,6 +89,13 @@ export function LineItemsEditor({
   }, [items, discount]);
 
   const update = (key: string, patch: Partial<EditorItem>) => onChange(items.map((i) => (i.key === key ? { ...i, ...patch } : i)));
+  // One tax switch for the whole document: every line gets 15% or nothing.
+  const [taxOn, setTaxOn] = useState(() => (items.length ? items.some((i) => i.taxRateBps !== null) : defaultTaxBps !== null));
+  const lineTax = taxOn ? TAX_RATE_BPS : null;
+  const setTax = (on: boolean) => {
+    setTaxOn(on);
+    onChange(items.map((i) => ({ ...i, taxRateBps: on ? TAX_RATE_BPS : null })));
+  };
   const duration = items.filter((i) => !i.optional || i.selected).reduce((s, i) => s + (i.durationMinutes ?? 0), 0);
 
   return (
@@ -123,10 +131,6 @@ export function LineItemsEditor({
             </div>
             <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 pl-0 text-[12.5px] text-muted-foreground md:pl-6">
               <label className="flex items-center gap-1.5">
-                <Checkbox checked={it.taxRateBps !== null} onCheckedChange={(v) => update(it.key, { taxRateBps: v ? (defaultTaxBps ?? 1500) : null })} />
-                Taxable{it.taxRateBps !== null && ` (${it.taxRateBps / 100}%)`}
-              </label>
-              <label className="flex items-center gap-1.5">
                 Minutes
                 <Input
                   type="number"
@@ -157,7 +161,7 @@ export function LineItemsEditor({
           value=""
           onChange={(e) => {
             const s = services.find((x) => x.id === e.target.value);
-            if (s) onChange([...items, itemFromService(s)]);
+            if (s) onChange([...items, { ...itemFromService(s), taxRateBps: lineTax }]);
           }}
         >
           <option value="">+ Add from price book…</option>
@@ -170,7 +174,7 @@ export function LineItemsEditor({
         <Button
           type="button"
           variant="secondary"
-          onClick={() => onChange([...items, { key: newKey(), serviceId: null, name: "", description: "", quantity: "1", price: "", taxRateBps: defaultTaxBps, durationMinutes: 60, optional: false, selected: true }])}
+          onClick={() => onChange([...items, { key: newKey(), serviceId: null, name: "", description: "", quantity: "1", price: "", taxRateBps: lineTax, durationMinutes: 60, optional: false, selected: true }])}
         >
           <Plus /> Custom item
         </Button>
@@ -190,9 +194,12 @@ export function LineItemsEditor({
           </div>
           <span className="tabular">{totals.discountCents ? `−${formatMoney(totals.discountCents)}` : formatMoney(0)}</span>
         </div>
-        {totals.taxBreakdown.map((t) => (
-          <Row key={t.rateBps} label={`Tax ${t.rateBps / 100}%`} value={formatMoney(t.taxCents)} />
-        ))}
+        <label className="flex items-center justify-between gap-2">
+          <span className="flex items-center gap-2 text-muted-foreground">
+            <Checkbox checked={taxOn} onCheckedChange={(v) => setTax(v === true)} aria-label="Add 15% tax" /> Add 15% tax
+          </span>
+          <span className="tabular">{formatMoney(totals.taxCents)}</span>
+        </label>
         <Row label="Total" value={formatMoney(totals.totalCents)} strong />
         {duration > 0 && <p className="pt-1 text-right text-[12px] text-subtle-foreground">Estimated time: {Math.floor(duration / 60)}h {duration % 60 ? `${duration % 60}m` : ""}</p>}
       </div>

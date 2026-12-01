@@ -305,3 +305,14 @@ export const updateIndustries = defineCommand({
     await emit({ type: "organization.industries_changed", entityType: "organization", entityId: actor.organizationId, payload: { industries: input.industries } });
   },
 });
+
+/** The only tax setting: whether new estimates, invoices, jobs and plans add 15% tax by default. */
+export const setChargeTax = defineCommand({
+  name: "organizations.setChargeTax",
+  permission: "settings.manage",
+  input: z.object({ chargeTax: z.boolean() }),
+  run: async ({ tx, actor }, input) => {
+    const [o] = await tx.select({ settings: organizations.settings }).from(organizations).where(eq(organizations.id, actor.organizationId));
+    await tx.update(organizations).set({ settings: { ...(o?.settings ?? {}), chargeTax: input.chargeTax } }).where(eq(organizations.id, actor.organizationId));
+  },
+});

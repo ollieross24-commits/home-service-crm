@@ -35,7 +35,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
             </Link>
           ))}
           <Link href="/profit" className="whitespace-nowrap rounded-md px-3 py-1.5 text-[13.5px] text-muted-foreground hover:bg-surface-2">
-            Profit, HST & balance sheet →
+            Profit & balance sheet →
           </Link>
         </nav>
         <Card>

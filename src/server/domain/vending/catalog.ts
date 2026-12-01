@@ -14,10 +14,9 @@ import { nextNumber } from "../_core/sequences";
 
 export const MACHINE_KINDS = ["snack", "drink", "combo", "coffee", "fresh_food", "rental_kiosk", "other"] as const;
 
-/** HST included in vending prices: the business's default tax rate (machines show tax-in prices). */
-export async function vendingTaxBps(tx: Tx, organizationId: string) {
-  const [t] = await tx.select({ bps: taxRates.rateBps }).from(taxRates).where(and(eq(taxRates.organizationId, organizationId), eq(taxRates.isDefault, true))).limit(1);
-  return t?.bps ?? 0;
+/** Vending sales aren't split for tax automatically (tax is up to the business), so no tax portion is taken out. */
+export async function vendingTaxBps(_tx: Tx, _organizationId: string) {
+  return 0;
 }
 /** Tax portion of a tax-included amount. */
 export const includedTax = (gross: number, bps: number) => (bps > 0 ? Math.round(gross - gross / (1 + bps / 10000)) : 0);

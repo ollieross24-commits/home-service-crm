@@ -24,7 +24,7 @@ export function CompanyForm({ org, canEdit }: { org: Org; canEdit: boolean }) {
             <TextField name="email" label="Email" type="email" defaultValue={org.email ?? ""} />
             <TextField name="phone" label="Phone" type="tel" defaultValue={org.phone ?? ""} />
             <TextField name="website" label="Website" type="url" defaultValue={org.website ?? ""} placeholder="https://" />
-            <TextField name="taxNumber" label="GST/HST number" defaultValue={org.taxNumber ?? ""} placeholder="123456789 RT0001" />
+            <TextField name="taxNumber" label="Tax number (optional, shown on invoices)" defaultValue={org.taxNumber ?? ""} placeholder="123456789 RT0001" />
             <TextField name="addressLine1" label="Address" defaultValue={org.addressLine1 ?? ""} className="sm:col-span-2" />
             <TextField name="addressLine2" label="Address line 2" defaultValue={org.addressLine2 ?? ""} className="sm:col-span-2" />
             <TextField name="city" label="City" defaultValue={org.city ?? ""} />

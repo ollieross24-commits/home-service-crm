@@ -16,7 +16,7 @@ import { saveCategoryAction, saveServiceAction } from "../catalog-actions";
 
 const UNITS = { flat: "Flat rate", each: "Each", hour: "Per hour", sqft: "Per sq ft", linear_ft: "Per linear ft", window: "Per window", story: "Per storey" } as const;
 
-export function PriceBook({ services, categories, taxes, canEdit }: { services: ServiceRow[]; categories: { id: string; name: string }[]; taxes: { id: string; name: string }[]; canEdit: boolean }) {
+export function PriceBook({ services, categories, canEdit }: { services: ServiceRow[]; categories: { id: string; name: string }[]; canEdit: boolean }) {
   const [editing, setEditing] = useState<ServiceRow | "new" | null>(null);
   const [catOpen, setCatOpen] = useState(false);
   const s = editing === "new" ? null : editing;
@@ -48,7 +48,6 @@ export function PriceBook({ services, categories, taxes, canEdit }: { services: 
               <TH className="hidden md:table-cell">Category</TH>
               <TH className="text-right">Price</TH>
               <TH className="hidden sm:table-cell text-right">Time</TH>
-              <TH className="hidden sm:table-cell">Tax</TH>
               <TH className="w-10" />
             </TR>
           </THead>
@@ -69,7 +68,6 @@ export function PriceBook({ services, categories, taxes, canEdit }: { services: 
                   <span className="block text-[11.5px] text-muted-foreground">{UNITS[sv.unit]}</span>
                 </TD>
                 <TD className="hidden text-right tabular text-muted-foreground sm:table-cell">{sv.defaultDurationMinutes} min</TD>
-                <TD className="hidden text-muted-foreground sm:table-cell">{sv.taxable ? "Taxable" : "Exempt"}</TD>
                 <TD>
                   {canEdit && (
                     <Button variant="ghost" size="icon-sm" aria-label={`Edit ${sv.name}`} onClick={() => setEditing(sv)}>
@@ -110,19 +108,9 @@ export function PriceBook({ services, categories, taxes, canEdit }: { services: 
                   <TextField name="defaultPrice" label="Default price ($)" inputMode="decimal" defaultValue={centsToInput(s?.defaultPriceCents ?? 0)} hint="0 = priced per quote" />
                   <TextField name="defaultDurationMinutes" label="Typical time (minutes)" type="number" min={0} step={15} defaultValue={s?.defaultDurationMinutes ?? 60} />
                   <TextField name="color" label="Calendar color" type="color" defaultValue={s?.color ?? "#0e7490"} className="w-32" />
-                  <SelectField name="taxRateId" label="Tax rate" defaultValue={s?.taxRateId ?? ""}>
-                    <option value="">Default rate</option>
-                    {taxes.map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {t.name}
-                      </option>
-                    ))}
-                  </SelectField>
                 </div>
                 <div className="flex gap-6">
-                  <label className="flex items-center gap-2 text-[13.5px]">
-                    <Checkbox name="taxable" defaultChecked={s?.taxable ?? true} /> Taxable
-                  </label>
+                  <input type="hidden" name="taxable" value="on" />
                   <label className="flex items-center gap-2 text-[13.5px]">
                     <Checkbox name="active" defaultChecked={s?.active ?? true} /> Available
                   </label>

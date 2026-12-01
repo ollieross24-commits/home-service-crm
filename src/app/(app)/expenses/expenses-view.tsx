@@ -36,7 +36,7 @@ export function ExpensesView(p: {
       <Card>
         <CardHeader
           title={`${p.totals.count} expenses`}
-          description={`${formatMoney(p.totals.amountCents)} before tax · ${formatMoney(p.totals.taxCents)} HST to claim back`}
+          description={`${formatMoney(p.totals.amountCents + p.totals.taxCents)} spent`}
           actions={
             p.perms.create && (
               <Button
@@ -60,7 +60,6 @@ export function ExpensesView(p: {
                 <TH>Vendor</TH>
                 <TH className="hidden md:table-cell">Category</TH>
                 <TH className="text-right">Amount</TH>
-                <TH className="hidden sm:table-cell text-right">HST</TH>
                 <TH className="w-20" />
               </TR>
             </THead>
@@ -73,8 +72,7 @@ export function ExpensesView(p: {
                     {r.description && <p className="max-w-60 truncate text-[12.5px] text-muted-foreground">{r.description}</p>}
                   </TD>
                   <TD className="hidden text-muted-foreground md:table-cell">{r.categoryName}</TD>
-                  <TD className="text-right tabular">{formatMoney(r.amountCents)}</TD>
-                  <TD className="hidden text-right tabular text-muted-foreground sm:table-cell">{formatMoney(r.taxCents)}</TD>
+                  <TD className="text-right tabular">{formatMoney(r.totalCents)}</TD>
                   <TD>
                     <div className="flex justify-end">
                       {r.receiptFileId && (
@@ -188,8 +186,8 @@ export function ExpensesView(p: {
                     ))}
                   </SelectField>
                   <TextField name="description" label="Note" defaultValue={e?.description ?? ""} />
-                  <TextField name="amount" label="Amount before tax ($)" inputMode="decimal" defaultValue={e ? centsToInput(e.amountCents) : ""} required />
-                  <TextField name="tax" label="GST/HST paid ($)" inputMode="decimal" defaultValue={e ? centsToInput(e.taxCents) : ""} hint="Claimable as an input tax credit." />
+                  <TextField name="amount" label="Amount ($)" inputMode="decimal" defaultValue={e ? centsToInput(e.amountCents) : ""} required />
+                  <input type="hidden" name="tax" value={e ? centsToInput(e.taxCents) : "0"} />
                   <SelectField name="paymentMethod" label="Paid by" defaultValue={e?.paymentMethod ?? "card"}>
                     <option value="card">Credit card</option>
                     <option value="debit">Debit</option>

@@ -237,11 +237,11 @@ export function MachineDetail(p: Props) {
                 ))}
               </SelectField>
               <div className="grid gap-3 sm:grid-cols-2">
-                <TextField name="price" label="Sale price ($, before tax)" inputMode="decimal" required />
+                <TextField name="price" label="Sale price ($)" inputMode="decimal" required />
                 <TextField name="soldOn" label="Sold on" type="date" defaultValue={p.today} required />
               </div>
               <label className="flex items-center gap-2 text-[13.5px]">
-                <Checkbox name="chargeTax" defaultChecked /> Charge HST
+                <Checkbox name="chargeTax" defaultChecked /> Add 15% tax
               </label>
               <TextField name="note" label="Note on invoice" />
               {p.machine.purchaseCostCents != null && <p className="text-[12.5px] text-muted-foreground">You paid {formatMoney(p.machine.purchaseCostCents)} for it.</p>}
@@ -435,7 +435,7 @@ function RevenueForm({ machineId, kiosk, today }: { machineId: string; kiosk: bo
           <div className="grid gap-3 sm:grid-cols-3">
             <TextField name="periodStart" label="From" type="date" required />
             <TextField name="periodEnd" label="To" type="date" defaultValue={today} required />
-            <TextField name="gross" label="Gross ($, incl. tax)" inputMode="decimal" required />
+            <TextField name="gross" label="Gross ($)" inputMode="decimal" required />
             <TextField name="fees" label="Fees ($)" inputMode="decimal" />
             <TextField name="transactions" label={kiosk ? "Rentals" : "Transactions"} type="number" min={0} />
             {kiosk && <TextField name="unitsLost" label="Units not returned" type="number" min={0} />}

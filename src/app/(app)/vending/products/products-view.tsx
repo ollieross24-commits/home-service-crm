@@ -20,12 +20,12 @@ export function ProductsView({ rows, canManage }: { rows: Row[]; canManage: bool
   const [receive, setReceive] = useState<Row | null>(null);
   const [count, setCount] = useState<Row | null>(null);
   const e = edit === "new" ? null : edit;
-  const margin = (r: Row) => (r.priceCents ? Math.round(((r.priceCents / 1.15 - r.unitCostCents) / (r.priceCents / 1.15)) * 100) : null);
+  const margin = (r: Row) => (r.priceCents ? Math.round(((r.priceCents - r.unitCostCents) / r.priceCents) * 100) : null);
   return (
     <Card>
       <CardHeader
         title={`Products · ${rows.filter((r) => r.active).length}`}
-        description="Margin is worked out on the price before 15% HST."
+        description="Margin = (price − cost) ÷ price."
         actions={
           canManage && (
             <Button size="sm" onClick={() => setEdit("new")}>
@@ -96,7 +96,7 @@ export function ProductsView({ rows, canManage }: { rows: Row[]; canManage: bool
                   <TextField name="category" label="Category" placeholder="Chips, Candy, Drinks…" defaultValue={e?.category ?? ""} />
                   <TextField name="sku" label="SKU / UPC" defaultValue={e?.sku ?? ""} />
                   <TextField name="unitCost" label="Your cost per unit ($)" inputMode="decimal" defaultValue={e?.unitCost ?? ""} required />
-                  <TextField name="price" label="Selling price ($, incl. tax)" inputMode="decimal" defaultValue={e?.price ?? ""} required />
+                  <TextField name="price" label="Selling price ($)" inputMode="decimal" defaultValue={e?.price ?? ""} required />
                   <TextField name="caseSize" label="Units per case" type="number" min={1} defaultValue={e?.caseSize ?? 1} />
                   <TextField name="reorderPoint" label="Reorder when warehouse has" type="number" min={0} defaultValue={e?.reorderPoint ?? 0} />
                 </div>

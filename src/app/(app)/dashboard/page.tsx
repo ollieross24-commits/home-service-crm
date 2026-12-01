@@ -58,7 +58,6 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     { label: "Company details", done: Boolean(setup.org.phone && setup.org.addressLine1 && setup.org.email), href: "/settings" },
     { label: "Logo & branding", done: Boolean(setup.org.logoUrl), href: "/settings" },
     { label: "Price book", done: true, href: "/settings/pricebook" },
-    { label: "Tax rates", done: setup.taxes > 0, href: "/settings/taxes" },
     { label: "Invite your team", done: setup.members > 1 || setup.invites > 0, href: "/team?invite=1" },
     { label: "Connect email sending", done: emailProviderStatus().connected, href: "/settings/integrations" },
     { label: "First customer", done: d.todayJobs.length > 0 || d.completed.count > 0 || d.newLeads > 0, href: "/customers?new=1" },

@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-01 — Tax is one switch
+- Owner decision: tax rules and filing are left to the business. Settings → Tax is now a single switch, "Add 15% tax to new estimates, invoices, jobs and plans" (on by default). Each estimate, invoice, job and plan has its own "Add 15% tax" checkbox instead of per-line tax rates.
+- Removed: the tax-rate table, per-service tax settings in the price book, the GST/HST return report, the HST field on expenses (one amount now), and automatic tax-included math on vending sales, payouts and margins. Documents only show a "Tax (15%)" line when tax was added. The optional tax number still prints on invoices.
+- Unchanged: payroll deductions (CPP, EI, income tax) — tell us if those should go too.
+
 ## 2026-12-01 — Subscriptions, Stripe Connect and website forms
 - Businesses that sign up get a 14-day trial, then subscribe through Stripe Checkout on the platform's Stripe account; webhooks activate, flag failed payments and pause accounts (data kept). Settings → Payments & subscription; Stripe customer portal for card changes and cancelling. Your business and existing businesses are exempt.
 - Stripe Connect: each business connects its own Stripe in one click; its customers' card payments, refunds and disputes go through its own account. Businesses that haven't connected can't take cards (fixes the risk of every business's payments landing in the platform account). Webhook events are checked against the account the payment was made on.

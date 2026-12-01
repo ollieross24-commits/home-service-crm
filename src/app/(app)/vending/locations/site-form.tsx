@@ -39,7 +39,7 @@ export function SiteForm({ hosts, initial, onDone }: { hosts: { id: string; name
           <legend className="px-1 text-[13.5px] font-medium">Host&apos;s split</legend>
           <div className="grid gap-3 sm:grid-cols-2">
             <SelectField name="commissionType" label="How the host is paid" value={type} onChange={(e) => setType(e.target.value)}>
-              <option value="percent_gross">% of sales (before tax)</option>
+              <option value="percent_gross">% of sales</option>
               <option value="percent_net">% of profit (after product cost & fees)</option>
               <option value="flat_monthly">Flat monthly rent</option>
               <option value="none">Nothing</option>

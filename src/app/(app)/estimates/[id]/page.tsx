@@ -79,7 +79,7 @@ export default async function EstimatePage({ params }: { params: Promise<{ id: s
           recipient={{ name: e.recipientName, email: e.recipientEmail }}
           address={address}
           items={e.items.map((i) => ({ ...i, quantity: Number(i.quantity) }))}
-          totals={{ subtotalCents: est.subtotalCents, discountCents: est.discountCents, taxCents: est.taxCents, totalCents: est.totalCents, taxLabel: "HST" }}
+          totals={{ subtotalCents: est.subtotalCents, discountCents: est.discountCents, taxCents: est.taxCents, totalCents: est.totalCents }}
           message={est.message}
           terms={est.terms}
         />

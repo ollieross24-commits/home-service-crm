@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import { requirePagePermission } from "@/server/auth/context";
 import { can } from "@/server/domain/_core/actor";
-import { listTaxRates } from "@/server/domain/organizations";
-import { TaxRates } from "./tax-rates";
+import { getOrganization } from "@/server/domain/organizations";
+import { TaxToggle } from "./tax-toggle";
 
-export const metadata: Metadata = { title: "Tax rates" };
+export const metadata: Metadata = { title: "Tax" };
 
-export default async function TaxesPage() {
+export default async function TaxPage() {
   const actor = await requirePagePermission(["settings.view", "settings.manage"]);
-  const rates = await listTaxRates(actor);
-  return <TaxRates rates={rates.map((r) => ({ id: r.id, name: r.name, rateBps: r.rateBps, isDefault: r.isDefault, active: r.active }))} canEdit={can(actor, "settings.manage")} />;
+  const org = await getOrganization(actor);
+  return <TaxToggle on={org.settings.chargeTax !== false} canEdit={can(actor, "settings.manage")} />;
 }

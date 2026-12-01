@@ -13,7 +13,7 @@ export async function editorServices(actor: Actor): Promise<{ services: EditorSe
       description: s.description,
       defaultPriceCents: s.defaultPriceCents,
       defaultDurationMinutes: s.defaultDurationMinutes,
-      taxRateBps: tax.rateFor(s),
+      taxRateBps: tax.rateFor(),
       color: s.color,
     })),
   };

@@ -33,6 +33,8 @@ export type OrgSettings = {
   minBookingNoticeHours?: number;
   /** Shown on invoices for non-card payments, e.g. e-Transfer address. */
   paymentInstructions?: string;
+  /** Add 15% tax to new estimates, invoices, jobs and plans (can be switched per document). Default on. */
+  chargeTax?: boolean;
 };
 
 export type Branding = { primaryColor?: string; accentColor?: string };

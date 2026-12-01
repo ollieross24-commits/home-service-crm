@@ -39,7 +39,7 @@ describe("vending setup", () => {
 });
 
 describe("restocking", () => {
-  it("sales come from counts between visits; loading takes warehouse stock; cash is booked with HST split", async () => {
+  it("sales come from counts between visits; loading takes warehouse stock; cash is booked as sales (tax is up to the business)", async () => {
     const o = await setup();
     await receiveStock.orThrow(o.actor, { productId: o.chips.id, cases: 1 });
     await receiveStock.orThrow(o.actor, { productId: o.bar.id, units: 20 });
@@ -60,8 +60,8 @@ describe("restocking", () => {
       where l.organization_id = ${o.actor.organizationId} group by 1`);
     const k = (key: string) => lines.find((x) => x.key === key)!;
     expect(k("cash").d).toBe(2860);
-    expect(k("hst_payable").c).toBe(373); // $28.60 includes 15% HST → $3.73
-    expect(k("vending_sales").c).toBe(2487);
+    expect(k("vending_sales").c).toBe(2860); // no automatic tax split
+    expect(lines.find((x) => x.key === "hst_payable")?.c ?? 0).toBe(0);
   });
 
   it("forecast estimates how empty machines are and the pick list totals what to load", async () => {
@@ -109,13 +109,13 @@ describe("QR reports", () => {
 });
 
 describe("host payouts, rentals, machine sales and profit", () => {
-  it("percent-of-sales commission excludes HST; paying it books the expense once; overlapping payouts are refused", async () => {
+  it("percent-of-sales commission; paying it books the expense once; overlapping payouts are refused", async () => {
     const o = await setup();
     const start = today().slice(0, 8) + "01";
     await addRevenue.orThrow(o.actor, { machineId: o.m.id, channel: "card", periodStart: start, periodEnd: today(), gross: "115.00", fees: "4.00", transactions: 50 });
     await recordVisit.orThrow(o.actor, { machineId: o.m.id, cashCollected: "57.50", lines: [] });
     const p = await previewPayout(o.actor, { siteId: o.site.id, periodStart: start, periodEnd: today() });
-    expect(p).toMatchObject({ grossCents: 17250, taxCents: 2250, feesCents: 400, amountCents: 1500 }); // 10% of 150.00
+    expect(p).toMatchObject({ grossCents: 17250, taxCents: 0, feesCents: 400, amountCents: 1725 }); // 10% of 172.50
     const created = await createPayout.orThrow(o.actor, { siteId: o.site.id, periodStart: start, periodEnd: today() });
     expect((await createPayout(o.actor, { siteId: o.site.id, periodStart: start, periodEnd: today() })).ok).toBe(false);
     await payPayout.orThrow(o.actor, { id: created.id, paidOn: today(), method: "etransfer" });
@@ -124,7 +124,7 @@ describe("host payouts, rentals, machine sales and profit", () => {
     expect(entries).toHaveLength(1);
     const prof = await vendingProfit(o.actor, start, today());
     const row = prof.machines.find((x) => x.code === "VM-0001")!;
-    expect(row).toMatchObject({ salesCents: 15000, feesCents: 400, hostCents: 1500, profitCents: 15000 - 400 - 1500 });
+    expect(row).toMatchObject({ salesCents: 17250, feesCents: 400, hostCents: 1725, profitCents: 17250 - 400 - 1725 });
   });
 
   it("rental kiosk income imports from CSV; bad rows are reported without stopping the rest", async () => {
@@ -137,7 +137,7 @@ describe("host payouts, rentals, machine sales and profit", () => {
     ]);
     expect(res.map((r) => r.ok)).toEqual([true, false]);
     const prof = await vendingProfit(o.actor, "2026-11-01", "2026-11-30");
-    expect(prof.machines.find((x) => x.id === k.id)).toMatchObject({ rentals: 92, unitsLost: 1, salesCents: 20000 });
+    expect(prof.machines.find((x) => x.id === k.id)).toMatchObject({ rentals: 92, unitsLost: 1, salesCents: 23000 });
   });
 
   it("selling a machine invoices the buyer, removes it from the fleet and shows the margin", async () => {

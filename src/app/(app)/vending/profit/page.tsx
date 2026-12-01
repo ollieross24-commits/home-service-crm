@@ -42,7 +42,7 @@ export default async function VendingProfitPage({ searchParams }: { searchParams
   const t = d.totals;
   return (
     <>
-      <PageHeader title="Vending profit" description={`${from} to ${to}. Sales are before HST; product cost comes from what sold between visits; host commissions are each location's payouts split by machine sales.`} />
+      <PageHeader title="Vending profit" description={`${from} to ${to}. Product cost comes from what sold between visits; host commissions are each location's payouts split by machine sales.`} />
       <div className="mb-4">
         <Suspense>
           <UrlSelect param="period" label="Period" options={[{ value: "", label: "This month" }, { value: "quarter", label: "This quarter" }, { value: "year", label: "This year" }, { value: "last_year", label: "Last year" }]} />

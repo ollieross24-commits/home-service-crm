@@ -26,7 +26,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
   });
   return (
     <>
-      <PageHeader title="Expenses" description="What the business spends, with receipts and the HST you can claim back." />
+      <PageHeader title="Expenses" description="What the business spends, with receipts." />
       <div className="mb-3 flex flex-wrap gap-2">
         <Suspense>
           <UrlSearchInput placeholder="Search vendor or note" className="min-w-52 flex-1" />

@@ -47,10 +47,8 @@ export function PayoutsView({ rows, sites, defaults, today }: { rows: Row[]; sit
               </div>
               {preview && (
                 <div className="mt-3 grid gap-1 rounded-lg bg-surface-2 p-3 text-[13.5px] sm:grid-cols-2">
-                  <span>Sales recorded (incl. tax)</span>
+                  <span>Sales recorded</span>
                   <span className="tabular sm:text-right">{formatMoney(preview.grossCents)}</span>
-                  <span>HST (not shared)</span>
-                  <span className="tabular sm:text-right">−{formatMoney(preview.taxCents)}</span>
                   <span>Processing fees</span>
                   <span className="tabular sm:text-right">−{formatMoney(preview.feesCents)}</span>
                   <span>Product cost</span>
