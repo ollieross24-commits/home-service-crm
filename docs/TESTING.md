@@ -26,7 +26,11 @@ npm test            # unit + integration (uses database crm_test)
 npm run e2e         # browser tests (uses database crm_e2e, starts the app on :3100)
 ```
 
-## Latest results (2026-12-01, Phase 7 part 1)
+## Latest results (2026-12-01, Phase 7 part 2)
+- Vitest: 123 passed — adds marketing (6): CASL audience (express, implied within 2 years, no consent, opted out, no address; texting STOP doesn't unsubscribe email), segment filters, audience frozen at launch and late opt-outs skipped, STOP line, email recorded as not sent with unsubscribe link, empty audience blocked, schedule then stop, signed unsubscribe tokens (tampering rejected) and consent removal, merge with shared campaign.
+- Playwright desktop: 21 passed — adds building an email campaign with a live audience count, sending through the cron endpoint (recorded as not sent), and unsubscribing from the emailed link.
+
+## Results at Phase 7 part 1
 - Vitest: 117 passed — adds automations (5): reminder planned once per start time and re-planned when the job moves, review request rules (link required, once per 6 months, STOP line), overdue reminder skipped once paid, switching off cancels waiting runs, undeliverable texts recorded as failed, staff-entered leads get no auto-reply; quote form (4): lead with QR source and consent carried to customer, contact required, honeypot, rate limit, instant reply.
 - Playwright desktop: 20 passed — adds visitor submits the quote form from the QR link (validation, services, consent) → lead with QR source; QR code shown in settings; switch on an automation and change its timing.
 

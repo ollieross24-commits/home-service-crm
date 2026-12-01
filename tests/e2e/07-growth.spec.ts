@@ -46,3 +46,33 @@ test("public quote form → lead; QR code in settings; automations can be switch
   const [a] = await db`select enabled, offset_minutes from automations where recipe = 'appointment_reminder'`;
   expect(a).toMatchObject({ enabled: true, offset_minutes: -1080 });
 });
+
+test("email campaign: live audience count, draft, send (recorded as not sent), unsubscribe link works", async ({ page, request, browser }) => {
+  await signIn(page, OWNER.email, PW);
+  await page.goto("/marketing");
+  await page.getByRole("link", { name: "New campaign" }).click();
+  await page.getByLabel("Name").fill("Spring windows");
+  await page.getByLabel("Send by").selectOption("email");
+  await expect(page.getByText(/opted in · \d+ customers from the last 2 years/)).toBeVisible();
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await page.waitForURL(/\/marketing\/[0-9a-f-]{36}$/);
+  await page.getByRole("checkbox", { name: "I've checked the message and audience" }).click();
+  await page.getByRole("button", { name: "Send now" }).click();
+  await expect(page.getByText(/Sending started/)).toBeVisible();
+
+  // the every-minute cron sends the batch
+  const env = (await import("dotenv")).config({ path: ".env.e2e", processEnv: {} }).parsed!;
+  const r = await request.get("/api/cron/events", { headers: { authorization: `Bearer ${env.CRON_SECRET}` } });
+  expect(r.ok()).toBe(true);
+  await page.reload();
+  await expect(page.getByText(/not sent: [1-9]/)).toBeVisible();
+
+  const [mail] = await db`select html from outbound_emails where category = 'campaign' order by created_at desc limit 1`;
+  const path = String(mail.html).match(/\/u\/[A-Za-z0-9_.-]+/)![0];
+  const ctx = await browser.newContext();
+  const visitor = await ctx.newPage();
+  await visitor.goto(path);
+  await visitor.getByRole("button", { name: "Unsubscribe from emails" }).click();
+  await expect(visitor.getByText("You're unsubscribed.")).toBeVisible();
+  await ctx.close();
+});

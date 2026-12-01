@@ -261,16 +261,16 @@ Maps every requirement in the Master Build Prompt to a status. Statuses: Not sta
 | P7 | P Automations (P7) | Retries | Implemented |
 | P8 | P Automations (P7) | Duplicate prevention | Tested |
 | P9 | P Automations (P7) | Consent checks | Tested |
-| Q1 | Q Marketing (P7) | SMS campaigns | Not started |
-| Q2 | Q Marketing (P7) | Segmentation | Not started |
-| Q3 | Q Marketing (P7) | Email campaigns | Not started |
-| Q4 | Q Marketing (P7) | Seasonal promos | Not started |
+| Q1 | Q Marketing (P7) | SMS campaigns | Tested (simulated Quo) |
+| Q2 | Q Marketing (P7) | Segmentation | Tested |
+| Q3 | Q Marketing (P7) | Email campaigns | Tested (email disconnected) |
+| Q4 | Q Marketing (P7) | Seasonal promos | Implemented |
 | Q5 | Q Marketing (P7) | Referrals | Not started |
 | Q6 | Q Marketing (P7) | QR codes | Tested |
 | Q7 | Q Marketing (P7) | Google review link (D6) | Tested |
 | Q8 | Q Marketing (P7) | Attribution | Not started |
-| Q9 | Q Marketing (P7) | Performance | Not started |
-| Q10 | Q Marketing (P7) | Consent + unsubscribe (CASL) | In progress |
+| Q9 | Q Marketing (P7) | Performance | Implemented |
+| Q10 | Q Marketing (P7) | Consent + unsubscribe (CASL) | Tested |
 | R1 | R Settings (P1+) | Price book | Tested |
 | R2 | R Settings (P1+) | Services | Tested |
 | R3 | R Settings (P1+) | Categories | Tested |

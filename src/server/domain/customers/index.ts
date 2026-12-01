@@ -272,6 +272,7 @@ export const CUSTOMER_REFERENCES: { table: string; column: string }[] = [
   { table: "customer_payment_profiles", column: "customer_id" },
   { table: "service_plans", column: "customer_id" },
   { table: "conversations", column: "customer_id" },
+  { table: "campaign_recipients", column: "customer_id" },
 ];
 
 export const mergeCustomers = defineCommand({
@@ -290,6 +291,8 @@ export const mergeCustomers = defineCommand({
     await tx.update(addresses).set({ isPrimary: false }).where(eq(addresses.customerId, source.id));
     // One saved card per provider: keep the target's if both have one.
     await tx.execute(sql`delete from customer_payment_profiles s where s.customer_id = ${source.id} and exists (select 1 from customer_payment_profiles t where t.customer_id = ${target.id} and t.provider = s.provider)`);
+    // One recipient row per campaign: if both were sent the same campaign, keep the target's.
+    await tx.execute(sql`delete from campaign_recipients s where s.customer_id = ${source.id} and exists (select 1 from campaign_recipients t where t.customer_id = ${target.id} and t.campaign_id = s.campaign_id)`);
     for (const ref of CUSTOMER_REFERENCES) {
       await tx.execute(sql`update ${sql.identifier(ref.table)} set ${sql.identifier(ref.column)} = ${target.id} where ${sql.identifier(ref.column)} = ${source.id} and organization_id = ${actor.organizationId}`);
     }

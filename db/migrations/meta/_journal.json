@@ -134,6 +134,20 @@
       "when": 1796123281441,
       "tag": "0018_lead_consent",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796124196192,
+      "tag": "0019_marketing",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796124197048,
+      "tag": "0020_marketing_rls",
+      "breakpoints": true
     }
   ]
 }

@@ -9,6 +9,7 @@ import { sendSms } from "@/server/domain/inbox";
 import { estimatePublicUrl } from "@/server/domain/estimates";
 import { invoicePublicUrl } from "@/server/domain/invoices";
 import { sendEmail } from "@/server/integrations/email";
+import { unsubscribeUrl } from "@/server/domain/marketing";
 import { emailLayout } from "@/server/integrations/email/templates";
 import { escapeHtml } from "@/lib/html";
 import { formatMoney } from "@/lib/money";
@@ -201,7 +202,7 @@ export async function runDueAutomations(now = new Date(), limit = 50) {
       if (wantEmail && ctx.email && ctx.emailOk && row.a.emailTemplate) {
         const text = renderTemplate(row.a.emailTemplate, ctx.vars);
         const subject = renderTemplate(row.a.emailSubject ?? row.a.name, ctx.vars);
-        const footer = promo ? `<p style="color:#888;font-size:12px">You're receiving this because you're a customer of ${escapeHtml(row.org.name)}. Reply "unsubscribe" to stop these emails.</p>` : "";
+        const footer = promo && ctx.customerId ? `<p style="color:#888;font-size:12px">You're receiving this because you're a customer of ${escapeHtml(row.org.name)}. <a href="${unsubscribeUrl(ctx.customerId, "email")}">Unsubscribe</a></p>` : "";
         const m = await sendEmail({
           organizationId: row.org.id,
           to: ctx.email,

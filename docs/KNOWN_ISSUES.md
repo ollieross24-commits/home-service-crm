@@ -7,7 +7,7 @@
 | 3 | Quo integration is built and tested with simulated webhooks only; payload fields and signature format unverified against live Quo. Calls, MMS sending and texts sent from the Quo app aren't in the inbox yet. | Inbox may miss messages until verified. | Connect Quo, send and receive one real text, check the webhook log in the database (webhook_events). |
 | 4 | Production file storage must be configured (S3_* settings). | Without it, files go to local disk and are lost on redeploy. | Create a private Supabase Storage bucket before going live. |
 | 5 | Calendar "distance tracker" and "performance view" need Google Maps / time-clock data. | Route links open Google Maps; no mileage totals. | Phase 5 (time clock) and Google Maps key. |
-| 6 | Automations are a fixed set of five recipes, not a free-form rule builder. Email replies of "unsubscribe" aren't processed automatically. | Ask for new recipes; mark customers opted out by hand when they reply unsubscribe. | Add recipes as needed; inbound email handling later. |
+| 6 | Automations are a fixed set of five recipes, not a free-form rule builder. | Ask for new recipes. | Add recipes as needed; inbound email handling later. |
 | 7 | Self-booking capacity = number of active crews, else technicians (min 1). | Simple model; doesn't consider skills/areas. | Revisit with real usage. |
 | 8 | Stripe not connected in this environment; card flow tested with signed fixtures, not live payments. | First live payment should be watched. | Do a $1 test payment + refund after connecting Stripe. |
 | 9 | Stripe processing fees aren't fetched from the balance transaction yet. | Fees missing from expenses for card payments. | Add balance-transaction lookup on payment webhooks. |

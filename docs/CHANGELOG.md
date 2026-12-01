@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-01 — Phase 7 (part 2): Marketing campaigns
+- Text and email campaigns to a customer segment (tags, town, last service — including win-back, with or without a service plan) with a live count of who will receive it and why others are left out.
+- CASL built in: only customers with express consent (opted in, e.g. on the quote form) or implied consent (a completed job in the last 2 years) are included; unsubscribed people are excluded and re-checked right before each message. Texts end with "Reply STOP to opt out."; emails carry the business name, address, phone and a signed one-click unsubscribe link (/u/…) that takes effect immediately.
+- Draft, send now or schedule, stop; sent in batches by the every-minute cron; per-recipient results (sent / not sent with reason / skipped).
+- Review-request emails now use the same unsubscribe link.
+- Merging customers keeps one campaign-recipient row when both received the same campaign.
+- Tests: 123 unit/integration, 21 end-to-end — all passing.
+
 ## 2026-12-01 — Phase 7 (part 1): Quote form, QR code, automations
 - Public request-a-quote page (/q/<business>) with services from the price book, address, notes and an optional marketing-consent checkbox (CASL express consent, recorded with source and time and carried to the customer on conversion). Spam honeypot and per-address rate limit. Each request becomes a lead (source Website, or QR code when scanned) and alerts the team.
 - Settings → Quote form & QR: share link, website embed code, QR code (PNG and print SVG).

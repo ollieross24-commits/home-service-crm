@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { processEvents } from "@/server/events/processor";
 import { automationTick } from "@/server/automations/engine";
+import { processCampaigns } from "@/server/domain/marketing";
 
 // Vercel Cron calls this every minute: event delivery safety net, then automations (reminders, follow-ups).
 export async function GET(req: Request) {
@@ -10,5 +11,6 @@ export async function GET(req: Request) {
   }
   const summary = await processEvents({ limit: 500 });
   const automations = await automationTick();
-  return NextResponse.json({ ...summary, automations });
+  const campaigns = await processCampaigns();
+  return NextResponse.json({ ...summary, automations, campaigns });
 }
