@@ -239,6 +239,13 @@
       "when": 1796185978849,
       "tag": "0033_customer_hub",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1796213683157,
+      "tag": "0034_crm_import",
+      "breakpoints": true
     }
   ]
 }

@@ -19,7 +19,8 @@ import { notFound } from "../_core/errors";
 import { rateOn } from "../people";
 
 type Rate = typeof payRates.$inferSelect;
-export type PayLine = { label: string; cents: number };
+/** "hourly" is pay for time; everything else (flat per job, % of the job, sales commission) is commission. */
+export type PayLine = { label: string; cents: number; kind: "commission" | "hourly" };
 
 /** Metres between two points (haversine). */
 function metres(
@@ -137,13 +138,14 @@ export function payOnJob(
   const pct = (bps: number) => (bps / 100).toFixed(bps % 100 ? 2 : 0);
   if (job.assigned) {
     const flat = rateOn(rates, "per_job", job.day);
-    if (flat) lines.push({ label: "Flat rate per job", cents: flat.amount });
+    if (flat) lines.push({ label: "Flat rate per job", cents: flat.amount, kind: "commission" });
     const share = rateOn(rates, "job_percent", job.day);
     if (share) {
       const crew = Math.max(1, job.crewSize);
       lines.push({
         label: `${pct(share.amount)}% of the job${crew > 1 ? `, split ${crew} ways` : ""}`,
         cents: Math.round(((job.netCents / crew) * share.amount) / 10000),
+        kind: "commission",
       });
     }
     const hourly = rateOn(rates, "hourly", job.day);
@@ -151,6 +153,7 @@ export function payOnJob(
       lines.push({
         label: `${(job.onSiteMinutes / 60).toFixed(1)} h on site at $${(hourly.amount / 100).toFixed(2)}/h`,
         cents: Math.round((job.onSiteMinutes / 60) * hourly.amount),
+        kind: "hourly",
       });
   }
   if (job.sold) {
@@ -159,6 +162,7 @@ export function payOnJob(
       lines.push({
         label: `${pct(com.amount)}% commission`,
         cents: Math.round((job.netCents * com.amount) / 10000),
+        kind: "commission",
       });
   }
   return lines;
@@ -339,6 +343,8 @@ export async function myPerformance(actor: Actor, from: Date, to: Date) {
         customerName: r.customerName,
         completedAt: r.completedAt!.toISOString(),
         earnedCents: lines.reduce((t, l) => t + l.cents, 0),
+        commissionCents: lines.filter((l) => l.kind === "commission").reduce((t, l) => t + l.cents, 0),
+        day: dayIn(r.completedAt!, actor.timezone),
         lines,
         onSite: s,
       };
@@ -346,13 +352,16 @@ export async function myPerformance(actor: Actor, from: Date, to: Date) {
     const earned = list.reduce((t, j) => t + j.earnedCents, 0);
     const timed = list.filter((j) => j.onSite && j.onSite.minutes > 0);
     const minutes = timed.reduce((t, j) => t + j.onSite!.minutes, 0);
-    const earnedTimed = timed.reduce((t, j) => t + j.earnedCents, 0);
+    // Commission per hour actually worked: commission from jobs with a recorded on-site time, over that time.
+    // Hourly pay is left out so the figure shows what the commission alone works out to.
+    const commissionTimed = timed.reduce((t, j) => t + j.commissionCents, 0);
     return {
       jobs: list,
       earnedCents: earned,
       onSiteMinutes: minutes,
       perHourCents:
-        minutes > 0 ? Math.round((earnedTimed / minutes) * 60) : null,
+        minutes > 0 ? Math.round((commissionTimed / minutes) * 60) : null,
+      commissionCents: list.reduce((t, j) => t + j.commissionCents, 0),
       gpsVerified: timed.filter((j) => j.onSite!.gps === "verified").length,
       timedJobs: timed.length,
       hasRates: rates.length > 0,

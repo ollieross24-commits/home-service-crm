@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-02 — Import from another CRM, fuller My day
+- **Import data** (Settings, or Import on Customers): upload the zip or CSVs from your old CRM. The file is read in the browser and shows what's in it before anything is saved. RevDek exports come across whole: customers with addresses and map positions, jobs (finished ones marked done), paid invoices, expenses and canvassing pins. Other CRMs and plain spreadsheets work too; column names are matched loosely (First name / first_name / Client name, Street 1, Postal code and so on).
+- Imported invoices, payments and expenses are booked on the day they happened, so past months' reports are right. The books stay append-only.
+- Nothing imported sends a message or starts an automation. Customers that already exist (same phone or email) are matched rather than duplicated, and running the same file again adds nothing. Old jobs aren't offered under "Invoice finished jobs". Team members in the export are listed for you to invite.
+- **My day** for technicians: a week card with commission per hour worked (commission only, divided by time on site), up or down on last week, a Mon–Sun chart, and a list of jobs finished this week. If nothing is timed yet it shows the week's commission; if no rate is set it says so.
+
 ## 2026-12-02 — Squall: profit per job, service plans, onboarding, live vending sales
 - The app is now called **Squall**.
 - **Profit per job**: revenue minus each person's pay on it (per job, % of the job split across the crew, hourly from time on site, the seller's commission) and the job's own costs. Costs can be added while creating a job or later from the job page.

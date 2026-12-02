@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { Download, Users } from "lucide-react";
+import { Download, Upload, Users } from "lucide-react";
 import { requirePagePermission } from "@/server/auth/context";
 import { can } from "@/server/domain/_core/actor";
 import { listCustomerTags, listCustomers } from "@/server/domain/customers";
@@ -50,6 +50,11 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
                 <Download /> Export CSV
               </a>
             )}
+            {can(actor, "settings.manage") && (
+              <Link href="/settings/import" className={buttonVariants({ variant: "secondary" })}>
+                <Upload /> Import
+              </Link>
+            )}
             {can(actor, "customers.create") && (
               <NewCustomerButton sources={sources.map((s) => ({ id: s.id, name: s.name }))} customFields={fields.map((f) => ({ key: f.key, label: f.label, type: f.type, options: f.options, required: f.required }))} openInitially={sp.new === "1"} />
             )}
@@ -82,7 +87,18 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
           </Suspense>
         </div>
         {data.rows.length === 0 ? (
-          <EmptyState icon={<Users />} title={sp.q ? "No customers match" : "No customers yet"} description={sp.q ? "Try a different search." : "Add your first customer, or convert a lead when they say yes."} />
+          <EmptyState
+            icon={<Users />}
+            title={sp.q ? "No customers match" : "No customers yet"}
+            description={sp.q ? "Try a different search." : "Add your first customer, convert a lead when they say yes, or bring your list over from your old CRM."}
+            action={
+              !sp.q && can(actor, "settings.manage") ? (
+                <Link href="/settings/import" className={buttonVariants({ variant: "secondary" })}>
+                  <Upload /> Import from another CRM
+                </Link>
+              ) : undefined
+            }
+          />
         ) : (
           <Table>
             <THead>

@@ -15,6 +15,7 @@ const ITEMS = [
   { href: "/settings/taxes", label: "Tax" },
   { href: "/settings/billing", label: "Payments & subscription" },
   { href: "/settings/integrations", label: "Integrations" },
+  { href: "/settings/import", label: "Import data" },
   { href: "/settings/audit", label: "Audit log" },
 ];
 

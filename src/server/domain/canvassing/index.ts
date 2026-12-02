@@ -19,7 +19,7 @@ export const DEFAULT_CANVASS_STATUSES = [
   { key: "do_not_knock", label: "Do not knock", color: "#111827", contact: false, sale: false },
 ];
 
-async function ensureStatuses(tx: Tx, organizationId: string) {
+export async function ensureStatuses(tx: Tx, organizationId: string) {
   const [has] = await tx.select({ id: canvassStatuses.id }).from(canvassStatuses).where(eq(canvassStatuses.organizationId, organizationId)).limit(1);
   if (!has) await tx.insert(canvassStatuses).values(DEFAULT_CANVASS_STATUSES.map((s, i) => ({ organizationId, ...s, sortOrder: i }))).onConflictDoNothing();
 }

@@ -25,7 +25,7 @@ test("owner invites a technician who joins", async ({ page }) => {
   await page.getByLabel("Choose a password").fill(TECH.password);
   await page.getByRole("button", { name: "Create account & join" }).click();
   await page.waitForURL(/\/field/);
-  await expect(page.getByText("Nothing on your schedule today")).toBeVisible();
+  await expect(page.getByText("Nothing booked for you yet")).toBeVisible();
 });
 
 test("lead → estimate → customer accepts online with signature and books a time", async ({ page, browser }) => {

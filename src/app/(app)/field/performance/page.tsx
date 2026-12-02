@@ -101,21 +101,21 @@ export default async function PerformancePage({
           >
             <div className="p-4">
               <p className="text-[12.5px] text-muted-foreground">
-                Average per hour on site
+                Commission per hour worked
               </p>
               <p className="earn-figure text-[40px] font-semibold leading-tight tabular">
                 {data.perHourCents == null
                   ? "—"
-                  : formatMoney(data.perHourCents)}
+                  : `${formatMoney(data.perHourCents)}/h`}
               </p>
               <p className="text-[12.5px] text-muted-foreground">
                 {data.timedJobs === 0
                   ? "Tap Start and Complete on your jobs so we can time them."
-                  : `From ${data.timedJobs} timed ${data.timedJobs === 1 ? "job" : "jobs"}, ${data.gpsVerified} checked by GPS at the house.`}
+                  : `Your commission divided by your time on site, from ${data.timedJobs} timed ${data.timedJobs === 1 ? "job" : "jobs"} (${data.gpsVerified} checked by GPS at the house).`}
               </p>
             </div>
             <div className="grid grid-cols-3 border-t border-border">
-              <Stat label="Earned" value={formatMoney(data.earnedCents)} />
+              <Stat label="Commission" value={formatMoney(data.commissionCents)} />
               <Stat
                 label="Time on site"
                 value={hm(data.onSiteMinutes)}
@@ -163,8 +163,8 @@ export default async function PerformancePage({
                             />
                             {hm(j.onSite.minutes)} on site
                             {j.onSite.minutes > 0 &&
-                              j.earnedCents > 0 &&
-                              ` · ${formatMoney(Math.round((j.earnedCents / j.onSite.minutes) * 60))}/h`}
+                              j.commissionCents > 0 &&
+                              `, ${formatMoney(Math.round((j.commissionCents / j.onSite.minutes) * 60))}/h`}
                           </p>
                         )}
                       </div>

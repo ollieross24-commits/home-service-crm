@@ -165,7 +165,7 @@ export const updateDraftInvoice = defineCommand({
 });
 
 /** Draft → open. Locks the amounts and posts revenue, tax and receivable to the books. */
-export async function issueInTx(ctx: CommandContext, invoiceId: string) {
+export async function issueInTx(ctx: CommandContext, invoiceId: string, opts: { on?: Date } = {}) {
   const { tx, actor, emit } = ctx;
   const [inv] = await tx.execute<{ id: string }>(sql`select id from invoices where id = ${invoiceId} and organization_id = ${actor.organizationId} for update`);
   if (!inv) throw notFound("Invoice");
@@ -173,7 +173,8 @@ export async function issueInTx(ctx: CommandContext, invoiceId: string) {
   if (cur.status !== "draft") return { alreadyIssued: true };
   if (cur.totalCents <= 0) throw precondition("An invoice must be for more than $0.");
   const o = await orgInfo(tx, actor.organizationId);
-  const now = new Date();
+  // `on` is only for history brought in from another system; normal issuing is always today.
+  const now = opts.on ?? new Date();
   await tx.update(invoices).set({ status: "open", issuedAt: now }).where(eq(invoices.id, cur.id));
   await post(tx, actor.organizationId, {
     date: localDate(now, o.timezone),
@@ -444,6 +445,8 @@ export async function unbilledJobs(actor: Actor) {
           isNull(jobs.deletedAt),
           sql`${q(jobs.totalCents)} > 0`,
           sql`not exists (select 1 from invoices i where i.job_id = ${q(jobs.id)} and i.status <> 'void')`,
+          // Jobs brought in from another CRM were billed there (or not at all); don't ask to bill them again.
+          sql`not exists (select 1 from import_refs r where r.entity_id = ${q(jobs.id)} and r.kind = 'job')`,
         ),
       )
       .orderBy(asc(jobs.completedAt))

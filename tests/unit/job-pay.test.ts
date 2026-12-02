@@ -25,6 +25,12 @@ describe("payOnJob", () => {
     expect(lines[0].cents).toBe(3600);
   });
 
+  it("tags hourly pay apart from commission, so commission per hour leaves it out", () => {
+    const lines = payOnJob([rate("hourly", 2400), rate("job_percent", 3000)], job);
+    expect(lines.filter((l) => l.kind === "commission").map((l) => l.cents)).toEqual([6000]);
+    expect(lines.filter((l) => l.kind === "hourly").map((l) => l.cents)).toEqual([3600]);
+  });
+
   it("uses the rate in effect on the day of the job", () => {
     const lines = payOnJob([rate("per_job", 1000, "2026-01-01", "2026-05-01"), rate("per_job", 2000, "2026-05-01")], job);
     expect(lines[0].cents).toBe(2000);

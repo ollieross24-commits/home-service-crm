@@ -6,6 +6,7 @@ import { listJobs } from "@/server/domain/jobs";
 import { currentEntry } from "@/server/domain/people";
 import { myPayForJobs } from "@/server/domain/payroll";
 import { myOnboarding } from "@/server/domain/team/hub";
+import { myPerformance } from "@/server/domain/jobs/profit";
 import { startOfWeek } from "date-fns";
 import { can } from "@/server/domain/_core/actor";
 import { formatInTz, greeting } from "@/lib/dates";
@@ -42,7 +43,8 @@ export default async function FieldPage() {
     }),
   ]);
   const weekStart = startOfWeek(startOfToday, { weekStartsOn: 1 });
-  const [week, onboarding] = await Promise.all([
+  const tomorrow = new Date(addDays(startOfToday, 1).getTime());
+  const [week, onboarding, perf, lastPerf] = await Promise.all([
     listJobs(actor, {
       assigneeId: actor.userId!,
       from: new Date(weekStart.getTime()),
@@ -51,7 +53,22 @@ export default async function FieldPage() {
       pageSize: 200,
     }),
     myOnboarding(actor),
+    myPerformance(actor, new Date(weekStart.getTime()), tomorrow),
+    myPerformance(actor, new Date(addDays(weekStart, -7).getTime()), new Date(weekStart.getTime())),
   ]);
+  // Mon–Sun strip: commission per day this week.
+  const days = Array.from({ length: 7 }, (_, i) => {
+    const d = addDays(weekStart, i);
+    const key = formatInTz(d, actor.timezone, "yyyy-MM-dd");
+    return {
+      key,
+      label: formatInTz(d, actor.timezone, "EEEEE"),
+      name: formatInTz(d, actor.timezone, "EEEE"),
+      cents: perf ? perf.jobs.filter((j) => j.day === key).reduce((t, j) => t + j.commissionCents, 0) : 0,
+      future: d.getTime() > startOfToday.getTime(),
+      today: key === formatInTz(startOfToday, actor.timezone, "yyyy-MM-dd"),
+    };
+  });
   const ids = [
     ...new Set(
       [...today.rows, ...upcoming.rows, ...week.rows].map((j) => j.id),
@@ -101,6 +118,27 @@ export default async function FieldPage() {
           : null
       }
       onboardingTodo={todo}
+      finished={
+        perf
+          ? perf.jobs
+              .slice(-5)
+              .reverse()
+              .map((j) => ({ id: j.id, customerName: j.customerName, title: j.title, completedAt: j.completedAt, cents: j.earnedCents, minutes: j.onSite?.minutes ?? null }))
+          : []
+      }
+      week={
+        perf
+          ? {
+              hasRates: perf.hasRates,
+              perHourCents: perf.perHourCents,
+              lastPerHourCents: lastPerf?.perHourCents ?? null,
+              commissionCents: perf.commissionCents,
+              onSiteMinutes: perf.onSiteMinutes,
+              jobs: perf.jobs.length,
+              days,
+            }
+          : null
+      }
       clock={
         can(actor, "team.time_clock")
           ? {
