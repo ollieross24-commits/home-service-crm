@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { NavigationMenu } from "radix-ui";
 import { ArrowUpRight, ChevronDown, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -9,26 +10,40 @@ import type { NavGroup, NavItem } from "./nav";
 import type { QuickAction } from "./topbar";
 
 function isActive(pathname: string, href: string) {
-  return href === "/dashboard" || href === "/vending" ? pathname === href : pathname === href || pathname.startsWith(href + "/");
+  return href === "/dashboard" || href === "/vending"
+    ? pathname === href
+    : pathname === href || pathname.startsWith(href + "/");
 }
 
 /**
  * Desktop menu across the top. "Overview" pages are plain links; every other group opens a panel with its pages on
  * the left and, on the right, things you can create from that area and the settings that shape it.
  */
-export function TopNav({ groups, quickActions }: { groups: NavGroup[]; quickActions: (QuickAction & { module?: string })[] }) {
+export function TopNav({
+  groups,
+  quickActions,
+}: {
+  groups: NavGroup[];
+  quickActions: (QuickAction & { module?: string })[];
+}) {
   const pathname = usePathname();
   // People with only a handful of pages (crew, sales reps) get them as plain links: no menus to open.
   const all = groups.filter((g) => g.key !== "system").flatMap((g) => g.items);
   const flat = all.length <= 9;
   // A vending-only business lives in its vending pages, so those sit in the bar instead of a menu.
   const vendingOnly = !all.some((i) => i.industry === "exterior_cleaning");
-  const isPinned = (g: NavGroup) => g.pinned || (vendingOnly && g.key === "vending");
+  const isPinned = (g: NavGroup) =>
+    g.pinned || (vendingOnly && g.key === "vending");
   const pinned = flat ? all : groups.filter(isPinned).flatMap((g) => g.items);
-  const menus = flat ? [] : groups.filter((g) => !isPinned(g) && g.key !== "system");
+  const menus = flat
+    ? []
+    : groups.filter((g) => !isPinned(g) && g.key !== "system");
 
   return (
-    <NavigationMenu.Root className="relative hidden lg:block" delayDuration={80}>
+    <NavigationMenu.Root
+      className="relative hidden lg:block"
+      delayDuration={80}
+    >
       <NavigationMenu.List className="flex items-center gap-0.5">
         {pinned.map((item) => (
           <NavigationMenu.Item key={item.key}>
@@ -42,60 +57,113 @@ export function TopNav({ groups, quickActions }: { groups: NavGroup[]; quickActi
         {menus.map((g) => {
           const active = g.items.some((i) => isActive(pathname, i.href));
           const keys = new Set(g.items.map((i) => i.key));
-          const create = quickActions.filter((a) => a.module && keys.has(a.module));
+          const create = quickActions.filter(
+            (a) => a.module && keys.has(a.module),
+          );
           return (
-            <NavigationMenu.Item key={g.key} value={g.key}>
-              <NavigationMenu.Trigger className="topnav-tab group" data-current={active || undefined}>
+            <NavigationMenu.Item key={g.key} value={g.key} className="relative">
+              <NavigationMenu.Trigger
+                className="topnav-tab group"
+                data-current={active || undefined}
+              >
                 {g.label}
-                <ChevronDown className="size-3.5 opacity-60 transition-transform duration-200 group-data-[state=open]:rotate-180" aria-hidden />
+                <ChevronDown
+                  className="size-3.5 opacity-60 transition-transform duration-200 group-data-[state=open]:rotate-180"
+                  aria-hidden
+                />
               </NavigationMenu.Trigger>
-              <NavigationMenu.Content className="topnav-panel">
-                <div className={cn("grid gap-1 p-2", (create.length > 0 || (g.setup?.length ?? 0) > 0) && "grid-cols-[minmax(0,1fr)_200px]")}>
-                  <ul className="space-y-0.5">
-                    {g.items.map((item) => (
-                      <PanelLink key={item.key} item={item} active={isActive(pathname, item.href)} />
-                    ))}
-                  </ul>
-                  {(create.length > 0 || (g.setup?.length ?? 0) > 0) && (
-                    <div className="space-y-4 rounded-lg bg-surface-2/70 p-3">
-                      {create.length > 0 && (
-                        <div>
-                          <p className="mb-1 text-[12px] font-medium text-muted-foreground">Create</p>
-                          {create.map((a) => (
-                            <NavigationMenu.Link asChild key={a.href}>
-                              <Link href={a.href} className="flex items-center gap-2 rounded-md px-1.5 py-1.5 text-[13.5px] hover:bg-surface hover:text-primary">
-                                <Plus className="size-3.5 text-primary" aria-hidden />
-                                {a.label}
-                              </Link>
-                            </NavigationMenu.Link>
-                          ))}
-                        </div>
-                      )}
-                      {(g.setup?.length ?? 0) > 0 && (
-                        <div>
-                          <p className="mb-1 text-[12px] font-medium text-muted-foreground">Set up</p>
-                          {g.setup!.map((s) => (
-                            <NavigationMenu.Link asChild key={s.href}>
-                              <Link href={s.href} className="flex items-center justify-between gap-2 rounded-md px-1.5 py-1.5 text-[13.5px] hover:bg-surface hover:text-primary">
-                                {s.label}
-                                <ArrowUpRight className="size-3.5 opacity-50" aria-hidden />
-                              </Link>
-                            </NavigationMenu.Link>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
+              <NavigationMenu.Content className="absolute left-0 top-full z-50 pt-2">
+                <Panel wide={create.length > 0 || (g.setup?.length ?? 0) > 0}>
+                  <div
+                    className={cn(
+                      "grid gap-1 p-2",
+                      (create.length > 0 || (g.setup?.length ?? 0) > 0) &&
+                        "grid-cols-[minmax(0,1fr)_200px]",
+                    )}
+                  >
+                    <ul className="space-y-0.5">
+                      {g.items.map((item) => (
+                        <PanelLink
+                          key={item.key}
+                          item={item}
+                          active={isActive(pathname, item.href)}
+                        />
+                      ))}
+                    </ul>
+                    {(create.length > 0 || (g.setup?.length ?? 0) > 0) && (
+                      <div className="space-y-4 rounded-lg bg-surface-2/70 p-3">
+                        {create.length > 0 && (
+                          <div>
+                            <p className="mb-1 text-[12px] font-medium text-muted-foreground">
+                              Create
+                            </p>
+                            {create.map((a) => (
+                              <NavigationMenu.Link asChild key={a.href}>
+                                <Link
+                                  href={a.href}
+                                  className="flex items-center gap-2 rounded-md px-1.5 py-1.5 text-[13.5px] hover:bg-surface hover:text-primary"
+                                >
+                                  <Plus
+                                    className="size-3.5 text-primary"
+                                    aria-hidden
+                                  />
+                                  {a.label}
+                                </Link>
+                              </NavigationMenu.Link>
+                            ))}
+                          </div>
+                        )}
+                        {(g.setup?.length ?? 0) > 0 && (
+                          <div>
+                            <p className="mb-1 text-[12px] font-medium text-muted-foreground">
+                              Set up
+                            </p>
+                            {g.setup!.map((s) => (
+                              <NavigationMenu.Link asChild key={s.href}>
+                                <Link
+                                  href={s.href}
+                                  className="flex items-center justify-between gap-2 rounded-md px-1.5 py-1.5 text-[13.5px] hover:bg-surface hover:text-primary"
+                                >
+                                  {s.label}
+                                  <ArrowUpRight
+                                    className="size-3.5 opacity-50"
+                                    aria-hidden
+                                  />
+                                </Link>
+                              </NavigationMenu.Link>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </Panel>
               </NavigationMenu.Content>
             </NavigationMenu.Item>
           );
         })}
       </NavigationMenu.List>
-      <div className="absolute left-0 top-full z-50 pt-2">
-        <NavigationMenu.Viewport className="topnav-viewport" />
-      </div>
     </NavigationMenu.Root>
+  );
+}
+
+/** The open menu, sitting right under its own tab. Slides left just enough if it would run off the screen. */
+function Panel({ wide, children }: { wide: boolean; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.translate = "";
+    const over = el.getBoundingClientRect().right - (window.innerWidth - 16);
+    if (over > 0) el.style.translate = `-${Math.ceil(over)}px 0`;
+  }, []);
+  return (
+    <div
+      ref={ref}
+      className={cn("topnav-panel max-w-[calc(100vw-2rem)] rounded-[0.9rem] border border-border bg-surface shadow-[var(--shadow-lg)]", wide ? "w-[640px]" : "w-[380px]")}
+    >
+      {children}
+    </div>
   );
 }
 
@@ -104,13 +172,20 @@ function PanelLink({ item, active }: { item: NavItem; active: boolean }) {
   return (
     <li>
       <NavigationMenu.Link asChild active={active}>
-        <Link href={item.href} className="group/link flex items-start gap-3 rounded-lg px-2.5 py-2 hover:bg-surface-2 data-[active]:bg-primary-soft/60">
+        <Link
+          href={item.href}
+          className="group/link flex items-start gap-3 rounded-lg px-2.5 py-2 hover:bg-surface-2 data-[active]:bg-primary-soft/60"
+        >
           <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md bg-surface-2 text-muted-foreground group-hover/link:bg-primary-soft group-hover/link:text-primary group-data-[active]/link:text-primary">
             {Icon && <Icon className="size-4" aria-hidden />}
           </span>
           <span className="min-w-0">
-            <span className="block text-[14px] font-medium leading-5">{item.label}</span>
-            <span className="block text-[12.5px] leading-5 text-muted-foreground">{item.description}</span>
+            <span className="block text-[14px] font-medium leading-5">
+              {item.label}
+            </span>
+            <span className="block text-[12.5px] leading-5 text-muted-foreground">
+              {item.description}
+            </span>
           </span>
         </Link>
       </NavigationMenu.Link>

@@ -4,6 +4,8 @@
 - **Import data** (Settings, or Import on Customers): upload the zip or CSVs from your old CRM. The file is read in the browser and shows what's in it before anything is saved. RevDek exports come across whole: customers with addresses and map positions, jobs (finished ones marked done), paid invoices, expenses and canvassing pins. Other CRMs and plain spreadsheets work too; column names are matched loosely (First name / first_name / Client name, Street 1, Postal code and so on).
 - Imported invoices, payments and expenses are booked on the day they happened, so past months' reports are right. The books stay append-only.
 - Nothing imported sends a message or starts an automation. Customers that already exist (same phone or email) are matched rather than duplicated, and running the same file again adds nothing. Old jobs aren't offered under "Invoice finished jobs". Team members in the export are listed for you to invite.
+- Menus at the top now open right under the section you clicked. On phones the menu is a sidebar: a slim strip of icons that expands to show every page by name and minimises again.
+- **Logo upload**: drop or choose an image in Settings instead of pasting a link. It's resized in the browser and shown on quote forms, estimates, invoices and the client hub.
 - **My day** for technicians: a week card with commission per hour worked (commission only, divided by time on site), up or down on last week, a Mon–Sun chart, and a list of jobs finished this week. If nothing is timed yet it shows the week's commission; if no rate is set it says so.
 
 ## 2026-12-02 — Squall: profit per job, service plans, onboarding, live vending sales

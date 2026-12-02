@@ -2,16 +2,15 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { LogOut, Menu, Monitor, Moon, Plus, Search, Settings, Sun, UserRound } from "lucide-react";
+import { LogOut, Monitor, Moon, Plus, Search, Settings, Sun, UserRound } from "lucide-react";
 import { useTheme } from "next-themes";
 import { Button } from "@/components/ui/button";
 import { Dropdown, DropdownContent, DropdownItem, DropdownLabel, DropdownSeparator, DropdownTrigger } from "@/components/ui/dropdown";
 import { Avatar, Kbd } from "@/components/ui/misc";
-import { Sheet, SheetContent } from "@/components/ui/dialog";
 import { authClient } from "@/lib/auth-client";
 import { CommandPalette } from "./command-palette";
 import { NotificationsBell } from "./notifications";
-import { SidebarNav, type SwitcherProps } from "./sidebar";
+import type { SwitcherProps } from "./sidebar";
 import { TopNav } from "./top-nav";
 import { BusinessSwitcher } from "./business-switcher";
 import type { NavGroup } from "./nav";
@@ -38,7 +37,6 @@ export function Topbar({
   const router = useRouter();
   const { theme, setTheme } = useTheme();
   const [paletteOpen, setPaletteOpen] = useState(false);
-  const [mobileNav, setMobileNav] = useState(false);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -53,14 +51,6 @@ export function Topbar({
 
   return (
     <header className="topbar sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 px-3 sm:px-5 lg:h-[60px] lg:gap-4">
-      <Button variant="ghost" size="icon" className="lg:hidden" aria-label="Open menu" onClick={() => setMobileNav(true)}>
-        <Menu />
-      </Button>
-      <Sheet open={mobileNav} onOpenChange={setMobileNav}>
-        <SheetContent title="Menu" side="left" className="w-[260px]">
-          <SidebarNav groups={groups} orgName={orgName} switcher={switcher} onNavigate={() => setMobileNav(false)} compactAllowed={false} />
-        </SheetContent>
-      </Sheet>
 
       <div className="hidden lg:block">
         <BusinessSwitcher businesses={switcher.businesses} currentId={switcher.currentId} canAdd={switcher.canAdd} bar />

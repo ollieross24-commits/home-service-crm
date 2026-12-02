@@ -9,6 +9,7 @@ import {
   updateCompanyProfile,
   updateOperationalSettings,
   setChargeTax,
+  setLogo,
 } from "@/server/domain/organizations";
 import { formObject, fromResult, safeAction } from "@/server/actions/run";
 import type { ActionState } from "@/lib/action-state";
@@ -67,4 +68,8 @@ export async function addStatutoryAction(year: number) {
 
 export async function setChargeTaxAction(chargeTax: boolean) {
   return fromResult(await setChargeTax(await requireActor(), { chargeTax }), "Saved", "/settings/taxes");
+}
+
+export async function setLogoAction(dataUrl: string | null) {
+  return safeAction(async () => fromResult(await setLogo(await requireActor(), { dataUrl }), dataUrl ? "Logo saved" : "Logo removed", "/settings"));
 }

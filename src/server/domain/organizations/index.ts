@@ -1,4 +1,5 @@
 import "server-only";
+import { sniffType } from "@/server/integrations/storage";
 import { z } from "zod";
 import { and, asc, count, eq, isNull, ne } from "drizzle-orm";
 import { systemDb, withSystemTenant, type Tx } from "@/server/db/client";
@@ -6,7 +7,7 @@ import { holidays, memberships, organizations, roles, taxRates, type BusinessHou
 import { SYSTEM_ROLES, type SystemRoleKey } from "@/server/auth/permissions";
 import { defineCommand, query } from "../_core/command";
 import type { Actor } from "../_core/actor";
-import { conflict, forbidden, notFound, precondition } from "../_core/errors";
+import { conflict, forbidden, invalid, notFound, precondition } from "../_core/errors";
 import { slugify } from "@/lib/utils";
 import { INDUSTRY_KEYS } from "@/lib/industries";
 import { publicSignupOpen } from "@/server/auth/auth";
@@ -185,7 +186,6 @@ export const updateCompanyProfile = defineCommand({
     postalCode: optionalText(12),
     timezone: z.string().min(3),
     taxNumber: optionalText(40),
-    logoUrl: z.union([z.url(), z.literal("")]).optional().transform((v) => v || null),
     primaryColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
   }),
   run: async ({ tx, actor, emit }, input) => {
@@ -196,6 +196,28 @@ export const updateCompanyProfile = defineCommand({
       .set({ ...rest, branding: { ...(cur?.branding ?? {}), ...(primaryColor ? { primaryColor } : {}) } })
       .where(eq(organizations.id, actor.organizationId));
     await emit({ type: "organization.updated", entityType: "organization", entityId: actor.organizationId });
+  },
+});
+
+/** Saves an uploaded logo (a data: URL from the browser) or removes it when null. */
+export const setLogo = defineCommand({
+  name: "organizations.setLogo",
+  permission: "settings.manage",
+  input: z.object({ dataUrl: z.string().max(2_000_000).nullable() }),
+  run: async ({ tx, actor }, input) => {
+    if (!input.dataUrl) {
+      await tx.update(organizations).set({ logoUrl: null, logoData: null, logoType: null }).where(eq(organizations.id, actor.organizationId));
+      return { url: null };
+    }
+    const m = input.dataUrl.match(/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/);
+    if (!m) throw invalid("Choose a PNG, JPG or WebP image.");
+    const bytes = Uint8Array.from(Buffer.from(m[2], "base64"));
+    const type = sniffType(bytes);
+    if (!type || !["image/png", "image/jpeg", "image/webp"].includes(type)) throw invalid("That file isn't a PNG, JPG or WebP image.");
+    if (bytes.byteLength > 1_000_000) throw invalid("That logo is too big. Try a smaller image.");
+    const url = `${process.env.APP_URL ?? ""}/api/logo/${actor.organizationId}?v=${Date.now().toString(36)}`;
+    await tx.update(organizations).set({ logoUrl: url, logoData: m[2], logoType: type }).where(eq(organizations.id, actor.organizationId));
+    return { url };
   },
 });
 

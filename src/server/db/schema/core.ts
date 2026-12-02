@@ -65,6 +65,9 @@ export const organizations = pgTable("organizations", {
   currency: char("currency", { length: 3 }).notNull().default("CAD"),
   taxNumber: text("tax_number"),
   logoUrl: text("logo_url"),
+  /** Uploaded logo (base64), served publicly at /api/logo/<org id>. Kept small: resized in the browser first. */
+  logoData: text("logo_data"),
+  logoType: text("logo_type"),
   branding: jsonb("branding").$type<Branding>().notNull().default({}),
   businessHours: jsonb("business_hours").$type<BusinessHours>().notNull(),
   settings: jsonb("settings").$type<OrgSettings>().notNull().default({}),

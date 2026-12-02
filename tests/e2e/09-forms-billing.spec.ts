@@ -100,7 +100,7 @@ test("screens", async ({ browser }) => {
   await login(page, "owner@rosswashes.test", "brand-new-password-1");
   const id = async (q: string) => ((await db.unsafe(q))[0] as unknown as { id: string })?.id;
   await shot("dashboard", "/dashboard");
-  await page.getByRole("button", { name: "Open menu" }).click();
+  await page.getByRole("button", { name: "Expand menu" }).click();
   await shot("menu");
   await page.keyboard.press("Escape");
   await shot("my-day", "/field");
@@ -148,13 +148,13 @@ test("screens", async ({ browser }) => {
   await shot("public-website-form", `/f/${pub}`);
   // business switcher (Ross' Washes + Ross Vending)
   await page.goto("/dashboard");
-  await page.getByRole("button", { name: "Open menu" }).click();
+  await page.getByRole("button", { name: "Expand menu" }).click();
   await page.getByRole("button", { name: /Switch business/ }).first().click();
   await shot("business-switcher");
   await page.getByRole("menuitem", { name: /Ross Vending/ }).click();
   await page.waitForURL(/\/vending$/);
   await shot("vending-business-home");
-  await page.getByRole("button", { name: "Open menu" }).click();
+  await page.getByRole("button", { name: "Expand menu" }).click();
   await shot("vending-business-menu");
   await page.keyboard.press("Escape");
   await page.context().clearCookies();

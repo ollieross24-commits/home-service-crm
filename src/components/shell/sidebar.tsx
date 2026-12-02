@@ -13,10 +13,28 @@ const STORAGE_KEY = "crm.sidebar";
 
 export type SwitcherProps = { businesses: Business[]; currentId: string; canAdd: boolean };
 
-export function SidebarNav({ groups, orgName, switcher, onNavigate, compactAllowed = true }: { groups: NavGroup[]; orgName: string; switcher: SwitcherProps; onNavigate?: () => void; compactAllowed?: boolean }) {
+export function SidebarNav({
+  groups,
+  orgName,
+  switcher,
+  onNavigate,
+  compactAllowed = true,
+  collapsed: controlled,
+  onToggle,
+}: {
+  groups: NavGroup[];
+  orgName: string;
+  switcher: SwitcherProps;
+  onNavigate?: () => void;
+  compactAllowed?: boolean;
+  /** When given, the parent decides whether it's the icon rail or the full menu. */
+  collapsed?: boolean;
+  onToggle?: () => void;
+}) {
   const pathname = usePathname();
   const [prefs, save] = useLocalStorage<{ collapsed: boolean; closedGroups: string[] }>(STORAGE_KEY, { collapsed: false, closedGroups: [] });
-  const collapsed = compactAllowed && prefs.collapsed;
+  const collapsed = controlled ?? (compactAllowed && prefs.collapsed);
+  const toggle = onToggle ?? (() => save({ ...prefs, collapsed: !prefs.collapsed }));
 
   return (
     <nav className={cn("flex h-full flex-col bg-sidebar transition-[width] duration-150", collapsed ? "w-[60px]" : "w-[232px]")} aria-label="Main">
@@ -77,12 +95,13 @@ export function SidebarNav({ groups, orgName, switcher, onNavigate, compactAllow
         <div className="border-t border-border p-2">
           <button
             type="button"
-            onClick={() => save({ ...prefs, collapsed: !prefs.collapsed })}
+            onClick={toggle}
             className={cn("flex h-8 w-full items-center gap-2 rounded-md px-2 text-[13px] text-muted-foreground hover:bg-sidebar-active", collapsed && "justify-center px-0")}
-            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            aria-label={collapsed ? "Expand menu" : "Collapse menu"}
+            aria-expanded={!collapsed}
           >
             {collapsed ? <PanelLeftOpen className="size-4" /> : <PanelLeftClose className="size-4" />}
-            {!collapsed && "Collapse"}
+            {!collapsed && "Minimise"}
           </button>
         </div>
       )}

@@ -94,3 +94,20 @@ test("a plain spreadsheet of clients works too, and a file with nothing usable s
   await page.getByLabel("Export file").setInputFiles({ name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("hello") });
   await expect(page.getByText(/couldn't find any CSV files/)).toBeVisible();
 });
+
+test("drop a logo file on company settings and it shows on the public quote form", async ({ page, request }) => {
+  await signIn(page, OWNER.email, PW);
+  await page.goto("/settings");
+  // 2x2 red PNG
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEklEQVR42mP8z8DwnwEJMBIWAH5/Bf2yB7aKAAAAAElFTkSuQmCC", "base64");
+  await page.getByLabel("Logo file").setInputFiles({ name: "logo.png", mimeType: "image/png", buffer: png });
+  await expect(page.getByText("Logo saved")).toBeVisible();
+  await expect(page.getByRole("img", { name: "Your logo" })).toBeVisible();
+  const [o] = await db`select id, slug, logo_url, logo_type from organizations where logo_data is not null limit 1`;
+  expect(o.logo_type).toBe("image/png");
+  const res = await request.get(new URL(o.logo_url).pathname + new URL(o.logo_url).search);
+  expect(res.status()).toBe(200);
+  expect(res.headers()["content-type"]).toBe("image/png");
+  await page.goto(`/q/${o.slug}`);
+  await expect(page.locator(`img[src="${o.logo_url}"]`)).toBeVisible();
+});

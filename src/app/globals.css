@@ -207,25 +207,18 @@ select option:checked { background-color: var(--primary-soft); color: var(--fore
   border-radius: 2px;
   background: var(--primary);
 }
-.topnav-viewport {
-  position: relative;
-  width: var(--radix-navigation-menu-viewport-width);
-  height: var(--radix-navigation-menu-viewport-height);
-  overflow: hidden;
+.topnav-panel {
+  max-width: calc(100vw - 2rem);
   border-radius: 0.9rem;
   border: 1px solid var(--border);
   background: var(--surface);
   box-shadow: var(--shadow-lg);
   transform-origin: top left;
-  transition: width 180ms ease, height 180ms ease;
+  animation: nav-in 160ms ease-out;
 }
-.topnav-viewport[data-state="open"] { animation: nav-in 160ms ease-out; }
-.topnav-viewport[data-state="closed"] { animation: nav-out 120ms ease-in; }
-.topnav-panel { width: 640px; }
 @keyframes nav-in { from { opacity: 0; transform: translateY(-4px) scale(0.985); } }
-@keyframes nav-out { to { opacity: 0; transform: translateY(-4px) scale(0.985); } }
 @media (prefers-reduced-motion: reduce) {
-  .topnav-viewport, .topnav-viewport[data-state] { animation: none; transition: none; }
+  .topnav-panel { animation: none; }
 }
 
 /* Dashboard revenue panel: a soft wash of the business colour behind the big number. */

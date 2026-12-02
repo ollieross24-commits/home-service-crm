@@ -6,6 +6,7 @@ import { useState } from "react";
 import { AddressFields } from "@/components/address-fields";
 import { TIMEZONE_OPTIONS } from "@/lib/timezones";
 import { saveCompanyAction } from "./actions";
+import { LogoDrop } from "./logo-drop";
 
 type Org = {
   name: string; legalName: string | null; email: string | null; phone: string | null; website: string | null;
@@ -38,7 +39,9 @@ export function CompanyForm({ org, canEdit }: { org: Org; canEdit: boolean }) {
                 </option>
               ))}
             </SelectField>
-            <TextField name="logoUrl" label="Logo URL" type="url" defaultValue={org.logoUrl ?? ""} hint="Logo upload arrives with file storage; paste a hosted image link for now." />
+            <div className="sm:col-span-2">
+              <LogoDrop current={org.logoUrl} canEdit={canEdit} />
+            </div>
             <TextField name="primaryColor" label="Brand color" type="color" defaultValue={org.branding.primaryColor ?? "#0e7490"} className="w-32" />
           </fieldset>
         </CardBody>
