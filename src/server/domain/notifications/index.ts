@@ -6,7 +6,7 @@ import { memberships, notificationPreferences, notifications, organizations, rol
 import { sendEmail } from "@/server/integrations/email";
 import { emailLayout } from "@/server/integrations/email/templates";
 import { escapeHtml } from "@/lib/html";
-import { NOTIFICATION_TYPE_KEYS } from "@/lib/notification-types";
+import { NOTIFICATION_TYPE_KEYS, NOTIFICATION_TYPES } from "@/lib/notification-types";
 import { hasPermission, type Permission } from "@/server/auth/permissions";
 import { defineCommand, query } from "../_core/command";
 import type { Actor } from "../_core/actor";
@@ -27,7 +27,8 @@ async function deliver(organizationId: string, userIds: string[], n: Note) {
   const pref = (u: string) => prefs.find((p) => p.userId === u);
   const inApp = userIds.filter((u) => pref(u)?.inApp ?? true);
   if (inApp.length) await db.insert(notifications).values(inApp.map((userId) => ({ organizationId, userId, ...n })));
-  const emailTo = userIds.filter((u) => pref(u)?.email);
+  const emailByDefault = !!NOTIFICATION_TYPES.find((t) => t.key === n.type)?.defaultEmail;
+  const emailTo = userIds.filter((u) => pref(u)?.email ?? emailByDefault);
   if (emailTo.length) {
     const [org] = await db.select({ name: organizations.name }).from(organizations).where(eq(organizations.id, organizationId));
     const people = await db.select({ id: user.id, email: user.email }).from(user).where(inArray(user.id, emailTo));

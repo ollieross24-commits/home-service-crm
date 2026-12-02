@@ -7,6 +7,7 @@ import { currentEntry } from "@/server/domain/people";
 import { myPayForJobs } from "@/server/domain/payroll";
 import { myOnboarding } from "@/server/domain/team/hub";
 import { myPerformance } from "@/server/domain/jobs/profit";
+import { myRevisits, sendRevisitReminders } from "@/server/domain/canvassing";
 import { startOfWeek } from "date-fns";
 import { can } from "@/server/domain/_core/actor";
 import { formatInTz, greeting } from "@/lib/dates";
@@ -44,7 +45,8 @@ export default async function FieldPage() {
   ]);
   const weekStart = startOfWeek(startOfToday, { weekStartsOn: 1 });
   const tomorrow = new Date(addDays(startOfToday, 1).getTime());
-  const [week, onboarding, perf, lastPerf] = await Promise.all([
+  if (can(actor, "canvassing.view")) await sendRevisitReminders(actor.organizationId).catch(() => 0);
+  const [week, onboarding, perf, lastPerf, doors] = await Promise.all([
     listJobs(actor, {
       assigneeId: actor.userId!,
       from: new Date(weekStart.getTime()),
@@ -55,6 +57,7 @@ export default async function FieldPage() {
     myOnboarding(actor),
     myPerformance(actor, new Date(weekStart.getTime()), tomorrow),
     myPerformance(actor, new Date(addDays(weekStart, -7).getTime()), new Date(weekStart.getTime())),
+    myRevisits(actor),
   ]);
   // Mon–Sun strip: commission per day this week.
   const days = Array.from({ length: 7 }, (_, i) => {
@@ -118,6 +121,13 @@ export default async function FieldPage() {
           : null
       }
       onboardingTodo={todo}
+      doors={doors.map((d) => ({
+        id: d.id,
+        address: d.address,
+        note: d.note,
+        at: d.at!.toISOString(),
+        when: d.at! < startOfToday ? ("late" as const) : d.at! < tomorrow ? ("today" as const) : ("later" as const),
+      }))}
       finished={
         perf
           ? perf.jobs

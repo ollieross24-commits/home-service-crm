@@ -55,10 +55,17 @@ export const canvassPins = pgTable(
     visitCount: integer("visit_count").notNull().default(0),
     lastVisitedAt: tstz("last_visited_at"),
     lastVisitedBy: uuid("last_visited_by").references(() => user.id, { onDelete: "set null" }),
+    /** When someone should knock again ("come back Thursday at 5"). Cleared by the next visit. */
+    revisitAt: tstz("revisit_at"),
+    /** Who goes back, and gets the reminder. */
+    revisitBy: uuid("revisit_by").references(() => user.id, { onDelete: "set null" }),
+    /** day_before | morning */
+    revisitRemind: text("revisit_remind").notNull().default("day_before"),
+    revisitRemindedAt: tstz("revisit_reminded_at"),
     createdBy: uuid("created_by").references(() => user.id, { onDelete: "set null" }),
     ...timestamps(),
   },
-  (t) => [index("canvass_pins_org_geo_idx").on(t.organizationId, t.lat, t.lng)],
+  (t) => [index("canvass_pins_org_geo_idx").on(t.organizationId, t.lat, t.lng), index("canvass_pins_revisit_idx").on(t.organizationId, t.revisitAt)],
 );
 
 export const canvassVisits = pgTable(

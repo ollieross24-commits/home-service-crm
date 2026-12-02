@@ -1,7 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { requireActor } from "@/server/auth/context";
-import { deletePin, deleteTerritory, dropPin, leadFromPin, logVisit, pinHistory, saveTerritory, shareLocation, stopSharingLocation, updatePin } from "@/server/domain/canvassing";
+import { deletePin, deleteTerritory, dropPin, leadFromPin, logVisit, pinHistory, saveTerritory, setRevisit, shareLocation, stopSharingLocation, updatePin } from "@/server/domain/canvassing";
 import { fromResult } from "@/server/actions/run";
 
 const done = <T,>(r: Parameters<typeof fromResult>[0], msg?: string) => {
@@ -9,11 +9,16 @@ const done = <T,>(r: Parameters<typeof fromResult>[0], msg?: string) => {
   return fromResult(r, msg) as ReturnType<typeof fromResult> & { data?: T };
 };
 
-export async function dropPinAction(input: { lat: number; lng: number; statusId: string; address?: string; note?: string }) {
+export type RevisitInput = { at: string; userId?: string | null; remind: "day_before" | "morning" } | null;
+
+export async function dropPinAction(input: { lat: number; lng: number; statusId: string; address?: string; note?: string; revisit?: RevisitInput }) {
   return done<{ id: string }>(await dropPin(await requireActor(), input), "Door saved");
 }
-export async function logVisitAction(input: { pinId: string; statusId: string; note?: string; lat?: number | null; lng?: number | null }) {
+export async function logVisitAction(input: { pinId: string; statusId: string; note?: string; lat?: number | null; lng?: number | null; revisit?: RevisitInput }) {
   return done(await logVisit(await requireActor(), input), "Visit logged");
+}
+export async function setRevisitAction(pinId: string, revisit: RevisitInput) {
+  return done(await setRevisit(await requireActor(), { pinId, revisit }), revisit ? "Come-back saved" : "Come-back cleared");
 }
 export async function updatePinAction(input: { pinId: string; address?: string; note?: string }) {
   return done(await updatePin(await requireActor(), input), "Saved");

@@ -3,8 +3,9 @@ import "leaflet/dist/leaflet.css";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import type { CircleMarker, LayerGroup, Map as LMap } from "leaflet";
-import { Crosshair, Hexagon, LocateFixed, MapPin, Radio, Trash2, Trophy, UserPlus, X } from "lucide-react";
+import type { LayerGroup, Map as LMap, Marker } from "leaflet";
+import { TZDate } from "@date-fns/tz";
+import { BellRing, CalendarClock, Crosshair, Hexagon, LocateFixed, MapPin, Radio, Trash2, Trophy, UserPlus, X } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -13,10 +14,11 @@ import { Field } from "@/components/ui/field";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
-import { deletePinAction, deleteTerritoryAction, dropPinAction, historyAction, leadFromPinAction, logVisitAction, saveTerritoryAction, shareLocationAction, stopSharingAction, updatePinAction } from "./actions";
+import type { RevisitInput } from "./actions";
+import { deletePinAction, deleteTerritoryAction, dropPinAction, historyAction, leadFromPinAction, logVisitAction, saveTerritoryAction, setRevisitAction, shareLocationAction, stopSharingAction, updatePinAction } from "./actions";
 
 type Status = { id: string; key: string; label: string; color: string };
-type Pin = { id: string; lat: number; lng: number; address: string | null; statusId: string | null; note: string | null; visits: number; lastVisitedAt: string | null; leadId: string | null; createdBy: string | null };
+type Pin = { id: string; lat: number; lng: number; address: string | null; statusId: string | null; note: string | null; visits: number; lastVisitedAt: string | null; leadId: string | null; createdBy: string | null; revisitAt: string | null; revisitBy: string | null; revisitName: string | null; revisitRemind: string };
 type Territory = { id: string; name: string; color: string; polygon: [number, number][]; assignedTo: string | null; assigneeName: string | null };
 type Props = {
   me: string;
@@ -27,10 +29,51 @@ type Props = {
   team: { userId: string; name: string; lat: number; lng: number; at: string }[];
   board: { period: string; rows: { userId: string; name: string; doors: number; contacts: number; sales: number; leads: number }[] };
   members: { userId: string; name: string }[];
+  focusDoor: string | null;
+  showRevisits: boolean;
+  tz: string;
 };
 
 const PEI: [number, number] = [46.25, -63.13];
 type Selection = { kind: "pin"; pin: Pin } | { kind: "new"; lat: number; lng: number } | null;
+
+// Small white glyphs so a pin reads without the legend. Unknown (custom) statuses get a plain dot.
+const GLYPH: Record<string, string> = {
+  sold: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  not_interested: '<path d="M7 7l10 10M17 7L7 17"/>',
+  come_back: '<path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4.5v4h4"/>',
+  interested: '<path d="M12 6v12M6 12h12"/>',
+  quoted: '<path d="M15.5 8.5c-.6-1.2-1.9-2-3.5-2-2 0-3.5 1-3.5 2.6 0 3.6 7 1.9 7 5.4 0 1.6-1.5 2.9-3.5 2.9-1.7 0-3.1-.8-3.7-2.1M12 4.5v15"/>',
+  do_not_knock: '<circle cx="12" cy="12" r="7"/><path d="M7 17L17 7"/>',
+};
+const CLUSTER_UNTIL = 16;
+const DOT = '<circle cx="12" cy="12" r="3" fill="currentColor" stroke="none"/>';
+
+/** yyyy-mm-dd of an instant in the business's time zone */
+const dayKey = (d: Date, tz: string) => d.toLocaleDateString("en-CA", { timeZone: tz });
+function whenLabel(iso: string, tz: string) {
+  const d = new Date(iso);
+  const k = dayKey(d, tz);
+  const today = dayKey(new Date(), tz);
+  const tomorrow = dayKey(new Date(Date.now() + 86_400_000), tz);
+  const time = d.toLocaleTimeString("en-CA", { timeZone: tz, hour: "numeric", minute: "2-digit" });
+  if (k < today) return { label: `Overdue · ${d.toLocaleDateString("en-CA", { timeZone: tz, month: "short", day: "numeric" })}`, tone: "late" as const, short: "Overdue" };
+  if (k === today) return { label: `Today at ${time}`, tone: "today" as const, short: `Today ${time}` };
+  if (k === tomorrow) return { label: `Tomorrow at ${time}`, tone: "soon" as const, short: `Tmrw ${time}` };
+  const date = d.toLocaleDateString("en-CA", { timeZone: tz, weekday: "short", month: "short", day: "numeric" });
+  return { label: `${date} at ${time}`, tone: "later" as const, short: d.toLocaleDateString("en-CA", { timeZone: tz, month: "short", day: "numeric" }) };
+}
+const isDue = (pin: Pin, tz: string) => !!pin.revisitAt && dayKey(new Date(pin.revisitAt), tz) <= dayKey(new Date(), tz);
+
+function pinIcon(leaflet: typeof import("leaflet"), s: Status | undefined, pin: Pin, opts: { selected: boolean; due: boolean; showDate: string | null }) {
+  const key = s?.key ?? "";
+  const quiet = key === "not_home";
+  const size = quiet ? 14 : 24;
+  const glyph = quiet ? "" : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${GLYPH[key] ?? DOT}</svg>`;
+  const cls = ["cv-pin", quiet && "cv-pin--quiet", opts.selected && "cv-pin--sel", opts.due && "cv-pin--due"].filter(Boolean).join(" ");
+  const date = opts.showDate ? `<span class="cv-pin__date">${opts.showDate}</span>` : "";
+  return leaflet.divIcon({ className: "", iconSize: [size, size], iconAnchor: [size / 2, size / 2], html: `<div class="${cls}" style="--c:${s?.color ?? "#64748b"}">${glyph}${date}</div>` });
+}
 
 function getPosition(): Promise<GeolocationPosition | null> {
   if (!navigator.geolocation) return Promise.resolve(null);
@@ -44,11 +87,25 @@ export function CanvassView(p: Props) {
   const layers = useRef<{ pins: LayerGroup; terr: LayerGroup; team: LayerGroup; draw: LayerGroup } | null>(null);
   const L = useRef<typeof import("leaflet") | null>(null);
   const [ready, setReady] = useState(false);
-  const [sel, setSel] = useState<Selection>(null);
+  const [sel, setSel] = useState<Selection>(() => {
+    const focus = p.focusDoor ? p.pins.find((x) => x.id === p.focusDoor) : undefined;
+    return focus ? { kind: "pin", pin: focus } : null;
+  });
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [drawing, setDrawing] = useState<[number, number][] | null>(null);
   const [sharing, setSharing] = useState(false);
   const [tab, setTab] = useState<"door" | "board">("door");
+  const [onlyRevisits, setOnlyRevisits] = useState(p.showRevisits);
+  const [zoom, setZoom] = useState(12);
+  const revisits = useMemo(
+    () => p.pins.filter((x) => x.revisitAt && (p.perms.manage || x.revisitBy === p.me)).sort((a, b) => a.revisitAt!.localeCompare(b.revisitAt!)),
+    [p.pins, p.perms.manage, p.me],
+  );
+  const counts = useMemo(() => {
+    const c = new Map<string, number>();
+    for (const x of p.pins) if (x.statusId) c.set(x.statusId, (c.get(x.statusId) ?? 0) + 1);
+    return c;
+  }, [p.pins]);
   const statusById = useMemo(() => new Map(p.statuses.map((s) => [s.id, s])), [p.statuses]);
   // Keep the open door in sync with fresh data after each save.
   const current: Selection = sel?.kind === "pin" ? (() => {
@@ -68,7 +125,7 @@ export function CanvassView(p: Props) {
       if (cancelled || !mapEl.current || map.current) return;
       L.current = leaflet;
       const m = leaflet.map(mapEl.current, { zoomControl: true }).setView(PEI, 12);
-      leaflet.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "&copy; OpenStreetMap contributors" }).addTo(m);
+      leaflet.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, className: "cv-tiles", attribution: "&copy; OpenStreetMap contributors" }).addTo(m);
       layers.current = { terr: leaflet.layerGroup().addTo(m), pins: leaflet.layerGroup().addTo(m), team: leaflet.layerGroup().addTo(m), draw: leaflet.layerGroup().addTo(m) };
       m.on("click", (e) => {
         if (drawingRef.current) setDrawing([...drawingRef.current, [e.latlng.lat, e.latlng.lng]]);
@@ -77,6 +134,7 @@ export function CanvassView(p: Props) {
           setTab("door");
         }
       });
+      m.on("zoomend", () => setZoom(m.getZoom()));
       map.current = m;
       setReady(true);
     })();
@@ -92,19 +150,68 @@ export function CanvassView(p: Props) {
   useEffect(() => {
     if (!ready || fitted.current || !L.current || !map.current) return;
     fitted.current = true;
-    if (p.pins.length) map.current.fitBounds(L.current.latLngBounds(p.pins.map((x) => [x.lat, x.lng])).pad(0.2), { maxZoom: 17 });
-  }, [ready, p.pins]);
+    const focus = p.focusDoor ? p.pins.find((x) => x.id === p.focusDoor) : undefined;
+    if (focus) {
+      map.current.setView([focus.lat, focus.lng], 18);
+      return;
+    }
+    const pts = onlyRevisits && revisits.length ? revisits : p.pins;
+    if (pts.length) map.current.fitBounds(L.current.latLngBounds(pts.map((x) => [x.lat, x.lng])).pad(0.2), { maxZoom: 17 });
+  }, [ready, p.pins, p.focusDoor, onlyRevisits, revisits]);
+
+  const selectedId = current?.kind === "pin" ? current.pin.id : null;
 
   // draw pins
   useEffect(() => {
     const lg = layers.current?.pins;
     if (!ready || !lg || !L.current) return;
     lg.clearLayers();
-    for (const pin of p.pins) {
-      if (pin.statusId && hidden.has(pin.statusId)) continue;
+    const mine = (x: Pin) => p.perms.manage || x.revisitBy === p.me;
+    const visible = p.pins.filter((pin) => !(pin.statusId && hidden.has(pin.statusId)) && !(onlyRevisits && !(pin.revisitAt && mine(pin))));
+    // Zoomed out, doors that would sit on top of each other become one count bubble. Tap it to zoom in.
+    const singles: Pin[] = [];
+    if (zoom >= CLUSTER_UNTIL || !map.current) singles.push(...visible);
+    else {
+      const cells = new Map<string, Pin[]>();
+      for (const pin of visible) {
+        const pt = map.current.project([pin.lat, pin.lng], zoom);
+        const k = `${Math.floor(pt.x / 46)}:${Math.floor(pt.y / 46)}`;
+        cells.set(k, [...(cells.get(k) ?? []), pin]);
+      }
+      for (const group of cells.values()) {
+        if (group.length === 1 || group.some((x) => x.id === selectedId)) {
+          singles.push(...group);
+          continue;
+        }
+        const lat = group.reduce((t, x) => t + x.lat, 0) / group.length;
+        const lng = group.reduce((t, x) => t + x.lng, 0) / group.length;
+        const due = group.some((x) => isDue(x, p.tz) && mine(x));
+        const size = group.length > 99 ? 40 : group.length > 9 ? 34 : 30;
+        const leaflet = L.current;
+        const c = leaflet.marker([lat, lng], {
+          icon: leaflet.divIcon({ className: "", iconSize: [size, size], iconAnchor: [size / 2, size / 2], html: `<div class="cv-cluster${due ? " cv-cluster--due" : ""}">${group.length}</div>` }),
+          title: `${group.length} doors here. Zoom in`,
+          keyboard: true,
+          zIndexOffset: due ? 400 : 200,
+        });
+        c.on("click", (e) => {
+          leaflet.DomEvent.stopPropagation(e);
+          map.current?.fitBounds(leaflet.latLngBounds(group.map((x) => [x.lat, x.lng])).pad(0.3), { maxZoom: CLUSTER_UNTIL + 1 });
+        });
+        c.addTo(lg);
+      }
+    }
+    for (const pin of singles) {
       const s = pin.statusId ? statusById.get(pin.statusId) : undefined;
-      const mk: CircleMarker = L.current.circleMarker([pin.lat, pin.lng], { radius: 8, color: "#fff", weight: 2, fillColor: s?.color ?? "#64748b", fillOpacity: 0.95 });
-      mk.bindTooltip(`${pin.address ?? "Door"} · ${s?.label ?? ""}`);
+      const due = isDue(pin, p.tz) && mine(pin);
+      const selected = pin.id === selectedId;
+      const mk: Marker = L.current.marker([pin.lat, pin.lng], {
+        icon: pinIcon(L.current, s, pin, { selected, due, showDate: onlyRevisits && pin.revisitAt ? whenLabel(pin.revisitAt, p.tz).short : null }),
+        zIndexOffset: selected ? 1000 : due ? 500 : s?.key === "not_home" ? -100 : 0,
+        keyboard: true,
+        title: `${pin.address ?? "Door"}: ${s?.label ?? "No status"}`,
+      });
+      mk.bindTooltip(`${(pin.address ?? "Door").replace(/[<>&]/g, "")} · ${s?.label ?? ""}${pin.revisitAt ? ` · back ${whenLabel(pin.revisitAt, p.tz).label}` : ""}`, { direction: "top", offset: [0, -10] });
       mk.on("click", (e) => {
         L.current!.DomEvent.stopPropagation(e);
         setSel({ kind: "pin", pin });
@@ -112,7 +219,13 @@ export function CanvassView(p: Props) {
       });
       mk.addTo(lg);
     }
-  }, [ready, p.pins, hidden, statusById]);
+  }, [ready, p.pins, hidden, statusById, onlyRevisits, selectedId, p.perms.manage, p.me, p.tz, zoom]);
+
+  const goTo = (pin: Pin) => {
+    map.current?.setView([pin.lat, pin.lng], Math.max(map.current.getZoom(), 17));
+    setSel({ kind: "pin", pin });
+    setTab("door");
+  };
 
   // territories + team + drawing
   useEffect(() => {
@@ -187,16 +300,28 @@ export function CanvassView(p: Props) {
               </Button>
             ))}
         </div>
-        <div className="absolute bottom-3 left-3 right-3 z-[500] flex flex-wrap gap-1">
+        <div className="absolute bottom-3 left-3 right-3 z-[500] flex gap-1 overflow-x-auto pb-0.5 [scrollbar-width:none]">
+          <button
+            type="button"
+            aria-pressed={onlyRevisits}
+            onClick={() => setOnlyRevisits((o) => !o)}
+            className={cn(
+              "flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px] font-medium shadow-sm",
+              onlyRevisits ? "border-warning bg-warning text-white" : "border-border bg-surface/95",
+            )}
+          >
+            <CalendarClock className="size-3.5" /> Come-backs <span className="tabular opacity-80">{revisits.length}</span>
+          </button>
           {p.statuses.map((s) => (
             <button
               key={s.id}
               type="button"
               aria-pressed={!hidden.has(s.id)}
               onClick={() => setHidden((h) => (h.has(s.id) ? new Set([...h].filter((x) => x !== s.id)) : new Set([...h, s.id])))}
-              className={cn("flex items-center gap-1 rounded-full border border-border bg-surface/95 px-2 py-0.5 text-[11.5px] shadow-sm", hidden.has(s.id) && "opacity-40")}
+              className={cn("flex shrink-0 items-center gap-1.5 rounded-full border border-border bg-surface/95 px-2.5 py-1 text-[12px] shadow-sm", hidden.has(s.id) && "opacity-40 line-through")}
             >
-              <span className="size-2.5 rounded-full" style={{ background: s.color }} /> {s.label}
+              <span className="grid size-3.5 place-items-center rounded-full text-white" style={{ background: s.color }} dangerouslySetInnerHTML={{ __html: s.key === "not_home" ? "" : `<svg viewBox="0 0 24 24" width="9" height="9" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${GLYPH[s.key] ?? DOT}</svg>` }} />
+              {s.label} <span className="tabular text-subtle-foreground">{counts.get(s.id) ?? 0}</span>
             </button>
           ))}
         </div>
@@ -214,10 +339,11 @@ export function CanvassView(p: Props) {
         {tab === "board" ? (
           <Leaderboard board={p.board} />
         ) : current ? (
-          <DoorPanel key={current.kind === "pin" ? current.pin.id : `${current.lat},${current.lng}`} sel={current} statuses={p.statuses} statusById={statusById} perms={p.perms} me={p.me} onClose={() => setSel(null)} onSaved={() => router.refresh()} />
+          <DoorPanel key={current.kind === "pin" ? current.pin.id : `${current.lat},${current.lng}`} sel={current} statuses={p.statuses} statusById={statusById} perms={p.perms} me={p.me} members={p.members} tz={p.tz} onClose={() => setSel(null)} onSaved={() => router.refresh()} />
         ) : (
           <div className="space-y-3 p-4 text-[13.5px] text-muted-foreground">
             <p>Tap a door on the map, or press “Door here” to log the house you&apos;re standing at.</p>
+            <ComeBacks pins={revisits} tz={p.tz} me={p.me} statusById={statusById} onPick={goTo} />
             <p>{p.pins.length} doors on the map.</p>
             {p.territories.length > 0 && (
               <div>
@@ -248,7 +374,29 @@ export function CanvassView(p: Props) {
   );
 }
 
-function DoorPanel({ sel, statuses, statusById, perms, me, onClose, onSaved }: { sel: NonNullable<Selection>; statuses: Status[]; statusById: Map<string, Status>; perms: Props["perms"]; me: string; onClose: () => void; onSaved: () => void }) {
+function DoorPanel({
+  sel,
+  statuses,
+  statusById,
+  perms,
+  me,
+  members,
+  tz,
+  onClose,
+  onSaved,
+}: {
+  sel: NonNullable<Selection>;
+  statuses: Status[];
+  statusById: Map<string, Status>;
+  perms: Props["perms"];
+  me: string;
+  members: Props["members"];
+  tz: string;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  // "come back" picked: ask when before saving. "edit": change the date on a door that already has one.
+  const [asking, setAsking] = useState<{ mode: "visit"; statusId: string } | { mode: "edit" } | null>(null);
   const [pending, start] = useTransition();
   const [note, setNote] = useState(sel.kind === "pin" ? (sel.pin.note ?? "") : "");
   const [address, setAddress] = useState(sel.kind === "pin" ? (sel.pin.address ?? "") : "");
@@ -259,15 +407,16 @@ function DoorPanel({ sel, statuses, statusById, perms, me, onClose, onSaved }: {
   useEffect(() => {
     if (pinId) void historyAction(pinId).then(setHistory);
   }, [pinId, visits]);
-  const pick = (statusId: string) =>
+  const pick = (statusId: string, revisit: RevisitInput = null) =>
     start(async () => {
       const pos = await getPosition();
       const r =
         sel.kind === "new"
-          ? await dropPinAction({ lat: sel.lat, lng: sel.lng, statusId, address: address || undefined, note: note || undefined })
-          : await logVisitAction({ pinId: sel.pin.id, statusId, note: note || undefined, lat: pos?.coords.latitude, lng: pos?.coords.longitude });
+          ? await dropPinAction({ lat: sel.lat, lng: sel.lng, statusId, address: address || undefined, note: note || undefined, revisit })
+          : await logVisitAction({ pinId: sel.pin.id, statusId, note: note || undefined, lat: pos?.coords.latitude, lng: pos?.coords.longitude, revisit });
       if (r.ok) {
-        toast.success(r.message);
+        setAsking(null);
+        toast.success(revisit ? `Saved. ${remindText(revisit, tz)}` : r.message);
         onSaved();
         if (sel.kind === "new") onClose();
       } else toast.error(r.message);
@@ -288,6 +437,23 @@ function DoorPanel({ sel, statuses, statusById, perms, me, onClose, onSaved }: {
           <X />
         </Button>
       </div>
+      {sel.kind === "pin" && sel.pin.revisitAt && asking?.mode !== "edit" && (
+        <RevisitBanner
+          pin={sel.pin}
+          tz={tz}
+          me={me}
+          canChange={sel.pin.revisitBy === me || perms.manage}
+          pending={pending}
+          onChange={() => setAsking({ mode: "edit" })}
+          onClear={() => start(async () => {
+            const r = await setRevisitAction(sel.pin.id, null);
+            if (r.ok) {
+              toast.success(r.message);
+              onSaved();
+            } else toast.error(r.message);
+          })}
+        />
+      )}
       <Field label="Address" htmlFor="door-address">
         <div className="flex gap-1.5">
           <Input id="door-address" value={address} onChange={(e) => setAddress(e.target.value)} placeholder="12 Main St" />
@@ -301,16 +467,47 @@ function DoorPanel({ sel, statuses, statusById, perms, me, onClose, onSaved }: {
       <Field label="Note" htmlFor="door-note">
         <Textarea id="door-note" rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Big house, gutters overflowing…" />
       </Field>
-      <div>
-        <p className="mb-1.5 text-[12.5px] font-medium text-muted-foreground">{sel.kind === "new" ? "What happened?" : "Log a visit"}</p>
-        <div className="grid grid-cols-2 gap-1.5">
-          {statuses.map((s) => (
-            <Button key={s.id} variant="secondary" size="sm" disabled={pending} onClick={() => pick(s.id)} className="justify-start">
-              <span className="size-2.5 rounded-full" style={{ background: s.color }} /> {s.label}
-            </Button>
-          ))}
+      {asking ? (
+        <RevisitForm
+          tz={tz}
+          me={me}
+          members={perms.manage ? members : []}
+          initial={asking.mode === "edit" && sel.kind === "pin" ? sel.pin : null}
+          title={asking.mode === "edit" ? "Change the come-back" : "When should someone come back?"}
+          saveLabel={asking.mode === "edit" ? "Save come-back" : "Save door"}
+          pending={pending}
+          onCancel={() => setAsking(null)}
+          onSkip={asking.mode === "visit" ? () => pick(asking.statusId) : undefined}
+          onSave={(rv) => {
+            if (asking.mode === "visit") return pick(asking.statusId, rv);
+            if (sel.kind !== "pin") return;
+            start(async () => {
+              const r = await setRevisitAction(sel.pin.id, rv);
+              if (r.ok) {
+                setAsking(null);
+                toast.success(`Saved. ${remindText(rv!, tz)}`);
+                onSaved();
+              } else toast.error(r.message);
+            });
+          }}
+        />
+      ) : (
+        <div>
+          <p className="mb-1.5 text-[12.5px] font-medium text-muted-foreground">{sel.kind === "new" ? "What happened?" : "Log a visit"}</p>
+          <div className="grid grid-cols-2 gap-1.5">
+            {statuses.map((s) => (
+              <Button key={s.id} variant="secondary" size="sm" disabled={pending} onClick={() => (s.key === "come_back" ? setAsking({ mode: "visit", statusId: s.id }) : pick(s.id))} className="justify-start">
+                <span className="size-2.5 rounded-full" style={{ background: s.color }} /> {s.label}
+              </Button>
+            ))}
+          </div>
+          {sel.kind === "pin" && !sel.pin.revisitAt && (
+            <button type="button" className="mt-2 inline-flex items-center gap-1 text-[12.5px] font-medium text-primary hover:underline" onClick={() => setAsking({ mode: "edit" })}>
+              <CalendarClock className="size-3.5" /> Plan a come-back without logging a visit
+            </button>
+          )}
         </div>
-      </div>
+      )}
       {sel.kind === "pin" && (
         <>
           {sel.pin.leadId ? (
@@ -355,6 +552,181 @@ function DoorPanel({ sel, statuses, statusById, perms, me, onClose, onSaved }: {
           )}
         </>
       )}
+    </div>
+  );
+}
+
+function remindText(rv: NonNullable<RevisitInput>, tz: string) {
+  const at = new Date(rv.at);
+  const when = rv.remind === "morning" ? "that morning" : "the day before";
+  return `Reminder goes out ${when} (${at.toLocaleDateString("en-CA", { timeZone: tz, weekday: "short", month: "short", day: "numeric" })}).`;
+}
+
+function RevisitBanner({ pin, tz, me, canChange, pending, onChange, onClear }: { pin: Pin; tz: string; me: string; canChange: boolean; pending: boolean; onChange: () => void; onClear: () => void }) {
+  const w = whenLabel(pin.revisitAt!, tz);
+  const who = pin.revisitBy === me ? "You" : (pin.revisitName ?? "Someone");
+  return (
+    <div className={cn("flex items-start gap-3 rounded-lg border px-3 py-2.5", w.tone === "late" ? "border-danger/40 bg-danger/5" : "border-warning/50 bg-warning-soft")}>
+      <CalendarClock className={cn("mt-0.5 size-4.5 shrink-0", w.tone === "late" ? "text-danger" : "text-warning")} aria-hidden />
+      <div className="min-w-0 flex-1 text-[13px]">
+        <p className="font-semibold">Come back {w.label.replace(/^(Today|Tomorrow)/, (m) => m.toLowerCase())}</p>
+        <p className="text-muted-foreground">
+          {who} · reminder {pin.revisitRemind === "morning" ? "that morning" : "the day before"}
+        </p>
+        {canChange && (
+          <div className="mt-1.5 flex gap-3 text-[12.5px] font-medium">
+            <button type="button" className="text-primary hover:underline" onClick={onChange} disabled={pending}>
+              Change
+            </button>
+            <button type="button" className="text-muted-foreground hover:underline" onClick={onClear} disabled={pending}>
+              Clear
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function RevisitForm({
+  tz,
+  me,
+  members,
+  initial,
+  title,
+  saveLabel,
+  pending,
+  onSave,
+  onCancel,
+  onSkip,
+}: {
+  tz: string;
+  me: string;
+  members: Props["members"];
+  initial: Pin | null;
+  title: string;
+  saveLabel: string;
+  pending: boolean;
+  onSave: (rv: RevisitInput) => void;
+  onCancel: () => void;
+  onSkip?: () => void;
+}) {
+  const [now] = useState(() => Date.now());
+  const start = initial?.revisitAt ? new Date(initial.revisitAt) : new Date(now + 86_400_000);
+  const [date, setDate] = useState(dayKey(start, tz));
+  const [time, setTime] = useState(initial?.revisitAt ? start.toLocaleTimeString("en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit" }) : "17:00");
+  const [who, setWho] = useState(initial?.revisitBy ?? me);
+  const [remind, setRemind] = useState<"day_before" | "morning">(initial?.revisitRemind === "morning" ? "morning" : "day_before");
+  const quick = [
+    ["Tomorrow", 1],
+    ["In 3 days", 3],
+    ["Next week", 7],
+  ] as const;
+  const save = () => {
+    const [y, m, d] = date.split("-").map(Number);
+    const [h, mi] = time.split(":").map(Number);
+    if (!y || !m || !d) return toast.error("Pick a date.");
+    const at = new Date(new TZDate(y, m - 1, d, h || 0, mi || 0, tz).getTime());
+    if (at.getTime() < Date.now() - 60_000) return toast.error("That time has already passed.");
+    onSave({ at: at.toISOString(), userId: who, remind });
+  };
+  return (
+    <div className="space-y-3 rounded-lg border border-border bg-surface-2/50 p-3">
+      <p className="flex items-center gap-1.5 text-[13.5px] font-semibold">
+        <CalendarClock className="size-4 text-warning" aria-hidden /> {title}
+      </p>
+      <div className="flex flex-wrap gap-1.5">
+        {quick.map(([label, days]) => {
+          const k = dayKey(new Date(now + days * 86_400_000), tz);
+          return (
+            <button key={label} type="button" onClick={() => setDate(k)} className={cn("rounded-full border px-2.5 py-1 text-[12px]", date === k ? "border-primary bg-primary-soft font-medium text-primary" : "border-border bg-surface")}>
+              {label}
+            </button>
+          );
+        })}
+      </div>
+      <div className="grid grid-cols-[1fr_7.5rem] gap-2">
+        <Field label="Day" htmlFor="rv-date">
+          <Input id="rv-date" type="date" value={date} min={dayKey(new Date(now), tz)} onChange={(e) => setDate(e.target.value)} />
+        </Field>
+        <Field label="Time" htmlFor="rv-time">
+          <Input id="rv-time" type="time" step={900} value={time} onChange={(e) => setTime(e.target.value)} />
+        </Field>
+      </div>
+      {members.length > 0 && (
+        <Field label="Who goes back" htmlFor="rv-who">
+          <Select id="rv-who" value={who} onChange={(e) => setWho(e.target.value)}>
+            <option value={me}>Me</option>
+            {members
+              .filter((m) => m.userId !== me)
+              .map((m) => (
+                <option key={m.userId} value={m.userId}>
+                  {m.name}
+                </option>
+              ))}
+          </Select>
+        </Field>
+      )}
+      <div>
+        <p className="mb-1 text-[12.5px] font-medium">
+          <BellRing className="mr-1 inline size-3.5 text-muted-foreground" aria-hidden />
+          Remind {who === me ? "me" : "them"}
+        </p>
+        <div className="grid grid-cols-2 gap-1 rounded-lg bg-surface-2 p-1" role="radiogroup" aria-label="When to remind">
+          {(
+            [
+              ["day_before", "The day before"],
+              ["morning", "That morning"],
+            ] as const
+          ).map(([k, label]) => (
+            <button key={k} type="button" role="radio" aria-checked={remind === k} onClick={() => setRemind(k)} className={cn("rounded-md px-2 py-1.5 text-[12.5px]", remind === k ? "bg-surface font-medium shadow-sm" : "text-muted-foreground")}>
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button size="sm" loading={pending} onClick={save}>
+          {saveLabel}
+        </Button>
+        {onSkip && (
+          <Button size="sm" variant="secondary" disabled={pending} onClick={onSkip}>
+            No date
+          </Button>
+        )}
+        <Button size="sm" variant="ghost" disabled={pending} onClick={onCancel}>
+          Cancel
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function ComeBacks({ pins, tz, me, statusById, onPick }: { pins: Pin[]; tz: string; me: string; statusById: Map<string, Status>; onPick: (p: Pin) => void }) {
+  if (!pins.length) return null;
+  return (
+    <div className="text-foreground">
+      <p className="mb-1.5 flex items-center gap-1.5 font-medium">
+        <CalendarClock className="size-4 text-warning" aria-hidden /> Coming back to
+      </p>
+      <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border">
+        {pins.slice(0, 12).map((pin) => {
+          const w = whenLabel(pin.revisitAt!, tz);
+          const s = pin.statusId ? statusById.get(pin.statusId) : undefined;
+          return (
+            <li key={pin.id}>
+              <button type="button" onClick={() => onPick(pin)} className="flex w-full items-center gap-2.5 px-3 py-2 text-left hover:bg-surface-2">
+                <span className="size-2.5 shrink-0 rounded-full" style={{ background: s?.color ?? "#64748b" }} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[13px] font-medium">{pin.address ?? "Door"}</span>
+                  <span className="block text-[12px] text-muted-foreground">{pin.revisitBy === me ? "You" : (pin.revisitName ?? "Someone")}</span>
+                </span>
+                <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[11.5px] font-medium", w.tone === "late" ? "bg-danger/10 text-danger" : w.tone === "today" ? "bg-warning-soft text-foreground" : "bg-surface-2 text-muted-foreground")}>{w.short}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }

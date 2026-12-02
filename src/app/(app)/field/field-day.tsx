@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
+  RotateCcw,
   CalendarDays,
   CheckCircle2,
   ChevronRight,
@@ -75,6 +76,7 @@ export function FieldDay({
   showPerformance,
   week,
   finished,
+  doors,
 }: {
   heading: string;
   date: string;
@@ -93,6 +95,7 @@ export function FieldDay({
   showPerformance: boolean;
   week: Week | null;
   finished: Finished[];
+  doors: { id: string; address: string | null; note: string | null; at: string; when: "late" | "today" | "later" }[];
 }) {
   const done = today.filter((j) => j.status === "completed").length;
   const dollars = (c: number) => toMoney(c, pay?.currency ?? "CAD");
@@ -295,6 +298,38 @@ export function FieldDay({
                       </Link>
                     </li>
                   ))}
+                </ul>
+              </Card>
+            </section>
+          )}
+
+          {doors.length > 0 && (
+            <section aria-label="Doors to go back to">
+              <h2 className="mb-2 flex items-center justify-between text-[14px] font-semibold">
+                Doors to go back to
+                <Link href="/canvassing?revisits=1" className="text-[12.5px] font-medium text-primary hover:underline">
+                  Map
+                </Link>
+              </h2>
+              <Card>
+                <ul className="divide-y divide-border">
+                  {doors.map((d) => {
+                    const late = d.when === "late";
+                    return (
+                      <li key={d.id}>
+                        <Link href={`/canvassing?door=${d.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-surface-2">
+                          <RotateCcw className={cn("size-4 shrink-0", late ? "text-danger" : "text-warning")} aria-hidden />
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-[14px] font-medium">{d.address ?? "A door"}</p>
+                            {d.note && <p className="truncate text-[12.5px] text-muted-foreground">{d.note}</p>}
+                          </div>
+                          <span className={cn("shrink-0 text-[12.5px] font-medium", late ? "text-danger" : "text-muted-foreground")}>
+                            {late ? "Overdue" : d.when === "today" ? fmtTz(d.at, tz, "'Today' h:mm a") : fmtTz(d.at, tz, "EEE h:mm a")}
+                          </span>
+                        </Link>
+                      </li>
+                    );
+                  })}
                 </ul>
               </Card>
             </section>

@@ -92,7 +92,7 @@ test("canvassing: log the door you're at, create a lead from it, see the leaderb
   expect(Number(pin.lat)).toBeCloseTo(46.2382, 3);
 
   await page.reload();
-  await page.locator("path.leaflet-interactive").first().click();
+  await page.getByTitle("10 Queen St: Interested").click();
   await expect(page.getByText("1 visit")).toBeVisible();
   await page.getByRole("button", { name: "Create lead" }).click();
   await page.getByLabel("First name").fill("Kim");
@@ -102,5 +102,59 @@ test("canvassing: log the door you're at, create a lead from it, see the leaderb
 
   await page.getByRole("button", { name: "Leaderboard" }).click();
   await expect(page.getByRole("cell", { name: OWNER.name })).toBeVisible();
+  await ctx.close();
+});
+
+test("canvassing: a 'come back' door gets a date, a reminder ahead of time, and shows on My day", async ({ browser }) => {
+  const ctx = await browser.newContext({ geolocation: { latitude: 46.2391, longitude: -63.1322 }, permissions: ["geolocation"] });
+  const page = await ctx.newPage();
+  await signIn(page, OWNER.email, PW);
+  await page.goto("/canvassing");
+  await page.getByRole("button", { name: "Door here" }).click();
+  await page.getByLabel("Address").fill("12 Oak St");
+  await page.getByRole("complementary").getByRole("button", { name: "Come back", exact: true }).click();
+  await expect(page.getByText("When should someone come back?")).toBeVisible();
+  await page.getByRole("button", { name: "Tomorrow", exact: true }).click();
+  await page.getByLabel("Time").fill("17:00");
+  await page.getByRole("radio", { name: "The day before" }).click();
+  await page.getByRole("button", { name: "Save door" }).click();
+  await expect(page.getByText(/Reminder goes out the day before/)).toBeVisible();
+
+  const [pin] = await db`select p.id, p.revisit_at, p.revisit_by, p.revisit_remind, u.email from canvass_pins p join "user" u on u.id = p.revisit_by where p.address = '12 Oak St'`;
+  expect(pin.email).toBe(OWNER.email);
+  expect(pin.revisit_remind).toBe("day_before");
+  expect(new Date(pin.revisit_at).getTime()).toBeGreaterThan(Date.now());
+
+  // Tomorrow's come-back is inside the "day before" window, so the reminder goes out as soon as the map loads again.
+  await page.goto("/canvassing");
+  await expect.poll(async () => (await db`select title, link from notifications where type = 'canvass.revisit'`).map((n) => n.title)).toEqual(["Go back to 12 Oak St tomorrow"]);
+  const [again] = await db`select revisit_reminded_at from canvass_pins where id = ${pin.id}`;
+  expect(again.revisit_reminded_at).not.toBeNull();
+  await page.goto("/canvassing"); // only once
+  const [{ n }] = await db`select count(*)::int as n from notifications where type = 'canvass.revisit'`;
+  expect(n).toBe(1);
+
+  // The come-back list, the door banner, and My day
+  await page.getByRole("button", { name: /12 Oak St/ }).click();
+  await expect(page.getByText(/Come back tomorrow at/)).toBeVisible();
+  await page.goto("/field");
+  const doors = page.getByRole("region", { name: "Doors to go back to" });
+  await expect(doors.getByText("12 Oak St")).toBeVisible();
+  await doors.getByRole("link", { name: /12 Oak St/ }).click();
+  await expect(page).toHaveURL(new RegExp(`door=${pin.id}`));
+  await expect(page.getByText(/Come back tomorrow at/)).toBeVisible();
+
+  // Knocking again settles it; clearing works without a knock too.
+  await page.getByRole("button", { name: "Change" }).click();
+  await page.getByRole("button", { name: "Next week" }).click();
+  await page.getByRole("button", { name: "Save come-back" }).click();
+  await expect(page.getByText(/Reminder goes out the day before/)).toBeVisible();
+  const [moved] = await db`select revisit_at, revisit_reminded_at from canvass_pins where id = ${pin.id}`;
+  expect(new Date(moved.revisit_at).getTime()).toBeGreaterThan(Date.now() + 5 * 86_400_000);
+  expect(moved.revisit_reminded_at).toBeNull();
+  await page.getByRole("button", { name: "Clear" }).click();
+  await expect(page.getByText("Come-back cleared")).toBeVisible();
+  const [cleared] = await db`select revisit_at from canvass_pins where id = ${pin.id}`;
+  expect(cleared.revisit_at).toBeNull();
   await ctx.close();
 });

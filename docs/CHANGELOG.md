@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-02 — Door-knocking map and come-back reminders
+- New pins: each status has its own colour and a small symbol (✓ sold, ✕ not interested, ↻ come back, + interested, $ quoted, ⊘ do not knock). "Not home" is a small grey dot so the doors that matter stand out. The basemap is muted so the pins carry the colour.
+- Zoomed out, doors that would overlap become one bubble with a count. Tap it to zoom in.
+- The legend shows how many doors have each status and still hides a status when tapped.
+- **Come back**: picking "Come back" asks when (Tomorrow, In 3 days, Next week, or any day and time), who goes back (managers can pick anyone), and whether to remind them the day before or that morning. A door with a come-back shows it at the top with Change and Clear. Knocking the door again settles it.
+- The reminder arrives as a notification and an email (switch either off in Account settings). It goes out at the start of the chosen day, business time, and only once. It's checked every day and whenever the map or My day opens.
+- Come-backs that are due pulse on the map. A **Come-backs** filter shows only those doors, each labelled with its day. The map's side panel lists what's coming up, and My day has a "Doors to go back to" card.
+
 ## 2026-12-02 — Import from another CRM, fuller My day
 - **Import data** (Settings, or Import on Customers): upload the zip or CSVs from your old CRM. The file is read in the browser and shows what's in it before anything is saved. RevDek exports come across whole: customers with addresses and map positions, jobs (finished ones marked done), paid invoices, expenses and canvassing pins. Other CRMs and plain spreadsheets work too; column names are matched loosely (First name / first_name / Client name, Street 1, Postal code and so on).
 - Imported invoices, payments and expenses are booked on the day they happened, so past months' reports are right. The books stay append-only.

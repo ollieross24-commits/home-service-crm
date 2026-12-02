@@ -3,9 +3,10 @@ import { isNull } from "drizzle-orm";
 import { systemDb } from "@/server/db/client";
 import { organizations } from "@/server/db/schema";
 import { generateDueVisitJobs, processRenewals } from "@/server/domain/plans";
+import { sendRevisitReminders } from "@/server/domain/canvassing";
 import { processEvents } from "@/server/events/processor";
 
-// Daily housekeeping for every business: create jobs for upcoming plan visits, renewal reminders, renewals/expiry.
+// Daily housekeeping for every business: plan visit jobs, renewal reminders, renewals/expiry, door come-back reminders.
 export async function GET(req: Request) {
   const secret = process.env.CRON_SECRET;
   if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
@@ -15,7 +16,8 @@ export async function GET(req: Request) {
     try {
       const jobsCreated = await generateDueVisitJobs(o.id);
       const renewals = await processRenewals(o.id);
-      results[o.id] = { jobsCreated, ...renewals };
+      const doorReminders = await sendRevisitReminders(o.id);
+      results[o.id] = { jobsCreated, ...renewals, doorReminders };
     } catch (e) {
       results[o.id] = { error: e instanceof Error ? e.message : String(e) };
     }
