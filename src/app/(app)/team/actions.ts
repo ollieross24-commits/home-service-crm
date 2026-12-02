@@ -13,13 +13,25 @@ import {
 } from "@/server/domain/team";
 import { formObject, fromResult, safeAction } from "@/server/actions/run";
 import type { ActionState } from "@/lib/action-state";
-import { archiveOnboardingItem, saveOnboardingItem, setOnboardingSigner, setRoleMenu } from "@/server/domain/team/hub";
+import {
+  archiveOnboardingItem,
+  saveOnboardingItem,
+  setOnboardingSigner,
+  setRoleMenu,
+} from "@/server/domain/team/hub";
 
-export async function inviteAction(_: ActionState, fd: FormData): Promise<ActionState> {
+export async function inviteAction(
+  _: ActionState,
+  fd: FormData,
+): Promise<ActionState> {
   return safeAction(async () => {
     const actor = await requireActor();
     const o = formObject(fd);
-    const res = await inviteMemberAndEmail(actor, { email: String(o.email ?? ""), name: String(o.name ?? ""), roleId: String(o.roleId ?? "") });
+    const res = await inviteMemberAndEmail(actor, {
+      email: String(o.email ?? ""),
+      name: String(o.name ?? ""),
+      roleId: String(o.roleId ?? ""),
+    });
     if (!res.ok) return fromResult(res);
     const msg =
       res.data.emailStatus === "sent"
@@ -33,48 +45,96 @@ export async function inviteAction(_: ActionState, fd: FormData): Promise<Action
 
 export async function revokeInviteAction(id: string) {
   const actor = await requireActor();
-  return fromResult(await revokeInvitation(actor, { id }), "Invitation cancelled", "/team");
+  return fromResult(
+    await revokeInvitation(actor, { id }),
+    "Invitation cancelled",
+    "/team",
+  );
 }
 
 export async function changeRoleAction(membershipId: string, roleId: string) {
   const actor = await requireActor();
-  return fromResult(await changeMemberRole(actor, { membershipId, roleId }), "Role updated", "/team");
+  return fromResult(
+    await changeMemberRole(actor, { membershipId, roleId }),
+    "Role updated",
+    "/team",
+  );
 }
 
-export async function setStatusAction(membershipId: string, status: "active" | "deactivated") {
+export async function setStatusAction(
+  membershipId: string,
+  status: "active" | "deactivated",
+) {
   const actor = await requireActor();
-  const res = status === "deactivated" ? await deactivateMember(actor, membershipId) : await setMemberStatus(actor, { membershipId, status });
-  return fromResult(res, status === "deactivated" ? "Deactivated and signed out" : "Reactivated", "/team");
+  const res =
+    status === "deactivated"
+      ? await deactivateMember(actor, membershipId)
+      : await setMemberStatus(actor, { membershipId, status });
+  return fromResult(
+    res,
+    status === "deactivated" ? "Deactivated and signed out" : "Reactivated",
+    "/team",
+  );
 }
 
-export async function updateProfileAction(_: ActionState, fd: FormData): Promise<ActionState> {
+export async function updateProfileAction(
+  _: ActionState,
+  fd: FormData,
+): Promise<ActionState> {
   return safeAction(async () => {
     const actor = await requireActor();
     const o = formObject(fd) as Record<string, string>;
-    return fromResult(await updateMemberProfile(actor, { membershipId: o.membershipId, title: o.title, phone: o.phone, color: o.color }), "Saved", "/team");
+    return fromResult(
+      await updateMemberProfile(actor, {
+        membershipId: o.membershipId,
+        title: o.title,
+        phone: o.phone,
+        color: o.color,
+      }),
+      "Saved",
+      "/team",
+    );
   });
 }
 
-export async function saveRoleAction(_: ActionState, fd: FormData): Promise<ActionState> {
+export async function saveRoleAction(
+  _: ActionState,
+  fd: FormData,
+): Promise<ActionState> {
   return safeAction(async () => {
     const actor = await requireActor();
     const o = formObject(fd);
     const perms = ([] as unknown[]).concat(o.permissions ?? []).map(String);
-    const base = { name: String(o.name ?? ""), description: String(o.description ?? ""), permissions: perms };
-    const res = o.roleId ? await updateRolePermissions(actor, { ...base, roleId: String(o.roleId) }) : await createRole(actor, base);
+    const base = {
+      name: String(o.name ?? ""),
+      description: String(o.description ?? ""),
+      permissions: perms,
+    };
+    const res = o.roleId
+      ? await updateRolePermissions(actor, {
+          ...base,
+          roleId: String(o.roleId),
+        })
+      : await createRole(actor, base);
     return fromResult(res, o.roleId ? "Role updated" : "Role created", "/team");
   });
 }
 
 export async function deleteRoleAction(roleId: string) {
   const actor = await requireActor();
-  return fromResult(await deleteRole(actor, { roleId }), "Role deleted", "/team");
+  return fromResult(
+    await deleteRole(actor, { roleId }),
+    "Role deleted",
+    "/team",
+  );
 }
 
 // ---------- Onboarding & menus ----------
 
-
-export async function saveOnboardingItemAction(_: ActionState, fd: FormData): Promise<ActionState> {
+export async function saveOnboardingItemAction(
+  _: ActionState,
+  fd: FormData,
+): Promise<ActionState> {
   return safeAction(async () => {
     const actor = await requireActor();
     const o = formObject(fd);
@@ -92,18 +152,38 @@ export async function saveOnboardingItemAction(_: ActionState, fd: FormData): Pr
 
 export async function archiveOnboardingItemAction(id: string) {
   const actor = await requireActor();
-  return fromResult(await archiveOnboardingItem(actor, { id }), "Removed", ["/team", "/onboarding"]);
+  return fromResult(await archiveOnboardingItem(actor, { id }), "Removed", [
+    "/team",
+    "/onboarding",
+  ]);
 }
 
-export async function setSignerAction(_: ActionState, fd: FormData): Promise<ActionState> {
+export async function setSignerAction(
+  _: ActionState,
+  fd: FormData,
+): Promise<ActionState> {
   return safeAction(async () => {
     const actor = await requireActor();
     const o = formObject(fd);
-    return fromResult(await setOnboardingSigner(actor, { name: String(o.name ?? ""), title: String(o.title ?? "") }), "Company signature saved", "/team");
+    return fromResult(
+      await setOnboardingSigner(actor, {
+        name: String(o.name ?? ""),
+        title: String(o.title ?? ""),
+      }),
+      "Company signature saved",
+      "/team",
+    );
   });
 }
 
-export async function setRoleMenuAction(roleKey: string, items: string[] | null) {
+export async function setRoleMenuAction(
+  roleKey: string,
+  items: string[] | null,
+) {
   const actor = await requireActor();
-  return fromResult(await setRoleMenu(actor, { roleKey, items }), items ? "Menu saved" : "Menu reset", "/team");
+  return fromResult(
+    await setRoleMenu(actor, { roleKey, items }),
+    items ? "Menu saved" : "Menu reset",
+    "/team",
+  );
 }

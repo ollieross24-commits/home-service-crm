@@ -2,7 +2,16 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireActor } from "@/server/auth/context";
-import { addChecklistItem, createJob, deleteJob, scheduleJob, toggleChecklistItem, transitionJobStatus, unscheduleJob, updateJobDetails } from "@/server/domain/jobs";
+import {
+  addChecklistItem,
+  createJob,
+  deleteJob,
+  scheduleJob,
+  toggleChecklistItem,
+  transitionJobStatus,
+  unscheduleJob,
+  updateJobDetails,
+} from "@/server/domain/jobs";
 import { fromResult } from "@/server/actions/run";
 import { createExpense } from "@/server/domain/expenses";
 import { can } from "@/server/domain/_core/actor";
@@ -28,7 +37,10 @@ export type JobPayload = {
   expenses?: { vendor: string; categoryId: string; amount: string }[];
 };
 
-export async function createJobAction({ expenses: costs = [], ...p }: JobPayload): Promise<ActionState> {
+export async function createJobAction({
+  expenses: costs = [],
+  ...p
+}: JobPayload): Promise<ActionState> {
   const actor = await requireActor();
   const res = await createJob(actor, { ...p, items: p.items as never });
   if (!res.ok) return fromResult(res);
@@ -36,40 +48,109 @@ export async function createJobAction({ expenses: costs = [], ...p }: JobPayload
     const today = formatInTz(new Date(), actor.timezone, "yyyy-MM-dd");
     for (const c of costs) {
       // The job exists either way; a cost that fails to save can be added again on the job page.
-      await createExpense(actor, { vendor: c.vendor, categoryId: c.categoryId, amount: c.amount, incurredOn: today, jobId: res.data.id, receiptFileId: null });
+      await createExpense(actor, {
+        vendor: c.vendor,
+        categoryId: c.categoryId,
+        amount: c.amount,
+        incurredOn: today,
+        jobId: res.data.id,
+        receiptFileId: null,
+      });
     }
   }
   redirect(`/jobs/${res.data.id}`);
 }
 
-export async function updateJobAction(id: string, p: Omit<JobPayload, "customerId" | "startsAt" | "durationMinutes" | "assigneeIds" | "crewId" | "override">): Promise<ActionState> {
-  return fromResult(await updateJobDetails(await requireActor(), { id, ...p, items: p.items as never }), "Job updated", `/jobs/${id}`);
+export async function updateJobAction(
+  id: string,
+  p: Omit<
+    JobPayload,
+    | "customerId"
+    | "startsAt"
+    | "durationMinutes"
+    | "assigneeIds"
+    | "crewId"
+    | "override"
+  >,
+): Promise<ActionState> {
+  return fromResult(
+    await updateJobDetails(await requireActor(), {
+      id,
+      ...p,
+      items: p.items as never,
+    }),
+    "Job updated",
+    `/jobs/${id}`,
+  );
 }
 
-export async function scheduleJobAction(p: { id: string; startsAt: string; durationMinutes: number; assigneeIds: string[]; crewId: string | null; override: boolean }): Promise<ActionState> {
-  const res = await scheduleJob(await requireActor(), { ...p, crewId: p.crewId ?? "" });
+export async function scheduleJobAction(p: {
+  id: string;
+  startsAt: string;
+  durationMinutes: number;
+  assigneeIds: string[];
+  crewId: string | null;
+  override: boolean;
+}): Promise<ActionState> {
+  const res = await scheduleJob(await requireActor(), {
+    ...p,
+    crewId: p.crewId ?? "",
+  });
   revalidatePath("/calendar");
   return fromResult(res, "Scheduled", `/jobs/${p.id}`);
 }
 
 export async function unscheduleJobAction(id: string) {
-  return fromResult(await unscheduleJob(await requireActor(), { id }), "Moved to unscheduled", `/jobs/${id}`);
+  return fromResult(
+    await unscheduleJob(await requireActor(), { id }),
+    "Moved to unscheduled",
+    `/jobs/${id}`,
+  );
 }
 
-export async function transitionAction(id: string, to: "en_route" | "started" | "completed" | "cancelled" | "scheduled", note?: string, loc?: { lat: number; lng: number } | null) {
-  const res = await transitionJobStatus(await requireActor(), { id, to, note, lat: loc?.lat, lng: loc?.lng });
+export async function transitionAction(
+  id: string,
+  to: "en_route" | "started" | "completed" | "cancelled" | "scheduled",
+  note?: string,
+  loc?: { lat: number; lng: number } | null,
+) {
+  const res = await transitionJobStatus(await requireActor(), {
+    id,
+    to,
+    note,
+    lat: loc?.lat,
+    lng: loc?.lng,
+  });
   revalidatePath("/field");
-  return fromResult(res, { en_route: "On the way", started: "Job started", completed: "Job completed", cancelled: "Job cancelled", scheduled: "Back to scheduled" }[to], `/jobs/${id}`);
+  return fromResult(
+    res,
+    {
+      en_route: "On the way",
+      started: "Job started",
+      completed: "Job completed",
+      cancelled: "Job cancelled",
+      scheduled: "Back to scheduled",
+    }[to],
+    `/jobs/${id}`,
+  );
 }
 
-export async function toggleChecklistAction(jobId: string, itemId: string, done: boolean) {
+export async function toggleChecklistAction(
+  jobId: string,
+  itemId: string,
+  done: boolean,
+) {
   const res = await toggleChecklistItem(await requireActor(), { itemId, done });
   revalidatePath(`/jobs/${jobId}`);
   return fromResult(res);
 }
 
 export async function addChecklistAction(jobId: string, label: string) {
-  return fromResult(await addChecklistItem(await requireActor(), { jobId, label }), "Added", `/jobs/${jobId}`);
+  return fromResult(
+    await addChecklistItem(await requireActor(), { jobId, label }),
+    "Added",
+    `/jobs/${jobId}`,
+  );
 }
 
 export async function deleteJobAction(id: string) {
@@ -80,5 +161,9 @@ export async function deleteJobAction(id: string) {
 
 export async function deletePhotoAction(jobId: string, fileId: string) {
   const { deleteFile } = await import("@/server/domain/files");
-  return fromResult(await deleteFile(await requireActor(), { id: fileId }), "Deleted", `/jobs/${jobId}`);
+  return fromResult(
+    await deleteFile(await requireActor(), { id: fileId }),
+    "Deleted",
+    `/jobs/${jobId}`,
+  );
 }

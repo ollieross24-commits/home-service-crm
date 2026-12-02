@@ -2,9 +2,21 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireActor } from "@/server/auth/context";
-import { activatePlanOffline, cancelPlan, createPlan, emailPlanForSignature, preparePlanForSignature, skipVisit, updatePlan } from "@/server/domain/plans";
+import {
+  activatePlanOffline,
+  cancelPlan,
+  createPlan,
+  emailPlanForSignature,
+  preparePlanForSignature,
+  skipVisit,
+  updatePlan,
+} from "@/server/domain/plans";
 import { fromResult } from "@/server/actions/run";
 import type { ActionState } from "@/lib/action-state";
+import {
+  archivePlanTemplate,
+  savePlanTemplate,
+} from "@/server/domain/plans/templates";
 
 export type PlanPayload = {
   id?: string;
@@ -24,13 +36,48 @@ export type PlanPayload = {
   notes: string;
 };
 
-export async function savePlanAction(p: PlanPayload): Promise<ActionState> {
+export async function savePlanAction(
+  p: PlanPayload & { send?: boolean },
+): Promise<ActionState> {
   const actor = await requireActor();
-  const res = p.id ? await updatePlan(actor, { ...(p as object), id: p.id } as never) : await createPlan(actor, p as never);
+  const { send, ...plan } = p;
+  const res = plan.id
+    ? await updatePlan(actor, { ...(plan as object), id: plan.id } as never)
+    : await createPlan(actor, plan as never);
   if (!res.ok) return fromResult(res);
-  const id = p.id ?? (res.data as { id: string }).id;
+  const id = plan.id ?? (res.data as { id: string }).id;
+  let sent = "";
+  if (send) {
+    // Emails the agreement when email is connected; otherwise the plan page shows the signing link to text or copy.
+    const r = await emailPlanForSignature(actor, id);
+    sent = r.ok
+      ? "?sent=1"
+      : `?sent=0&why=${encodeURIComponent(r.message ?? "")}`;
+  }
   revalidatePath(`/service-plans/${id}`);
-  redirect(`/service-plans/${id}`);
+  redirect(`/service-plans/${id}${sent}`);
+}
+
+export type TemplatePayload = Omit<
+  PlanPayload,
+  "customerId" | "addressId" | "startDate" | "id"
+> & { id?: string; description: string };
+
+export async function saveTemplateAction(
+  p: TemplatePayload,
+): Promise<ActionState> {
+  const res = await savePlanTemplate(await requireActor(), p as never);
+  if (!res.ok) return fromResult(res);
+  revalidatePath("/service-plans");
+  redirect("/service-plans?status=templates");
+}
+
+export async function archiveTemplateAction(id: string) {
+  return fromResult(
+    await archivePlanTemplate(await requireActor(), { id }),
+    "Template removed",
+    "/service-plans",
+  );
 }
 
 export async function sendPlanAction(id: string) {
@@ -40,20 +87,39 @@ export async function sendPlanAction(id: string) {
 }
 
 export async function prepareLinkAction(id: string) {
-  const r = await preparePlanForSignature(await requireActor(), { id, templateId: null });
+  const r = await preparePlanForSignature(await requireActor(), {
+    id,
+    templateId: null,
+  });
   revalidatePath(`/service-plans/${id}`);
-  return r.ok ? { ok: true as const, url: r.data.url } : { ok: false as const, message: r.error.message };
+  return r.ok
+    ? { ok: true as const, url: r.data.url }
+    : { ok: false as const, message: r.error.message };
 }
 
 export async function offlineAction(id: string) {
-  return fromResult(await activatePlanOffline(await requireActor(), { id, confirm: true }), "Plan activated", `/service-plans/${id}`);
+  return fromResult(
+    await activatePlanOffline(await requireActor(), { id, confirm: true }),
+    "Plan activated",
+    `/service-plans/${id}`,
+  );
 }
 
 export async function cancelPlanAction(id: string, reason: string) {
   const res = await cancelPlan(await requireActor(), { id, reason });
-  return fromResult(res, res.ok ? `Plan cancelled${res.data.cancelledJobs ? ` and ${res.data.cancelledJobs} upcoming job(s) cancelled` : ""}` : undefined, `/service-plans/${id}`);
+  return fromResult(
+    res,
+    res.ok
+      ? `Plan cancelled${res.data.cancelledJobs ? ` and ${res.data.cancelledJobs} upcoming job(s) cancelled` : ""}`
+      : undefined,
+    `/service-plans/${id}`,
+  );
 }
 
 export async function skipVisitAction(planId: string, visitId: string) {
-  return fromResult(await skipVisit(await requireActor(), { visitId }), "Visit skipped", `/service-plans/${planId}`);
+  return fromResult(
+    await skipVisit(await requireActor(), { visitId }),
+    "Visit skipped",
+    `/service-plans/${planId}`,
+  );
 }

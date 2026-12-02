@@ -2,24 +2,63 @@
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Ban, Copy, FileSignature, MoreHorizontal, Pencil, Send, SkipForward } from "lucide-react";
+import {
+  Ban,
+  Copy,
+  FileSignature,
+  MoreHorizontal,
+  Pencil,
+  Send,
+  SkipForward,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Dialog, DialogBody, DialogContent, DialogFooter } from "@/components/ui/dialog";
-import { Dropdown, DropdownContent, DropdownItem, DropdownSeparator, DropdownTrigger } from "@/components/ui/dropdown";
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import {
+  Dropdown,
+  DropdownContent,
+  DropdownItem,
+  DropdownSeparator,
+  DropdownTrigger,
+} from "@/components/ui/dropdown";
 import { Textarea } from "@/components/ui/input";
 import { Field } from "@/components/ui/field";
 import { Alert } from "@/components/ui/misc";
 import { TextDocButton } from "@/components/crm/text-doc-button";
-import { cancelPlanAction, offlineAction, prepareLinkAction, sendPlanAction, skipVisitAction } from "../actions";
+import {
+  cancelPlanAction,
+  offlineAction,
+  prepareLinkAction,
+  sendPlanAction,
+  skipVisitAction,
+} from "../actions";
 
-export function PlanActions({ plan, perms }: { plan: { id: string; status: string; publicUrl: string | null; customerId: string }; perms: { edit: boolean; cancel: boolean; create: boolean } }) {
+export function PlanActions({
+  plan,
+  perms,
+}: {
+  plan: {
+    id: string;
+    status: string;
+    publicUrl: string | null;
+    customerId: string;
+  };
+  perms: { edit: boolean; cancel: boolean; create: boolean };
+}) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [cancelOpen, setCancelOpen] = useState(false);
   const [reason, setReason] = useState("");
-  const [msg, setMsg] = useState<{ text: string; url: string | null } | null>(null);
-  const unsigned = plan.status === "draft" || plan.status === "pending_signature";
+  const [msg, setMsg] = useState<{ text: string; url: string | null } | null>(
+    null,
+  );
+  const unsigned =
+    plan.status === "draft" || plan.status === "pending_signature";
   return (
     <div className="flex flex-wrap gap-2">
       {perms.edit && unsigned && (
@@ -56,7 +95,9 @@ export function PlanActions({ plan, perms }: { plan: { id: string; status: strin
           <Copy /> Copy signing link
         </Button>
       )}
-      {perms.edit && unsigned && <TextDocButton kind="plan" id={plan.id} label="Text to sign" />}
+      {perms.edit && unsigned && (
+        <TextDocButton kind="plan" id={plan.id} label="Text to sign" />
+      )}
       <Dropdown>
         <DropdownTrigger asChild>
           <Button variant="secondary" size="icon" aria-label="More actions">
@@ -92,18 +133,25 @@ export function PlanActions({ plan, perms }: { plan: { id: string; status: strin
               </a>
             </DropdownItem>
           )}
-          {perms.cancel && ["active", "draft", "pending_signature"].includes(plan.status) && (
-            <>
-              <DropdownSeparator />
-              <DropdownItem className="text-danger" onSelect={() => setCancelOpen(true)}>
-                <Ban /> Cancel plan
-              </DropdownItem>
-            </>
-          )}
+          {perms.cancel &&
+            ["active", "draft", "pending_signature"].includes(plan.status) && (
+              <>
+                <DropdownSeparator />
+                <DropdownItem
+                  className="text-danger"
+                  onSelect={() => setCancelOpen(true)}
+                >
+                  <Ban /> Cancel plan
+                </DropdownItem>
+              </>
+            )}
         </DropdownContent>
       </Dropdown>
       {perms.create && !unsigned && (
-        <Link href={`/service-plans/new?customer=${plan.customerId}`} className={buttonVariants({ variant: "ghost" })}>
+        <Link
+          href={`/service-plans/new?customer=${plan.customerId}`}
+          className={buttonVariants({ variant: "ghost" })}
+        >
           New plan for this customer
         </Link>
       )}
@@ -111,17 +159,31 @@ export function PlanActions({ plan, perms }: { plan: { id: string; status: strin
         <Alert tone="warning" className="w-full">
           {msg.text}{" "}
           {msg.url && (
-            <button className="text-primary hover:underline" onClick={() => navigator.clipboard.writeText(msg.url!).then(() => toast.success("Link copied"))}>
+            <button
+              className="text-primary hover:underline"
+              onClick={() =>
+                navigator.clipboard
+                  .writeText(msg.url!)
+                  .then(() => toast.success("Link copied"))
+              }
+            >
               Copy link
             </button>
           )}
         </Alert>
       )}
       <Dialog open={cancelOpen} onOpenChange={setCancelOpen}>
-        <DialogContent title="Cancel plan" description="Future visits stop and their unstarted jobs are cancelled. Completed visits and invoices stay.">
+        <DialogContent
+          title="Cancel plan"
+          description="Future visits stop and their unstarted jobs are cancelled. Completed visits and invoices stay."
+        >
           <DialogBody>
             <Field label="Reason" required>
-              <Textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={2} />
+              <Textarea
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+                rows={2}
+              />
             </Field>
           </DialogBody>
           <DialogFooter>
@@ -151,7 +213,13 @@ export function PlanActions({ plan, perms }: { plan: { id: string; status: strin
   );
 }
 
-export function SkipVisitButton({ planId, visitId }: { planId: string; visitId: string }) {
+export function SkipVisitButton({
+  planId,
+  visitId,
+}: {
+  planId: string;
+  visitId: string;
+}) {
   const router = useRouter();
   const [pending, start] = useTransition();
   return (

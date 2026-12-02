@@ -15,10 +15,27 @@ import { formatMoney } from "@/lib/money";
 import { fmtTz } from "@/lib/tz-input";
 import { FREQUENCY_LABEL, type Frequency } from "@/lib/plan-schedule";
 import { PlanActions, SkipVisitButton } from "./plan-actions";
+import { listEntityFiles } from "@/server/domain/files";
+import { Avatar } from "@/components/ui/misc";
+import { buttonVariants } from "@/components/ui/button";
+import { formatPhone, toE164 } from "@/lib/phone";
+import {
+  CalendarPlus,
+  FileDown,
+  FileText,
+  Mail,
+  MessageSquare,
+  Navigation,
+  Phone,
+  Receipt,
+} from "lucide-react";
 
 export const metadata: Metadata = { title: "Service plan" };
 
-const VISIT: Record<string, { label: string; tone: "neutral" | "info" | "success" | "warning" }> = {
+const VISIT: Record<
+  string,
+  { label: string; tone: "neutral" | "info" | "success" | "warning" }
+> = {
   upcoming: { label: "Upcoming", tone: "neutral" },
   job_created: { label: "Job created", tone: "info" },
   completed: { label: "Done", tone: "success" },
@@ -26,7 +43,14 @@ const VISIT: Record<string, { label: string; tone: "neutral" | "info" | "success
   cancelled: { label: "Cancelled", tone: "neutral" },
 };
 
-export default async function PlanPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function PlanPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ sent?: string; why?: string }>;
+}) {
+  const sp = await searchParams;
   const actor = await requirePagePermission("service_plans.view");
   const { id } = await params;
   const d = await getPlan(actor, id).catch((e) => {
@@ -37,126 +61,418 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
   const tz = actor.timezone;
   const agr = d.agreements[0];
   const done = d.visits.filter((v) => v.visit.status === "completed").length;
+  const files = can(actor, "customers.view")
+    ? await listEntityFiles(actor, "customer", d.customer.id).catch(() => [])
+    : [];
+  const pdf = files.find(
+    (f) =>
+      f.filename.startsWith("Signed agreement") &&
+      f.filename.includes(`#${p.number}`),
+  );
+  const e164 = toE164(d.customer.phone);
+  const addr = d.address
+    ? [d.address.line1, d.address.city, d.address.province]
+        .filter(Boolean)
+        .join(", ")
+    : null;
+  const next = d.visits.find(
+    (v) => v.visit.status === "upcoming" || v.visit.status === "job_created",
+  );
   return (
-    <div className="space-y-5">
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-        <div>
+    <div className="grid gap-5 lg:grid-cols-[300px_minmax(0,1fr)]">
+      <aside className="space-y-4 lg:sticky lg:top-20 lg:self-start">
+        <Card className="p-5 text-center">
+          <Avatar name={d.customer.displayName} size={64} className="mx-auto" />
+          <Link
+            href={`/customers/${d.customer.id}`}
+            className="mt-3 block text-[19px] font-semibold hover:text-primary"
+          >
+            {d.customer.displayName}
+          </Link>
           <p className="text-[13px] text-muted-foreground">
-            <Link href="/service-plans" className="hover:underline">
-              Service plans
-            </Link>{" "}
-            / #{p.number}
+            Customer since {fmtTz(d.customer.createdAt, tz, "MMM d, yyyy")}
           </p>
-          <h1 className="mt-0.5 text-[22px] font-semibold tracking-tight">{p.name}</h1>
-          <p className="mt-1 text-[13.5px] text-muted-foreground">
-            <Link href={`/customers/${d.customer.id}`} className="text-primary hover:underline">
-              {d.customer.displayName}
-            </Link>
-            {d.address && ` · ${[d.address.line1, d.address.city].filter(Boolean).join(", ")}`}
-          </p>
-        </div>
-        <PlanActions
-          plan={{ id, status: p.status, publicUrl: p.status === "draft" ? null : d.publicUrl, customerId: d.customer.id }}
-          perms={{ edit: can(actor, "service_plans.edit"), cancel: can(actor, "service_plans.cancel"), create: can(actor, "service_plans.create") }}
-        />
-      </div>
-      {p.status === "pending_signature" && <Alert tone="info">Waiting for {d.customer.displayName} to sign. Visits and jobs are created once it&apos;s signed.</Alert>}
-      {p.status === "cancelled" && <Alert tone="warning">Cancelled {p.cancelledAt ? fmtTz(p.cancelledAt, tz, "MMM d, yyyy") : ""}: {p.cancelReason}</Alert>}
-      {p.renewedToId && (
-        <Alert tone="success">
-          Renewed — <Link className="text-primary hover:underline" href={`/service-plans/${p.renewedToId}`}>open the current term</Link>.
-        </Alert>
-      )}
-      {p.renewedFromId && (
-        <p className="text-[13px] text-muted-foreground">
-          Renewal of <Link className="text-primary hover:underline" href={`/service-plans/${p.renewedFromId}`}>the previous term</Link>.
-        </p>
-      )}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-        <Stat label="Per visit" value={formatMoney(p.perVisitSubtotalCents)} sub={`+ ${formatMoney(p.perVisitTaxCents)} tax`} />
-        <Stat label="Frequency" value={p.frequency === "custom" ? `Every ${p.customEvery} ${p.customUnit}` : FREQUENCY_LABEL[p.frequency as Frequency]} sub={`${p.termMonths}-month term`} />
-        <Stat label="Contract value" value={formatMoney(p.contractValueCents)} sub={`${p.visitsPerTerm} visits`} />
-        <Stat label="Annual value" value={formatMoney(d.annualCents)} sub={p.billing === "upfront" ? "Billed up front" : "Billed per visit"} />
-        <Stat label="Term" value={`${p.startDate} → ${p.endDate}`} sub={p.autoRenew ? `Auto-renews · reminder ${p.renewalNoticeDays} days before` : "Doesn't auto-renew"} />
-      </div>
-      <div className="grid gap-5 xl:grid-cols-3">
-        <div className="space-y-5 xl:col-span-2">
-          <Card>
-            <CardHeader title={`Visits · ${done} of ${d.visits.length || p.visitsPerTerm} done`} description="Jobs are created automatically about 30 days before each visit is due." />
-            {d.visits.length === 0 ? (
-              <CardBody className="text-[13.5px] text-muted-foreground">Visits are scheduled once the agreement is signed.</CardBody>
-            ) : (
-              <Table>
-                <THead>
-                  <TR>
-                    <TH>#</TH>
-                    <TH>Due</TH>
-                    <TH>Status</TH>
-                    <TH>Job</TH>
-                    <TH className="w-20" />
-                  </TR>
-                </THead>
-                <TBody>
-                  {d.visits.map(({ visit: v, jobStatus, jobNumber, jobStartsAt }) => (
-                    <TR key={v.id}>
-                      <TD className="tabular text-muted-foreground">{v.visitNumber}</TD>
-                      <TD className="whitespace-nowrap">{v.dueOn}</TD>
-                      <TD>
-                        <Badge tone={VISIT[v.status].tone}>{VISIT[v.status].label}</Badge>
-                      </TD>
-                      <TD>
-                        {v.jobId ? (
-                          <Link href={`/jobs/${v.jobId}`} className="flex items-center gap-1.5 text-primary hover:underline">
-                            #{jobNumber} {jobStatus && <JobStatusBadge status={jobStatus} />}
-                            {jobStartsAt && <span className="text-[12px] text-muted-foreground">{fmtTz(jobStartsAt, tz, "MMM d")}</span>}
-                          </Link>
-                        ) : (
-                          "—"
-                        )}
-                      </TD>
-                      <TD>{v.status === "upcoming" && can(actor, "service_plans.edit") && p.status === "active" && <SkipVisitButton planId={id} visitId={v.id} />}</TD>
-                    </TR>
-                  ))}
-                </TBody>
-              </Table>
-            )}
-          </Card>
-          {agr && (
-            <Card>
-              <CardHeader title="Agreement" description={agr.agreement.status === "signed" ? (agr.agreement.signedOffline ? "Signed on paper" : `Signed online by ${agr.signerName}`) : agr.agreement.status === "void" ? "Voided" : "Waiting for signature"} />
-              <CardBody>
-                <AgreementText body={agr.agreement.renderedBody} />
-                {agr.signatureImage && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={agr.signatureImage} alt={`Signature of ${agr.signerName}`} className="mt-4 h-20 rounded border border-border bg-white" />
-                )}
-                {agr.agreement.signedAt && <p className="mt-2 text-[12px] text-muted-foreground">Signed {fmtTz(agr.agreement.signedAt, tz, "MMM d, yyyy h:mm a")} · fingerprint {agr.agreement.bodyHash.slice(0, 16)}…</p>}
-              </CardBody>
-            </Card>
-          )}
-        </div>
-        <Card className="h-fit">
-          <CardHeader title="Services each visit" />
-          <CardBody className="space-y-2 text-[13.5px]">
-            {d.items.map((i) => (
-              <div key={i.id} className="flex justify-between">
-                <span>
-                  {i.name}
-                  {Number(i.quantity) !== 1 && <span className="text-muted-foreground"> × {i.quantity}</span>}
-                </span>
-                <span className="tabular">{formatMoney(Math.round(Number(i.quantity) * i.unitPriceCents))}</span>
-              </div>
-            ))}
-            {p.discountPercent > 0 && <p className="text-muted-foreground">Plan discount: {p.discountPercent}%</p>}
-            {p.notes && <p className="whitespace-pre-wrap border-t border-border pt-2 text-muted-foreground">{p.notes}</p>}
-          </CardBody>
+          <p className="mt-1 text-[13px] font-medium text-primary">{p.name}</p>
         </Card>
+        <Card className="divide-y divide-border text-[13.5px]">
+          <div className="flex items-center gap-2 px-4 py-3">
+            <div className="min-w-0 flex-1">
+              <p className="text-[12px] text-muted-foreground">Mobile</p>
+              <p className="truncate">
+                {d.customer.phone ? formatPhone(d.customer.phone) : "Not set"}
+              </p>
+            </div>
+            {e164 && (
+              <>
+                <a
+                  href={`sms:${e164}`}
+                  aria-label="Text"
+                  className={buttonVariants({
+                    variant: "secondary",
+                    size: "icon",
+                  })}
+                >
+                  <MessageSquare />
+                </a>
+                <a
+                  href={`tel:${e164}`}
+                  aria-label="Call"
+                  className={buttonVariants({
+                    variant: "secondary",
+                    size: "icon",
+                  })}
+                >
+                  <Phone />
+                </a>
+              </>
+            )}
+          </div>
+          <div className="flex items-center gap-2 px-4 py-3">
+            <div className="min-w-0 flex-1">
+              <p className="text-[12px] text-muted-foreground">Email</p>
+              <p className="truncate">{d.customer.email ?? "Not set"}</p>
+            </div>
+            {d.customer.email && (
+              <a
+                href={`mailto:${d.customer.email}`}
+                aria-label="Email"
+                className={buttonVariants({
+                  variant: "secondary",
+                  size: "icon",
+                })}
+              >
+                <Mail />
+              </a>
+            )}
+          </div>
+          <div className="flex items-center gap-2 px-4 py-3">
+            <div className="min-w-0 flex-1">
+              <p className="text-[12px] text-muted-foreground">Address</p>
+              <p className="truncate">{addr ?? "Not set"}</p>
+            </div>
+            {addr && (
+              <a
+                href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(addr)}`}
+                target="_blank"
+                rel="noreferrer"
+                aria-label="Directions"
+                className={buttonVariants({
+                  variant: "secondary",
+                  size: "icon",
+                })}
+              >
+                <Navigation />
+              </a>
+            )}
+          </div>
+        </Card>
+        <Card className="grid grid-cols-3 divide-x divide-border text-[12.5px] font-medium">
+          <Link
+            href={`/jobs/new?customer=${d.customer.id}`}
+            className="flex flex-col items-center gap-1 px-2 py-3 hover:bg-surface-2"
+          >
+            <CalendarPlus className="size-4" aria-hidden /> New job
+          </Link>
+          <Link
+            href={`/estimates/new?customer=${d.customer.id}`}
+            className="flex flex-col items-center gap-1 px-2 py-3 hover:bg-surface-2"
+          >
+            <FileText className="size-4" aria-hidden /> Estimate
+          </Link>
+          <Link
+            href={`/invoices/new?customer=${d.customer.id}`}
+            className="flex flex-col items-center gap-1 px-2 py-3 hover:bg-surface-2"
+          >
+            <Receipt className="size-4" aria-hidden /> Invoice
+          </Link>
+        </Card>
+      </aside>
+      <div className="min-w-0 space-y-5">
+        {sp.sent === "1" && (
+          <Alert tone="success">
+            Agreement sent. Once they sign, the visits go on the schedule and
+            the signed PDF lands in their files.
+          </Alert>
+        )}
+        {sp.sent === "0" && (
+          <Alert tone="warning">
+            The plan was created, but the agreement wasn&apos;t emailed
+            {sp.why ? `: ${sp.why}` : ""}. Copy the signing link below and text
+            it to them.
+          </Alert>
+        )}
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+          <div>
+            <p className="text-[13px] text-muted-foreground">
+              <Link href="/service-plans" className="hover:underline">
+                Service plans
+              </Link>{" "}
+              / #{p.number}
+            </p>
+            <h1 className="mt-0.5 text-[22px] font-semibold tracking-tight">
+              {p.name}
+            </h1>
+            <p className="mt-1 text-[13.5px] text-muted-foreground">
+              <Link
+                href={`/customers/${d.customer.id}`}
+                className="text-primary hover:underline"
+              >
+                {d.customer.displayName}
+              </Link>
+              {d.address &&
+                ` · ${[d.address.line1, d.address.city].filter(Boolean).join(", ")}`}
+            </p>
+          </div>
+          <PlanActions
+            plan={{
+              id,
+              status: p.status,
+              publicUrl: p.status === "draft" ? null : d.publicUrl,
+              customerId: d.customer.id,
+            }}
+            perms={{
+              edit: can(actor, "service_plans.edit"),
+              cancel: can(actor, "service_plans.cancel"),
+              create: can(actor, "service_plans.create"),
+            }}
+          />
+        </div>
+        {p.status === "pending_signature" && (
+          <Alert tone="info">
+            Waiting for {d.customer.displayName} to sign. Visits and jobs are
+            created once it&apos;s signed.
+          </Alert>
+        )}
+        {p.status === "cancelled" && (
+          <Alert tone="warning">
+            Cancelled{" "}
+            {p.cancelledAt ? fmtTz(p.cancelledAt, tz, "MMM d, yyyy") : ""}:{" "}
+            {p.cancelReason}
+          </Alert>
+        )}
+        {p.renewedToId && (
+          <Alert tone="success">
+            Renewed —{" "}
+            <Link
+              className="text-primary hover:underline"
+              href={`/service-plans/${p.renewedToId}`}
+            >
+              open the current term
+            </Link>
+            .
+          </Alert>
+        )}
+        {p.renewedFromId && (
+          <p className="text-[13px] text-muted-foreground">
+            Renewal of{" "}
+            <Link
+              className="text-primary hover:underline"
+              href={`/service-plans/${p.renewedFromId}`}
+            >
+              the previous term
+            </Link>
+            .
+          </p>
+        )}
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+          <Stat
+            label="Per visit"
+            value={formatMoney(p.perVisitSubtotalCents)}
+            sub={`+ ${formatMoney(p.perVisitTaxCents)} tax`}
+          />
+          <Stat
+            label="Frequency"
+            value={
+              p.frequency === "custom"
+                ? `Every ${p.customEvery} ${p.customUnit}`
+                : FREQUENCY_LABEL[p.frequency as Frequency]
+            }
+            sub={`${p.termMonths}-month term`}
+          />
+          <Stat
+            label="Contract value"
+            value={formatMoney(p.contractValueCents)}
+            sub={`${p.visitsPerTerm} visits`}
+          />
+          <Stat
+            label="Annual value"
+            value={formatMoney(d.annualCents)}
+            sub={
+              p.billing === "upfront" ? "Billed up front" : "Billed per visit"
+            }
+          />
+          <Stat
+            label="Next visit"
+            value={next ? next.visit.dueOn : "—"}
+            sub={`Term ${p.startDate} to ${p.endDate}${p.autoRenew ? ", renews itself" : ""}`}
+          />
+        </div>
+        <div className="grid gap-5 xl:grid-cols-3">
+          <div className="space-y-5 xl:col-span-2">
+            <Card>
+              <CardHeader
+                title={`Visits · ${done} of ${d.visits.length || p.visitsPerTerm} done`}
+                description="Jobs are created automatically about 30 days before each visit is due."
+              />
+              {d.visits.length === 0 ? (
+                <CardBody className="text-[13.5px] text-muted-foreground">
+                  Visits are scheduled once the agreement is signed.
+                </CardBody>
+              ) : (
+                <Table>
+                  <THead>
+                    <TR>
+                      <TH>#</TH>
+                      <TH>Due</TH>
+                      <TH>Status</TH>
+                      <TH>Job</TH>
+                      <TH className="w-20" />
+                    </TR>
+                  </THead>
+                  <TBody>
+                    {d.visits.map(
+                      ({ visit: v, jobStatus, jobNumber, jobStartsAt }) => (
+                        <TR key={v.id}>
+                          <TD className="tabular text-muted-foreground">
+                            {v.visitNumber}
+                          </TD>
+                          <TD className="whitespace-nowrap">{v.dueOn}</TD>
+                          <TD>
+                            <Badge tone={VISIT[v.status].tone}>
+                              {VISIT[v.status].label}
+                            </Badge>
+                          </TD>
+                          <TD>
+                            {v.jobId ? (
+                              <Link
+                                href={`/jobs/${v.jobId}`}
+                                className="flex items-center gap-1.5 text-primary hover:underline"
+                              >
+                                #{jobNumber}{" "}
+                                {jobStatus && (
+                                  <JobStatusBadge status={jobStatus} />
+                                )}
+                                {jobStartsAt && (
+                                  <span className="text-[12px] text-muted-foreground">
+                                    {fmtTz(jobStartsAt, tz, "MMM d")}
+                                  </span>
+                                )}
+                              </Link>
+                            ) : (
+                              "—"
+                            )}
+                          </TD>
+                          <TD>
+                            {v.status === "upcoming" &&
+                              can(actor, "service_plans.edit") &&
+                              p.status === "active" && (
+                                <SkipVisitButton planId={id} visitId={v.id} />
+                              )}
+                          </TD>
+                        </TR>
+                      ),
+                    )}
+                  </TBody>
+                </Table>
+              )}
+            </Card>
+            {agr && (
+              <Card>
+                <CardHeader
+                  title="Agreement"
+                  description={
+                    agr.agreement.status === "signed"
+                      ? agr.agreement.signedOffline
+                        ? "Signed on paper"
+                        : `Signed online by ${agr.signerName}`
+                      : agr.agreement.status === "void"
+                        ? "Voided"
+                        : "Waiting for signature"
+                  }
+                />
+                <CardBody>
+                  <AgreementText body={agr.agreement.renderedBody} />
+                  {agr.signatureImage && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={agr.signatureImage}
+                      alt={`Signature of ${agr.signerName}`}
+                      className="mt-4 h-20 rounded border border-border bg-white"
+                    />
+                  )}
+                  {agr.agreement.signedAt && (
+                    <p className="mt-2 text-[12px] text-muted-foreground">
+                      Signed{" "}
+                      {fmtTz(agr.agreement.signedAt, tz, "MMM d, yyyy h:mm a")}{" "}
+                      · fingerprint {agr.agreement.bodyHash.slice(0, 16)}…
+                    </p>
+                  )}
+                  {pdf && (
+                    <a
+                      href={`/api/files/${pdf.id}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className={buttonVariants({
+                        variant: "secondary",
+                        size: "sm",
+                        className: "mt-3",
+                      })}
+                    >
+                      <FileDown /> Signed copy (PDF)
+                    </a>
+                  )}
+                </CardBody>
+              </Card>
+            )}
+          </div>
+          <Card className="h-fit">
+            <CardHeader title="Services each visit" />
+            <CardBody className="space-y-2 text-[13.5px]">
+              {d.items.map((i) => (
+                <div key={i.id} className="flex justify-between">
+                  <span>
+                    {i.name}
+                    {Number(i.quantity) !== 1 && (
+                      <span className="text-muted-foreground">
+                        {" "}
+                        × {i.quantity}
+                      </span>
+                    )}
+                  </span>
+                  <span className="tabular">
+                    {formatMoney(
+                      Math.round(Number(i.quantity) * i.unitPriceCents),
+                    )}
+                  </span>
+                </div>
+              ))}
+              {p.discountPercent > 0 && (
+                <p className="text-muted-foreground">
+                  Plan discount: {p.discountPercent}%
+                </p>
+              )}
+              {p.notes && (
+                <p className="whitespace-pre-wrap border-t border-border pt-2 text-muted-foreground">
+                  {p.notes}
+                </p>
+              )}
+            </CardBody>
+          </Card>
+        </div>
       </div>
     </div>
   );
 }
 
-function Stat({ label, value, sub }: { label: string; value: string; sub: string }) {
+function Stat({
+  label,
+  value,
+  sub,
+}: {
+  label: string;
+  value: string;
+  sub: string;
+}) {
   return (
     <Card className="px-4 py-3">
       <p className="text-[12px] font-medium text-muted-foreground">{label}</p>

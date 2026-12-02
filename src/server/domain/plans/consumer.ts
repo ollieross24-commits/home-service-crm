@@ -11,3 +11,13 @@ registerConsumer({
     return r === "skipped" ? "skipped" : undefined;
   },
 });
+
+registerConsumer({
+  name: "plans.file_signed_agreement",
+  types: ["service_plan.signed"],
+  handle: async (e) => {
+    if (!e.entityId) return "skipped";
+    const { fileSignedAgreement } = await import("./agreement-pdf");
+    return fileSignedAgreement(e.organizationId, e.entityId);
+  },
+});

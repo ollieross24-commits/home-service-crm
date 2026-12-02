@@ -11,20 +11,32 @@ import { schedulingOptions } from "../jobs-data";
 
 export const metadata: Metadata = { title: "New job" };
 
-export default async function NewJobPage({ searchParams }: { searchParams: Promise<{ customer?: string; start?: string }> }) {
+export default async function NewJobPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ customer?: string; start?: string }>;
+}) {
   const actor = await requirePagePermission("jobs.create");
   const sp = await searchParams;
   const [{ services, defaultTaxBps }, opts, categories] = await Promise.all([
     editorServices(actor),
     schedulingOptions(actor),
-    can(actor, "expenses.create") ? listExpenseCategories(actor) : Promise.resolve(null),
+    can(actor, "expenses.create")
+      ? listExpenseCategories(actor)
+      : Promise.resolve(null),
   ]);
   let customer = null;
   if (sp.customer) {
     const p = await getCustomerProfile(actor, sp.customer).catch(() => null);
     if (p && p.mergedIntoId === null) {
       const a = p.addresses[0];
-      customer = { id: p.customer.id, name: p.customer.displayName, email: p.customer.email, phone: p.customer.phone, address: a ? [a.line1, a.city].filter(Boolean).join(", ") : null };
+      customer = {
+        id: p.customer.id,
+        name: p.customer.displayName,
+        email: p.customer.email,
+        phone: p.customer.phone,
+        address: a ? [a.line1, a.city].filter(Boolean).join(", ") : null,
+      };
     }
   }
   return (

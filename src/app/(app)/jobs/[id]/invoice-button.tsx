@@ -6,11 +6,20 @@ import { toast } from "sonner";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { invoiceFromJobAction } from "../../invoices/actions";
 
-export function JobInvoiceButton({ jobId, invoice }: { jobId: string; invoice: { id: string; number: number } | null }) {
+export function JobInvoiceButton({
+  jobId,
+  invoice,
+}: {
+  jobId: string;
+  invoice: { id: string; number: number } | null;
+}) {
   const [pending, start] = useTransition();
   if (invoice)
     return (
-      <Link href={`/invoices/${invoice.id}`} className={buttonVariants({ variant: "secondary", size: "lg" })}>
+      <Link
+        href={`/invoices/${invoice.id}`}
+        className={buttonVariants({ variant: "secondary", size: "lg" })}
+      >
         <Receipt /> Invoice #{invoice.number}
       </Link>
     );

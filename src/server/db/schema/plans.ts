@@ -1,4 +1,4 @@
-import { bigint, boolean, date, index, integer, numeric, pgEnum, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { bigint, boolean, date, index, integer, jsonb, numeric, pgEnum, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { id, softDelete, timestamps, tstz } from "./_helpers";
 import { organizations } from "./core";
 import { user } from "./auth";
@@ -150,3 +150,29 @@ export const agreements = pgTable(
   },
   (t) => [index("agreements_plan_idx").on(t.planId)],
 );
+
+export type PlanTemplateItem = { serviceId: string | null; name: string; description: string | null; quantity: number; unitPriceCents: number; taxRateBps: number | null; durationMinutes: number | null };
+
+/**
+ * A ready-made plan ("Biannual windows", "Tri-annual full exterior"). Starting a plan from one fills in the cadence,
+ * services, price, term and agreement; only the customer and start date are left to pick.
+ */
+export const planTemplates = pgTable("plan_templates", {
+  id: id(),
+  organizationId: org(),
+  name: text("name").notNull(),
+  description: text("description"),
+  frequency: planFrequency("frequency").notNull(),
+  customEvery: integer("custom_every"),
+  customUnit: intervalUnit("custom_unit"),
+  termMonths: integer("term_months").notNull().default(12),
+  items: jsonb("items").$type<PlanTemplateItem[]>().notNull().default([]),
+  discountPercent: numeric("discount_percent", { precision: 5, scale: 2, mode: "number" }).notNull().default(0),
+  billing: planBilling("billing").notNull().default("per_visit"),
+  autoRenew: boolean("auto_renew").notNull().default(true),
+  renewalNoticeDays: integer("renewal_notice_days").notNull().default(30),
+  notes: text("notes"),
+  agreementTemplateId: uuid("agreement_template_id").references(() => agreementTemplates.id, { onDelete: "set null" }),
+  archivedAt: tstz("archived_at"),
+  ...timestamps(),
+});

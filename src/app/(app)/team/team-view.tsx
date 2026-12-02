@@ -3,7 +3,18 @@ import { TimeAgo } from "@/components/ui/time-ago";
 import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Copy, MailPlus, MoreHorizontal, Pencil, Plus, ShieldCheck, Trash2, UserX, UserCheck, X } from "lucide-react";
+import {
+  Copy,
+  MailPlus,
+  MoreHorizontal,
+  Pencil,
+  Plus,
+  ShieldCheck,
+  Trash2,
+  UserX,
+  UserCheck,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
 import type { ActionState } from "@/lib/action-state";
 import { ActionForm, FormError, SubmitButton } from "@/components/action-form";
@@ -12,9 +23,26 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, EmptyState } from "@/components/ui/misc";
-import { Dialog, DialogBody, DialogContent, DialogFooter } from "@/components/ui/dialog";
-import { Dropdown, DropdownContent, DropdownItem, DropdownSeparator, DropdownTrigger } from "@/components/ui/dropdown";
-import { Tabs, TabsContent, TabsList, TabsTrigger, Checkbox } from "@/components/ui/switch";
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import {
+  Dropdown,
+  DropdownContent,
+  DropdownItem,
+  DropdownSeparator,
+  DropdownTrigger,
+} from "@/components/ui/dropdown";
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+  Checkbox,
+} from "@/components/ui/switch";
 import { Select, Input } from "@/components/ui/input";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import {
@@ -27,7 +55,14 @@ import {
   updateProfileAction,
 } from "./actions";
 import { CrewsPanel } from "./crews";
-import { LeaderboardPanel, MenusPanel, OnboardingPanel, type LeaderRow, type MenuPage, type OnboardingData } from "./hub-panels";
+import {
+  LeaderboardPanel,
+  MenusPanel,
+  OnboardingPanel,
+  type LeaderRow,
+  type MenuPage,
+  type OnboardingData,
+} from "./hub-panels";
 
 type Member = {
   id: string;
@@ -43,9 +78,28 @@ type Member = {
   roleName: string;
   createdAt: string;
 };
-type Invite = { id: string; email: string; name: string | null; roleName: string; expiresAt: string; createdAt: string };
-type Role = { id: string; key: string; name: string; description: string | null; isSystem: boolean; permissions: string[]; memberCount: number };
-type PermGroup = { key: string; label: string; perms: { code: string; label: string }[] };
+type Invite = {
+  id: string;
+  email: string;
+  name: string | null;
+  roleName: string;
+  expiresAt: string;
+  createdAt: string;
+};
+type Role = {
+  id: string;
+  key: string;
+  name: string;
+  description: string | null;
+  isSystem: boolean;
+  permissions: string[];
+  memberCount: number;
+};
+type PermGroup = {
+  key: string;
+  label: string;
+  perms: { code: string; label: string }[];
+};
 
 function useResultAction() {
   const router = useRouter();
@@ -70,28 +124,39 @@ export function TeamView(props: {
   permissionGroups: PermGroup[];
   openInvite: boolean;
   initialTab: string;
-  crews: { id: string; name: string; color: string; members: { userId: string; name: string; isLead: boolean }[] }[];
+  crews: {
+    id: string;
+    name: string;
+    color: string;
+    members: { userId: string; name: string; isLead: boolean }[];
+  }[];
   onboarding: OnboardingData;
   leaderboard: { showMoney: boolean; rows: LeaderRow[] };
   currency: string;
   pages: MenuPage[];
   menus: Record<string, string[]>;
 }) {
-  const [inviteOpen, setInviteOpen] = useState(props.openInvite && props.canManage);
+  const [inviteOpen, setInviteOpen] = useState(
+    props.openInvite && props.canManage,
+  );
   const [inviteLink, setInviteLink] = useState<string | null>(null);
   const [editing, setEditing] = useState<Member | null>(null);
   const [roleEditing, setRoleEditing] = useState<Role | "new" | null>(null);
   const { run, pending } = useResultAction();
   const active = props.members.filter((m) => m.status === "active");
   const inactive = props.members.filter((m) => m.status !== "active");
-  const assignableRoles = props.roles.filter((r) => r.key !== "owner" || props.me.roleKey === "owner");
+  const assignableRoles = props.roles.filter(
+    (r) => r.key !== "owner" || props.me.roleKey === "owner",
+  );
 
   return (
     <Tabs defaultValue={props.initialTab}>
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <TabsList className="max-w-full overflow-x-auto border-0">
           <TabsTrigger value="members">Employees · {active.length}</TabsTrigger>
-          <TabsTrigger value="invites">Invitations · {props.invites.length}</TabsTrigger>
+          <TabsTrigger value="invites">
+            Invitations · {props.invites.length}
+          </TabsTrigger>
           <TabsTrigger value="onboarding">Onboarding</TabsTrigger>
           <TabsTrigger value="leaderboard">Leaderboard</TabsTrigger>
           <TabsTrigger value="crews">Crews · {props.crews.length}</TabsTrigger>
@@ -113,7 +178,11 @@ export function TeamView(props: {
         <OnboardingPanel data={props.onboarding} canManage={props.canManage} />
       </TabsContent>
       <TabsContent value="leaderboard">
-        <LeaderboardPanel rows={props.leaderboard.rows} showMoney={props.leaderboard.showMoney} currency={props.currency} />
+        <LeaderboardPanel
+          rows={props.leaderboard.rows}
+          showMoney={props.leaderboard.showMoney}
+          currency={props.currency}
+        />
       </TabsContent>
 
       <TabsContent value="members">
@@ -130,19 +199,36 @@ export function TeamView(props: {
             </THead>
             <TBody>
               {[...active, ...inactive].map((m) => (
-                <TR key={m.id} className={m.status !== "active" ? "opacity-60" : undefined}>
+                <TR
+                  key={m.id}
+                  className={m.status !== "active" ? "opacity-60" : undefined}
+                >
                   <TD>
                     <div className="flex items-center gap-2.5">
                       <Avatar name={m.name} color={m.color} size={30} />
                       <div className="min-w-0">
                         <p className="truncate font-medium">
-                          <Link href={`/team/${m.userId}`} className="hover:underline">{m.name}</Link> {m.userId === props.me.userId && <span className="text-[12px] font-normal text-muted-foreground">(you)</span>}
+                          <Link
+                            href={`/team/${m.userId}`}
+                            className="hover:underline"
+                          >
+                            {m.name}
+                          </Link>{" "}
+                          {m.userId === props.me.userId && (
+                            <span className="text-[12px] font-normal text-muted-foreground">
+                              (you)
+                            </span>
+                          )}
                         </p>
-                        <p className="truncate text-[12.5px] text-muted-foreground">{m.email}</p>
+                        <p className="truncate text-[12.5px] text-muted-foreground">
+                          {m.email}
+                        </p>
                       </div>
                     </div>
                   </TD>
-                  <TD className="hidden text-muted-foreground md:table-cell">{m.title ?? "—"}</TD>
+                  <TD className="hidden text-muted-foreground md:table-cell">
+                    {m.title ?? "—"}
+                  </TD>
                   <TD>
                     {props.canManageRoles && m.userId !== props.me.userId ? (
                       <Select
@@ -150,10 +236,17 @@ export function TeamView(props: {
                         className="h-8 w-36 text-[13px]"
                         value={m.roleId}
                         disabled={pending}
-                        onChange={(e) => run(() => changeRoleAction(m.id, e.target.value))}
+                        onChange={(e) =>
+                          run(() => changeRoleAction(m.id, e.target.value))
+                        }
                       >
                         {props.roles
-                          .filter((r) => r.key !== "owner" || props.me.roleKey === "owner" || r.id === m.roleId)
+                          .filter(
+                            (r) =>
+                              r.key !== "owner" ||
+                              props.me.roleKey === "owner" ||
+                              r.id === m.roleId,
+                          )
                           .map((r) => (
                             <option key={r.id} value={r.id}>
                               {r.name}
@@ -161,17 +254,29 @@ export function TeamView(props: {
                           ))}
                       </Select>
                     ) : (
-                      <Badge tone={m.roleKey === "owner" ? "primary" : "neutral"}>{m.roleName}</Badge>
+                      <Badge
+                        tone={m.roleKey === "owner" ? "primary" : "neutral"}
+                      >
+                        {m.roleName}
+                      </Badge>
                     )}
                   </TD>
                   <TD className="hidden sm:table-cell">
-                    {m.status === "active" ? <Badge tone="success">Active</Badge> : <Badge tone="neutral">Deactivated</Badge>}
+                    {m.status === "active" ? (
+                      <Badge tone="success">Active</Badge>
+                    ) : (
+                      <Badge tone="neutral">Deactivated</Badge>
+                    )}
                   </TD>
                   <TD>
                     {props.canManage && (
                       <Dropdown>
                         <DropdownTrigger asChild>
-                          <Button variant="ghost" size="icon-sm" aria-label={`Actions for ${m.name}`}>
+                          <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label={`Actions for ${m.name}`}
+                          >
                             <MoreHorizontal />
                           </Button>
                         </DropdownTrigger>
@@ -186,13 +291,24 @@ export function TeamView(props: {
                                 <DropdownItem
                                   className="text-danger"
                                   onSelect={() => {
-                                    if (confirm(`Deactivate ${m.name}? They'll be signed out and lose access. Their history is kept.`)) run(() => setStatusAction(m.id, "deactivated"));
+                                    if (
+                                      confirm(
+                                        `Deactivate ${m.name}? They'll be signed out and lose access. Their history is kept.`,
+                                      )
+                                    )
+                                      run(() =>
+                                        setStatusAction(m.id, "deactivated"),
+                                      );
                                   }}
                                 >
                                   <UserX /> Deactivate
                                 </DropdownItem>
                               ) : (
-                                <DropdownItem onSelect={() => run(() => setStatusAction(m.id, "active"))}>
+                                <DropdownItem
+                                  onSelect={() =>
+                                    run(() => setStatusAction(m.id, "active"))
+                                  }
+                                >
                                   <UserCheck /> Reactivate
                                 </DropdownItem>
                               )}
@@ -212,7 +328,11 @@ export function TeamView(props: {
       <TabsContent value="invites">
         <Card>
           {props.invites.length === 0 ? (
-            <EmptyState icon={<MailPlus />} title="No pending invitations" description="Invite technicians, sales reps and office staff so they can sign in." />
+            <EmptyState
+              icon={<MailPlus />}
+              title="No pending invitations"
+              description="Invite technicians, sales reps and office staff so they can sign in."
+            />
           ) : (
             <Table>
               <THead>
@@ -228,15 +348,26 @@ export function TeamView(props: {
                   <TR key={i.id}>
                     <TD>
                       <p className="font-medium">{i.name ?? i.email}</p>
-                      {i.name && <p className="text-[12.5px] text-muted-foreground">{i.email}</p>}
+                      {i.name && (
+                        <p className="text-[12.5px] text-muted-foreground">
+                          {i.email}
+                        </p>
+                      )}
                     </TD>
                     <TD>
                       <Badge>{i.roleName}</Badge>
                     </TD>
-                    <TD className="hidden text-muted-foreground sm:table-cell"><TimeAgo date={i.expiresAt} /></TD>
+                    <TD className="hidden text-muted-foreground sm:table-cell">
+                      <TimeAgo date={i.expiresAt} />
+                    </TD>
                     <TD>
                       {props.canManage && (
-                        <Button variant="danger-ghost" size="sm" disabled={pending} onClick={() => run(() => revokeInviteAction(i.id))}>
+                        <Button
+                          variant="danger-ghost"
+                          size="sm"
+                          disabled={pending}
+                          onClick={() => run(() => revokeInviteAction(i.id))}
+                        >
                           <X /> Cancel
                         </Button>
                       )}
@@ -250,7 +381,11 @@ export function TeamView(props: {
       </TabsContent>
 
       <TabsContent value="crews">
-        <CrewsPanel crews={props.crews} members={active.map((m) => ({ userId: m.userId, name: m.name }))} canManage={props.canManage} />
+        <CrewsPanel
+          crews={props.crews}
+          members={active.map((m) => ({ userId: m.userId, name: m.name }))}
+          canManage={props.canManage}
+        />
       </TabsContent>
 
       <TabsContent value="roles">
@@ -269,16 +404,29 @@ export function TeamView(props: {
                   <p className="flex items-center gap-1.5 font-semibold">
                     <ShieldCheck className="size-4 text-primary" /> {r.name}
                   </p>
-                  <p className="mt-1 text-[13px] text-muted-foreground">{r.description ?? "Custom role"}</p>
+                  <p className="mt-1 text-[13px] text-muted-foreground">
+                    {r.description ?? "Custom role"}
+                  </p>
                 </div>
-                {r.isSystem ? <Badge>Built-in</Badge> : <Badge tone="info">Custom</Badge>}
+                {r.isSystem ? (
+                  <Badge>Built-in</Badge>
+                ) : (
+                  <Badge tone="info">Custom</Badge>
+                )}
               </div>
               <p className="mt-3 text-[12.5px] text-subtle-foreground">
-                {r.permissions.includes("*") ? "All permissions" : `${r.permissions.length} permissions`} · {r.memberCount} {r.memberCount === 1 ? "person" : "people"}
+                {r.permissions.includes("*")
+                  ? "All permissions"
+                  : `${r.permissions.length} permissions`}{" "}
+                · {r.memberCount} {r.memberCount === 1 ? "person" : "people"}
               </p>
               {props.canManageRoles && r.key !== "owner" && (
                 <div className="mt-3 flex gap-2">
-                  <Button variant="secondary" size="sm" onClick={() => setRoleEditing(r)}>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => setRoleEditing(r)}
+                  >
                     <Pencil /> Edit permissions
                   </Button>
                   {!r.isSystem && (
@@ -286,7 +434,8 @@ export function TeamView(props: {
                       variant="danger-ghost"
                       size="sm"
                       onClick={() => {
-                        if (confirm(`Delete the ${r.name} role?`)) run(() => deleteRoleAction(r.id));
+                        if (confirm(`Delete the ${r.name} role?`))
+                          run(() => deleteRoleAction(r.id));
                       }}
                     >
                       <Trash2 /> Delete
@@ -298,22 +447,40 @@ export function TeamView(props: {
           ))}
         </div>
         <p className="mt-3 text-[13px] text-muted-foreground">
-          Money stays private by default: only roles with &ldquo;See financial widgets&rdquo; see revenue and profit. Technicians land on My day and only see what they earn on their own jobs.
+          Money stays private by default: only roles with &ldquo;See financial
+          widgets&rdquo; see revenue and profit. Technicians land on My day and
+          only see what they earn on their own jobs.
         </p>
         <div className="mt-5">
-          <MenusPanel roles={props.roles} pages={props.pages} menus={props.menus} canManage={props.canManageRoles} />
+          <MenusPanel
+            roles={props.roles}
+            pages={props.pages}
+            menus={props.menus}
+            canManage={props.canManageRoles}
+          />
         </div>
       </TabsContent>
 
       {/* Invite dialog */}
       <Dialog open={inviteOpen} onOpenChange={setInviteOpen}>
-        <DialogContent title="Invite a team member" description="They'll get an email with a link to create their account.">
+        <DialogContent
+          title="Invite a team member"
+          description="They'll get an email with a link to create their account."
+        >
           {inviteLink ? (
             <>
               <DialogBody>
-                <p className="text-[13.5px]">Share this link with them. It works once and expires in 7 days.</p>
+                <p className="text-[13.5px]">
+                  Share this link with them. It works once and expires in 7
+                  days.
+                </p>
                 <div className="flex gap-2">
-                  <Input readOnly aria-label="Invitation link" value={inviteLink} onFocus={(e) => e.currentTarget.select()} />
+                  <Input
+                    readOnly
+                    aria-label="Invitation link"
+                    value={inviteLink}
+                    onFocus={(e) => e.currentTarget.select()}
+                  />
                   <Button
                     variant="secondary"
                     onClick={() => {
@@ -332,13 +499,32 @@ export function TeamView(props: {
           ) : (
             <ActionForm
               action={inviteAction}
-              onSuccess={(s) => setInviteLink((s.data as { inviteUrl: string }).inviteUrl)}
+              onSuccess={(s) =>
+                setInviteLink((s.data as { inviteUrl: string }).inviteUrl)
+              }
             >
               <DialogBody>
                 <FormError />
-                <TextField name="email" label="Email" type="email" required autoFocus />
-                <TextField name="name" label="Name" hint="Optional — pre-fills their account." />
-                <SelectField name="roleId" label="Role" required defaultValue={assignableRoles.find((r) => r.key === "technician")?.id}>
+                <TextField
+                  name="email"
+                  label="Email"
+                  type="email"
+                  required
+                  autoFocus
+                />
+                <TextField
+                  name="name"
+                  label="Name"
+                  hint="Optional — pre-fills their account."
+                />
+                <SelectField
+                  name="roleId"
+                  label="Role"
+                  required
+                  defaultValue={
+                    assignableRoles.find((r) => r.key === "technician")?.id
+                  }
+                >
                   {assignableRoles.map((r) => (
                     <option key={r.id} value={r.id}>
                       {r.name}
@@ -347,7 +533,11 @@ export function TeamView(props: {
                 </SelectField>
               </DialogBody>
               <DialogFooter>
-                <Button type="button" variant="ghost" onClick={() => setInviteOpen(false)}>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => setInviteOpen(false)}
+                >
                   Cancel
                 </Button>
                 <SubmitButton>Send invitation</SubmitButton>
@@ -361,16 +551,39 @@ export function TeamView(props: {
       <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
         {editing && (
           <DialogContent title={`Edit ${editing.name}`}>
-            <ActionForm action={updateProfileAction} onSuccess={() => setEditing(null)}>
+            <ActionForm
+              action={updateProfileAction}
+              onSuccess={() => setEditing(null)}
+            >
               <DialogBody>
                 <FormError />
                 <input type="hidden" name="membershipId" value={editing.id} />
-                <TextField name="title" label="Job title" defaultValue={editing.title ?? ""} placeholder="e.g. Crew lead" />
-                <TextField name="phone" label="Phone" type="tel" defaultValue={editing.phone ?? ""} />
-                <TextField name="color" label="Calendar color" type="color" defaultValue={editing.color ?? "#0e7490"} className="w-32" />
+                <TextField
+                  name="title"
+                  label="Job title"
+                  defaultValue={editing.title ?? ""}
+                  placeholder="e.g. Crew lead"
+                />
+                <TextField
+                  name="phone"
+                  label="Phone"
+                  type="tel"
+                  defaultValue={editing.phone ?? ""}
+                />
+                <TextField
+                  name="color"
+                  label="Calendar color"
+                  type="color"
+                  defaultValue={editing.color ?? "#0e7490"}
+                  className="w-32"
+                />
               </DialogBody>
               <DialogFooter>
-                <Button type="button" variant="ghost" onClick={() => setEditing(null)}>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => setEditing(null)}
+                >
                   Cancel
                 </Button>
                 <SubmitButton>Save</SubmitButton>
@@ -381,15 +594,34 @@ export function TeamView(props: {
       </Dialog>
 
       {/* Role editor */}
-      <Dialog open={!!roleEditing} onOpenChange={(o) => !o && setRoleEditing(null)}>
-        {roleEditing && <RoleEditor role={roleEditing === "new" ? null : roleEditing} groups={props.permissionGroups} onDone={() => setRoleEditing(null)} />}
+      <Dialog
+        open={!!roleEditing}
+        onOpenChange={(o) => !o && setRoleEditing(null)}
+      >
+        {roleEditing && (
+          <RoleEditor
+            role={roleEditing === "new" ? null : roleEditing}
+            groups={props.permissionGroups}
+            onDone={() => setRoleEditing(null)}
+          />
+        )}
       </Dialog>
     </Tabs>
   );
 }
 
-function RoleEditor({ role, groups, onDone }: { role: Role | null; groups: PermGroup[]; onDone: () => void }) {
-  const [selected, setSelected] = useState<Set<string>>(new Set(role?.permissions ?? []));
+function RoleEditor({
+  role,
+  groups,
+  onDone,
+}: {
+  role: Role | null;
+  groups: PermGroup[];
+  onDone: () => void;
+}) {
+  const [selected, setSelected] = useState<Set<string>>(
+    new Set(role?.permissions ?? []),
+  );
   const toggle = (code: string, on: boolean) =>
     setSelected((s) => {
       const n = new Set(s);
@@ -399,7 +631,10 @@ function RoleEditor({ role, groups, onDone }: { role: Role | null; groups: PermG
     });
   const sorted = useMemo(() => [...selected], [selected]);
   return (
-    <DialogContent title={role ? `Edit ${role.name}` : "New custom role"} size="lg">
+    <DialogContent
+      title={role ? `Edit ${role.name}` : "New custom role"}
+      size="lg"
+    >
       <ActionForm action={saveRoleAction} onSuccess={onDone}>
         <DialogBody>
           <FormError />
@@ -408,24 +643,48 @@ function RoleEditor({ role, groups, onDone }: { role: Role | null; groups: PermG
             <input key={p} type="hidden" name="permissions[]" value={p} />
           ))}
           <div className="grid gap-3 sm:grid-cols-2">
-            <TextField name="name" label="Role name" defaultValue={role?.name ?? ""} required />
-            <TextField name="description" label="Description" defaultValue={role?.description ?? ""} />
+            <TextField
+              name="name"
+              label="Role name"
+              defaultValue={role?.name ?? ""}
+              required
+            />
+            <TextField
+              name="description"
+              label="Description"
+              defaultValue={role?.description ?? ""}
+            />
           </div>
           <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
             {groups.map((g) => {
               const all = g.perms.every((p) => selected.has(p.code));
               return (
-                <fieldset key={g.key} className="rounded-md border border-border p-3">
+                <fieldset
+                  key={g.key}
+                  className="rounded-md border border-border p-3"
+                >
                   <legend className="px-1 text-[13px] font-semibold">
                     <label className="flex items-center gap-2">
-                      <Checkbox checked={all} onCheckedChange={(v) => g.perms.forEach((p) => toggle(p.code, v === true))} aria-label={`All ${g.label}`} />
+                      <Checkbox
+                        checked={all}
+                        onCheckedChange={(v) =>
+                          g.perms.forEach((p) => toggle(p.code, v === true))
+                        }
+                        aria-label={`All ${g.label}`}
+                      />
                       {g.label}
                     </label>
                   </legend>
                   <div className="mt-1 space-y-1.5">
                     {g.perms.map((p) => (
-                      <label key={p.code} className="flex items-center gap-2 text-[13px] text-muted-foreground">
-                        <Checkbox checked={selected.has(p.code)} onCheckedChange={(v) => toggle(p.code, v === true)} />
+                      <label
+                        key={p.code}
+                        className="flex items-center gap-2 text-[13px] text-muted-foreground"
+                      >
+                        <Checkbox
+                          checked={selected.has(p.code)}
+                          onCheckedChange={(v) => toggle(p.code, v === true)}
+                        />
                         {p.label}
                       </label>
                     ))}
@@ -436,7 +695,9 @@ function RoleEditor({ role, groups, onDone }: { role: Role | null; groups: PermG
           </div>
         </DialogBody>
         <DialogFooter>
-          <span className="mr-auto text-[12.5px] text-muted-foreground">{selected.size} selected</span>
+          <span className="mr-auto text-[12.5px] text-muted-foreground">
+            {selected.size} selected
+          </span>
           <Button type="button" variant="ghost" onClick={onDone}>
             Cancel
           </Button>
