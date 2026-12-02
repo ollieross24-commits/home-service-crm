@@ -20,7 +20,7 @@
 
 ### Setup (your Stripe dashboard)
 1. Connect → get started (platform profile, Canada).
-2. Developers → Webhooks → add endpoint `<APP_URL>/api/webhooks/stripe`, **"Listen to events on connected accounts"**, events: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `payment_intent.payment_failed`, `refund.created`, `refund.updated`, `charge.dispute.*`, `account.updated` → signing secret → `STRIPE_CONNECT_WEBHOOK_SECRET`.
+2. Developers → Webhooks → add endpoint `<APP_URL>/api/webhooks/stripe`, **"Listen to events on connected accounts"**, events: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `payment_intent.payment_failed`, `refund.created`, `refund.updated`, `charge.dispute.*`, `account.updated`, `charge.succeeded` (live vending card-reader sales) → signing secret → `STRIPE_CONNECT_WEBHOOK_SECRET`.
 
 ## Whop
 Not built (owner chose Stripe). Stripe covers sign-up payments, trials, card updates and cancellations in one account.

@@ -103,6 +103,7 @@ const machineInput = z.object({
   model: optText(80),
   serial: optText(80),
   paymentProvider: optText(80),
+  readerId: optText(120),
   rentalCapacity: z.coerce.number().int().min(0).max(1000).optional().nullable(),
   purchaseCost: optMoneyInput,
   purchasedOn: z.union([z.iso.date(), z.literal(""), z.null()]).optional().transform((v) => v || null),
@@ -117,6 +118,13 @@ export const saveMachine = defineCommand({
     if (input.siteId) {
       const [s] = await tx.select({ id: vendingSites.id }).from(vendingSites).where(and(eq(vendingSites.id, input.siteId), eq(vendingSites.organizationId, actor.organizationId)));
       if (!s) throw invalid("Choose a location");
+    }
+    if (input.readerId) {
+      const [other] = await tx
+        .select({ id: vendingMachines.id, name: vendingMachines.name })
+        .from(vendingMachines)
+        .where(and(eq(vendingMachines.organizationId, actor.organizationId), eq(vendingMachines.readerId, input.readerId)));
+      if (other && other.id !== input.id) throw invalid(`That reader is already on ${other.name}.`, { readerId: [`Already on ${other.name}`] });
     }
     const { id, purchaseCost, ...rest } = input;
     const values = { ...rest, purchaseCostCents: purchaseCost ?? null };

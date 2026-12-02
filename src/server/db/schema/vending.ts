@@ -63,6 +63,8 @@ export const vendingMachines = pgTable(
     serial: text("serial"),
     /** Cashless reader / kiosk platform, e.g. "Nayax", "Cantaloupe". Sales from it are entered or imported as revenue reports. */
     paymentProvider: text("payment_provider"),
+    /** Card reader serial or ID (Stripe Terminal "tmr_…", Nayax device ID…). Live card sales from it are booked to this machine. */
+    readerId: text("reader_id"),
     /** Rental kiosks: number of rentable units (e.g. power banks) it holds. */
     rentalCapacity: integer("rental_capacity"),
     purchaseCostCents: cents("purchase_cost_cents"),
@@ -77,7 +79,7 @@ export const vendingMachines = pgTable(
     notes: text("notes"),
     ...timestamps(),
   },
-  (t) => [uniqueIndex("vending_machines_org_code_uq").on(t.organizationId, t.code), uniqueIndex("vending_machines_token_uq").on(t.publicToken), index("vending_machines_site_idx").on(t.siteId)],
+  (t) => [uniqueIndex("vending_machines_org_code_uq").on(t.organizationId, t.code), uniqueIndex("vending_machines_token_uq").on(t.publicToken), uniqueIndex("vending_machines_reader_uq").on(t.organizationId, t.readerId), index("vending_machines_site_idx").on(t.siteId)],
 );
 
 export const vendingProducts = pgTable(
@@ -210,11 +212,13 @@ export const machineRevenue = pgTable(
     unitsLost: integer("units_lost"),
     visitId: uuid("visit_id"),
     source: text("source").notNull().default("manual"),
+    /** The card processor's ID for a live sale, so a resent webhook never books it twice. */
+    externalRef: text("external_ref"),
     note: text("note"),
     createdBy: uuid("created_by").references(() => user.id, { onDelete: "set null" }),
     createdAt: tstz("created_at").notNull().defaultNow(),
   },
-  (t) => [index("machine_revenue_machine_idx").on(t.organizationId, t.machineId, t.periodEnd), index("machine_revenue_site_idx").on(t.siteId, t.periodEnd)],
+  (t) => [index("machine_revenue_machine_idx").on(t.organizationId, t.machineId, t.periodEnd), index("machine_revenue_site_idx").on(t.siteId, t.periodEnd), uniqueIndex("machine_revenue_ext_uq").on(t.organizationId, t.source, t.externalRef)],
 );
 
 export const reportKind = pgEnum("machine_report_kind", ["out_of_stock", "lost_money", "not_working", "card_reader", "damaged", "rental_issue", "request", "other"]);

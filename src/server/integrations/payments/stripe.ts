@@ -125,6 +125,22 @@ function normalize(event: Stripe.Event): ProviderEvent {
         at,
       };
     }
+    case "charge.succeeded": {
+      // In-person card sales (Stripe Terminal readers on vending machines). Online invoice payments are handled above.
+      const c = event.data.object as Stripe.Charge;
+      const d = c.payment_method_details;
+      const present = d?.card_present ?? d?.interac_present ?? null;
+      if (!present || c.status !== "succeeded" || !c.paid) return { kind: "ignored", eventId: event.id, type: event.type };
+      return {
+        kind: "terminal.sale",
+        eventId: event.id,
+        chargeRef: c.id,
+        readerId: ("reader" in present ? present.reader : null) ?? null,
+        machineCode: md(c.metadata, "machine") ?? md(c.metadata, "machine_code"),
+        amountCents: c.amount_captured || c.amount,
+        at: new Date(c.created * 1000),
+      };
+    }
     case "account.updated": {
       const a = event.data.object as Stripe.Account;
       return { kind: "account.updated", eventId: event.id, accountId: a.id, chargesEnabled: !!a.charges_enabled, detailsSubmitted: !!a.details_submitted };

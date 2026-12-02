@@ -6,6 +6,7 @@ import {
   addRevenue, adjustStock, createPayout, deleteRoute, importRevenueCsv, payPayout, previewPayout, receiveStock, recordVisit, resolveReport, saveMachine,
   saveProduct, saveRoute, saveSite, saveSlots, sellMachine, setMachineStatus, setRouteStatus, voidPayout,
 } from "@/server/domain/vending";
+import { rotateFeedToken } from "@/server/domain/vending/card-feed";
 import { formObject, fromResult, safeAction } from "@/server/actions/run";
 import { parseCsv } from "@/lib/csv";
 import type { ActionState } from "@/lib/action-state";
@@ -94,4 +95,8 @@ export async function importRevenueAction(channel: "card" | "rental", text: stri
   const rows = parseCsv(text).filter((r) => r.some((c) => c.trim()));
   const res = await importRevenueCsv(await requireActor(), channel, rows);
   return res;
+}
+
+export async function rotateFeedTokenAction(): Promise<ActionState> {
+  return safeAction(async () => fromResult(await rotateFeedToken(await requireActor(), {}), "New feed URL made", ["/vending"]));
 }

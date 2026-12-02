@@ -9,12 +9,14 @@ import { buttonVariants } from "@/components/ui/button";
 import { todayIso } from "@/lib/dates";
 import { fmtTz } from "@/lib/tz-input";
 import { RestockBoard } from "./board";
+import { LiveSales } from "./live-sales";
+import { liveCardSales } from "@/server/domain/vending/card-feed";
 
 export const metadata: Metadata = { title: "Restock board" };
 
 export default async function VendingHome() {
   const actor = await requirePagePermission("vending.view");
-  const [forecast, reports, members] = await Promise.all([restockForecast(actor), listOpenReports(actor), can(actor, "vending.service") ? assignableMembers(actor) : Promise.resolve([])]);
+  const [forecast, reports, members, live] = await Promise.all([restockForecast(actor), listOpenReports(actor), can(actor, "vending.service") ? assignableMembers(actor) : Promise.resolve([]), liveCardSales(actor)]);
   return (
     <>
       <PageHeader
@@ -28,6 +30,16 @@ export default async function VendingHome() {
           )
         }
       />
+      <div className="mb-5">
+        <LiveSales
+          todayCents={live.todayCents}
+          todayCount={live.todayCount}
+          linkedReaders={live.linkedReaders}
+          canManage={can(actor, "vending.manage")}
+          feedUrl={can(actor, "vending.manage") && live.feedToken ? `${process.env.APP_URL ?? "http://localhost:3000"}/api/vending/feed/${live.feedToken}` : null}
+          recent={live.recent.map((r) => ({ id: r.id, at: fmtTz(r.at, actor.timezone, "MMM d, h:mm a"), cents: r.cents, machineId: r.machineId, machine: r.machine, site: r.site, source: r.source }))}
+        />
+      </div>
       <RestockBoard
         today={todayIso(actor.timezone)}
         canRoute={can(actor, "vending.service")}

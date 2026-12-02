@@ -18,8 +18,14 @@ function isActive(pathname: string, href: string) {
  */
 export function TopNav({ groups, quickActions }: { groups: NavGroup[]; quickActions: (QuickAction & { module?: string })[] }) {
   const pathname = usePathname();
-  const pinned = groups.filter((g) => g.pinned).flatMap((g) => g.items);
-  const menus = groups.filter((g) => !g.pinned && g.key !== "system");
+  // People with only a handful of pages (crew, sales reps) get them as plain links: no menus to open.
+  const all = groups.filter((g) => g.key !== "system").flatMap((g) => g.items);
+  const flat = all.length <= 9;
+  // A vending-only business lives in its vending pages, so those sit in the bar instead of a menu.
+  const vendingOnly = !all.some((i) => i.industry === "exterior_cleaning");
+  const isPinned = (g: NavGroup) => g.pinned || (vendingOnly && g.key === "vending");
+  const pinned = flat ? all : groups.filter(isPinned).flatMap((g) => g.items);
+  const menus = flat ? [] : groups.filter((g) => !isPinned(g) && g.key !== "system");
 
   return (
     <NavigationMenu.Root className="relative hidden lg:block" delayDuration={80}>

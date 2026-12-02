@@ -23,6 +23,7 @@ export type ProviderEvent =
   | { kind: "payment.failed"; eventId: string; organizationId: string | null; invoiceId: string | null; checkoutRef: string | null; paymentRef: string; amountCents: number; reason: string; at: Date }
   | { kind: "refund.updated"; eventId: string; paymentRef: string; refundRef: string; amountCents: number; status: "pending" | "succeeded" | "failed" | "canceled"; at: Date }
   | { kind: "dispute.updated"; eventId: string; paymentRef: string; disputeRef: string; amountCents: number; status: string; reason: string | null; evidenceDueBy: Date | null; closed: boolean; at: Date }
+  | { kind: "terminal.sale"; eventId: string; chargeRef: string; readerId: string | null; machineCode: string | null; amountCents: number; at: Date }
   | { kind: "account.updated"; eventId: string; accountId: string; chargesEnabled: boolean; detailsSubmitted: boolean }
   | { kind: "ignored"; eventId: string; type: string };
 

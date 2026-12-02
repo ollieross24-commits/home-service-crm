@@ -1,4 +1,5 @@
 import "server-only";
+import { orgForStripeAccount, recordCardSale } from "../vending/card-feed";
 import { q } from "@/server/db/qualified";
 import { z } from "zod";
 import { and, desc, eq, gte, inArray, lt, sql, type SQL } from "drizzle-orm";
@@ -252,6 +253,13 @@ async function applyEvent(ev: ProviderEvent, account: string | null): Promise<st
   if (ev.kind === "account.updated") {
     const [o] = await db.update(organizations).set({ stripeChargesEnabled: ev.chargesEnabled, stripeDetailsSubmitted: ev.detailsSubmitted }).where(eq(organizations.stripeAccountId, ev.accountId)).returning({ id: organizations.id });
     return o?.id ?? null;
+  }
+
+  if (ev.kind === "terminal.sale") {
+    const orgId = await orgForStripeAccount(account);
+    if (!orgId) return null;
+    await recordCardSale({ organizationId: orgId, source: "stripe_terminal", externalRef: ev.chargeRef, readerId: ev.readerId, machineCode: ev.machineCode, amountCents: ev.amountCents, at: ev.at });
+    return orgId;
   }
 
   if (ev.kind === "payment.succeeded" || ev.kind === "payment.failed") {

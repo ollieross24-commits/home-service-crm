@@ -7,6 +7,7 @@ import { systemActor } from "../_core/actor";
 import { optEmail, optText } from "../_core/schemas";
 import { createLead } from "../leads";
 import { rateLimit } from "@/server/security/rate-limit";
+import { trackingLinkFor } from "../marketing/tracking";
 import type { Result } from "../_core/errors";
 
 export function quoteFormUrl(slug: string, src?: "qr" | "website") {
@@ -34,6 +35,8 @@ const input = z
     /** Honeypot: hidden from people, filled in by bots. */
     website: z.string().optional(),
     src: z.enum(["qr", "website"]).optional().catch(undefined),
+    /** Tracked QR code the visitor came through. */
+    t: z.string().max(16).optional().catch(undefined),
   })
   .refine((v) => v.phone || v.email, { message: "Enter a phone number or email so we can reach you", path: ["phone"] });
 
@@ -51,7 +54,8 @@ export async function submitQuoteRequest(slug: string, raw: unknown, meta: { ip:
   const db = systemDb();
   const [org] = await db.select().from(organizations).where(and(eq(organizations.slug, slug), isNull(organizations.deletedAt)));
   if (!org) return { ok: false, error: { code: "NOT_FOUND", message: "This form isn't available." } };
-  const [source] = await db.select({ id: leadSources.id }).from(leadSources).where(and(eq(leadSources.organizationId, org.id), eq(leadSources.key, v.src === "qr" ? "qr" : "website")));
+  const link = await trackingLinkFor(org.id, v.t);
+  const [source] = await db.select({ id: leadSources.id }).from(leadSources).where(and(eq(leadSources.organizationId, org.id), eq(leadSources.key, v.src === "qr" || link ? "qr" : "website")));
   const [first, ...rest] = v.name.split(/\s+/);
   const actor = systemActor(org);
   const r = await createLead(actor, {
@@ -61,14 +65,16 @@ export async function submitQuoteRequest(slug: string, raw: unknown, meta: { ip:
     email: v.email,
     addressLine1: v.address,
     city: v.city,
-    province: v.address ? "PE" : null,
+    province: v.address ? (org.province ?? null) : null,
     servicesInterested: v.services,
-    message: v.message,
+    message: link ? [link.offer ? `Came from "${link.name}" (offer: ${link.offer})` : `Came from "${link.name}"`, v.message].filter(Boolean).join("\n\n") : v.message,
     sourceId: source?.id ?? null,
     utmSource: v.src ?? "website",
+    utmCampaign: link?.name ?? null,
     allowDuplicate: true,
   } as never);
   if (!r.ok) return r;
+  if (link) await db.update(leads).set({ trackingLinkId: link.id }).where(eq(leads.id, r.data.id));
   if (v.marketingConsent) await db.update(leads).set({ marketingConsentAt: new Date(), marketingConsentSource: `Quote form (${v.src ?? "website"})` }).where(eq(leads.id, r.data.id));
   return { ok: true, data: { ok: true } };
 }

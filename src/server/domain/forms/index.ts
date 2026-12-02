@@ -43,6 +43,10 @@ const formInput = z
       sourceKey: z.string().max(40).optional(),
       askConsent: z.boolean().optional(),
       accentColor: z.union([z.string().regex(/^#[0-9a-f]{6}$/i), z.literal("")]).optional(),
+      theme: z.enum(["light", "dark"]).optional(),
+      corners: z.enum(["square", "soft", "round"]).optional(),
+      font: z.enum(["site", "system", "serif"]).optional(),
+      fieldStyle: z.enum(["outline", "filled", "underline"]).optional(),
     }),
     active: z.boolean().default(true),
   })

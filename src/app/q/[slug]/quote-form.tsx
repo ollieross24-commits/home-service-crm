@@ -9,7 +9,7 @@ import { formatPhone } from "@/lib/phone";
 import { cn } from "@/lib/utils";
 import { submitQuoteAction } from "./actions";
 
-export function QuoteForm({ slug, org, services, src, embed }: { slug: string; org: { name: string; phone: string | null; email: string | null; logoUrl: string | null }; services: string[]; src: "qr" | "website"; embed: boolean }) {
+export function QuoteForm({ slug, org, services, src, embed, tracking }: { slug: string; org: { name: string; phone: string | null; email: string | null; logoUrl: string | null }; services: string[]; src: "qr" | "website"; embed: boolean; tracking?: string | null }) {
   const [done, setDone] = useState(false);
   return (
     <div className={cn("mx-auto w-full max-w-xl", embed && "max-w-none")}>
@@ -39,6 +39,7 @@ export function QuoteForm({ slug, org, services, src, embed }: { slug: string; o
               <FormError />
               <input type="hidden" name="slug" value={slug} />
               <input type="hidden" name="src" value={src} />
+              {tracking && <input type="hidden" name="t" value={tracking} />}
               <div aria-hidden className="absolute -left-[9999px] h-0 overflow-hidden">
                 <label>
                   Leave this empty <input type="text" name="website" tabIndex={-1} autoComplete="off" />

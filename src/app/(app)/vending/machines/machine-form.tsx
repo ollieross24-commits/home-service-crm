@@ -7,7 +7,7 @@ import { saveMachineAction } from "../actions";
 
 import { KIND_LABEL } from "./labels";
 
-export type MachineValues = { id?: string; name: string; kind: string; siteId: string | null; make: string | null; model: string | null; serial: string | null; paymentProvider: string | null; rentalCapacity: number | null; purchaseCost: string; purchasedOn: string | null; notes: string | null };
+export type MachineValues = { id?: string; name: string; kind: string; siteId: string | null; make: string | null; model: string | null; serial: string | null; paymentProvider: string | null; readerId: string | null; rentalCapacity: number | null; purchaseCost: string; purchasedOn: string | null; notes: string | null };
 
 export function MachineForm({ sites, initial, onDone }: { sites: { id: string; name: string }[]; initial?: MachineValues; onDone?: () => void }) {
   const [kind, setKind] = useState(initial?.kind ?? "snack");
@@ -34,6 +34,7 @@ export function MachineForm({ sites, initial, onDone }: { sites: { id: string; n
             ))}
           </SelectField>
           <TextField name="paymentProvider" label="Card reader / platform" placeholder="Nayax, Cantaloupe…" defaultValue={initial?.paymentProvider ?? ""} />
+          <TextField name="readerId" label="Card reader ID" placeholder="tmr_… or device serial" defaultValue={initial?.readerId ?? ""} hint="Card sales from this reader are added to the machine as they happen." />
           <TextField name="make" label="Make" defaultValue={initial?.make ?? ""} />
           <TextField name="model" label="Model" defaultValue={initial?.model ?? ""} />
           <TextField name="serial" label="Serial number" defaultValue={initial?.serial ?? ""} />

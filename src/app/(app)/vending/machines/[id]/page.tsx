@@ -48,7 +48,7 @@ export default async function MachinePage({ params, searchParams }: { params: Pr
         routeStopId={stop && /^[0-9a-f-]{36}$/i.test(stop) ? stop : null}
         perms={{ manage: can(actor, "vending.manage"), service: can(actor, "vending.service"), sell: can(actor, "vending.sell") }}
         machine={{
-          id: m.id, code: m.code, name: m.name, kind: m.kind, status: m.status, siteId: m.siteId, make: m.make, model: m.model, serial: m.serial, paymentProvider: m.paymentProvider,
+          id: m.id, code: m.code, name: m.name, kind: m.kind, status: m.status, siteId: m.siteId, make: m.make, model: m.model, serial: m.serial, paymentProvider: m.paymentProvider, readerId: m.readerId,
           rentalCapacity: m.rentalCapacity, purchaseCost: centsToInput(m.purchaseCostCents), purchasedOn: m.purchasedOn, notes: m.notes, soldOn: m.soldOn, salePriceCents: m.salePriceCents, purchaseCostCents: m.purchaseCostCents, saleInvoiceId: m.saleInvoiceId,
         }}
         qr={{ url, svg, png }}

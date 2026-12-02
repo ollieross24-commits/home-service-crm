@@ -21,7 +21,7 @@ async function machineFor(tx: Tx, actor: Actor, id: string) {
 }
 
 /** Books money a machine took in: Dr cash/bank (and fees), Cr sales (tax-included prices) and HST collected. */
-async function postRevenue(tx: Tx, actor: Actor, r: { id: string; date: string; channel: string; gross: number; fees: number; code: string }) {
+export async function postRevenue(tx: Tx, actor: Pick<Actor, "organizationId" | "userId">, r: { id: string; date: string; channel: string; gross: number; fees: number; code: string }) {
   const bps = await vendingTaxBps(tx, actor.organizationId);
   const tax = includedTax(r.gross, bps);
   await post(tx, actor.organizationId, {

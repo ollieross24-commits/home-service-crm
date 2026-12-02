@@ -118,6 +118,44 @@ test("a new vending business signs up, sets up a machine, restocks, gets a QR re
   void env;
 });
 
+test("card sales from a linked reader show up live on the machine", async ({ page, request }) => {
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(VENDOR.email);
+  await page.getByLabel("Password").fill(VENDOR.password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.waitForURL(/\/vending$/);
+  await expect(page.getByRole("heading", { name: "Live card sales" })).toBeVisible();
+  await page.getByRole("button", { name: "Connect readers" }).click();
+  await page.getByRole("button", { name: "Make my feed URL" }).click();
+  const feed = page.getByLabel("Sales feed URL");
+  await expect(feed).toHaveValue(/\/api\/vending\/feed\//);
+  const url = new URL(await feed.inputValue());
+
+  // link a reader to the machine
+  const [m] = await db`select id from vending_machines where code = 'VM-0001' and organization_id = (select id from organizations where name = 'Island Vending')`;
+  await page.goto(`/vending/machines/${m.id}`);
+  await page.getByRole("button", { name: "Edit / move" }).click();
+  await page.getByRole("dialog").getByLabel("Card reader ID").fill("NX-0042");
+  await page.getByRole("dialog").getByRole("button", { name: /Save/ }).click();
+  await expect(page.getByText("Live card sales on (reader NX-0042)")).toBeVisible();
+
+  // the reader platform posts a sale, then retries it, then posts one for a reader we don't know
+  const sale = { reader: "NX-0042", amount_cents: 325, id: "nx-txn-1" };
+  expect((await request.post(url.pathname, { data: sale })).status()).toBe(200);
+  const again = await (await request.post(url.pathname, { data: sale })).json();
+  expect(again.results[0].result).toBe("duplicate");
+  expect((await request.post(url.pathname, { data: { reader: "NOPE", amount_cents: 100, id: "x" } })).status()).toBe(422);
+  expect((await request.post("/api/vending/feed/not-a-real-token-123456", { data: sale })).status()).toBe(404);
+
+  await page.goto("/vending");
+  await expect(page.getByText("$3.25").first()).toBeVisible();
+  await expect(page.getByText("today, 1 sale")).toBeVisible();
+  const [r] = await db`select channel, gross_cents, source from machine_revenue where external_ref = 'nx-txn-1'`;
+  expect(r).toMatchObject({ channel: "card", gross_cents: 325, source: "card_feed" });
+  const [je] = await db`select count(*)::int as n from journal_entries where source_type = 'machine_revenue' and source_id = (select id from machine_revenue where external_ref = 'nx-txn-1')`;
+  expect(je.n).toBe(1); // booked to the books once, not twice
+});
+
 test("an owner runs a separate vending business next to the service business and switches between them", async ({ page }) => {
   await page.goto("/login");
   await page.getByLabel("Email").fill("owner@rosswashes.test");

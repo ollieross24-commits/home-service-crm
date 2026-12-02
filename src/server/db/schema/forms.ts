@@ -25,6 +25,12 @@ export type FormSettings = {
   askConsent?: boolean;
   /** Colour for the button, hex. */
   accentColor?: string;
+  /** How the form looks on the customer's website. */
+  theme?: "light" | "dark";
+  corners?: "square" | "soft" | "round";
+  /** "site" uses the website's own font. */
+  font?: "site" | "system" | "serif";
+  fieldStyle?: "outline" | "filled" | "underline";
 };
 
 /** A website form built in the app, embeddable on any site. Each submission becomes a lead. */

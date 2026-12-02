@@ -18,7 +18,7 @@ test("build a plan, customer signs online, daily run creates the visit job", asy
   await page.getByLabel("Plan discount (%)").fill("10");
   await expect(page.getByText("$225.00").first()).toBeVisible(); // per visit
   await expect(page.getByText("$450.00").first()).toBeVisible(); // contract value
-  await page.getByRole("button", { name: "Create plan" }).click();
+  await page.getByRole("button", { name: "Save as draft" }).click();
   await page.waitForURL(/\/service-plans\/[0-9a-f-]+$/);
 
   await page.getByRole("button", { name: "Send to sign" }).click();

@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-02 — Squall: profit per job, service plans, onboarding, live vending sales
+- The app is now called **Squall**.
+- **Profit per job**: revenue minus each person's pay on it (per job, % of the job split across the crew, hourly from time on site, the seller's commission) and the job's own costs. Costs can be added while creating a job or later from the job page.
+- **My performance** for technicians: what they earned this week, month or 90 days, time on site from their GPS-stamped start and finish, and their average hourly pay. The "My day" pay card shows earned today, what finishing today adds and this week.
+- **Service plans** rebuilt: Active / Awaiting signature / Cancelled / Templates tabs, ARR, average plan, 90-day churn, visits in 14 days, renewals in 60 days, a 12-month ARR chart and a mix donut by cadence or service line. Templates fill in a new plan; "Create and send to sign" emails the agreement, and the signed copy is saved as a PDF on the customer. Opening a plan shows the customer beside it.
+- **Team hub**: onboarding (agreements signed by typed name, training videos, a checklist), a leaderboard, and per-role menus. New hires get a **Getting started** page from My day.
+- **Tracked QR codes**: one code per sign or flyer, each counting scans, leads, customers won and revenue. The lead shows which sign it came from and the offer to honour.
+- **Website forms render right on your site** (no iframe), styled from the form builder (light/dark, corners, font, answer boxes) with a live preview. `data-mode="iframe"` keeps the old behaviour.
+- **Live vending card sales** from Stripe Terminal readers or any platform that can post to a feed URL; shown live on the restock board and booked to the books.
+- People with a handful of pages see them as plain links; a vending-only business has its vending pages in the bar.
+
 ## 2026-12-01 — Ready for Supabase + Vercel
 - Each Vercel deploy creates or updates the database tables first, sets the app's restricted database login, and removes Supabase's public Data API access to every table. That access would otherwise have exposed logins and sessions.
 - Works through Supabase's connection pooler (no prepared statements on the transaction pooler; fewer connections per serverless instance).

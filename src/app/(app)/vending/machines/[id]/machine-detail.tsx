@@ -141,6 +141,7 @@ export function MachineDetail(p: Props) {
           <CardBody className="space-y-2 text-[13.5px]">
             {p.machine.serial && <p>Serial {p.machine.serial}</p>}
             {p.machine.paymentProvider && <p>Card reader: {p.machine.paymentProvider}</p>}
+            {p.machine.readerId ? <p className="text-success">Live card sales on (reader {p.machine.readerId})</p> : <p className="text-muted-foreground">No reader linked. Add its ID to get card sales live.</p>}
             {kiosk && p.machine.rentalCapacity != null && <p>Holds {p.machine.rentalCapacity} rental units</p>}
             {p.machine.purchaseCostCents != null && <p>Cost {formatMoney(p.machine.purchaseCostCents)}{p.machine.purchasedOn ? ` (${p.machine.purchasedOn})` : ""}</p>}
             {p.machine.notes && <p className="whitespace-pre-wrap text-muted-foreground">{p.machine.notes}</p>}

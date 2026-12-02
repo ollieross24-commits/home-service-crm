@@ -24,12 +24,17 @@ test("build a website form, embed it on another site, and submissions become lea
   const site = await ctx.newPage();
   await site.route("http://127.0.0.1:3100/__outside-site", (r) => r.fulfill({ contentType: "text/html", body: `<html><body><h1>Ross' Washes site</h1><div data-crm-form="${f.public_id}"></div><script src="${baseURL}/embed.js" async></script></body></html>` }));
   await site.goto("http://127.0.0.1:3100/__outside-site");
-  const frame = site.frameLocator("iframe");
-  await frame.getByLabel("Your name").fill("Embed Visitor");
-  await frame.getByLabel("Phone").fill("902-555-0177");
-  await frame.getByLabel("How did you hear about us?").fill("Saw your truck");
-  await frame.getByRole("button", { name: "Request my quote" }).click();
-  await expect(frame.getByText(/Thanks!/)).toBeVisible();
+  // drawn right in the page (no iframe), so the visitor never leaves the site
+  await expect(site.locator("iframe")).toHaveCount(0);
+  const form = site.locator("[data-crm-form]");
+  await form.getByRole("button", { name: "Request my quote" }).click();
+  await expect(form.getByText("Please fill this in.").first()).toBeVisible();
+  await form.getByLabel("Your name").fill("Embed Visitor");
+  await form.getByLabel("Phone").fill("902-555-0177");
+  await form.getByLabel("How did you hear about us?").fill("Saw your truck");
+  await form.getByRole("button", { name: "Request my quote" }).click();
+  await expect(form.getByText(/Thanks!/)).toBeVisible();
+  expect(site.url()).toBe("http://127.0.0.1:3100/__outside-site");
   await ctx.close();
   const [lead] = await db`select message, utm_source from leads where display_name = 'Embed Visitor'`;
   expect(lead.message).toContain("How did you hear about us?: Saw your truck");

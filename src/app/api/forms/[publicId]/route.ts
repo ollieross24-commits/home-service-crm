@@ -1,7 +1,27 @@
 import { NextResponse } from "next/server";
-import { submitForm } from "@/server/domain/forms";
+import { getPublicForm, submitForm } from "@/server/domain/forms";
 
-const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type" };
+const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type" };
+
+/** The form's questions and look, for the embed script that draws it on the customer's own website. */
+export async function GET(_: Request, { params }: { params: Promise<{ publicId: string }> }) {
+  const f = await getPublicForm((await params).publicId);
+  if (!f) return NextResponse.json({ ok: false, message: "This form isn't accepting responses." }, { status: 404, headers: CORS });
+  const s = f.settings;
+  return NextResponse.json(
+    {
+      ok: true,
+      title: s.title || null,
+      intro: s.intro || null,
+      submitLabel: s.submitLabel || "Send",
+      askConsent: !!s.askConsent,
+      orgName: f.orgName,
+      design: { theme: s.theme, corners: s.corners, font: s.font, fieldStyle: s.fieldStyle, accentColor: s.accentColor },
+      fields: f.fields.map((x) => ({ id: x.id, label: x.label, type: x.type, required: x.required, options: x.options ?? [], placeholder: x.placeholder ?? "" })),
+    },
+    { headers: { ...CORS, "Cache-Control": "public, max-age=60" } },
+  );
+}
 
 export function OPTIONS() {
   return new NextResponse(null, { status: 204, headers: CORS });

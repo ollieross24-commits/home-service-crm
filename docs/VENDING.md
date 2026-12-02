@@ -23,7 +23,7 @@ At each visit the driver counts every slot before filling. Units sold since the 
 Every machine has a QR code (PNG, and a printable 3×3" sticker). Scanning opens `/m/<token>` (no login): sold out (with which slot), took money / refund request (contact required), card reader, not working, damaged, rental problem, product request, other. Reports alert everyone who can service machines and show on the restock board; a restock visit closes sell-out and request reports automatically; money problems stay open until someone resolves them. Rate-limited per device with a spam trap.
 
 ## Not yet
-- Direct API integrations with card-reader / kiosk platforms (Nayax, Cantaloupe, power-bank networks) — use CSV export from them for now.
+- Live card sales: a machine's **Card reader ID** links a reader to it. Stripe Terminal sales arrive through the Stripe webhook (`charge.succeeded`, matched on the charge's `card_present.reader`, or a `machine` metadata key). Other platforms (Nayax, Cantaloupe, power-bank networks) post to the business's private feed URL `/api/vending/feed/<token>` with `{reader | machine, amount_cents, id, at?, fee_cents?}`, one sale or an array of up to 100. Each sale is booked as card revenue (and to the books) once; repeats with the same `id` are ignored. The restock board shows today's card total and the latest sales.
 - More than one payee per location (e.g. host plus a locator or investor).
 - Machines as capital assets with depreciation (CCA) — machine purchases go through Expenses.
 - Fill levels from telemetry.

@@ -18,6 +18,7 @@ export default async function FormPage({ params }: { params: Promise<{ id: strin
   const sources = await listLeadSources(actor);
   return (
     <FormBuilder
+      orgName={actor.organizationName}
       canEdit={can(actor, "settings.manage")}
       form={{ id: d.form.id, name: d.form.name, publicId: d.form.publicId, fields: d.form.fields, settings: d.form.settings, active: d.form.active }}
       urls={formUrls(d.form.publicId)}
