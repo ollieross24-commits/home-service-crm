@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState, useTransition } from "react";
 import { toast } from "sonner";
+import { Plus, X } from "lucide-react";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
@@ -25,6 +26,7 @@ export function NewJobEditor({
   interval,
   canSchedule,
   initialStart,
+  expenseCategories,
 }: {
   initialCustomer: CustomerOption | null;
   services: EditorService[];
@@ -36,7 +38,10 @@ export function NewJobEditor({
   interval: number;
   canSchedule: boolean;
   initialStart: string;
+  /** Present when the user can add expenses: lets them log job costs (materials, dump fees) while creating the job. */
+  expenseCategories?: { id: string; name: string }[];
 }) {
+  const [costs, setCosts] = useState<{ vendor: string; categoryId: string; amount: string }[]>([]);
   const [customer, setCustomer] = useState(initialCustomer);
   const [addresses, setAddresses] = useState<{ id: string; label: string; isPrimary: boolean }[]>([]);
   const [addressId, setAddressId] = useState<string | null>(null);
@@ -96,6 +101,7 @@ export function NewJobEditor({
         assigneeIds: schedule ? sched.assigneeIds : [],
         crewId: schedule ? sched.crewId : null,
         override,
+        expenses: costs.filter((c) => c.vendor.trim() && Number(c.amount) > 0),
       });
       if (r && r.ok === false) {
         setErrors(r.fieldErrors ?? {});
@@ -147,6 +153,32 @@ export function NewJobEditor({
             <LineItemsEditor items={items} onChange={onItems} services={services} discount={discount} onDiscountChange={setDiscount} defaultTaxBps={defaultTaxBps} allowOptional={false} errors={errors} />
           </CardBody>
         </Card>
+        {expenseCategories && expenseCategories.length > 0 && (
+          <Card>
+            <CardHeader title="Job costs" description="Materials, dump fees, rentals: anything you spend on this job. It comes off the job's profit and goes into Expenses." />
+            <CardBody className="space-y-2">
+              {costs.map((c, i) => (
+                <div key={i} className="grid grid-cols-[1fr_auto] gap-2 sm:grid-cols-[1fr_180px_120px_auto]">
+                  <Input aria-label={`Cost ${i + 1}: paid to`} placeholder="Paid to (e.g. Home Depot)" value={c.vendor} onChange={(e) => setCosts((s) => s.map((x, j) => (j === i ? { ...x, vendor: e.target.value } : x)))} className="col-span-2 sm:col-span-1" />
+                  <Select aria-label={`Cost ${i + 1}: category`} value={c.categoryId} onChange={(e) => setCosts((s) => s.map((x, j) => (j === i ? { ...x, categoryId: e.target.value } : x)))}>
+                    {expenseCategories.map((cat) => (
+                      <option key={cat.id} value={cat.id}>
+                        {cat.name}
+                      </option>
+                    ))}
+                  </Select>
+                  <Input aria-label={`Cost ${i + 1}: amount`} inputMode="decimal" placeholder="$0.00" value={c.amount} onChange={(e) => setCosts((s) => s.map((x, j) => (j === i ? { ...x, amount: e.target.value } : x)))} />
+                  <Button type="button" variant="ghost" size="icon" aria-label={`Remove cost ${i + 1}`} onClick={() => setCosts((s) => s.filter((_, j) => j !== i))}>
+                    <X />
+                  </Button>
+                </div>
+              ))}
+              <Button type="button" variant="secondary" size="sm" onClick={() => setCosts((s) => [...s, { vendor: "", categoryId: expenseCategories[0].id, amount: "" }])}>
+                <Plus /> Add a cost
+              </Button>
+            </CardBody>
+          </Card>
+        )}
         <Card>
           <CardHeader title="Notes" />
           <CardBody className="grid gap-3 sm:grid-cols-2">

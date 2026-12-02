@@ -21,6 +21,10 @@ import { formatPhone, toE164 } from "@/lib/phone";
 import { fmtTz, isoToLocalInput } from "@/lib/tz-input";
 import { editorServices } from "../../estimates/editor-data";
 import { schedulingOptions } from "../jobs-data";
+import { jobProfit } from "@/server/domain/jobs/profit";
+import { listExpenseCategories } from "@/server/domain/expenses";
+import { formatInTz } from "@/lib/dates";
+import { JobProfitCard } from "./job-profit";
 import { Checklist, EditServicesButton, JobStatusActions, ScheduleCard } from "./job-client";
 
 export const metadata: Metadata = { title: "Job" };
@@ -35,6 +39,11 @@ export default async function JobPage({ params, searchParams }: { params: Promis
   });
   const [notes, opts, editor, photos] = await Promise.all([listNotes(actor, "job", id), schedulingOptions(actor), can(actor, "jobs.edit") ? editorServices(actor) : Promise.resolve(null), listEntityFiles(actor, "job", id)]);
   const jobInvoice = can(actor, "invoices.view") ? await invoiceForJob(actor, id) : null;
+  const seesProfit = can(actor, "dashboard.financials") || can(actor, "accounting.view");
+  const [profit, categories] = await Promise.all([
+    seesProfit ? jobProfit(actor, id) : Promise.resolve(null),
+    seesProfit && can(actor, "expenses.create") ? listExpenseCategories(actor) : Promise.resolve(null),
+  ]);
   const { job, customer, address } = data;
   const tz = actor.timezone;
   const e164 = toE164(customer.phone);
@@ -223,6 +232,14 @@ export default async function JobPage({ params, searchParams }: { params: Promis
             interval={opts.interval}
             canSchedule={can(actor, "calendar.schedule")}
           />
+          {profit && (
+            <JobProfitCard
+              jobId={id}
+              data={{ ...profit, expenses: profit.expenses.map((e) => ({ ...e, incurredOn: String(e.incurredOn) })) }}
+              categories={categories?.map((c) => ({ id: c.id, name: c.name })) ?? null}
+              today={formatInTz(new Date(), tz, "yyyy-MM-dd")}
+            />
+          )}
           <Card>
             <CardHeader title="Crew" />
             <CardBody className="space-y-2">

@@ -81,6 +81,11 @@ export function FieldDay({
           </div>
         </section>
       )}
+      {pay && (
+        <Link href="/field/performance" className="-mt-2 inline-flex items-center gap-1 text-[13px] font-medium text-primary hover:underline">
+          See my performance and hourly average <ChevronRight className="size-3.5" aria-hidden />
+        </Link>
+      )}
       {clock && <TimeClock entry={clock.entry} />}
       {today.length === 0 ? (
         <Card>

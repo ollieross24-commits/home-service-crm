@@ -45,7 +45,7 @@ async function assertSignupAllowed(body: { email?: string; inviteToken?: string 
 }
 
 export const auth = betterAuth({
-  appName: "Ross' Washes CRM",
+  appName: "Squall",
   baseURL: process.env.BETTER_AUTH_URL,
   secret: process.env.BETTER_AUTH_SECRET,
   database: drizzleAdapter(systemDb(), {
@@ -74,7 +74,7 @@ export const auth = betterAuth({
         subject: "Reset your password",
         category: "auth.password_reset",
         html: emailLayout({
-          businessName: "Ross' Washes CRM",
+          businessName: "Squall",
           heading: "Reset your password",
           bodyHtml: `<p>Hi ${escapeHtml(user.name)},</p><p>Someone asked to reset the password for this account. If it was you, use the button below. The link expires in 1 hour.</p><p>If you didn't ask for this, you can ignore this email.</p>`,
           action: { label: "Choose a new password", url },

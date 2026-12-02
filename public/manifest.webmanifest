@@ -1,6 +1,6 @@
 {
-  "name": "Ross' Washes CRM",
-  "short_name": "Ross' Washes",
+  "name": "Squall",
+  "short_name": "Squall",
   "start_url": "/dashboard",
   "display": "standalone",
   "background_color": "#f8f9fb",

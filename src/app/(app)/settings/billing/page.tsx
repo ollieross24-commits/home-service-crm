@@ -57,7 +57,7 @@ export default async function BillingSettings({ searchParams }: { searchParams: 
       </Card>
       <Card>
         <CardHeader
-          title="Your subscription to this CRM"
+          title="Your Squall subscription"
           actions={<Badge tone={st.status === "active" || st.status === "exempt" ? "success" : st.status === "trialing" ? "primary" : "warning"}>{st.status === "exempt" ? "No charge" : st.status.replace("_", " ")}</Badge>}
         />
         <CardBody className="space-y-3 text-[13.5px]">

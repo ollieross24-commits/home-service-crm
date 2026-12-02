@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { SquallMark } from "@/components/brand/squall-mark";
 
 export default function AuthLayout({ children }: { children: ReactNode }) {
   return (

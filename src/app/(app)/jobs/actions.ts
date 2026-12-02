@@ -4,6 +4,9 @@ import { revalidatePath } from "next/cache";
 import { requireActor } from "@/server/auth/context";
 import { addChecklistItem, createJob, deleteJob, scheduleJob, toggleChecklistItem, transitionJobStatus, unscheduleJob, updateJobDetails } from "@/server/domain/jobs";
 import { fromResult } from "@/server/actions/run";
+import { createExpense } from "@/server/domain/expenses";
+import { can } from "@/server/domain/_core/actor";
+import { formatInTz } from "@/lib/dates";
 import type { ActionState } from "@/lib/action-state";
 
 export type JobPayload = {
@@ -21,11 +24,21 @@ export type JobPayload = {
   assigneeIds: string[];
   crewId: string | null;
   override: boolean;
+  /** Costs logged against the new job (pre-tax dollars). */
+  expenses?: { vendor: string; categoryId: string; amount: string }[];
 };
 
-export async function createJobAction(p: JobPayload): Promise<ActionState> {
-  const res = await createJob(await requireActor(), { ...p, items: p.items as never });
+export async function createJobAction({ expenses: costs = [], ...p }: JobPayload): Promise<ActionState> {
+  const actor = await requireActor();
+  const res = await createJob(actor, { ...p, items: p.items as never });
   if (!res.ok) return fromResult(res);
+  if (costs.length && can(actor, "expenses.create")) {
+    const today = formatInTz(new Date(), actor.timezone, "yyyy-MM-dd");
+    for (const c of costs) {
+      // The job exists either way; a cost that fails to save can be added again on the job page.
+      await createExpense(actor, { vendor: c.vendor, categoryId: c.categoryId, amount: c.amount, incurredOn: today, jobId: res.data.id, receiptFileId: null });
+    }
+  }
   redirect(`/jobs/${res.data.id}`);
 }
 

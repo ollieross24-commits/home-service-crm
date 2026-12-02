@@ -1,4 +1,4 @@
-# Ross' Washes CRM
+# Squall
 
 All-in-one operating system for an exterior cleaning business: leads, customers, estimates, jobs, scheduling, service plans, canvassing, inbox, team, payroll, invoicing, payments, bookkeeping, reports and automations.
 

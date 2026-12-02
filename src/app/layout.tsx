@@ -6,10 +6,10 @@ import { Toaster } from "@/components/ui/toaster";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: { default: "Ross' Washes CRM", template: "%s · Ross' Washes CRM" },
+  title: { default: "Squall", template: "%s · Squall" },
   description: "Run the whole business: leads, jobs, scheduling, plans, invoices, payroll.",
   manifest: "/manifest.webmanifest",
-  appleWebApp: { capable: true, title: "Ross' Washes", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: "Squall", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {

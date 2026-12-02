@@ -20,7 +20,7 @@ export async function saveExpenseAction(_: ActionState, fd: FormData): Promise<A
       jobId: o.jobId || null,
     };
     const actor = await requireActor();
-    return fromResult(o.id ? await updateExpense(actor, { ...base, id: o.id }) : await createExpense(actor, base), "Expense saved", "/expenses");
+    return fromResult(o.id ? await updateExpense(actor, { ...base, id: o.id }) : await createExpense(actor, base), "Expense saved", o.jobId ? ["/expenses", `/jobs/${o.jobId}`] : "/expenses");
   });
 }
 
