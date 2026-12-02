@@ -47,7 +47,7 @@ export function EstimateDocument({
           {org.taxNumber && <p className="text-[12px] text-subtle-foreground">Tax # {org.taxNumber}</p>}
         </div>
         <div className="sm:text-right">
-          <p className="text-[12px] font-semibold uppercase tracking-wider text-primary">Estimate</p>
+          <p className="text-[12px] font-semiboldr text-primary">Estimate</p>
           <p className="text-[20px] font-semibold">#{number}</p>
           <p className="text-[13px] text-muted-foreground">{date}</p>
           {validUntil && <p className="text-[13px] text-muted-foreground">Valid until {validUntil}</p>}
@@ -55,13 +55,13 @@ export function EstimateDocument({
       </div>
       <div className="mt-6 grid gap-4 border-t border-border pt-5 sm:grid-cols-2">
         <div>
-          <p className="text-[12px] font-medium uppercase tracking-wide text-muted-foreground">Prepared for</p>
+          <p className="text-[12px] font-medium text-muted-foreground">Prepared for</p>
           <p className="mt-1 font-medium">{recipient?.name}</p>
           {address && <p className="text-[13.5px] text-muted-foreground">{address}</p>}
         </div>
         {title && (
           <div className="sm:text-right">
-            <p className="text-[12px] font-medium uppercase tracking-wide text-muted-foreground">Project</p>
+            <p className="text-[12px] font-medium text-muted-foreground">Project</p>
             <p className="mt-1 font-medium">{title}</p>
           </div>
         )}
@@ -69,7 +69,7 @@ export function EstimateDocument({
       {message && <p className="mt-5 whitespace-pre-wrap rounded-md bg-surface-2 p-3 text-[14px]">{message}</p>}
       <table className="mt-6 w-full text-[14px]">
         <thead>
-          <tr className="border-b border-border text-left text-[12px] uppercase tracking-wide text-muted-foreground">
+          <tr className="border-b border-border text-left text-[12px] text-muted-foreground">
             <th className="py-2 font-medium">Service</th>
             <th className="w-16 py-2 text-right font-medium">Qty</th>
             <th className="w-28 py-2 text-right font-medium">Amount</th>
@@ -118,7 +118,7 @@ export function EstimateDocument({
       </div>
       {terms && (
         <div className="mt-6 border-t border-border pt-4">
-          <p className="text-[12px] font-medium uppercase tracking-wide text-muted-foreground">Terms</p>
+          <p className="text-[12px] font-medium text-muted-foreground">Terms</p>
           <p className="mt-1 whitespace-pre-wrap text-[13px] text-muted-foreground">{terms}</p>
         </div>
       )}

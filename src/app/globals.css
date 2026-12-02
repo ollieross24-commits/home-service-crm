@@ -35,7 +35,7 @@
   --sidebar: oklch(0.975 0.003 247);
   --sidebar-active: oklch(0.93 0.006 247);
 
-  --radius: 0.5rem;
+  --radius: 0.625rem;
   --shadow-sm: 0 1px 2px 0 rgb(15 23 42 / 0.05);
   --shadow-md: 0 4px 12px -2px rgb(15 23 42 / 0.08), 0 2px 4px -2px rgb(15 23 42 / 0.05);
   --shadow-lg: 0 16px 40px -8px rgb(15 23 42 / 0.18);
@@ -52,37 +52,38 @@
 }
 
 .dark {
-  --background: oklch(0.17 0.008 255);
-  --surface: oklch(0.205 0.009 255);
-  --surface-2: oklch(0.24 0.01 255);
-  --foreground: oklch(0.95 0.004 255);
-  --muted-foreground: oklch(0.72 0.012 255);
-  --subtle-foreground: oklch(0.6 0.012 255);
-  --border: oklch(0.3 0.01 255);
-  --border-strong: oklch(0.37 0.012 255);
-  --ring: oklch(0.68 0.1 200);
+  /* Night-shift ink: blue-black surfaces that step up in lightness, never pure black. */
+  --background: oklch(0.155 0.016 262);
+  --surface: oklch(0.195 0.018 262);
+  --surface-2: oklch(0.235 0.02 262);
+  --foreground: oklch(0.96 0.005 262);
+  --muted-foreground: oklch(0.74 0.015 262);
+  --subtle-foreground: oklch(0.6 0.015 262);
+  --border: oklch(0.29 0.018 262);
+  --border-strong: oklch(0.37 0.02 262);
+  --ring: oklch(0.78 0.12 190);
 
-  --primary: oklch(0.7 0.11 200);
-  --primary-hover: oklch(0.76 0.1 200);
-  --primary-foreground: oklch(0.18 0.02 220);
-  --primary-soft: oklch(0.3 0.045 210);
-  --primary-soft-foreground: oklch(0.85 0.08 200);
+  --primary: oklch(0.8 0.12 186);
+  --primary-hover: oklch(0.86 0.11 186);
+  --primary-foreground: oklch(0.2 0.04 200);
+  --primary-soft: oklch(0.3 0.05 200);
+  --primary-soft-foreground: oklch(0.88 0.08 186);
 
-  --success: oklch(0.7 0.14 155);
-  --success-soft: oklch(0.3 0.05 155);
-  --warning: oklch(0.78 0.14 80);
-  --warning-soft: oklch(0.32 0.05 80);
-  --danger: oklch(0.68 0.18 25);
-  --danger-soft: oklch(0.3 0.06 25);
-  --info: oklch(0.7 0.13 250);
-  --info-soft: oklch(0.3 0.05 250);
+  --success: oklch(0.74 0.15 155);
+  --success-soft: oklch(0.29 0.055 155);
+  --warning: oklch(0.8 0.14 78);
+  --warning-soft: oklch(0.31 0.055 78);
+  --danger: oklch(0.7 0.18 22);
+  --danger-soft: oklch(0.29 0.065 22);
+  --info: oklch(0.72 0.13 255);
+  --info-soft: oklch(0.29 0.055 255);
 
-  --sidebar: oklch(0.19 0.008 255);
-  --sidebar-active: oklch(0.26 0.01 255);
+  --sidebar: oklch(0.175 0.017 262);
+  --sidebar-active: oklch(0.26 0.02 262);
 
-  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.3);
-  --shadow-md: 0 4px 12px -2px rgb(0 0 0 / 0.4);
-  --shadow-lg: 0 16px 40px -8px rgb(0 0 0 / 0.6);
+  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.35);
+  --shadow-md: 0 6px 16px -4px rgb(0 0 0 / 0.45);
+  --shadow-lg: 0 24px 48px -12px rgb(0 0 0 / 0.65);
 }
 
 @theme inline {
@@ -165,3 +166,77 @@ select optgroup {
 }
 select option:disabled { color: var(--muted-foreground); }
 select option:checked { background-color: var(--primary-soft); color: var(--foreground); }
+
+/* Top bar and desktop menu */
+.topbar {
+  background: color-mix(in oklab, var(--background) 82%, transparent);
+  backdrop-filter: saturate(1.4) blur(14px);
+  border-bottom: 1px solid var(--border);
+}
+.topnav-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  height: 2.25rem;
+  padding: 0 0.7rem;
+  border-radius: 0.5rem;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+  transition: color 120ms, background-color 120ms;
+}
+.topnav-tab:hover,
+.topnav-tab[data-state="open"] {
+  color: var(--foreground);
+  background: var(--surface-2);
+}
+.topnav-tab[data-active],
+.topnav-tab[data-current] {
+  color: var(--foreground);
+}
+/* The current section gets a short accent bar under its name, flush with the bottom of the top bar. */
+.topnav-tab[data-active]::after,
+.topnav-tab[data-current]::after {
+  content: "";
+  position: absolute;
+  left: 0.7rem;
+  right: 0.7rem;
+  bottom: -0.72rem;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--primary);
+}
+.topnav-viewport {
+  position: relative;
+  width: var(--radix-navigation-menu-viewport-width);
+  height: var(--radix-navigation-menu-viewport-height);
+  overflow: hidden;
+  border-radius: 0.9rem;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+  transform-origin: top left;
+  transition: width 180ms ease, height 180ms ease;
+}
+.topnav-viewport[data-state="open"] { animation: nav-in 160ms ease-out; }
+.topnav-viewport[data-state="closed"] { animation: nav-out 120ms ease-in; }
+.topnav-panel { width: 640px; }
+@keyframes nav-in { from { opacity: 0; transform: translateY(-4px) scale(0.985); } }
+@keyframes nav-out { to { opacity: 0; transform: translateY(-4px) scale(0.985); } }
+@media (prefers-reduced-motion: reduce) {
+  .topnav-viewport, .topnav-viewport[data-state] { animation: none; transition: none; }
+}
+
+/* Dashboard revenue panel: a soft wash of the business colour behind the big number. */
+.revenue-panel {
+  background-image: radial-gradient(120% 90% at 0% 0%, color-mix(in oklab, var(--primary) 13%, transparent), transparent 60%);
+}
+.revenue-figure {
+  font-size: clamp(2.5rem, 6vw, 3.75rem);
+  line-height: 1;
+  font-weight: 650;
+  letter-spacing: -0.035em;
+}
+.goal-fill { transition: width 700ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+@media (prefers-reduced-motion: reduce) { .goal-fill { transition: none; } }

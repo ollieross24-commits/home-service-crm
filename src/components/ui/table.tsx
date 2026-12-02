@@ -18,7 +18,7 @@ export function TR({ className, ...props }: ComponentProps<"tr">) {
   return <tr className={cn("border-b border-border transition-colors hover:bg-surface-2/50", className)} {...props} />;
 }
 export function TH({ className, ...props }: ComponentProps<"th">) {
-  return <th className={cn("h-9 px-3 text-left align-middle text-[12px] font-medium uppercase tracking-wide text-muted-foreground whitespace-nowrap first:pl-5 last:pr-5", className)} {...props} />;
+  return <th className={cn("h-9 px-3 text-left align-middle text-[12px] font-medium text-muted-foreground whitespace-nowrap first:pl-5 last:pr-5", className)} {...props} />;
 }
 export function TD({ className, ...props }: ComponentProps<"td">) {
   return <td className={cn("px-3 py-2.5 align-middle first:pl-5 last:pr-5", className)} {...props} />;

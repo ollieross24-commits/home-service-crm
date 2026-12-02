@@ -24,7 +24,7 @@ export function BusinessMark({ name, kind, size = 32 }: { name: string; kind: Bu
   );
 }
 
-export function BusinessSwitcher({ businesses, currentId, collapsed, canAdd }: { businesses: Business[]; currentId: string; collapsed?: boolean; canAdd: boolean }) {
+export function BusinessSwitcher({ businesses, currentId, collapsed, canAdd, bar }: { businesses: Business[]; currentId: string; collapsed?: boolean; canAdd: boolean; bar?: boolean }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const current = businesses.find((b) => b.id === currentId) ?? businesses[0];
@@ -41,10 +41,20 @@ export function BusinessSwitcher({ businesses, currentId, collapsed, canAdd }: {
         <button
           type="button"
           aria-label={`Business: ${current.name}. Switch business`}
-          className={cn("flex w-full min-w-0 items-center gap-2.5 rounded-md p-1 text-left hover:bg-sidebar-active", collapsed && "justify-center", pending && "opacity-60")}
+          className={cn(
+            "flex min-w-0 items-center gap-2.5 rounded-md p-1 text-left",
+            bar ? "max-w-[220px] pr-2 hover:bg-surface-2" : "w-full hover:bg-sidebar-active",
+            collapsed && "justify-center",
+            pending && "opacity-60",
+          )}
         >
-          <BusinessMark name={current.name} kind={current.kind} />
-          {!collapsed && (
+          <BusinessMark name={current.name} kind={current.kind} size={bar ? 28 : 32} />
+          {bar ? (
+            <>
+              <span className="truncate text-[14.5px] font-semibold tracking-tight">{current.name}</span>
+              <ChevronsUpDown className="size-3.5 shrink-0 text-subtle-foreground" />
+            </>
+          ) : !collapsed && (
             <>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[14px] font-semibold leading-5">{current.name}</span>

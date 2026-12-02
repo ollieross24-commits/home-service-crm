@@ -32,7 +32,7 @@ export function JobPhotos({ jobId, photos, canUpload, canDeleteAny }: { jobId: s
         if (!list.length) return null;
         return (
           <div key={g.key}>
-            <p className="mb-1.5 text-[12.5px] font-medium uppercase tracking-wide text-muted-foreground">{g.label}</p>
+            <p className="mb-1.5 text-[12.5px] font-medium text-muted-foreground">{g.label}</p>
             <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
               {list.map((p) => (
                 <button key={p.id} type="button" onClick={() => setOpen(p)} className="aspect-square overflow-hidden rounded-md border border-border bg-surface-2">

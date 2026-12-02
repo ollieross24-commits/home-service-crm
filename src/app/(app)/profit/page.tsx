@@ -184,7 +184,7 @@ export default async function ProfitPage({ searchParams }: { searchParams: Promi
 function Kpi({ label, value, sub, tone }: { label: string; value: string; sub: string; tone?: "danger" }) {
   return (
     <Card className="px-4 py-3">
-      <p className="text-[12px] font-medium uppercase tracking-wide text-muted-foreground">{label}</p>
+      <p className="text-[12px] font-medium text-muted-foreground">{label}</p>
       <p className={cn("mt-1 text-[20px] font-semibold tabular", tone === "danger" && "text-danger")}>{value}</p>
       <p className="text-[12px] text-subtle-foreground">{sub}</p>
     </Card>

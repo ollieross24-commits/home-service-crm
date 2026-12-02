@@ -15,7 +15,7 @@ export function SetupForms({ step, defaultEmail }: { step: "account" | "business
     return (
       <ActionForm action={createOwnerAccountAction} className="space-y-4" successToast={false}>
         <div>
-          <p className="text-[12px] font-medium uppercase tracking-wide text-primary">Step 1 of 2</p>
+          <p className="text-[12px] font-medium text-primary">Step 1 of 2</p>
           <h1 className="mt-1 text-[18px] font-semibold">Create your account</h1>
           <p className="mt-1 text-[13.5px] text-muted-foreground">You&apos;ll own your business account and can invite your team. Joining someone else&apos;s team? Use the invitation link they sent you.</p>
         </div>
@@ -38,7 +38,7 @@ export function SetupForms({ step, defaultEmail }: { step: "account" | "business
   return (
     <ActionForm action={createBusinessAction} className="space-y-4" successToast={false}>
       <div>
-        <p className="text-[12px] font-medium uppercase tracking-wide text-primary">Step 2 of 2</p>
+        <p className="text-[12px] font-medium text-primary">Step 2 of 2</p>
         <h1 className="mt-1 text-[18px] font-semibold">About your business</h1>
         <p className="mt-1 text-[13.5px] text-muted-foreground">Your address goes on estimates and invoices. You can change any of this later in Settings.</p>
       </div>

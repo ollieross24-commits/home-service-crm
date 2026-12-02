@@ -102,7 +102,7 @@ function Kpi({ label, value, sub, href, danger }: { label: string; value: string
   return (
     <Link href={href}>
       <Card className="px-4 py-3 hover:border-border-strong">
-        <p className="text-[12px] font-medium uppercase tracking-wide text-muted-foreground">{label}</p>
+        <p className="text-[12px] font-medium text-muted-foreground">{label}</p>
         <p className={`mt-1 text-[20px] font-semibold tabular ${danger ? "text-danger" : ""}`}>{value}</p>
         {sub && <p className="text-[12px] text-subtle-foreground">{sub}</p>}
       </Card>

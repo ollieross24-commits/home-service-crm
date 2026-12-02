@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { LogOut, Menu, Monitor, Moon, Plus, Search, Sun, UserRound } from "lucide-react";
+import { LogOut, Menu, Monitor, Moon, Plus, Search, Settings, Sun, UserRound } from "lucide-react";
 import { useTheme } from "next-themes";
 import { Button } from "@/components/ui/button";
 import { Dropdown, DropdownContent, DropdownItem, DropdownLabel, DropdownSeparator, DropdownTrigger } from "@/components/ui/dropdown";
@@ -12,9 +12,11 @@ import { authClient } from "@/lib/auth-client";
 import { CommandPalette } from "./command-palette";
 import { NotificationsBell } from "./notifications";
 import { SidebarNav, type SwitcherProps } from "./sidebar";
+import { TopNav } from "./top-nav";
+import { BusinessSwitcher } from "./business-switcher";
 import type { NavGroup } from "./nav";
 
-export type QuickAction = { label: string; href: string };
+export type QuickAction = { label: string; href: string; module?: string };
 
 export function Topbar({
   user,
@@ -50,7 +52,7 @@ export function Topbar({
   }, []);
 
   return (
-    <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b border-border bg-background/85 px-3 backdrop-blur sm:px-5">
+    <header className="topbar sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 px-3 sm:px-5 lg:h-[60px] lg:gap-4">
       <Button variant="ghost" size="icon" className="lg:hidden" aria-label="Open menu" onClick={() => setMobileNav(true)}>
         <Menu />
       </Button>
@@ -60,25 +62,30 @@ export function Topbar({
         </SheetContent>
       </Sheet>
 
+      <div className="hidden lg:block">
+        <BusinessSwitcher businesses={switcher.businesses} currentId={switcher.currentId} canAdd={switcher.canAdd} bar />
+      </div>
+      <TopNav groups={groups} quickActions={quickActions} />
+
       <button
         type="button"
         onClick={() => setPaletteOpen(true)}
-        className="flex h-9 w-full max-w-md items-center gap-2 rounded-md border border-border bg-surface px-3 text-[13.5px] text-subtle-foreground shadow-sm hover:border-border-strong"
+        className="flex h-9 w-full max-w-md items-center gap-2 rounded-lg border border-border bg-surface/70 px-3 text-[13.5px] text-subtle-foreground hover:border-border-strong lg:ml-auto lg:w-56 xl:w-72"
       >
         <Search className="size-4" />
-        <span className="flex-1 text-left">Search…</span>
+        <span className="flex-1 truncate text-left">Search customers, jobs…</span>
         <span className="hidden sm:inline">
           <Kbd>Ctrl K</Kbd>
         </span>
       </button>
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} navItems={groups.flatMap((g) => g.items)} actions={quickActions} />
 
-      <div className="ml-auto flex items-center gap-1">
+      <div className="ml-auto flex items-center gap-1 lg:ml-0">
         {quickActions.length > 0 && (
           <Dropdown>
             <DropdownTrigger asChild>
-              <Button size="sm" className="hidden sm:inline-flex">
-                <Plus /> New
+              <Button size="sm" className="hidden rounded-full px-3.5 sm:inline-flex">
+                <Plus /> Create
               </Button>
             </DropdownTrigger>
             <DropdownContent>
@@ -110,6 +117,13 @@ export function Topbar({
                 <UserRound /> Account & security
               </Link>
             </DropdownItem>
+            {groups.some((g) => g.items.some((i) => i.key === "settings")) && (
+              <DropdownItem asChild>
+                <Link href="/settings">
+                  <Settings /> Settings
+                </Link>
+              </DropdownItem>
+            )}
             <DropdownSeparator />
             <DropdownLabel>Theme</DropdownLabel>
             {(

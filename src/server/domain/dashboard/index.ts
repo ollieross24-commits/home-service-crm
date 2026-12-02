@@ -195,3 +195,93 @@ export async function dashboardData(actor: Actor, period: Period) {
     };
   });
 }
+
+export type PanelBucket = { key: string; revenue: number; collected: number; expenses: number };
+export type RevenuePanel = {
+  period: Period;
+  offset: number;
+  start: string;
+  end: string;
+  unit: "hour" | "day" | "month";
+  buckets: PanelBucket[];
+  totals: { revenue: number; collected: number; expenses: number; profit: number; jobs: number };
+  previous: { revenue: number; collected: number; expenses: number; profit: number };
+  /** Monthly goal (cents) and progress for the current month; null when no goal is set. */
+  goal: { cents: number; monthRevenue: number } | null;
+};
+
+/** Shift a period back by `offset` steps (0 = current, 1 = previous, ...). */
+function shiftedRange(period: Period, tz: string, offset: number) {
+  let r = periodRange(period, tz);
+  for (let i = 0; i < offset; i++) r = periodRange(period, tz, new Date(r.start.getTime() - 1));
+  return r;
+}
+
+/**
+ * Money for the dashboard's revenue panel: completed revenue (jobs finished), money collected (payments received),
+ * expenses and their difference, bucketed for a chart. Needs the financials permission.
+ */
+export async function revenuePanel(actor: Actor, period: Period, offset = 0, goalCents?: number | null): Promise<RevenuePanel | null> {
+  if (!can(actor, "dashboard.financials")) return null;
+  const tz = actor.timezone;
+  const off = Math.max(0, Math.min(60, Math.floor(offset)));
+  const { start, end, prevStart } = shiftedRange(period, tz, off);
+  const unit = period === "day" ? "hour" : period === "year" ? "month" : "day";
+  const fmt = unit === "hour" ? "YYYY-MM-DD HH24" : unit === "day" ? "YYYY-MM-DD" : "YYYY-MM";
+  return query(actor, "dashboard.view", async (tx) => {
+    const org = actor.organizationId;
+    // Raw SQL takes timestamps as ISO strings.
+    const ts = (d: Date) => sql`${d.toISOString()}::timestamptz`;
+    const bucket = (col: unknown) => sql<string>`to_char(date_trunc(${unit}, ${col} at time zone ${tz}), ${fmt})`;
+    const rev = await tx.execute<{ k: string; v: number; n: number }>(sql`
+      select ${bucket(sql`completed_at`)} as k, coalesce(sum(subtotal_cents - discount_cents),0)::bigint as v, count(*)::int as n
+      from jobs where organization_id = ${org} and deleted_at is null and status = 'completed' and completed_at >= ${ts(start)} and completed_at < ${ts(end)}
+      group by 1`);
+    const col = await tx.execute<{ k: string; v: number }>(sql`
+      select ${bucket(sql`received_at`)} as k, coalesce(sum(amount_cents),0)::bigint as v
+      from payments where organization_id = ${org} and status = 'succeeded' and received_at >= ${ts(start)} and received_at < ${ts(end)}
+      group by 1`);
+    // Expenses have a date, not a time: they land at the start of their day.
+    const startDay = sql`(${ts(start)} at time zone ${tz})::date`;
+    const endDay = sql`(${ts(end)} at time zone ${tz})::date`;
+    const exp = await tx.execute<{ k: string; v: number }>(sql`
+      select to_char(date_trunc(${unit === "month" ? "month" : "day"}, incurred_on::timestamp), ${unit === "month" ? "YYYY-MM" : unit === "hour" ? "YYYY-MM-DD 00" : "YYYY-MM-DD"}) as k,
+             coalesce(sum(amount_cents),0)::bigint as v
+      from expenses where organization_id = ${org} and deleted_at is null and incurred_on >= ${startDay} and incurred_on < ${endDay}
+      group by 1`);
+    const [prev] = await tx.execute<{ revenue: number; collected: number; expenses: number }>(sql`
+      select
+        (select coalesce(sum(subtotal_cents - discount_cents),0)::bigint from jobs where organization_id = ${org} and deleted_at is null and status = 'completed' and completed_at >= ${ts(prevStart)} and completed_at < ${ts(start)}) as revenue,
+        (select coalesce(sum(amount_cents),0)::bigint from payments where organization_id = ${org} and status = 'succeeded' and received_at >= ${ts(prevStart)} and received_at < ${ts(start)}) as collected,
+        (select coalesce(sum(amount_cents),0)::bigint from expenses where organization_id = ${org} and deleted_at is null and incurred_on >= (${ts(prevStart)} at time zone ${tz})::date and incurred_on < ${startDay}) as expenses`);
+
+    // Every bucket in the range, so the chart has no gaps.
+    const keys: string[] = [];
+    const z = new TZDate(start.getTime(), tz);
+    const endMs = end.getTime();
+    for (let d = z; d.getTime() < endMs; ) {
+      const y = d.getFullYear(), m = String(d.getMonth() + 1).padStart(2, "0"), dd = String(d.getDate()).padStart(2, "0"), h = String(d.getHours()).padStart(2, "0");
+      keys.push(unit === "hour" ? `${y}-${m}-${dd} ${h}` : unit === "day" ? `${y}-${m}-${dd}` : `${y}-${m}`);
+      d = unit === "hour" ? new TZDate(d.getTime() + 3600_000, tz) : unit === "day" ? addDays(d, 1) : addMonths(d, 1);
+    }
+    const rows = <T extends { k: string; v: number }>(r: readonly T[]) => [...r];
+    const map = (r: { k: string; v: number }[]) => new Map(r.map((x) => [x.k, Number(x.v)]));
+    const R = map(rows(rev)), C = map(rows(col)), E = map(rows(exp));
+    const buckets = keys.map((k) => ({ key: k, revenue: R.get(k) ?? 0, collected: C.get(k) ?? 0, expenses: E.get(k) ?? 0 }));
+    const sum = (f: (b: PanelBucket) => number) => buckets.reduce((a, b) => a + f(b), 0);
+    const totals = { revenue: sum((b) => b.revenue), collected: sum((b) => b.collected), expenses: sum((b) => b.expenses), profit: 0, jobs: rows(rev).reduce((a, r) => a + Number(r.n), 0) };
+    totals.profit = totals.revenue - totals.expenses;
+    const p = { revenue: Number(prev?.revenue ?? 0), collected: Number(prev?.collected ?? 0), expenses: Number(prev?.expenses ?? 0), profit: 0 };
+    p.profit = p.revenue - p.expenses;
+
+    let goal: RevenuePanel["goal"] = null;
+    if (goalCents && goalCents > 0) {
+      const m = periodRange("month", tz);
+      const [g] = rows(
+        await tx.execute<{ v: number; k: string }>(sql`select 'm' as k, coalesce(sum(subtotal_cents - discount_cents),0)::bigint as v from jobs where organization_id = ${org} and deleted_at is null and status = 'completed' and completed_at >= ${ts(m.start)} and completed_at < ${ts(m.end)}`),
+      );
+      goal = { cents: goalCents, monthRevenue: Number(g?.v ?? 0) };
+    }
+    return { period, offset: off, start: start.toISOString(), end: end.toISOString(), unit, buckets, totals, previous: p, goal };
+  });
+}

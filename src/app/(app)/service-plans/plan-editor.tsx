@@ -208,7 +208,7 @@ export function PlanEditor({ initial, services, defaultTaxBps }: { initial: Plan
               <Line l="Contract value" v={formatMoney(preview.contract)} strong />
               <Line l="Annual value (ARR)" v={formatMoney(Math.round(preview.annual))} />
               <div>
-                <p className="mb-1 text-[12px] font-medium uppercase tracking-wide text-muted-foreground">Visit dates</p>
+                <p className="mb-1 text-[12px] font-medium text-muted-foreground">Visit dates</p>
                 <ol className="max-h-48 space-y-0.5 overflow-y-auto text-muted-foreground">
                   {preview.dates.map((d, i) => (
                     <li key={d} className="tabular">

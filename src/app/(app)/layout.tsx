@@ -21,7 +21,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   if (!billing.allowed) redirect("/billing");
   const groups = NAV.map((g) => ({ ...g, items: g.items.filter((i) => canAny(actor, i.anyOf) && (!i.industry || (actor.industries ?? []).includes(i.industry))) })).filter((g) => g.items.length > 0);
   const visible = new Set(groups.flatMap((g) => g.items.map((i) => i.key)));
-  const quickActions = QUICK_ACTIONS.filter((a) => LIVE_MODULES.has(a.module) && visible.has(a.module) && canAny(actor, a.anyOf)).map(({ label, href }) => ({ label, href }));
+  const quickActions = QUICK_ACTIONS.filter((a) => LIVE_MODULES.has(a.module) && visible.has(a.module) && canAny(actor, a.anyOf)).map(({ label, href, module }) => ({ label, href, module }));
   const { unread } = await listMyNotifications(actor, 1);
   const mine = await listMyBusinesses(actor.userId!);
   const switcher = {

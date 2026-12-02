@@ -97,7 +97,7 @@ export function CommandPalette({ open, onOpenChange, navItems, actions }: { open
               const Icon = it.icon ? NAV_ICONS[it.icon] : null;
               return (
                 <div key={it.id}>
-                  {header && <p className="px-2.5 pb-1 pt-2 text-[11.5px] font-semibold uppercase tracking-wider text-subtle-foreground">{header}</p>}
+                  {header && <p className="px-2.5 pb-1 pt-2 text-[11.5px] font-semiboldr text-subtle-foreground">{header}</p>}
                   <button
                     type="button"
                     role="option"

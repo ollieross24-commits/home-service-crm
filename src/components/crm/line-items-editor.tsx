@@ -100,7 +100,7 @@ export function LineItemsEditor({
 
   return (
     <div className="space-y-3">
-      <div className="hidden grid-cols-[1fr_80px_110px_110px_36px] gap-2 px-1 text-[12px] font-medium uppercase tracking-wide text-muted-foreground md:grid">
+      <div className="hidden grid-cols-[1fr_80px_110px_110px_36px] gap-2 px-1 text-[12px] font-medium text-muted-foreground md:grid">
         <span>Service</span>
         <span>Qty</span>
         <span>Price</span>

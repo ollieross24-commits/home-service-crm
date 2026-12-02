@@ -62,7 +62,7 @@ export function Templates({ templates, canEdit }: { templates: T[]; canEdit: boo
               </label>
             </div>
             <div className="rounded-md border border-border bg-background p-4">
-              <p className="mb-2 text-[12px] font-medium uppercase tracking-wide text-muted-foreground">Preview</p>
+              <p className="mb-2 text-[12px] font-medium text-muted-foreground">Preview</p>
               <AgreementText body={body} />
             </div>
           </CardBody>

@@ -20,7 +20,7 @@ export function NotificationPrefs({ types, initial, emailConnected }: { types: N
       <div className="divide-y divide-border">
         {groups.map((g) => (
           <div key={g} className="px-5 py-3">
-            <p className="mb-1 text-[12px] font-semibold uppercase tracking-wide text-muted-foreground">{g}</p>
+            <p className="mb-1 text-[12px] font-semibold text-muted-foreground">{g}</p>
             {types
               .filter((t) => t.group === g)
               .map((t) => (

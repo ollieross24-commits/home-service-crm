@@ -36,7 +36,7 @@ export function SidebarNav({ groups, orgName, switcher, onNavigate, compactAllow
                 <button
                   type="button"
                   onClick={() => save({ ...prefs, closedGroups: closed ? prefs.closedGroups.filter((k) => k !== g.key) : [...prefs.closedGroups, g.key] })}
-                  className="flex w-full items-center justify-between rounded px-2 py-1 text-[11.5px] font-semibold uppercase tracking-wider text-subtle-foreground hover:text-muted-foreground"
+                  className="flex w-full items-center justify-between rounded px-2 py-1 text-[11.5px] font-semiboldr text-subtle-foreground hover:text-muted-foreground"
                   aria-expanded={!closed}
                 >
                   {g.label}

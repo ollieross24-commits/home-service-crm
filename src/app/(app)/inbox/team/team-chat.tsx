@@ -37,14 +37,14 @@ export function TeamChat({ me, canModerate, channels, activeId, members, message
           <h1 className="text-[16px] font-semibold">Team chat</h1>
         </div>
         <nav className="flex-1 overflow-y-auto p-2 text-[14px]" aria-label="Channels">
-          <div className="flex items-center justify-between px-2 pb-1 pt-2 text-[11.5px] font-semibold uppercase tracking-wide text-muted-foreground">
+          <div className="flex items-center justify-between px-2 pb-1 pt-2 text-[11.5px] font-semibold text-muted-foreground">
             Channels
             <button type="button" aria-label="New channel" onClick={() => setNewOpen(true)} className="rounded p-0.5 hover:bg-surface-2">
               <Plus className="size-3.5" />
             </button>
           </div>
           {channels.filter((c) => c.kind === "channel").map((c) => <ChannelLink key={c.id} c={c} active={c.id === activeId} />)}
-          <div className="px-2 pb-1 pt-4 text-[11.5px] font-semibold uppercase tracking-wide text-muted-foreground">Direct messages</div>
+          <div className="px-2 pb-1 pt-4 text-[11.5px] font-semibold text-muted-foreground">Direct messages</div>
           {dms.map((c) => <ChannelLink key={c.id} c={c} active={c.id === activeId} />)}
           {members
             .filter((m) => !dmNames.has(m.name))

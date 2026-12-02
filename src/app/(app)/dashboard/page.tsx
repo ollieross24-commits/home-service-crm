@@ -4,11 +4,11 @@ import { redirect } from "next/navigation";
 import { AlertTriangle, CalendarX, CheckCircle2, Circle, Clock, FileClock, ListTodo, UserX } from "lucide-react";
 import { count, eq } from "drizzle-orm";
 import { TZDate } from "@date-fns/tz";
-import { addDays, addMonths, format } from "date-fns";
+import { addDays, format } from "date-fns";
 import { requireActor } from "@/server/auth/context";
 import { can, canAny } from "@/server/domain/_core/actor";
 import { query } from "@/server/domain/_core/command";
-import { dashboardData, periodRange, type Period } from "@/server/domain/dashboard";
+import { dashboardData, periodRange, revenuePanel, type Period } from "@/server/domain/dashboard";
 import { completedVsCollected, profitAndLoss, receivablesAging } from "@/server/domain/accounting";
 import { listPayments } from "@/server/domain/payments";
 import { invitations, memberships, organizations, taxRates } from "@/server/db/schema";
@@ -25,7 +25,7 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Avatar } from "@/components/ui/misc";
 import { JobStatusBadge } from "@/components/crm/status";
-import { BarChart } from "@/components/charts/bar-chart";
+import { RevenuePanel } from "./revenue-panel";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
@@ -57,6 +57,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       return { org, members, invites, taxes };
     }),
   ]);
+  const panel = d.showMoney ? await revenuePanel(actor, "month", 0, setup.org.settings.monthlyRevenueGoalCents ?? null) : null;
   const steps = [
     { label: "Company details", done: Boolean(setup.org.phone && setup.org.addressLine1 && setup.org.email), href: "/settings" },
     { label: "Logo & branding", done: Boolean(setup.org.logoUrl), href: "/settings" },
@@ -82,7 +83,6 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       })()
     : null;
   const p = PERIODS.find((x) => x.key === period)!;
-  const delta = d.completed.prevRevenueCents ? Math.round(((d.completed.revenueCents - d.completed.prevRevenueCents) / d.completed.prevRevenueCents) * 100) : null;
 
   // 7-day schedule buckets
   const now = new TZDate(new Date().getTime(), tz);
@@ -96,20 +96,6 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       b.v += u.totalCents;
     }
   }
-  // chart series (fill missing days/months with 0 so time is continuous)
-  const dailyMap = new Map(d.daily.map((r) => [r.d, r.revenueCents]));
-  const dailyBars = Array.from({ length: 30 }, (_, i) => {
-    const key = format(addDays(now, i - 29), "yyyy-MM-dd");
-    const v = dailyMap.get(key) ?? 0;
-    return { key, label: format(addDays(now, i - 29), "d"), value: v, tooltip: `${format(addDays(now, i - 29), "EEE MMM d")}: ${formatMoney(v)}` };
-  });
-  const monthlyMap = new Map(d.monthly.map((r) => [r.m, r.revenueCents]));
-  const monthlyBars = Array.from({ length: 12 }, (_, i) => {
-    const m = addMonths(now, i - 11);
-    const key = format(m, "yyyy-MM");
-    const v = monthlyMap.get(key) ?? 0;
-    return { key, label: format(m, "MMM"), value: v, tooltip: `${format(m, "MMMM yyyy")}: ${formatMoney(v)}` };
-  });
   const attention = [
     { n: d.attention.unscheduled, label: "jobs waiting to be scheduled", href: "/calendar", icon: CalendarX },
     { n: d.attention.lateJobs, label: "past jobs not marked done", href: "/jobs?status=", icon: Clock },
@@ -131,13 +117,6 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             {attention.length ? ` · ${plural(attention.reduce((s, a) => s + a.n, 0), "thing needs", "things need")} attention` : ""}
           </p>
         </div>
-        <div className="flex gap-1 rounded-md bg-surface-2 p-1" role="tablist" aria-label="Period">
-          {PERIODS.map((x) => (
-            <Link key={x.key} href={`/dashboard?period=${x.key}`} role="tab" aria-selected={period === x.key} className={cn("rounded px-2.5 py-1 text-[13px] font-medium", period === x.key ? "bg-surface shadow-sm" : "text-muted-foreground")}>
-              {x.label}
-            </Link>
-          ))}
-        </div>
       </div>
 
       {doneCount < steps.length && (
@@ -154,14 +133,10 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         </Card>
       )}
 
+      {panel && <RevenuePanel initial={panel} tz={tz} currency={actor.currency} canSetGoal={can(actor, "settings.manage")} />}
+
       {d.showMoney && (
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <Kpi
-            label="Completed revenue"
-            value={formatMoney(d.completed.revenueCents)}
-            sub={delta === null ? `${plural(d.completed.count, "job")} · nothing ${p.prev}` : `${plural(d.completed.count, "job")} · ${delta >= 0 ? "+" : ""}${delta}% vs ${p.prev}`}
-            hint="Completed jobs, before tax, after discounts"
-          />
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <Kpi label="Booked, not done" value={formatMoney(d.booked.valueCents)} sub={`${d.booked.count} scheduled jobs ${p.label.toLowerCase()}`} />
           <Kpi label="Estimates out" value={formatMoney(d.openEstimates.valueCents)} sub={`${d.openEstimates.count} awaiting an answer`} />
           <Kpi label="New leads" value={String(d.newLeads)} sub={`${plural(d.wonEstimates.count, "estimate")} won · ${formatMoney(d.wonEstimates.valueCents)}`} />
@@ -285,13 +260,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       </div>
 
       {d.showMoney && (
-        <div className="grid gap-5 xl:grid-cols-3">
-          <Card className="xl:col-span-2">
-            <CardHeader title="Completed revenue · last 30 days" description="Per day, before tax" />
-            <CardBody>
-              <BarChart bars={dailyBars} ariaLabel="Completed revenue per day, last 30 days" labelEvery={5} />
-            </CardBody>
-          </Card>
+        <div className="grid gap-5 lg:grid-cols-2">
           <Card>
             <CardHeader title={`Team leaderboard · ${p.label.toLowerCase()}`} description="Completed revenue, split between people on each job" />
             {d.leaderboard.length === 0 ? (
@@ -309,12 +278,6 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
                 ))}
               </ol>
             )}
-          </Card>
-          <Card className="xl:col-span-2">
-            <CardHeader title="Completed revenue · last 12 months" description="Per month, before tax" />
-            <CardBody>
-              <BarChart bars={monthlyBars} ariaLabel="Completed revenue per month, last 12 months" />
-            </CardBody>
           </Card>
           <Card>
             <CardHeader title={`Money · ${p.label.toLowerCase()}`} actions={<Link href="/profit" className="text-[13px] text-primary hover:underline">Books</Link>} />
@@ -354,7 +317,7 @@ function MoneyRow({ label, v, strong }: { label: string; v: number; strong?: boo
 function Kpi({ label, value, sub, hint }: { label: string; value: string; sub?: string; hint?: string }) {
   return (
     <Card className="px-4 py-3" title={hint}>
-      <p className="text-[12px] font-medium uppercase tracking-wide text-muted-foreground">{label}</p>
+      <p className="text-[12px] font-medium text-muted-foreground">{label}</p>
       <p className="mt-1 text-[22px] font-semibold tabular">{value}</p>
       {sub && <p className="text-[12px] text-subtle-foreground">{sub}</p>}
     </Card>

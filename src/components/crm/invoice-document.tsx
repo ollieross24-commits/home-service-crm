@@ -43,20 +43,20 @@ export function InvoiceDocument({
           {org.taxNumber && <p className="text-[12px] text-subtle-foreground">Tax # {org.taxNumber}</p>}
         </div>
         <div className="sm:text-right">
-          <p className="text-[12px] font-semibold uppercase tracking-wider text-primary">{status === "void" ? "Void invoice" : "Invoice"}</p>
+          <p className="text-[12px] font-semiboldr text-primary">{status === "void" ? "Void invoice" : "Invoice"}</p>
           <p className="text-[20px] font-semibold">#{number}</p>
           {issued && <p className="text-[13px] text-muted-foreground">Issued {issued}</p>}
           {due && status !== "paid" && status !== "void" && <p className="text-[13px] text-muted-foreground">Due {due}</p>}
         </div>
       </div>
       <div className="mt-6 border-t border-border pt-5">
-        <p className="text-[12px] font-medium uppercase tracking-wide text-muted-foreground">Bill to</p>
+        <p className="text-[12px] font-medium text-muted-foreground">Bill to</p>
         <p className="mt-1 font-medium">{customer.name}</p>
         {address && <p className="text-[13.5px] text-muted-foreground">{address}</p>}
       </div>
       <table className="mt-6 w-full text-[14px]">
         <thead>
-          <tr className="border-b border-border text-left text-[12px] uppercase tracking-wide text-muted-foreground">
+          <tr className="border-b border-border text-left text-[12px] text-muted-foreground">
             <th className="py-2 font-medium">Description</th>
             <th className="w-16 py-2 text-right font-medium">Qty</th>
             <th className="w-28 py-2 text-right font-medium">Amount</th>
@@ -102,7 +102,7 @@ export function InvoiceDocument({
       )}
       {terms && (
         <div className="mt-6 border-t border-border pt-4">
-          <p className="text-[12px] font-medium uppercase tracking-wide text-muted-foreground">Terms</p>
+          <p className="text-[12px] font-medium text-muted-foreground">Terms</p>
           <p className="mt-1 whitespace-pre-wrap text-[13px] text-muted-foreground">{terms}</p>
         </div>
       )}

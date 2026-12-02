@@ -35,6 +35,8 @@ export type OrgSettings = {
   paymentInstructions?: string;
   /** Add 15% tax to new estimates, invoices, jobs and plans (can be switched per document). Default on. */
   chargeTax?: boolean;
+  /** Monthly completed-revenue goal shown on the dashboard. */
+  monthlyRevenueGoalCents?: number;
 };
 
 export type Branding = { primaryColor?: string; accentColor?: string };

@@ -354,3 +354,16 @@ export async function listMyBusinesses(userId: string) {
     .where(and(eq(memberships.userId, userId), eq(memberships.status, "active"), isNull(organizations.deletedAt)))
     .orderBy(asc(memberships.createdAt));
 }
+
+export const setRevenueGoal = defineCommand({
+  name: "organizations.setRevenueGoal",
+  permission: "settings.manage",
+  input: z.object({ cents: z.coerce.number().int().min(0).max(100_000_000_00) }),
+  run: async ({ tx, actor }, input) => {
+    const [org] = await tx.select({ settings: organizations.settings }).from(organizations).where(eq(organizations.id, actor.organizationId));
+    await tx
+      .update(organizations)
+      .set({ settings: { ...(org?.settings ?? {}), monthlyRevenueGoalCents: input.cents || undefined } })
+      .where(eq(organizations.id, actor.organizationId));
+  },
+});

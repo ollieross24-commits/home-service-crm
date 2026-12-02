@@ -159,7 +159,7 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
 function Stat({ label, value, sub }: { label: string; value: string; sub: string }) {
   return (
     <Card className="px-4 py-3">
-      <p className="text-[12px] font-medium uppercase tracking-wide text-muted-foreground">{label}</p>
+      <p className="text-[12px] font-medium text-muted-foreground">{label}</p>
       <p className="mt-1 text-[16px] font-semibold tabular">{value}</p>
       <p className="text-[12px] text-subtle-foreground">{sub}</p>
     </Card>
