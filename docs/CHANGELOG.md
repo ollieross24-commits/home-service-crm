@@ -4,6 +4,7 @@
 - Each Vercel deploy creates or updates the database tables first, sets the app's restricted database login, and removes Supabase's public Data API access to every table. That access would otherwise have exposed logins and sessions.
 - Works through Supabase's connection pooler (no prepared statements on the transaction pooler; fewer connections per serverless instance).
 - The site address is filled in from Vercel automatically, including preview deployments.
+- With Vercel's Supabase integration connected, the database connection is built from the integration's settings; only the app login password and three secrets are added by hand.
 - Scheduled jobs run daily to fit the free Vercel plan. Step-by-step guide in docs/DEPLOY.md.
 
 ## 2026-12-01 — Vending is its own business, with a switcher

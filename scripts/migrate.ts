@@ -3,6 +3,7 @@ config({ path: process.env.DOTENV_PATH ?? ".env.local" });
 import postgres from "postgres";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
+import { databaseUrls } from "../src/server/db/urls";
 
 const lit = (s: string) => `'${s.replace(/'/g, "''")}'`;
 
@@ -12,7 +13,7 @@ const lit = (s: string) => `'${s.replace(/'/g, "''")}'`;
  * Supabase's pooler expects the user name as "crm_app.<project-ref>", so the suffix is ignored.
  */
 async function setAppLogin(sql: postgres.Sql) {
-  const appUrl = process.env.APP_DATABASE_URL;
+  const appUrl = databaseUrls().app;
   if (!appUrl) return;
   const u = new URL(appUrl);
   const role = decodeURIComponent(u.username).split(".")[0];
@@ -46,8 +47,8 @@ async function closeSupabaseDataApi(sql: postgres.Sql) {
 }
 
 async function main() {
-  const url = process.env.DATABASE_URL;
-  if (!url) throw new Error("DATABASE_URL is not set");
+  const url = databaseUrls().owner;
+  if (!url) throw new Error("Database settings missing: set DATABASE_URL (or connect the Supabase integration)");
   const sql = postgres(url, { max: 1, onnotice: () => {}, prepare: !url.includes(":6543") });
   await migrate(drizzle(sql), { migrationsFolder: "db/migrations" });
   await setAppLogin(sql);

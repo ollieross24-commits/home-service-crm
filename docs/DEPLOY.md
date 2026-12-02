@@ -4,7 +4,25 @@ Everything below can be done from a phone. The database tables are created
 automatically on every Vercel deploy (`vercel-build` runs `scripts/migrate.ts`
 before `next build`).
 
-## 1. Supabase
+## Quickest route: Vercel's Supabase integration
+
+If Supabase is connected to the Vercel project (Vercel → Storage / Integrations), it adds
+`POSTGRES_PASSWORD`, `POSTGRES_POOLER_HOST`, `SUPABASE_PROJECT_REF` and friends. The app builds
+its connection strings from those (`src/server/db/urls.ts`), so only four settings are added by hand:
+
+| Name | Value |
+|---|---|
+| `APP_DB_PASSWORD` | A made-up password for the app's restricted database login (letters and numbers). |
+| `BETTER_AUTH_SECRET` | A long random string. |
+| `CRON_SECRET` | A long random string. |
+| `DATA_ENCRYPTION_KEY` | 32 random bytes, base64. |
+
+`vercel.json` runs the functions in `pdx1` (Oregon), next to a Supabase project in us-west-2.
+Change both together if the database moves.
+
+## Manual route
+
+### 1. Supabase
 
 1. Create a project (Canada region if offered). Keep the database password.
    If it has symbols like `@ : / ? #`, reset it to letters and numbers only;
@@ -15,7 +33,7 @@ before `next build`).
 Optional but recommended: Project Settings → Data API → turn the Data API off.
 The app never uses it, and the deploy step already removes its table access.
 
-## 2. Vercel
+### 2. Vercel
 
 Import the GitHub repository (Add New → Project). Before pressing Deploy, open
 **Environment Variables** and add:
@@ -35,7 +53,7 @@ Vercel address automatically; set them only when you add your own domain.
 Leave Stripe, Quo, Resend and S3 settings out for testing. Those features stay
 simulated, and uploaded files are kept only temporarily (see KNOWN_ISSUES).
 
-## 3. First sign-in
+### 3. First sign-in
 
 Open the Vercel address and create an account. The first business made on a new
 database belongs to the platform owner and never pays.

@@ -3,6 +3,7 @@ import postgres from "postgres";
 import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { sql } from "drizzle-orm";
 import * as schema from "./schema";
+import { databaseUrls } from "./urls";
 
 export type Schema = typeof schema;
 export type Db = PostgresJsDatabase<Schema>;
@@ -14,9 +15,8 @@ type Clients = { ownerSql: postgres.Sql; appSql: postgres.Sql; ownerDb: Db; appD
 const globalForDb = globalThis as unknown as { __crmDb?: Clients };
 
 function createClients(): Clients {
-  const ownerUrl = process.env.DATABASE_URL;
-  const appUrl = process.env.APP_DATABASE_URL;
-  if (!ownerUrl || !appUrl) throw new Error("DATABASE_URL and APP_DATABASE_URL must be set");
+  const { owner: ownerUrl, app: appUrl } = databaseUrls();
+  if (!ownerUrl || !appUrl) throw new Error("Database settings missing: set DATABASE_URL and APP_DATABASE_URL (or the Supabase integration plus APP_DB_PASSWORD)");
   // Serverless (Vercel) runs many small instances, so each keeps few connections.
   // Supabase's transaction pooler (port 6543) doesn't support prepared statements.
   const serverless = !!process.env.VERCEL;
