@@ -2,7 +2,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireActor } from "@/server/auth/context";
-import { createInvoice, createInvoiceFromJob, issueInvoice, markInvoiceSent, sendInvoiceEmail, voidInvoice } from "@/server/domain/invoices";
+import { createInvoice, createInvoiceFromJob, invoiceJobsInBatch, issueInvoice, markInvoiceSent, sendInvoiceEmail, voidInvoice } from "@/server/domain/invoices";
 import { recordPayment, refundPayment } from "@/server/domain/payments";
 import { formObject, fromResult, safeAction } from "@/server/actions/run";
 import type { ActionState } from "@/lib/action-state";
@@ -53,5 +53,18 @@ export async function refundAction(_: ActionState, fd: FormData): Promise<Action
     const o = formObject(fd) as Record<string, string>;
     const res = await refundPayment(await requireActor(), { paymentId: o.paymentId, amount: o.amount, reason: o.reason });
     return fromResult(res, res.ok && res.data.status !== "succeeded" ? "Refund sent to Stripe — it will show as complete once Stripe confirms" : "Refund recorded", `/invoices/${o.invoiceId}`);
+  });
+}
+
+export async function batchInvoiceAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return safeAction(async () => {
+    const actor = await requireActor();
+    const ids = fd.getAll("jobId").map(String).filter((v) => /^[0-9a-f-]{36}$/.test(v));
+    if (!ids.length) return { ok: false, message: "Pick at least one job.", at: Date.now() };
+    const r = await invoiceJobsInBatch(actor, ids, fd.get("email") === "on");
+    revalidatePath("/invoices");
+    revalidatePath("/invoices/batch");
+    const msg = `${r.created} ${r.created === 1 ? "invoice" : "invoices"} created${fd.get("email") === "on" ? `, ${r.emailed} emailed` : ""}.`;
+    return { ok: r.created > 0, message: r.problems.length ? `${msg} ${r.problems.length} need a look: ${r.problems.slice(0, 3).join("; ")}` : msg, at: Date.now() };
   });
 }

@@ -1,0 +1,148 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { CalendarDays, ChevronRight, FileText, Mail, Phone, Receipt, Repeat } from "lucide-react";
+import { getCustomerHub } from "@/server/domain/customers/hub";
+import { formatMoney } from "@/lib/money";
+import { formatInTz } from "@/lib/dates";
+import { cn } from "@/lib/utils";
+
+export const metadata: Metadata = { title: "Your account" };
+
+const QUOTE_LABEL: Record<string, string> = { sent: "Waiting for you", viewed: "Waiting for you", accepted: "Accepted", converted: "Accepted", declined: "Declined", expired: "Expired" };
+const PLAN_LABEL: Record<string, string> = { pending_signature: "Needs your signature", active: "Active", renewed: "Renewed" };
+
+export default async function CustomerHubPage({ params }: { params: Promise<{ token: string }> }) {
+  const { token } = await params;
+  const d = await getCustomerHub(token);
+  if (!d || !d.org) notFound();
+  const tz = d.org.timezone;
+  const owing = d.bills.reduce((s, b) => s + Math.max(0, b.totalCents - b.paidCents), 0);
+  const waitingQuotes = d.quotes.filter((q) => q.status === "sent" || q.status === "viewed");
+  const toSign = d.plans.filter((p) => p.status === "pending_signature");
+
+  return (
+    <div className="mx-auto max-w-xl space-y-5 pb-8">
+      <header className="flex items-center gap-3">
+        {d.org.logoUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={d.org.logoUrl} alt="" className="size-11 rounded-lg border border-border bg-white object-contain p-1" />
+        ) : (
+          <span className="grid size-11 place-items-center rounded-lg bg-primary text-[17px] font-semibold text-primary-foreground" aria-hidden>
+            {d.org.name.slice(0, 1)}
+          </span>
+        )}
+        <div className="min-w-0">
+          <p className="truncate text-[13px] text-muted-foreground">{d.org.name}</p>
+          <h1 className="text-[21px] font-semibold tracking-tight">Hi {d.customer.firstName}</h1>
+        </div>
+      </header>
+
+      {(owing > 0 || waitingQuotes.length > 0 || toSign.length > 0) && (
+        <section aria-label="Waiting on you" className="grid gap-2 sm:grid-cols-3">
+          {owing > 0 && <Stat label="Balance owing" value={formatMoney(owing)} tone="warn" />}
+          {waitingQuotes.length > 0 && <Stat label={waitingQuotes.length === 1 ? "Quote to review" : "Quotes to review"} value={String(waitingQuotes.length)} />}
+          {toSign.length > 0 && <Stat label="Plan to sign" value={String(toSign.length)} />}
+        </section>
+      )}
+
+      {d.visits.length > 0 && (
+        <Section title="Coming up" icon={<CalendarDays />}>
+          {d.visits.map((v) => (
+            <Row key={v.number} title={v.title ?? `Visit #${v.number}`} sub={v.startsAt ? formatInTz(v.startsAt, tz, "EEEE, MMMM d 'at' h:mm a") : "Time to be confirmed"} />
+          ))}
+        </Section>
+      )}
+
+      {d.bills.length > 0 && (
+        <Section title="Invoices" icon={<Receipt />}>
+          {d.bills.map((b) => {
+            const bal = b.totalCents - b.paidCents;
+            return (
+              <Row
+                key={b.number}
+                href={`/p/invoice/${b.token}`}
+                title={`Invoice #${b.number}`}
+                sub={b.status === "paid" ? "Paid" : `${formatMoney(bal)} to pay${b.dueDate ? `, due ${b.dueDate}` : ""}`}
+                amount={formatMoney(b.totalCents)}
+                action={b.status === "paid" ? undefined : "Pay"}
+              />
+            );
+          })}
+        </Section>
+      )}
+
+      {d.quotes.length > 0 && (
+        <Section title="Quotes" icon={<FileText />}>
+          {d.quotes.map((q) => (
+            <Row key={q.number} href={`/p/estimate/${q.token}`} title={`Quote #${q.number}`} sub={QUOTE_LABEL[q.status] ?? q.status} amount={formatMoney(q.totalCents)} action={q.status === "sent" || q.status === "viewed" ? "Review" : undefined} />
+          ))}
+        </Section>
+      )}
+
+      {d.plans.length > 0 && (
+        <Section title="Maintenance plans" icon={<Repeat />}>
+          {d.plans.map((p) => (
+            <Row key={p.number} href={`/p/plan/${p.token}`} title={p.name ?? `Plan #${p.number}`} sub={PLAN_LABEL[p.status] ?? p.status} action={p.status === "pending_signature" ? "Sign" : undefined} />
+          ))}
+        </Section>
+      )}
+
+      <section className="rounded-xl border border-border bg-surface p-4">
+        <p className="text-[15px] font-semibold">Need something else done?</p>
+        <p className="mt-0.5 text-[13.5px] text-muted-foreground">Ask for a quote and {d.org.name} will get back to you.</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Link href={`/q/${d.org.slug}`} className="inline-flex h-10 items-center rounded-lg bg-primary px-4 text-[14px] font-medium text-primary-foreground hover:bg-primary/90">
+            Request a quote
+          </Link>
+          {d.org.phone && (
+            <a href={`tel:${d.org.phone}`} className="inline-flex h-10 items-center gap-2 rounded-lg border border-border px-4 text-[14px] font-medium hover:bg-surface-2">
+              <Phone className="size-4" aria-hidden /> Call
+            </a>
+          )}
+          {d.org.email && (
+            <a href={`mailto:${d.org.email}`} className="inline-flex h-10 items-center gap-2 rounded-lg border border-border px-4 text-[14px] font-medium hover:bg-surface-2">
+              <Mail className="size-4" aria-hidden /> Email
+            </a>
+          )}
+        </div>
+      </section>
+      <p className="text-center text-[12px] text-subtle-foreground">This page is private to you. Don&apos;t share the link.</p>
+    </div>
+  );
+}
+
+function Stat({ label, value, tone }: { label: string; value: string; tone?: "warn" }) {
+  return (
+    <div className={cn("rounded-xl border border-border bg-surface p-3.5", tone === "warn" && "border-warning/40 bg-warning-soft")}>
+      <p className="text-[22px] font-semibold leading-tight tabular">{value}</p>
+      <p className="text-[12.5px] text-muted-foreground">{label}</p>
+    </div>
+  );
+}
+
+function Section({ title, icon, children }: { title: string; icon: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <section className="overflow-hidden rounded-xl border border-border bg-surface">
+      <h2 className="flex items-center gap-2 border-b border-border px-4 py-2.5 text-[13.5px] font-semibold [&_svg]:size-4 [&_svg]:text-muted-foreground">
+        {icon}
+        {title}
+      </h2>
+      <ul className="divide-y divide-border">{children}</ul>
+    </section>
+  );
+}
+
+function Row({ title, sub, amount, href, action }: { title: string; sub: string; amount?: string; href?: string; action?: string }) {
+  const body = (
+    <>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-[14px] font-medium">{title}</span>
+        <span className="block truncate text-[12.5px] text-muted-foreground">{sub}</span>
+      </span>
+      {amount && <span className="shrink-0 text-[14px] tabular">{amount}</span>}
+      {action ? <span className="shrink-0 rounded-md bg-primary px-2.5 py-1 text-[12.5px] font-medium text-primary-foreground">{action}</span> : href ? <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden /> : null}
+    </>
+  );
+  return <li>{href ? <Link href={href} className="flex min-h-14 items-center gap-3 px-4 py-2.5 hover:bg-surface-2/60">{body}</Link> : <div className="flex min-h-14 items-center gap-3 px-4 py-2.5">{body}</div>}</li>;
+}

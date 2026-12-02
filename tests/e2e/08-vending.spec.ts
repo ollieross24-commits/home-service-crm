@@ -127,7 +127,7 @@ test("card sales from a linked reader show up live on the machine", async ({ pag
   await expect(page.getByRole("heading", { name: "Live card sales" })).toBeVisible();
   await page.getByRole("button", { name: "Connect readers" }).click();
   await page.getByRole("button", { name: "Make my feed URL" }).click();
-  const feed = page.getByLabel("Sales feed URL");
+  const feed = page.getByRole("textbox", { name: "Sales feed URL" });
   await expect(feed).toHaveValue(/\/api\/vending\/feed\//);
   const url = new URL(await feed.inputValue());
 
@@ -151,7 +151,7 @@ test("card sales from a linked reader show up live on the machine", async ({ pag
   await expect(page.getByText("$3.25").first()).toBeVisible();
   await expect(page.getByText("today, 1 sale")).toBeVisible();
   const [r] = await db`select channel, gross_cents, source from machine_revenue where external_ref = 'nx-txn-1'`;
-  expect(r).toMatchObject({ channel: "card", gross_cents: 325, source: "card_feed" });
+  expect({ ...r, gross_cents: Number(r.gross_cents) }).toMatchObject({ channel: "card", gross_cents: 325, source: "card_feed" });
   const [je] = await db`select count(*)::int as n from journal_entries where source_type = 'machine_revenue' and source_id = (select id from machine_revenue where external_ref = 'nx-txn-1')`;
   expect(je.n).toBe(1); // booked to the books once, not twice
 });

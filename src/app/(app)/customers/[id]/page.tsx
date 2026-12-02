@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { HubLinkButton } from "./hub-link";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Mail, MessageSquare, Phone } from "lucide-react";
@@ -92,6 +93,7 @@ export default async function CustomerPage({ params, searchParams }: { params: P
                 <Mail /> {c.email}
               </a>
             )}
+            <HubLinkButton customerId={c.id} />
           </div>
         </div>
         <CustomerActions

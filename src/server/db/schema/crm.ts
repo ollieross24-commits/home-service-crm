@@ -135,6 +135,8 @@ export const customers = pgTable(
     /** Digits only, last 10 — used for duplicate detection and inbound SMS matching. */
     phoneNormalized: text("phone_normalized"),
     altPhone: text("alt_phone"),
+    /** Private link to the customer's hub (quotes, invoices, plans, visits). Made the first time it's shared. */
+    portalToken: text("portal_token").unique(),
     tags: text("tags").array().notNull().default(sql`'{}'::text[]`),
     leadSourceId: uuid("lead_source_id").references(() => leadSources.id, { onDelete: "set null" }),
     referredByCustomerId: uuid("referred_by_customer_id"),

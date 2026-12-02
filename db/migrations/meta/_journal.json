@@ -232,6 +232,13 @@
       "when": 1796185516438,
       "tag": "0032_vending_card_feed",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1796185978849,
+      "tag": "0033_customer_hub",
+      "breakpoints": true
     }
   ]
 }

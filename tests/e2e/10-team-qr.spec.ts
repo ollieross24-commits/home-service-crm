@@ -2,10 +2,11 @@ import { expect, test } from "@playwright/test";
 import { db, OWNER, signIn, signOut } from "./support";
 
 test.describe.configure({ mode: "serial" });
+const PW = "brand-new-password-1"; // set by 01-foundation's password reset test
 const TECH = { email: "keegan@rosswashes.test", password: "keegan-password-1" };
 
 test("a tracked QR code counts scans and tags the lead with its offer", async ({ page, browser }) => {
-  await signIn(page, OWNER.email, OWNER.password);
+  await signIn(page, OWNER.email, PW);
   await page.goto("/settings/quote-form");
   await page.getByRole("button", { name: "New code" }).click();
   await page.getByLabel("Name").fill("Main St yard sign");
@@ -37,7 +38,7 @@ test("a tracked QR code counts scans and tags the lead with its offer", async ({
 });
 
 test("a new hire signs the agreement and ticks off training from their phone", async ({ page }) => {
-  await signIn(page, OWNER.email, OWNER.password);
+  await signIn(page, OWNER.email, PW);
   await page.goto("/team");
   await page.getByRole("tab", { name: "Onboarding" }).click();
   await page.getByRole("tab", { name: "Agreements" }).click();
@@ -64,4 +65,37 @@ test("a new hire signs the agreement and ticks off training from their phone", a
   const [c] = await db`select signed_name, signed_body from onboarding_completions order by completed_at desc limit 1`;
   expect(c.signed_name).toBe("Keegan Woikin");
   expect(c.signed_body).toContain("safety gear");
+});
+
+test("invoice every finished job in one go, then share the customer's hub", async ({ page, browser }) => {
+  // make one finished job unbilled again
+  const [j] = await db`select j.id, j.customer_id from jobs j join invoices i on i.job_id = j.id where j.status = 'completed' and i.status <> 'void' and j.total_cents > 0 order by j.completed_at desc limit 1`;
+  await db`update invoices set status = 'void' where job_id = ${j.id}`;
+
+  await signIn(page, OWNER.email, PW);
+  await page.goto("/invoices");
+  await page.getByRole("link", { name: "Invoice finished jobs" }).click();
+  await page.waitForURL(/\/invoices\/batch$/);
+  await page.getByLabel("Email each customer their invoice now").click(); // off: just create them
+  await page.getByRole("button", { name: /^Create \d+ invoices?$/ }).click();
+  await expect(page.getByText(/invoices? created/).first()).toBeVisible();
+  const [inv] = await db`select status from invoices where job_id = ${j.id} and status <> 'void'`;
+  expect(inv.status).toBe("open");
+  await expect(page.getByText("Nothing to invoice")).toBeVisible();
+
+  // client hub
+  await page.goto(`/customers/${j.customer_id}`);
+  const btn = page.getByRole("button", { name: "Client hub link" });
+  await btn.click();
+  await expect(btn).toHaveAttribute("data-hub-url", /\/p\/hub\//);
+  const hub = new URL((await btn.getAttribute("data-hub-url"))!);
+  const ctx = await browser.newContext();
+  const visitor = await ctx.newPage();
+  await visitor.goto(hub.pathname);
+  await expect(visitor.getByRole("heading", { name: /^Hi / })).toBeVisible();
+  await expect(visitor.getByRole("heading", { name: "Invoices" })).toBeVisible();
+  await expect(visitor.getByRole("link", { name: "Request a quote" })).toBeVisible();
+  await visitor.goto("/p/hub/not-a-real-token-at-all-123");
+  await expect(visitor.getByText(/not found|404/i).first()).toBeVisible();
+  await ctx.close();
 });

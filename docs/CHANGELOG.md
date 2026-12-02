@@ -9,6 +9,7 @@
 - **Tracked QR codes**: one code per sign or flyer, each counting scans, leads, customers won and revenue. The lead shows which sign it came from and the offer to honour.
 - **Website forms render right on your site** (no iframe), styled from the form builder (light/dark, corners, font, answer boxes) with a live preview. `data-mode="iframe"` keeps the old behaviour.
 - **Live vending card sales** from Stripe Terminal readers or any platform that can post to a feed URL; shown live on the restock board and booked to the books.
+- **Batch invoicing** ("Invoice finished jobs" on Invoices), a **client hub** link per customer, and a fuller getting-started checklist on the dashboard.
 - People with a handful of pages see them as plain links; a vending-only business has its vending pages in the bar.
 
 ## 2026-12-01 — Ready for Supabase + Vercel

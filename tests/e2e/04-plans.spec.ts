@@ -54,6 +54,6 @@ test("build a plan, customer signs online, daily run creates the visit job", asy
   await expect(page.getByText("Job created").first()).toBeVisible();
 
   await page.goto("/service-plans");
-  await expect(page.getByText("Annual recurring revenue", { exact: true })).toBeVisible();
+  await expect(page.getByText("ARR", { exact: true })).toBeVisible();
   await expect(page.getByRole("cell", { name: "$450.00" }).first()).toBeVisible();
 });

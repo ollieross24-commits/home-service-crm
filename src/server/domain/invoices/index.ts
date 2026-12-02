@@ -1,5 +1,6 @@
 import "server-only";
 import { z } from "zod";
+import { q } from "@/server/db/qualified";
 import { addDays, format } from "date-fns";
 import { and, asc, desc, eq, ilike, inArray, isNull, lt, ne, or, sql, type SQL } from "drizzle-orm";
 import { systemDb, type Tx } from "@/server/db/client";
@@ -427,4 +428,46 @@ export async function invoiceForJob(actor: Actor, jobId: string) {
       .limit(1);
     return row ?? null;
   });
+}
+
+/** Finished jobs nobody has invoiced yet, oldest first: what "Invoice all" would bill. */
+export async function unbilledJobs(actor: Actor) {
+  return query(actor, "invoices.create", (tx) =>
+    tx
+      .select({ id: jobs.id, number: jobs.number, title: jobs.title, totalCents: jobs.totalCents, completedAt: jobs.completedAt, customerId: customers.id, customer: customers.displayName, email: customers.email })
+      .from(jobs)
+      .innerJoin(customers, eq(customers.id, jobs.customerId))
+      .where(
+        and(
+          eq(jobs.organizationId, actor.organizationId),
+          eq(jobs.status, "completed"),
+          isNull(jobs.deletedAt),
+          sql`${q(jobs.totalCents)} > 0`,
+          sql`not exists (select 1 from invoices i where i.job_id = ${q(jobs.id)} and i.status <> 'void')`,
+        ),
+      )
+      .orderBy(asc(jobs.completedAt))
+      .limit(500),
+  );
+}
+
+/** Invoice each job; optionally email each one. One bad job never stops the rest. */
+export async function invoiceJobsInBatch(actor: Actor, jobIds: string[], email: boolean) {
+  const out = { created: 0, emailed: 0, problems: [] as string[] };
+  for (const jobId of jobIds.slice(0, 500)) {
+    const r = await createInvoiceFromJob(actor, { jobId });
+    if (!r.ok) {
+      out.problems.push(r.error.message);
+      continue;
+    }
+    out.created++;
+    if (email) {
+      const s = await sendInvoiceEmail(actor, r.data.id);
+      if (s.ok) out.emailed++;
+      else out.problems.push(`#${r.data.number}: ${s.message}`);
+    } else {
+      await issueInvoice(actor, { id: r.data.id });
+    }
+  }
+  return out;
 }

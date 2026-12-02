@@ -11,7 +11,7 @@ import { query } from "@/server/domain/_core/command";
 import { dashboardData, periodRange, revenuePanel, type Period } from "@/server/domain/dashboard";
 import { completedVsCollected, profitAndLoss, receivablesAging } from "@/server/domain/accounting";
 import { listPayments } from "@/server/domain/payments";
-import { invitations, memberships, organizations, taxRates } from "@/server/db/schema";
+import { customers, invitations, invoices, jobs, memberships, organizations, services } from "@/server/db/schema";
 import { emailProviderStatus } from "@/server/integrations/email";
 import { ALL_NAV_ITEMS } from "@/components/shell/nav";
 import { formatInTz, greeting } from "@/lib/dates";
@@ -53,18 +53,25 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       const [org] = await tx.select().from(organizations).where(eq(organizations.id, actor.organizationId));
       const [{ members }] = await tx.select({ members: count() }).from(memberships).where(eq(memberships.organizationId, actor.organizationId));
       const [{ invites }] = await tx.select({ invites: count() }).from(invitations).where(eq(invitations.organizationId, actor.organizationId));
-      const [{ taxes }] = await tx.select({ taxes: count() }).from(taxRates).where(eq(taxRates.organizationId, actor.organizationId));
-      return { org, members, invites, taxes };
+      const [{ svc }] = await tx.select({ svc: count() }).from(services).where(eq(services.organizationId, actor.organizationId));
+      const [{ cust }] = await tx.select({ cust: count() }).from(customers).where(eq(customers.organizationId, actor.organizationId));
+      const [{ jobN }] = await tx.select({ jobN: count() }).from(jobs).where(eq(jobs.organizationId, actor.organizationId));
+      const [{ invN }] = await tx.select({ invN: count() }).from(invoices).where(eq(invoices.organizationId, actor.organizationId));
+      return { org, members, invites, svc, cust, jobN, invN };
     }),
   ]);
   const panel = d.showMoney ? await revenuePanel(actor, "month", 0, setup.org.settings.monthlyRevenueGoalCents ?? null) : null;
   const steps = [
     { label: "Company details", done: Boolean(setup.org.phone && setup.org.addressLine1 && setup.org.email), href: "/settings" },
     { label: "Logo & branding", done: Boolean(setup.org.logoUrl), href: "/settings" },
-    { label: "Price book", done: true, href: "/settings/pricebook" },
+    { label: "Price book", done: setup.svc > 0, href: "/settings/pricebook" },
     { label: "Invite your team", done: setup.members > 1 || setup.invites > 0, href: "/team?invite=1" },
+    { label: "Take card payments", done: Boolean(setup.org.stripeChargesEnabled), href: "/settings/billing" },
+    { label: "Google review link", done: Boolean(setup.org.settings.googleReviewUrl), href: "/settings/operations" },
     { label: "Connect email sending", done: emailProviderStatus().connected, href: "/settings/integrations" },
-    { label: "First customer", done: d.todayJobs.length > 0 || d.completed.count > 0 || d.newLeads > 0, href: "/customers?new=1" },
+    { label: "First customer", done: setup.cust > 0, href: "/customers?new=1" },
+    { label: "First job", done: setup.jobN > 0, href: "/jobs/new" },
+    { label: "First invoice", done: setup.invN > 0, href: "/invoices" },
   ];
   const doneCount = steps.filter((s) => s.done).length;
   const money = can(actor, "accounting.view")

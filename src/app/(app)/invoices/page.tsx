@@ -27,9 +27,14 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
         title="Invoices"
         actions={
           can(actor, "invoices.create") && (
+            <div className="flex gap-2">
+            <Link href="/invoices/batch" className={buttonVariants({ variant: "secondary" })}>
+              Invoice finished jobs
+            </Link>
             <Link href="/invoices/new" className={buttonVariants({})}>
               <Plus /> New invoice
             </Link>
+            </div>
           )
         }
       />

@@ -2,6 +2,7 @@
 import { redirect } from "next/navigation";
 import { requireActor } from "@/server/auth/context";
 import { addAddress, createCustomer, mergeCustomers, removeAddress, setCustomerArchived, updateAddress, updateCustomer } from "@/server/domain/customers";
+import { customerHubLink } from "@/server/domain/customers/hub";
 import { formObject, fromResult, safeAction } from "@/server/actions/run";
 import type { ActionState } from "@/lib/action-state";
 
@@ -65,4 +66,9 @@ export async function mergeCustomerAction(sourceId: string, targetId: string) {
   const res = await mergeCustomers(await requireActor(), { sourceId, targetId });
   if (res.ok) redirect(`/customers/${targetId}?merged=1`);
   return fromResult(res);
+}
+
+export async function customerHubLinkAction(customerId: string, reset = false) {
+  const r = await customerHubLink(await requireActor(), { customerId, reset });
+  return r.ok ? { ok: true as const, url: r.data.url } : { ok: false as const, message: r.error.message };
 }
