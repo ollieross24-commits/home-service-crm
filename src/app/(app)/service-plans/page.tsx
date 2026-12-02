@@ -95,7 +95,7 @@ export default async function PlansPage({
 
       <nav
         aria-label="Plans"
-        className="mb-5 flex max-w-full gap-1 overflow-x-auto rounded-xl border border-border bg-surface p-1"
+        className="mb-5 grid grid-cols-2 gap-1 rounded-xl border border-border bg-surface p-1 sm:flex"
       >
         {tabs.map((t) => (
           <Link

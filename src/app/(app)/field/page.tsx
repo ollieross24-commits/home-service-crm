@@ -84,6 +84,7 @@ export default async function FieldPage() {
       heading={`${greeting(actor.timezone)}, ${actor.userName.split(" ")[0]}`}
       date={formatInTz(new Date(), actor.timezone, "EEEE, MMMM d")}
       tz={actor.timezone}
+      showPerformance={can(actor, "payroll.view_own")}
       today={today.rows.map(ser)}
       upcoming={upcoming.rows.map(ser)}
       pay={

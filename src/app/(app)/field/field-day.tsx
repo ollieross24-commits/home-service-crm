@@ -70,6 +70,7 @@ export function FieldDay({
   clock,
   pay,
   onboardingTodo,
+  showPerformance,
 }: {
   heading: string;
   date: string;
@@ -85,6 +86,7 @@ export function FieldDay({
   } | null;
   pay: Pay | null;
   onboardingTodo: number;
+  showPerformance: boolean;
 }) {
   const done = today.filter((j) => j.status === "completed").length;
   const dollars = (c: number) => toMoney(c, pay?.currency ?? "CAD");
@@ -147,10 +149,10 @@ export function FieldDay({
           </div>
         </section>
       )}
-      {pay && (
+      {showPerformance && (
         <Link
           href="/field/performance"
-          className="-mt-2 inline-flex items-center gap-1 text-[13px] font-medium text-primary hover:underline"
+          className={`${pay ? "-mt-2" : ""} inline-flex items-center gap-1 text-[13px] font-medium text-primary hover:underline`}
         >
           See my performance and hourly average{" "}
           <ChevronRight className="size-3.5" aria-hidden />

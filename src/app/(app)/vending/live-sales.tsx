@@ -55,11 +55,13 @@ export function LiveSales(p: { todayCents: number; todayCount: number; recent: L
             {p.recent.map((s) => (
               <li key={s.id} className="flex items-center gap-3 py-2">
                 <CreditCard className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-                <Link href={`/vending/machines/${s.machineId}`} className="min-w-0 flex-1 truncate hover:underline">
-                  {s.machine}
-                  {s.site && <span className="text-muted-foreground"> at {s.site}</span>}
+                <Link href={`/vending/machines/${s.machineId}`} className="min-w-0 flex-1 hover:underline">
+                  <span className="block truncate">
+                    {s.machine}
+                    {s.site && <span className="text-muted-foreground"> at {s.site}</span>}
+                  </span>
+                  <span className="block text-[12px] text-muted-foreground">{s.at}</span>
                 </Link>
-                <span className="shrink-0 text-[12.5px] text-muted-foreground">{s.at}</span>
                 <span className="w-16 shrink-0 text-right font-medium tabular">{formatMoney(s.cents)}</span>
               </li>
             ))}
