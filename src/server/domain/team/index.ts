@@ -14,6 +14,7 @@ import { scheduleEventProcessing } from "@/server/events/schedule";
 import { defineCommand, query } from "../_core/command";
 import type { Actor } from "../_core/actor";
 import { conflict, forbidden, invalid, notFound, precondition } from "../_core/errors";
+import { appUrl } from "@/lib/app-url";
 
 const INVITE_TTL_DAYS = 7;
 
@@ -84,7 +85,7 @@ export async function listRoles(actor: Actor) {
 // ---------- Invitations ----------
 
 async function sendInviteEmail(opts: { orgName: string; orgId: string; email: string; name: string | null; inviterName: string; token: string; inviteId: string }) {
-  const url = `${process.env.APP_URL ?? "http://localhost:3000"}/invite/${opts.token}`;
+  const url = `${appUrl()}/invite/${opts.token}`;
   return sendEmail({
     organizationId: opts.orgId,
     to: opts.email,
@@ -162,7 +163,7 @@ export async function inviteMemberAndEmail(actor: Actor, raw: z.input<typeof inv
     token: res.data.token,
     inviteId: res.data.id,
   });
-  const inviteUrl = `${process.env.APP_URL ?? "http://localhost:3000"}/invite/${res.data.token}`;
+  const inviteUrl = `${appUrl()}/invite/${res.data.token}`;
   return { ok: true as const, data: { id: res.data.id, emailStatus: email.status, emailError: email.error, inviteUrl } };
 }
 

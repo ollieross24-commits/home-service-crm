@@ -7,6 +7,7 @@ import { customers, estimates, invoices, jobs, organizations, servicePlans } fro
 import { generateToken } from "@/server/auth/tokens";
 import { defineCommand } from "../_core/command";
 import { notFound } from "../_core/errors";
+import { appUrl } from "@/lib/app-url";
 
 /**
  * The client hub: one private link per customer showing their quotes, invoices, plans and upcoming visits, each
@@ -15,7 +16,7 @@ import { notFound } from "../_core/errors";
  */
 
 export function customerHubUrl(token: string) {
-  return `${process.env.APP_URL ?? "http://localhost:3000"}/p/hub/${token}`;
+  return `${appUrl()}/p/hub/${token}`;
 }
 
 /** Returns the hub link, making the token the first time. */

@@ -8,9 +8,10 @@ import { generateToken } from "@/server/auth/tokens";
 import { defineCommand, query } from "../_core/command";
 import type { Actor } from "../_core/actor";
 import { optText } from "../_core/schemas";
+import { appUrl } from "@/lib/app-url";
 
 export function trackingUrl(code: string) {
-  return `${process.env.APP_URL ?? "http://localhost:3000"}/r/${code}`;
+  return `${appUrl()}/r/${code}`;
 }
 
 /** Each named code with its scans, the leads it brought in, and how many of those became customers. */

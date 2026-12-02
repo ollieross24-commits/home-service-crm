@@ -6,6 +6,7 @@ import { billingProvider, type SubscriptionUpdate } from "@/server/integrations/
 import { connectProvider } from "@/server/integrations/payments/connect";
 import { assertCan, type Actor } from "../_core/actor";
 import { notFound, precondition } from "../_core/errors";
+import { appUrl } from "@/lib/app-url";
 
 type OrgBilling = Pick<typeof organizations.$inferSelect, "billingStatus" | "trialEndsAt" | "billingPeriodEnd">;
 
@@ -34,7 +35,6 @@ async function orgFor(actor: Actor) {
   return o;
 }
 
-const appUrl = () => process.env.APP_URL ?? "http://localhost:3000";
 
 /** Stripe Checkout for the CRM subscription. Keeps any trial days that are left. */
 export async function startSubscription(actor: Actor) {

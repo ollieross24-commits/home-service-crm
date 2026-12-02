@@ -11,6 +11,7 @@ import { fmtTz } from "@/lib/tz-input";
 import { RestockBoard } from "./board";
 import { LiveSales } from "./live-sales";
 import { liveCardSales } from "@/server/domain/vending/card-feed";
+import { appUrl } from "@/lib/app-url";
 
 export const metadata: Metadata = { title: "Restock board" };
 
@@ -36,7 +37,7 @@ export default async function VendingHome() {
           todayCount={live.todayCount}
           linkedReaders={live.linkedReaders}
           canManage={can(actor, "vending.manage")}
-          feedUrl={can(actor, "vending.manage") && live.feedToken ? `${process.env.APP_URL ?? "http://localhost:3000"}/api/vending/feed/${live.feedToken}` : null}
+          feedUrl={can(actor, "vending.manage") && live.feedToken ? `${appUrl()}/api/vending/feed/${live.feedToken}` : null}
           recent={live.recent.map((r) => ({ id: r.id, at: fmtTz(r.at, actor.timezone, "MMM d, h:mm a"), cents: r.cents, machineId: r.machineId, machine: r.machine, site: r.site, source: r.source }))}
         />
       </div>

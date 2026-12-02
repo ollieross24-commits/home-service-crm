@@ -9,9 +9,10 @@ import { createLead } from "../leads";
 import { rateLimit } from "@/server/security/rate-limit";
 import { trackingLinkFor } from "../marketing/tracking";
 import type { Result } from "../_core/errors";
+import { appUrl } from "@/lib/app-url";
 
 export function quoteFormUrl(slug: string, src?: "qr" | "website") {
-  return `${process.env.APP_URL ?? "http://localhost:3000"}/q/${slug}${src ? `?src=${src}` : ""}`;
+  return `${appUrl()}/q/${slug}${src ? `?src=${src}` : ""}`;
 }
 
 export async function getQuoteForm(slug: string) {

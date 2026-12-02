@@ -14,6 +14,7 @@ import { publicSignupOpen } from "@/server/auth/auth";
 import { statutoryHolidays } from "@/lib/holidays";
 import { seedOrgDefaults, seedVendingServices } from "./seed";
 import { ensureLedger } from "../ledger";
+import { appUrl } from "@/lib/app-url";
 
 export const DEFAULT_BUSINESS_HOURS: BusinessHours = {
   mon: { open: "08:00", close: "18:00" },
@@ -215,7 +216,7 @@ export const setLogo = defineCommand({
     const type = sniffType(bytes);
     if (!type || !["image/png", "image/jpeg", "image/webp"].includes(type)) throw invalid("That file isn't a PNG, JPG or WebP image.");
     if (bytes.byteLength > 1_000_000) throw invalid("That logo is too big. Try a smaller image.");
-    const url = `${process.env.APP_URL ?? ""}/api/logo/${actor.organizationId}?v=${Date.now().toString(36)}`;
+    const url = `${appUrl()}/api/logo/${actor.organizationId}?v=${Date.now().toString(36)}`;
     await tx.update(organizations).set({ logoUrl: url, logoData: m[2], logoType: type }).where(eq(organizations.id, actor.organizationId));
     return { url };
   },

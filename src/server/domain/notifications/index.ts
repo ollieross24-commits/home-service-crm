@@ -10,6 +10,7 @@ import { NOTIFICATION_TYPE_KEYS, NOTIFICATION_TYPES } from "@/lib/notification-t
 import { hasPermission, type Permission } from "@/server/auth/permissions";
 import { defineCommand, query } from "../_core/command";
 import type { Actor } from "../_core/actor";
+import { appUrl } from "@/lib/app-url";
 
 type Note = { type: string; title: string; body?: string; link?: string };
 
@@ -32,7 +33,7 @@ async function deliver(organizationId: string, userIds: string[], n: Note) {
   if (emailTo.length) {
     const [org] = await db.select({ name: organizations.name }).from(organizations).where(eq(organizations.id, organizationId));
     const people = await db.select({ id: user.id, email: user.email }).from(user).where(inArray(user.id, emailTo));
-    const url = n.link ? `${process.env.APP_URL ?? ""}${n.link}` : undefined;
+    const url = n.link ? `${appUrl()}${n.link}` : undefined;
     for (const p of people)
       await sendEmail({
         organizationId,

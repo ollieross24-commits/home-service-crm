@@ -18,6 +18,7 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { EmptyState } from "@/components/ui/misc";
+import { appUrl } from "@/lib/app-url";
 
 export const metadata: Metadata = { title: "Integrations" };
 
@@ -30,7 +31,7 @@ export default async function IntegrationsPage() {
   const cards = cardAccountFor(orgRow);
   const sms = smsStatus();
   const numbers = await listNumbers(actor);
-  const hook = `${process.env.APP_URL ?? "<your app URL>"}/api/webhooks/quo`;
+  const hook = `${appUrl()}/api/webhooks/quo`;
   const recent = await query(actor, null, (tx) =>
     tx.select().from(outboundEmails).where(eq(outboundEmails.organizationId, actor.organizationId)).orderBy(desc(outboundEmails.createdAt)).limit(20),
   );
@@ -51,7 +52,7 @@ export default async function IntegrationsPage() {
       detail: cards
         ? cards.account
           ? `Connected to your Stripe account ${cards.account} (${paymentsStatus().mode} mode).`
-          : `Using the platform's own Stripe account (${paymentsStatus().mode} mode). Webhook: ${process.env.APP_URL ?? ""}/api/webhooks/stripe`
+          : `Using the platform's own Stripe account (${paymentsStatus().mode} mode). Webhook: ${appUrl()}/api/webhooks/stripe`
         : "Not connected. Connect your Stripe account under Settings → Payments & subscription.",
     },
     {

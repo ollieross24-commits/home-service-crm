@@ -10,12 +10,13 @@ import { defineCommand, query } from "../_core/command";
 import { systemActor, type Actor } from "../_core/actor";
 import { notFound, type Result } from "../_core/errors";
 import { createLead } from "../leads";
+import { appUrl } from "@/lib/app-url";
 
 export const FIELD_TYPES = ["text", "textarea", "email", "phone", "number", "date", "select", "checkboxes", "address"] as const;
 export const FIELD_MAPS = ["fullName", "firstName", "lastName", "company", "email", "phone", "address", "city", "postalCode", "services", "message", "none"] as const;
 
 export function formUrls(publicId: string) {
-  const base = process.env.APP_URL ?? "http://localhost:3000";
+  const base = appUrl();
   return { page: `${base}/f/${publicId}`, submit: `${base}/api/forms/${publicId}`, script: `${base}/embed.js` };
 }
 

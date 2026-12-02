@@ -10,6 +10,7 @@ import type { Result } from "../_core/errors";
 import { notFound } from "../_core/errors";
 import { optEmail, optMoneyInput, optText } from "../_core/schemas";
 import { notifyMembersWithPermission } from "../notifications";
+import { appUrl } from "@/lib/app-url";
 
 export const REPORT_KINDS = [
   ["out_of_stock", "Something is sold out"],
@@ -23,7 +24,7 @@ export const REPORT_KINDS = [
 ] as const;
 
 export function machinePublicUrl(token: string) {
-  return `${process.env.APP_URL ?? "http://localhost:3000"}/m/${token}`;
+  return `${appUrl()}/m/${token}`;
 }
 
 /** What the public sees when they scan a machine's QR sticker. */

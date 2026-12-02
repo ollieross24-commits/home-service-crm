@@ -14,6 +14,7 @@ import { defineCommand, query } from "../_core/command";
 import { systemActor, type Actor } from "../_core/actor";
 import { invalid, notFound, precondition } from "../_core/errors";
 import { sendSms } from "../inbox";
+import { appUrl } from "@/lib/app-url";
 
 /** CASL: implied consent lasts 2 years after the last purchase. */
 const IMPLIED_DAYS = 730;
@@ -179,7 +180,7 @@ export function unsubscribeToken(customerId: string, channel: "email" | "sms") {
 }
 
 export function unsubscribeUrl(customerId: string, channel: "email" | "sms") {
-  return `${process.env.APP_URL ?? "http://localhost:3000"}/u/${unsubscribeToken(customerId, channel)}`;
+  return `${appUrl()}/u/${unsubscribeToken(customerId, channel)}`;
 }
 
 function readToken(token: string) {

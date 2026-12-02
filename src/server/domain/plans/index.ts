@@ -43,6 +43,7 @@ import { createJobInTx, lineItemInput, totalsFor } from "../jobs";
 import { localParts } from "../scheduling";
 import { issueInTx } from "../invoices";
 import { notifyMembersWithPermission } from "../notifications";
+import { appUrl } from "@/lib/app-url";
 
 export const DEFAULT_AGREEMENT = `# Maintenance Agreement
 
@@ -387,7 +388,7 @@ async function mergeFields(tx: Tx, plan: typeof servicePlans.$inferSelect) {
 }
 
 export function planPublicUrl(token: string) {
-  return `${process.env.APP_URL ?? "http://localhost:3000"}/p/plan/${token}`;
+  return `${appUrl()}/p/plan/${token}`;
 }
 
 /** Freezes the agreement text and marks the plan as waiting for the customer's signature. */

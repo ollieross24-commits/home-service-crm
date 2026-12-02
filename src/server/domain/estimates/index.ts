@@ -19,6 +19,7 @@ import { createJobInTx, discountInput, lineItemInput, normalizeDiscount, totalsF
 import { convertLead } from "../leads";
 import { addMinutes } from "date-fns";
 import { assertSlotHasCapacity, availableSlots } from "../scheduling";
+import { appUrl } from "@/lib/app-url";
 
 const EDITABLE = ["draft", "sent", "viewed"] as const;
 
@@ -179,7 +180,7 @@ export const markEstimateSent = defineCommand({
 });
 
 export function estimatePublicUrl(token: string) {
-  return `${process.env.APP_URL ?? "http://localhost:3000"}/p/estimate/${token}`;
+  return `${appUrl()}/p/estimate/${token}`;
 }
 
 /** Email the estimate. Only marks it sent if the email provider accepted it. */

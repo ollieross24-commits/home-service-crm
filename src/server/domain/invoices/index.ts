@@ -18,9 +18,10 @@ import { nextNumber } from "../_core/sequences";
 import { optText } from "../_core/schemas";
 import { discountInput, lineItemInput, normalizeDiscount, totalsFor } from "../jobs";
 import { post, reverse } from "../ledger";
+import { appUrl } from "@/lib/app-url";
 
 export function invoicePublicUrl(token: string) {
-  return `${process.env.APP_URL ?? "http://localhost:3000"}/p/invoice/${token}`;
+  return `${appUrl()}/p/invoice/${token}`;
 }
 
 async function orgInfo(tx: Tx, orgId: string) {
