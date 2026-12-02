@@ -27,6 +27,7 @@ import {
   updateProfileAction,
 } from "./actions";
 import { CrewsPanel } from "./crews";
+import { LeaderboardPanel, MenusPanel, OnboardingPanel, type LeaderRow, type MenuPage, type OnboardingData } from "./hub-panels";
 
 type Member = {
   id: string;
@@ -70,6 +71,11 @@ export function TeamView(props: {
   openInvite: boolean;
   initialTab: string;
   crews: { id: string; name: string; color: string; members: { userId: string; name: string; isLead: boolean }[] }[];
+  onboarding: OnboardingData;
+  leaderboard: { showMoney: boolean; rows: LeaderRow[] };
+  currency: string;
+  pages: MenuPage[];
+  menus: Record<string, string[]>;
 }) {
   const [inviteOpen, setInviteOpen] = useState(props.openInvite && props.canManage);
   const [inviteLink, setInviteLink] = useState<string | null>(null);
@@ -83,11 +89,13 @@ export function TeamView(props: {
   return (
     <Tabs defaultValue={props.initialTab}>
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-        <TabsList className="border-0">
-          <TabsTrigger value="members">Members · {active.length}</TabsTrigger>
+        <TabsList className="max-w-full overflow-x-auto border-0">
+          <TabsTrigger value="members">Employees · {active.length}</TabsTrigger>
           <TabsTrigger value="invites">Invitations · {props.invites.length}</TabsTrigger>
+          <TabsTrigger value="onboarding">Onboarding</TabsTrigger>
+          <TabsTrigger value="leaderboard">Leaderboard</TabsTrigger>
           <TabsTrigger value="crews">Crews · {props.crews.length}</TabsTrigger>
-          <TabsTrigger value="roles">Roles & permissions</TabsTrigger>
+          <TabsTrigger value="roles">Access</TabsTrigger>
         </TabsList>
         {props.canManage && (
           <Button
@@ -100,6 +108,13 @@ export function TeamView(props: {
           </Button>
         )}
       </div>
+
+      <TabsContent value="onboarding">
+        <OnboardingPanel data={props.onboarding} canManage={props.canManage} />
+      </TabsContent>
+      <TabsContent value="leaderboard">
+        <LeaderboardPanel rows={props.leaderboard.rows} showMoney={props.leaderboard.showMoney} currency={props.currency} />
+      </TabsContent>
 
       <TabsContent value="members">
         <Card>
@@ -281,6 +296,12 @@ export function TeamView(props: {
               )}
             </Card>
           ))}
+        </div>
+        <p className="mt-3 text-[13px] text-muted-foreground">
+          Money stays private by default: only roles with &ldquo;See financial widgets&rdquo; see revenue and profit. Technicians land on My day and only see what they earn on their own jobs.
+        </p>
+        <div className="mt-5">
+          <MenusPanel roles={props.roles} pages={props.pages} menus={props.menus} canManage={props.canManageRoles} />
         </div>
       </TabsContent>
 

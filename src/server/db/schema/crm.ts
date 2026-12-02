@@ -69,6 +69,35 @@ export const customFieldDefinitions = pgTable(
   (t) => [uniqueIndex("custom_fields_org_entity_key_uq").on(t.organizationId, t.entity, t.key)],
 );
 
+// ---------------- Tracked links & QR codes ----------------
+
+/**
+ * One named QR code or short link per sign, flyer or ad ("$50 off yard sign"). Scanning goes through /r/{code},
+ * which counts the scan and opens the quote form; leads from it carry the link's id so each sign gets its own count.
+ */
+export const trackingLinks = pgTable(
+  "tracking_links",
+  {
+    id: id(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    /** Short public code in the URL. */
+    code: text("code").notNull(),
+    /** quote = the request-a-quote page; form = one of the website forms. */
+    target: text("target").notNull().default("quote"),
+    formId: uuid("form_id"),
+    /** Offer or note printed on the sign, shown on the lead. */
+    offer: text("offer"),
+    scans: integer("scans").notNull().default(0),
+    lastScanAt: tstz("last_scan_at"),
+    archivedAt: tstz("archived_at"),
+    ...timestamps(),
+  },
+  (t) => [uniqueIndex("tracking_links_code_uq").on(t.code)],
+);
+
 // ---------------- Lead sources ----------------
 
 export const leadSources = pgTable(
@@ -249,6 +278,7 @@ export const leads = pgTable(
     utmSource: text("utm_source"),
     utmMedium: text("utm_medium"),
     utmCampaign: text("utm_campaign"),
+    trackingLinkId: uuid("tracking_link_id").references(() => trackingLinks.id, { onDelete: "set null" }),
     customFields: jsonb("custom_fields").$type<Record<string, unknown>>().notNull().default({}),
     customerId: uuid("customer_id").references(() => customers.id, { onDelete: "set null" }),
     convertedAt: tstz("converted_at"),

@@ -273,3 +273,49 @@ export const payrollRuleSets = pgTable(
   },
   (t) => [uniqueIndex("payroll_rule_sets_uq").on(t.organizationId, t.jurisdiction, t.effectiveFrom)],
 );
+
+// ---------- Onboarding ----------
+
+export type OnboardingKind = "agreement" | "video" | "task";
+
+/**
+ * What a new person reads, signs or watches before they start. Agreements are signed by typing a full name;
+ * the company side is signed once by the owner (organization settings: onboardingSigner).
+ */
+export const onboardingItems = pgTable(
+  "onboarding_items",
+  {
+    id: id(),
+    organizationId: org(),
+    kind: text("kind").$type<OnboardingKind>().notNull(),
+    title: text("title").notNull(),
+    /** Agreement text, or what to watch for in a video, or task instructions. */
+    body: text("body"),
+    /** Video link (YouTube, Vimeo, Loom, Google Drive…). */
+    url: text("url"),
+    required: boolean("required").notNull().default(true),
+    sort: integer("sort").notNull().default(0),
+    archivedAt: tstz("archived_at"),
+    ...timestamps(),
+  },
+  (t) => [index("onboarding_items_org_idx").on(t.organizationId, t.sort)],
+);
+
+export const onboardingCompletions = pgTable(
+  "onboarding_completions",
+  {
+    id: id(),
+    organizationId: org(),
+    itemId: uuid("item_id")
+      .notNull()
+      .references(() => onboardingItems.id, { onDelete: "cascade" }),
+    userId: person(),
+    /** Typed full name for agreements. */
+    signedName: text("signed_name"),
+    /** Copy of the agreement text as it was when signed. */
+    signedBody: text("signed_body"),
+    ip: text("ip"),
+    completedAt: tstz("completed_at").notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("onboarding_completions_uq").on(t.itemId, t.userId)],
+);

@@ -22,6 +22,10 @@ export type BusinessHours = Record<
 >;
 
 export type OrgSettings = {
+  /** Who signs staff agreements for the company. Signature is the typed name in a script font. */
+  onboardingSigner?: { name: string; title?: string };
+  /** Pages each role sees in its menu, by role key. Missing = every page the role is allowed. */
+  roleMenus?: Record<string, string[]>;
   bookingIntervalMinutes?: number;
   minJobPriceCents?: number;
   minJobDurationMinutes?: number;

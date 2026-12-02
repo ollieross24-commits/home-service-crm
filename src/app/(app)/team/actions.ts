@@ -13,6 +13,7 @@ import {
 } from "@/server/domain/team";
 import { formObject, fromResult, safeAction } from "@/server/actions/run";
 import type { ActionState } from "@/lib/action-state";
+import { archiveOnboardingItem, saveOnboardingItem, setOnboardingSigner, setRoleMenu } from "@/server/domain/team/hub";
 
 export async function inviteAction(_: ActionState, fd: FormData): Promise<ActionState> {
   return safeAction(async () => {
@@ -68,4 +69,41 @@ export async function saveRoleAction(_: ActionState, fd: FormData): Promise<Acti
 export async function deleteRoleAction(roleId: string) {
   const actor = await requireActor();
   return fromResult(await deleteRole(actor, { roleId }), "Role deleted", "/team");
+}
+
+// ---------- Onboarding & menus ----------
+
+
+export async function saveOnboardingItemAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return safeAction(async () => {
+    const actor = await requireActor();
+    const o = formObject(fd);
+    const res = await saveOnboardingItem(actor, {
+      id: String(o.id ?? ""),
+      kind: String(o.kind ?? "task") as "agreement" | "video" | "task",
+      title: String(o.title ?? ""),
+      body: String(o.body ?? ""),
+      url: String(o.url ?? ""),
+      required: o.required === true,
+    });
+    return fromResult(res, "Saved", ["/team", "/onboarding"]);
+  });
+}
+
+export async function archiveOnboardingItemAction(id: string) {
+  const actor = await requireActor();
+  return fromResult(await archiveOnboardingItem(actor, { id }), "Removed", ["/team", "/onboarding"]);
+}
+
+export async function setSignerAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return safeAction(async () => {
+    const actor = await requireActor();
+    const o = formObject(fd);
+    return fromResult(await setOnboardingSigner(actor, { name: String(o.name ?? ""), title: String(o.title ?? "") }), "Company signature saved", "/team");
+  });
+}
+
+export async function setRoleMenuAction(roleKey: string, items: string[] | null) {
+  const actor = await requireActor();
+  return fromResult(await setRoleMenu(actor, { roleKey, items }), items ? "Menu saved" : "Menu reset", "/team");
 }

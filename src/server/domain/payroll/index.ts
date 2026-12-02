@@ -492,3 +492,65 @@ export async function outstandingPayroll(actor: Actor) {
     return { count: r.n, totalCents: Number(r.total) };
   });
 }
+
+// ---------- My pay per job ----------
+
+export type MyJobPay = { cents: number; parts: string[] };
+
+/**
+ * What the signed-in person earns on each of the given jobs, from their own pay rates: a flat amount per job, a percent
+ * of the job (split across the crew), and commission on jobs they sold. Hourly pay isn't per job, so it isn't shown here.
+ * Only the person's own numbers: needs "View own pay stubs".
+ */
+export async function myPayForJobs(actor: Actor, jobIds: string[]): Promise<{ byJob: Record<string, MyJobPay>; hourlyOnly: boolean }> {
+  if (!actor.userId || jobIds.length === 0 || !can(actor, "payroll.view_own")) return { byJob: {}, hourlyOnly: false };
+  const me = actor.userId;
+  return query(actor, null, async (tx) => {
+    const rates = await tx.select().from(payRates).where(and(eq(payRates.organizationId, actor.organizationId), eq(payRates.userId, me)));
+    if (rates.length === 0) return { byJob: {}, hourlyOnly: false };
+    const rows = await tx
+      .select({
+        id: jobs.id,
+        startsAt: jobs.startsAt,
+        completedAt: jobs.completedAt,
+        subtotalCents: jobs.subtotalCents,
+        discountCents: jobs.discountCents,
+        salespersonId: jobs.salespersonId,
+        mine: sql<boolean>`exists (select 1 from job_assignments x where x.job_id = ${q(jobs.id)} and x.active and x.user_id = ${me})`,
+        crewSize: sql<number>`(select count(*)::int from job_assignments x where x.job_id = ${q(jobs.id)} and x.active)`,
+      })
+      .from(jobs)
+      .where(and(eq(jobs.organizationId, actor.organizationId), inArray(jobs.id, jobIds)));
+    const byJob: Record<string, MyJobPay> = {};
+    const pctLabel = (bps: number) => (bps / 100).toFixed(bps % 100 ? 2 : 0);
+    for (const j of rows) {
+      const when = j.completedAt ?? j.startsAt ?? new Date();
+      const d = format(new TZDate(when.getTime(), actor.timezone), "yyyy-MM-dd");
+      const net = j.subtotalCents - j.discountCents;
+      let cents = 0;
+      const parts: string[] = [];
+      if (j.mine) {
+        const flat = rateOn(rates, "per_job", d);
+        if (flat) {
+          cents += flat.amount;
+          parts.push("flat rate per job");
+        }
+        const pct = rateOn(rates, "job_percent", d);
+        if (pct) {
+          const crew = Math.max(1, Number(j.crewSize));
+          cents += Math.round(((net / crew) * pct.amount) / 10000);
+          parts.push(`${pctLabel(pct.amount)}% of the job${crew > 1 ? `, split ${crew} ways` : ""}`);
+        }
+      }
+      if (j.salespersonId === me) {
+        const com = rateOn(rates, "commission_percent", d);
+        if (com) {
+          cents += Math.round((net * com.amount) / 10000);
+          parts.push(`${pctLabel(com.amount)}% commission`);
+        }
+      }
+      if (parts.length) byJob[j.id] = { cents, parts };
+    }
+    return { byJob, hourlyOnly: rates.every((r) => r.kind === "hourly") };
+  });
+}

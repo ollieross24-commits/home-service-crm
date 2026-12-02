@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, ChevronRight, MapPin, MessageSquare, Navigation, Phone, Play } from "lucide-react";
+import { CheckCircle2, ChevronRight, ClipboardCheck, MapPin, MessageSquare, Navigation, Phone, Play } from "lucide-react";
 import { toast } from "sonner";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -21,8 +21,31 @@ function getLocation(): Promise<{ lat: number; lng: number } | null> {
   return new Promise((r) => navigator.geolocation.getCurrentPosition((p) => r({ lat: p.coords.latitude, lng: p.coords.longitude }), () => r(null), { timeout: 4000, maximumAge: 60000 }));
 }
 
-export function FieldDay({ heading, date, tz, today, upcoming, clock }: { heading: string; date: string; tz: string; today: J[]; upcoming: J[]; clock: { entry: { clockInAt: string; breakMinutes: number; breakStartedAt: string | null } | null } | null }) {
+type Pay = { byJob: Record<string, { cents: number; parts: string[] }>; todayCents: number; todayEarnedCents: number; weekCents: number; currency: string };
+let currency = "CAD";
+const dollars = (c: number) => (c / 100).toLocaleString("en-CA", { style: "currency", currency, currencyDisplay: "narrowSymbol" });
+
+export function FieldDay({
+  heading,
+  date,
+  tz,
+  today,
+  upcoming,
+  clock,
+  pay,
+  onboardingTodo,
+}: {
+  heading: string;
+  date: string;
+  tz: string;
+  today: J[];
+  upcoming: J[];
+  clock: { entry: { clockInAt: string; breakMinutes: number; breakStartedAt: string | null } | null } | null;
+  pay: Pay | null;
+  onboardingTodo: number;
+}) {
   const done = today.filter((j) => j.status === "completed").length;
+  if (pay) currency = pay.currency;
   return (
     <div className="mx-auto max-w-xl space-y-5">
       <div>
@@ -32,6 +55,32 @@ export function FieldDay({ heading, date, tz, today, upcoming, clock }: { headin
           {today.length === 0 ? "No jobs assigned to you today." : `${done} of ${today.length} jobs done today`}
         </p>
       </div>
+      {onboardingTodo > 0 && (
+        <Link href="/onboarding" className="flex items-center gap-3 rounded-xl border border-primary/30 bg-primary-soft px-4 py-3 hover:border-primary/60">
+          <ClipboardCheck className="size-5 shrink-0 text-primary" aria-hidden />
+          <span className="flex-1 text-[14px]">
+            <span className="font-medium">{onboardingTodo === 1 ? "1 thing" : `${onboardingTodo} things`} to finish before you start</span>
+            <span className="block text-[12.5px] text-muted-foreground">Agreements to sign and training to watch.</span>
+          </span>
+          <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
+        </Link>
+      )}
+      {pay && (
+        <section aria-label="Your pay" className="earn-card grid grid-cols-3 overflow-hidden rounded-xl border border-border">
+          <div className="p-3.5">
+            <p className="text-[12px] text-muted-foreground">Earned today</p>
+            <p className="earn-figure text-[22px] font-semibold tabular">{dollars(pay.todayEarnedCents)}</p>
+          </div>
+          <div className="border-l border-border p-3.5">
+            <p className="text-[12px] text-muted-foreground">If you finish today</p>
+            <p className="text-[22px] font-semibold tabular">{dollars(pay.todayCents)}</p>
+          </div>
+          <div className="border-l border-border p-3.5">
+            <p className="text-[12px] text-muted-foreground">This week</p>
+            <p className="text-[22px] font-semibold tabular">{dollars(pay.weekCents)}</p>
+          </div>
+        </section>
+      )}
       {clock && <TimeClock entry={clock.entry} />}
       {today.length === 0 ? (
         <Card>
@@ -40,7 +89,7 @@ export function FieldDay({ heading, date, tz, today, upcoming, clock }: { headin
       ) : (
         <ol className="space-y-3">
           {today.map((j) => (
-            <FieldJob key={j.id} job={j} tz={tz} />
+            <FieldJob key={j.id} job={j} tz={tz} pay={pay?.byJob[j.id]} />
           ))}
         </ol>
       )}
@@ -60,6 +109,7 @@ export function FieldDay({ heading, date, tz, today, upcoming, clock }: { headin
                       <p className="truncate text-[14px] font-medium">{j.customerName}</p>
                       <p className="truncate text-[12.5px] text-muted-foreground">{j.address}</p>
                     </div>
+                    {pay?.byJob[j.id] && <span className="earn-chip">{dollars(pay.byJob[j.id].cents)}</span>}
                     <ChevronRight className="size-4 text-subtle-foreground" />
                   </Link>
                 </li>
@@ -72,7 +122,7 @@ export function FieldDay({ heading, date, tz, today, upcoming, clock }: { headin
   );
 }
 
-function FieldJob({ job, tz }: { job: J; tz: string }) {
+function FieldJob({ job, tz, pay }: { job: J; tz: string; pay?: { cents: number; parts: string[] } }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const e164 = toE164(job.customerPhone);
@@ -100,6 +150,12 @@ function FieldJob({ job, tz }: { job: J; tz: string }) {
               <JobStatusBadge status={job.status} />
             </div>
             <p className="mt-0.5 text-[13.5px] text-muted-foreground">{job.title}</p>
+            {pay && (
+              <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-muted-foreground">
+                <span className="earn-chip">{done ? "You earned" : "You earn"} {dollars(pay.cents)}</span>
+                {pay.parts.join(" + ")}
+              </p>
+            )}
             {job.address && <p className="mt-1 flex items-start gap-1 text-[13.5px]"><MapPin className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />{job.address}</p>}
           </div>
         </div>
