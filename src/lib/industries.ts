@@ -2,8 +2,8 @@ export const INDUSTRY_KEYS = ["exterior_cleaning", "vending"] as const;
 export type Industry = (typeof INDUSTRY_KEYS)[number];
 
 export const INDUSTRIES: { key: Industry; label: string; description: string }[] = [
-  { key: "exterior_cleaning", label: "Service business (exterior cleaning)", description: "Window, gutter, house and roof washing: estimates, jobs, crews and service plans." },
-  { key: "vending", label: "Vending & kiosks", description: "Snack/drink machines and rental kiosks (e.g. power banks): locations, hosts, restocking, routes and host payouts." },
+  { key: "exterior_cleaning", label: "Service business", description: "You do the work on site: quotes, scheduling, crews, recurring plans and getting paid." },
+  { key: "vending", label: "Vending & kiosks", description: "Snack and drink machines or rental kiosks: locations, hosts, restocking, routes and host payouts." },
 ];
 
 /** Where a business's home screen is: vending businesses open on the restock board. */

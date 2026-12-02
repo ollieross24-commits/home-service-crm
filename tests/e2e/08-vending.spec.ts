@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { config } from "dotenv";
-import { db } from "./support";
+import { db, fillAddress } from "./support";
 
 test.describe.configure({ mode: "serial" });
 const VENDOR = { name: "Vera Vendor", email: "vera@islandvending.test", password: "vending-password-1" };
@@ -16,6 +16,7 @@ test("a new vending business signs up, sets up a machine, restocks, gets a QR re
   await expect(page.getByText("Step 2 of 2")).toBeVisible();
   await page.getByLabel("Business name").fill("Island Vending");
   await page.getByRole("radio", { name: /Vending/ }).check();
+  await fillAddress(page);
   await page.getByRole("button", { name: "Create business" }).click();
   await page.waitForURL(/\/vending$/);
   await expect(page.getByRole("link", { name: "Restock board" })).toBeVisible();

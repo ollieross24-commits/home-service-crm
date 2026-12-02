@@ -1,22 +1,16 @@
 "use client";
 import { ActionForm, FormError, SubmitButton } from "@/components/action-form";
 import { SelectField, TextField } from "@/components/form-fields";
-import { PROVINCES } from "@/lib/holidays";
+import { useState } from "react";
+import { AddressFields } from "@/components/address-fields";
+import { TIMEZONE_OPTIONS } from "@/lib/timezones";
 import Link from "next/link";
 import { INDUSTRIES } from "@/lib/industries";
 import { createBusinessAction, createOwnerAccountAction } from "./actions";
 
-const TIMEZONES = [
-  ["America/Halifax", "Atlantic (Halifax, PEI)"],
-  ["America/St_Johns", "Newfoundland"],
-  ["America/Toronto", "Eastern"],
-  ["America/Winnipeg", "Central"],
-  ["America/Regina", "Saskatchewan"],
-  ["America/Edmonton", "Mountain"],
-  ["America/Vancouver", "Pacific"],
-];
 
 export function SetupForms({ step, defaultEmail }: { step: "account" | "business"; defaultEmail?: string }) {
+  const [tz, setTz] = useState("America/Halifax");
   if (step === "account") {
     return (
       <ActionForm action={createOwnerAccountAction} className="space-y-4" successToast={false}>
@@ -46,7 +40,7 @@ export function SetupForms({ step, defaultEmail }: { step: "account" | "business
       <div>
         <p className="text-[12px] font-medium uppercase tracking-wide text-primary">Step 2 of 2</p>
         <h1 className="mt-1 text-[18px] font-semibold">About your business</h1>
-        <p className="mt-1 text-[13.5px] text-muted-foreground">You can change all of this later in Settings.</p>
+        <p className="mt-1 text-[13.5px] text-muted-foreground">Your address goes on estimates and invoices. You can change any of this later in Settings.</p>
       </div>
       <FormError />
       <TextField name="name" label="Business name" required autoFocus />
@@ -65,22 +59,17 @@ export function SetupForms({ step, defaultEmail }: { step: "account" | "business
           ))}
         </div>
       </fieldset>
-      <div className="grid grid-cols-2 gap-3">
-        <SelectField name="province" label="Province" defaultValue="PE">
-          {PROVINCES.map((p) => (
-            <option key={p.code} value={p.code}>
-              {p.name}
-            </option>
-          ))}
-        </SelectField>
-        <SelectField name="timezone" label="Time zone" defaultValue="America/Halifax">
-          {TIMEZONES.map(([v, l]) => (
-            <option key={v} value={v}>
-              {l}
-            </option>
-          ))}
-        </SelectField>
-      </div>
+      <fieldset className="space-y-3">
+        <legend className="mb-1 text-[13.5px] font-medium">Where is the business?</legend>
+        <AddressFields onRegion={(_c, _r, t) => t && setTz(t)} />
+      </fieldset>
+      <SelectField name="timezone" label="Time zone" value={tz} onChange={(e) => setTz(e.target.value)}>
+        {TIMEZONE_OPTIONS.map(([v, l]) => (
+          <option key={v} value={v}>
+            {l}
+          </option>
+        ))}
+      </SelectField>
       <TextField name="phone" label="Business phone" type="tel" autoComplete="tel" />
       <TextField name="email" label="Business email" type="email" defaultValue={defaultEmail} />
       <SubmitButton className="w-full" size="lg">

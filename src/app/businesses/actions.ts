@@ -6,6 +6,8 @@ import { ACTIVE_ORG_COOKIE, getSession } from "@/server/auth/context";
 import { listMyBusinesses, setupOrganization } from "@/server/domain/organizations";
 import { formObject, safeAction } from "@/server/actions/run";
 import { zodFieldErrors } from "@/server/domain/_core/command";
+import { readAddress } from "@/server/actions/address";
+import { regionTimezone } from "@/lib/regions";
 import { homeFor } from "@/lib/industries";
 import type { ActionState } from "@/lib/action-state";
 
@@ -27,7 +29,6 @@ export async function switchBusinessAction(orgId: string) {
 const schema = z.object({
   name: z.string().trim().min(2, "Name the business").max(120),
   kind: z.enum(["exterior_cleaning", "vending"], { error: "Choose what this business does" }),
-  province: z.string().length(2).default("PE"),
 });
 
 export async function addBusinessAction(_: ActionState, fd: FormData): Promise<ActionState> {
@@ -35,9 +36,13 @@ export async function addBusinessAction(_: ActionState, fd: FormData): Promise<A
   const st = await safeAction(async () => {
     const session = await getSession();
     if (!session) redirect("/login");
-    const parsed = schema.safeParse(formObject(fd));
-    if (!parsed.success) return { ok: false, message: "Please check the highlighted fields.", fieldErrors: zodFieldErrors(parsed.error), at: Date.now() };
-    const { organizationId } = await setupOrganization(session.user.id, { name: parsed.data.name, province: parsed.data.province, timezone: "America/Halifax", industries: [parsed.data.kind] }, { additional: true });
+    const o = formObject(fd);
+    const parsed = schema.safeParse(o);
+    const addr = readAddress(o);
+    if (!parsed.success || !addr.ok)
+      return { ok: false, message: "Please check the highlighted fields.", fieldErrors: { ...addr.fieldErrors, ...(parsed.success ? {} : zodFieldErrors(parsed.error)) }, at: Date.now() };
+    const timezone = regionTimezone(addr.value.country, addr.value.province) ?? "America/Halifax";
+    const { organizationId } = await setupOrganization(session.user.id, { name: parsed.data.name, ...addr.value, timezone, industries: [parsed.data.kind] }, { additional: true });
     await remember(organizationId);
     go = homeFor([parsed.data.kind]);
     return { ok: true, at: Date.now() };

@@ -31,3 +31,10 @@ export async function signOut(page: Page) {
   await page.getByRole("menuitem", { name: "Sign out" }).click();
   await page.waitForURL(/\/login/);
 }
+
+/** Fills the business address (defaults to a PEI address). */
+export async function fillAddress(page: import("@playwright/test").Page, a: { street?: string; city?: string; postal?: string } = {}) {
+  await page.getByLabel("Street address").fill(a.street ?? "12 Queen St");
+  await page.getByLabel("City or town").fill(a.city ?? "Charlottetown");
+  await page.getByLabel("Postal code").fill(a.postal ?? "C1A 4A2");
+}

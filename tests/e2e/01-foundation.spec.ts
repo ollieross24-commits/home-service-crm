@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { OWNER, db, extractLink, lastEmailTo, signIn, signOut } from "./support";
+import { OWNER, db, extractLink, lastEmailTo, signIn, signOut, fillAddress } from "./support";
 
 test.describe.configure({ mode: "serial" });
 
@@ -16,7 +16,17 @@ test("first run: owner creates account and business", async ({ page }) => {
 
   await expect(page.getByText("Step 2 of 2")).toBeVisible();
   await page.getByLabel("Business name").fill("Ross' Washes");
-  await expect(page.getByRole("radio", { name: /exterior cleaning/i })).toBeChecked();
+  await expect(page.getByRole("radio", { name: /Service business/i })).toBeChecked();
+  // The address follows the country: the US shows states and ZIP codes.
+  await page.getByLabel("Country").selectOption("US");
+  await expect(page.getByLabel("State")).toBeVisible();
+  await expect(page.getByLabel("ZIP code")).toBeVisible();
+  await page.getByLabel("Country").selectOption("CA");
+  await expect(page.getByLabel("Province or territory")).toHaveValue("PE");
+  await fillAddress(page, { postal: "12345" });
+  await page.getByRole("button", { name: "Create business" }).click();
+  await expect(page.getByText(/valid postal code/i)).toBeVisible();
+  await page.getByLabel("Postal code").fill("c1a4a2");
   await page.getByRole("button", { name: "Create business" }).click();
 
   await page.waitForURL(/\/dashboard/);
@@ -37,12 +47,12 @@ test("owner edits company settings, hours and the tax switch", async ({ page }) 
   await signIn(page, OWNER.email, OWNER.password);
   await page.goto("/settings");
   await page.getByLabel("Phone").fill("902-555-0100");
-  await page.getByLabel("Address", { exact: true }).fill("12 Harbour St");
-  await page.getByLabel("City").fill("Charlottetown");
+  await page.getByLabel("Street address").fill("12 Harbour St");
+  await page.getByLabel("City or town").fill("Charlottetown");
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByText("Company details saved")).toBeVisible();
   await page.reload();
-  await expect(page.getByLabel("City")).toHaveValue("Charlottetown");
+  await expect(page.getByLabel("City or town")).toHaveValue("Charlottetown");
 
   // Validation error is shown, nothing saved
   await page.getByLabel("Website").fill("not a url");

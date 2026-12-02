@@ -153,3 +153,15 @@
   --primary-soft: oklch(0.32 0.06 65);
   --primary-soft-foreground: oklch(0.88 0.09 75);
 }
+
+/* Native controls (dropdown lists, date pickers, scrollbars) follow the theme.
+   Without this, a dark page opens a white dropdown with pale text. */
+:root { color-scheme: light; }
+.dark { color-scheme: dark; }
+select option,
+select optgroup {
+  background-color: var(--surface);
+  color: var(--foreground);
+}
+select option:disabled { color: var(--muted-foreground); }
+select option:checked { background-color: var(--primary-soft); color: var(--foreground); }

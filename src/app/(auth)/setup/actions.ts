@@ -12,6 +12,7 @@ import { setupOrganization } from "@/server/domain/organizations";
 import { formObject, safeAction } from "@/server/actions/run";
 import type { ActionState } from "@/lib/action-state";
 import { zodFieldErrors } from "@/server/domain/_core/command";
+import { readAddress } from "@/server/actions/address";
 
 const accountSchema = z.object({
   name: z.string().trim().min(2, "Enter your name").max(120),
@@ -36,9 +37,12 @@ export async function createBusinessAction(_: ActionState, fd: FormData): Promis
     const session = await getSession();
     if (!session) redirect("/login");
     const o = formObject(fd);
+    const addr = readAddress(o);
+    if (String(o.name ?? "").trim().length < 2) addr.fieldErrors.name = ["Enter your business name"];
+    if (!addr.ok || addr.fieldErrors.name) return { ok: false, message: "Please check the highlighted fields.", fieldErrors: addr.fieldErrors, at: Date.now() };
     await setupOrganization(session.user.id, {
       name: String(o.name ?? ""),
-      province: String(o.province ?? "PE"),
+      ...addr.value,
       timezone: String(o.timezone ?? "America/Halifax"),
       phone: String(o.phone ?? ""),
       email: String(o.email ?? ""),

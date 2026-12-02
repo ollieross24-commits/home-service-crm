@@ -12,9 +12,16 @@ import {
 } from "@/server/domain/organizations";
 import { formObject, fromResult, safeAction } from "@/server/actions/run";
 import type { ActionState } from "@/lib/action-state";
+import { readAddress } from "@/server/actions/address";
 
 export async function saveCompanyAction(_: ActionState, fd: FormData): Promise<ActionState> {
-  return safeAction(async () => fromResult(await updateCompanyProfile(await requireActor(), formObject(fd) as never), "Company details saved", "/settings"));
+  return safeAction(async () => {
+    const o = formObject(fd);
+    const addr = readAddress(o);
+    const blank = !addr.value.addressLine1 && !addr.value.city && !addr.value.postalCode;
+    if (!blank && !addr.ok) return { ok: false, message: "Please check the highlighted fields.", fieldErrors: addr.fieldErrors, at: Date.now() };
+    return fromResult(await updateCompanyProfile(await requireActor(), { ...o, ...addr.value } as never), "Company details saved", "/settings");
+  });
 }
 
 const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;

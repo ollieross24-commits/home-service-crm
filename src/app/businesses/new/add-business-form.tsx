@@ -5,10 +5,11 @@ import { Card, CardBody } from "@/components/ui/card";
 import { BusinessMark } from "@/components/shell/business-switcher";
 import { useFieldError } from "@/components/action-form";
 import { addBusinessAction } from "../actions";
+import { AddressFields, type AddressDefaults } from "@/components/address-fields";
 
 const KINDS = [
   { key: "vending", label: "Vending & kiosks", text: "Machines, hosts, restocking, routes and host payouts." },
-  { key: "exterior_cleaning", label: "Service business", text: "Estimates, jobs, crews, service plans and invoices." },
+  { key: "exterior_cleaning", label: "Service business", text: "Quotes, scheduling, crews, recurring plans and getting paid." },
 ] as const;
 
 function KindPicker() {
@@ -33,7 +34,7 @@ function KindPicker() {
   );
 }
 
-export function AddBusinessForm() {
+export function AddBusinessForm({ address }: { address?: AddressDefaults }) {
   return (
     <Card>
       <CardBody>
@@ -41,7 +42,10 @@ export function AddBusinessForm() {
           <FormError />
           <TextField name="name" label="Business name" placeholder="Island Snacks Vending" required autoFocus />
           <KindPicker />
-          <input type="hidden" name="province" value="PE" />
+          <fieldset className="space-y-3">
+            <legend className="mb-1 text-[13.5px] font-medium">Business address</legend>
+            <AddressFields defaults={address} />
+          </fieldset>
           <SubmitButton className="w-full" size="lg">
             Create business
           </SubmitButton>
