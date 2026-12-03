@@ -12,7 +12,7 @@ import { SelectField, TextField } from "@/components/form-fields";
 import { Checkbox } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { CustomerPicker, type CustomerOption } from "@/components/crm/customer-picker";
-import { PROVINCES } from "@/lib/holidays";
+import { AddressField } from "@/components/crm/address-field";
 import { CustomerForm, type CustomFieldDef, type CustomerFormValues } from "../customer-form";
 import { archiveCustomerAction, mergeCustomerAction, removeAddressAction, saveAddressAction } from "../actions";
 
@@ -120,7 +120,7 @@ export function CustomerActions({
   );
 }
 
-type Addr = { id: string; label: string | null; line1: string; line2: string | null; city: string | null; province: string | null; postalCode: string | null; accessNotes: string | null; isPrimary: boolean };
+type Addr = { id: string; label: string | null; line1: string; line2: string | null; city: string | null; province: string | null; postalCode: string | null; accessNotes: string | null; isPrimary: boolean; lat?: number | null; lng?: number | null };
 
 export function AddressList({ customerId, addresses, canEdit }: { customerId: string; addresses: Addr[]; canEdit: boolean }) {
   const router = useRouter();
@@ -194,17 +194,13 @@ export function AddressList({ customerId, addresses, canEdit }: { customerId: st
                 <input type="hidden" name="customerId" value={customerId} />
                 <div className="grid gap-3 sm:grid-cols-2">
                   <TextField name="label" label="Label" placeholder="Home, Cottage, Rental…" defaultValue={a?.label ?? ""} />
-                  <TextField name="line1" label="Street address" defaultValue={a?.line1 ?? ""} required className="sm:col-span-2" />
-                  <TextField name="line2" label="Unit / line 2" defaultValue={a?.line2 ?? ""} />
-                  <TextField name="city" label="City" defaultValue={a?.city ?? ""} />
-                  <SelectField name="province" label="Province" defaultValue={a?.province ?? "PE"}>
-                    {PROVINCES.map((p) => (
-                      <option key={p.code} value={p.code}>
-                        {p.name}
-                      </option>
-                    ))}
-                  </SelectField>
-                  <TextField name="postalCode" label="Postal code" defaultValue={a?.postalCode ?? ""} />
+                  <div className="sm:col-span-2">
+                    <AddressField
+                      names={{}}
+                      required
+                      defaultValue={{ line1: a?.line1 ?? "", line2: a?.line2 ?? "", city: a?.city ?? "", province: a?.province ?? "PE", postalCode: a?.postalCode ?? "", lat: a?.lat ?? null, lng: a?.lng ?? null }}
+                    />
+                  </div>
                   <TextField name="accessNotes" label="Access notes" defaultValue={a?.accessNotes ?? ""} className="sm:col-span-2" />
                 </div>
                 <label className="flex items-center gap-2 text-[13.5px]">

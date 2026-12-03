@@ -259,7 +259,7 @@ export default async function CustomerPage({ params, searchParams }: { params: P
           <Card>
             <CardHeader title="Addresses" />
             <CardBody>
-              <AddressList customerId={id} canEdit={can(actor, "customers.edit")} addresses={data.addresses.map((a) => ({ id: a.id, label: a.label, line1: a.line1, line2: a.line2, city: a.city, province: a.province, postalCode: a.postalCode, accessNotes: a.accessNotes, isPrimary: a.isPrimary }))} />
+              <AddressList customerId={id} canEdit={can(actor, "customers.edit")} addresses={data.addresses.map((a) => ({ id: a.id, label: a.label, line1: a.line1, line2: a.line2, city: a.city, province: a.province, postalCode: a.postalCode, accessNotes: a.accessNotes, isPrimary: a.isPrimary, lat: a.lat, lng: a.lng }))} />
             </CardBody>
           </Card>
           <Card>

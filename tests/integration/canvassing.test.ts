@@ -4,6 +4,12 @@ import { systemDb } from "@/server/db/client";
 import { leadSources, leads, teamLocations } from "@/server/db/schema";
 import { canvassLeaderboard, canvassMap, deletePin, dropPin, leadFromPin, logVisit, pinHistory, saveTerritory, shareLocation, stopSharingLocation } from "@/server/domain/canvassing";
 import { addMember, createOrgWithOwner } from "../support/factories";
+import { afterEach } from "vitest";
+import { canvassPins } from "@/server/db/schema";
+import { createLead } from "@/server/domain/leads";
+import { pinLead } from "@/server/domain/canvassing/lead-pins";
+import { fakeGeocoder, setGeocoderForTests } from "@/server/integrations/geocoding";
+import { processEvents } from "@/server/events/processor";
 
 async function setup() {
   const o = await createOrgWithOwner();
@@ -17,7 +23,7 @@ async function setup() {
 describe("canvassing", () => {
   it("default statuses; dropping a door records a visit; logging visits updates the door", async () => {
     const o = await setup();
-    expect((await canvassMap(o.rep.actor)).statuses.map((s) => s.key)).toEqual(["not_home", "come_back", "not_interested", "interested", "quoted", "sold", "do_not_knock"]);
+    expect((await canvassMap(o.rep.actor)).statuses.map((s) => s.key)).toEqual(["not_home", "come_back", "not_interested", "interested", "quoted", "sold", "do_not_knock", "lead"]);
     const pin = await dropPin.orThrow(o.rep.actor, { lat: 46.2382, lng: -63.1311, statusId: o.st("not_home"), address: "10 Queen St" });
     await logVisit.orThrow(o.rep2.actor, { pinId: pin.id, statusId: o.st("interested"), note: "Wants gutters" });
     const m = await canvassMap(o.actor);
@@ -75,5 +81,47 @@ describe("canvassing", () => {
     const pin = await dropPin.orThrow(a.rep.actor, { lat: 46.2, lng: -63.1, statusId: a.st("not_home") });
     expect((await canvassMap(b.actor)).pins).toHaveLength(0);
     expect((await logVisit(b.rep.actor, { pinId: pin.id, statusId: b.st("sold") })).ok).toBe(false);
+  });
+
+  describe("new leads go on the map", () => {
+    afterEach(() => setGeocoderForTests(null));
+
+    it("looks up a typed address, pins it once, and saves the point on the lead", async () => {
+      setGeocoderForTests(fakeGeocoder);
+      const o = await setup();
+      const lead = await createLead.orThrow(o.actor, { firstName: "Ana", phone: "902 555 0101", addressLine1: "77 Water St", city: "Charlottetown", province: "PE" } as never);
+      await processEvents();
+      const pins = await systemDb().select().from(canvassPins).where(eq(canvassPins.leadId, lead.id));
+      expect(pins).toHaveLength(1);
+      expect(pins[0]).toMatchObject({ address: "77 Water St, Charlottetown", lat: 46.2382, lng: -63.1311, statusId: o.st("lead") });
+      const [l] = await systemDb().select().from(leads).where(eq(leads.id, lead.id));
+      expect(l).toMatchObject({ lat: 46.2382, lng: -63.1311 });
+      // Running again (a retry) adds nothing.
+      expect(await pinLead(o.actor.organizationId, lead.id)).toBe("skipped");
+      expect(await systemDb().select().from(canvassPins).where(eq(canvassPins.leadId, lead.id))).toHaveLength(1);
+      // Reps never see "New lead" as something to pick at a door, but the map shows it.
+      expect((await canvassMap(o.rep.actor)).pins.some((p) => p.leadId === lead.id)).toBe(true);
+    });
+
+    it("uses the lead's own point without a lookup, and skips leads with no address", async () => {
+      setGeocoderForTests({ search: async () => { throw new Error("should not look up"); }, reverse: async () => null } as never);
+      const o = await setup();
+      const withPoint = await createLead.orThrow(o.actor, { firstName: "Bo", phone: "902 555 0102", addressLine1: "3 Elm St", lat: 46.3, lng: -63.2 } as never);
+      const noAddress = await createLead.orThrow(o.actor, { firstName: "Cy", phone: "902 555 0103" } as never);
+      expect(await pinLead(o.actor.organizationId, withPoint.id)).toBe("pinned");
+      expect(await pinLead(o.actor.organizationId, noAddress.id)).toBe("skipped");
+      const [p] = await systemDb().select().from(canvassPins).where(eq(canvassPins.leadId, withPoint.id));
+      expect(p).toMatchObject({ lat: 46.3, lng: -63.2, address: "3 Elm St" });
+    });
+
+    it("a lead made from a door keeps that door's pin instead of getting a second one", async () => {
+      const o = await setup();
+      const door = await dropPin.orThrow(o.rep.actor, { lat: 46.25, lng: -63.14, statusId: o.st("interested"), address: "9 Pine St" });
+      const lead = await leadFromPin.orThrow(o.rep.actor, { pinId: door.id, firstName: "Dee" });
+      await processEvents();
+      const pins = await systemDb().select().from(canvassPins).where(sql`${canvassPins.organizationId} = ${o.actor.organizationId}`);
+      expect(pins).toHaveLength(1);
+      expect(pins[0]).toMatchObject({ id: door.id, leadId: lead.id, statusId: o.st("interested") });
+    });
   });
 });

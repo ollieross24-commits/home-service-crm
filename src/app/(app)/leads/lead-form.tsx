@@ -3,7 +3,7 @@ import { ActionForm, FormError, SubmitButton, useFormState } from "@/components/
 import { SelectField, TextAreaField, TextField } from "@/components/form-fields";
 import { Alert } from "@/components/ui/misc";
 import { Checkbox } from "@/components/ui/switch";
-import { PROVINCES } from "@/lib/holidays";
+import { AddressField } from "@/components/crm/address-field";
 import { centsToInput } from "@/lib/money";
 import { createLeadAction, updateLeadAction } from "./actions";
 
@@ -25,6 +25,8 @@ export type LeadFormValues = {
   city: string | null;
   province: string | null;
   postalCode: string | null;
+  lat?: number | null;
+  lng?: number | null;
   sourceId: string | null;
   ownerId: string | null;
   estimatedValueCents: number | null;
@@ -61,17 +63,12 @@ export function LeadForm({ opts, initial, onDone, defaultStageId }: { opts: Lead
           <TextField name="phone" label="Phone" type="tel" defaultValue={initial?.phone ?? ""} />
           <TextField name="email" label="Email" type="email" defaultValue={initial?.email ?? ""} />
           <TextField name="companyName" label="Company" defaultValue={initial?.companyName ?? ""} className="sm:col-span-2" />
-          <TextField name="addressLine1" label="Address" defaultValue={initial?.addressLine1 ?? ""} className="sm:col-span-2" />
-          <TextField name="city" label="City" defaultValue={initial?.city ?? ""} />
-          <div className="grid grid-cols-2 gap-3">
-            <SelectField name="province" label="Province" defaultValue={initial?.province ?? "PE"}>
-              {PROVINCES.map((p) => (
-                <option key={p.code} value={p.code}>
-                  {p.code}
-                </option>
-              ))}
-            </SelectField>
-            <TextField name="postalCode" label="Postal code" defaultValue={initial?.postalCode ?? ""} />
+          <div className="sm:col-span-2">
+            <AddressField
+              label="Address"
+              names={{ line1: "addressLine1", line2: "" }}
+              defaultValue={{ line1: initial?.addressLine1 ?? "", line2: "", city: initial?.city ?? "", province: initial?.province ?? "PE", postalCode: initial?.postalCode ?? "", lat: initial?.lat ?? null, lng: initial?.lng ?? null }}
+            />
           </div>
           <SelectField name="sourceId" label="Source" defaultValue={initial?.sourceId ?? ""}>
             <option value="">Unknown</option>

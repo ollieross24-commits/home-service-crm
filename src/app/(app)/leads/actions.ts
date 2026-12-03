@@ -17,6 +17,9 @@ function payload(o: Record<string, unknown>) {
     city: o.city as string,
     province: o.province as string,
     postalCode: o.postalCode as string,
+    // The map pin from the address box; blank means none (not 0,0).
+    lat: o.lat && o.lng && Number.isFinite(Number(o.lat)) ? Number(o.lat) : null,
+    lng: o.lat && o.lng && Number.isFinite(Number(o.lng)) ? Number(o.lng) : null,
     sourceId: o.sourceId as string,
     ownerId: o.ownerId as string,
     estimatedValue: (o.estimatedValue as string) || null,

@@ -6,7 +6,14 @@ describe("money parsing & formatting", () => {
     expect(parseMoneyToCents("250")).toBe(25000);
     expect(parseMoneyToCents("$1,234.5")).toBe(123450);
     expect(parseMoneyToCents("0.05")).toBe(5);
-    expect(parseMoneyToCents("12.345")).toBeNull();
+    // forgiving: extra decimals round, no need to type .00
+    expect(parseMoneyToCents("12.345")).toBe(1235);
+    expect(parseMoneyToCents("12.344")).toBe(1234);
+    expect(parseMoneyToCents("250.")).toBe(25000);
+    expect(parseMoneyToCents(".5")).toBe(50);
+    expect(parseMoneyToCents("$ 1 250")).toBe(125000);
+    expect(parseMoneyToCents("-")).toBeNull();
+    expect(parseMoneyToCents("1.2.3")).toBeNull();
     expect(parseMoneyToCents("abc")).toBeNull();
     expect(parseMoneyToCents("")).toBeNull();
     expect(parseMoneyToCents("-10")).toBe(-1000);

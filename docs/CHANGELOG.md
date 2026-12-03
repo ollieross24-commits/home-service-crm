@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-03 — Easier numbers, addresses and new customers and jobs
+- Number boxes no longer need ".00". Type 120, 120.5, $1,250 or 99.999 and it's understood. Tapping a box that shows 0.00 selects it, so what you type replaces it.
+- Address boxes search as you type and fill in the city, province, postal code and map point when you pick a match. **Pick on map** lets you tap or drag a pin instead, and the street address is looked up for you. Addresses are looked up with OpenStreetMap (Photon); nothing else about the customer is sent.
+- **New customer** asks for name, phone, email and address. Other phone, how they found you, tags, access notes, custom fields and message settings are under "More details". "This is a business" adds a business name.
+- **New job**: tap **New customer** to add someone (name, phone, address) without leaving the page; they're created when you save the job. If a customer has no address yet, you can add it right there. Title, notes, indicators and job costs are tucked under "Notes, title and costs".
+- Door-knocking map: a new pin fills in its own street address. Every new lead (from a form, the quote page or added by hand) is pinned on the map as "New lead" in teal; a lead made from a door keeps that door's pin.
+
 ## 2026-12-02 — Door-knocking map and come-back reminders
 - New pins: each status has its own colour and a small symbol (✓ sold, ✕ not interested, ↻ come back, + interested, $ quoted, ⊘ do not knock). "Not home" is a small grey dot so the doors that matter stand out. The basemap is muted so the pins carry the colour.
 - Zoomed out, doors that would overlap become one bubble with a count. Tap it to zoom in.

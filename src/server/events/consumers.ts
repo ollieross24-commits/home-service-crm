@@ -3,3 +3,4 @@ import "server-only";
 import "@/server/domain/notifications/consumer";
 import "@/server/domain/plans/consumer";
 import "@/server/automations/consumer";
+import "@/server/domain/canvassing/consumer";

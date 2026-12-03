@@ -92,6 +92,8 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
               city: l.city,
               province: l.province,
               postalCode: l.postalCode,
+              lat: l.lat,
+              lng: l.lng,
               sourceId: l.sourceId,
               ownerId: l.ownerId,
               estimatedValueCents: l.estimatedValueCents,

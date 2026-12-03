@@ -26,10 +26,16 @@ function customerPayload(o: Record<string, unknown>) {
   };
 }
 
+/** The map pin from the address box, if one was chosen. Blank hidden inputs mean "no pin", not 0,0. */
+function pinFrom(o: Record<string, unknown>) {
+  const lat = Number(o.lat), lng = Number(o.lng);
+  return o.lat && o.lng && Number.isFinite(lat) && Number.isFinite(lng) ? { lat, lng } : {};
+}
+
 export async function createCustomerAction(_: ActionState, fd: FormData): Promise<ActionState> {
   return safeAction(async () => {
     const o = formObject(fd);
-    const address = o.line1 ? { line1: o.line1, line2: o.line2, city: o.city, province: o.province, postalCode: o.postalCode, accessNotes: o.accessNotes } : null;
+    const address = o.line1 ? { line1: o.line1, line2: o.line2, city: o.city, province: o.province, postalCode: o.postalCode, accessNotes: o.accessNotes, ...pinFrom(o) } : null;
     const res = await createCustomer(await requireActor(), { ...customerPayload(o), address: address as never, allowDuplicate: o.allowDuplicate === "true" });
     if (!res.ok) return { ...fromResult(res), data: { duplicate: res.error.code === "CONFLICT" } };
     redirect(`/customers/${res.data.id}`);
@@ -48,7 +54,7 @@ export async function saveAddressAction(_: ActionState, fd: FormData): Promise<A
   return safeAction(async () => {
     const o = formObject(fd) as Record<string, string | boolean>;
     const actor = await requireActor();
-    const base = { label: o.label, line1: o.line1, line2: o.line2, city: o.city, province: o.province, postalCode: o.postalCode, accessNotes: o.accessNotes, isPrimary: o.isPrimary === true } as never;
+    const base = { label: o.label, line1: o.line1, line2: o.line2, city: o.city, province: o.province, postalCode: o.postalCode, accessNotes: o.accessNotes, isPrimary: o.isPrimary === true, ...pinFrom(o) } as never;
     const res = o.id ? await updateAddress(actor, { ...(base as object), id: String(o.id) } as never) : await addAddress(actor, { ...(base as object), customerId: String(o.customerId) } as never);
     return fromResult(res, "Address saved", `/customers/${o.customerId}`);
   });

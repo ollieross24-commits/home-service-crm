@@ -18,7 +18,12 @@ export const DEFAULT_CANVASS_STATUSES = [
   { key: "quoted", label: "Quoted", color: "#8b5cf6", contact: true, sale: false },
   { key: "sold", label: "Sold", color: "#16a34a", contact: true, sale: true },
   { key: "do_not_knock", label: "Do not knock", color: "#111827", contact: false, sale: false },
+  // Set by the system when a lead comes in from a form, call or import, so every lead shows on the map.
+  { key: "lead", label: "New lead", color: "#0d9488", contact: false, sale: false },
 ];
+
+/** Statuses the app sets itself; reps don't pick these at the door. */
+export const SYSTEM_CANVASS_STATUSES = ["lead"];
 
 export async function ensureStatuses(tx: Tx, organizationId: string) {
   const [has] = await tx.select({ id: canvassStatuses.id }).from(canvassStatuses).where(eq(canvassStatuses.organizationId, organizationId)).limit(1);

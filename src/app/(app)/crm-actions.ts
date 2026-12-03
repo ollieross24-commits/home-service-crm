@@ -1,9 +1,13 @@
 "use server";
 import { requireActor } from "@/server/auth/context";
-import { customerAddresses, customerOptions, findDuplicates } from "@/server/domain/customers";
+import { addAddress, createCustomer, customerAddresses, customerOptions, findDuplicates } from "@/server/domain/customers";
 import { addNote, deleteNote, toggleNotePin, createTask, setTaskDone, deleteTask } from "@/server/domain/notes";
 import { fromResult } from "@/server/actions/run";
 import { revalidatePath } from "next/cache";
+import { eq } from "drizzle-orm";
+import { systemDb } from "@/server/db/client";
+import { organizations } from "@/server/db/schema";
+import { PROVINCE_CENTRES, placeAt, searchPlaces } from "@/server/integrations/geocoding";
 
 export async function searchCustomersAction(q: string) {
   const actor = await requireActor();
@@ -46,4 +50,71 @@ export async function setTaskDoneAction(id: string, done: boolean, path: string)
 
 export async function deleteTaskAction(id: string, path: string) {
   return fromResult(await deleteTask(await requireActor(), { id }), "Task deleted", path);
+}
+
+// ---------- Address lookup (search as you type, and tap-on-map) ----------
+
+async function homeArea(organizationId: string) {
+  const [o] = await systemDb().select({ province: organizations.province }).from(organizations).where(eq(organizations.id, organizationId));
+  return PROVINCE_CENTRES[o?.province ?? "PE"] ?? PROVINCE_CENTRES.PE;
+}
+
+/** Address suggestions, nearest to the business first. */
+export async function searchPlacesAction(q: string, near?: { lat: number; lng: number } | null) {
+  const actor = await requireActor();
+  if (typeof q !== "string" || q.trim().length < 3) return [];
+  return searchPlaces(q.slice(0, 200), near ?? (await homeArea(actor.organizationId)));
+}
+
+/** The street address at a point on the map (for pins dropped by tapping). */
+export async function placeAtAction(lat: number, lng: number) {
+  await requireActor();
+  return placeAt(Number(lat), Number(lng));
+}
+
+/** Where a map should open when there's nothing else to centre on. */
+export async function homeAreaAction() {
+  const actor = await requireActor();
+  return homeArea(actor.organizationId);
+}
+
+// ---------- Quick create from the new job screen ----------
+
+type QuickAddress = { line1: string; line2?: string; city?: string; province?: string; postalCode?: string; lat?: number | null; lng?: number | null };
+
+const cleanAddress = (a: QuickAddress | null | undefined) =>
+  a && a.line1?.trim()
+    ? { line1: a.line1, line2: a.line2 ?? "", city: a.city ?? "", province: a.province ?? "PE", postalCode: a.postalCode ?? "", lat: a.lat ?? null, lng: a.lng ?? null }
+    : null;
+
+/** Name, phone and address are enough to book a job; everything else can be filled in later from the customer page. */
+export async function quickCreateCustomerAction(p: { name: string; phone?: string; email?: string; address?: QuickAddress | null; allowDuplicate?: boolean }) {
+  const actor = await requireActor();
+  const [firstName, ...rest] = String(p.name ?? "").trim().split(/\s+/);
+  const res = await createCustomer(actor, {
+    type: "residential",
+    firstName: firstName ?? "",
+    lastName: rest.join(" "),
+    phone: p.phone ?? "",
+    email: p.email ?? "",
+    address: cleanAddress(p.address) as never,
+    allowDuplicate: p.allowDuplicate === true,
+  } as never);
+  if (!res.ok) return { ok: false as const, message: res.error.message, duplicate: res.error.code === "CONFLICT", fieldErrors: res.error.fieldErrors };
+  revalidatePath("/customers");
+  const addr = cleanAddress(p.address);
+  return {
+    ok: true as const,
+    customer: { id: res.data.id, name: res.data.displayName, email: p.email || null, phone: p.phone || null, address: addr ? [addr.line1, addr.city].filter(Boolean).join(", ") : null },
+    addressId: res.data.addressId as string | null,
+  };
+}
+
+/** Adds an address to a customer who has none yet, straight from the new job screen. */
+export async function addCustomerAddressAction(customerId: string, a: QuickAddress) {
+  const addr = cleanAddress(a);
+  if (!addr) return { ok: false as const, message: "Enter the street address" };
+  const res = await addAddress(await requireActor(), { ...addr, customerId } as never);
+  if (!res.ok) return { ok: false as const, message: res.error.message };
+  return { ok: true as const, id: res.data.id };
 }

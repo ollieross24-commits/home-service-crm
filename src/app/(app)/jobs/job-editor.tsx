@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState, useTransition } from "react";
 import { toast } from "sonner";
-import { Plus, X } from "lucide-react";
+import { ChevronDown, Plus, UserPlus, X } from "lucide-react";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
@@ -20,7 +20,16 @@ import {
   type EditorItem,
   type EditorService,
 } from "@/components/crm/line-items-editor";
-import { customerAddressesAction } from "@/app/(app)/crm-actions";
+import {
+  addCustomerAddressAction,
+  customerAddressesAction,
+  quickCreateCustomerAction,
+} from "@/app/(app)/crm-actions";
+import {
+  AddressField,
+  emptyAddress,
+  type AddressValue,
+} from "@/components/crm/address-field";
 import { localInputToIso } from "@/lib/tz-input";
 import { createJobAction } from "./actions";
 import { ScheduleFields, type Crew, type Member } from "./schedule-fields";
@@ -55,6 +64,12 @@ export function NewJobEditor({
     { vendor: string; categoryId: string; amount: string }[]
   >([]);
   const [customer, setCustomer] = useState(initialCustomer);
+  // "New customer" mode: just a name, phone and address, created when the job is saved.
+  const [newMode, setNewMode] = useState(false);
+  const [newCust, setNewCust] = useState({ name: "", phone: "" });
+  const [dupWarning, setDupWarning] = useState<string | null>(null);
+  const [newAddr, setNewAddr] = useState<AddressValue>(emptyAddress());
+  const [loadedFor, setLoadedFor] = useState<string | null>(null);
   const [addresses, setAddresses] = useState<
     { id: string; label: string; isPrimary: boolean }[]
   >([]);
@@ -88,6 +103,7 @@ export function NewJobEditor({
     customerAddressesAction(customer.id).then((a) => {
       if (!alive) return;
       setAddresses(a);
+      setLoadedFor(customer.id);
       setAddressId(a.find((x) => x.isPrimary)?.id ?? a[0]?.id ?? null);
     });
     return () => {
@@ -104,17 +120,60 @@ export function NewJobEditor({
       setSched((s) => ({ ...s, duration: Math.ceil(mins / 30) * 30 }));
   };
 
+  const needsAddress =
+    !!customer && loadedFor === customer.id && addresses.length === 0;
+
   const submit = (override: boolean) =>
     start(async () => {
-      if (!customer) {
+      let cust = customer;
+      let addrId = addressId;
+      setDupWarning(null);
+      if (newMode) {
+        if (!newCust.name.trim()) {
+          setErrors({ newName: ["Enter their name"] });
+          return;
+        }
+        const c = await quickCreateCustomerAction({
+          name: newCust.name,
+          phone: newCust.phone,
+          address: newAddr.line1.trim() ? newAddr : null,
+          allowDuplicate: !!dupWarning,
+        });
+        if (!c.ok) {
+          if (c.duplicate) setDupWarning(c.message);
+          else toast.error(c.message);
+          setErrors(c.fieldErrors ?? {});
+          return;
+        }
+        // From here on it's an existing customer, so trying again never makes a second one.
+        cust = c.customer;
+        addrId = c.addressId;
+        setCustomer(c.customer);
+        setNewMode(false);
+      } else if (!cust) {
         setErrors({ customerId: ["Choose a customer"] });
         return;
+      } else if (needsAddress && newAddr.line1.trim()) {
+        const a = await addCustomerAddressAction(cust.id, newAddr);
+        if (!a.ok) {
+          setErrors({ line1: [a.message] });
+          return;
+        }
+        addrId = a.id;
+        setAddressId(a.id);
+        setAddresses([
+          {
+            id: a.id,
+            label: [newAddr.line1, newAddr.city].filter(Boolean).join(", "),
+            isPrimary: true,
+          },
+        ]);
       }
       const startsAt =
         schedule && sched.local ? localInputToIso(sched.local, tz) : null;
       const r = await createJobAction({
-        customerId: customer.id,
-        addressId,
+        customerId: cust!.id,
+        addressId: addrId,
         title,
         items: toPayloadItems(items),
         discount: toPayloadDiscount(discount),
@@ -157,38 +216,106 @@ export function NewJobEditor({
           </Alert>
         )}
         <Card>
-          <CardHeader title="Customer" />
-          <CardBody className="grid gap-3 sm:grid-cols-2">
-            <Field label="Customer" error={errors.customerId} required>
-              <CustomerPicker
-                value={customer}
-                onChange={setCustomer}
-                invalid={!!errors.customerId}
-              />
-            </Field>
-            <Field label="Service address">
-              <Select
-                value={addressId ?? ""}
-                onChange={(e) => setAddressId(e.target.value || null)}
-                disabled={!customer}
+          <CardHeader
+            title="Customer"
+            actions={
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  setNewMode((m) => !m);
+                  setErrors({});
+                  setDupWarning(null);
+                }}
               >
-                {addresses.length === 0 && (
-                  <option value="">No address on file</option>
+                {newMode ? (
+                  "Pick an existing customer"
+                ) : (
+                  <>
+                    <UserPlus /> New customer
+                  </>
                 )}
-                {addresses.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.label}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field
-              label="Job title"
-              className="sm:col-span-2"
-              hint="Defaults to the service names."
-            >
-              <Input value={title} onChange={(e) => setTitle(e.target.value)} />
-            </Field>
+              </Button>
+            }
+          />
+          <CardBody className="space-y-3">
+            {newMode ? (
+              <>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Field
+                    label="Name"
+                    htmlFor="nj-name"
+                    error={errors.newName ?? errors.firstName}
+                    required
+                  >
+                    <Input
+                      id="nj-name"
+                      autoFocus
+                      value={newCust.name}
+                      onChange={(e) =>
+                        setNewCust((c) => ({ ...c, name: e.target.value }))
+                      }
+                      placeholder="First and last name"
+                    />
+                  </Field>
+                  <Field label="Phone" htmlFor="nj-phone" error={errors.phone}>
+                    <Input
+                      id="nj-phone"
+                      type="tel"
+                      value={newCust.phone}
+                      onChange={(e) =>
+                        setNewCust((c) => ({ ...c, phone: e.target.value }))
+                      }
+                    />
+                  </Field>
+                </div>
+                <AddressField
+                  label="Address"
+                  value={newAddr}
+                  onChange={setNewAddr}
+                  error={errors.line1}
+                />
+                {dupWarning && (
+                  <Alert tone="warning">
+                    {dupWarning} Pick them with &ldquo;Pick an existing
+                    customer&rdquo;, or tap Create job again to add a new one
+                    anyway.
+                  </Alert>
+                )}
+              </>
+            ) : (
+              <>
+                <Field label="Customer" error={errors.customerId} required>
+                  <CustomerPicker
+                    value={customer}
+                    onChange={setCustomer}
+                    invalid={!!errors.customerId}
+                  />
+                </Field>
+                {needsAddress ? (
+                  <AddressField
+                    label="Service address"
+                    value={newAddr}
+                    onChange={setNewAddr}
+                    error={errors.line1}
+                  />
+                ) : addresses.length > 1 ? (
+                  <Field label="Service address">
+                    <Select
+                      value={addressId ?? ""}
+                      onChange={(e) => setAddressId(e.target.value || null)}
+                    >
+                      {addresses.map((a) => (
+                        <option key={a.id} value={a.id}>
+                          {a.label}
+                        </option>
+                      ))}
+                    </Select>
+                  </Field>
+                ) : null}
+              </>
+            )}
           </CardBody>
         </Card>
         <Card>
@@ -206,138 +333,160 @@ export function NewJobEditor({
             />
           </CardBody>
         </Card>
-        {expenseCategories && expenseCategories.length > 0 && (
-          <Card>
-            <CardHeader
-              title="Job costs"
-              description="Materials, dump fees, rentals: anything you spend on this job. It comes off the job's profit and goes into Expenses."
+        <details className="group rounded-lg border border-border bg-surface shadow-sm">
+          <summary className="flex cursor-pointer list-none items-center gap-2 px-5 py-3.5 text-[14px] font-semibold">
+            Notes, title and costs
+            <span className="font-normal text-muted-foreground">
+              (optional)
+            </span>
+            <ChevronDown
+              className="ml-auto size-4 text-muted-foreground transition-transform group-open:rotate-180"
+              aria-hidden
             />
-            <CardBody className="space-y-2">
-              {costs.map((c, i) => (
-                <div
-                  key={i}
-                  className="grid grid-cols-[1fr_auto] gap-2 sm:grid-cols-[1fr_180px_120px_auto]"
-                >
-                  <Input
-                    aria-label={`Cost ${i + 1}: paid to`}
-                    placeholder="Paid to (e.g. Home Depot)"
-                    value={c.vendor}
-                    onChange={(e) =>
-                      setCosts((s) =>
-                        s.map((x, j) =>
-                          j === i ? { ...x, vendor: e.target.value } : x,
-                        ),
-                      )
-                    }
-                    className="col-span-2 sm:col-span-1"
-                  />
-                  <Select
-                    aria-label={`Cost ${i + 1}: category`}
-                    value={c.categoryId}
-                    onChange={(e) =>
-                      setCosts((s) =>
-                        s.map((x, j) =>
-                          j === i ? { ...x, categoryId: e.target.value } : x,
-                        ),
-                      )
-                    }
-                  >
-                    {expenseCategories.map((cat) => (
-                      <option key={cat.id} value={cat.id}>
-                        {cat.name}
-                      </option>
-                    ))}
-                  </Select>
-                  <Input
-                    aria-label={`Cost ${i + 1}: amount`}
-                    inputMode="decimal"
-                    placeholder="$0.00"
-                    value={c.amount}
-                    onChange={(e) =>
-                      setCosts((s) =>
-                        s.map((x, j) =>
-                          j === i ? { ...x, amount: e.target.value } : x,
-                        ),
-                      )
-                    }
-                  />
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    aria-label={`Remove cost ${i + 1}`}
-                    onClick={() => setCosts((s) => s.filter((_, j) => j !== i))}
-                  >
-                    <X />
-                  </Button>
-                </div>
-              ))}
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={() =>
-                  setCosts((s) => [
-                    ...s,
-                    {
-                      vendor: "",
-                      categoryId: expenseCategories[0].id,
-                      amount: "",
-                    },
-                  ])
-                }
+          </summary>
+          <div className="space-y-4 border-t border-border px-5 py-4">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field
+                label="Job title"
+                className="sm:col-span-2"
+                hint="Leave blank to use the service names."
               >
-                <Plus /> Add a cost
-              </Button>
-            </CardBody>
-          </Card>
-        )}
-        <Card>
-          <CardHeader title="Notes" />
-          <CardBody className="grid gap-3 sm:grid-cols-2">
-            <Field
-              label="Instructions for the crew"
-              hint="Shown on the job sheet and the crew's phone."
-            >
-              <Textarea
-                value={instructions}
-                onChange={(e) => setInstructions(e.target.value)}
-                rows={3}
-              />
-            </Field>
-            <Field label="Internal notes" hint="Office only.">
-              <Textarea
-                value={internal}
-                onChange={(e) => setInternal(e.target.value)}
-                rows={3}
-              />
-            </Field>
-            {indicators.length > 0 && (
-              <div className="flex flex-wrap gap-3 sm:col-span-2">
-                {indicators.map((i) => (
-                  <label
-                    key={i.id}
-                    className="flex items-center gap-1.5 text-[13px]"
+                <Input
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                />
+              </Field>
+              <Field
+                label="Instructions for the crew"
+                hint="Shown on the job sheet and the crew's phone."
+              >
+                <Textarea
+                  value={instructions}
+                  onChange={(e) => setInstructions(e.target.value)}
+                  rows={3}
+                />
+              </Field>
+              <Field label="Internal notes" hint="Office only.">
+                <Textarea
+                  value={internal}
+                  onChange={(e) => setInternal(e.target.value)}
+                  rows={3}
+                />
+              </Field>
+              {indicators.length > 0 && (
+                <div className="flex flex-wrap gap-3 sm:col-span-2">
+                  {indicators.map((i) => (
+                    <label
+                      key={i.id}
+                      className="flex items-center gap-1.5 text-[13px]"
+                    >
+                      <Checkbox
+                        checked={ind.includes(i.id)}
+                        onCheckedChange={(v) =>
+                          setInd((s) =>
+                            v ? [...s, i.id] : s.filter((x) => x !== i.id),
+                          )
+                        }
+                      />
+                      <span
+                        className="size-2 rounded-full"
+                        style={{ background: i.color }}
+                      />{" "}
+                      {i.name}
+                    </label>
+                  ))}
+                </div>
+              )}
+            </div>
+            {expenseCategories && expenseCategories.length > 0 && (
+              <div className="space-y-2">
+                <p className="text-[13px] font-medium">Job costs</p>
+                <p className="text-[12.5px] text-muted-foreground">
+                  Materials, dump fees, rentals. They come off the job&apos;s
+                  profit and go into Expenses.
+                </p>
+                {costs.map((c, i) => (
+                  <div
+                    key={i}
+                    className="grid grid-cols-[1fr_auto] gap-2 sm:grid-cols-[1fr_180px_120px_auto]"
                   >
-                    <Checkbox
-                      checked={ind.includes(i.id)}
-                      onCheckedChange={(v) =>
-                        setInd((s) =>
-                          v ? [...s, i.id] : s.filter((x) => x !== i.id),
+                    <Input
+                      aria-label={`Cost ${i + 1}: paid to`}
+                      placeholder="Paid to (e.g. Home Depot)"
+                      value={c.vendor}
+                      onChange={(e) =>
+                        setCosts((s) =>
+                          s.map((x, j) =>
+                            j === i ? { ...x, vendor: e.target.value } : x,
+                          ),
+                        )
+                      }
+                      className="col-span-2 sm:col-span-1"
+                    />
+                    <Select
+                      aria-label={`Cost ${i + 1}: category`}
+                      value={c.categoryId}
+                      onChange={(e) =>
+                        setCosts((s) =>
+                          s.map((x, j) =>
+                            j === i ? { ...x, categoryId: e.target.value } : x,
+                          ),
+                        )
+                      }
+                    >
+                      {expenseCategories.map((cat) => (
+                        <option key={cat.id} value={cat.id}>
+                          {cat.name}
+                        </option>
+                      ))}
+                    </Select>
+                    <Input
+                      aria-label={`Cost ${i + 1}: amount`}
+                      inputMode="decimal"
+                      placeholder="$0.00"
+                      value={c.amount}
+                      onChange={(e) =>
+                        setCosts((s) =>
+                          s.map((x, j) =>
+                            j === i ? { ...x, amount: e.target.value } : x,
+                          ),
                         )
                       }
                     />
-                    <span
-                      className="size-2 rounded-full"
-                      style={{ background: i.color }}
-                    />{" "}
-                    {i.name}
-                  </label>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      aria-label={`Remove cost ${i + 1}`}
+                      onClick={() =>
+                        setCosts((s) => s.filter((_, j) => j !== i))
+                      }
+                    >
+                      <X />
+                    </Button>
+                  </div>
                 ))}
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() =>
+                    setCosts((s) => [
+                      ...s,
+                      {
+                        vendor: "",
+                        categoryId: expenseCategories[0].id,
+                        amount: "",
+                      },
+                    ])
+                  }
+                >
+                  <Plus /> Add a cost
+                </Button>
               </div>
             )}
-          </CardBody>
-        </Card>
+          </div>
+        </details>
       </div>
       <Card className="h-fit xl:sticky xl:top-20">
         <CardHeader

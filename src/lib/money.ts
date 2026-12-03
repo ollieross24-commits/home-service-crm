@@ -17,12 +17,15 @@ export function formatMoney(cents: number | null | undefined, currency = "CAD", 
 export function parseMoneyToCents(input: string | number | null | undefined): number | null {
   if (input === null || input === undefined || input === "") return null;
   if (typeof input === "number") return Number.isFinite(input) ? Math.round(input * 100) : null;
+  // Forgiving on purpose: "$1,250", "250", "250.5", ".5" and "12.345" (rounded) all work.
   const cleaned = input.replace(/[$,\s]/g, "");
-  if (!/^-?\d*(\.\d{0,2})?$/.test(cleaned) || cleaned === "" || cleaned === "-") return null;
-  const [whole, frac = ""] = cleaned.split(".");
-  const sign = whole.startsWith("-") ? -1 : 1;
-  const w = Math.abs(parseInt(whole || "0", 10));
-  return sign * (w * 100 + parseInt((frac + "00").slice(0, 2), 10));
+  if (!/^-?\d*(\.\d*)?$/.test(cleaned) || !/\d/.test(cleaned)) return null;
+  const sign = cleaned.startsWith("-") ? -1 : 1;
+  const [whole, frac = ""] = cleaned.replace(/^-/, "").split(".");
+  const w = parseInt(whole || "0", 10);
+  const cents = parseInt((frac + "00").slice(0, 2), 10);
+  const roundUp = frac.length > 2 && Number(frac[2]) >= 5 ? 1 : 0;
+  return sign * (w * 100 + cents + roundUp);
 }
 
 export function centsToInput(cents: number | null | undefined): string {

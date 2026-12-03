@@ -37,14 +37,21 @@ test("lead → estimate → customer accepts online with signature and books a t
   await dlg.getByLabel("Last name").fill("Smith");
   await dlg.getByLabel("Phone").fill("902-555-0142");
   await dlg.getByLabel("Email").fill("jane@customer.test");
-  await dlg.getByLabel("Address").fill("44 Queen St");
-  await dlg.getByLabel("City").fill("Charlottetown");
+  // Address search: pick the suggestion and city, postal code and map point fill in.
+  await dlg.getByRole("combobox", { name: "Address" }).fill("44 Queen St");
+  await dlg.getByRole("option", { name: /44 Queen St, Charlottetown/ }).click();
+  await expect(dlg.getByText("On the map ✓")).toBeVisible();
+  await expect(dlg.getByText("Charlottetown, PE, C1A 1A1 · Edit")).toBeVisible();
   await dlg.getByLabel("Source").selectOption({ label: "Door Knock" });
   await dlg.getByLabel("Window Cleaning").check();
   await dlg.getByRole("button", { name: "Add lead" }).click();
   await expect(page.getByText("Lead added")).toBeVisible();
   await page.getByRole("link", { name: "Jane Smith" }).first().click();
   await page.waitForURL(/\/leads\/[0-9a-f-]+$/);
+  // The new lead shows up on the door-knocking map by itself.
+  await expect
+    .poll(async () => (await db`select p.address from canvass_pins p join leads l on l.id = p.lead_id where l.email = 'jane@customer.test'`).map((r) => r.address))
+    .toEqual(["44 Queen St, Charlottetown"]);
 
   // estimate from lead
   await page.getByRole("link", { name: "Create estimate" }).click();
@@ -149,4 +156,41 @@ test("calendar shows jobs and the customer list exports CSV", async ({ page }) =
   const file = await download;
   const text = await (await file.createReadStream()).toArray();
   expect(Buffer.concat(text).toString()).toContain("Jane Smith");
+});
+
+test("new job for a brand-new customer in one go, and a short new customer form", async ({ page }) => {
+  await owner(page);
+  await page.goto("/jobs/new");
+  await page.getByRole("button", { name: "New customer" }).click();
+  await page.getByLabel("Name", { exact: true }).fill("Pat Doyle");
+  await page.getByLabel("Phone", { exact: true }).fill("902-555-0199");
+  await page.getByRole("combobox", { name: "Address" }).fill("8 Elm Ave");
+  await page.getByRole("option", { name: /8 Elm Ave/ }).click();
+  await page.getByRole("combobox", { name: "Add a service from the price book" }).selectOption({ label: "Window Cleaning · $250.00" });
+  // Notes, title and costs stay tucked away until wanted.
+  await expect(page.getByLabel("Instructions for the crew")).toBeHidden();
+  await page.getByRole("button", { name: "Create job" }).click();
+  await page.waitForURL(/\/jobs\/[0-9a-f-]+$/);
+  await expect(page.getByText("Pat Doyle").first()).toBeVisible();
+  const [c] = await db`select a.line1, a.city, a.lat from customers c join addresses a on a.customer_id = c.id where c.display_name = 'Pat Doyle'`;
+  expect(c).toMatchObject({ line1: "8 Elm Ave", city: "Charlottetown", lat: 46.2382 });
+
+  // New customer: name, phone, email and address up front; the rest under "More details".
+  await page.goto("/customers");
+  await page.getByRole("button", { name: "New customer" }).click();
+  const dlg = page.getByRole("dialog");
+  await expect(dlg.getByLabel("Other phone")).toBeHidden();
+  await dlg.getByLabel("First name").fill("Lee");
+  await dlg.getByLabel("Last name").fill("Arsenault");
+  await dlg.getByRole("button", { name: "Pick on map" }).click();
+  const picker = page.getByRole("dialog", { name: "Pick the spot on the map" });
+  await picker.getByRole("application").click({ position: { x: 120, y: 120 } });
+  await expect(picker.getByText(/Test Rd, Charlottetown/)).toBeVisible();
+  await picker.getByRole("button", { name: "Use this spot" }).click();
+  await expect(dlg.getByRole("combobox", { name: "Street address" })).toHaveValue(/Test Rd$/);
+  await dlg.getByRole("button", { name: "Create customer" }).click();
+  await page.waitForURL(/\/customers\/[0-9a-f-]+$/);
+  const [a] = await db`select a.line1, a.lat from customers c join addresses a on a.customer_id = c.id where c.display_name = 'Lee Arsenault'`;
+  expect(a.line1).toMatch(/Test Rd$/);
+  expect(a.lat).not.toBeNull();
 });

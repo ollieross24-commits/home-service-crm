@@ -16,6 +16,7 @@ import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import type { RevisitInput } from "./actions";
 import { deletePinAction, deleteTerritoryAction, dropPinAction, historyAction, leadFromPinAction, logVisitAction, saveTerritoryAction, setRevisitAction, shareLocationAction, stopSharingAction, updatePinAction } from "./actions";
+import { placeAtAction } from "@/app/(app)/crm-actions";
 
 type Status = { id: string; key: string; label: string; color: string };
 type Pin = { id: string; lat: number; lng: number; address: string | null; statusId: string | null; note: string | null; visits: number; lastVisitedAt: string | null; leadId: string | null; createdBy: string | null; revisitAt: string | null; revisitBy: string | null; revisitName: string | null; revisitRemind: string };
@@ -45,6 +46,7 @@ const GLYPH: Record<string, string> = {
   interested: '<path d="M12 6v12M6 12h12"/>',
   quoted: '<path d="M15.5 8.5c-.6-1.2-1.9-2-3.5-2-2 0-3.5 1-3.5 2.6 0 3.6 7 1.9 7 5.4 0 1.6-1.5 2.9-3.5 2.9-1.7 0-3.1-.8-3.7-2.1M12 4.5v15"/>',
   do_not_knock: '<circle cx="12" cy="12" r="7"/><path d="M7 17L17 7"/>',
+  lead: '<path d="M4.5 7.5h15v9h-15z"/><path d="M4.5 7.5l7.5 6 7.5-6"/>',
 };
 const CLUSTER_UNTIL = 16;
 const DOT = '<circle cx="12" cy="12" r="3" fill="currentColor" stroke="none"/>';
@@ -401,6 +403,25 @@ function DoorPanel({
   const [note, setNote] = useState(sel.kind === "pin" ? (sel.pin.note ?? "") : "");
   const [address, setAddress] = useState(sel.kind === "pin" ? (sel.pin.address ?? "") : "");
   const [history, setHistory] = useState<Awaited<ReturnType<typeof historyAction>> | null>(null);
+  // A new pin fills in its own street address; anything they type wins.
+  const [finding, setFinding] = useState(sel.kind === "new");
+  const typedAddress = useRef(false);
+  const newLat = sel.kind === "new" ? sel.lat : null;
+  const newLng = sel.kind === "new" ? sel.lng : null;
+  useEffect(() => {
+    if (newLat === null || newLng === null) return;
+    let alive = true;
+    placeAtAction(newLat, newLng)
+      .catch(() => null)
+      .then((p) => {
+        if (!alive) return;
+        setFinding(false);
+        if (p?.label && !typedAddress.current) setAddress([p.line1, p.city].filter(Boolean).join(", ") || p.label);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [newLat, newLng]);
   const [leadOpen, setLeadOpen] = useState(false);
   const pinId = sel.kind === "pin" ? sel.pin.id : null;
   const visits = sel.kind === "pin" ? sel.pin.visits : 0;
@@ -456,7 +477,15 @@ function DoorPanel({
       )}
       <Field label="Address" htmlFor="door-address">
         <div className="flex gap-1.5">
-          <Input id="door-address" value={address} onChange={(e) => setAddress(e.target.value)} placeholder="12 Main St" />
+          <Input
+            id="door-address"
+            value={address}
+            onChange={(e) => {
+              typedAddress.current = true;
+              setAddress(e.target.value);
+            }}
+            placeholder={finding ? "Finding the address…" : "12 Main St"}
+          />
           {sel.kind === "pin" && address !== (sel.pin.address ?? "") && (
             <Button size="sm" variant="secondary" loading={pending} onClick={() => start(async () => (await updatePinAction({ pinId: sel.pin.id, address, note }), onSaved()))}>
               Save
@@ -495,7 +524,7 @@ function DoorPanel({
         <div>
           <p className="mb-1.5 text-[12.5px] font-medium text-muted-foreground">{sel.kind === "new" ? "What happened?" : "Log a visit"}</p>
           <div className="grid grid-cols-2 gap-1.5">
-            {statuses.map((s) => (
+            {statuses.filter((s) => s.key !== "lead").map((s) => (
               <Button key={s.id} variant="secondary" size="sm" disabled={pending} onClick={() => (s.key === "come_back" ? setAsking({ mode: "visit", statusId: s.id }) : pick(s.id))} className="justify-start">
                 <span className="size-2.5 rounded-full" style={{ background: s.color }} /> {s.label}
               </Button>
