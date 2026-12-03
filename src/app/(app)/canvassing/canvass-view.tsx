@@ -238,6 +238,12 @@ export function CanvassView(p: Props) {
     }
   }, [ready, p.pins, hidden, statusById, onlyRevisits, selectedId, p.perms.manage, p.me, p.tz, zoom]);
 
+  const ghostAt = useRef<[number, number] | null>(null);
+  /** Keep the new pin clear of the buttons along the top and the filter chips along the bottom. */
+  const keepGhostInView = () => {
+    if (ghostAt.current) map.current?.panInside(ghostAt.current, { paddingTopLeft: [40, 110], paddingBottomRight: [40, 80] });
+  };
+
   // The new door's pin: pulsing, draggable, and nothing saved until a status is tapped.
   const ghostLat = current?.kind === "new" ? current.lat : null;
   const ghostLng = current?.kind === "new" ? current.lng : null;
@@ -258,7 +264,23 @@ export function CanvassView(p: Props) {
       setSel((cur) => (cur?.kind === "new" ? { ...cur, lat, lng, snapped: false } : cur));
     });
     mk.addTo(lg);
+    ghostAt.current = [ghostLat, ghostLng];
+    keepGhostInView();
+    return () => {
+      ghostAt.current = null;
+    };
   }, [ready, ghostLat, ghostLng]);
+
+  // The map gets shorter when the door panel opens on a phone; tell Leaflet, then keep the new pin in view.
+  useEffect(() => {
+    if (!ready || !mapEl.current) return;
+    const ro = new ResizeObserver(() => {
+      map.current?.invalidateSize({ pan: false });
+      keepGhostInView();
+    });
+    ro.observe(mapEl.current);
+    return () => ro.disconnect();
+  }, [ready]);
 
   const newDoor = (lat: number, lng: number) => {
     setSel({ kind: "new", lat, lng, n: ++newCount.current });
