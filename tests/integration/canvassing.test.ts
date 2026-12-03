@@ -6,7 +6,7 @@ import { canvassLeaderboard, canvassMap, deletePin, dropPin, leadFromPin, logVis
 import { addMember, createOrgWithOwner } from "../support/factories";
 import { afterEach } from "vitest";
 import { canvassPins } from "@/server/db/schema";
-import { createLead } from "@/server/domain/leads";
+import { createLead, importLeadsCsv, updateLead } from "@/server/domain/leads";
 import { pinLead } from "@/server/domain/canvassing/lead-pins";
 import { fakeGeocoder, setGeocoderForTests } from "@/server/integrations/geocoding";
 import { processEvents } from "@/server/events/processor";
@@ -130,6 +130,69 @@ describe("canvassing", () => {
       const pins = await systemDb().select().from(canvassPins).where(sql`${canvassPins.organizationId} = ${o.actor.organizationId}`);
       expect(pins).toHaveLength(1);
       expect(pins[0]).toMatchObject({ id: door.id, leadId: lead.id, statusId: o.st("interested") });
+    });
+  });
+
+  describe("lead pins always match the lead's address", () => {
+    afterEach(() => setGeocoderForTests(null));
+    // Each street gets its own spot so a move shows up.
+    const streets: Record<string, { lat: number; lng: number }> = { "5 Oak St": { lat: 46.21, lng: -63.11 }, "9 Elm St": { lat: 46.27, lng: -63.17 } };
+    const geo = {
+      name: "streets",
+      search: async (q: string) => {
+        const line1 = q.split(",")[0].trim();
+        const at = streets[line1];
+        return at ? [{ label: line1, line1, city: "Charlottetown", province: "PE", postalCode: null, country: "CA", ...at }] : [];
+      },
+      reverse: async () => null,
+    };
+    const pinOf = async (leadId: string) => (await systemDb().select().from(canvassPins).where(eq(canvassPins.leadId, leadId)))[0];
+    const base = { firstName: "Flo", phone: "902 555 0110", city: "Charlottetown", province: "PE" };
+
+    it("editing the address moves the pin; clearing it removes a New lead pin", async () => {
+      setGeocoderForTests(geo as never);
+      const o = await setup();
+      const lead = await createLead.orThrow(o.actor, { ...base, addressLine1: "5 Oak St" } as never);
+      await processEvents();
+      expect(await pinOf(lead.id)).toMatchObject({ lat: 46.21, lng: -63.11, address: "5 Oak St, Charlottetown" });
+
+      await updateLead.orThrow(o.actor, { id: lead.id, ...base, addressLine1: "9 Elm St" } as never);
+      await processEvents();
+      expect(await pinOf(lead.id)).toMatchObject({ lat: 46.27, lng: -63.17, address: "9 Elm St, Charlottetown" });
+      const [l] = await systemDb().select().from(leads).where(eq(leads.id, lead.id));
+      expect(l).toMatchObject({ lat: 46.27, lng: -63.17 });
+
+      // Saving other fields leaves the pin alone.
+      await updateLead.orThrow(o.actor, { id: lead.id, ...base, firstName: "Florence", addressLine1: "9 Elm St" } as never);
+      await processEvents();
+      expect(await pinOf(lead.id)).toMatchObject({ lat: 46.27, lng: -63.17 });
+
+      await updateLead.orThrow(o.actor, { id: lead.id, ...base, addressLine1: "" } as never);
+      await processEvents();
+      expect(await pinOf(lead.id)).toBeUndefined();
+    });
+
+    it("a point picked on the map wins over the lookup", async () => {
+      setGeocoderForTests(geo as never);
+      const o = await setup();
+      const lead = await createLead.orThrow(o.actor, { ...base, addressLine1: "5 Oak St" } as never);
+      await processEvents();
+      await updateLead.orThrow(o.actor, { id: lead.id, ...base, addressLine1: "5 Oak St", lat: 46.215, lng: -63.115 } as never);
+      await processEvents();
+      expect(await pinOf(lead.id)).toMatchObject({ lat: 46.215, lng: -63.115 });
+    });
+
+    it("leads imported from a spreadsheet are pinned, without the new-lead auto-reply event", async () => {
+      setGeocoderForTests(geo as never);
+      const o = await setup();
+      const csv = "First name,Phone,Address,City\nGus,902 555 0120,5 Oak St,Charlottetown\nHal,902 555 0121,,\n";
+      const res = await importLeadsCsv.orThrow(o.actor, { csv });
+      expect(res.created).toBe(2);
+      await processEvents();
+      const pins = await systemDb().select().from(canvassPins).where(eq(canvassPins.organizationId, o.actor.organizationId));
+      expect(pins.map((p) => p.address)).toEqual(["5 Oak St, Charlottetown"]);
+      const created = await systemDb().execute(sql`select count(*)::int as n from domain_events where organization_id = ${o.actor.organizationId} and type = 'lead.created'`);
+      expect([...created][0]).toMatchObject({ n: 0 });
     });
   });
 });

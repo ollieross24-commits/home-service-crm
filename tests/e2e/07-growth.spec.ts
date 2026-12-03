@@ -84,10 +84,13 @@ test("canvassing: log the door you're at, create a lead from it, see the leaderb
   await page.goto("/canvassing");
   await expect(page.getByRole("application", { name: "Canvassing map" })).toBeVisible();
   await page.getByRole("button", { name: "Door here" }).click();
-  await expect(page.getByText("New door")).toBeVisible();
-  await page.getByLabel("Address").fill("10 Queen St");
+  await expect(page.getByText("What happened? One tap saves it.")).toBeVisible();
+  // The street address fills itself in; tap it to type your own.
+  await expect(page.getByRole("button", { name: /^Address: \d+ Test Rd/ })).toBeVisible();
+  await page.getByRole("button", { name: /^Address:/ }).click();
+  await page.getByRole("textbox", { name: "Address" }).fill("10 Queen St");
   await page.getByRole("complementary").getByRole("button", { name: "Interested", exact: true }).click();
-  await expect(page.getByText("Door saved")).toBeVisible();
+  await expect(page.getByText("Interested: 10 Queen St")).toBeVisible();
   const [pin] = await db`select id, lat, lng, address from canvass_pins where address = '10 Queen St'`;
   expect(Number(pin.lat)).toBeCloseTo(46.2382, 3);
 
@@ -105,13 +108,44 @@ test("canvassing: log the door you're at, create a lead from it, see the leaderb
   await ctx.close();
 });
 
+test("canvassing: tap the map, the pin snaps onto the house, one tap saves, Undo takes it back", async ({ browser }) => {
+  const ctx = await browser.newContext({ geolocation: { latitude: 46.2382, longitude: -63.1311 }, permissions: ["geolocation"] });
+  const page = await ctx.newPage();
+  await signIn(page, OWNER.email, PW);
+  await page.goto("/canvassing");
+  const map = page.getByRole("application", { name: "Canvassing map" });
+  await expect(map).toBeVisible();
+  await page.getByRole("button", { name: "Me", exact: true }).click(); // zoomed right in, so a tap is a few metres off a house
+  await map.click({ position: { x: 333, y: 377 } });
+  const ghost = page.getByTitle("New door (drag to move)");
+  await expect(ghost).toBeVisible();
+  await expect(page.getByText("Pinned on the house. Drag the pin if it's off.")).toBeVisible();
+  const address = (await page.getByRole("button", { name: /^Address:/ }).getAttribute("aria-label"))!.match(/^Address: (.+)\. Edit$/)![1];
+  const [{ n: before }] = await db`select count(*)::int as n from canvass_pins`;
+
+  // Nothing is saved until a status is tapped. Keyboard 1 = the first status (Not home).
+  await page.keyboard.press("1");
+  await expect(page.getByText(`Not home: ${address}`)).toBeVisible();
+  await expect(ghost).toBeHidden();
+  const [saved] = await db`select lat, lng from canvass_pins where address = ${address}`;
+  // Snapped onto the fake geocoder's house grid (0.0001°).
+  expect(Math.round(Number(saved.lat) * 10_000) / 10_000).toBeCloseTo(Number(saved.lat), 9);
+
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByText("Door removed")).toBeVisible();
+  const [{ n: after }] = await db`select count(*)::int as n from canvass_pins`;
+  expect(after).toBe(before);
+  await ctx.close();
+});
+
 test("canvassing: a 'come back' door gets a date, a reminder ahead of time, and shows on My day", async ({ browser }) => {
   const ctx = await browser.newContext({ geolocation: { latitude: 46.2391, longitude: -63.1322 }, permissions: ["geolocation"] });
   const page = await ctx.newPage();
   await signIn(page, OWNER.email, PW);
   await page.goto("/canvassing");
   await page.getByRole("button", { name: "Door here" }).click();
-  await page.getByLabel("Address").fill("12 Oak St");
+  await page.getByRole("button", { name: /^Address:/ }).click();
+  await page.getByRole("textbox", { name: "Address" }).fill("12 Oak St");
   await page.getByRole("complementary").getByRole("button", { name: "Come back", exact: true }).click();
   await expect(page.getByText("When should someone come back?")).toBeVisible();
   await page.getByRole("button", { name: "Tomorrow", exact: true }).click();

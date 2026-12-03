@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-03 — Faster door logging, lead pins that follow the address
+- Dropping a door on the map: tap the map (or Door here) and a pulsing pin appears. It isn't saved until you pick what happened. Drag it, or tap somewhere else, to move it. When the tap is just beside a house, the pin snaps onto it.
+- The street address fills in at the top; tap it to change it. The statuses come first as big buttons, and one tap saves the door. "Add a note first" is there if you want one.
+- Every saved door shows a toast with **Undo**. On a computer, 1 to 9 pick a status, N adds a note and Esc closes.
+- A lead's pin now always matches its address. Change the address (or pick a new spot on the map) and the pin moves, door pins included. Remove the address and a "New lead" pin goes away.
+- Leads imported from a spreadsheet are pinned too, without sending the new-lead auto-reply.
+
 ## 2026-12-03 — Easier numbers, addresses and new customers and jobs
 - Number boxes no longer need ".00". Type 120, 120.5, $1,250 or 99.999 and it's understood. Tapping a box that shows 0.00 selects it, so what you type replaces it.
 - Address boxes search as you type and fill in the city, province, postal code and map point when you pick a match. **Pick on map** lets you tap or drag a pin instead, and the street address is looked up for you. Addresses are looked up with OpenStreetMap (Photon); nothing else about the customer is sent.

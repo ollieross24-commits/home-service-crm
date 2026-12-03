@@ -153,6 +153,14 @@ export const updateLead = defineCommand({
     const custom = await validateCustomFields(tx, actor.organizationId, "lead", input.customFields ?? (cur.customFields as Record<string, unknown>));
     const { id, estimatedValue, customFields: _cf, ...rest } = input;
     void _cf;
+    const norm = (v: string | null | undefined) => (v ?? "").trim().toLowerCase();
+    const addressChanged =
+      norm(cur.addressLine1) !== norm(rest.addressLine1) || norm(cur.city) !== norm(rest.city) || norm(cur.province) !== norm(rest.province) || norm(cur.postalCode) !== norm(rest.postalCode);
+    const pointChanged = (rest.lat ?? null) !== cur.lat || (rest.lng ?? null) !== cur.lng;
+    // An edited address with no new map point gets looked up again; the old point would put the pin in the wrong place.
+    if (addressChanged && rest.lat == null) Object.assign(rest, { lat: null, lng: null });
+    // Saving the form without a point (older screens) keeps the one on file when the address didn't change.
+    if (!addressChanged && rest.lat == null) Object.assign(rest, { lat: cur.lat, lng: cur.lng });
     await tx
       .update(leads)
       .set({
@@ -163,7 +171,7 @@ export const updateLead = defineCommand({
         customFields: custom,
       })
       .where(eq(leads.id, id));
-    await emit({ type: "lead.updated", entityType: "lead", entityId: id });
+    await emit({ type: "lead.updated", entityType: "lead", entityId: id, payload: { addressChanged: addressChanged || (pointChanged && rest.lat != null) } });
   },
 });
 
@@ -480,7 +488,7 @@ export const importLeadsCsv = defineCommand({
       }
       if (phoneN) seenPhones.add(phoneN);
       if (d.email) seenEmails.add(d.email);
-      await tx.insert(leads).values({
+      const [made] = await tx.insert(leads).values({
         organizationId: actor.organizationId,
         firstName: d.firstName,
         lastName: d.lastName,
@@ -499,8 +507,10 @@ export const importLeadsCsv = defineCommand({
         estimatedValueCents: d.estimatedValue,
         message: d.message,
         createdBy: actor.userId,
-      });
+      }).returning({ id: leads.id });
       result.created++;
+      // Each imported lead with an address goes on the map (not "lead.created": that would auto-reply to everyone).
+      if (d.addressLine1) await emit({ type: "lead.imported", entityType: "lead", entityId: made.id });
     }
     await emit({ type: "leads.imported", payload: { created: result.created, skipped: result.skippedDuplicates, errors: result.errors.length } });
     return result;

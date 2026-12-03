@@ -11,6 +11,8 @@ export type Place = {
   country: string | null; // ISO 2-letter
   lat: number;
   lng: number;
+  /** For a tap on the map: where the matched building really is, so a pin can snap onto it. */
+  match?: { lat: number; lng: number };
 };
 
 export interface Geocoder {
@@ -100,8 +102,11 @@ export const fakeGeocoder: Geocoder = {
     return [{ label: `${line1}, Charlottetown, PE, C1A 1A1`, line1, city: "Charlottetown", province: "PE", postalCode: "C1A 1A1", country: "CA", lat: 46.2382, lng: -63.1311 }];
   },
   async reverse(lat, lng) {
-    const n = Math.abs(Math.round(lat * 10_000 + lng * 10_000)) % 90 + 10;
-    return { label: `${n} Test Rd, Charlottetown, PE, C1A 1A1`, line1: `${n} Test Rd`, city: "Charlottetown", province: "PE", postalCode: "C1A 1A1", country: "CA", lat, lng };
+    // Houses sit on a 0.0001° grid (about 10 m), so a tap snaps to the nearest one.
+    const hl = Math.round(lat * 10_000) / 10_000;
+    const hg = Math.round(lng * 10_000) / 10_000;
+    const n = (Math.abs(Math.round(hl * 10_000 + hg * 10_000)) % 90) + 10;
+    return { label: `${n} Test Rd, Charlottetown, PE, C1A 1A1`, line1: `${n} Test Rd`, city: "Charlottetown", province: "PE", postalCode: "C1A 1A1", country: "CA", lat: hl, lng: hg };
   },
 };
 
@@ -125,7 +130,7 @@ export async function placeAt(lat: number, lng: number): Promise<Place | null> {
   try {
     const p = await geocoder().reverse(lat, lng);
     // The lookup returns where the matched street or building is; keep the spot they actually tapped.
-    return p ? { ...p, lat, lng } : null;
+    return p ? { ...p, lat, lng, match: { lat: p.lat, lng: p.lng } } : null;
   } catch {
     return null;
   }

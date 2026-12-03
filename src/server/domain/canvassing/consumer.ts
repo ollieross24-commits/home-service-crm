@@ -16,3 +16,24 @@ registerConsumer({
     return (await pinLead(e.organizationId, e.entityId)) === "skipped" ? "skipped" : undefined;
   },
 });
+
+registerConsumer({
+  name: "canvassing.pin_imported_lead",
+  types: ["lead.imported"],
+  handle: async (e) => {
+    if (!e.entityId || e.occurredAt < PIN_LEADS_FROM) return "skipped";
+    const { pinLead } = await import("./lead-pins");
+    return (await pinLead(e.organizationId, e.entityId)) === "skipped" ? "skipped" : undefined;
+  },
+});
+
+registerConsumer({
+  name: "canvassing.sync_lead_pin",
+  types: ["lead.updated"],
+  handle: async (e) => {
+    if (!e.entityId || e.occurredAt < PIN_LEADS_FROM) return "skipped";
+    if (!(e.payload as { addressChanged?: boolean } | null)?.addressChanged) return "skipped";
+    const { syncLeadPin } = await import("./lead-pins");
+    return (await syncLeadPin(e.organizationId, e.entityId)) === "skipped" ? "skipped" : undefined;
+  },
+});

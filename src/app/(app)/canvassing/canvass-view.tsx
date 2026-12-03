@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { LayerGroup, Map as LMap, Marker } from "leaflet";
 import { TZDate } from "@date-fns/tz";
-import { BellRing, CalendarClock, Crosshair, Hexagon, LocateFixed, MapPin, Radio, Trash2, Trophy, UserPlus, X } from "lucide-react";
+import { BellRing, CalendarClock, Crosshair, Hexagon, LocateFixed, MapPin, Pencil, Plus, Radio, Trash2, Trophy, UserPlus, X } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -37,7 +37,17 @@ type Props = {
 };
 
 const PEI: [number, number] = [46.25, -63.13];
-type Selection = { kind: "pin"; pin: Pin } | { kind: "new"; lat: number; lng: number } | null;
+/** A new door isn't saved until a status is tapped; `n` keeps its panel (and any note) while the pin is dragged. */
+type Selection = { kind: "pin"; pin: Pin } | { kind: "new"; lat: number; lng: number; n: number; snapped?: boolean } | null;
+
+const GHOST_HTML = `<div class="cv-ghost"><span></span></div>`;
+/** Metres between two points (short distances). */
+function metres(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
+  const k = 111_320;
+  return Math.hypot((a.lat - b.lat) * k, (a.lng - b.lng) * k * Math.cos((a.lat * Math.PI) / 180));
+}
+/** Snap a tap onto the house the address belongs to, but only when it's clearly that house. */
+const SNAP_WITHIN_M = 30;
 
 // Small white glyphs so a pin reads without the legend. Unknown (custom) statuses get a plain dot.
 const GLYPH: Record<string, string> = {
@@ -87,7 +97,7 @@ export function CanvassView(p: Props) {
   const router = useRouter();
   const mapEl = useRef<HTMLDivElement>(null);
   const map = useRef<LMap | null>(null);
-  const layers = useRef<{ pins: LayerGroup; terr: LayerGroup; team: LayerGroup; draw: LayerGroup } | null>(null);
+  const layers = useRef<{ pins: LayerGroup; terr: LayerGroup; team: LayerGroup; draw: LayerGroup; ghost: LayerGroup } | null>(null);
   const L = useRef<typeof import("leaflet") | null>(null);
   const [ready, setReady] = useState(false);
   const [sel, setSel] = useState<Selection>(() => {
@@ -115,6 +125,7 @@ export function CanvassView(p: Props) {
     const fresh = p.pins.find((x) => x.id === sel.pin.id);
     return fresh ? { kind: "pin", pin: fresh } : null;
   })() : sel;
+  const newCount = useRef(0);
   const drawingRef = useRef(drawing);
   useEffect(() => {
     drawingRef.current = drawing;
@@ -129,11 +140,14 @@ export function CanvassView(p: Props) {
       L.current = leaflet;
       const m = leaflet.map(mapEl.current, { zoomControl: true }).setView(PEI, 12);
       leaflet.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, className: "cv-tiles", attribution: "&copy; OpenStreetMap contributors" }).addTo(m);
-      layers.current = { terr: leaflet.layerGroup().addTo(m), pins: leaflet.layerGroup().addTo(m), team: leaflet.layerGroup().addTo(m), draw: leaflet.layerGroup().addTo(m) };
+      layers.current = { terr: leaflet.layerGroup().addTo(m), pins: leaflet.layerGroup().addTo(m), team: leaflet.layerGroup().addTo(m), draw: leaflet.layerGroup().addTo(m), ghost: leaflet.layerGroup().addTo(m) };
       m.on("click", (e) => {
         if (drawingRef.current) setDrawing([...drawingRef.current, [e.latlng.lat, e.latlng.lng]]);
         else {
-          setSel({ kind: "new", lat: e.latlng.lat, lng: e.latlng.lng });
+          // A second tap while a new door is open just moves its pin; nothing is saved until a status is picked.
+          const lat = e.latlng.lat;
+          const lng = e.latlng.lng;
+          setSel((cur) => (cur?.kind === "new" ? { ...cur, lat, lng, snapped: false } : { kind: "new", lat, lng, n: ++newCount.current }));
           setTab("door");
         }
       });
@@ -224,6 +238,33 @@ export function CanvassView(p: Props) {
     }
   }, [ready, p.pins, hidden, statusById, onlyRevisits, selectedId, p.perms.manage, p.me, p.tz, zoom]);
 
+  // The new door's pin: pulsing, draggable, and nothing saved until a status is tapped.
+  const ghostLat = current?.kind === "new" ? current.lat : null;
+  const ghostLng = current?.kind === "new" ? current.lng : null;
+  useEffect(() => {
+    const lg = layers.current?.ghost;
+    if (!ready || !lg || !L.current) return;
+    lg.clearLayers();
+    if (ghostLat === null || ghostLng === null) return;
+    const mk = L.current.marker([ghostLat, ghostLng], {
+      icon: L.current.divIcon({ className: "", iconSize: [30, 30], iconAnchor: [15, 15], html: GHOST_HTML }),
+      draggable: true,
+      keyboard: true,
+      title: "New door (drag to move)",
+      zIndexOffset: 2000,
+    });
+    mk.on("dragend", () => {
+      const { lat, lng } = mk.getLatLng();
+      setSel((cur) => (cur?.kind === "new" ? { ...cur, lat, lng, snapped: false } : cur));
+    });
+    mk.addTo(lg);
+  }, [ready, ghostLat, ghostLng]);
+
+  const newDoor = (lat: number, lng: number) => {
+    setSel({ kind: "new", lat, lng, n: ++newCount.current });
+    setTab("door");
+  };
+
   const goTo = (pin: Pin) => {
     map.current?.setView([pin.lat, pin.lng], Math.max(map.current.getZoom(), 17));
     setSel({ kind: "pin", pin });
@@ -281,10 +322,7 @@ export function CanvassView(p: Props) {
             size="sm"
             onClick={async () => {
               const pos = await locate();
-              if (pos) {
-                setSel({ kind: "new", lat: pos.coords.latitude, lng: pos.coords.longitude });
-                setTab("door");
-              }
+              if (pos) newDoor(pos.coords.latitude, pos.coords.longitude);
             }}
           >
             <Crosshair /> Door here
@@ -341,8 +379,21 @@ export function CanvassView(p: Props) {
         {drawing && <TerritoryForm points={drawing} members={p.members} onDone={() => (setDrawing(null), router.refresh())} />}
         {tab === "board" ? (
           <Leaderboard board={p.board} />
+        ) : current?.kind === "new" ? (
+          <NewDoorPanel
+            key={`new-${current.n}`}
+            sel={current}
+            statuses={p.statuses}
+            members={p.members}
+            perms={p.perms}
+            me={p.me}
+            tz={p.tz}
+            onClose={() => setSel(null)}
+            onSaved={() => router.refresh()}
+            onSnap={(lat, lng) => setSel((cur) => (cur?.kind === "new" && cur.n === current.n ? { ...cur, lat, lng, snapped: true } : cur))}
+          />
         ) : current ? (
-          <DoorPanel key={current.kind === "pin" ? current.pin.id : `${current.lat},${current.lng}`} sel={current} statuses={p.statuses} statusById={statusById} perms={p.perms} me={p.me} members={p.members} tz={p.tz} onClose={() => setSel(null)} onSaved={() => router.refresh()} />
+          <DoorPanel key={current.pin.id} sel={current} statuses={p.statuses} statusById={statusById} perms={p.perms} me={p.me} members={p.members} tz={p.tz} onClose={() => setSel(null)} onSaved={() => router.refresh()} />
         ) : (
           <div className="space-y-3 p-4 text-[13.5px] text-muted-foreground">
             <p>Tap a door on the map, or press “Door here” to log the house you&apos;re standing at.</p>
@@ -377,6 +428,209 @@ export function CanvassView(p: Props) {
   );
 }
 
+/** Small round status mark with its glyph, the same as on the map. */
+function StatusMark({ s, size = 22 }: { s: Status; size?: number }) {
+  return (
+    <span
+      aria-hidden
+      className="grid shrink-0 place-items-center rounded-full text-white"
+      style={{ background: s.color, width: size, height: size }}
+      dangerouslySetInnerHTML={{
+        __html: s.key === "not_home" ? "" : `<svg viewBox="0 0 24 24" width="${Math.round(size * 0.62)}" height="${Math.round(size * 0.62)}" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">${GLYPH[s.key] ?? DOT}</svg>`,
+      }}
+    />
+  );
+}
+
+const isTyping = (el: EventTarget | null) => el instanceof HTMLElement && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
+
+/**
+ * Logging a new door: the address fills in by itself, one tap on what happened saves it, and Undo takes it back.
+ * Statuses come first so they're on screen without scrolling at the door.
+ */
+function NewDoorPanel({
+  sel,
+  statuses,
+  members,
+  perms,
+  me,
+  tz,
+  onClose,
+  onSaved,
+  onSnap,
+}: {
+  sel: Extract<NonNullable<Selection>, { kind: "new" }>;
+  statuses: Status[];
+  members: Props["members"];
+  perms: Props["perms"];
+  me: string;
+  tz: string;
+  onClose: () => void;
+  onSaved: () => void;
+  onSnap: (lat: number, lng: number) => void;
+}) {
+  const [pending, start] = useTransition();
+  const [address, setAddress] = useState("");
+  const [editing, setEditing] = useState(false);
+  const [finding, setFinding] = useState(true);
+  const [note, setNote] = useState("");
+  const [noteOpen, setNoteOpen] = useState(false);
+  const [asking, setAsking] = useState<string | null>(null); // come-back status id waiting for a date
+  const typed = useRef(false);
+  const choices = statuses.filter((s) => !SYSTEM_CANVASS_STATUSES.includes(s.key));
+  const { lat, lng, snapped } = sel;
+
+  // Look up the street address wherever the pin is; snap onto the house when the tap was just beside it.
+  useEffect(() => {
+    let alive = true;
+    const t = setTimeout(async () => {
+      const p = await placeAtAction(lat, lng).catch(() => null);
+      if (!alive) return;
+      setFinding(false);
+      if (p?.label && !typed.current) setAddress([p.line1, p.city].filter(Boolean).join(", ") || p.label);
+      const house = p?.match && p.line1 && /^\d/.test(p.line1) ? p.match : null;
+      if (house && !snapped) {
+        const d = metres(house, { lat, lng });
+        if (d > 0.5 && d <= SNAP_WITHIN_M) onSnap(house.lat, house.lng);
+      }
+    }, 150);
+    return () => {
+      alive = false;
+      clearTimeout(t);
+    };
+    // onSnap is stable for this panel's door; re-running on it would look the address up again for nothing.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lat, lng, snapped]);
+
+  const save = (s: Status, revisit: RevisitInput = null) =>
+    start(async () => {
+      const r = await dropPinAction({ lat, lng, statusId: s.id, address: address.trim() || undefined, note: note.trim() || undefined, revisit });
+      if (!r.ok) {
+        toast.error(r.message);
+        return;
+      }
+      navigator.vibrate?.(12);
+      const id = r.data?.id;
+      const where = address.trim() || "Door";
+      toast.success(revisit ? `${s.label}: ${where}. ${remindText(revisit, tz)}` : `${s.label}: ${where}`, {
+        action: id
+          ? {
+              label: "Undo",
+              onClick: async () => {
+                const u = await deletePinAction(id);
+                if (u.ok) toast("Door removed");
+                else toast.error(u.message);
+                onSaved();
+              },
+            }
+          : undefined,
+      });
+      onSaved();
+      onClose();
+    });
+
+  const tap = (s: Status) => (s.key === "come_back" ? setAsking(s.id) : save(s));
+
+  // On a keyboard: 1-9 picks a status, N adds a note, Esc closes.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || isTyping(e.target) || asking || pending) return;
+      if (e.key === "Escape") return onClose();
+      if (e.key.toLowerCase() === "n") {
+        e.preventDefault();
+        return setNoteOpen(true);
+      }
+      const i = Number(e.key) - 1;
+      if (Number.isInteger(i) && i >= 0 && i < choices.length) {
+        e.preventDefault();
+        tap(choices[i]);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
+  return (
+    <div className="space-y-3 p-4">
+      <div className="flex items-start gap-2">
+        <MapPin className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden />
+        <div className="min-w-0 flex-1">
+          {editing ? (
+            <Input
+              autoFocus
+              aria-label="Address"
+              value={address}
+              placeholder="12 Main St"
+              onChange={(e) => {
+                typed.current = true;
+                setAddress(e.target.value);
+              }}
+              onKeyDown={(e) => e.key === "Enter" && setEditing(false)}
+              onBlur={() => setEditing(false)}
+              className="h-8"
+            />
+          ) : (
+            <button type="button" onClick={() => setEditing(true)} className="group flex max-w-full items-center gap-1.5 text-left" aria-label={`Address: ${address || "none yet"}. Edit`}>
+              <span className={cn("truncate text-[15px] font-semibold", !address && "text-muted-foreground")} aria-live="polite">
+                {address || (finding ? "Finding the address…" : "New door")}
+              </span>
+              <Pencil className="size-3.5 shrink-0 text-muted-foreground opacity-60 group-hover:opacity-100" aria-hidden />
+            </button>
+          )}
+          <p className="mt-0.5 text-[12px] text-muted-foreground">{snapped ? "Pinned on the house. Drag the pin if it's off." : "Drag the pin or tap the map to move it."}</p>
+        </div>
+        <Button variant="ghost" size="icon-sm" aria-label="Close" onClick={onClose}>
+          <X />
+        </Button>
+      </div>
+
+      {asking ? (
+        <RevisitForm
+          tz={tz}
+          me={me}
+          members={perms.manage ? members : []}
+          initial={null}
+          title="When should someone come back?"
+          saveLabel="Save door"
+          pending={pending}
+          onCancel={() => setAsking(null)}
+          onSkip={() => save(choices.find((c) => c.id === asking)!)}
+          onSave={(rv) => save(choices.find((c) => c.id === asking)!, rv)}
+        />
+      ) : (
+        <div>
+          <p className="mb-2 text-[12.5px] font-medium text-muted-foreground">What happened? One tap saves it.</p>
+          <div className="grid grid-cols-2 gap-2" role="group" aria-label="What happened at this door">
+            {choices.map((s, i) => (
+              <button
+                key={s.id}
+                type="button"
+                disabled={pending}
+                onClick={() => tap(s)}
+                className="flex h-12 items-center gap-2.5 rounded-lg border border-border bg-surface px-3 text-left text-[14px] font-medium shadow-sm transition-[transform,background-color] hover:bg-surface-2 active:scale-[0.97] disabled:opacity-50"
+              >
+                <StatusMark s={s} />
+                <span className="min-w-0 flex-1 truncate">{s.label}</span>
+                {i < 9 && <kbd aria-hidden className="hidden rounded border border-border px-1 text-[10.5px] text-subtle-foreground [@media(hover:hover)]:inline">{i + 1}</kbd>}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {noteOpen || note ? (
+        <Textarea autoFocus={noteOpen && !note} aria-label="Note" rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Big house, gutters overflowing…" />
+      ) : (
+        !asking && (
+          <button type="button" onClick={() => setNoteOpen(true)} className="inline-flex items-center gap-1 text-[12.5px] font-medium text-primary hover:underline">
+            <Plus className="size-3.5" aria-hidden /> Add a note first
+          </button>
+        )
+      )}
+    </div>
+  );
+}
+
 function DoorPanel({
   sel,
   statuses,
@@ -404,25 +658,6 @@ function DoorPanel({
   const [note, setNote] = useState(sel.kind === "pin" ? (sel.pin.note ?? "") : "");
   const [address, setAddress] = useState(sel.kind === "pin" ? (sel.pin.address ?? "") : "");
   const [history, setHistory] = useState<Awaited<ReturnType<typeof historyAction>> | null>(null);
-  // A new pin fills in its own street address; anything they type wins.
-  const [finding, setFinding] = useState(sel.kind === "new");
-  const typedAddress = useRef(false);
-  const newLat = sel.kind === "new" ? sel.lat : null;
-  const newLng = sel.kind === "new" ? sel.lng : null;
-  useEffect(() => {
-    if (newLat === null || newLng === null) return;
-    let alive = true;
-    placeAtAction(newLat, newLng)
-      .catch(() => null)
-      .then((p) => {
-        if (!alive) return;
-        setFinding(false);
-        if (p?.label && !typedAddress.current) setAddress([p.line1, p.city].filter(Boolean).join(", ") || p.label);
-      });
-    return () => {
-      alive = false;
-    };
-  }, [newLat, newLng]);
   const [leadOpen, setLeadOpen] = useState(false);
   const pinId = sel.kind === "pin" ? sel.pin.id : null;
   const visits = sel.kind === "pin" ? sel.pin.visits : 0;
@@ -481,11 +716,8 @@ function DoorPanel({
           <Input
             id="door-address"
             value={address}
-            onChange={(e) => {
-              typedAddress.current = true;
-              setAddress(e.target.value);
-            }}
-            placeholder={finding ? "Finding the address…" : "12 Main St"}
+            onChange={(e) => setAddress(e.target.value)}
+            placeholder="12 Main St"
           />
           {sel.kind === "pin" && address !== (sel.pin.address ?? "") && (
             <Button size="sm" variant="secondary" loading={pending} onClick={() => start(async () => (await updatePinAction({ pinId: sel.pin.id, address, note }), onSaved()))}>
