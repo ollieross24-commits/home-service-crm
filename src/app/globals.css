@@ -340,3 +340,23 @@ select option:checked { background-color: var(--primary-soft); color: var(--fore
   background: #f59e0b;
   box-shadow: 0 0 0 2px #fff;
 }
+
+/* Sign-up: each screen slides in from the side it came from; the progress bar eases forward. */
+@keyframes ob-from-right { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
+@keyframes ob-from-left { from { opacity: 0; transform: translateX(-28px); } to { opacity: 1; transform: none; } }
+@keyframes ob-pop { 0% { opacity: 0; transform: translateY(8px) scale(0.98); } 100% { opacity: 1; transform: none; } }
+.ob-in-fwd { animation: ob-from-right 320ms cubic-bezier(0.22, 1, 0.36, 1); }
+.ob-in-back { animation: ob-from-left 320ms cubic-bezier(0.22, 1, 0.36, 1); }
+.ob-bar { transition: width 500ms cubic-bezier(0.34, 1.4, 0.64, 1); }
+.ob-press { transition: transform 120ms ease, background-color 150ms, border-color 150ms; }
+.ob-press:active { transform: scale(0.97); }
+.ob-tick { animation: ob-pop 420ms cubic-bezier(0.34, 1.4, 0.64, 1) both; }
+@media (prefers-reduced-motion: reduce) {
+  .ob-in-fwd, .ob-in-back, .ob-tick { animation: none; }
+  .ob-bar, .ob-press { transition: none; }
+  .ob-press:active { transform: none; }
+}
+
+/* Browser surfaces follow the palette too. */
+::selection { background: var(--primary-soft); color: var(--primary-soft-foreground); }
+input, textarea { caret-color: var(--primary); }

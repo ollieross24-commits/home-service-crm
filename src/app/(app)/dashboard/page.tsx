@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { AlertTriangle, CalendarX, CheckCircle2, Circle, Clock, FileClock, ListTodo, UserX } from "lucide-react";
-import { count, eq } from "drizzle-orm";
+import { AlertTriangle, CalendarX, CheckCircle2, Clock, FileClock, ListTodo, UserX } from "lucide-react";
+import { and, count, eq, gt, isNotNull } from "drizzle-orm";
 import { TZDate } from "@date-fns/tz";
 import { addDays, format } from "date-fns";
 import { requireActor } from "@/server/auth/context";
@@ -11,7 +11,8 @@ import { query } from "@/server/domain/_core/command";
 import { dashboardData, periodRange, revenuePanel, type Period } from "@/server/domain/dashboard";
 import { completedVsCollected, profitAndLoss, receivablesAging } from "@/server/domain/accounting";
 import { listPayments } from "@/server/domain/payments";
-import { customers, invitations, invoices, jobs, memberships, organizations, services } from "@/server/db/schema";
+import { canvassPins, customers, estimates, invitations, invoices, jobs, memberships, organizations, services } from "@/server/db/schema";
+import { firstWeekSteps, isGoal, isTeamSize } from "@/lib/onboarding";
 import { emailProviderStatus } from "@/server/integrations/email";
 import { ALL_NAV_ITEMS } from "@/components/shell/nav";
 import { formatInTz, greeting } from "@/lib/dates";
@@ -26,6 +27,7 @@ import { Badge } from "@/components/ui/badge";
 import { Avatar } from "@/components/ui/misc";
 import { JobStatusBadge } from "@/components/crm/status";
 import { RevenuePanel } from "./revenue-panel";
+import { FirstWeek } from "./first-week";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
@@ -57,23 +59,30 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       const [{ cust }] = await tx.select({ cust: count() }).from(customers).where(eq(customers.organizationId, actor.organizationId));
       const [{ jobN }] = await tx.select({ jobN: count() }).from(jobs).where(eq(jobs.organizationId, actor.organizationId));
       const [{ invN }] = await tx.select({ invN: count() }).from(invoices).where(eq(invoices.organizationId, actor.organizationId));
-      return { org, members, invites, svc, cust, jobN, invN };
+      const [{ priced }] = await tx.select({ priced: count() }).from(services).where(and(eq(services.organizationId, actor.organizationId), gt(services.defaultPriceCents, 0)));
+      const [{ sent }] = await tx.select({ sent: count() }).from(estimates).where(and(eq(estimates.organizationId, actor.organizationId), isNotNull(estimates.sentAt)));
+      const [{ doors }] = await tx.select({ doors: count() }).from(canvassPins).where(eq(canvassPins.organizationId, actor.organizationId));
+      return { org, members, invites, svc, cust, jobN, invN, priced, sent, doors };
     }),
   ]);
   const panel = d.showMoney ? await revenuePanel(actor, "month", 0, setup.org.settings.monthlyRevenueGoalCents ?? null) : null;
-  const steps = [
+  const ob = setup.org.settings.onboarding;
+  const firstWeek = firstWeekSteps(isGoal(ob?.goal) ? ob.goal : undefined, isTeamSize(ob?.teamSize) ? ob.teamSize : undefined, {
+    pricedServices: setup.priced,
+    customers: setup.cust,
+    quotesSent: setup.sent,
+    jobs: setup.jobN,
+    invoices: setup.invN,
+    cardPayments: Boolean(setup.org.stripeChargesEnabled),
+    teammates: setup.members - 1 + setup.invites,
+    doors: setup.doors,
+  });
+  const extras = [
     { label: "Company details", done: Boolean(setup.org.phone && setup.org.addressLine1 && setup.org.email), href: "/settings" },
-    { label: "Logo & branding", done: Boolean(setup.org.logoUrl), href: "/settings" },
-    { label: "Price book", done: setup.svc > 0, href: "/settings/pricebook" },
-    { label: "Invite your team", done: setup.members > 1 || setup.invites > 0, href: "/team?invite=1" },
-    { label: "Take card payments", done: Boolean(setup.org.stripeChargesEnabled), href: "/settings/billing" },
+    { label: "Logo", done: Boolean(setup.org.logoUrl), href: "/settings" },
     { label: "Google review link", done: Boolean(setup.org.settings.googleReviewUrl), href: "/settings/operations" },
-    { label: "Connect email sending", done: emailProviderStatus().connected, href: "/settings/integrations" },
-    { label: "First customer", done: setup.cust > 0, href: "/customers?new=1" },
-    { label: "First job", done: setup.jobN > 0, href: "/jobs/new" },
-    { label: "First invoice", done: setup.invN > 0, href: "/invoices" },
+    { label: "Email sending", done: emailProviderStatus().connected, href: "/settings/integrations" },
   ];
-  const doneCount = steps.filter((s) => s.done).length;
   const money = can(actor, "accounting.view")
     ? await (async () => {
         const pr = periodRange(period, tz);
@@ -126,19 +135,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         </div>
       </div>
 
-      {doneCount < steps.length && (
-        <Card>
-          <CardHeader title="Finish setting up" actions={<Badge tone="primary">{doneCount}/{steps.length}</Badge>} />
-          <CardBody className="flex flex-wrap gap-2">
-            {steps.map((s) => (
-              <Link key={s.label} href={s.href} className={cn("inline-flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1.5 text-[13px] hover:bg-surface-2", s.done && "text-muted-foreground")}>
-                {s.done ? <CheckCircle2 className="size-4 text-success" /> : <Circle className="size-4 text-subtle-foreground" />}
-                {s.label}
-              </Link>
-            ))}
-          </CardBody>
-        </Card>
-      )}
+      {can(actor, "settings.manage") && !ob?.hidden && <FirstWeek steps={firstWeek} extras={extras} />}
 
       {panel && <RevenuePanel initial={panel} tz={tz} currency={actor.currency} canSetGoal={can(actor, "settings.manage")} />}
 

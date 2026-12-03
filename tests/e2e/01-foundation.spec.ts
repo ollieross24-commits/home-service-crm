@@ -9,14 +9,21 @@ test("first run: owner creates account and business", async ({ page }) => {
   await page.goto("/");
   await expect(page).toHaveURL(/\/login/);
   await page.goto("/setup");
-  await page.getByLabel("Your name").fill(OWNER.name);
-  await page.getByLabel("Email").fill(OWNER.email);
-  await page.getByLabel("Password").fill(OWNER.password);
+  // One question per screen; tapping an answer moves on by itself.
+  await page.getByRole("radio", { name: /Service business/ }).check();
+  await expect(page.getByRole("heading", { name: "What do you offer?" })).toBeVisible();
+  await page.getByRole("checkbox", { name: "Soft Wash" }).uncheck();
+  await page.getByRole("checkbox", { name: "Christmas Lights" }).check();
   await page.getByRole("button", { name: "Continue" }).click();
-
-  await expect(page.getByText("Step 2 of 2")).toBeVisible();
+  await page.getByRole("radio", { name: "2 to 5 people" }).check();
+  await page.getByRole("radio", { name: /Winning more work/ }).check();
+  await expect(page.getByRole("heading", { name: "What's your business called?" })).toBeVisible();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByText("Enter your business name.")).toBeVisible();
   await page.getByLabel("Business name").fill("Ross' Washes");
-  await expect(page.getByRole("radio", { name: /Service business/i })).toBeChecked();
+  await page.getByLabel("Business name").press("Enter");
+
+  await expect(page.getByRole("heading", { name: "Where are you based?" })).toBeVisible();
   // The address follows the country: the US shows states and ZIP codes.
   await page.getByLabel("Country").selectOption("US");
   await expect(page.getByLabel("State")).toBeVisible();
@@ -24,14 +31,27 @@ test("first run: owner creates account and business", async ({ page }) => {
   await page.getByLabel("Country").selectOption("CA");
   await expect(page.getByLabel("Province or territory")).toHaveValue("PE");
   await fillAddress(page, { postal: "12345" });
-  await page.getByRole("button", { name: "Create business" }).click();
-  await expect(page.getByText(/valid postal code/i)).toBeVisible();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByText(/Enter a valid postal code/)).toBeVisible();
   await page.getByLabel("Postal code").fill("c1a4a2");
-  await page.getByRole("button", { name: "Create business" }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
+
+  await expect(page.getByRole("heading", { name: "Ross' Washes is ready to go" })).toBeVisible();
+  await expect(page.getByText("4 services in your price book")).toBeVisible();
+  await expect(page.getByText("Sales tax for Prince Edward Island")).toBeVisible();
+  await page.getByRole("button", { name: "Save my setup" }).click();
+  // The login comes last.
+  await page.getByLabel("Your name").fill(OWNER.name);
+  await page.getByLabel("Email").fill(OWNER.email);
+  await page.getByLabel("Password").fill(OWNER.password);
+  await page.getByRole("button", { name: "Create account" }).click();
 
   await page.waitForURL(/\/dashboard/);
   await expect(page.getByRole("heading", { name: /Good (morning|afternoon|evening), Ollie/ })).toBeVisible();
-  await expect(page.getByText("Finish setting up")).toBeVisible();
+  // The checklist follows the goal they picked: prices first, then a customer and a quote.
+  await expect(page.getByRole("heading", { name: "Your first week" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Open price book" })).toHaveCount(0); // window cleaning already has a price
+  await expect(page.getByRole("link", { name: "Add customer" })).toBeVisible();
 });
 
 test("sign-up stays open for new businesses (from the login page)", async ({ browser }) => {
@@ -39,7 +59,7 @@ test("sign-up stays open for new businesses (from the login page)", async ({ bro
   const page = await ctx.newPage();
   await page.goto("/login");
   await page.getByRole("link", { name: "Create an account" }).click();
-  await expect(page.getByRole("heading", { name: "Create your account" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "What kind of business do you run?" })).toBeVisible();
   await ctx.close();
 });
 

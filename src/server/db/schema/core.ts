@@ -43,6 +43,8 @@ export type OrgSettings = {
   chargeTax?: boolean;
   /** Monthly completed-revenue goal shown on the dashboard. */
   monthlyRevenueGoalCents?: number;
+  /** Sign-up answers: what they want first and how big the team is. Orders the first-week checklist. */
+  onboarding?: { goal?: "paid" | "schedule" | "quotes" | "doors"; teamSize?: "solo" | "small" | "medium" | "large"; hidden?: boolean };
 };
 
 export type Branding = { primaryColor?: string; accentColor?: string };

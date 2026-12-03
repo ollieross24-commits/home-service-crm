@@ -1,4 +1,5 @@
 import "server-only";
+import { SERVICE_CHOICES } from "@/lib/onboarding";
 import { sniffType } from "@/server/integrations/storage";
 import { z } from "zod";
 import { and, asc, count, eq, isNull, ne } from "drizzle-orm";
@@ -64,6 +65,10 @@ export const setupOrganizationInput = z.object({
   phone: z.string().trim().max(40).optional().or(z.literal("")),
   email: z.email().optional().or(z.literal("")),
   industries: z.array(z.enum(INDUSTRY_KEYS)).min(1, "Choose at least one").default(["exterior_cleaning"]),
+  goal: z.enum(["paid", "schedule", "quotes", "doors"]).optional(),
+  teamSize: z.enum(["solo", "small", "medium", "large"]).optional(),
+  /** Services picked at sign-up; empty means the usual four. */
+  services: z.array(z.enum(SERVICE_CHOICES)).max(SERVICE_CHOICES.length).optional(),
 });
 
 /**
@@ -127,6 +132,7 @@ export async function setupOrganization(userId: string, raw: z.input<typeof setu
         invoiceDueDays: 14,
         estimateValidDays: 30,
         minBookingNoticeHours: 24,
+        ...(input.goal || input.teamSize ? { onboarding: { goal: input.goal, teamSize: input.teamSize } } : {}),
       },
     });
     const roleIds = await seedSystemRoles(tx, orgId);
@@ -138,7 +144,7 @@ export async function setupOrganization(userId: string, raw: z.input<typeof setu
     if (hol.length) {
       await tx.insert(holidays).values(hol.map((h) => ({ organizationId: orgId, date: h.date, name: h.name, closed: true }))).onConflictDoNothing();
     }
-    await seedOrgDefaults(tx, orgId, input.industries);
+    await seedOrgDefaults(tx, orgId, input.industries, input.services);
     await ensureLedger(tx, orgId);
   });
   return { organizationId: orgId };
@@ -377,6 +383,18 @@ export async function listMyBusinesses(userId: string) {
     .where(and(eq(memberships.userId, userId), eq(memberships.status, "active"), isNull(organizations.deletedAt)))
     .orderBy(asc(memberships.createdAt));
 }
+
+/** The owner closes the first-week checklist on the dashboard. */
+export const hideFirstWeek = defineCommand({
+  name: "organizations.hideFirstWeek",
+  permission: "settings.manage",
+  input: z.object({}),
+  run: async ({ tx, actor }) => {
+    const [org] = await tx.select({ settings: organizations.settings }).from(organizations).where(eq(organizations.id, actor.organizationId));
+    const settings = org?.settings ?? {};
+    await tx.update(organizations).set({ settings: { ...settings, onboarding: { ...settings.onboarding, hidden: true } } }).where(eq(organizations.id, actor.organizationId));
+  },
+});
 
 export const setRevenueGoal = defineCommand({
   name: "organizations.setRevenueGoal",

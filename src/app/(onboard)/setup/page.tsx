@@ -7,7 +7,7 @@ import { getActor, getSession } from "@/server/auth/context";
 import { SetupForms } from "./setup-forms";
 import { publicSignupOpen } from "@/server/auth/auth";
 
-export const metadata: Metadata = { title: "Create your account" };
+export const metadata: Metadata = { title: "Get started" };
 
 /** Sign-up: create your login, then your business. Each business is separate from every other. */
 export default async function SetupPage() {
@@ -15,5 +15,5 @@ export default async function SetupPage() {
   if (session && (await getActor())) redirect("/dashboard");
   const [{ n }] = await systemDb().select({ n: count() }).from(organizations);
   if (n > 0 && !publicSignupOpen()) redirect(session ? "/no-access" : "/login");
-  return <SetupForms step={session ? "business" : "account"} defaultEmail={session?.user.email} />;
+  return <SetupForms signedIn={Boolean(session)} defaultEmail={session?.user.email} />;
 }
