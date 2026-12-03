@@ -260,6 +260,13 @@
       "when": 1796215275162,
       "tag": "0036_canvass_revisit",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1796318421290,
+      "tag": "0037_canvass_sessions",
+      "breakpoints": true
     }
   ]
 }

@@ -315,6 +315,16 @@ select option:checked { background-color: var(--primary-soft); color: var(--fore
 .leaflet-dragging .cv-ghost, .leaflet-marker-dragging .cv-ghost { cursor: grabbing; }
 @keyframes cv-drop { from { transform: translateY(-14px) scale(0.6); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .cv-ghost, .cv-ghost::after { animation: none; } }
+/* Territory label: the name over a pill saying whether it's time to knock it again. */
+.leaflet-tooltip.cv-terr { background: transparent; border: 0; box-shadow: none; padding: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; pointer-events: none; }
+.leaflet-tooltip.cv-terr::before { display: none; }
+.cv-far .cv-terr { display: none; }
+/* Zoom buttons sit under Start knocking on wide screens; phones pinch to zoom. */
+.cv-map .leaflet-top.leaflet-right { top: 48px; }
+@media (max-width: 1023px) { .cv-map .leaflet-control-zoom { display: none; } }
+.cv-terr__name { display: inline-flex; align-items: center; gap: 5px; border-radius: 6px; background: var(--surface); color: var(--foreground); padding: 2px 7px; font: 600 12px/1.4 var(--font-sans, system-ui), sans-serif; box-shadow: 0 1px 4px rgb(15 23 42 / 0.25); white-space: nowrap; }
+.cv-terr__name i { width: 8px; height: 8px; border-radius: 2px; }
+.cv-terr__state { border-radius: 999px; padding: 1px 7px; font: 600 11px/1.45 var(--font-sans, system-ui), sans-serif; color: #fff; box-shadow: 0 1px 3px rgb(15 23 42 / 0.25); white-space: nowrap; }
 .cv-cluster {
   position: relative;
   display: grid;

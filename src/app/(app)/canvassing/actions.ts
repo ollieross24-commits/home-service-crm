@@ -2,7 +2,7 @@
 import { placeAt } from "@/server/integrations/geocoding";
 import { revalidatePath } from "next/cache";
 import { requireActor } from "@/server/auth/context";
-import { deletePin, deleteTerritory, dropPin, leadFromPin, logVisit, pinHistory, saveTerritory, setRevisit, shareLocation, stopSharingLocation, updatePin } from "@/server/domain/canvassing";
+import { areaAudience, deletePin, deleteTerritory, dropPin, leadFromPin, logVisit, markTerritoryWorked, pinHistory, saveTerritory, setRevisit, shareLocation, startKnocking, stopKnocking, stopSharingLocation, textArea, updatePin } from "@/server/domain/canvassing";
 import { fromResult } from "@/server/actions/run";
 
 const done = <T,>(r: Parameters<typeof fromResult>[0], msg?: string) => {
@@ -53,4 +53,25 @@ export async function shareLocationAction(lat: number, lng: number, accuracy: nu
 }
 export async function stopSharingAction() {
   await stopSharingLocation(await requireActor(), {});
+}
+export async function markWorkedAction(id: string) {
+  return done(await markTerritoryWorked(await requireActor(), { id }), "Marked worked today");
+}
+export async function startKnockingAction(input: { plannedMinutes: number | null; lat: number | null; lng: number | null }) {
+  return done(await startKnocking(await requireActor(), input), "Knocking. Every door you log counts.");
+}
+export async function stopKnockingAction(input: { lat: number | null; lng: number | null }) {
+  return done(await stopKnocking(await requireActor(), input), "Session saved");
+}
+export async function areaAudienceAction(polygon: [number, number][]) {
+  try {
+    return { ok: true as const, ...(await areaAudience(await requireActor(), polygon)) };
+  } catch (e) {
+    return { ok: false as const, message: e instanceof Error ? e.message : "Couldn't count that area" };
+  }
+}
+export async function textAreaAction(polygon: [number, number][], body: string) {
+  const r = await textArea(await requireActor(), { polygon, body });
+  revalidatePath("/inbox");
+  return r;
 }

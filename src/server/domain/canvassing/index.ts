@@ -1,15 +1,16 @@
 import "server-only";
 import { z } from "zod";
-import { and, asc, eq, gte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, sql, type AnyColumn } from "drizzle-orm";
 import { systemDb, type Tx } from "@/server/db/client";
-import { canvassPins, canvassStatuses, canvassVisits, leadSources, memberships, organizations, teamLocations, territories, user } from "@/server/db/schema";
+import { addresses, canvassPins, canvassStatuses, canvassVisits, customers, knockSessions, leadSources, leads, memberships, organizations, teamLocations, territories, user } from "@/server/db/schema";
 import { notifyUser } from "../notifications";
 import { defineCommand, query } from "../_core/command";
 import { can, type Actor } from "../_core/actor";
 import { forbidden, invalid, notFound } from "../_core/errors";
 import { optEmail, optText } from "../_core/schemas";
 import { createLead } from "../leads";
-import { SYSTEM_CANVASS_STATUSES } from "@/lib/canvass";
+import { SYSTEM_CANVASS_STATUSES, bounds, inPolygon, streetOf } from "@/lib/canvass";
+import { sendSms } from "../inbox";
 
 export const DEFAULT_CANVASS_STATUSES = [
   { key: "not_home", label: "Not home", color: "#94a3b8", contact: false, sale: false },
@@ -39,7 +40,13 @@ export async function canvassMap(actor: Actor) {
     const [statuses, pins, terr] = await Promise.all([
       tx.select().from(canvassStatuses).where(and(eq(canvassStatuses.organizationId, actor.organizationId), eq(canvassStatuses.active, true))).orderBy(asc(canvassStatuses.sortOrder)),
       tx.select({ p: canvassPins, revisitName: user.name }).from(canvassPins).leftJoin(user, eq(user.id, canvassPins.revisitBy)).where(eq(canvassPins.organizationId, actor.organizationId)).limit(5000),
-      tx.select({ t: territories, assigneeName: user.name }).from(territories).leftJoin(user, eq(user.id, territories.assignedTo)).where(eq(territories.organizationId, actor.organizationId)),
+      // Reps see the areas they've been given; managers see them all.
+      tx
+        .select({ t: territories, assigneeName: user.name })
+        .from(territories)
+        .leftJoin(user, eq(user.id, territories.assignedTo))
+        .where(and(eq(territories.organizationId, actor.organizationId), can(actor, "canvassing.manage") ? undefined : eq(territories.assignedTo, actor.userId!)))
+        .orderBy(asc(territories.name)),
     ]);
     const team = can(actor, "canvassing.view_team_location")
       ? await tx
@@ -94,6 +101,13 @@ async function statusFor(tx: Tx, actor: Actor, statusId: string) {
   return s;
 }
 
+/** A knock inside a territory makes it "worked today", which turns it red for the next 3 months. */
+async function markWorked(tx: Tx, organizationId: string, lat: number, lng: number, at: Date) {
+  const all = await tx.select({ id: territories.id, polygon: territories.polygon }).from(territories).where(eq(territories.organizationId, organizationId));
+  const hit = all.filter((t) => inPolygon(lat, lng, t.polygon)).map((t) => t.id);
+  if (hit.length) await tx.update(territories).set({ lastWorkedAt: at }).where(inArray(territories.id, hit));
+}
+
 export const dropPin = defineCommand({
   name: "canvass.dropPin",
   permission: "canvassing.view",
@@ -107,6 +121,7 @@ export const dropPin = defineCommand({
       .values({ organizationId: actor.organizationId, lat: input.lat, lng: input.lng, address: input.address, statusId: input.statusId, note: input.note, visitCount: 1, lastVisitedAt: now, lastVisitedBy: actor.userId, createdBy: actor.userId, ...rv })
       .returning({ id: canvassPins.id });
     await tx.insert(canvassVisits).values({ organizationId: actor.organizationId, pinId: p.id, userId: actor.userId, statusId: input.statusId, note: input.note, lat: input.lat, lng: input.lng });
+    await markWorked(tx, actor.organizationId, input.lat, input.lng, now);
     await emit({ type: "canvass.visit", entityType: "canvass_pin", entityId: p.id, payload: { statusId: input.statusId } });
     return p;
   },
@@ -126,6 +141,7 @@ export const logVisit = defineCommand({
       // A new knock settles any come-back that was due; a fresh one can be set with this visit.
       .set({ statusId: input.statusId, visitCount: sql`${canvassPins.visitCount} + 1`, lastVisitedAt: new Date(), lastVisitedBy: actor.userId, ...(input.note ? { note: input.note } : {}), ...(await revisitFields(tx, actor, input.revisit)) })
       .where(eq(canvassPins.id, p.id));
+    await markWorked(tx, actor.organizationId, p.lat, p.lng, new Date());
     await emit({ type: "canvass.visit", entityType: "canvass_pin", entityId: p.id, payload: { statusId: input.statusId } });
   },
 });
@@ -245,13 +261,33 @@ export const saveTerritory = defineCommand({
       if (!m) throw invalid("Choose an active team member");
     }
     const values = { name: input.name, color: input.color, polygon: input.polygon, assignedTo: input.assignedTo };
+    const tell = async (id: string, before: string | null) => {
+      if (input.assignedTo && input.assignedTo !== before && input.assignedTo !== actor.userId)
+        await notifyUser(actor.organizationId, input.assignedTo, { type: "canvass.territory", title: `You've been given ${input.name}`, body: `${actor.userName} assigned you this area to knock.`, link: `/canvassing?territory=${id}` });
+    };
     if (input.id) {
-      const [t] = await tx.update(territories).set(values).where(and(eq(territories.id, input.id), eq(territories.organizationId, actor.organizationId))).returning({ id: territories.id });
-      if (!t) throw notFound("Territory");
-      return t;
+      const [old] = await tx.select({ assignedTo: territories.assignedTo }).from(territories).where(and(eq(territories.id, input.id), eq(territories.organizationId, actor.organizationId)));
+      if (!old) throw notFound("Territory");
+      await tx.update(territories).set(values).where(eq(territories.id, input.id));
+      await tell(input.id, old.assignedTo);
+      return { id: input.id };
     }
     const [t] = await tx.insert(territories).values({ organizationId: actor.organizationId, ...values }).returning({ id: territories.id });
+    await tell(t.id, null);
     return t;
+  },
+});
+
+/** "Mark worked today" for an area knocked without logging every door. Managers, or the rep it's assigned to. */
+export const markTerritoryWorked = defineCommand({
+  name: "canvass.markTerritoryWorked",
+  permission: "canvassing.view",
+  input: z.object({ id: z.uuid() }),
+  run: async ({ tx, actor }, input) => {
+    const [t] = await tx.select().from(territories).where(and(eq(territories.id, input.id), eq(territories.organizationId, actor.organizationId)));
+    if (!t) throw notFound("Territory");
+    if (!can(actor, "canvassing.manage") && t.assignedTo !== actor.userId) throw forbidden("Only a manager or the rep it's assigned to can mark it.");
+    await tx.update(territories).set({ lastWorkedAt: new Date() }).where(eq(territories.id, t.id));
   },
 });
 
@@ -273,6 +309,10 @@ export const shareLocation = defineCommand({
   run: async ({ tx, actor }, input) => {
     const values = { lat: input.lat, lng: input.lng, accuracy: input.accuracy ?? null, recordedAt: new Date() };
     await tx.insert(teamLocations).values({ organizationId: actor.organizationId, userId: actor.userId!, ...values }).onConflictDoUpdate({ target: [teamLocations.organizationId, teamLocations.userId], set: values });
+    // While knocking, keep the trail (about one point a minute, capped so a forgotten session can't grow forever).
+    await tx.execute(sql`
+      update knock_sessions set path = path || jsonb_build_array(jsonb_build_array(${input.lat}::float8, ${input.lng}::float8, ${Date.now()}::bigint))
+      where organization_id = ${actor.organizationId} and user_id = ${actor.userId} and ended_at is null and jsonb_array_length(path) < 720`);
   },
 });
 
@@ -308,4 +348,186 @@ export async function canvassLeaderboard(actor: Actor, since: Date) {
       order by sales desc, leads desc, doors desc`);
     return rows.map((r) => ({ userId: r.user_id, name: r.name, doors: r.doors, contacts: r.contacts, sales: r.sales, leads: r.leads }));
   });
+}
+
+// ---------- Knocking sessions ----------
+
+const MAX_SESSION_H = 12;
+
+export const startKnocking = defineCommand({
+  name: "canvass.startKnocking",
+  permission: "canvassing.view",
+  input: z.object({ plannedMinutes: z.coerce.number().int().min(15).max(MAX_SESSION_H * 60).optional().nullable(), lat: z.coerce.number().min(-90).max(90).optional().nullable(), lng: z.coerce.number().min(-180).max(180).optional().nullable() }),
+  run: async ({ tx, actor }, input) => {
+    // One open session per person: starting again closes the old one.
+    await tx.update(knockSessions).set({ endedAt: new Date() }).where(and(eq(knockSessions.organizationId, actor.organizationId), eq(knockSessions.userId, actor.userId!), isNull(knockSessions.endedAt)));
+    let territoryId: string | null = null;
+    if (input.lat != null && input.lng != null) {
+      const all = await tx.select({ id: territories.id, polygon: territories.polygon }).from(territories).where(eq(territories.organizationId, actor.organizationId));
+      territoryId = all.find((t) => inPolygon(input.lat!, input.lng!, t.polygon))?.id ?? null;
+    }
+    const path: [number, number, number][] = input.lat != null && input.lng != null ? [[input.lat, input.lng, Date.now()]] : [];
+    const [k] = await tx.insert(knockSessions).values({ organizationId: actor.organizationId, userId: actor.userId!, plannedMinutes: input.plannedMinutes ?? null, territoryId, path }).returning({ id: knockSessions.id });
+    return k;
+  },
+});
+
+export const stopKnocking = defineCommand({
+  name: "canvass.stopKnocking",
+  permission: "canvassing.view",
+  input: z.object({ lat: z.coerce.number().optional().nullable(), lng: z.coerce.number().optional().nullable() }),
+  run: async ({ tx, actor }, input) => {
+    const extra = input.lat != null && input.lng != null ? sql`path || jsonb_build_array(jsonb_build_array(${input.lat}::float8, ${input.lng}::float8, ${Date.now()}::bigint))` : sql`path`;
+    const rows = await tx.execute<{ id: string }>(sql`
+      update knock_sessions set ended_at = now(), path = ${extra}
+      where organization_id = ${actor.organizationId} and user_id = ${actor.userId} and ended_at is null returning id`);
+    if (!rows.length) throw notFound("Knocking session");
+    return { id: rows[0].id };
+  },
+});
+
+export type SessionStats = {
+  id: string;
+  userId: string;
+  name: string;
+  startedAt: string;
+  endedAt: string | null;
+  plannedMinutes: number | null;
+  territory: string | null;
+  minutes: number;
+  doors: number;
+  talks: number;
+  sales: number;
+  revenueCents: number;
+  streets: string[];
+  street: string | null;
+  last: { lat: number; lng: number } | null;
+};
+
+/** Sessions with their numbers, counted from that person's visits between start and stop. */
+async function sessionsWithStats(tx: Tx, organizationId: string, where: ReturnType<typeof and>, limit: number): Promise<SessionStats[]> {
+  const rows = await tx
+    .select({ k: knockSessions, name: user.name, territory: territories.name })
+    .from(knockSessions)
+    .innerJoin(user, eq(user.id, knockSessions.userId))
+    .leftJoin(territories, eq(territories.id, knockSessions.territoryId))
+    .where(and(eq(knockSessions.organizationId, organizationId), where))
+    .orderBy(desc(knockSessions.startedAt))
+    .limit(limit);
+  const out: SessionStats[] = [];
+  for (const { k, name, territory } of rows) {
+    const end = k.endedAt ?? new Date();
+    const visits = await tx
+      .select({ address: canvassPins.address, contact: canvassStatuses.contact, sale: canvassStatuses.sale, at: canvassVisits.createdAt })
+      .from(canvassVisits)
+      .innerJoin(canvassPins, eq(canvassPins.id, canvassVisits.pinId))
+      .leftJoin(canvassStatuses, eq(canvassStatuses.id, canvassVisits.statusId))
+      .where(and(eq(canvassVisits.organizationId, organizationId), eq(canvassVisits.userId, k.userId), gte(canvassVisits.createdAt, k.startedAt), sql`${canvassVisits.createdAt} <= ${end.toISOString()}`))
+      .orderBy(asc(canvassVisits.createdAt));
+    const [rev] = await tx.execute<{ cents: number }>(sql`
+      select coalesce(sum(total_cents), 0)::int as cents from estimates
+      where organization_id = ${organizationId} and created_by = ${k.userId} and created_at >= ${k.startedAt.toISOString()} and created_at <= ${end.toISOString()} and deleted_at is null`);
+    const streets = [...new Set(visits.map((v) => streetOf(v.address)).filter(Boolean) as string[])];
+    const lastPoint = k.path.at(-1);
+    out.push({
+      id: k.id,
+      userId: k.userId,
+      name,
+      startedAt: k.startedAt.toISOString(),
+      endedAt: k.endedAt?.toISOString() ?? null,
+      plannedMinutes: k.plannedMinutes,
+      territory,
+      minutes: Math.max(0, Math.round((end.getTime() - k.startedAt.getTime()) / 60000)),
+      doors: visits.length,
+      talks: visits.filter((v) => v.contact).length,
+      sales: visits.filter((v) => v.sale).length,
+      revenueCents: rev?.cents ?? 0,
+      streets,
+      street: streetOf(visits.at(-1)?.address) ?? null,
+      last: lastPoint ? { lat: lastPoint[0], lng: lastPoint[1] } : null,
+    });
+  }
+  return out;
+}
+
+/** The session this person has open, if any. Sessions left running past 12 hours are closed. */
+export async function mySession(actor: Actor) {
+  return query(actor, "canvassing.view", async (tx) => {
+    await tx.execute(sql`update knock_sessions set ended_at = started_at + make_interval(hours => ${MAX_SESSION_H}) where organization_id = ${actor.organizationId} and ended_at is null and started_at < now() - make_interval(hours => ${MAX_SESSION_H})`);
+    const [s] = await sessionsWithStats(tx, actor.organizationId, and(eq(knockSessions.userId, actor.userId!), isNull(knockSessions.endedAt)), 1);
+    return s ?? null;
+  });
+}
+
+/** Recent sessions: the whole team for managers, your own otherwise. */
+export async function recentSessions(actor: Actor, limit = 30) {
+  return query(actor, "canvassing.view", (tx) => sessionsWithStats(tx, actor.organizationId, can(actor, "canvassing.manage") ? undefined : eq(knockSessions.userId, actor.userId!), limit));
+}
+
+// ---------- Text an area ----------
+
+const areaInput = z.object({ polygon: z.array(z.tuple([z.number().min(-90).max(90), z.number().min(-180).max(180)])).min(3).max(200) });
+
+type AreaContact = { kind: "customer" | "lead"; id: string; name: string; phone: string | null; ok: boolean };
+
+/**
+ * Who lives inside an area: customers (by their addresses) and leads (by their pin). Only people who may get
+ * marketing texts are reachable: customers who haven't opted out, leads who ticked "send me offers".
+ */
+async function areaContacts(tx: Tx, organizationId: string, polygon: [number, number][]): Promise<AreaContact[]> {
+  const b = bounds(polygon);
+  const inBox = (lat: AnyColumn, lng: AnyColumn) => sql`${lat} between ${b.minLat} and ${b.maxLat} and ${lng} between ${b.minLng} and ${b.maxLng}`;
+  const cust = await tx
+    .select({ id: customers.id, name: customers.displayName, phone: customers.phone, smsOptIn: customers.smsOptIn, lat: addresses.lat, lng: addresses.lng })
+    .from(addresses)
+    .innerJoin(customers, eq(customers.id, addresses.customerId))
+    .where(and(eq(addresses.organizationId, organizationId), isNull(addresses.deletedAt), isNull(customers.deletedAt), inBox(addresses.lat, addresses.lng)));
+  const lds = await tx
+    .select({ id: leads.id, name: leads.displayName, phone: leads.phone, consent: leads.marketingConsentAt, customerId: leads.customerId, lat: leads.lat, lng: leads.lng })
+    .from(leads)
+    .where(and(eq(leads.organizationId, organizationId), isNull(leads.deletedAt), inBox(leads.lat, leads.lng)));
+  const out = new Map<string, AreaContact>();
+  for (const c of cust) if (inPolygon(c.lat!, c.lng!, polygon) && !out.has(`c:${c.id}`)) out.set(`c:${c.id}`, { kind: "customer", id: c.id, name: c.name, phone: c.phone, ok: !!c.phone && c.smsOptIn });
+  for (const l of lds) if (!l.customerId && inPolygon(l.lat!, l.lng!, polygon)) out.set(`l:${l.id}`, { kind: "lead", id: l.id, name: l.name, phone: l.phone, ok: !!l.phone && !!l.consent });
+  // One text per phone number.
+  const seen = new Set<string>();
+  return [...out.values()].map((c) => {
+    const key = (c.phone ?? "").replace(/\D/g, "").slice(-10);
+    if (c.ok && seen.has(key)) return { ...c, ok: false };
+    if (c.ok) seen.add(key);
+    return c;
+  });
+}
+
+export async function areaAudience(actor: Actor, polygon: [number, number][]) {
+  const { polygon: poly } = areaInput.parse({ polygon });
+  return query(actor, "canvassing.manage", async (tx) => {
+    const all = await areaContacts(tx, actor.organizationId, poly);
+    return { reachable: all.filter((c) => c.ok).length, skipped: all.filter((c) => !c.ok).length, sample: all.filter((c) => c.ok).slice(0, 5).map((c) => c.name) };
+  });
+}
+
+export const MAX_AREA_TEXTS = 500;
+
+/** Texts everyone reachable inside an area. "Reply STOP to opt out" is added (Canada's anti-spam law). */
+export async function textArea(actor: Actor, raw: { polygon: [number, number][]; body: string }) {
+  const input = areaInput.extend({ body: z.string().trim().min(5, "Write the message").max(300, "Keep it under 300 characters") }).safeParse(raw);
+  if (!input.success) return { ok: false as const, message: input.error.issues[0]?.message ?? "Check the message" };
+  if (!can(actor, "canvassing.manage") || !can(actor, "inbox.send")) return { ok: false as const, message: "You don't have permission to text an area." };
+  const people = (await query(actor, "canvassing.manage", (tx) => areaContacts(tx, actor.organizationId, input.data.polygon))).filter((c) => c.ok);
+  if (!people.length) return { ok: false as const, message: "Nobody in that area can be texted." };
+  if (people.length > MAX_AREA_TEXTS) return { ok: false as const, message: `That's ${people.length} people. Draw a smaller area (up to ${MAX_AREA_TEXTS}).` };
+  const body = `${input.data.body} Reply STOP to opt out.`;
+  let sent = 0;
+  let notSent = 0;
+  let why: string | null = null;
+  for (const c of people) {
+    const r = await sendSms(actor, c.kind === "customer" ? { customerId: c.id, body, category: "canvass.area_text" } : { phone: c.phone!, body, category: "canvass.area_text" });
+    if (r.ok && (r.data.status === "sent" || r.data.status === "queued")) sent++;
+    else {
+      notSent++;
+      why ??= r.ok ? (r.data.error ?? null) : r.error.message;
+    }
+  }
+  return { ok: true as const, sent, notSent, why };
 }

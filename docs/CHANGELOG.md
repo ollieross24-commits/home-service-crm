@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-03 — Territories, knock timing and knocking sessions
+- Territories are coloured by when they were last worked: red **Don't knock** for 3 months, amber **Almost ready** from 3 to 4 months, green **Good to knock** after that. Each one has its name and state on the map.
+- Switch the map's door colours from **Outcome** to **Knock timing** to see the same rule door by door. Only doors that were knocked show red; houses with no pin haven't been knocked and are fine. Tap a door to see when it's ready again.
+- A territory counts as worked whenever a door inside it is logged. **Worked today** marks it by hand.
+- The new **Territories** tab lists every area with its state, who it's assigned to, the doors logged inside and buttons to show it, edit it (name, rep, colour), text it or delete it. Assigning a rep sends them a notification.
+- Sales reps only see the territories assigned to them, and their map opens on them.
+- **Start knocking** starts a session: pick 1 to 4 hours or no set end. A timer sits in the corner of the map with doors and doors per hour. Tap it for the full session: time left, doors, talks, sales, revenue quoted, per-hour rates and the streets you've worked, with **Keep knocking** and **Stop**. Your location is shared with the office while you're out.
+- The **Sessions** tab keeps every session: you see yours, owners see the whole team.
+- **Text an area**: outline houses on the map or pick a territory. Squall counts who can be texted there (customers who allow texts and leads who agreed to hear from you) before you write the message, and adds "Reply STOP to opt out."
+- **My day** now only shows for technicians and sales reps.
+
 ## 2026-12-03 — Photos on website forms
 - Website forms have a new **Photos** question. Customers can take pictures or pick them from their phone (up to 6). Each photo is shrunk on their phone before sending, so it goes quickly even on mobile data.
 - New forms include "Photos of the job (optional)". To add it to an existing form, open the form and add a question of type Photos.

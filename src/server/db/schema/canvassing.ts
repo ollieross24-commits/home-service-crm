@@ -36,6 +36,8 @@ export const territories = pgTable("territories", {
   /** Polygon as [lat, lng] points. */
   polygon: jsonb("polygon").$type<[number, number][]>().notNull(),
   assignedTo: uuid("assigned_to").references(() => user.id, { onDelete: "set null" }),
+  /** Last time doors were knocked inside it. Drives the colour: under 3 months red, 3 to 4 amber, then green. */
+  lastWorkedAt: tstz("last_worked_at"),
   ...timestamps(),
 });
 
@@ -100,4 +102,27 @@ export const teamLocations = pgTable(
     recordedAt: tstz("recorded_at").notNull().defaultNow(),
   },
   (t) => [uniqueIndex("team_locations_org_user_uq").on(t.organizationId, t.userId)],
+);
+
+/**
+ * A rep's knocking session: from "Start knocking" to "Stop". Doors, talks and sales are counted from their visits in
+ * that window; the path is where their phone was, about once a minute.
+ */
+export const knockSessions = pgTable(
+  "knock_sessions",
+  {
+    id: id(),
+    organizationId: org(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    startedAt: tstz("started_at").notNull().defaultNow(),
+    endedAt: tstz("ended_at"),
+    /** How long they meant to knock, for the "time left" clock. Null means no set end. */
+    plannedMinutes: integer("planned_minutes"),
+    territoryId: uuid("territory_id").references(() => territories.id, { onDelete: "set null" }),
+    path: jsonb("path").$type<[number, number, number][]>().notNull().default([]),
+    createdAt: tstz("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("knock_sessions_org_user_idx").on(t.organizationId, t.userId, t.startedAt)],
 );

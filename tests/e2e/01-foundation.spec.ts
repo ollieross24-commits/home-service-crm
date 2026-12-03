@@ -151,6 +151,9 @@ test("owner gets notified, then deactivates the technician who loses access", as
   await tech.getByLabel("Password").fill(TECH.password);
   await tech.getByRole("button", { name: "Sign in" }).click();
   await tech.waitForURL(/\/field/);
+  // My day is in the technician's menu, and not in the owner's.
+  await expect(tech.getByRole("link", { name: "My day", exact: true }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "My day", exact: true })).toHaveCount(0);
 
   await page.goto("/team");
   await page.getByRole("button", { name: "Actions for Cohen Stewart" }).click();

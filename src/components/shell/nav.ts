@@ -12,6 +12,8 @@ export type NavItem = {
   description: string;
   /** Only shown to businesses that run this industry. */
   industry?: "vending" | "exterior_cleaning";
+  /** Only for people whose role is Technician or Sales rep (My day). */
+  fieldRoles?: boolean;
 };
 
 export type NavGroup = {
@@ -33,7 +35,7 @@ export const NAV: NavGroup[] = [
     label: "Overview",
     pinned: true,
     items: [
-      { key: "field", label: "My day", href: "/field", icon: "Sun", anyOf: ["jobs.update_status"], phase: 2, industry: "exterior_cleaning", description: "Your jobs today: call, text, get directions, update the status." },
+      { key: "field", label: "My day", href: "/field", icon: "Sun", anyOf: ["jobs.update_status", "jobs.view_assigned"], fieldRoles: true, phase: 2, industry: "exterior_cleaning", description: "Your jobs today: call, text, get directions, update the status." },
       { key: "dashboard", label: "Dashboard", href: "/dashboard", icon: "LayoutDashboard", anyOf: ["dashboard.view"], phase: 2, industry: "exterior_cleaning", description: "Today's jobs, money and anything waiting on you." },
       { key: "calendar", label: "Schedule", href: "/calendar", icon: "CalendarDays", anyOf: ["calendar.view"], phase: 2, industry: "exterior_cleaning", description: "Drag jobs onto days and crews." },
       { key: "inbox", label: "Inbox", href: "/inbox", icon: "Inbox", anyOf: ["inbox.view"], phase: 6, description: "Customer texts and team chat." },

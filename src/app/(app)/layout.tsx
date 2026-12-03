@@ -13,6 +13,9 @@ import { listMyNotifications } from "@/server/domain/notifications";
 import { AppShell } from "@/components/shell/app-shell";
 import { LIVE_MODULES, NAV, QUICK_ACTIONS } from "@/components/shell/nav";
 
+/** My day is for people out in the field; owners and office staff run things from the dashboard. */
+const FIELD_ROLES = new Set(["technician", "sales"]);
+
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const actor = await requireActor();
   const [org] = await systemDb().select({ billingStatus: organizations.billingStatus, trialEndsAt: organizations.trialEndsAt, billingPeriodEnd: organizations.billingPeriodEnd, settings: organizations.settings }).from(organizations).where(eq(organizations.id, actor.organizationId));
@@ -23,7 +26,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const menu = actor.roleKey && actor.roleKey !== "owner" ? org?.settings.roleMenus?.[actor.roleKey] : undefined;
   const groups = NAV.map((g) => ({
     ...g,
-    items: g.items.filter((i) => canAny(actor, i.anyOf) && (!i.industry || (actor.industries ?? []).includes(i.industry)) && (g.key === "system" || !menu || menu.includes(i.key))),
+    items: g.items.filter((i) => canAny(actor, i.anyOf) && (!i.fieldRoles || FIELD_ROLES.has(actor.roleKey ?? "")) && (!i.industry || (actor.industries ?? []).includes(i.industry)) && (g.key === "system" || !menu || menu.includes(i.key))),
   })).filter((g) => g.items.length > 0);
   const visible = new Set(groups.flatMap((g) => g.items.map((i) => i.key)));
   const quickActions = QUICK_ACTIONS.filter((a) => LIVE_MODULES.has(a.module) && visible.has(a.module) && canAny(actor, a.anyOf)).map(({ label, href, module }) => ({ label, href, module }));

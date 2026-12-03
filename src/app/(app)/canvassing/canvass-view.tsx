@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { LayerGroup, Map as LMap, Marker } from "leaflet";
 import { TZDate } from "@date-fns/tz";
-import { BellRing, CalendarClock, Crosshair, Hexagon, LocateFixed, MapPin, Pencil, Plus, Radio, Trash2, Trophy, UserPlus, X } from "lucide-react";
+import { BellRing, CalendarClock, Crosshair, Hexagon, History, LocateFixed, MapPin, MessageSquareText, Pencil, Play, Plus, Radio, Shapes, Trash2, Trophy, UserPlus, X } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -14,17 +14,18 @@ import { Field } from "@/components/ui/field";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
-import { SYSTEM_CANVASS_STATUSES } from "@/lib/canvass";
+import { inPolygon, KNOCK_STATE, knockState, SYSTEM_CANVASS_STATUSES, type KnockState } from "@/lib/canvass";
+import type { SessionStats } from "@/server/domain/canvassing";
+import { AreaTextPanel, KnockPill, restLine, SessionChip, SessionDialog, SessionsList, StartKnockingDialog, TerritoryForm, TerritoryList, type Territory } from "./knock";
 import type { RevisitInput } from "./actions";
-import { deletePinAction, deleteTerritoryAction, dropPinAction, historyAction, leadFromPinAction, logVisitAction, saveTerritoryAction, setRevisitAction, shareLocationAction, stopSharingAction, updatePinAction } from "./actions";
+import { deletePinAction, dropPinAction, historyAction, leadFromPinAction, logVisitAction, setRevisitAction, shareLocationAction, stopSharingAction, updatePinAction } from "./actions";
 import { placeAtAction } from "@/app/(app)/crm-actions";
 
 type Status = { id: string; key: string; label: string; color: string };
-type Pin = { id: string; lat: number; lng: number; address: string | null; statusId: string | null; note: string | null; visits: number; lastVisitedAt: string | null; leadId: string | null; createdBy: string | null; revisitAt: string | null; revisitBy: string | null; revisitName: string | null; revisitRemind: string };
-type Territory = { id: string; name: string; color: string; polygon: [number, number][]; assignedTo: string | null; assigneeName: string | null };
+type Pin = { id: string; lat: number; lng: number; address: string | null; statusId: string | null; note: string | null; visits: number; lastVisitedAt: string | null; lastVisitedBy: string | null; leadId: string | null; createdBy: string | null; revisitAt: string | null; revisitBy: string | null; revisitName: string | null; revisitRemind: string };
 type Props = {
   me: string;
-  perms: { manage: boolean; createLead: boolean; seeTeam: boolean };
+  perms: { manage: boolean; createLead: boolean; seeTeam: boolean; textArea: boolean };
   statuses: Status[];
   pins: Pin[];
   territories: Territory[];
@@ -32,6 +33,11 @@ type Props = {
   board: { period: string; rows: { userId: string; name: string; doors: number; contacts: number; sales: number; leads: number }[] };
   members: { userId: string; name: string }[];
   focusDoor: string | null;
+  focusTerritory: string | null;
+  initialView: "map" | "territories";
+  session: SessionStats | null;
+  sessions: SessionStats[];
+  currency?: string;
   showRevisits: boolean;
   tz: string;
 };
@@ -106,8 +112,16 @@ export function CanvassView(p: Props) {
   });
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [drawing, setDrawing] = useState<[number, number][] | null>(null);
+  const [drawFor, setDrawFor] = useState<"territory" | "text">("territory");
+  const [editT, setEditT] = useState<Territory | null>(null);
+  const [texting, setTexting] = useState<Territory | null>(null);
   const [sharing, setSharing] = useState(false);
-  const [tab, setTab] = useState<"door" | "board">("door");
+  const [tab, setTab] = useState<"door" | "areas" | "sessions" | "board">(p.initialView === "territories" ? "areas" : "door");
+  const [colorBy, setColorBy] = useState<"outcome" | "timing">("outcome");
+  const [hiddenK, setHiddenK] = useState<Set<KnockState>>(new Set());
+  const [startOpen, setStartOpen] = useState(false);
+  const [sessionOpen, setSessionOpen] = useState(false);
+  const live = sharing || !!p.session;
   const [onlyRevisits, setOnlyRevisits] = useState(p.showRevisits);
   const [zoom, setZoom] = useState(12);
   const revisits = useMemo(
@@ -120,6 +134,20 @@ export function CanvassView(p: Props) {
     return c;
   }, [p.pins]);
   const statusById = useMemo(() => new Map(p.statuses.map((s) => [s.id, s])), [p.statuses]);
+  const kCounts = useMemo(() => {
+    const c: Record<KnockState, number> = { rest: 0, almost: 0, ready: 0 };
+    for (const x of p.pins) c[knockState(x.lastVisitedAt)]++;
+    return c;
+  }, [p.pins]);
+  /** Doors logged inside each territory, and how many of them are resting. */
+  const doorsIn = useMemo(() => {
+    const m = new Map<string, { total: number; rest: number }>();
+    for (const t of p.territories) {
+      const inside = p.pins.filter((x) => inPolygon(x.lat, x.lng, t.polygon));
+      m.set(t.id, { total: inside.length, rest: inside.filter((x) => knockState(x.lastVisitedAt) === "rest").length });
+    }
+    return m;
+  }, [p.pins, p.territories]);
   // Keep the open door in sync with fresh data after each save.
   const current: Selection = sel?.kind === "pin" ? (() => {
     const fresh = p.pins.find((x) => x.id === sel.pin.id);
@@ -138,7 +166,8 @@ export function CanvassView(p: Props) {
       const leaflet = (await import("leaflet")).default;
       if (cancelled || !mapEl.current || map.current) return;
       L.current = leaflet;
-      const m = leaflet.map(mapEl.current, { zoomControl: true }).setView(PEI, 12);
+      const m = leaflet.map(mapEl.current, { zoomControl: false }).setView(PEI, 12);
+      leaflet.control.zoom({ position: "topright" }).addTo(m);
       leaflet.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, className: "cv-tiles", attribution: "&copy; OpenStreetMap contributors" }).addTo(m);
       layers.current = { terr: leaflet.layerGroup().addTo(m), pins: leaflet.layerGroup().addTo(m), team: leaflet.layerGroup().addTo(m), draw: leaflet.layerGroup().addTo(m), ghost: leaflet.layerGroup().addTo(m) };
       m.on("click", (e) => {
@@ -172,9 +201,16 @@ export function CanvassView(p: Props) {
       map.current.setView([focus.lat, focus.lng], 18);
       return;
     }
+    // A rep's map opens on their own territory (or the one a notification pointed at).
+    const area = p.territories.find((t) => t.id === p.focusTerritory) ?? (!p.perms.manage ? p.territories : null);
+    const shapes = Array.isArray(area) ? area : area ? [area] : [];
+    if (shapes.length) {
+      map.current.fitBounds(L.current.latLngBounds(shapes.flatMap((t) => t.polygon)).pad(0.1), { maxZoom: 17 });
+      return;
+    }
     const pts = onlyRevisits && revisits.length ? revisits : p.pins;
     if (pts.length) map.current.fitBounds(L.current.latLngBounds(pts.map((x) => [x.lat, x.lng])).pad(0.2), { maxZoom: 17 });
-  }, [ready, p.pins, p.focusDoor, onlyRevisits, revisits]);
+  }, [ready, p.pins, p.focusDoor, p.focusTerritory, p.territories, p.perms.manage, onlyRevisits, revisits]);
 
   const selectedId = current?.kind === "pin" ? current.pin.id : null;
 
@@ -184,7 +220,10 @@ export function CanvassView(p: Props) {
     if (!ready || !lg || !L.current) return;
     lg.clearLayers();
     const mine = (x: Pin) => p.perms.manage || x.revisitBy === p.me;
-    const visible = p.pins.filter((pin) => !(pin.statusId && hidden.has(pin.statusId)) && !(onlyRevisits && !(pin.revisitAt && mine(pin))));
+    const timing = colorBy === "timing";
+    const visible = p.pins.filter(
+      (pin) => !(timing ? hiddenK.has(knockState(pin.lastVisitedAt)) : pin.statusId && hidden.has(pin.statusId)) && !(onlyRevisits && !(pin.revisitAt && mine(pin))),
+    );
     // Zoomed out, doors that would sit on top of each other become one count bubble. Tap it to zoom in.
     const singles: Pin[] = [];
     if (zoom >= CLUSTER_UNTIL || !map.current) singles.push(...visible);
@@ -219,16 +258,18 @@ export function CanvassView(p: Props) {
       }
     }
     for (const pin of singles) {
-      const s = pin.statusId ? statusById.get(pin.statusId) : undefined;
+      const real = pin.statusId ? statusById.get(pin.statusId) : undefined;
+      // Knock timing keeps the outcome's glyph but paints the door by how long since it was knocked.
+      const s = timing && real ? { ...real, key: real.key === "not_home" ? "_" : real.key, color: KNOCK_STATE[knockState(pin.lastVisitedAt)].color } : real;
       const due = isDue(pin, p.tz) && mine(pin);
       const selected = pin.id === selectedId;
       const mk: Marker = L.current.marker([pin.lat, pin.lng], {
         icon: pinIcon(L.current, s, pin, { selected, due, showDate: onlyRevisits && pin.revisitAt ? whenLabel(pin.revisitAt, p.tz).short : null }),
         zIndexOffset: selected ? 1000 : due ? 500 : s?.key === "not_home" ? -100 : 0,
         keyboard: true,
-        title: `${pin.address ?? "Door"}: ${s?.label ?? "No status"}`,
+        title: `${pin.address ?? "Door"}: ${real?.label ?? "No status"}`,
       });
-      mk.bindTooltip(`${(pin.address ?? "Door").replace(/[<>&]/g, "")} · ${s?.label ?? ""}${pin.revisitAt ? ` · back ${whenLabel(pin.revisitAt, p.tz).label}` : ""}`, { direction: "top", offset: [0, -10] });
+      mk.bindTooltip(`${(pin.address ?? "Door").replace(/[<>&]/g, "")} · ${timing ? KNOCK_STATE[knockState(pin.lastVisitedAt)].label : (real?.label ?? "")}${pin.revisitAt ? ` · back ${whenLabel(pin.revisitAt, p.tz).label}` : ""}`, { direction: "top", offset: [0, -10] });
       mk.on("click", (e) => {
         L.current!.DomEvent.stopPropagation(e);
         setSel({ kind: "pin", pin });
@@ -236,7 +277,7 @@ export function CanvassView(p: Props) {
       });
       mk.addTo(lg);
     }
-  }, [ready, p.pins, hidden, statusById, onlyRevisits, selectedId, p.perms.manage, p.me, p.tz, zoom]);
+  }, [ready, p.pins, hidden, hiddenK, colorBy, statusById, onlyRevisits, selectedId, p.perms.manage, p.me, p.tz, zoom]);
 
   const ghostAt = useRef<[number, number] | null>(null);
   /** Keep the new pin clear of the buttons along the top and the filter chips along the bottom. */
@@ -298,16 +339,55 @@ export function CanvassView(p: Props) {
     const ls = layers.current;
     if (!ready || !ls || !L.current) return;
     ls.terr.clearLayers();
-    for (const t of p.territories) L.current.polygon(t.polygon, { color: t.color, weight: 2, fillOpacity: 0.08 }).bindTooltip(`${t.name}${t.assigneeName ? ` · ${t.assigneeName}` : ""}`).addTo(ls.terr);
+    const esc = (x: string) => x.replace(/[<>&"]/g, "");
+    for (const t of p.territories) {
+      const k = KNOCK_STATE[knockState(t.lastWorkedAt)];
+      const poly = L.current.polygon(t.polygon, { color: k.color, weight: 2.5, fillColor: k.color, fillOpacity: 0.13, dashArray: t.assignedTo ? undefined : "6 5" });
+      poly
+        .bindTooltip(`<span class="cv-terr__name"><i style="background:${esc(t.color)}"></i>${esc(t.name)}</span><span class="cv-terr__state" style="background:${k.color}">${k.label}</span>`, {
+          permanent: true,
+          direction: "center",
+          className: "cv-terr",
+          interactive: false,
+        })
+        .addTo(ls.terr);
+    }
     ls.team.clearLayers();
     for (const m of p.team) L.current.marker([m.lat, m.lng], { icon: L.current.divIcon({ className: "", html: `<div style="background:#0f766e;color:#fff;border-radius:999px;padding:2px 8px;font:600 11px system-ui;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.3)">${m.name.replace(/[<>&]/g, "")}</div>` }) }).addTo(ls.team);
     ls.draw.clearLayers();
-    if (drawing?.length) L.current.polyline(drawing, { color: "#0ea5e9", dashArray: "4 4" }).addTo(ls.draw);
-  }, [ready, p.territories, p.team, drawing]);
+    if (drawing?.length) {
+      const c = drawFor === "text" ? "#7c3aed" : "#0ea5e9";
+      (drawing.length >= 3 ? L.current.polygon(drawing, { color: c, dashArray: "4 4", fillOpacity: 0.12 }) : L.current.polyline(drawing, { color: c, dashArray: "4 4" })).addTo(ls.draw);
+      for (const pt of drawing) L.current.circleMarker(pt, { radius: 4, color: c, fillColor: "#fff", fillOpacity: 1, weight: 2 }).addTo(ls.draw);
+    }
+  }, [ready, p.territories, p.team, drawing, drawFor]);
+
+  const showTerritory = (t: Territory) => {
+    if (!L.current || !map.current) return;
+    map.current.fitBounds(L.current.latLngBounds(t.polygon).pad(0.1), { maxZoom: 18 });
+  };
+  const stopDrawing = () => {
+    setDrawing(null);
+    setEditT(null);
+    setTexting(null);
+  };
+  const beginDraw = (purpose: "territory" | "text") => {
+    stopDrawing();
+    setDrawFor(purpose);
+    setDrawing([]);
+    toast(purpose === "text" ? "Tap the map around the houses you want to text." : "Tap the map to outline the territory, then press Finish.");
+  };
+
+  // While knocking, the numbers in the corner keep up with what the rep logs (and what the office sees).
+  useEffect(() => {
+    if (!p.session) return;
+    const t = setInterval(() => router.refresh(), 60_000);
+    return () => clearInterval(t);
+  }, [p.session, router]);
 
   // share location every minute while the page is open (stops when you leave)
   useEffect(() => {
-    if (!sharing) return;
+    if (!live) return;
     let alive = true;
     const send = async () => {
       const pos = await getPosition();
@@ -320,7 +400,7 @@ export function CanvassView(p: Props) {
       clearInterval(t);
       void stopSharingAction();
     };
-  }, [sharing]);
+  }, [live]);
 
   const locate = useCallback(async (): Promise<GeolocationPosition | null> => {
     const pos = await getPosition();
@@ -334,7 +414,8 @@ export function CanvassView(p: Props) {
 
   return (
     <div className="-mx-4 -mb-28 -mt-5 flex h-[calc(100dvh-56px-88px)] lg:-my-5 lg:h-[calc(100dvh-56px)] flex-col sm:-mx-6 lg:-mx-8 lg:flex-row">
-      <div className="relative min-h-[45vh] flex-1">
+      {/* Leaflet adds its own classes to the map element, so React must never re-render its className. */}
+      <div className={cn("cv-map relative isolate min-h-[45vh] flex-1", zoom < 14 && "cv-far")}>
         <div ref={mapEl} className="absolute inset-0 z-0" aria-label="Canvassing map" role="application" />
         <div className="absolute left-3 top-3 z-[500] flex flex-wrap gap-1.5">
           <Button size="sm" variant="secondary" onClick={() => void locate()}>
@@ -349,21 +430,57 @@ export function CanvassView(p: Props) {
           >
             <Crosshair /> Door here
           </Button>
-          <Button size="sm" variant={sharing ? "primary" : "secondary"} onClick={() => setSharing((s) => !s)} aria-pressed={sharing}>
-            <Radio /> {sharing ? "Sharing location" : "Share location"}
-          </Button>
-          {p.perms.manage &&
-            (drawing ? (
-              <Button size="sm" variant="secondary" onClick={() => setDrawing(null)}>
-                <X /> Cancel drawing
-              </Button>
-            ) : (
-              <Button size="sm" variant="secondary" onClick={() => (setDrawing([]), toast("Tap the map to outline the territory, then press Finish."))}>
-                <Hexagon /> Territory
-              </Button>
-            ))}
+          {!p.session && (
+            <Button size="sm" variant={sharing ? "primary" : "secondary"} onClick={() => setSharing((s) => !s)} aria-pressed={sharing}>
+              <Radio /> {sharing ? "Sharing location" : "Share location"}
+            </Button>
+          )}
+          {drawing ? (
+            <Button size="sm" variant="secondary" onClick={stopDrawing}>
+              <X /> Cancel drawing
+            </Button>
+          ) : (
+            <>
+              {p.perms.manage && (
+                <Button size="sm" variant="secondary" onClick={() => beginDraw("territory")} aria-label="Territory">
+                  <Hexagon /> <span className="max-sm:hidden">Territory</span>
+                </Button>
+              )}
+              {p.perms.textArea && (
+                <Button size="sm" variant="secondary" onClick={() => (beginDraw("text"), setTab("areas"))} aria-label="Text an area">
+                  <MessageSquareText /> <span className="max-sm:hidden">Text an area</span>
+                </Button>
+              )}
+            </>
+          )}
         </div>
+        {!p.session && (
+          <div className="absolute right-3 top-3 z-[500] max-lg:top-auto max-lg:bottom-14">
+            <Button className="shadow-lg" onClick={() => setStartOpen(true)}>
+              <Play /> Start knocking
+            </Button>
+          </div>
+        )}
+        {p.session && (
+          <div className="absolute bottom-14 left-3 z-[500]">
+            <SessionChip s={p.session} onOpen={() => setSessionOpen(true)} />
+          </div>
+        )}
+        <StartKnockingDialog open={startOpen} onOpenChange={setStartOpen} onStarted={() => router.refresh()} />
+        {p.session && <SessionDialog s={p.session} currency={p.currency ?? "CAD"} open={sessionOpen} onOpenChange={setSessionOpen} onStopped={() => router.refresh()} />}
         <div className="absolute bottom-3 left-3 right-3 z-[500] flex gap-1 overflow-x-auto pb-0.5 [scrollbar-width:none]">
+          <div className="flex shrink-0 rounded-full border border-border bg-surface/95 p-0.5 shadow-sm" role="radiogroup" aria-label="Colour doors by">
+            {(
+              [
+                ["outcome", "Outcome"],
+                ["timing", "Knock timing"],
+              ] as const
+            ).map(([k, label]) => (
+              <button key={k} type="button" role="radio" aria-checked={colorBy === k} onClick={() => setColorBy(k)} className={cn("rounded-full px-2.5 py-0.5 text-[12px] font-medium", colorBy === k ? "bg-foreground text-background" : "text-muted-foreground")}>
+                {label}
+              </button>
+            ))}
+          </div>
           <button
             type="button"
             aria-pressed={onlyRevisits}
@@ -375,7 +492,20 @@ export function CanvassView(p: Props) {
           >
             <CalendarClock className="size-3.5" /> Come-backs <span className="tabular opacity-80">{revisits.length}</span>
           </button>
-          {p.statuses.map((s) => (
+          {colorBy === "timing" &&
+            (Object.keys(KNOCK_STATE) as KnockState[]).map((k) => (
+              <button
+                key={k}
+                type="button"
+                aria-pressed={!hiddenK.has(k)}
+                onClick={() => setHiddenK((h) => (h.has(k) ? new Set([...h].filter((x) => x !== k)) : new Set([...h, k])))}
+                className={cn("flex shrink-0 items-center gap-1.5 rounded-full border border-border bg-surface/95 px-2.5 py-1 text-[12px] shadow-sm", hiddenK.has(k) && "opacity-40 line-through")}
+              >
+                <span className="size-3 rounded-full" style={{ background: KNOCK_STATE[k].color }} aria-hidden />
+                {KNOCK_STATE[k].label} <span className="tabular text-subtle-foreground">{kCounts[k]}</span>
+              </button>
+            ))}
+          {colorBy === "outcome" && p.statuses.map((s) => (
             <button
               key={s.id}
               type="button"
@@ -390,17 +520,40 @@ export function CanvassView(p: Props) {
         </div>
       </div>
       <aside className="max-h-[55vh] w-full overflow-y-auto border-t border-border bg-surface lg:max-h-none lg:w-96 lg:border-l lg:border-t-0">
-        <div className="flex border-b border-border">
-          <button type="button" className={cn("flex-1 px-3 py-2.5 text-[13.5px]", tab === "door" ? "border-b-2 border-primary font-medium" : "text-muted-foreground")} onClick={() => setTab("door")}>
-            <MapPin className="mr-1 inline size-4" /> Door
-          </button>
-          <button type="button" className={cn("flex-1 px-3 py-2.5 text-[13.5px]", tab === "board" ? "border-b-2 border-primary font-medium" : "text-muted-foreground")} onClick={() => setTab("board")}>
-            <Trophy className="mr-1 inline size-4" /> Leaderboard
-          </button>
+        <div className="sticky top-0 z-10 flex border-b border-border bg-surface" role="tablist">
+          {(
+            [
+              ["door", "Door", "Door", MapPin],
+              ["areas", "Territories", "Areas", Shapes],
+              ["sessions", "Sessions", "Sessions", History],
+              ["board", "Leaderboard", "Board", Trophy],
+            ] as const
+          ).map(([k, name, short, Icon]) => (
+            <button key={k} type="button" role="tab" aria-selected={tab === k} aria-label={name} className={cn("flex flex-1 items-center justify-center gap-1 px-2 py-2.5 text-[13px]", tab === k ? "border-b-2 border-primary font-medium" : "text-muted-foreground")} onClick={() => setTab(k)}>
+              <Icon className="size-4" aria-hidden /> {short}
+            </button>
+          ))}
         </div>
-        {drawing && <TerritoryForm points={drawing} members={p.members} onDone={() => (setDrawing(null), router.refresh())} />}
+        {drawing && drawFor === "territory" && <TerritoryForm points={drawing} members={p.members} onCancel={stopDrawing} onDone={() => (stopDrawing(), router.refresh())} />}
+        {editT && <TerritoryForm key={editT.id} points={editT.polygon} initial={editT} members={p.members} onCancel={stopDrawing} onDone={() => (stopDrawing(), router.refresh())} />}
+        {drawing && drawFor === "text" && <AreaTextPanel polygon={drawing} label={null} onCancel={stopDrawing} onDone={stopDrawing} />}
+        {texting && <AreaTextPanel key={texting.id} polygon={texting.polygon} label={texting.name} onCancel={stopDrawing} onDone={stopDrawing} />}
         {tab === "board" ? (
           <Leaderboard board={p.board} />
+        ) : tab === "sessions" ? (
+          <SessionsList sessions={p.sessions} me={p.me} manage={p.perms.manage} />
+        ) : tab === "areas" ? (
+          <TerritoryList
+            territories={p.territories}
+            doorsIn={doorsIn}
+            me={p.me}
+            manage={p.perms.manage}
+            textArea={p.perms.textArea}
+            onShow={showTerritory}
+            onEdit={(t) => (stopDrawing(), setEditT(t), showTerritory(t))}
+            onText={(t) => (stopDrawing(), setTexting(t), showTerritory(t))}
+            onChanged={() => router.refresh()}
+          />
         ) : current?.kind === "new" ? (
           <NewDoorPanel
             key={`new-${current.n}`}
@@ -421,27 +574,19 @@ export function CanvassView(p: Props) {
             <p>Tap a door on the map, or press “Door here” to log the house you&apos;re standing at.</p>
             <ComeBacks pins={revisits} tz={p.tz} me={p.me} statusById={statusById} onPick={goTo} />
             <p>{p.pins.length} doors on the map.</p>
-            {p.territories.length > 0 && (
-              <div>
-                <p className="mb-1 font-medium text-foreground">Territories</p>
-                <ul className="space-y-1">
-                  {p.territories.map((t) => (
-                    <li key={t.id} className="flex items-center gap-2">
-                      <span className="size-2.5 rounded-sm" style={{ background: t.color }} />
-                      <span className="flex-1">
-                        {t.name}
-                        {t.assigneeName ? ` · ${t.assigneeName}` : ""}
-                      </span>
-                      {p.perms.manage && (
-                        <button type="button" aria-label={`Delete ${t.name}`} onClick={async () => (await deleteTerritoryAction(t.id), router.refresh())}>
-                          <Trash2 className="size-3.5" />
-                        </button>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
+            <div className="rounded-lg border border-border p-3">
+              <p className="mb-1.5 font-medium text-foreground">When to knock again</p>
+              <ul className="space-y-1">
+                {(Object.keys(KNOCK_STATE) as KnockState[]).map((k) => (
+                  <li key={k} className="flex items-center gap-2">
+                    <span className="size-2.5 rounded-full" style={{ background: KNOCK_STATE[k].color }} aria-hidden />
+                    <span className="font-medium text-foreground">{KNOCK_STATE[k].label}</span>
+                    <span>{k === "rest" ? "knocked in the last 3 months" : k === "almost" ? "3 to 4 months ago" : "4+ months ago"}</span>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-1.5">Houses without a pin haven&apos;t been knocked, so they&apos;re fine to knock.</p>
+            </div>
             {p.perms.seeTeam && <p>{p.team.length ? `${p.team.length} teammate(s) sharing location now.` : "Nobody else is sharing their location right now."}</p>}
           </div>
         )}
@@ -707,9 +852,14 @@ function DoorPanel({
         <div className="min-w-0 flex-1">
           <p className="text-[15px] font-semibold">{sel.kind === "new" ? "New door" : (sel.pin.address ?? "Door")}</p>
           {sel.kind === "pin" && (
-            <p className="text-[12.5px] text-muted-foreground">
-              {cur && <Badge style={{ background: cur.color, color: "#fff" }}>{cur.label}</Badge>} {sel.pin.visits} visit{sel.pin.visits === 1 ? "" : "s"}
-            </p>
+            <>
+              <p className="text-[12.5px] text-muted-foreground">
+                {cur && <Badge style={{ background: cur.color, color: "#fff" }}>{cur.label}</Badge>} {sel.pin.visits} visit{sel.pin.visits === 1 ? "" : "s"}
+              </p>
+              <p className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[12.5px] text-muted-foreground">
+                <KnockPill state={knockState(sel.pin.lastVisitedAt)} /> {restLine(sel.pin.lastVisitedAt)}
+              </p>
+            </>
           )}
         </div>
         <Button variant="ghost" size="icon-sm" aria-label="Close" onClick={onClose}>
@@ -1044,46 +1194,6 @@ function LeadForm({ pinId, note, onDone }: { pinId: string; note: string; onDone
         </Button>
       </CardBody>
     </Card>
-  );
-}
-
-function TerritoryForm({ points, members, onDone }: { points: [number, number][]; members: { userId: string; name: string }[]; onDone: () => void }) {
-  const [pending, start] = useTransition();
-  const [name, setName] = useState("");
-  const [assignedTo, setAssignedTo] = useState("");
-  const [color, setColor] = useState("#0ea5e9");
-  return (
-    <div className="space-y-2 border-b border-border bg-primary-soft/40 p-4">
-      <p className="text-[13.5px] font-medium">New territory · {points.length} point{points.length === 1 ? "" : "s"}</p>
-      <Input aria-label="Territory name" placeholder="Name, e.g. Stratford east" value={name} onChange={(e) => setName(e.target.value)} />
-      <div className="flex gap-2">
-        <Select aria-label="Assign to" value={assignedTo} onChange={(e) => setAssignedTo(e.target.value)} className="flex-1">
-          <option value="">Unassigned</option>
-          {members.map((m) => (
-            <option key={m.userId} value={m.userId}>
-              {m.name}
-            </option>
-          ))}
-        </Select>
-        <input type="color" aria-label="Colour" value={color} onChange={(e) => setColor(e.target.value)} className="h-9 w-12 rounded-md border border-border" />
-      </div>
-      <Button
-        size="sm"
-        disabled={points.length < 3 || !name.trim()}
-        loading={pending}
-        onClick={() =>
-          start(async () => {
-            const r = await saveTerritoryAction({ name, color, polygon: points, assignedTo: assignedTo || null });
-            if (r.ok) {
-              toast.success("Territory saved");
-              onDone();
-            } else toast.error(r.message);
-          })
-        }
-      >
-        Finish
-      </Button>
-    </div>
   );
 }
 

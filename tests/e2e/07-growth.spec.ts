@@ -103,7 +103,7 @@ test("canvassing: log the door you're at, create a lead from it, see the leaderb
   await page.getByRole("button", { name: "Save lead" }).click();
   await expect(page.getByRole("link", { name: "Open lead" })).toBeVisible();
 
-  await page.getByRole("button", { name: "Leaderboard" }).click();
+  await page.getByRole("tab", { name: "Leaderboard" }).click();
   await expect(page.getByRole("cell", { name: OWNER.name })).toBeVisible();
   await ctx.close();
 });
@@ -190,5 +190,89 @@ test("canvassing: a 'come back' door gets a date, a reminder ahead of time, and 
   await expect(page.getByText("Come-back cleared")).toBeVisible();
   const [cleared] = await db`select revisit_at from canvass_pins where id = ${pin.id}`;
   expect(cleared.revisit_at).toBeNull();
+  await ctx.close();
+});
+
+test("canvassing: draw and assign a territory, knock-timing colours, start and stop a knocking session, rep sees only their area", async ({ browser }) => {
+  const ctx = await browser.newContext({ geolocation: { latitude: 46.2382, longitude: -63.1311 }, permissions: ["geolocation"] });
+  const page = await ctx.newPage();
+  await signIn(page, OWNER.email, PW);
+  const [org] = await db`select o.id from organizations o join memberships m on m.organization_id = o.id join "user" u on u.id = m.user_id where u.email = ${OWNER.email} limit 1`;
+  // An area knocked 100 days ago: almost ready.
+  await db`insert into territories ${db({ organization_id: org.id, name: "Old town", color: "#475569", polygon: db.json([[46.30, -63.20], [46.30, -63.19], [46.29, -63.19]]), last_worked_at: new Date(Date.now() - 100 * 86_400_000) })}`;
+
+  await page.goto("/canvassing");
+  const map = page.getByRole("application", { name: "Canvassing map" });
+  await page.getByRole("button", { name: "Me", exact: true }).click();
+  await page.getByRole("button", { name: "Territory" }).click();
+  for (const [x, y] of [[250, 150], [650, 150], [650, 500], [250, 500]]) await map.click({ position: { x, y } });
+  await page.getByLabel("Territory name").fill("Queen block");
+  await page.getByLabel("Assign to").selectOption({ label: "Keegan Woikin" });
+  await page.getByRole("button", { name: "Finish" }).click();
+  await expect(page.getByText("Territory saved. The rep has been told.")).toBeVisible();
+  const [t] = await db`select t.id, u.email from territories t join "user" u on u.id = t.assigned_to where t.name = 'Queen block'`;
+  expect(t.email).toBe("keegan@rosswashes.test");
+  await expect.poll(async () => (await db`select title from notifications where type = 'canvass.territory'`).length).toBe(1);
+
+  await page.getByRole("tab", { name: "Territories" }).click();
+  const list = page.getByRole("complementary");
+  await expect(list.getByText("Old town")).toBeVisible();
+  await expect(list.getByText("Almost ready")).toBeVisible();
+  await expect(list.getByText("Good to knock")).toBeVisible(); // Queen block: never knocked
+
+  // Start knocking inside the territory, log a door, the numbers count it, stop.
+  await page.getByRole("button", { name: "Start knocking" }).click();
+  await page.getByRole("radio", { name: "1 hr" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Start" }).click();
+  await expect(page.getByRole("button", { name: /Knocking session, 0 doors/ })).toBeVisible();
+  const [open] = await db`select territory_id, planned_minutes, ended_at from knock_sessions where territory_id = ${t.id}`;
+  expect(open.planned_minutes).toBe(60);
+  expect(open.ended_at).toBeNull();
+  await page.getByRole("button", { name: "Door here" }).click();
+  await expect(page.getByText("What happened? One tap saves it.")).toBeVisible();
+  await page.keyboard.press("1");
+  await expect(page.getByRole("button", { name: /Knocking session, 1 doors/ })).toBeVisible();
+  // The door just knocked now reads "Don't knock", and so does the area it's in.
+  await page.getByRole("radio", { name: "Knock timing" }).click();
+  await expect(page.getByRole("button", { name: /Don't knock \d/ })).toBeVisible();
+  await page.getByRole("tab", { name: "Territories" }).click();
+  await expect(list.getByText("Don't knock")).toBeVisible();
+
+  await page.getByRole("button", { name: /Knocking session/ }).click();
+  const dlg = page.getByRole("dialog", { name: "Knocking session" });
+  await expect(dlg.getByText(/(hr|min) left/)).toBeVisible();
+  await expect(dlg.getByText("In Queen block")).toBeVisible();
+  await dlg.getByRole("button", { name: "Stop" }).click();
+  await expect(page.getByText(/Session saved: 1 doors/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Start knocking" })).toBeVisible();
+  const [closed] = await db`select ended_at from knock_sessions where territory_id = ${t.id}`;
+  expect(closed.ended_at).not.toBeNull();
+  await page.getByRole("tab", { name: "Sessions" }).click();
+  await expect(list.getByText("Queen block")).toBeVisible();
+
+  // Text an area: the audience is counted before anything is sent.
+  await page.getByRole("tab", { name: "Territories" }).click();
+  await list.getByRole("listitem").filter({ hasText: "Queen block" }).getByRole("button", { name: "Text area" }).click();
+  await expect(page.getByText("Text everyone in Queen block")).toBeVisible();
+  await expect(page.getByText(/can be texted/)).toBeVisible();
+
+  // Keegan as a sales rep: sees Queen block, not Old town.
+  const [rep] = await db`select m.id, m.role_id from memberships m join "user" u on u.id = m.user_id where u.email = 'keegan@rosswashes.test'`;
+  const [sales] = await db`select id from roles where organization_id = ${org.id} and key = 'sales'`;
+  await db`update memberships set role_id = ${sales.id} where id = ${rep.id}`;
+  try {
+    const rctx = await browser.newContext({ geolocation: { latitude: 46.2382, longitude: -63.1311 }, permissions: ["geolocation"] });
+    const r = await rctx.newPage();
+    await signIn(r, "keegan@rosswashes.test", "keegan-password-1");
+    await r.goto("/canvassing?view=territories");
+    const areas = r.getByRole("complementary");
+    await expect(areas.getByText("Queen block")).toBeVisible();
+    await expect(areas.getByText("Yours")).toBeVisible();
+    await expect(areas.getByText("Old town")).toHaveCount(0);
+    await expect(r.getByRole("button", { name: "Territory" })).toHaveCount(0);
+    await rctx.close();
+  } finally {
+    await db`update memberships set role_id = ${rep.role_id} where id = ${rep.id}`;
+  }
   await ctx.close();
 });

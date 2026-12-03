@@ -6,6 +6,7 @@ export const NOTIFICATION_TYPES: NotificationType[] = [
   { key: "conversation.assigned", label: "A conversation is assigned to me", group: "Inbox", perm: ["inbox.view"] },
   { key: "chat.message", label: "Direct messages and @mentions in team chat", group: "Inbox", perm: ["inbox.team_chat"] },
   { key: "lead.created", label: "New lead", group: "Sales", perm: ["leads.view"] },
+  { key: "canvass.territory", label: "I'm given a canvassing territory", group: "Sales", perm: ["canvassing.view"] },
   { key: "canvass.revisit", label: "A door I said I'd come back to is coming up", group: "Sales", perm: ["canvassing.view"], defaultEmail: true },
   { key: "estimate.viewed", label: "A customer opens an estimate", group: "Sales", perm: ["estimates.view"] },
   { key: "estimate.accepted", label: "An estimate is accepted", group: "Sales", perm: ["estimates.view"] },
