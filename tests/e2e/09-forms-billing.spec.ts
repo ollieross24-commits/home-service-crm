@@ -1,3 +1,4 @@
+import path from "node:path";
 import { expect, test } from "@playwright/test";
 import { OWNER, db, signIn } from "./support";
 
@@ -18,6 +19,7 @@ test("build a website form, embed it on another site, and submissions become lea
   await page.getByRole("button", { name: "Save form" }).click();
   await expect(page.getByText("Form saved")).toBeVisible();
   const [f] = await db`select public_id from web_forms order by created_at desc limit 1`;
+  const builderUrl = page.url();
 
   // an outside website using the one-line embed
   const ctx = await browser.newContext();
@@ -32,13 +34,44 @@ test("build a website form, embed it on another site, and submissions become lea
   await form.getByLabel("Your name").fill("Embed Visitor");
   await form.getByLabel("Phone").fill("902-555-0177");
   await form.getByLabel("How did you hear about us?").fill("Saw your truck");
+  // photos are shrunk in the browser, shown as thumbnails and can be removed before sending
+  const photo = path.join(__dirname, "house.png"); // 2400×1800, arrives as a smaller JPEG
+  await form.getByLabel("Photos of the job (optional)").setInputFiles([photo, photo]);
+  await expect(form.getByRole("img", { name: /Photo \d/ })).toHaveCount(2);
+  await form.getByRole("button", { name: "Remove photo 2" }).click();
+  await expect(form.getByRole("img", { name: /Photo \d/ })).toHaveCount(1);
+  await expect(form.getByText("1 of 6")).toBeVisible();
   await form.getByRole("button", { name: "Request my quote" }).click();
   await expect(form.getByText(/Thanks!/)).toBeVisible();
   expect(site.url()).toBe("http://127.0.0.1:3100/__outside-site");
   await ctx.close();
   const [lead] = await db`select message, utm_source from leads where display_name = 'Embed Visitor'`;
   expect(lead.message).toContain("How did you hear about us?: Saw your truck");
+  const pics = await db`select f.content_type, f.kind, f.size_bytes from files f join leads l on l.id = f.entity_id where f.entity_type = 'lead' and l.display_name = 'Embed Visitor'`;
+  expect(pics).toHaveLength(1);
+  expect(pics[0].content_type).toBe("image/jpeg");
+  expect(pics[0].size_bytes).toBeLessThan(400_000);
 
+  // the hosted form page takes photos too, and they show on the lead
+  const hosted = await browser.newPage();
+  await hosted.goto(`${baseURL}/f/${f.public_id}`);
+  await hosted.getByLabel("Your name").fill("Hosted Photos");
+  await hosted.getByLabel("Phone").fill("902-555-0178");
+  await hosted.getByLabel(/Photos of the job/).setInputFiles(photo);
+  await expect(hosted.getByRole("img", { name: "Photo 1" })).toBeVisible();
+  await hosted.getByRole("button", { name: "Request my quote" }).click();
+  await expect(hosted.getByText(/Thanks!/)).toBeVisible();
+  await hosted.close();
+  const [hp] = await db`select id from leads where display_name = 'Hosted Photos'`;
+  await page.goto(`/leads/${hp.id}`);
+  await expect(page.getByText("Photos · 1")).toBeVisible();
+  const src = await page.getByRole("img", { name: "Photo 1 from Hosted Photos" }).getAttribute("src");
+  expect((await page.request.get(src!)).headers()["content-type"]).toBe("image/jpeg");
+
+  // only image bytes are kept, whatever the file claims to be
+  const fake = await request.post(`/api/forms/${f.public_id}`, { headers: { accept: "application/json" }, multipart: { name: "Fake Photo", phone: "902-555-0179", photos: { name: "x.jpg", mimeType: "image/jpeg", buffer: Buffer.from("not an image") } } });
+  expect(fake.status()).toBe(422);
+  await page.goto(builderUrl);
   // someone's own HTML form posting directly
   const r = await request.post(`/api/forms/${f.public_id}`, { form: { name: "Plain Html", email: "plain@example.com" }, maxRedirects: 0 });
   expect(r.status()).toBe(303);

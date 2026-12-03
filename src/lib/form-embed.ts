@@ -55,6 +55,16 @@ export const FORM_CSS = `
 .sqf .sqf-done svg{width:44px;height:44px;color:var(--sqf-accent)}
 .sqf .sqf-done p{margin:10px 0 0;font-size:16px}
 .sqf .sqf-hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.sqf .sqf-photos{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.sqf .sqf-ph{position:relative;aspect-ratio:1;border-radius:var(--sqf-radius);overflow:hidden;border:1px solid var(--sqf-line)}
+.sqf .sqf-ph img{width:100%;height:100%;object-fit:cover;display:block}
+.sqf .sqf-ph button.sqf-x{position:absolute;top:4px;right:4px;width:28px;height:28px;margin:0;padding:0;border-radius:999px;background:rgba(0,0,0,.62);color:#fff;display:grid;place-items:center;font-size:18px;line-height:1}
+.sqf .sqf-add{position:relative;aspect-ratio:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;border:1.5px dashed var(--sqf-line);border-radius:var(--sqf-radius);color:var(--sqf-muted);font-size:13px;font-weight:550;cursor:pointer;text-align:center;transition:border-color .15s,color .15s}
+.sqf .sqf-add:hover{border-color:var(--sqf-accent);color:var(--sqf-ink)}
+.sqf .sqf-add:focus-within{border-color:var(--sqf-accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--sqf-accent) 22%,transparent)}
+.sqf .sqf-add svg{width:24px;height:24px}
+.sqf .sqf-add input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.sqf .sqf-note{margin:6px 0 0;font-size:12.5px;color:var(--sqf-muted)}
 .sqf .sqf-fine{margin-top:10px;font-size:12px;color:var(--sqf-muted);text-align:center}
-@media (min-width:560px){.sqf .sqf-grid{grid-template-columns:1fr 1fr}.sqf .sqf-wide{grid-column:1/-1}}
+@media (min-width:560px){.sqf .sqf-grid{grid-template-columns:1fr 1fr}.sqf .sqf-wide{grid-column:1/-1}.sqf .sqf-photos{grid-template-columns:repeat(4,1fr)}}
 `;

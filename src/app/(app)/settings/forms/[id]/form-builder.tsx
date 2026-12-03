@@ -16,7 +16,7 @@ import { deleteFormAction, saveFormAction } from "../actions";
 import { FormPreview } from "./form-preview";
 
 const TYPES: [FormField["type"], string][] = [
-  ["text", "Short answer"], ["textarea", "Long answer"], ["email", "Email"], ["phone", "Phone"], ["number", "Number"], ["date", "Date"], ["select", "Dropdown"], ["checkboxes", "Checkboxes"], ["address", "Address"],
+  ["text", "Short answer"], ["textarea", "Long answer"], ["email", "Email"], ["phone", "Phone"], ["number", "Number"], ["date", "Date"], ["select", "Dropdown"], ["checkboxes", "Checkboxes"], ["address", "Address"], ["photos", "Photos"],
 ];
 const MAPS: [FormField["mapTo"], string][] = [
   ["fullName", "Name"], ["firstName", "First name"], ["lastName", "Last name"], ["company", "Company"], ["email", "Email"], ["phone", "Phone"], ["address", "Street address"], ["city", "Town"], ["postalCode", "Postal code"], ["services", "Services wanted"], ["message", "Notes"], ["none", "Add to notes as Q&A"],
@@ -52,8 +52,9 @@ export function FormBuilder({ canEdit, form, urls, sources, submissions, orgName
   };
   const scriptCode = `<div data-crm-form="${form.publicId}"></div>\n<script src="${urls.script}" async></script>`;
   const iframeCode = `<iframe src="${urls.page}?embed=1" title="${name}" style="width:100%;min-height:720px;border:0"></iframe>`;
-  const htmlCode = `<form action="${urls.submit}" method="POST">\n${fields
-    .map((f) => (f.type === "textarea" ? `  <textarea name="${f.id}" placeholder="${f.label}"></textarea>` : f.type === "checkboxes" ? (f.options ?? []).map((o) => `  <label><input type="checkbox" name="${f.id}[]" value="${o}"> ${o}</label>`).join("\n") : `  <input name="${f.id}" placeholder="${f.label}"${f.required ? " required" : ""}>`))
+  const hasPhotos = fields.some((f) => f.type === "photos");
+  const htmlCode = `<form action="${urls.submit}" method="POST"${hasPhotos ? ' enctype="multipart/form-data"' : ""}>\n${fields
+    .map((f) => (f.type === "textarea" ? `  <textarea name="${f.id}" placeholder="${f.label}"></textarea>` : f.type === "photos" ? `  <label>${f.label} <input type="file" name="${f.id}" accept="image/*" multiple></label>` : f.type === "checkboxes" ? (f.options ?? []).map((o) => `  <label><input type="checkbox" name="${f.id}[]" value="${o}"> ${o}</label>`).join("\n") : `  <input name="${f.id}" placeholder="${f.label}"${f.required ? " required" : ""}>`))
     .join("\n")}\n  <input type="text" name="_gotcha" style="display:none">\n  <button type="submit">${s.submitLabel || "Send"}</button>\n</form>`;
   const copy = (t: string) => navigator.clipboard.writeText(t).then(() => toast.success("Copied"));
   return (
@@ -98,13 +99,17 @@ export function FormBuilder({ canEdit, form, urls, sources, submissions, orgName
                       </option>
                     ))}
                   </Select>
-                  <Select aria-label={`Question ${i + 1} goes to`} value={f.mapTo} onChange={(e) => set(i, { mapTo: e.target.value as FormField["mapTo"] })} className="h-8 w-44" disabled={!canEdit}>
-                    {MAPS.map(([v, l]) => (
-                      <option key={v} value={v}>
-                        → {l}
-                      </option>
-                    ))}
-                  </Select>
+                  {f.type === "photos" ? (
+                    <span className="text-[12.5px] text-muted-foreground">Saved with the lead</span>
+                  ) : (
+                    <Select aria-label={`Question ${i + 1} goes to`} value={f.mapTo} onChange={(e) => set(i, { mapTo: e.target.value as FormField["mapTo"] })} className="h-8 w-44" disabled={!canEdit}>
+                      {MAPS.map(([v, l]) => (
+                        <option key={v} value={v}>
+                          → {l}
+                        </option>
+                      ))}
+                    </Select>
+                  )}
                   <label className="flex items-center gap-1.5 text-[12.5px]">
                     <input type="checkbox" checked={f.required} onChange={(e) => set(i, { required: e.target.checked })} disabled={!canEdit} className="size-4 accent-[var(--primary)]" /> Required
                   </label>

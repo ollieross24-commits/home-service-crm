@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getPublicForm, submitForm } from "@/server/domain/forms";
+import { getPublicForm, submitForm, type FormPhoto } from "@/server/domain/forms";
 
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type" };
 
@@ -36,20 +36,24 @@ export async function POST(req: Request, { params }: { params: Promise<{ publicI
   const type = req.headers.get("content-type") ?? "";
   const isJson = type.includes("application/json");
   let data: Record<string, unknown> = {};
+  const photos: FormPhoto[] = [];
   try {
     if (isJson) data = (await req.json()) as Record<string, unknown>;
     else {
       const fd = await req.formData();
       for (const k of new Set(fd.keys())) {
-        const all = fd.getAll(k).filter((v) => typeof v === "string") as string[];
-        data[k.replace(/\[\]$/, "")] = all.length > 1 || k.endsWith("[]") ? all : all[0];
+        const name = k.replace(/\[\]$/, "");
+        const values = fd.getAll(k);
+        for (const v of values) if (typeof v !== "string" && v.size > 0 && photos.length < 12) photos.push({ fieldId: name, name: v.name, bytes: new Uint8Array(await v.arrayBuffer()) });
+        const all = values.filter((v) => typeof v === "string") as string[];
+        if (all.length) data[name] = all.length > 1 || k.endsWith("[]") ? all : all[0];
       }
     }
   } catch {
     return NextResponse.json({ ok: false, message: "Couldn't read the form." }, { status: 400, headers: CORS });
   }
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? req.headers.get("x-real-ip");
-  const r = await submitForm(publicId, data, { ip, pageUrl: typeof data._page === "string" ? data._page : req.headers.get("referer"), referrer: req.headers.get("referer") });
+  const r = await submitForm(publicId, data, { ip, pageUrl: typeof data._page === "string" ? data._page : req.headers.get("referer"), referrer: req.headers.get("referer") }, photos);
   if (!isJson && !req.headers.get("accept")?.includes("application/json")) {
     const base = new URL(req.url).origin;
     const target = r.ok ? (r.data.redirectUrl ?? `${base}/f/${publicId}?sent=1`) : `${base}/f/${publicId}?error=${encodeURIComponent(r.error.message)}`;

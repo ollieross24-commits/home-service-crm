@@ -1,12 +1,16 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { CheckCircle2 } from "lucide-react";
+import { Camera, CheckCircle2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { Alert } from "@/components/ui/misc";
 import type { FormField, FormSettings } from "@/server/db/schema";
+import { PHOTO_SEND_LIMIT, shrinkPhoto } from "@/lib/shrink-photo";
+
+const MAX_PHOTOS = 6;
+type Photo = { key: string; file: File; url: string };
 
 type F = { publicId: string; name: string; fields: FormField[]; settings: FormSettings; orgName: string; orgPhone: string | null };
 
@@ -16,6 +20,7 @@ export function HostedForm({ form, embed, page, sent, error }: { form: F; embed:
   const [message, setMessage] = useState<string | null>(error);
   const [done, setDone] = useState<string | null>(sent ? form.settings.successMessage || "Thanks! We got your request." : null);
   const [busy, setBusy] = useState(false);
+  const [photos, setPhotos] = useState<Record<string, Photo[]>>({});
   const s = form.settings;
   // Tell the embedding page how tall we are.
   useEffect(() => {
@@ -38,8 +43,23 @@ export function HostedForm({ form, embed, page, sent, error }: { form: F; embed:
       body[k] = form.fields.find((f) => f.id === k)?.type === "checkboxes" ? all : all[0];
     }
     body._page = page ?? location.href;
+    const attached = Object.entries(photos).flatMap(([id, list]) => list.map((p) => [id, p.file] as const));
+    if (attached.reduce((n, [, f]) => n + f.size, 0) > PHOTO_SEND_LIMIT) {
+      setMessage("Those photos are too big to send together. Remove one or two and try again.");
+      setBusy(false);
+      return;
+    }
+    let payload: BodyInit = JSON.stringify(body);
+    const headers: Record<string, string> = { accept: "application/json" };
+    if (attached.length) {
+      // Photos go as a normal multipart post; checkbox answers repeat their name.
+      const mp = new FormData();
+      for (const [k, v] of Object.entries(body)) for (const x of Array.isArray(v) ? v : [v]) mp.append(Array.isArray(v) ? `${k}[]` : k, String(x));
+      for (const [id, file] of attached) mp.append(id, file, file.name);
+      payload = mp;
+    } else headers["content-type"] = "application/json";
     try {
-      const res = await fetch(`/api/forms/${form.publicId}`, { method: "POST", headers: { "content-type": "application/json", accept: "application/json" }, body: JSON.stringify(body) });
+      const res = await fetch(`/api/forms/${form.publicId}`, { method: "POST", headers, body: payload });
       const j = (await res.json()) as { ok: boolean; message: string; fieldErrors?: Record<string, string[]>; redirectUrl?: string | null };
       if (j.ok) {
         if (j.redirectUrl) {
@@ -91,6 +111,18 @@ export function HostedForm({ form, embed, page, sent, error }: { form: F; embed:
                     {f.required && <span className="text-danger"> *</span>}
                   </>
                 );
+                if (f.type === "photos")
+                  return (
+                    <PhotoPicker
+                      key={f.id}
+                      field={f}
+                      label={label}
+                      error={err}
+                      photos={photos[f.id] ?? []}
+                      onChange={(list) => setPhotos((cur) => ({ ...cur, [f.id]: list }))}
+                      onProblem={setMessage}
+                    />
+                  );
                 if (f.type === "checkboxes")
                   return (
                     <fieldset key={f.id}>
@@ -144,5 +176,63 @@ export function HostedForm({ form, embed, page, sent, error }: { form: F; embed:
         </CardBody>
       </Card>
     </div>
+  );
+}
+
+/** Pick or take photos. Each one is shrunk on the phone as soon as it's picked, so sending is quick. */
+function PhotoPicker({ field, label, error, photos, onChange, onProblem }: { field: FormField; label: React.ReactNode; error?: string; photos: Photo[]; onChange: (p: Photo[]) => void; onProblem: (m: string | null) => void }) {
+  const input = useRef<HTMLInputElement>(null);
+  const [working, setWorking] = useState(false);
+  const id = `q-${field.id}`;
+  async function add(list: FileList | null) {
+    if (!list?.length) return;
+    setWorking(true);
+    onProblem(null);
+    const room = MAX_PHOTOS - photos.length;
+    const picked = [...list].filter((f) => f.type.startsWith("image/") || /\.(heic|heif)$/i.test(f.name)).slice(0, room);
+    const next: Photo[] = [];
+    let skipped = list.length - picked.length;
+    for (const f of picked) {
+      const small = await shrinkPhoto(f);
+      if (!small) skipped++;
+      else next.push({ key: `${f.name}-${f.lastModified}-${Math.random()}`, file: small, url: URL.createObjectURL(small) });
+    }
+    onChange([...photos, ...next]);
+    if (skipped) onProblem(list.length > room ? `Up to ${MAX_PHOTOS} photos. The rest weren't added.` : "Some of those couldn't be added. Try a JPG or PNG.");
+    setWorking(false);
+    if (input.current) input.current.value = "";
+  }
+  return (
+    <fieldset>
+      <legend className="mb-1.5 text-[13.5px] font-medium">{label}</legend>
+      <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+        {photos.map((p, i) => (
+          <div key={p.key} className="relative aspect-square overflow-hidden rounded-lg border border-border bg-surface-2">
+            {/* eslint-disable-next-line @next/next/no-img-element -- a local preview of the picked file */}
+            <img src={p.url} alt={`Photo ${i + 1}`} className="size-full object-cover" />
+            <button
+              type="button"
+              onClick={() => {
+                URL.revokeObjectURL(p.url);
+                onChange(photos.filter((x) => x !== p));
+              }}
+              className="absolute right-1 top-1 grid size-7 place-items-center rounded-full bg-black/60 text-white hover:bg-black/75"
+              aria-label={`Remove photo ${i + 1}`}
+            >
+              <X className="size-4" aria-hidden />
+            </button>
+          </div>
+        ))}
+        {photos.length < MAX_PHOTOS && (
+          <label htmlFor={id} className="flex aspect-square cursor-pointer flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed border-border-strong text-center text-[12.5px] font-medium text-muted-foreground hover:border-primary hover:text-foreground has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring">
+            <Camera className="size-6" aria-hidden />
+            {working ? "Adding…" : photos.length ? "Add more" : "Add photos"}
+            <input ref={input} id={id} type="file" accept="image/*,.heic,.heif" multiple className="sr-only" onChange={(e) => add(e.target.files)} disabled={working} aria-invalid={!!error} aria-label={`${field.label}: add photos`} />
+          </label>
+        )}
+      </div>
+      <p className="mt-1.5 text-[12.5px] text-muted-foreground">{photos.length ? `${photos.length} of ${MAX_PHOTOS}` : `Up to ${MAX_PHOTOS}. Take them now or pick from your phone.`}</p>
+      {error && <p className="mt-1 text-[12.5px] text-danger">{error}</p>}
+    </fieldset>
   );
 }

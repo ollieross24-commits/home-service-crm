@@ -8,6 +8,7 @@ import { getLead, listLeadSources, listStages } from "@/server/domain/leads";
 import { listNotes, listEntityTasks } from "@/server/domain/notes";
 import { assignableMembers } from "@/server/domain/jobs";
 import { listServices } from "@/server/domain/pricebook";
+import { listEntityFiles } from "@/server/domain/files";
 import { DomainError } from "@/server/domain/_core/errors";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -28,14 +29,16 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
     if (e instanceof DomainError && e.code === "NOT_FOUND") notFound();
     throw e;
   });
-  const [stages, sources, members, services, notes, tasks] = await Promise.all([
+  const [stages, sources, members, services, notes, tasks, files] = await Promise.all([
     listStages(actor),
     listLeadSources(actor, true),
     assignableMembers(actor),
     listServices(actor),
     listNotes(actor, "lead", id),
     listEntityTasks(actor, "lead", id),
+    listEntityFiles(actor, "lead", id),
   ]);
+  const photos = files.filter((f) => f.contentType.startsWith("image/"));
   const l = data.lead;
   const e164 = toE164(l.phone);
   const tz = actor.timezone;
@@ -152,6 +155,23 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
               )}
             </CardBody>
           </Card>
+          {photos.length > 0 && (
+            <Card>
+              <CardHeader title={`Photos · ${photos.length}`} description="Sent with their request. Tap one to see it full size." />
+              <CardBody>
+                <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6">
+                  {photos.map((f, i) => (
+                    <li key={f.id}>
+                      <a href={`/api/files/${f.id}`} target="_blank" rel="noreferrer" className="block aspect-square overflow-hidden rounded-lg border border-border bg-surface-2 hover:opacity-90">
+                        {/* eslint-disable-next-line @next/next/no-img-element -- private file served by our own route */}
+                        <img src={`/api/files/${f.id}`} alt={`Photo ${i + 1} from ${l.displayName}`} loading="lazy" className="size-full object-cover" />
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </CardBody>
+            </Card>
+          )}
           <Card>
             <CardHeader title="Notes" />
             <CardBody>

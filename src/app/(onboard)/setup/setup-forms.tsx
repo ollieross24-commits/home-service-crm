@@ -113,7 +113,12 @@ function Flow({ signedIn, defaultEmail }: { signedIn: boolean; defaultEmail?: st
 
   // Each screen puts the cursor where the typing starts.
   useEffect(() => {
-    const t = setTimeout(() => root.current?.querySelector<HTMLElement>(`[data-step="${step}"] input:not([type=hidden]):not([type=radio]):not([type=checkbox])`)?.focus(), 60);
+    // Never pull the cursor away from a box someone has already tapped into.
+    const t = setTimeout(() => {
+      const screenEl = root.current?.querySelector<HTMLElement>(`[data-step="${step}"]`);
+      if (!screenEl || screenEl.contains(document.activeElement)) return;
+      screenEl.querySelector<HTMLElement>("input:not([type=hidden]):not([type=radio]):not([type=checkbox])")?.focus();
+    }, 60);
     return () => clearTimeout(t);
   }, [step]);
 

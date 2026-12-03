@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-03 — Photos on website forms
+- Website forms have a new **Photos** question. Customers can take pictures or pick them from their phone (up to 6). Each photo is shrunk on their phone before sending, so it goes quickly even on mobile data.
+- New forms include "Photos of the job (optional)". To add it to an existing form, open the form and add a question of type Photos.
+- The photos show on the lead under **Photos**. Tap one to see it full size.
+- Uploaded files (job photos, receipts, logos and form photos) are now kept in a private storage bucket in your Supabase project, so they survive restarts and redeploys.
+- Fixed: the "send me offers" tick box on forms drawn on your own website wasn't being saved.
+- Fixed: on sign-up, the cursor could jump back to the first box while you were typing in another one.
+
 ## 2026-12-03 — A phone layout that feels like an app
 - On phones and tablets the icon strip down the left is gone. A floating bar along the bottom holds Home, Schedule, Inbox and Map (whatever your role can open), and **More** slides up a sheet with every section and the business switcher.
 - The top bar shows the business name with round search, create, notification and account buttons.

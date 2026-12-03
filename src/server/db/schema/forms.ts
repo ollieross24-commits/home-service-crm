@@ -8,7 +8,7 @@ const org = () =>
     .notNull()
     .references(() => organizations.id, { onDelete: "cascade" });
 
-export type FormFieldType = "text" | "textarea" | "email" | "phone" | "number" | "date" | "select" | "checkboxes" | "address";
+export type FormFieldType = "text" | "textarea" | "email" | "phone" | "number" | "date" | "select" | "checkboxes" | "address" | "photos";
 /** Where an answer lands on the lead. "none" answers are added to the lead's notes as "Question: answer". */
 export type FormFieldMap = "fullName" | "firstName" | "lastName" | "company" | "email" | "phone" | "address" | "city" | "postalCode" | "services" | "message" | "none";
 export type FormField = { id: string; label: string; type: FormFieldType; required: boolean; options?: string[]; placeholder?: string; mapTo: FormFieldMap };

@@ -16,6 +16,25 @@ export function FormPreview({ fields, settings, orgName, backdrop }: { fields: F
             {fields.map((f) => {
               const id = `pv-${f.id}`;
               const wide = f.type === "textarea" || f.type === "checkboxes" || f.type === "address";
+              if (f.type === "photos")
+                return (
+                  <div key={f.id} className="sqf-wide">
+                    <p className="sqf-q">
+                      {f.label}
+                      {f.required && <span className="sqf-req">*</span>}
+                    </p>
+                    <div className="sqf-photos">
+                      <span className="sqf-add">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z" />
+                          <circle cx="12" cy="13" r="3" />
+                        </svg>
+                        Add photos
+                      </span>
+                    </div>
+                    <p className="sqf-note">Up to 6. Take them now or pick from your phone.</p>
+                  </div>
+                );
               if (f.type === "checkboxes")
                 return (
                   <div key={f.id} className="sqf-wide">

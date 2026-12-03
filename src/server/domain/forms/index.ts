@@ -2,7 +2,8 @@ import "server-only";
 import { z } from "zod";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { systemDb } from "@/server/db/client";
-import { formSubmissions, leadSources, leads, organizations, services, webForms, type FormField, type FormSettings } from "@/server/db/schema";
+import { files, formSubmissions, leadSources, leads, organizations, services, webForms, type FormField, type FormSettings } from "@/server/db/schema";
+import { sniffType, storage } from "@/server/integrations/storage";
 import { generateToken } from "@/server/auth/tokens";
 import { rateLimit } from "@/server/security/rate-limit";
 import { q } from "@/server/db/qualified";
@@ -12,7 +13,13 @@ import { notFound, type Result } from "../_core/errors";
 import { createLead } from "../leads";
 import { appUrl } from "@/lib/app-url";
 
-export const FIELD_TYPES = ["text", "textarea", "email", "phone", "number", "date", "select", "checkboxes", "address"] as const;
+export const FIELD_TYPES = ["text", "textarea", "email", "phone", "number", "date", "select", "checkboxes", "address", "photos"] as const;
+
+/** Photos a visitor can attach to one submission. Browsers shrink them first, so a full set stays well under 4 MB. */
+export const MAX_FORM_PHOTOS = 6;
+const MAX_FORM_PHOTO_BYTES = 8 * 1024 * 1024;
+const PHOTO_EXT: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/heic": "heic" };
+export type FormPhoto = { fieldId: string; name: string; bytes: Uint8Array };
 export const FIELD_MAPS = ["fullName", "firstName", "lastName", "company", "email", "phone", "address", "city", "postalCode", "services", "message", "none"] as const;
 
 export function formUrls(publicId: string) {
@@ -91,6 +98,7 @@ export async function defaultFormFields(actor: Actor): Promise<FormField[]> {
     { id: "address", label: "Address", type: "address", required: false, mapTo: "address" },
     ...(svc.length ? [{ id: "services", label: "What do you need?", type: "checkboxes" as const, required: false, options: svc.map((s) => s.name), mapTo: "services" as const }] : []),
     { id: "message", label: "Anything else we should know?", type: "textarea", required: false, mapTo: "message" },
+    { id: "photos", label: "Photos of the job (optional)", type: "photos", required: false, mapTo: "none" },
   ];
 }
 
@@ -133,14 +141,29 @@ export type SubmitMeta = { ip: string | null; pageUrl?: string | null; referrer?
  * Turns one website submission into a lead. Works for the hosted/embedded form and for plain HTML forms on any
  * site that post here. Field values are matched by the question's id (or its label). Spam: honeypot + per-IP limit.
  */
-export async function submitForm(publicId: string, data: Record<string, unknown>, meta: SubmitMeta): Promise<Result<{ leadId: string | null; successMessage: string; redirectUrl: string | null }>> {
+export async function submitForm(publicId: string, data: Record<string, unknown>, meta: SubmitMeta, photos: FormPhoto[] = []): Promise<Result<{ leadId: string | null; successMessage: string; redirectUrl: string | null }>> {
   const form = await getPublicForm(publicId);
   if (!form) return { ok: false, error: { code: "NOT_FOUND", message: "This form isn't accepting responses." } };
   const ok = (leadId: string | null) => ({ ok: true as const, data: { leadId, successMessage: form.settings.successMessage || "Thanks! We got your request and will be in touch shortly.", redirectUrl: form.settings.redirectUrl || null } });
   if (str(data._gotcha) || str(data.website_url)) return ok(null); // bots fill hidden fields
   const value = (f: FormField) => data[f.id] ?? data[f.label];
   const errors: Record<string, string[]> = {};
+  // Photos: only for photo questions, real image bytes, a few at most.
+  const photoFields = new Set(form.fields.filter((f) => f.type === "photos").map((f) => f.id));
+  const kept: (FormPhoto & { type: string })[] = [];
+  for (const p of photos) {
+    if (!photoFields.has(p.fieldId) || p.bytes.byteLength === 0) continue;
+    const type = sniffType(p.bytes);
+    if (!type || !PHOTO_EXT[type]) errors[p.fieldId] = ["Photos need to be JPG, PNG, WebP or HEIC."];
+    else if (p.bytes.byteLength > MAX_FORM_PHOTO_BYTES) errors[p.fieldId] = ["One of the photos is too big. Try a smaller one."];
+    else kept.push({ ...p, type });
+  }
+  if (kept.length > MAX_FORM_PHOTOS) for (const id of photoFields) errors[id] = [`Up to ${MAX_FORM_PHOTOS} photos, please.`];
   for (const f of form.fields) {
+    if (f.type === "photos") {
+      if (f.required && !errors[f.id] && !kept.some((p) => p.fieldId === f.id)) errors[f.id] = ["Add at least one photo"];
+      continue;
+    }
     const v = f.type === "checkboxes" ? arr(value(f)) : str(value(f));
     if (f.required && (Array.isArray(v) ? !v.length : !v)) errors[f.id] = ["Required"];
     else if (!Array.isArray(v) && v && f.type === "email" && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) errors[f.id] = ["Enter a valid email"];
@@ -158,6 +181,11 @@ export async function submitForm(publicId: string, data: Record<string, unknown>
   const notes: string[] = [];
   const answers: Record<string, string | string[]> = {};
   for (const f of form.fields) {
+    if (f.type === "photos") {
+      const n = kept.filter((p) => p.fieldId === f.id).length;
+      if (n) answers[f.id] = n === 1 ? "1 photo" : `${n} photos`;
+      continue;
+    }
     const raw = value(f);
     const v = f.type === "checkboxes" ? arr(raw) : str(raw);
     if (Array.isArray(v) ? !v.length : !v) continue;
@@ -188,7 +216,7 @@ export async function submitForm(publicId: string, data: Record<string, unknown>
   }
   const utm = (k: string) => str(data[`utm_${k}`]) || (meta.pageUrl ? (() => { try { return new URL(meta.pageUrl!).searchParams.get(`utm_${k}`) ?? ""; } catch { return ""; } })() : "");
   const [src] = await db.select({ id: leadSources.id }).from(leadSources).where(and(eq(leadSources.organizationId, row.org.id), eq(leadSources.key, form.settings.sourceKey || "website")));
-  const consent = form.settings.askConsent && ["on", "true", "yes", "1"].includes(str(data._consent).toLowerCase());
+  const consent = form.settings.askConsent && ["on", "true", "yes", "1"].includes(str(data._consent || data.marketingConsent).toLowerCase());
   const r = await createLead(systemActor(row.org), {
     ...lead,
     province: lead.addressLine1 ? row.org.province : null,
@@ -202,6 +230,28 @@ export async function submitForm(publicId: string, data: Record<string, unknown>
   if (!r.ok) return { ok: false, error: { ...r.error, message: r.error.code === "VALIDATION" ? "Please check your details." : r.error.message } };
   if (consent) await db.update(leads).set({ marketingConsentAt: new Date(), marketingConsentSource: `Website form: ${form.name}` }).where(eq(leads.id, r.data.id));
   await db.insert(formSubmissions).values({ organizationId: row.org.id, formId: row.f.id, leadId: r.data.id, data: answers, pageUrl: meta.pageUrl?.slice(0, 500) ?? null, referrer: meta.referrer?.slice(0, 500) ?? null });
+  // The lead is saved first so a storage hiccup never loses the request; photos that fail are logged and skipped.
+  for (const p of kept) {
+    const id = crypto.randomUUID();
+    const key = `${row.org.id}/${new Date().toISOString().slice(0, 7)}/${id}.${PHOTO_EXT[p.type]}`;
+    try {
+      await storage().put(key, p.bytes, p.type);
+      await db.insert(files).values({
+        id,
+        organizationId: row.org.id,
+        storageKey: key,
+        filename: p.name.replace(/[^\w.\- ]+/g, "_").slice(0, 120) || `photo.${PHOTO_EXT[p.type]}`,
+        contentType: p.type,
+        sizeBytes: p.bytes.byteLength,
+        entityType: "lead",
+        entityId: r.data.id,
+        kind: "photo",
+        caption: form.fields.find((f) => f.id === p.fieldId)?.label ?? null,
+      });
+    } catch (e) {
+      console.error("form photo upload failed", e);
+    }
+  }
   return ok(r.data.id);
 }
 

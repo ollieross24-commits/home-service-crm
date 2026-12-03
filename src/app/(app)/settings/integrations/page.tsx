@@ -58,8 +58,8 @@ export default async function IntegrationsPage() {
     {
       name: "File storage",
       purpose: "Job photos, receipts and documents.",
-      status: storageStatus().kind === "s3" ? "connected" : "not_connected",
-      detail: storageStatus().kind === "s3" ? "Using an S3-compatible bucket." : "Using the server's local disk. Fine for testing; before going live set the S3_* settings (e.g. a private Supabase Storage bucket) so files aren't lost on redeploy.",
+      status: storageStatus().kind !== "local" ? "connected" : "not_connected",
+      detail: storageStatus().kind === "s3" ? "Using an S3-compatible bucket." : storageStatus().kind === "supabase" ? "Using a private bucket in your Supabase project." : "Using the server's local disk. Fine for testing; before going live set the S3_* settings (e.g. a private Supabase Storage bucket) so files aren't lost on redeploy.",
     },
     {
       name: "Quo (OpenPhone)",
