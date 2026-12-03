@@ -267,6 +267,20 @@
       "when": 1796318421290,
       "tag": "0037_canvass_sessions",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1796319836588,
+      "tag": "0038_automation_versions",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1796320695458,
+      "tag": "0039_workdays_chat_cards",
+      "breakpoints": true
     }
   ]
 }

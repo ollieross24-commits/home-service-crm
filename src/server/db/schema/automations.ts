@@ -1,4 +1,5 @@
-import { boolean, index, integer, pgEnum, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { boolean, index, integer, jsonb, pgEnum, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import type { Flow } from "@/lib/automation-flow";
 import { id, timestamps, tstz } from "./_helpers";
 import { organizations } from "./core";
 import { user } from "./auth";
@@ -27,6 +28,8 @@ export const automations = pgTable(
     smsTemplate: text("sms_template"),
     emailSubject: text("email_subject"),
     emailTemplate: text("email_template"),
+    /** The version new runs use. Older runs finish on the version they started on. */
+    activeVersionId: uuid("active_version_id"),
     createdBy: uuid("created_by").references(() => user.id, { onDelete: "set null" }),
     ...timestamps(),
   },
@@ -53,7 +56,26 @@ export const automationRuns = pgTable(
     detail: text("detail"),
     attempts: integer("attempts").notNull().default(0),
     executedAt: tstz("executed_at"),
+    /** Which version and step this run carries out. A null step means "the first step". */
+    versionId: uuid("version_id"),
+    stepId: text("step_id"),
     createdAt: tstz("created_at").notNull().defaultNow(),
   },
   (t) => [uniqueIndex("automation_runs_dedupe_uq").on(t.automationId, t.dedupeKey), index("automation_runs_due_idx").on(t.status, t.dueAt)],
+);
+
+/** A version of an automation: the steps drawn in the builder. One is live at a time. */
+export const automationVersions = pgTable(
+  "automation_versions",
+  {
+    id: id(),
+    organizationId: org(),
+    automationId: uuid("automation_id")
+      .notNull()
+      .references(() => automations.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    flow: jsonb("flow").$type<Flow>().notNull(),
+    ...timestamps(),
+  },
+  (t) => [uniqueIndex("automation_versions_name_uq").on(t.automationId, t.name)],
 );

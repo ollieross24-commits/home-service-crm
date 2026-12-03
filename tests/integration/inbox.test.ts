@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { systemDb } from "@/server/db/client";
 import { customers, messages, notifications } from "@/server/db/schema";
 import { createCustomer } from "@/server/domain/customers";
-import { getConversation, handleSmsEvent, listChannels, listChatMessages, listConversations, markConversationRead, openDirect, postChat, saveNumber, sendSms, updateConversation } from "@/server/domain/inbox";
+import { createGroup, getConversation, handleSmsEvent, listChannels, listChatMessages, listConversations, markConversationRead, openDirect, postChat, saveNumber, sendSms, updateConversation } from "@/server/domain/inbox";
 import { setSmsProviderForTests, type SmsEvent, type SmsProvider } from "@/server/integrations/sms";
 import { parseQuoEvent, signQuoPayloadForTests, verifyQuoSignature } from "@/server/integrations/sms/quo";
 import { addMember, createOrgWithOwner } from "../support/factories";
@@ -177,6 +177,26 @@ describe("team chat", () => {
     expect((await listChannels(o.actor)).find((c) => c.id === dm.id)?.name).toBe("Cohen Stewart");
     await expect(listChatMessages(sales.actor, dm.id)).rejects.toThrow();
     expect((await listChannels(sales.actor)).some((c) => c.id === dm.id)).toBe(false);
+  });
+});
+
+describe("team chat groups and shared cards", () => {
+  it("a group is private to its members, notifies them, and only carries records the sender can open", async () => {
+    const o = await setup();
+    const tech = await addMember(o.actor, "technician", "Cohen Stewart");
+    const sales = await addMember(o.actor, "sales", "Sally Rep");
+    const g = await createGroup.orThrow(o.actor, { name: "Weekend crew", members: [tech.user.id] });
+    await postChat.orThrow(o.actor, { channelId: g.id, body: "", card: { kind: "customer", id: o.cust.id } });
+    const [m] = (await listChatMessages(tech.actor, g.id)).messages;
+    expect(m.m.card).toMatchObject({ kind: "customer", id: o.cust.id });
+    const notes = await systemDb().select().from(notifications).where(eq(notifications.userId, tech.user.id));
+    expect(notes.some((n) => n.title.endsWith("in Weekend crew") && n.body?.startsWith("Shared "))).toBe(true);
+    expect((await listChannels(sales.actor)).some((c) => c.id === g.id)).toBe(false);
+    await expect(listChatMessages(sales.actor, g.id)).rejects.toThrow();
+    // Technicians can't open estimates, so they can't share one either.
+    const est = await createEstimate.orThrow(o.actor, { customerId: o.cust.id, items: [{ serviceId: null, name: "Windows", quantity: 1, unitPriceCents: 1000, taxRateId: null, optional: false, selected: true, durationMinutes: 60 }] } as never);
+    expect((await postChat(tech.actor, { channelId: g.id, body: "look", card: { kind: "estimate", id: est.id } })).ok).toBe(false);
+    expect((await postChat(o.actor, { channelId: g.id, body: "", card: null })).ok).toBe(false);
   });
 });
 

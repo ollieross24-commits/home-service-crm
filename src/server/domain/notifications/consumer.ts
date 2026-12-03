@@ -86,6 +86,14 @@ on("time_off.requested", async (e) => {
   await notifyMembersWithPermission(e.organizationId, "team.manage", { type: "time_off.requested", title: `${await nameOf(t.userId)} requested time off`, body: `${t.startsOn}${t.endsOn !== t.startsOn ? ` – ${t.endsOn}` : ""}${t.reason ? ` · ${t.reason}` : ""}`, link: `/team/${t.userId}` }, { excludeUserId: t.userId });
 });
 
+on("availability.added", async (e) => {
+  const { userId, days } = p(e) as { userId: string; days: string[] };
+  if (!userId || !days?.length) return;
+  const fmt = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-CA", { month: "short", day: "numeric", timeZone: "UTC" });
+  const list = days.slice(0, 4).map(fmt).join(", ") + (days.length > 4 ? ` and ${days.length - 4} more` : "");
+  await notifyMembersWithPermission(e.organizationId, "team.manage", { type: "availability.added", title: `${await nameOf(userId)} can work ${days.length === 1 ? "another day" : `${days.length} more days`}`, body: list, link: `/availability?person=${userId}` }, { excludeUserId: userId });
+});
+
 for (const type of ["time_off.approved", "time_off.declined"]) {
   on(type, async (e) => {
     const [t] = await systemDb().select().from(timeOff).where(eq(timeOff.id, e.entityId!));

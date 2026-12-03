@@ -2,6 +2,8 @@ import "server-only";
 import { z } from "zod";
 import { and, asc, desc, eq, gt, ilike, inArray, isNull, or, sql } from "drizzle-orm";
 import { systemDb, withSystemTenant, type Tx } from "@/server/db/client";
+import { CARD_KINDS } from "@/lib/chat-cards";
+import { resolveCard } from "./cards";
 import { chatChannels, chatMembers, chatMessages, conversations, customers, leads, memberships, messageTemplates, messages, messagingNumbers, user, webhookEvents } from "@/server/db/schema";
 import { smsProvider, type SmsEvent } from "@/server/integrations/sms";
 import { scheduleEventProcessing } from "@/server/events/schedule";
@@ -347,22 +349,25 @@ export async function listChannels(actor: Actor) {
   assertCan(actor, "inbox.team_chat");
   return query(actor, null, async (tx) => {
     await ensureGeneral(tx, actor);
-    const rows = await tx.execute<{ id: string; kind: string; name: string; direct_key: string | null; unread: number; last_at: Date | null; member: boolean }>(sql`
+    const rows = await tx.execute<{ id: string; kind: string; name: string; direct_key: string | null; unread: number; last_at: Date | null; last_body: string | null; member_count: number; member: boolean }>(sql`
       select c.id, c.kind, c.name, c.direct_key,
         (select count(*)::int from chat_messages m where m.channel_id = c.id and m.deleted_at is null and (m.user_id is distinct from ${actor.userId})
           and m.created_at > coalesce((select last_read_at from chat_members cm where cm.channel_id = c.id and cm.user_id = ${actor.userId}), 'epoch')) as unread,
         (select max(created_at) from chat_messages m where m.channel_id = c.id) as last_at,
+        (select concat_ws(': ', u.name, coalesce(nullif(m.body, ''), m.card->>'title')) from chat_messages m left join "user" u on u.id = m.user_id
+          where m.channel_id = c.id and m.deleted_at is null order by m.created_at desc limit 1) as last_body,
+        (select count(*)::int from chat_members cm where cm.channel_id = c.id) as member_count,
         exists(select 1 from chat_members cm where cm.channel_id = c.id and cm.user_id = ${actor.userId}) as member
       from chat_channels c
       where c.organization_id = ${actor.organizationId} and c.archived_at is null
         and (c.kind = 'channel' or exists(select 1 from chat_members cm where cm.channel_id = c.id and cm.user_id = ${actor.userId}))
-      order by c.kind, c.name`);
+      order by (c.kind = 'channel' and c.name = 'general') desc, last_at desc nulls last, c.name`);
     // name DMs after the other person
     const dmIds = rows.filter((r) => r.kind === "direct").map((r) => r.id);
     const others = dmIds.length
       ? await tx.select({ channelId: chatMembers.channelId, name: user.name, userId: chatMembers.userId }).from(chatMembers).innerJoin(user, eq(user.id, chatMembers.userId)).where(and(inArray(chatMembers.channelId, dmIds)))
       : [];
-    return rows.map((r) => ({ id: r.id, kind: r.kind, name: r.kind === "direct" ? (others.find((o) => o.channelId === r.id && o.userId !== actor.userId)?.name ?? "Direct message") : r.name, unread: r.unread, lastAt: r.last_at ? new Date(r.last_at) : null }));
+    return rows.map((r) => ({ id: r.id, kind: r.kind, name: r.kind === "direct" ? (others.find((o) => o.channelId === r.id && o.userId !== actor.userId)?.name ?? "Direct message") : r.name, unread: r.unread, lastAt: r.last_at ? new Date(r.last_at) : null, last: r.last_body, memberCount: r.member_count }));
   });
 }
 
@@ -375,6 +380,20 @@ export const createChannel = defineCommand({
     const [dupe] = await tx.select({ id: chatChannels.id }).from(chatChannels).where(and(eq(chatChannels.organizationId, actor.organizationId), eq(chatChannels.kind, "channel"), eq(chatChannels.name, name)));
     if (dupe) throw invalid("A channel with that name exists", { name: ["Already taken"] });
     const [c] = await tx.insert(chatChannels).values({ organizationId: actor.organizationId, kind: "channel", name, createdBy: actor.userId }).returning({ id: chatChannels.id });
+    return c;
+  },
+});
+
+export const createGroup = defineCommand({
+  name: "chat.createGroup",
+  permission: "inbox.team_chat",
+  input: z.object({ name: z.string().trim().min(1, "Name the group").max(60), members: z.array(z.uuid()).min(1, "Add at least one person").max(100) }),
+  run: async ({ tx, actor }, input) => {
+    const ids = [...new Set([actor.userId!, ...input.members])];
+    const ok = await tx.select({ u: memberships.userId }).from(memberships).where(and(eq(memberships.organizationId, actor.organizationId), inArray(memberships.userId, ids), eq(memberships.status, "active")));
+    if (ok.length !== ids.length) throw notFound("Team member");
+    const [c] = await tx.insert(chatChannels).values({ organizationId: actor.organizationId, kind: "group", name: input.name, createdBy: actor.userId }).returning({ id: chatChannels.id });
+    await tx.insert(chatMembers).values(ids.map((u) => ({ organizationId: actor.organizationId, channelId: c.id, userId: u })));
     return c;
   },
 });
@@ -398,7 +417,7 @@ export const openDirect = defineCommand({
 async function channelFor(tx: Tx, actor: Actor, channelId: string) {
   const [c] = await tx.select().from(chatChannels).where(and(eq(chatChannels.id, channelId), eq(chatChannels.organizationId, actor.organizationId)));
   if (!c) throw notFound("Channel");
-  if (c.kind === "direct") {
+  if (c.kind !== "channel") {
     const [mem] = await tx.select().from(chatMembers).where(and(eq(chatMembers.channelId, c.id), eq(chatMembers.userId, actor.userId!)));
     if (!mem) throw forbidden();
   }
@@ -427,10 +446,14 @@ export async function listChatMessages(actor: Actor, channelId: string) {
 export const postChat = defineCommand({
   name: "chat.post",
   permission: "inbox.team_chat",
-  input: z.object({ channelId: z.uuid(), body: z.string().trim().min(1, "Write a message").max(4000) }),
+  input: z
+    .object({ channelId: z.uuid(), body: z.string().trim().max(4000), card: z.object({ kind: z.enum(CARD_KINDS), id: z.uuid() }).nullish() })
+    .refine((v) => v.body || v.card, { message: "Write a message", path: ["body"] }),
   run: async ({ tx, actor }, input) => {
     const channel = await channelFor(tx, actor, input.channelId);
-    const [m] = await tx.insert(chatMessages).values({ organizationId: actor.organizationId, channelId: channel.id, userId: actor.userId, body: input.body }).returning({ id: chatMessages.id });
+    const card = input.card ? await resolveCard(actor, input.card.kind, input.card.id) : null;
+    if (input.card && !card) throw notFound("That record");
+    const [m] = await tx.insert(chatMessages).values({ organizationId: actor.organizationId, channelId: channel.id, userId: actor.userId, body: input.body, card }).returning({ id: chatMessages.id });
     await tx
       .insert(chatMembers)
       .values({ organizationId: actor.organizationId, channelId: channel.id, userId: actor.userId!, lastReadAt: new Date() })
@@ -438,13 +461,15 @@ export const postChat = defineCommand({
     // DMs and @mentions notify; channel chatter doesn't, to keep notifications useful.
     const recipients = new Set<string>();
     if (channel.kind === "direct") for (const u of channel.directKey!.split(":")) if (u !== actor.userId) recipients.add(u);
+    if (channel.kind === "group") for (const r of await tx.select({ u: chatMembers.userId }).from(chatMembers).where(eq(chatMembers.channelId, channel.id))) if (r.u !== actor.userId) recipients.add(r.u);
     const mentions = [...input.body.matchAll(/@([\p{L}'-]+(?: [\p{L}'-]+)?)/gu)].map((x) => x[1].toLowerCase());
     if (mentions.length) {
       const team = await tx.select({ userId: memberships.userId, name: user.name }).from(memberships).innerJoin(user, eq(user.id, memberships.userId)).where(and(eq(memberships.organizationId, actor.organizationId), eq(memberships.status, "active")));
       for (const t of team) if (t.userId !== actor.userId && mentions.some((n) => t.name.toLowerCase() === n || t.name.toLowerCase().split(" ")[0] === n.split(" ")[0])) recipients.add(t.userId);
     }
-    const label = channel.kind === "direct" ? actor.userName : `#${channel.name}`;
-    for (const u of recipients) await notifyUser(actor.organizationId, u, { type: "chat.message", title: channel.kind === "direct" ? `Message from ${actor.userName}` : `${actor.userName} mentioned you in ${label}`, body: preview(input.body), link: `/inbox/team?c=${channel.id}` });
+    const title = channel.kind === "direct" ? `Message from ${actor.userName}` : channel.kind === "group" ? `${actor.userName} in ${channel.name}` : `${actor.userName} mentioned you in #${channel.name}`;
+    const text = input.body ? preview(input.body) : `Shared ${card!.title}`;
+    for (const u of recipients) await notifyUser(actor.organizationId, u, { type: "chat.message", title, body: text, link: `/inbox/team?c=${channel.id}` });
     return m;
   },
 });

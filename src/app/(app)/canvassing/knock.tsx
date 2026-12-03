@@ -286,7 +286,7 @@ export function TerritoryList({
   if (!territories.length)
     return (
       <p className="p-4 text-[13.5px] text-muted-foreground">
-        {manage ? "No territories yet. Press Territory on the map, tap out the area's corners, then give it a name and a rep." : "You don't have a territory yet. Your manager assigns them; they'll show up here and on your map."}
+        {manage ? "No territories yet. Press Territory, draw around the area on the map, then give it a name and a rep." : "You don't have a territory yet. Your manager assigns them; they'll show up here and on your map."}
       </p>
     );
   return (
@@ -375,7 +375,7 @@ export function TerritoryForm({ points, members, initial, onDone, onCancel }: { 
     <div className="space-y-3 border-b border-border bg-primary-soft/40 p-4">
       <div className="flex items-center gap-2">
         <MapPinned className="size-4 text-primary" aria-hidden />
-        <p className="flex-1 text-[13.5px] font-semibold">{editing ? `Edit ${initial.name}` : points.length < 3 ? `Tap the map to outline the area (${points.length} of 3+ corners)` : `New territory · ${points.length} corners`}</p>
+        <p className="flex-1 text-[13.5px] font-semibold">{editing ? `Edit ${initial.name}` : points.length < 3 ? "Draw the area on the map" : "New territory"}</p>
       </div>
       <Input aria-label="Territory name" placeholder="Name, e.g. Stratford east" value={name} onChange={(e) => setName(e.target.value)} />
       <Select aria-label="Assign to" value={assignedTo} onChange={(e) => setAssignedTo(e.target.value)}>
@@ -442,7 +442,7 @@ export function AreaTextPanel({ polygon, label, onDone, onCancel }: { polygon: [
     <div className="space-y-3 border-b border-border bg-primary-soft/40 p-4">
       <div className="flex items-center gap-2">
         <MessageSquareText className="size-4 text-primary" aria-hidden />
-        <p className="flex-1 text-[13.5px] font-semibold">{label ? `Text everyone in ${label}` : ready ? "Text everyone in this area" : `Tap the map to outline the area (${polygon.length} of 3+ corners)`}</p>
+        <p className="flex-1 text-[13.5px] font-semibold">{label ? `Text everyone in ${label}` : ready ? "Text everyone in this area" : "Draw the area on the map"}</p>
       </div>
       {ready && (
         <p className="flex items-start gap-2 text-[13px]" aria-live="polite">

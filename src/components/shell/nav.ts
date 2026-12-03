@@ -27,7 +27,7 @@ export type NavGroup = {
 };
 
 // Which phases are live. Update as modules ship.
-export const LIVE_MODULES = new Set<string>(["dashboard", "team", "settings", "calendar", "leads", "customers", "estimates", "jobs", "field", "invoices", "payments", "expenses", "profit", "reports", "service-plans", "time", "payroll", "inbox", "automations", "marketing", "canvassing", "vending", "vending-machines", "vending-locations", "vending-products", "vending-routes", "vending-payouts", "vending-profit"]);
+export const LIVE_MODULES = new Set<string>(["dashboard", "team", "settings", "calendar", "leads", "customers", "estimates", "jobs", "field", "invoices", "payments", "expenses", "profit", "reports", "service-plans", "time", "availability", "team-chat", "payroll", "inbox", "automations", "marketing", "canvassing", "vending", "vending-machines", "vending-locations", "vending-products", "vending-routes", "vending-payouts", "vending-profit"]);
 
 export const NAV: NavGroup[] = [
   {
@@ -62,6 +62,8 @@ export const NAV: NavGroup[] = [
       { key: "jobs", label: "Jobs", href: "/jobs", icon: "Briefcase", anyOf: ["jobs.view", "jobs.view_assigned"], phase: 2, industry: "exterior_cleaning", description: "Past due, unassigned and coming up." },
       { key: "service-plans", label: "Service plans", href: "/service-plans", icon: "Repeat", anyOf: ["service_plans.view"], phase: 4, industry: "exterior_cleaning", description: "Recurring work customers sign up for." },
       { key: "team", label: "Team", href: "/team", icon: "UsersRound", anyOf: ["team.view", "team.time_clock"], phase: 1, description: "People, roles, onboarding and the leaderboard." },
+      { key: "team-chat", label: "Team chat", href: "/inbox/team", icon: "MessagesSquare", anyOf: ["inbox.team_chat"], phase: 6, description: "Group chat and direct messages with the crew." },
+      { key: "availability", label: "Availability", href: "/availability", icon: "CalendarCheck2", anyOf: ["team.time_clock", "team.view"], phase: 5, description: "Days people can work, and who's free this week." },
       { key: "time", label: "Time clock", href: "/time", icon: "Timer", anyOf: ["team.time_clock", "team.manage_time"], phase: 5, description: "Clock-ins, breaks and timesheets." },
       { key: "payroll", label: "Payroll", href: "/payroll", icon: "Wallet", anyOf: ["payroll.view", "payroll.view_own"], phase: 5, description: "Pay runs, deductions and pay stubs." },
     ],

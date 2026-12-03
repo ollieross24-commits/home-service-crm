@@ -1,8 +1,9 @@
 import "server-only";
 import { z } from "zod";
-import { and, asc, desc, eq, gte, isNull, lt, lte, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
 import type { Tx } from "@/server/db/client";
-import { availability, employeeProfiles, memberships, payRates, shifts, timeEntries, timeOff, user } from "@/server/db/schema";
+import { availability, employeeProfiles, memberships, payRates, shifts, timeEntries, timeOff, user, workDays } from "@/server/db/schema";
+import { todayIso } from "@/lib/dates";
 import { decrypt, encrypt, isValidSin } from "@/server/security/crypto";
 import { defineCommand, query } from "../_core/command";
 import { assertCan, can, type Actor } from "../_core/actor";
@@ -305,6 +306,90 @@ export const setAvailability = defineCommand({
     if (input.slots.length) await tx.insert(availability).values(input.slots.map((s) => ({ organizationId: actor.organizationId, userId: input.userId, weekday: s.weekday, startTime: s.start, endTime: s.end })));
   },
 });
+
+// ---------- Days someone can work ----------
+
+const hhmm = z.string().regex(/^\d{2}:\d{2}$/, "Use a time like 09:00");
+
+export const addWorkDays = defineCommand({
+  name: "people.addWorkDays",
+  permission: null,
+  input: z
+    .object({
+      userId: z.uuid().optional(),
+      days: z.array(z.iso.date()).min(1, "Pick at least one day").max(62),
+      start: hhmm.nullable(),
+      end: hhmm.nullable(),
+      note: optText(200),
+    })
+    .refine((v) => !v.start || !v.end || v.end > v.start, { message: "End time must be after start time", path: ["end"] }),
+  run: async ({ tx, actor, emit }, input) => {
+    const userId = input.userId ?? actor.userId!;
+    if (userId !== actor.userId) assertCan(actor, "team.manage");
+    await assertMember(tx, actor.organizationId, userId);
+    const today = todayIso(actor.timezone);
+    const days = [...new Set(input.days)].filter((d) => d >= today).sort();
+    if (!days.length) throw invalid("Those days have already gone by");
+    await tx
+      .insert(workDays)
+      .values(days.map((day) => ({ organizationId: actor.organizationId, userId, day, startTime: input.start, endTime: input.end, note: input.note, createdBy: actor.userId })))
+      .onConflictDoUpdate({ target: [workDays.organizationId, workDays.userId, workDays.day], set: { startTime: sql`excluded.start_time`, endTime: sql`excluded.end_time`, note: sql`excluded.note`, updatedAt: new Date() } });
+    if (userId === actor.userId) await emit({ type: "availability.added", entityType: "user", entityId: userId, payload: { userId, days } });
+    return { count: days.length };
+  },
+});
+
+export const removeWorkDays = defineCommand({
+  name: "people.removeWorkDays",
+  permission: null,
+  input: z.object({ userId: z.uuid().optional(), days: z.array(z.iso.date()).min(1).max(62) }),
+  run: async ({ tx, actor }, input) => {
+    const userId = input.userId ?? actor.userId!;
+    if (userId !== actor.userId) assertCan(actor, "team.manage");
+    await tx.delete(workDays).where(and(eq(workDays.organizationId, actor.organizationId), eq(workDays.userId, userId), inArray(workDays.day, input.days)));
+  },
+});
+
+export type DayState = { kind: "added" | "usual" | "off" | "requested"; start: string | null; end: string | null; note: string | null };
+
+/**
+ * What each date looks like for each person: a day they added, their usual weekly hours,
+ * or time off (approved, or still waiting). Time off wins over everything else.
+ */
+export async function availabilityGrid(actor: Actor, opts: { userId?: string; from: string; to: string }) {
+  const one = opts.userId;
+  if (!one || one !== actor.userId) assertCan(actor, ["team.view", "team.manage"]);
+  return query(actor, null, async (tx) => {
+    const org = actor.organizationId;
+    const who = one ? eq(availability.userId, one) : undefined;
+    const [weekly, added, off] = await Promise.all([
+      tx.select().from(availability).where(and(eq(availability.organizationId, org), who)),
+      tx.select().from(workDays).where(and(eq(workDays.organizationId, org), one ? eq(workDays.userId, one) : undefined, gte(workDays.day, opts.from), lte(workDays.day, opts.to))),
+      tx.select().from(timeOff).where(and(eq(timeOff.organizationId, org), one ? eq(timeOff.userId, one) : undefined, lte(timeOff.startsOn, opts.to), gte(timeOff.endsOn, opts.from), sql`${timeOff.status} <> 'declined'`)),
+    ]);
+    const grid = new Map<string, Map<string, DayState>>();
+    const put = (u: string, d: string, s: DayState) => {
+      if (!grid.has(u)) grid.set(u, new Map());
+      grid.get(u)!.set(d, s);
+    };
+    const t5 = (x: string | null) => (x ? x.slice(0, 5) : null);
+    for (const d of eachIsoDay(opts.from, opts.to)) {
+      const wd = new Date(`${d}T12:00:00Z`).getUTCDay();
+      for (const w of weekly) if (w.weekday === wd) put(w.userId, d, { kind: "usual", start: t5(w.startTime), end: t5(w.endTime), note: null });
+    }
+    for (const a of added) put(a.userId, a.day, { kind: "added", start: t5(a.startTime), end: t5(a.endTime), note: a.note });
+    for (const o of off)
+      for (const d of eachIsoDay(o.startsOn < opts.from ? opts.from : o.startsOn, o.endsOn > opts.to ? opts.to : o.endsOn))
+        put(o.userId, d, { kind: o.status === "approved" ? "off" : "requested", start: null, end: null, note: o.reason });
+    const weeklyByUser = new Map<string, { weekday: number; start: string; end: string }[]>();
+    for (const w of weekly) weeklyByUser.set(w.userId, [...(weeklyByUser.get(w.userId) ?? []), { weekday: w.weekday, start: t5(w.startTime)!, end: t5(w.endTime)! }]);
+    return { grid, weekly: weeklyByUser };
+  });
+}
+
+function* eachIsoDay(from: string, to: string) {
+  for (let t = Date.parse(`${from}T12:00:00Z`), end = Date.parse(`${to}T12:00:00Z`); t <= end; t += 86_400_000) yield new Date(t).toISOString().slice(0, 10);
+}
 
 export const requestTimeOff = defineCommand({
   name: "people.requestTimeOff",

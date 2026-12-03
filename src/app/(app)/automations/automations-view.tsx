@@ -2,92 +2,97 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronDown } from "lucide-react";
+import { Bell, ChevronRight, ClipboardList, Clock, MessageSquare, MessageSquareReply, Users } from "lucide-react";
 import { toast } from "sonner";
-import { ActionForm, FormError, SubmitButton } from "@/components/action-form";
-import { SelectField, TextAreaField, TextField } from "@/components/form-fields";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardBody, CardHeader } from "@/components/ui/card";
-import { Alert, EmptyState } from "@/components/ui/misc";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Card, CardHeader } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/misc";
 import { Switch } from "@/components/ui/switch";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
+import { cn } from "@/lib/utils";
 import { RECIPE, type RecipeKey } from "@/lib/automation-recipes";
-import { cancelRunAction, saveAutomationAction } from "./actions";
+import type { StepType } from "@/lib/automation-flow";
+import { cancelRunAction, toggleAutomationAction } from "./actions";
 
-type A = { id: string; recipe: RecipeKey; enabled: boolean; hours: number; channel: string; smsTemplate: string; emailSubject: string; emailTemplate: string };
+type A = { id: string; recipe: RecipeKey; enabled: boolean; hours: number; version: string; versions: number; steps: { id: string; type: StepType; label: string; summary: string }[] };
 type Run = { id: string; name: string; status: string; detail: string | null; channel: string | null; due: string; entityType: string; entityId: string };
 
 const TONE: Record<string, "success" | "warning" | "danger" | "primary" | undefined> = { sent: "success", scheduled: "primary", skipped: undefined, failed: "danger", cancelled: undefined };
 const LINK: Record<string, string> = { job: "/jobs/", invoice: "/invoices/", estimate: "/estimates/", lead: "/leads/" };
+const ICON: Record<StepType, typeof Bell> = { send_message: MessageSquare, notify_admin: Bell, create_task: ClipboardList, notify_team: Users, delay: Clock, wait_reply: MessageSquareReply };
+const TINT: Record<StepType, string> = { send_message: "var(--series-1)", notify_admin: "var(--series-2)", create_task: "var(--series-3)", notify_team: "var(--series-7)", delay: "var(--series-4)", wait_reply: "var(--series-5)" };
 
-export function AutomationsView({ automations, runs, canManage, reviewLinkSet }: { automations: A[]; runs: Run[]; canManage: boolean; reviewLinkSet: boolean }) {
+export function AutomationsView({ automations, runs, canManage }: { automations: A[]; runs: Run[]; canManage: boolean; reviewLinkSet: boolean }) {
   return (
     <div className="space-y-4">
-      {automations.map((a) => (
-        <AutomationCard key={a.id} a={a} canManage={canManage} reviewLinkSet={reviewLinkSet} />
-      ))}
+      <div className="grid gap-3 lg:grid-cols-2">
+        {automations.map((a) => (
+          <AutomationCard key={a.id} a={a} canManage={canManage} />
+        ))}
+      </div>
       <RunHistory runs={runs} canManage={canManage} />
     </div>
   );
 }
 
-function AutomationCard({ a, canManage, reviewLinkSet }: { a: A; canManage: boolean; reviewLinkSet: boolean }) {
+function AutomationCard({ a, canManage }: { a: A; canManage: boolean }) {
   const r = RECIPE[a.recipe];
-  const [open, setOpen] = useState(false);
+  const router = useRouter();
   const [on, setOn] = useState(a.enabled);
+  const [pending, start] = useTransition();
   const unit = r.timing === "before" ? "hours before" : "hours after";
   return (
-    <Card>
-      <ActionForm action={saveAutomationAction}>
-        <input type="hidden" name="id" value={a.id} />
-        <div className="flex flex-wrap items-center gap-3 px-5 py-4">
-          <div className="min-w-0 flex-1">
-            <p className="text-[15px] font-semibold">{r.name}</p>
-            <p className="text-[13px] text-muted-foreground">
-              {r.when} · {a.hours === 0 ? "right away" : `${a.hours} ${unit}`} · {a.channel === "sms" ? "text" : a.channel === "email" ? "email" : "text, or email if no mobile"}
-            </p>
-          </div>
-          {a.enabled ? <Badge tone="success">On</Badge> : <Badge>Off</Badge>}
-          <Button type="button" variant="ghost" size="sm" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={`Edit ${r.name}`}>
-            <ChevronDown className={open ? "rotate-180" : ""} /> {open ? "Close" : "Edit"}
-          </Button>
+    <Card className={cn("flex flex-col gap-3 p-4 transition-opacity", !on && "opacity-90")}>
+      <div className="flex items-start gap-3">
+        <div className="min-w-0 flex-1">
+          <p className="text-[15px] font-semibold">{r.name}</p>
+          <p className="text-[13px] text-muted-foreground">
+            {r.when} · {a.hours === 0 ? "right away" : `${a.hours} ${unit}`}
+          </p>
         </div>
-        {open && (
-          <CardBody className="space-y-3 border-t border-border">
-            <FormError />
-            {a.recipe === "review_request" && !reviewLinkSet && (
-              <Alert tone="warning">
-                Add your Google review link under{" "}
-                <Link className="underline" href="/settings/operations">
-                  Settings → Operations
-                </Link>{" "}
-                first — review requests are skipped without it.
-              </Alert>
-            )}
-            {r.promotional && <p className="text-[12.5px] text-muted-foreground">Only sent to customers who haven&apos;t opted out, at most once every 6 months. &ldquo;Reply STOP to opt out&rdquo; is added to texts (Canada&apos;s anti-spam law).</p>}
-            <label className="flex items-center gap-2 text-[14px]">
-              <Switch name="enabled" checked={on} onCheckedChange={setOn} disabled={!canManage} aria-label={`Turn ${r.name} on`} /> {on ? "On" : "Off"}
-            </label>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <TextField name="hours" label={`Send ${unit}`} type="number" min={0} step="0.5" defaultValue={a.hours} disabled={!canManage} />
-              <SelectField name="channel" label="Send by" defaultValue={a.channel} disabled={!canManage}>
-                <option value="sms_then_email">Text (email if no mobile or opted out)</option>
-                <option value="sms">Text only</option>
-                <option value="email">Email only</option>
-              </SelectField>
-            </div>
-            <TextAreaField id={`${a.id}-sms`} name="smsTemplate" label="Text message" rows={3} defaultValue={a.smsTemplate} disabled={!canManage} hint={`Fields: ${r.fields.map((f) => `{${f}}`).join(" ")}`} />
-            <TextField id={`${a.id}-subject`} name="emailSubject" label="Email subject" defaultValue={a.emailSubject} disabled={!canManage} />
-            <TextAreaField id={`${a.id}-email`} name="emailTemplate" label="Email" rows={6} defaultValue={a.emailTemplate} disabled={!canManage} />
-            {canManage && (
-              <div className="flex justify-end">
-                <SubmitButton>Save</SubmitButton>
-              </div>
-            )}
-          </CardBody>
-        )}
-      </ActionForm>
+        <Switch
+          checked={on}
+          disabled={!canManage || pending}
+          aria-label={`Turn ${r.name} on`}
+          onCheckedChange={(v) => {
+            setOn(v);
+            start(async () => {
+              const x = await toggleAutomationAction(a.id, v);
+              if (x.ok) toast.success(x.message);
+              else {
+                toast.error(x.message);
+                setOn(!v);
+              }
+              router.refresh();
+            });
+          }}
+        />
+      </div>
+      <ol className="flex flex-wrap items-center gap-1" aria-label="Steps">
+        {a.steps.map((s, i) => {
+          const Icon = ICON[s.type];
+          return (
+            <li key={s.id} className="flex items-center gap-1" title={s.summary}>
+              {i > 0 && <ChevronRight className="size-3.5 text-subtle-foreground" aria-hidden />}
+              <span className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface-2/60 py-0.5 pl-0.5 pr-2 text-[12px]">
+                <span className="grid size-5 place-items-center rounded text-white" style={{ background: TINT[s.type] }}>
+                  <Icon className="size-3" aria-hidden />
+                </span>
+                {s.type === "delay" ? s.summary.replace(/^For /, "Wait ") : s.label}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+      <div className="mt-auto flex items-center justify-between gap-2 border-t border-border pt-3">
+        <p className="text-[12.5px] text-muted-foreground">
+          {on ? <span className="font-medium text-success">On</span> : "Off"} · {a.version} live{a.versions > 1 ? ` · ${a.versions} versions` : ""}
+        </p>
+        <Link href={`/automations/${a.id}`} className={buttonVariants({ variant: "secondary", size: "sm" })} aria-label={`Edit ${r.name}`}>
+          {canManage ? "Edit steps" : "View steps"}
+        </Link>
+      </div>
     </Card>
   );
 }
@@ -122,7 +127,7 @@ function RunHistory({ runs, canManage }: { runs: Run[]; canManage: boolean }) {
                   </Link>
                 </TD>
                 <TD>
-                  <Badge tone={TONE[r.status]}>{r.status}</Badge>
+                  <Badge tone={TONE[r.status]}>{r.status === "sent" && ["notify", "task", "wait"].includes(r.channel ?? "") ? "done" : r.status}</Badge>
                   {r.detail && <span className="ml-2 text-[12.5px] text-muted-foreground">{r.detail}</span>}
                 </TD>
                 {canManage && (

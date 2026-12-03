@@ -321,6 +321,8 @@ select option:checked { background-color: var(--primary-soft); color: var(--fore
 .cv-far .cv-terr { display: none; }
 /* Zoom buttons sit under Start knocking on wide screens; phones pinch to zoom. */
 .cv-map .leaflet-top.leaflet-right { top: 48px; }
+.cv-drawing .leaflet-container { cursor: crosshair; touch-action: none; }
+.cv-handle { width: 18px; height: 18px; border-radius: 999px; background: #fff; border: 3px solid; box-shadow: 0 1px 4px rgb(0 0 0 / .35); cursor: grab; }
 @media (max-width: 1023px) { .cv-map .leaflet-control-zoom { display: none; } }
 .cv-terr__name { display: inline-flex; align-items: center; gap: 5px; border-radius: 6px; background: var(--surface); color: var(--foreground); padding: 2px 7px; font: 600 12px/1.4 var(--font-sans, system-ui), sans-serif; box-shadow: 0 1px 4px rgb(15 23 42 / 0.25); white-space: nowrap; }
 .cv-terr__name i { width: 8px; height: 8px; border-radius: 2px; }

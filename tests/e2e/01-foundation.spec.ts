@@ -128,7 +128,10 @@ test("owner invites a technician; email isn't connected so the link is shown", a
   await page.goto("/inbox");
   await expect(page.getByRole("heading", { name: "Inbox" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Settings" })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "Time clock" })).toBeVisible();
+  await page.getByRole("button", { name: "Work" }).click();
+  await expect(page.getByRole("link", { name: /^Time clock/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^Availability/ })).toBeVisible();
+  await page.keyboard.press("Escape");
 
   // Invitation can't be reused
   await signOut(page);

@@ -102,7 +102,7 @@ test("team chat: channel message with @mention notifies; direct messages", async
   await expect(page.getByText(/mentioned you in #general/)).toBeVisible();
   await page.goto("/inbox/team");
   await expect(page.getByLabel("Chat messages").getByText("Rain tomorrow, @Keegan start at 10")).toBeVisible();
-  await page.getByRole("button", { name: OWNER.name }).click();
+  await page.getByRole("button", { name: `Message ${OWNER.name}` }).click();
   await page.waitForURL(/c=/);
   await page.getByLabel("Chat message", { exact: true }).fill("Got it 👍");
   await page.getByRole("button", { name: "Send message" }).click();

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { LayerGroup, Map as LMap, Marker } from "leaflet";
 import { TZDate } from "@date-fns/tz";
-import { BellRing, CalendarClock, Crosshair, Hexagon, History, LocateFixed, MapPin, MessageSquareText, Pencil, Play, Plus, Radio, Shapes, Trash2, Trophy, UserPlus, X } from "lucide-react";
+import { BellRing, CalendarClock, Crosshair, Hexagon, Hand, MousePointerClick, PenLine, RotateCcw, Undo2, History, LocateFixed, MapPin, MessageSquareText, Pencil, Play, Plus, Radio, Shapes, Trash2, Trophy, UserPlus, X } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -14,6 +14,7 @@ import { Field } from "@/components/ui/field";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
+import { strokeToOutline } from "@/lib/simplify-path";
 import { inPolygon, KNOCK_STATE, knockState, SYSTEM_CANVASS_STATUSES, type KnockState } from "@/lib/canvass";
 import type { SessionStats } from "@/server/domain/canvassing";
 import { AreaTextPanel, KnockPill, restLine, SessionChip, SessionDialog, SessionsList, StartKnockingDialog, TerritoryForm, TerritoryList, type Territory } from "./knock";
@@ -113,6 +114,9 @@ export function CanvassView(p: Props) {
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [drawing, setDrawing] = useState<[number, number][] | null>(null);
   const [drawFor, setDrawFor] = useState<"territory" | "text">("territory");
+  /** Freehand: press and drag around the area. Corners: tap each corner. */
+  const [drawMode, setDrawMode] = useState<"free" | "corners">("free");
+  const [stroke, setStroke] = useState<[number, number][] | null>(null);
   const [editT, setEditT] = useState<Territory | null>(null);
   const [texting, setTexting] = useState<Territory | null>(null);
   const [sharing, setSharing] = useState(false);
@@ -155,9 +159,11 @@ export function CanvassView(p: Props) {
   })() : sel;
   const newCount = useRef(0);
   const drawingRef = useRef(drawing);
+  const modeRef = useRef(drawMode);
   useEffect(() => {
     drawingRef.current = drawing;
-  }, [drawing]);
+    modeRef.current = drawMode;
+  }, [drawing, drawMode]);
 
   // create the map once
   useEffect(() => {
@@ -171,7 +177,9 @@ export function CanvassView(p: Props) {
       leaflet.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, className: "cv-tiles", attribution: "&copy; OpenStreetMap contributors" }).addTo(m);
       layers.current = { terr: leaflet.layerGroup().addTo(m), pins: leaflet.layerGroup().addTo(m), team: leaflet.layerGroup().addTo(m), draw: leaflet.layerGroup().addTo(m), ghost: leaflet.layerGroup().addTo(m) };
       m.on("click", (e) => {
-        if (drawingRef.current) setDrawing([...drawingRef.current, [e.latlng.lat, e.latlng.lng]]);
+        if (drawingRef.current) {
+          if (modeRef.current === "corners") setDrawing([...drawingRef.current, [e.latlng.lat, e.latlng.lng]]);
+        }
         else {
           // A second tap while a new door is open just moves its pin; nothing is saved until a status is picked.
           const lat = e.latlng.lat;
@@ -355,12 +363,77 @@ export function CanvassView(p: Props) {
     ls.team.clearLayers();
     for (const m of p.team) L.current.marker([m.lat, m.lng], { icon: L.current.divIcon({ className: "", html: `<div style="background:#0f766e;color:#fff;border-radius:999px;padding:2px 8px;font:600 11px system-ui;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.3)">${m.name.replace(/[<>&]/g, "")}</div>` }) }).addTo(ls.team);
     ls.draw.clearLayers();
-    if (drawing?.length) {
-      const c = drawFor === "text" ? "#7c3aed" : "#0ea5e9";
+    const c = drawFor === "text" ? "#7c3aed" : "#0ea5e9";
+    if (stroke?.length) L.current.polyline(stroke, { color: c, weight: 3 }).addTo(ls.draw);
+    else if (drawing?.length) {
       (drawing.length >= 3 ? L.current.polygon(drawing, { color: c, dashArray: "4 4", fillOpacity: 0.12 }) : L.current.polyline(drawing, { color: c, dashArray: "4 4" })).addTo(ls.draw);
-      for (const pt of drawing) L.current.circleMarker(pt, { radius: 4, color: c, fillColor: "#fff", fillOpacity: 1, weight: 2 }).addTo(ls.draw);
+      // Each corner can be dragged to fine-tune the outline.
+      const handle = L.current.divIcon({ className: "", iconSize: [18, 18], iconAnchor: [9, 9], html: `<div class="cv-handle" style="border-color:${c}"></div>` });
+      drawing.forEach((pt, i) => {
+        const mk = L.current!.marker(pt, { icon: handle, draggable: true, keyboard: false, title: "Drag to move this corner" }).addTo(ls.draw);
+        mk.on("dragend", () => {
+          const ll = mk.getLatLng();
+          setDrawing((d) => (d ? d.map((x, j) => (j === i ? ([ll.lat, ll.lng] as [number, number]) : x)) : d));
+        });
+      });
     }
-  }, [ready, p.territories, p.team, drawing, drawFor]);
+  }, [ready, p.territories, p.team, drawing, drawFor, stroke]);
+
+  // Freehand: while the outline is empty, a press-and-drag on the map draws it. The map stops panning until the shape is done.
+  const freehand = drawing !== null && drawMode === "free" && drawing.length === 0;
+  useEffect(() => {
+    const m = map.current;
+    const el = mapEl.current;
+    if (!freehand || !m || !el) return;
+    m.dragging.disable();
+    m.doubleClickZoom.disable();
+    let id: number | null = null;
+    let pts: { x: number; y: number }[] = [];
+    const local = (e: PointerEvent) => {
+      const r = el.getBoundingClientRect();
+      return { x: e.clientX - r.left, y: e.clientY - r.top };
+    };
+    const toLatLng = (q: { x: number; y: number }) => {
+      const ll = m.containerPointToLatLng([q.x, q.y]);
+      return [ll.lat, ll.lng] as [number, number];
+    };
+    const down = (e: PointerEvent) => {
+      if (id !== null) return void (id = null, pts = [], setStroke(null)); // a second finger cancels
+      if ((e.target as HTMLElement).closest(".leaflet-control")) return;
+      id = e.pointerId;
+      pts = [local(e)];
+      el.setPointerCapture(e.pointerId);
+      setStroke([toLatLng(pts[0])]);
+    };
+    const move = (e: PointerEvent) => {
+      if (e.pointerId !== id) return;
+      const q = local(e);
+      const last = pts[pts.length - 1];
+      if (Math.hypot(q.x - last.x, q.y - last.y) < 4) return;
+      pts.push(q);
+      setStroke(pts.map(toLatLng));
+    };
+    const up = (e: PointerEvent) => {
+      if (e.pointerId !== id) return;
+      id = null;
+      setStroke(null);
+      const keep = strokeToOutline(pts);
+      if (keep.length < 3) return void toast("Draw a loop around the area.");
+      setDrawing(keep.map((i) => toLatLng(pts[i])));
+    };
+    el.addEventListener("pointerdown", down);
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerup", up);
+    el.addEventListener("pointercancel", up);
+    return () => {
+      el.removeEventListener("pointerdown", down);
+      el.removeEventListener("pointermove", move);
+      el.removeEventListener("pointerup", up);
+      el.removeEventListener("pointercancel", up);
+      m.dragging.enable();
+      m.doubleClickZoom.enable();
+    };
+  }, [freehand]);
 
   const showTerritory = (t: Territory) => {
     if (!L.current || !map.current) return;
@@ -368,6 +441,7 @@ export function CanvassView(p: Props) {
   };
   const stopDrawing = () => {
     setDrawing(null);
+    setStroke(null);
     setEditT(null);
     setTexting(null);
   };
@@ -375,7 +449,13 @@ export function CanvassView(p: Props) {
     stopDrawing();
     setDrawFor(purpose);
     setDrawing([]);
-    toast(purpose === "text" ? "Tap the map around the houses you want to text." : "Tap the map to outline the territory, then press Finish.");
+  };
+  const reshape = (t: Territory) => {
+    stopDrawing();
+    setEditT(t);
+    setDrawFor("territory");
+    setDrawing(t.polygon);
+    showTerritory(t);
   };
 
   // While knocking, the numbers in the corner keep up with what the rep logs (and what the office sees).
@@ -415,7 +495,7 @@ export function CanvassView(p: Props) {
   return (
     <div className="-mx-4 -mb-28 -mt-5 flex h-[calc(100dvh-56px-88px)] lg:-my-5 lg:h-[calc(100dvh-56px)] flex-col sm:-mx-6 lg:-mx-8 lg:flex-row">
       {/* Leaflet adds its own classes to the map element, so React must never re-render its className. */}
-      <div className={cn("cv-map relative isolate min-h-[45vh] flex-1", zoom < 14 && "cv-far")}>
+      <div className={cn("cv-map relative isolate min-h-[45vh] flex-1", zoom < 14 && "cv-far", freehand && "cv-drawing")}>
         <div ref={mapEl} className="absolute inset-0 z-0" aria-label="Canvassing map" role="application" />
         <div className="absolute left-3 top-3 z-[500] flex flex-wrap gap-1.5">
           <Button size="sm" variant="secondary" onClick={() => void locate()}>
@@ -454,7 +534,57 @@ export function CanvassView(p: Props) {
             </>
           )}
         </div>
-        {!p.session && (
+        {drawing && (
+          <div className="absolute inset-x-3 bottom-3 z-[600] mx-auto flex max-w-md flex-col gap-2 rounded-2xl border border-border bg-surface/95 p-2.5 shadow-xl backdrop-blur" role="toolbar" aria-label="Drawing">
+            <p className="px-1 text-[13px] font-medium" aria-live="polite">
+              {stroke
+                ? "Keep going, then let go to close the shape."
+                : drawing.length >= 3
+                  ? "Drag the dots to adjust. Redraw to start over."
+                  : drawMode === "free"
+                    ? `Press and drag around the ${drawFor === "text" ? "houses to text" : "area"}.`
+                    : `Tap each corner of the ${drawFor === "text" ? "area to text" : "area"} (${drawing.length} so far).`}
+            </p>
+            <div className="flex items-center gap-1.5">
+              <div className="flex rounded-lg bg-surface-2 p-0.5" role="radiogroup" aria-label="How to draw">
+                {(
+                  [
+                    ["free", "Draw", PenLine],
+                    ["corners", "Tap corners", MousePointerClick],
+                  ] as const
+                ).map(([k, l, Icon]) => (
+                  <button
+                    key={k}
+                    type="button"
+                    role="radio"
+                    aria-checked={drawMode === k}
+                    onClick={() => (setDrawMode(k), drawing.length && drawing.length < 3 && setDrawing([]))}
+                    className={cn("flex items-center gap-1 rounded-md px-2.5 py-1.5 text-[12.5px]", drawMode === k ? "bg-surface font-medium shadow-sm" : "text-muted-foreground")}
+                  >
+                    <Icon className="size-3.5" aria-hidden /> {l}
+                  </button>
+                ))}
+              </div>
+              <span className="flex-1" />
+              {drawMode === "corners" && drawing.length > 0 && drawing.length < 3 && (
+                <Button size="sm" variant="ghost" onClick={() => setDrawing(drawing.slice(0, -1))} aria-label="Undo last corner">
+                  <Undo2 />
+                </Button>
+              )}
+              {drawing.length >= 3 && (
+                <Button size="sm" variant="secondary" onClick={() => setDrawing([])}>
+                  <RotateCcw /> Redraw
+                </Button>
+              )}
+              {freehand && (
+                <span className="flex items-center gap-1 text-[11.5px] text-muted-foreground max-sm:hidden">
+                  <Hand className="size-3.5" aria-hidden /> Map is paused
+                </span>
+              )}
+            </div>
+          </div>
+        )}
+        {!p.session && !drawing && (
           <div className="absolute right-3 top-3 z-[500] max-lg:top-auto max-lg:bottom-14">
             <Button className="shadow-lg" onClick={() => setStartOpen(true)}>
               <Play /> Start knocking
@@ -534,8 +664,8 @@ export function CanvassView(p: Props) {
             </button>
           ))}
         </div>
-        {drawing && drawFor === "territory" && <TerritoryForm points={drawing} members={p.members} onCancel={stopDrawing} onDone={() => (stopDrawing(), router.refresh())} />}
-        {editT && <TerritoryForm key={editT.id} points={editT.polygon} initial={editT} members={p.members} onCancel={stopDrawing} onDone={() => (stopDrawing(), router.refresh())} />}
+        {drawing && drawFor === "territory" && !editT && <TerritoryForm points={drawing} members={p.members} onCancel={stopDrawing} onDone={() => (stopDrawing(), router.refresh())} />}
+        {editT && <TerritoryForm key={editT.id} points={drawing ?? editT.polygon} initial={editT} members={p.members} onCancel={stopDrawing} onDone={() => (stopDrawing(), router.refresh())} />}
         {drawing && drawFor === "text" && <AreaTextPanel polygon={drawing} label={null} onCancel={stopDrawing} onDone={stopDrawing} />}
         {texting && <AreaTextPanel key={texting.id} polygon={texting.polygon} label={texting.name} onCancel={stopDrawing} onDone={stopDrawing} />}
         {tab === "board" ? (
@@ -550,7 +680,7 @@ export function CanvassView(p: Props) {
             manage={p.perms.manage}
             textArea={p.perms.textArea}
             onShow={showTerritory}
-            onEdit={(t) => (stopDrawing(), setEditT(t), showTerritory(t))}
+            onEdit={reshape}
             onText={(t) => (stopDrawing(), setTexting(t), showTerritory(t))}
             onChanged={() => router.refresh()}
           />

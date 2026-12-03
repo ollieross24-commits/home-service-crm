@@ -1,5 +1,23 @@
 # Changelog
 
+## 2026-12-03 — Availability, team chat with shared cards, drawn territories
+- **Availability** (under Work): everyone gets a calendar of the days they can work. Tap one or more days, choose any time or set hours, add a note, and save. The same screen asks for days off, and **Every week** keeps your usual days. Usual days show lightly, added days solid, time off crossed out.
+- Owners and office staff open Availability on the whole team: a week with everyone's hours, how many people can work each day, and a link into each person's calendar to add or remove days for them. You get a notification when someone adds days.
+- **Team chat** has its own spot under Work. **#general** is the whole team's group chat. **New group** makes a chat with just the people you pick, and everyone in it is notified of new messages. Tap anyone's name to message them directly. On a phone the chat opens on a list of conversations with the latest message, like a messaging app.
+- Share a customer, job, lead, estimate or invoice in any chat with the paperclip. It shows as a card people can tap to open, if their role lets them see it. Technicians can only share jobs they're on.
+- Messages read as bubbles, grouped by person and day.
+- Territories: press **Territory** and draw around the area with your finger or mouse. The line is smoothed into a clean outline with a dot on each corner that you can drag to fine-tune. **Redraw** starts over, and **Tap corners** is still there if you'd rather place points one by one. The map stops panning while you draw.
+- **Edit** on a territory now lets you change its shape the same way, as well as its name, rep and colour. Drawing an area to text works the same way.
+
+## 2026-12-03 — Automations you build step by step
+- Each automation opens in a builder: the trigger at the top and its steps underneath as blocks joined by lines. Drag a step from the left onto the canvas, or tap it to add it to the end already connected. Drag blocks around to arrange them. Drag from a block's bottom dot to another block to connect them; tap a line to remove it. Delete removes the selected block and joins the steps either side.
+- Steps: **Send message**, **Notify admin**, **Create task** (with who and when it's due), **Notify team** (everyone, office, technicians or sales reps), **Wait** (minutes, hours or days) and **Stop if they reply** (waits, then ends the sequence if the customer texted back).
+- The text and the email are edited separately, on their own tabs, each with an on/off switch, buttons to drop in fields like first name or estimate link, and a live preview with sample details. With both on, choose whether the email only goes when the text can't, or both go. **Send me a test** sends it to your own phone and email.
+- Versions: **New version** copies the one you're looking at so you can try changes without touching what's running. **Make live** switches new runs over; runs already under way finish on the version they started with.
+- Anything that would stop a version from working (a step that isn't connected, an empty message, a loop) is listed in plain words and Save waits until it's fixed.
+- The automations page shows each one as a card with its steps, an on/off switch and which version is live. History shows every step that ran.
+- Existing automations keep working: each became Version 1 with its old message.
+
 ## 2026-12-03 — Territories, knock timing and knocking sessions
 - Territories are coloured by when they were last worked: red **Don't knock** for 3 months, amber **Almost ready** from 3 to 4 months, green **Good to knock** after that. Each one has its name and state on the map.
 - Switch the map's door colours from **Outcome** to **Knock timing** to see the same rule door by door. Only doors that were knocked show red; houses with no pin haven't been knocked and are fine. Tap a door to see when it's ready again.

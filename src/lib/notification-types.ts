@@ -18,6 +18,7 @@ export const NOTIFICATION_TYPES: NotificationType[] = [
   { key: "payment.received", label: "A payment comes in", group: "Money", perm: ["payments.view"] },
   { key: "time_off.requested", label: "Someone requests time off", group: "Team", perm: ["team.manage"] },
   { key: "time_off.decided", label: "My time-off request is answered", group: "Team" },
+  { key: "availability.added", label: "Someone adds days they can work", group: "Team", perm: ["team.manage"] },
   { key: "member.joined", label: "Someone joins the team", group: "Team", perm: ["team.manage"] },
   { key: "payroll.stub_ready", label: "My pay stub is ready / I've been paid", group: "Pay", perm: ["payroll.view_own", "payroll.view"] },
 ];

@@ -4,6 +4,7 @@ import { id, softDelete, timestamps, tstz } from "./_helpers";
 import { organizations } from "./core";
 import { user } from "./auth";
 import { customers, leads } from "./crm";
+import type { ChatCard } from "@/lib/chat-cards";
 
 const org = () =>
   uuid("organization_id")
@@ -97,7 +98,7 @@ export const chatChannels = pgTable(
   {
     id: id(),
     organizationId: org(),
-    kind: text("kind").notNull().default("channel"), // channel | direct
+    kind: text("kind").notNull().default("channel"), // channel (everyone) | group (members only) | direct
     name: text("name").notNull(),
     /** For direct messages: the two user ids sorted and joined, so a pair has one DM. */
     directKey: text("direct_key"),
@@ -134,6 +135,8 @@ export const chatMessages = pgTable(
       .references(() => chatChannels.id, { onDelete: "cascade" }),
     userId: uuid("user_id").references(() => user.id, { onDelete: "set null" }),
     body: text("body").notNull(),
+    /** A customer, job, lead, estimate or invoice someone shared, as it looked when they shared it. */
+    card: jsonb("card").$type<ChatCard>(),
     createdAt: tstz("created_at").notNull().defaultNow(),
     editedAt: tstz("edited_at"),
     ...softDelete(),

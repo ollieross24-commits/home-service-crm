@@ -35,7 +35,7 @@ test("public quote form → lead; QR code in settings; automations can be switch
 
   await page.goto("/automations");
   await expect(page.getByText("Texting and email aren't connected")).toBeVisible();
-  await page.getByRole("button", { name: "Edit Appointment reminder" }).click();
+  await page.getByRole("link", { name: "Edit Appointment reminder" }).click();
   await page.getByRole("switch", { name: "Turn Appointment reminder on" }).click();
   await page.getByLabel("Send hours before").fill("18");
   await page.getByRole("button", { name: "Save" }).click();
@@ -45,6 +45,90 @@ test("public quote form → lead; QR code in settings; automations can be switch
   await expect(page.getByText(/Before a scheduled job · 18 hours before/)).toBeVisible();
   const [a] = await db`select enabled, offset_minutes from automations where recipe = 'appointment_reminder'`;
   expect(a).toMatchObject({ enabled: true, offset_minutes: -1080 });
+});
+
+test("automation builder: add steps, separate text and email, connect by dragging, versions", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1100 });
+  await signIn(page, OWNER.email, PW);
+  await page.goto("/automations");
+  await page.getByRole("link", { name: "Edit Estimate follow-up" }).click();
+  await expect(page.getByRole("button", { name: /^When this happens/ })).toBeVisible();
+
+  // Tapping a step in the palette adds it to the end, already connected.
+  await page.getByRole("button", { name: "Add Wait" }).click();
+  await page.getByLabel("Wait for").fill("2");
+  await page.getByLabel("Unit").selectOption({ label: "days" });
+  await page.getByRole("button", { name: "Add Send message" }).click();
+  await page.getByLabel("Text message").fill("Still keen, ");
+  await page.getByRole("button", { name: "+ First name" }).click();
+  await expect(page.getByLabel("Text message")).toHaveValue("Still keen, {first_name}");
+  await expect(page.getByText("Still keen, Sam")).toBeVisible(); // preview with sample details
+  await page.getByRole("tab", { name: /Email/ }).click();
+  await page.getByRole("switch", { name: "Send an email" }).click();
+  await page.getByLabel("Email subject").fill("Your quote from {company}");
+  await page.getByLabel("Email body").fill("Hi {first_name}, the quote is still good for 30 days.");
+  await expect(page.getByText("Your quote from Ross' Washes")).toBeVisible();
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Saved (off)")).toBeVisible();
+  const [auto] = await db`select id, active_version_id from automations where recipe = 'estimate_follow_up'`;
+  const [v1] = await db`select flow from automation_versions where id = ${auto.active_version_id}`;
+  const order = (flow: { start: string; steps: { id: string; type: string; next: string | null; config: Record<string, unknown> }[] }) => {
+    const out = [];
+    for (let id: string | null = flow.start; id; ) {
+      const s = flow.steps.find((x) => x.id === id)!;
+      out.push(s);
+      id = s.next;
+    }
+    return out;
+  };
+  const steps = order(v1.flow);
+  expect(steps.map((s) => s.type)).toEqual(["send_message", "delay", "send_message"]);
+  expect(steps[1].config).toEqual({ minutes: 2880 });
+  expect(steps[2].config).toMatchObject({ sms: { on: true, body: "Still keen, {first_name}" }, email: { on: true, subject: "Your quote from {company}" } });
+
+  // A new version starts as a copy. Drop a step on the canvas: it's loose until it's connected.
+  await page.getByRole("button", { name: "New version", exact: true }).click();
+  await expect(page.getByRole("tab", { name: /Version 2/ })).toHaveAttribute("aria-selected", "true");
+  await page.getByLabel("Version name").fill("With a task");
+  // Fire the drag events directly: a real HTML5 drag through the mouse can stall in headless Chromium.
+  const canvas = page.getByRole("group", { name: "Automation steps" });
+  const cb = (await canvas.boundingBox())!;
+  const dt = await page.evaluateHandle(() => new DataTransfer());
+  await page.getByRole("button", { name: "Add Create task" }).dispatchEvent("dragstart", { dataTransfer: dt });
+  await canvas.dispatchEvent("dragover", { dataTransfer: dt, clientX: cb.x + 760, clientY: cb.y + 140 });
+  await canvas.dispatchEvent("drop", { dataTransfer: dt, clientX: cb.x + 760, clientY: cb.y + 140 });
+  await expect(page.getByText("One step isn't connected. Connect or delete it.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Save" })).toBeDisabled();
+  const last = page.locator("[data-node]").filter({ hasText: "Still keen" });
+  const port = last.locator('[title="Drag to connect"]');
+  const from = (await port.boundingBox())!;
+  const to = (await page.locator("[data-node]").filter({ hasText: "Create task" }).boundingBox())!;
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to.x + 60, to.y + 30, { steps: 10 });
+  await page.mouse.up();
+  await expect(page.getByText("One step isn't connected. Connect or delete it.")).toBeHidden();
+  await page.getByRole("button", { name: "Save" }).click();
+  // The first save's toast can still be showing, so wait on the database instead.
+  await expect.poll(async () => (await db`select name from automation_versions where automation_id = ${auto.id} order by created_at`).map((v) => v.name)).toEqual(["Version 1", "With a task"]);
+  const versions = await db`select id, name, flow from automation_versions where automation_id = ${auto.id} order by created_at`;
+  expect(order(versions[1].flow).map((s) => s.type)).toEqual(["send_message", "delay", "send_message", "create_task"]);
+  // Not live until you say so.
+  expect((await db`select active_version_id from automations where id = ${auto.id}`)[0].active_version_id).toBe(versions[0].id);
+  await page.getByRole("button", { name: "Make live" }).click();
+  await expect(page.getByText("With a task is live")).toBeVisible();
+  expect((await db`select active_version_id from automations where id = ${auto.id}`)[0].active_version_id).toBe(versions[1].id);
+
+  // Delete removes the selected step and closes the gap.
+  await page.locator("[data-node]").filter({ hasText: /^Wait/ }).click();
+  await page.keyboard.press("Delete");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect.poll(async () => order((await db`select flow from automation_versions where id = ${versions[1].id}`)[0].flow).map((s) => s.type)).toEqual(["send_message", "send_message", "create_task"]);
+
+  await page.goto("/automations");
+  const card = page.getByRole("listitem").filter({ hasText: "Create task" });
+  await expect(card).toBeVisible();
+  await expect(page.getByText("With a task live · 2 versions")).toBeVisible();
 });
 
 test("email campaign: live audience count, draft, send (recorded as not sent), unsubscribe link works", async ({ page, request, browser }) => {
@@ -205,13 +289,23 @@ test("canvassing: draw and assign a territory, knock-timing colours, start and s
   const map = page.getByRole("application", { name: "Canvassing map" });
   await page.getByRole("button", { name: "Me", exact: true }).click();
   await page.getByRole("button", { name: "Territory" }).click();
-  for (const [x, y] of [[250, 150], [650, 150], [650, 500], [250, 500]]) await map.click({ position: { x, y } });
+  // Draw it freehand: press, drag around the block, let go.
+  const mb = (await map.boundingBox())!;
+  const loop = [[250, 150], [650, 150], [650, 500], [250, 500], [252, 160]];
+  await page.mouse.move(mb.x + loop[0][0], mb.y + loop[0][1]);
+  await page.mouse.down();
+  for (const [x, y] of loop.slice(1)) await page.mouse.move(mb.x + x, mb.y + y, { steps: 12 });
+  await page.mouse.up();
+  await expect(page.getByText("Drag the dots to adjust. Redraw to start over.")).toBeVisible();
   await page.getByLabel("Territory name").fill("Queen block");
   await page.getByLabel("Assign to").selectOption({ label: "Keegan Woikin" });
   await page.getByRole("button", { name: "Finish" }).click();
   await expect(page.getByText("Territory saved. The rep has been told.")).toBeVisible();
-  const [t] = await db`select t.id, u.email from territories t join "user" u on u.id = t.assigned_to where t.name = 'Queen block'`;
+  const [t] = await db`select t.id, u.email, t.polygon from territories t join "user" u on u.id = t.assigned_to where t.name = 'Queen block'`;
   expect(t.email).toBe("keegan@rosswashes.test");
+  // The stroke is smoothed down to its corners, not hundreds of points.
+  expect(t.polygon.length).toBeGreaterThanOrEqual(4);
+  expect(t.polygon.length).toBeLessThanOrEqual(8);
   await expect.poll(async () => (await db`select title from notifications where type = 'canvass.territory'`).length).toBe(1);
 
   await page.getByRole("tab", { name: "Territories" }).click();

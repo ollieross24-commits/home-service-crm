@@ -1,15 +1,16 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { addDays, addHours } from "date-fns";
+import { addDays, addHours, addMinutes } from "date-fns";
 import { and, eq, sql } from "drizzle-orm";
 import { systemDb } from "@/server/db/client";
-import { automationRuns, invoices, messages, organizations } from "@/server/db/schema";
+import { automationRuns, automationVersions, conversations, invoices, messages, notifications, organizations, tasks } from "@/server/db/schema";
+import type { Flow } from "@/lib/automation-flow";
 import { createCustomer } from "@/server/domain/customers";
 import { createJob, scheduleJob, transitionJobStatus } from "@/server/domain/jobs";
 import { createInvoiceFromJob, issueInvoice } from "@/server/domain/invoices";
 import { recordPayment } from "@/server/domain/payments";
 import { createLead } from "@/server/domain/leads";
 import { saveNumber } from "@/server/domain/inbox";
-import { listAutomations, updateAutomation } from "@/server/domain/automations";
+import { activateVersion, listAutomations, saveAutomationFlow, updateAutomation } from "@/server/domain/automations";
 import { runDueAutomations, scheduleTimeBased } from "@/server/automations/engine";
 import { processEvents } from "@/server/events/processor";
 import { setSmsProviderForTests, type SmsProvider } from "@/server/integrations/sms";
@@ -147,5 +148,81 @@ describe("automations", () => {
     await createLead.orThrow(o.actor, { firstName: "Walk", lastName: "In", phone: "902 555 0123" } as never);
     await processEvents();
     expect(await o.runsFor("new_lead_reply")).toHaveLength(0);
+  });
+  it("a version with several steps runs them in order: text, wait, task, alert; old runs finish on their own version", async () => {
+    setSmsProviderForTests(fake);
+    const o = await setup();
+    await o.turnOn("appointment_reminder", 24);
+    const automationId = o.id("appointment_reminder");
+    const flow = {
+      start: "a",
+      steps: [
+        { id: "a", type: "send_message", x: 0, y: 140, next: "b", config: { sms: { on: true, body: "Hi {first_name}, see you {job_date}." }, email: { on: false, subject: "", body: "" }, emailIfNoText: false } },
+        { id: "b", type: "delay", x: 0, y: 280, next: "c", config: { minutes: 120 } },
+        { id: "c", type: "create_task", x: 0, y: 420, next: "d", config: { title: "Call {first_name} to confirm", assigneeId: null, dueInHours: 4 } },
+        { id: "d", type: "notify_admin", x: 0, y: 560, next: null, config: { title: "Reminder sent to {first_name}", body: "" } },
+      ],
+    } as Flow;
+    // A loose step can't be saved.
+    const bad = await saveAutomationFlow(o.actor, { automationId, trigger: null, version: { id: null, name: "Broken", flow: { ...flow, steps: [...flow.steps, { ...flow.steps[3], id: "e" }] } } });
+    expect(bad.ok).toBe(false);
+    const { versionId } = await saveAutomationFlow.orThrow(o.actor, { automationId, trigger: null, version: { id: null, name: "Version 2", flow } });
+    await activateVersion.orThrow(o.actor, { automationId, versionId: versionId! });
+
+    const start = businessSlot(3);
+    await createJob.orThrow(o.actor, { customerId: o.cust.id, items: [{ name: "Windows", quantity: 1, unitPriceCents: 30000 }], startsAt: start.toISOString() } as never);
+    const now = addHours(start, -20);
+    expect(await scheduleTimeBased(o.actor.organizationId, now)).toBe(1);
+    expect((await runDueAutomations(now)).sent).toBe(1);
+    expect(sent.at(-1)!.body).toMatch(/^Hi Jane, see you \w+day/);
+    const waiting = (await o.runsFor("appointment_reminder")).find((r) => r.status === "scheduled")!;
+    expect(waiting.stepId).toBe("c"); // the Wait is folded into when it's due
+    expect(waiting.dueAt.getTime()).toBe(addHours(now, 2).getTime());
+    expect((await runDueAutomations(addHours(now, 1))).sent).toBe(0);
+
+    // Switching the live version back doesn't change a run already under way.
+    const [v1] = await systemDb().select().from(automationVersions).where(and(eq(automationVersions.automationId, automationId), eq(automationVersions.name, "Version 1")));
+    await activateVersion.orThrow(o.actor, { automationId, versionId: v1.id });
+    const later = addMinutes(now, 121);
+    await runDueAutomations(later);
+    await runDueAutomations(later);
+    const [task] = await systemDb().select().from(tasks).where(and(eq(tasks.organizationId, o.actor.organizationId), eq(tasks.title, "Call Jane to confirm")));
+    expect(task.entityType).toBe("job");
+    const alerts = await systemDb().select().from(notifications).where(and(eq(notifications.organizationId, o.actor.organizationId), eq(notifications.type, "automation.alert")));
+    expect(alerts.map((n) => n.title)).toEqual(["Reminder sent to Jane"]);
+    const runs = await o.runsFor("appointment_reminder");
+    expect(runs.map((r) => r.status).sort()).toEqual(["sent", "sent", "sent"]);
+  });
+
+  it("'Stop if they reply' ends the sequence when the customer texted back", async () => {
+    setSmsProviderForTests(fake);
+    const o = await setup();
+    await o.turnOn("appointment_reminder", 24);
+    const automationId = o.id("appointment_reminder");
+    const msg = (body: string) => ({ sms: { on: true, body }, email: { on: false, subject: "", body: "" }, emailIfNoText: false });
+    const flow = {
+      start: "a",
+      steps: [
+        { id: "a", type: "send_message", x: 0, y: 140, next: "w", config: msg("First: {first_name}") },
+        { id: "w", type: "wait_reply", x: 0, y: 280, next: "b", config: { hours: 3 } },
+        { id: "b", type: "send_message", x: 0, y: 420, next: null, config: msg("Second: {first_name}") },
+      ],
+    } as Flow;
+    const { versionId } = await saveAutomationFlow.orThrow(o.actor, { automationId, trigger: null, version: { id: null, name: "Version 2", flow } });
+    await activateVersion.orThrow(o.actor, { automationId, versionId: versionId! });
+    const start = businessSlot(3);
+    await createJob.orThrow(o.actor, { customerId: o.cust.id, items: [{ name: "Windows", quantity: 1, unitPriceCents: 30000 }], startsAt: start.toISOString() } as never);
+    const now = addHours(start, -20);
+    await scheduleTimeBased(o.actor.organizationId, now);
+    await runDueAutomations(now);
+    expect(sent.at(-1)!.body).toBe("First: Jane");
+    // The customer answers.
+    const [conv] = await systemDb().select().from(conversations).where(and(eq(conversations.organizationId, o.actor.organizationId), eq(conversations.customerId, o.cust.id)));
+    await systemDb().insert(messages).values({ organizationId: o.actor.organizationId, conversationId: conv.id, direction: "inbound", body: "Yes see you then", status: "received" } as never);
+    await runDueAutomations(addHours(now, 4));
+    const runs = await o.runsFor("appointment_reminder");
+    expect(runs.find((r) => r.stepId === "w")!.detail).toMatch(/They replied/);
+    expect(runs.some((r) => r.stepId === "b")).toBe(false);
+    expect(sent.at(-1)!.body).toBe("First: Jane");
   });
 });

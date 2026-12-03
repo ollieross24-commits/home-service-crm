@@ -2,7 +2,9 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireActor } from "@/server/auth/context";
-import { createChannel, deleteChat, deleteTemplate, markConversationRead, openDirect, postChat, saveTemplate, sendSms, updateConversation } from "@/server/domain/inbox";
+import { CARD_KINDS, type CardKind } from "@/lib/chat-cards";
+import { shareableRecords } from "@/server/domain/inbox/cards";
+import { createChannel, createGroup, deleteChat, deleteTemplate, markConversationRead, openDirect, postChat, saveTemplate, sendSms, updateConversation } from "@/server/domain/inbox";
 import { formObject, fromResult, safeAction } from "@/server/actions/run";
 import type { ActionState } from "@/lib/action-state";
 
@@ -42,8 +44,25 @@ export async function deleteTemplateAction(id: string) {
 export async function postChatAction(_: ActionState, fd: FormData): Promise<ActionState> {
   return safeAction(async () => {
     const o = formObject(fd) as Record<string, string>;
-    return fromResult(await postChat(await requireActor(), { channelId: o.channelId, body: o.body ?? "" }), undefined, "/inbox/team");
+    const card = o.cardKind && o.cardId ? { kind: o.cardKind as CardKind, id: o.cardId } : null;
+    return fromResult(await postChat(await requireActor(), { channelId: o.channelId, body: o.body ?? "", card }), undefined, "/inbox/team");
   });
+}
+
+export async function createGroupAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  let id: string | null = null;
+  const st = await safeAction(async () => {
+    const r = await createGroup(await requireActor(), { name: String(fd.get("name") ?? ""), members: fd.getAll("members").map(String) });
+    if (r.ok) id = r.data.id;
+    return fromResult(r, "Group created");
+  });
+  if (id) redirect(`/inbox/team?c=${id}`);
+  return st;
+}
+
+export async function shareableAction(kind: CardKind, q: string) {
+  if (!CARD_KINDS.includes(kind)) return [];
+  return shareableRecords(await requireActor(), kind, q);
 }
 
 export async function deleteChatAction(id: string) {

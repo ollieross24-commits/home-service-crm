@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { PROVINCES } from "@/lib/provinces";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -326,6 +327,11 @@ export function PersonView(props: {
           <CardHeader
             title="Availability"
             description="When this person can usually work."
+            actions={
+              <Link href={props.self ? "/availability?view=me" : `/availability?person=${userId}`} className="text-[13px] font-medium text-primary hover:underline">
+                Pick specific days
+              </Link>
+            }
           />
           <CardBody>
             <ActionForm action={availabilityAction}>

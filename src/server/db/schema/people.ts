@@ -81,6 +81,24 @@ export const availability = pgTable(
   (t) => [index("availability_user_idx").on(t.organizationId, t.userId)],
 );
 
+/** Specific dates someone says they can work, on top of their usual week. */
+export const workDays = pgTable(
+  "work_days",
+  {
+    id: id(),
+    organizationId: org(),
+    userId: person(),
+    day: date("day").notNull(),
+    /** Both empty means any time that day. */
+    startTime: time("start_time"),
+    endTime: time("end_time"),
+    note: text("note"),
+    createdBy: uuid("created_by").references(() => user.id, { onDelete: "set null" }),
+    ...timestamps(),
+  },
+  (t) => [uniqueIndex("work_days_user_day_uq").on(t.organizationId, t.userId, t.day), index("work_days_day_idx").on(t.organizationId, t.day)],
+);
+
 export const timeOffStatus = pgEnum("time_off_status", ["requested", "approved", "declined"]);
 
 export const timeOff = pgTable(
