@@ -101,7 +101,8 @@ export function AddressField({
     });
   };
 
-  const summary = [v.city, v.province, v.postalCode].filter(Boolean).join(", ");
+  // Province alone (the default) isn't worth showing; wait until there's a city or postal code.
+  const summary = v.city || v.postalCode ? [v.city, v.province, v.postalCode].filter(Boolean).join(", ") : "";
   const errorText = Array.isArray(error) ? error[0] : error;
 
   return (

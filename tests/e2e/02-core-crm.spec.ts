@@ -162,8 +162,8 @@ test("new job for a brand-new customer in one go, and a short new customer form"
   await owner(page);
   await page.goto("/jobs/new");
   await page.getByRole("button", { name: "New customer" }).click();
-  await page.getByLabel("Name", { exact: true }).fill("Pat Doyle");
-  await page.getByLabel("Phone", { exact: true }).fill("902-555-0199");
+  await page.getByPlaceholder("First and last name").fill("Pat Doyle");
+  await page.getByLabel(/^Phone/).fill("902-555-0199");
   await page.getByRole("combobox", { name: "Address" }).fill("8 Elm Ave");
   await page.getByRole("option", { name: /8 Elm Ave/ }).click();
   await page.getByRole("combobox", { name: "Add a service from the price book" }).selectOption({ label: "Window Cleaning · $250.00" });
