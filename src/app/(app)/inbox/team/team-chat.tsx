@@ -28,7 +28,7 @@ export function TeamChat({ me, canModerate, channels, activeId, members, message
   const dms = channels.filter((c) => c.kind === "direct");
   const dmNames = new Set(dms.map((d) => d.name));
   return (
-    <div className="-mx-4 -my-5 flex h-[calc(100dvh-56px)] sm:-mx-6 lg:-mx-8">
+    <div className="-mx-4 -mb-28 -mt-5 flex h-[calc(100dvh-56px-88px)] lg:-my-5 lg:h-[calc(100dvh-56px)] sm:-mx-6 lg:-mx-8">
       <aside className="hidden w-64 flex-col border-r border-border bg-surface md:flex">
         <div className="flex items-center gap-2 border-b border-border p-3">
           <Link href="/inbox" className={buttonVariants({ variant: "ghost", size: "icon-sm" })} aria-label="Back to inbox">

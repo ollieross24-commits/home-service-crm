@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-03 — A phone layout that feels like an app
+- On phones and tablets the icon strip down the left is gone. A floating bar along the bottom holds Home, Schedule, Inbox and Map (whatever your role can open), and **More** slides up a sheet with every section and the business switcher.
+- The top bar shows the business name with round search, create, notification and account buttons.
+- Home has a row of quick-create buttons (Job, Estimate, Invoice, Expense, Customer, Lead) under the greeting.
+- The door-knocking map and the inbox leave room for the bar, so nothing hides behind it.
+
 ## 2026-12-03 — A quicker sign-up and a first-week checklist
 - Sign-up asks one thing per screen with a progress bar along the top: what kind of business, what you offer, how big the team is and what you want sorted first. Single-choice answers move on as soon as you tap them. Team size and goal can be skipped.
 - Then the business name and address, a short summary of what's been set up for you, and only then your name, email and password.

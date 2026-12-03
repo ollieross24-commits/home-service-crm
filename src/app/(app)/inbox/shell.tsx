@@ -27,7 +27,7 @@ export async function InboxShell({ actor, activeId, filter, q, children }: { act
   const today = fmtTz(new Date(), actor.timezone, "yyyy-MM-dd");
   const qs = (f: string) => `?filter=${f}${q ? `&q=${encodeURIComponent(q)}` : ""}`;
   return (
-    <div className="-mx-4 -my-5 flex h-[calc(100dvh-56px)] sm:-mx-6 lg:-mx-8">
+    <div className="-mx-4 -mb-28 -mt-5 flex h-[calc(100dvh-56px-88px)] lg:-my-5 lg:h-[calc(100dvh-56px)] sm:-mx-6 lg:-mx-8">
       <AutoRefresh />
       <aside className={cn("flex w-full flex-col border-r border-border bg-surface md:w-80 lg:w-96", activeId && "hidden md:flex")}>
         <div className="flex items-center gap-2 border-b border-border p-3">

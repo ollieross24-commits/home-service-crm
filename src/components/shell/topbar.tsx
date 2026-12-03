@@ -52,7 +52,7 @@ export function Topbar({
   return (
     <header className="topbar sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 px-3 sm:px-5 lg:h-[60px] lg:gap-4">
 
-      <div className="hidden lg:block">
+      <div className="min-w-0 shrink lg:shrink-0">
         <BusinessSwitcher businesses={switcher.businesses} currentId={switcher.currentId} canAdd={switcher.canAdd} bar />
       </div>
       <TopNav groups={groups} quickActions={quickActions} />
@@ -60,7 +60,7 @@ export function Topbar({
       <button
         type="button"
         onClick={() => setPaletteOpen(true)}
-        className="flex h-9 w-full max-w-md items-center gap-2 rounded-lg border border-border bg-surface/70 px-3 text-[13.5px] text-subtle-foreground hover:border-border-strong lg:ml-auto lg:w-56 xl:w-72"
+        className="hidden h-9 w-full max-w-md items-center gap-2 rounded-lg border sm:flex border-border bg-surface/70 px-3 text-[13.5px] text-subtle-foreground hover:border-border-strong lg:ml-auto lg:w-56 xl:w-72"
       >
         <Search className="size-4" />
         <span className="flex-1 truncate text-left">Search customers, jobs…</span>
@@ -68,14 +68,17 @@ export function Topbar({
           <Kbd>Ctrl K</Kbd>
         </span>
       </button>
+      <button type="button" onClick={() => setPaletteOpen(true)} aria-label="Search" className="ml-auto grid size-10 shrink-0 place-items-center rounded-full bg-surface-2/80 text-foreground hover:bg-surface-2 sm:hidden">
+        <Search className="size-[19px]" aria-hidden />
+      </button>
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} navItems={groups.flatMap((g) => g.items)} actions={quickActions} />
 
-      <div className="ml-auto flex items-center gap-1 lg:ml-0">
+      <div className="flex items-center gap-1.5 sm:ml-auto lg:ml-0">
         {quickActions.length > 0 && (
           <Dropdown>
             <DropdownTrigger asChild>
-              <Button size="sm" className="hidden rounded-full px-3.5 sm:inline-flex">
-                <Plus /> Create
+              <Button size="sm" aria-label="Create" className="size-10 rounded-full p-0 sm:h-8 sm:w-auto sm:px-3.5 [&_svg]:size-[19px] sm:[&_svg]:size-4">
+                <Plus /> <span className="hidden sm:inline">Create</span>
               </Button>
             </DropdownTrigger>
             <DropdownContent>

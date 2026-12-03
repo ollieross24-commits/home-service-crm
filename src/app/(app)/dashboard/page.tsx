@@ -14,7 +14,11 @@ import { listPayments } from "@/server/domain/payments";
 import { canvassPins, customers, estimates, invitations, invoices, jobs, memberships, organizations, services } from "@/server/db/schema";
 import { firstWeekSteps, isGoal, isTeamSize } from "@/lib/onboarding";
 import { emailProviderStatus } from "@/server/integrations/email";
-import { ALL_NAV_ITEMS } from "@/components/shell/nav";
+import { ALL_NAV_ITEMS, LIVE_MODULES, QUICK_ACTIONS } from "@/components/shell/nav";
+import { NAV_ICONS } from "@/components/shell/icons";
+
+/** Icons for the create chips on phones, by module. Only these get a chip. */
+const QUICK_ICON: Record<string, string> = { jobs: "Briefcase", leads: "Magnet", estimates: "FileText", customers: "Users", expenses: "ShoppingBag", invoices: "Receipt" };
 import { formatInTz, greeting } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
 import { fmtTz } from "@/lib/tz-input";
@@ -99,6 +103,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       })()
     : null;
   const p = PERIODS.find((x) => x.key === period)!;
+  const quick = QUICK_ACTIONS.filter((a) => LIVE_MODULES.has(a.module) && a.module in QUICK_ICON && canAny(actor, a.anyOf)).slice(0, 6);
 
   // 7-day schedule buckets
   const now = new TZDate(new Date().getTime(), tz);
@@ -134,6 +139,21 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           </p>
         </div>
       </div>
+
+      {quick.length > 0 && (
+        // Phones: the things people make most, one tap away. The computer has the Create menu instead.
+        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:-mx-6 sm:px-6 lg:hidden">
+          {quick.map((a) => {
+            const Icon = NAV_ICONS[QUICK_ICON[a.module] ?? "FileText"];
+            return (
+              <Link key={a.href} href={a.href} className="inline-flex h-11 shrink-0 items-center gap-2 rounded-full border border-border bg-surface px-4 text-[14.5px] font-medium shadow-[var(--shadow-sm)] transition-colors hover:border-border-strong active:scale-[0.97]">
+                {Icon && <Icon className="size-[18px] text-primary" aria-hidden />}
+                {a.label.replace(/^New /, "").replace(/^\w/, (c) => c.toUpperCase())}
+              </Link>
+            );
+          })}
+        </div>
+      )}
 
       {can(actor, "settings.manage") && !ob?.hidden && <FirstWeek steps={firstWeek} extras={extras} />}
 

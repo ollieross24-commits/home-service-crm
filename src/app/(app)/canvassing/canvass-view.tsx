@@ -333,7 +333,7 @@ export function CanvassView(p: Props) {
   }, []);
 
   return (
-    <div className="-mx-4 -my-5 flex h-[calc(100dvh-56px)] flex-col sm:-mx-6 lg:-mx-8 lg:flex-row">
+    <div className="-mx-4 -mb-28 -mt-5 flex h-[calc(100dvh-56px-88px)] lg:-my-5 lg:h-[calc(100dvh-56px)] flex-col sm:-mx-6 lg:-mx-8 lg:flex-row">
       <div className="relative min-h-[45vh] flex-1">
         <div ref={mapEl} className="absolute inset-0 z-0" aria-label="Canvassing map" role="application" />
         <div className="absolute left-3 top-3 z-[500] flex flex-wrap gap-1.5">
