@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-03 — A quicker sign-up and a first-week checklist
+- Sign-up asks one thing per screen with a progress bar along the top: what kind of business, what you offer, how big the team is and what you want sorted first. Single-choice answers move on as soon as you tap them. Team size and goal can be skipped.
+- Then the business name and address, a short summary of what's been set up for you, and only then your name, email and password.
+- The services you pick become your price book (nothing picked means the usual four).
+- The dashboard's ten setup chips are now **Your first week**: up to five steps in the order that suits what you picked, with the next one open and a button to do it. Logo, review link and email sending sit underneath as small links. **Hide** puts it away.
+
 ## 2026-12-03 — Faster door logging, lead pins that follow the address
 - Dropping a door on the map: tap the map (or Door here) and a pulsing pin appears. It isn't saved until you pick what happened. Drag it, or tap somewhere else, to move it. When the tap is just beside a house, the pin snaps onto it.
 - The street address fills in at the top; tap it to change it. The statuses come first as big buttons, and one tap saves the door. "Add a note first" is there if you want one.
