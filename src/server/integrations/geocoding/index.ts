@@ -123,7 +123,9 @@ export async function searchPlaces(q: string, near?: { lat: number; lng: number 
 export async function placeAt(lat: number, lng: number): Promise<Place | null> {
   if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
   try {
-    return await geocoder().reverse(lat, lng);
+    const p = await geocoder().reverse(lat, lng);
+    // The lookup returns where the matched street or building is; keep the spot they actually tapped.
+    return p ? { ...p, lat, lng } : null;
   } catch {
     return null;
   }

@@ -103,6 +103,14 @@ describe("canvassing", () => {
       expect((await canvassMap(o.rep.actor)).pins.some((p) => p.leadId === lead.id)).toBe(true);
     });
 
+    it("a lead that arrives before anyone opens the map still leaves reps every door status", async () => {
+      const o = await createOrgWithOwner();
+      const lead = await createLead.orThrow(o.actor, { firstName: "Eve", phone: "902 555 0104", addressLine1: "1 Sea St", lat: 46.2, lng: -63.1 } as never);
+      expect(await pinLead(o.actor.organizationId, lead.id)).toBe("pinned");
+      const keys = (await canvassMap(o.actor)).statuses.map((s) => s.key);
+      expect(keys).toEqual(["not_home", "come_back", "not_interested", "interested", "quoted", "sold", "do_not_knock", "lead"]);
+    });
+
     it("uses the lead's own point without a lookup, and skips leads with no address", async () => {
       setGeocoderForTests({ search: async () => { throw new Error("should not look up"); }, reverse: async () => null } as never);
       const o = await setup();

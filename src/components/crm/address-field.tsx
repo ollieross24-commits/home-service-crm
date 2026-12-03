@@ -115,6 +115,7 @@ export function AddressField({
             value={v.line1}
             autoFocus={autoFocus}
             autoComplete="off"
+            required={required}
             placeholder="Start typing, e.g. 12 Queen St"
             role="combobox"
             aria-expanded={open}

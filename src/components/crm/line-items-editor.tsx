@@ -137,7 +137,11 @@ export function LineItemsEditor({
                   min={0}
                   step={15}
                   value={it.durationMinutes ?? ""}
-                  onChange={(e) => update(it.key, { durationMinutes: e.target.value === "" ? null : Number(e.target.value) })}
+                  onChange={(e) => {
+                    const n = Number(e.target.value);
+                    if (e.target.value === "") update(it.key, { durationMinutes: null });
+                    else if (Number.isFinite(n) && n >= 0) update(it.key, { durationMinutes: n });
+                  }}
                   className="h-7 w-20 text-[12.5px]"
                   aria-label={`Item ${idx + 1} minutes`}
                 />

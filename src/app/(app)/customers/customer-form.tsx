@@ -34,6 +34,32 @@ function hasExtras(c: CustomerFormValues | undefined, defs: CustomFieldDef[]) {
   return !!(c.altPhone || c.leadSourceId || c.tags.length || defs.some((d) => c.customFields?.[d.key] != null && c.customFields[d.key] !== ""));
 }
 
+function CustomFieldInput({ f, v }: { f: CustomFieldDef; v: unknown }) {
+  const name = `cf_${f.key}`;
+  if (f.type === "checkbox")
+    return (
+      <label className="flex items-center gap-2 text-[13.5px]">
+        <Checkbox name={name} defaultChecked={v === true} /> {f.label}
+      </label>
+    );
+  if (f.type === "select")
+    return (
+      <Field label={f.label} required={f.required}>
+        <Select name={name} defaultValue={(v as string) ?? ""}>
+          <option value="">—</option>
+          {f.options.map((o) => (
+            <option key={o}>{o}</option>
+          ))}
+        </Select>
+      </Field>
+    );
+  return (
+    <Field label={f.label} required={f.required}>
+      <Input name={name} type={f.type === "number" ? "number" : f.type === "date" ? "date" : "text"} defaultValue={(v as string) ?? ""} />
+    </Field>
+  );
+}
+
 function DuplicateRetry() {
   const { state, pending } = useFormState();
   const dup = (state.data as { duplicate?: boolean } | undefined)?.duplicate;
@@ -86,6 +112,15 @@ export function CustomerForm({
 
         {!editing && <AddressField names={{}} />}
 
+        {/* Required custom fields can't hide under "More details". */}
+        {customFields.some((f) => f.required) && (
+          <div className="grid gap-3 sm:grid-cols-2">
+            {customFields.filter((f) => f.required).map((f) => (
+              <CustomFieldInput key={f.key} f={f} v={initial?.customFields?.[f.key]} />
+            ))}
+          </div>
+        )}
+
         <details className="group rounded-md border border-border" open={editing && hasExtras(initial, customFields)}>
           <summary className="flex cursor-pointer list-none items-center gap-1.5 px-3 py-2.5 text-[13px] font-medium">
             More details <span className="font-normal text-muted-foreground">(optional)</span>
@@ -104,32 +139,9 @@ export function CustomerForm({
               </SelectField>
               {!editing && <TextField name="accessNotes" label="Access notes" placeholder="Gate code, dog, parking…" className="sm:col-span-2" />}
               <TextField name="tags" label="Tags" defaultValue={initial?.tags.join(", ") ?? ""} hint="Separate with commas, e.g. vip, annual" className="sm:col-span-2" />
-              {customFields.map((f) => {
-                const v = initial?.customFields?.[f.key];
-                const name = `cf_${f.key}`;
-                if (f.type === "checkbox")
-                  return (
-                    <label key={f.key} className="flex items-center gap-2 text-[13.5px]">
-                      <Checkbox name={name} defaultChecked={v === true} /> {f.label}
-                    </label>
-                  );
-                if (f.type === "select")
-                  return (
-                    <Field key={f.key} label={f.label} required={f.required}>
-                      <Select name={name} defaultValue={(v as string) ?? ""}>
-                        <option value="">—</option>
-                        {f.options.map((o) => (
-                          <option key={o}>{o}</option>
-                        ))}
-                      </Select>
-                    </Field>
-                  );
-                return (
-                  <Field key={f.key} label={f.label} required={f.required}>
-                    <Input name={name} type={f.type === "number" ? "number" : f.type === "date" ? "date" : "text"} defaultValue={(v as string) ?? ""} />
-                  </Field>
-                );
-              })}
+              {customFields.filter((f) => !f.required).map((f) => (
+                <CustomFieldInput key={f.key} f={f} v={initial?.customFields?.[f.key]} />
+              ))}
             </div>
             <div className="space-y-2 text-[13px]">
               <p className="font-medium">Messages they get</p>

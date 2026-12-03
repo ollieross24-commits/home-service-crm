@@ -5,7 +5,8 @@ import { cn } from "@/lib/utils";
 export const inputClass =
   "flex h-9 w-full rounded-md border border-border-strong bg-surface px-3 text-[14px] shadow-sm transition-colors placeholder:text-subtle-foreground focus-visible:outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25 disabled:cursor-not-allowed disabled:opacity-60 aria-[invalid=true]:border-danger";
 
-const NUMBER_CHARS = /[^0-9.,\-$ ]/g;
+// Former number boxes keep only what Number() understands: "$1,250" becomes "1250".
+const NUMBER_CHARS = /[^0-9.\-]/g;
 
 /**
  * Number boxes are plain text boxes with a number keypad: the browser's own number field rejects values that don't

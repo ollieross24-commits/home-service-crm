@@ -43,7 +43,6 @@ export function MapPickerDialog({
     if (!point) return;
     const id = ++req.current;
     const t = setTimeout(async () => {
-      setLooking(true);
       const p = await placeAtAction(point.lat, point.lng).catch(() => null);
       if (id !== req.current) return;
       setLooking(false);
@@ -77,9 +76,12 @@ export function MapPickerDialog({
           marker.current = L.marker([lat, lng], { icon, draggable: true, keyboard: true, title: "Chosen spot" }).addTo(m);
           marker.current.on("dragend", () => {
             const p = marker.current!.getLatLng();
+            setLooking(true);
             setPoint({ lat: p.lat, lng: p.lng });
           });
         }
+        // Show "Finding the address…" right away so the old address can't be confirmed for the new spot.
+        setLooking(true);
         setPoint({ lat, lng });
       };
       if (from) place(from.lat, from.lng);

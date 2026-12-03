@@ -14,6 +14,7 @@ import { Field } from "@/components/ui/field";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
+import { SYSTEM_CANVASS_STATUSES } from "@/lib/canvass";
 import type { RevisitInput } from "./actions";
 import { deletePinAction, deleteTerritoryAction, dropPinAction, historyAction, leadFromPinAction, logVisitAction, saveTerritoryAction, setRevisitAction, shareLocationAction, stopSharingAction, updatePinAction } from "./actions";
 import { placeAtAction } from "@/app/(app)/crm-actions";
@@ -524,7 +525,7 @@ function DoorPanel({
         <div>
           <p className="mb-1.5 text-[12.5px] font-medium text-muted-foreground">{sel.kind === "new" ? "What happened?" : "Log a visit"}</p>
           <div className="grid grid-cols-2 gap-1.5">
-            {statuses.filter((s) => s.key !== "lead").map((s) => (
+            {statuses.filter((s) => !SYSTEM_CANVASS_STATUSES.includes(s.key)).map((s) => (
               <Button key={s.id} variant="secondary" size="sm" disabled={pending} onClick={() => (s.key === "come_back" ? setAsking({ mode: "visit", statusId: s.id }) : pick(s.id))} className="justify-start">
                 <span className="size-2.5 rounded-full" style={{ background: s.color }} /> {s.label}
               </Button>

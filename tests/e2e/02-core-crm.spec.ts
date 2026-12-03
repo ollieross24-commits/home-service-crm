@@ -184,6 +184,7 @@ test("new job for a brand-new customer in one go, and a short new customer form"
   await dlg.getByLabel("Last name").fill("Arsenault");
   await dlg.getByRole("button", { name: "Pick on map" }).click();
   const picker = page.getByRole("dialog", { name: "Pick the spot on the map" });
+  await expect(picker.getByRole("button", { name: "Zoom in" })).toBeVisible(); // map loaded
   await picker.getByRole("application").click({ position: { x: 120, y: 120 } });
   await expect(picker.getByText(/Test Rd, Charlottetown/)).toBeVisible();
   await picker.getByRole("button", { name: "Use this spot" }).click();

@@ -31,6 +31,7 @@ import {
   type AddressValue,
 } from "@/components/crm/address-field";
 import { localInputToIso } from "@/lib/tz-input";
+import { parseMoneyToCents } from "@/lib/money";
 import { createJobAction } from "./actions";
 import { ScheduleFields, type Crew, type Member } from "./schedule-fields";
 
@@ -142,7 +143,15 @@ export function NewJobEditor({
         if (!c.ok) {
           if (c.duplicate) setDupWarning(c.message);
           else toast.error(c.message);
-          setErrors(c.fieldErrors ?? {});
+          // Address problems come back as "address.line1"; show them on the address box.
+          setErrors(
+            Object.fromEntries(
+              Object.entries(c.fieldErrors ?? {}).map(([k, v]) => [
+                k.replace(/^address\./, ""),
+                v,
+              ]),
+            ),
+          );
           return;
         }
         // From here on it's an existing customer, so trying again never makes a second one.
@@ -186,7 +195,9 @@ export function NewJobEditor({
         assigneeIds: schedule ? sched.assigneeIds : [],
         crewId: schedule ? sched.crewId : null,
         override,
-        expenses: costs.filter((c) => c.vendor.trim() && Number(c.amount) > 0),
+        expenses: costs.filter(
+          (c) => c.vendor.trim() && (parseMoneyToCents(c.amount) ?? 0) > 0,
+        ),
       });
       if (r && r.ok === false) {
         setErrors(r.fieldErrors ?? {});

@@ -9,6 +9,7 @@ import { can, type Actor } from "../_core/actor";
 import { forbidden, invalid, notFound } from "../_core/errors";
 import { optEmail, optText } from "../_core/schemas";
 import { createLead } from "../leads";
+import { SYSTEM_CANVASS_STATUSES } from "@/lib/canvass";
 
 export const DEFAULT_CANVASS_STATUSES = [
   { key: "not_home", label: "Not home", color: "#94a3b8", contact: false, sale: false },
@@ -22,12 +23,11 @@ export const DEFAULT_CANVASS_STATUSES = [
   { key: "lead", label: "New lead", color: "#0d9488", contact: false, sale: false },
 ];
 
-/** Statuses the app sets itself; reps don't pick these at the door. */
-export const SYSTEM_CANVASS_STATUSES = ["lead"];
-
+/** Adds any default status the business doesn't have yet (all of them the first time, "New lead" for older accounts). */
 export async function ensureStatuses(tx: Tx, organizationId: string) {
-  const [has] = await tx.select({ id: canvassStatuses.id }).from(canvassStatuses).where(eq(canvassStatuses.organizationId, organizationId)).limit(1);
-  if (!has) await tx.insert(canvassStatuses).values(DEFAULT_CANVASS_STATUSES.map((s, i) => ({ organizationId, ...s, sortOrder: i }))).onConflictDoNothing();
+  const [{ n }] = await tx.select({ n: sql<number>`count(*)::int` }).from(canvassStatuses).where(eq(canvassStatuses.organizationId, organizationId));
+  if (n < DEFAULT_CANVASS_STATUSES.length)
+    await tx.insert(canvassStatuses).values(DEFAULT_CANVASS_STATUSES.map((s, i) => ({ organizationId, ...s, sortOrder: i }))).onConflictDoNothing();
 }
 
 const LOCATION_FRESH_MIN = 15;
@@ -90,7 +90,7 @@ async function revisitFields(tx: Tx, actor: Actor, r: z.output<typeof revisitInp
 
 async function statusFor(tx: Tx, actor: Actor, statusId: string) {
   const [s] = await tx.select().from(canvassStatuses).where(and(eq(canvassStatuses.id, statusId), eq(canvassStatuses.organizationId, actor.organizationId)));
-  if (!s) throw invalid("Choose a status");
+  if (!s || SYSTEM_CANVASS_STATUSES.includes(s.key)) throw invalid("Choose a status");
   return s;
 }
 

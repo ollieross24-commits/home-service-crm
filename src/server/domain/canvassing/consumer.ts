@@ -1,11 +1,17 @@
 import "server-only";
 import { registerConsumer } from "@/server/events/registry";
 
+/**
+ * Only leads that come in from now on. Without this the first run would pin every lead ever made
+ * (old, lost, converted) and look each one up at once.
+ */
+export const PIN_LEADS_FROM = new Date("2026-12-03T00:00:00Z");
+
 registerConsumer({
   name: "canvassing.pin_new_lead",
   types: ["lead.created"],
   handle: async (e) => {
-    if (!e.entityId) return "skipped";
+    if (!e.entityId || e.occurredAt < PIN_LEADS_FROM) return "skipped";
     const { pinLead } = await import("./lead-pins");
     return (await pinLead(e.organizationId, e.entityId)) === "skipped" ? "skipped" : undefined;
   },

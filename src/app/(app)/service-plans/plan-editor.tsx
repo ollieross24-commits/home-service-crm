@@ -346,7 +346,9 @@ export function PlanEditor({
                     onChange={(e) =>
                       set(
                         "customEvery",
-                        e.target.value ? Number(e.target.value) : null,
+                        e.target.value && Number.isFinite(Number(e.target.value))
+                          ? Number(e.target.value)
+                          : null,
                       )
                     }
                   />
@@ -448,7 +450,7 @@ export function PlanEditor({
                 min={0}
                 value={v.renewalNoticeDays}
                 onChange={(e) =>
-                  set("renewalNoticeDays", Number(e.target.value))
+                  set("renewalNoticeDays", Number(e.target.value) || 0)
                 }
               />
             </Field>

@@ -1,4 +1,5 @@
 "use server";
+import { placeAt } from "@/server/integrations/geocoding";
 import { revalidatePath } from "next/cache";
 import { requireActor } from "@/server/auth/context";
 import { deletePin, deleteTerritory, dropPin, leadFromPin, logVisit, pinHistory, saveTerritory, setRevisit, shareLocation, stopSharingLocation, updatePin } from "@/server/domain/canvassing";
@@ -12,7 +13,14 @@ const done = <T,>(r: Parameters<typeof fromResult>[0], msg?: string) => {
 export type RevisitInput = { at: string; userId?: string | null; remind: "day_before" | "morning" } | null;
 
 export async function dropPinAction(input: { lat: number; lng: number; statusId: string; address?: string; note?: string; revisit?: RevisitInput }) {
-  return done<{ id: string }>(await dropPin(await requireActor(), input), "Door saved");
+  const actor = await requireActor();
+  // Tapped "Not home" before the street address came back: look it up here so the door still gets one.
+  let address = input.address?.trim();
+  if (!address) {
+    const p = await placeAt(Number(input.lat), Number(input.lng));
+    address = p?.line1 ? [p.line1, p.city].filter(Boolean).join(", ") : undefined;
+  }
+  return done<{ id: string }>(await dropPin(actor, { ...input, address }), "Door saved");
 }
 export async function logVisitAction(input: { pinId: string; statusId: string; note?: string; lat?: number | null; lng?: number | null; revisit?: RevisitInput }) {
   return done(await logVisit(await requireActor(), input), "Visit logged");
