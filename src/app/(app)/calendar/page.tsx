@@ -33,7 +33,11 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
     from.setHours(0, 0, 0, 0);
     to = addDays(from, 7) as TZDate;
   }
-  const [jobs, opts, holidays] = await Promise.all([calendarJobs(actor, new Date(from.getTime()), new Date(to.getTime())), schedulingOptions(actor), listHolidays(actor)]);
+  // Day view loads its whole week too, so the phone's week strip can mark the days that have work.
+  const weekFrom = startOfWeek(anchor, { weekStartsOn: 0 }) as TZDate;
+  weekFrom.setHours(0, 0, 0, 0);
+  const [fetchFrom, fetchTo] = view === "day" ? [weekFrom, addDays(weekFrom, 7)] : [from, to];
+  const [jobs, opts, holidays] = await Promise.all([calendarJobs(actor, new Date(fetchFrom.getTime()), new Date(fetchTo.getTime())), schedulingOptions(actor), listHolidays(actor)]);
   const serialize = (j: (typeof jobs.scheduled)[number]) => ({
     id: j.id,
     number: j.number,
@@ -54,6 +58,8 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   return (
     <CalendarView
       view={view}
+      viewChosen={!!sp.view}
+      weekFrom={format(weekFrom, "yyyy-MM-dd")}
       anchor={format(anchor, "yyyy-MM-dd")}
       from={format(from, "yyyy-MM-dd")}
       dayCount={Math.round((to.getTime() - from.getTime()) / 86400_000)}

@@ -1,10 +1,10 @@
 "use client";
 import Link from "next/link";
-import { useMemo, useOptimistic, useState, useTransition } from "react";
+import { useEffect, useMemo, useOptimistic, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { TZDate } from "@date-fns/tz";
 import { addDays, format } from "date-fns";
-import { CalendarPlus, ChevronLeft, ChevronRight, GripVertical, Map as MapIcon, Printer, Search } from "lucide-react";
+import { CalendarPlus, ChevronLeft, ChevronRight, GripVertical, Map as MapIcon, MapPin, Printer, Search } from "lucide-react";
 import { toast } from "sonner";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -35,6 +35,10 @@ type Job = {
 
 type Props = {
   view: "day" | "week" | "month" | "revenue";
+  /** False when the URL didn't name a view, so phones can open on one day instead of the week. */
+  viewChosen: boolean;
+  /** First day of the anchor's week, for the phone's week strip. */
+  weekFrom: string;
   anchor: string;
   from: string;
   dayCount: number;
@@ -167,6 +171,10 @@ export function CalendarView(p: Props) {
   };
 
   const viewHref = (view: string, date = p.anchor) => `/calendar?view=${view}&date=${date}`;
+  // A week of columns doesn't fit a phone. With no view in the URL, phones open on today's list instead.
+  useEffect(() => {
+    if (!p.viewChosen && window.matchMedia("(max-width: 639px)").matches) router.replace(`/calendar?view=day&date=${p.anchor}`);
+  }, [p.viewChosen, p.anchor, router]);
   const title =
     p.view === "day"
       ? format(new Date(`${p.anchor}T12:00:00Z`), "EEEE, MMMM d, yyyy")
@@ -197,12 +205,21 @@ export function CalendarView(p: Props) {
             <ChevronRight />
           </Link>
         </div>
-        <h1 className="mr-auto text-[18px] font-semibold tracking-tight">{title}</h1>
-        <div className="relative">
+        <h1 className="mr-auto text-[18px] font-semibold tracking-tight">
+          {p.view === "day" ? (
+            <>
+              <span className="sm:hidden">{format(new Date(`${p.anchor}T12:00:00Z`), "EEE, MMM d")}</span>
+              <span className="hidden sm:inline">{title}</span>
+            </>
+          ) : (
+            title
+          )}
+        </h1>
+        <div className="relative hidden sm:block">
           <Search className="pointer-events-none absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
           <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter jobs" className="w-44 pl-8" aria-label="Filter jobs" />
         </div>
-        <select value={person} onChange={(e) => setPerson(e.target.value)} className="h-9 rounded-md border border-border-strong bg-surface px-2 text-[13.5px]" aria-label="Filter by person">
+        <select value={person} onChange={(e) => setPerson(e.target.value)} className="hidden h-9 rounded-md border border-border-strong bg-surface px-2 text-[13.5px] sm:block" aria-label="Filter by person">
           <option value="">Everyone</option>
           <option value="none">Unassigned</option>
           {p.members.map((m) => (
@@ -211,10 +228,16 @@ export function CalendarView(p: Props) {
             </option>
           ))}
         </select>
-        <div className="flex gap-1 rounded-md bg-surface-2 p-1">
+        <div className="flex w-full gap-1 rounded-md bg-surface-2 p-1 sm:w-auto">
           {(["day", "week", "month", "revenue"] as const).map((v) => (
-            <Link key={v} href={viewHref(v)} className={cn("rounded px-2.5 py-1 text-[13px] font-medium capitalize", p.view === v ? "bg-surface shadow-sm" : "text-muted-foreground")}>
-              {v === "day" ? "Day / crew" : v}
+            <Link key={v} href={viewHref(v)} className={cn("flex-1 rounded px-2.5 py-1 text-center text-[13px] font-medium capitalize sm:flex-none", p.view === v ? "bg-surface shadow-sm" : "text-muted-foreground")}>
+              {v === "day" ? (
+                <>
+                  Day<span className="hidden sm:inline"> / crew</span>
+                </>
+              ) : (
+                v
+              )}
             </Link>
           ))}
         </div>
@@ -223,7 +246,14 @@ export function CalendarView(p: Props) {
       <div className="flex flex-col gap-4 xl:flex-row">
         <div className="min-w-0 flex-1">
           {p.view === "week" && <WeekGrid {...p} days={days} jobs={jobs} holidayMap={holidayMap} onDrop={drop} onPick={setMoveJob} routeUrl={routeUrl} />}
-          {p.view === "day" && <DayGrid {...p} day={p.anchor} jobs={dayJobs(p.anchor)} holiday={holidayMap.get(p.anchor)} onDrop={drop} onPick={setMoveJob} routeUrl={routeUrl(p.anchor)} />}
+          {p.view === "day" && (
+            <>
+              <PhoneDay {...p} week={dayList(p.weekFrom, 7)} jobsFor={dayJobs} holiday={holidayMap.get(p.anchor)} routeUrl={routeUrl(p.anchor)} href={(d) => viewHref("day", d)} />
+              <div className="hidden sm:block">
+                <DayGrid {...p} day={p.anchor} jobs={dayJobs(p.anchor)} holiday={holidayMap.get(p.anchor)} onDrop={drop} onPick={setMoveJob} routeUrl={routeUrl(p.anchor)} />
+              </div>
+            </>
+          )}
           {p.view === "month" && <MonthGrid {...p} days={days} jobsFor={dayJobs} holidayMap={holidayMap} onDrop={drop} />}
           {p.view === "revenue" && <RevenueView {...p} days={days} jobsFor={dayJobs} />}
         </div>
@@ -441,6 +471,93 @@ function WeekGrid(
         </div>
       </div>
     </Card>
+  );
+}
+
+/**
+ * Phones: the week as a strip of seven days (a dot where there's work), then the picked day as a plain list in time
+ * order. Tap a day to switch; tap a job to open it.
+ */
+function PhoneDay(p: Props & { week: string[]; jobsFor: (d: string) => Job[]; holiday?: string; routeUrl: string | null; href: (d: string) => string }) {
+  const jobs = p.jobsFor(p.anchor);
+  const total = jobs.reduce((s, j) => s + j.totalCents, 0);
+  const time = (iso: string) => format(new TZDate(new Date(iso).getTime(), p.tz), "h:mm a");
+  return (
+    <div className="space-y-4 sm:hidden">
+      <nav aria-label="Days this week" className="grid grid-cols-7 gap-1">
+        {p.week.map((d) => {
+          const date = new Date(`${d}T12:00:00Z`);
+          const on = d === p.anchor;
+          const busy = p.jobsFor(d).length > 0;
+          return (
+            <Link
+              key={d}
+              href={p.href(d)}
+              aria-current={on ? "date" : undefined}
+              aria-label={format(date, "EEEE, MMMM d")}
+              className={cn("flex flex-col items-center gap-1 rounded-2xl py-2 transition-colors", on ? "bg-primary text-primary-foreground" : "hover:bg-surface-2")}
+            >
+              <span className={cn("text-[11.5px] font-medium", on ? "opacity-90" : "text-muted-foreground")}>{format(date, "EEEEE")}</span>
+              <span className={cn("text-[16px] font-semibold tabular", !on && d === p.today && "text-primary")}>{format(date, "d")}</span>
+              <span className={cn("size-1.5 rounded-full", busy ? (on ? "bg-primary-foreground" : "bg-primary") : "bg-transparent")} aria-hidden />
+            </Link>
+          );
+        })}
+      </nav>
+      {p.holiday && <Alert tone="warning">Closed: {p.holiday}</Alert>}
+      <div className="flex items-center justify-between gap-3 text-[13px] text-muted-foreground">
+        <span>
+          {jobs.length === 1 ? "1 job" : `${jobs.length} jobs`}
+          {p.showMoney && jobs.length > 0 && `, ${formatMoney(total, "CAD", { showCents: false })}`}
+        </span>
+        {p.routeUrl && (
+          <a href={p.routeUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-medium text-primary">
+            <MapIcon className="size-4" aria-hidden /> Route
+          </a>
+        )}
+      </div>
+      {jobs.length === 0 ? (
+        <Card className="flex flex-col items-center gap-3 px-4 py-10 text-center">
+          <p className="text-[14px] text-muted-foreground">Nothing booked this day.</p>
+          {p.canCreate && (
+            <Link href="/jobs/new" className={buttonVariants({ size: "sm" })}>
+              <CalendarPlus /> New job
+            </Link>
+          )}
+        </Card>
+      ) : (
+        <ol className="space-y-2">
+          {jobs.map((j) => (
+            <li key={j.id}>
+              <Link href={`/jobs/${j.id}`} className={cn("flex gap-3 rounded-2xl border border-border bg-surface p-3 active:bg-surface-2", j.status === "completed" && "opacity-60")}>
+                <div className="w-[58px] shrink-0 pt-0.5 text-[12.5px] leading-tight">
+                  <p className="font-semibold tabular">{time(j.startsAt!)}</p>
+                  {j.endsAt && <p className="tabular text-muted-foreground">{time(j.endsAt)}</p>}
+                </div>
+                <span className="w-1 shrink-0 rounded-full" style={{ background: j.color ?? "var(--primary)" }} aria-hidden />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="truncate text-[15px] font-semibold">{j.customerName}</p>
+                    {p.showMoney && <p className="shrink-0 text-[13px] tabular text-muted-foreground">{formatMoney(j.totalCents, "CAD", { showCents: false })}</p>}
+                  </div>
+                  {j.title && <p className="truncate text-[13.5px]">{j.title}</p>}
+                  {j.address && (
+                    <p className="mt-0.5 flex items-center gap-1 truncate text-[12.5px] text-muted-foreground">
+                      <MapPin className="size-3.5 shrink-0" aria-hidden />
+                      <span className="truncate">{j.address}</span>
+                    </p>
+                  )}
+                  <div className="mt-2 flex items-center justify-between gap-2">
+                    <span className="truncate text-[12.5px] text-muted-foreground">{j.assignees.map((a) => a.name.split(" ")[0]).join(", ") || "Unassigned"}</span>
+                    <JobStatusBadge status={j.status} />
+                  </div>
+                </div>
+              </Link>
+            </li>
+          ))}
+        </ol>
+      )}
+    </div>
   );
 }
 

@@ -5,6 +5,7 @@
 - The top bar shows the business name with round search, create, notification and account buttons.
 - Home has a row of quick-create buttons (Job, Estimate, Invoice, Expense, Customer, Lead) under the greeting.
 - The door-knocking map and the inbox leave room for the bar, so nothing hides behind it.
+- Schedule opens on today on a phone: a strip of the week's seven days along the top (a dot marks days with work), then that day's jobs as a list in time order with times, address, crew and status. Tap a day to switch. Week, month and revenue are still one tap away.
 
 ## 2026-12-03 — A quicker sign-up and a first-week checklist
 - Sign-up asks one thing per screen with a progress bar along the top: what kind of business, what you offer, how big the team is and what you want sorted first. Single-choice answers move on as soon as you tap them. Team size and goal can be skipped.
