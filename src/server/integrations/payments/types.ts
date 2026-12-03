@@ -30,6 +30,8 @@ export type ProviderEvent =
 export interface PaymentProvider {
   readonly name: "stripe";
   isConfigured(): boolean;
+  /** Whether payments straight into the platform's own account would be heard about (only the platform owner's business uses this). */
+  takesPlatformPayments?(): boolean;
   createCheckout(req: CheckoutRequest): Promise<CheckoutSession>;
   refund(paymentRef: string, amountCents: number, reason?: string, stripeAccount?: string | null): Promise<{ ref: string; status: "pending" | "succeeded" | "failed" | "canceled" }>;
   /** Verifies the signature and normalizes the event. Throws on a bad signature. */

@@ -12,7 +12,10 @@ const md = (o: Stripe.Metadata | null | undefined, k: string) => (o && typeof o[
 
 export const stripeProvider: PaymentProvider = {
   name: "stripe",
-  isConfigured: () => Boolean(process.env.STRIPE_SECRET_KEY && process.env.STRIPE_WEBHOOK_SECRET),
+  // Either webhook is enough to take card payments: the Connect one for businesses' own accounts,
+  // the account one for payments straight into the platform's account.
+  isConfigured: () => Boolean(process.env.STRIPE_SECRET_KEY && (process.env.STRIPE_WEBHOOK_SECRET || process.env.STRIPE_CONNECT_WEBHOOK_SECRET)),
+  takesPlatformPayments: () => Boolean(process.env.STRIPE_SECRET_KEY && process.env.STRIPE_WEBHOOK_SECRET),
 
   async createCheckout(req: CheckoutRequest) {
     const s = client();
@@ -41,19 +44,23 @@ export const stripeProvider: PaymentProvider = {
   },
 
   async parseWebhook(rawBody, signature) {
-    const secret = process.env.STRIPE_WEBHOOK_SECRET;
-    if (!secret) throw new Error("Stripe webhook secret isn't configured");
-    if (!signature) throw new Error("Missing Stripe-Signature header");
     // Signature verification is the gate: nothing in the body is trusted before it passes.
-    // The platform endpoint and the Connect endpoint (events from businesses' own accounts) have separate secrets.
-    let event: Stripe.Event;
-    try {
-      event = Stripe.webhooks.constructEvent(rawBody, signature, secret);
-    } catch (e) {
-      const connectSecret = process.env.STRIPE_CONNECT_WEBHOOK_SECRET;
-      if (!connectSecret) throw e;
-      event = Stripe.webhooks.constructEvent(rawBody, signature, connectSecret);
+    // The platform endpoint and the Connect endpoint (events from businesses' own accounts) have separate secrets;
+    // either may be the only one set up.
+    const secrets = [process.env.STRIPE_WEBHOOK_SECRET, process.env.STRIPE_CONNECT_WEBHOOK_SECRET].filter((x): x is string => !!x);
+    if (!secrets.length) throw new Error("Stripe webhook secret isn't configured");
+    if (!signature) throw new Error("Missing Stripe-Signature header");
+    let event: Stripe.Event | null = null;
+    let lastError: unknown;
+    for (const secret of secrets) {
+      try {
+        event = Stripe.webhooks.constructEvent(rawBody, signature, secret);
+        break;
+      } catch (e) {
+        lastError = e;
+      }
     }
+    if (!event) throw lastError;
     return { eventId: event.id, type: event.type, payload: event, normalized: normalize(event), account: event.account ?? null };
   },
 };

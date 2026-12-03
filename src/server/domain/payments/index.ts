@@ -174,7 +174,8 @@ export const refundPayment = defineCommand({
 export function cardAccountFor(org: { billingStatus: string; stripeAccountId: string | null; stripeChargesEnabled: boolean }): { account: string | null } | null {
   if (!paymentProvider().isConfigured()) return null;
   if (org.stripeAccountId && org.stripeChargesEnabled) return { account: org.stripeAccountId };
-  if (org.billingStatus === "exempt" && !org.stripeAccountId) return { account: null };
+  // Straight into the platform's account only when the platform's own webhook is set up, or the payment would never be marked paid.
+  if (org.billingStatus === "exempt" && !org.stripeAccountId && (paymentProvider().takesPlatformPayments?.() ?? true)) return { account: null };
   return null;
 }
 
