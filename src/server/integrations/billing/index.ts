@@ -17,8 +17,12 @@ export type SubscriptionUpdate = {
 export interface BillingProvider {
   isConfigured(): boolean;
   ensureCustomer(org: { id: string; name: string; email: string | null; customerId: string | null }): Promise<string>;
-  createCheckout(o: { customerId: string; organizationId: string; trialEnd: Date | null; successUrl: string; cancelUrl: string }): Promise<string>;
+  createCheckout(o: { customerId: string; organizationId: string; trialEnd: Date | null; successUrl: string; cancelUrl: string; extraBusinesses?: number }): Promise<string>;
   createPortal(customerId: string, returnUrl: string): Promise<string>;
+  /** The secondary plan each extra business name adds, or null when the platform hasn't set one. */
+  extraBusinessPrice(): Promise<{ amountCents: number; currency: string; interval: string } | null>;
+  /** Sets how many extra businesses a live subscription carries (0 removes the line). */
+  setExtraBusinesses(subscriptionId: string, quantity: number): Promise<void>;
   parseWebhook(raw: string, signature: string | null): SubscriptionUpdate | null;
 }
 
@@ -38,7 +42,10 @@ export const stripeBilling: BillingProvider = {
       mode: "subscription",
       customer: o.customerId,
       client_reference_id: o.organizationId,
-      line_items: [{ price: process.env.STRIPE_BILLING_PRICE_ID!, quantity: 1 }],
+      line_items: [
+        { price: process.env.STRIPE_BILLING_PRICE_ID!, quantity: 1 },
+        ...(o.extraBusinesses && process.env.STRIPE_BILLING_EXTRA_PRICE_ID ? [{ price: process.env.STRIPE_BILLING_EXTRA_PRICE_ID, quantity: o.extraBusinesses }] : []),
+      ],
       subscription_data: { metadata: { organization_id: o.organizationId }, trial_end: trialEnd },
       metadata: { organization_id: o.organizationId },
       allow_promotion_codes: true,
@@ -50,6 +57,21 @@ export const stripeBilling: BillingProvider = {
   },
   async createPortal(customerId, returnUrl) {
     return (await client().billingPortal.sessions.create({ customer: customerId, return_url: returnUrl })).url;
+  },
+  async extraBusinessPrice() {
+    const id = process.env.STRIPE_BILLING_EXTRA_PRICE_ID;
+    if (!id || !process.env.STRIPE_SECRET_KEY) return null;
+    const p = await client().prices.retrieve(id);
+    return { amountCents: p.unit_amount ?? 0, currency: p.currency.toUpperCase(), interval: p.recurring?.interval ?? "month" };
+  },
+  async setExtraBusinesses(subscriptionId, quantity) {
+    const price = process.env.STRIPE_BILLING_EXTRA_PRICE_ID;
+    if (!price) return;
+    const sub = await client().subscriptions.retrieve(subscriptionId);
+    const item = sub.items.data.find((i) => i.price.id === price);
+    if (item && quantity === 0) await client().subscriptionItems.del(item.id, { proration_behavior: "none" });
+    else if (item) await client().subscriptionItems.update(item.id, { quantity, proration_behavior: "create_prorations" });
+    else if (quantity > 0) await client().subscriptionItems.create({ subscription: subscriptionId, price, quantity, proration_behavior: "create_prorations" });
   },
   parseWebhook(raw, signature) {
     const secret = process.env.STRIPE_BILLING_WEBHOOK_SECRET;

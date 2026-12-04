@@ -171,7 +171,7 @@ test("an owner runs a separate vending business next to the service business and
   await page.getByRole("menuitem", { name: "Add a business" }).click();
   await page.waitForURL(/\/businesses\/new/);
   await page.getByLabel("Business name").fill("Ross Vending");
-  await page.getByRole("radio", { name: /Vending & kiosks/ }).check();
+  await page.getByRole("checkbox", { name: /Vending & kiosks/ }).check();
   await page.getByRole("button", { name: "Create business" }).click();
   await page.waitForURL(/\/vending$/);
   await expect(page.getByRole("button", { name: "Business: Ross Vending. Switch business" })).toBeVisible();

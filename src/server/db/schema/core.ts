@@ -78,8 +78,10 @@ export const organizations = pgTable("organizations", {
   /** Which trades this business runs (see src/lib/industries.ts). Decides which modules show. */
   industries: text("industries").array().notNull().default(sql`'{exterior_cleaning}'::text[]`),
   // --- CRM subscription (this business paying the platform) ---
-  /** exempt (platform owner / grandfathered) | trialing | active | past_due | canceled */
+  /** exempt (platform owner / grandfathered) | trialing | active | past_due | canceled | addon (an extra business billed on another business's subscription) */
   billingStatus: text("billing_status").notNull().default("trialing"),
+  /** For an extra business ("addon"): the owner's business whose subscription carries it as a secondary plan. */
+  billingParentId: uuid("billing_parent_id"),
   trialEndsAt: tstz("trial_ends_at"),
   billingCustomerId: text("billing_customer_id"),
   billingSubscriptionId: text("billing_subscription_id"),

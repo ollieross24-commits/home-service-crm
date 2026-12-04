@@ -7,8 +7,17 @@
 - **Manage billing** opens Stripe's customer portal (card, receipts, cancel).
 - Billing is only enforced once `STRIPE_BILLING_PRICE_ID` and `STRIPE_BILLING_WEBHOOK_SECRET` are set. Until then nobody is blocked.
 
+### One business name, many trades; extra names cost a secondary plan
+- One subscription covers **one business name with any number of trades** (Settings → Services & trades).
+- **Each extra business name** an owner adds (a separate brand with its own customers, books and team) is stored with `billing_status = 'addon'` and `billing_parent_id` = the owner's paying business. It has no trial or subscription of its own: it follows the paying business (trial, active, past due, canceled).
+- Add a business shows the secondary plan price (read from Stripe) and needs the owner to tick a confirmation before it's created. While billing isn't switched on, nothing is charged and no confirmation is asked.
+- The paying business's Stripe subscription carries one line for the main plan and one line for extra businesses (quantity = active extras). Adding or archiving an extra business updates the quantity (prorated); a checkout started later includes the extras; a subscription created after extras exist picks them up from the first webhook.
+- Settings → Archive this business (owners with more than one business): hides it from the switcher, deletes nothing, and lowers the extras count. The paying business can't be archived while it carries extras.
+- The platform owner's businesses stay exempt.
+
 ### Setup (your Stripe dashboard)
 1. Products → add "CRM subscription" with a monthly recurring price (CAD). Copy the price id → `STRIPE_BILLING_PRICE_ID`.
+   Add a second recurring price (same interval) for "Extra business" → `STRIPE_BILLING_EXTRA_PRICE_ID`.
 2. Developers → Webhooks → add endpoint `<APP_URL>/api/webhooks/stripe-billing` with `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted` → signing secret → `STRIPE_BILLING_WEBHOOK_SECRET`.
 3. Settings → Billing → Customer portal: turn it on (allow card updates and cancellation).
 4. Optional: Stripe Tax for HST on subscriptions.
@@ -17,6 +26,14 @@
 - A business presses **Connect Stripe**; the app creates a Stripe account owned by them (full Stripe dashboard, they pay their own Stripe fees) and sends them through Stripe's onboarding. When Stripe enables charges, their customers' invoice payments, refunds and disputes go through **their** account.
 - A business that hasn't connected can't take card payments at all — their customers' money can never land in someone else's account. Only the exempt platform-owner business uses the platform account.
 - Webhook events are accepted only from the account the payment was made on.
+
+### One business name, many trades; extra names cost a secondary plan
+- One subscription covers **one business name with any number of trades** (Settings → Services & trades).
+- **Each extra business name** an owner adds (a separate brand with its own customers, books and team) is stored with `billing_status = 'addon'` and `billing_parent_id` = the owner's paying business. It has no trial or subscription of its own: it follows the paying business (trial, active, past due, canceled).
+- Add a business shows the secondary plan price (read from Stripe) and needs the owner to tick a confirmation before it's created. While billing isn't switched on, nothing is charged and no confirmation is asked.
+- The paying business's Stripe subscription carries one line for the main plan and one line for extra businesses (quantity = active extras). Adding or archiving an extra business updates the quantity (prorated); a checkout started later includes the extras; a subscription created after extras exist picks them up from the first webhook.
+- Settings → Archive this business (owners with more than one business): hides it from the switcher, deletes nothing, and lowers the extras count. The paying business can't be archived while it carries extras.
+- The platform owner's businesses stay exempt.
 
 ### Setup (your Stripe dashboard)
 1. Connect → get started (platform profile, Canada).

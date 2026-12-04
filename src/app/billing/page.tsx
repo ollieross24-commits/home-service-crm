@@ -1,12 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { eq } from "drizzle-orm";
 import { requireActor } from "@/server/auth/context";
 import { can } from "@/server/domain/_core/actor";
-import { systemDb } from "@/server/db/client";
-import { organizations } from "@/server/db/schema";
-import { billingState } from "@/server/domain/billing";
+import { billingStateOf } from "@/server/domain/billing";
 import { Card, CardBody } from "@/components/ui/card";
 import { RedirectButton } from "./redirect-button";
 import { portalAction, subscribeAction } from "./actions";
@@ -17,8 +14,7 @@ export const metadata: Metadata = { title: "Subscription" };
 export default async function BillingPage({ searchParams }: { searchParams: Promise<{ done?: string }> }) {
   const actor = await requireActor();
   const sp = await searchParams;
-  const [o] = await systemDb().select().from(organizations).where(eq(organizations.id, actor.organizationId));
-  const st = billingState(o);
+  const { org: o, state: st } = await billingStateOf(actor.organizationId);
   if (st.allowed && !sp.done) redirect("/dashboard");
   const owner = can(actor, "settings.billing");
   return (

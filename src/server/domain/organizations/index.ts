@@ -16,6 +16,8 @@ import { statutoryHolidays } from "@/lib/holidays";
 import { seedOrgDefaults, seedServiceIndicators, seedTrade, seedVendingServices, tradesFor } from "./seed";
 import { ensureLedger } from "../ledger";
 import { appUrl } from "@/lib/app-url";
+import { payingBusinessOf, syncExtraBusinesses } from "../billing";
+import { billingProvider } from "@/server/integrations/billing";
 
 export const DEFAULT_BUSINESS_HOURS: BusinessHours = {
   mon: { open: "08:00", close: "18:00" },
@@ -85,14 +87,14 @@ export const TRIAL_DAYS = Number(process.env.TRIAL_DAYS ?? 14);
  * second, completely separate one (e.g. a vending business next to a cleaning business). Each business has its own
  * customers, money, team and settings.
  */
-export async function setupOrganization(userId: string, raw: z.input<typeof setupOrganizationInput>, opts: { additional?: boolean } = {}) {
+export async function setupOrganization(userId: string, raw: z.input<typeof setupOrganizationInput>, opts: { additional?: boolean; confirmCharge?: boolean } = {}) {
   const parsed = setupOrganizationInput.parse(raw);
   const industries = tradesFor(parsed.industries ?? (parsed.services?.length ? [] : ["exterior_cleaning"]), parsed.services) as Industry[];
   const input = { ...parsed, industries };
   const db = systemDb();
   const [{ n }] = await db.select({ n: count() }).from(organizations);
   const owned = await db
-    .select({ billingStatus: organizations.billingStatus })
+    .select({ id: organizations.id, billingStatus: organizations.billingStatus, createdAt: organizations.createdAt })
     .from(memberships)
     .innerJoin(roles, eq(roles.id, memberships.roleId))
     .innerJoin(organizations, eq(organizations.id, memberships.organizationId))
@@ -106,6 +108,9 @@ export async function setupOrganization(userId: string, raw: z.input<typeof setu
   }
   // The platform owner's extra businesses aren't charged either.
   const exempt = n === 0 || owned.some((o) => o.billingStatus === "exempt");
+  // Anyone else's extra business is a secondary plan on the business that pays the main subscription.
+  const payer = opts.additional && !exempt ? await payingBusinessOf(userId) : null;
+  if (payer && billingProvider().isConfigured() && !opts.confirmCharge) throw precondition("Confirm the extra business charge to continue.");
 
   const orgId = crypto.randomUUID();
   await withSystemTenant({ organizationId: orgId, userId }, async (tx) => {
@@ -128,8 +133,9 @@ export async function setupOrganization(userId: string, raw: z.input<typeof setu
       email: input.email || null,
       industries: input.industries,
       // The first business on a fresh install is the platform owner's and never pays; everyone else starts a trial.
-      billingStatus: exempt ? "exempt" : "trialing",
-      trialEndsAt: exempt ? null : new Date(Date.now() + TRIAL_DAYS * 86400_000),
+      billingStatus: exempt ? "exempt" : payer ? "addon" : "trialing",
+      billingParentId: payer?.id ?? null,
+      trialEndsAt: exempt || payer ? null : new Date(Date.now() + TRIAL_DAYS * 86400_000),
       businessHours: DEFAULT_BUSINESS_HOURS,
       settings: {
         bookingIntervalMinutes: 30,
@@ -153,6 +159,7 @@ export async function setupOrganization(userId: string, raw: z.input<typeof setu
     await seedOrgDefaults(tx, orgId, input.industries, input.services);
     await ensureLedger(tx, orgId);
   });
+  if (payer) await syncExtraBusinesses(payer.id);
   return { organizationId: orgId };
 }
 
@@ -417,3 +424,21 @@ export const setRevenueGoal = defineCommand({
       .where(eq(organizations.id, actor.organizationId));
   },
 });
+
+/**
+ * Archives one of an owner's extra businesses: it disappears from the switcher and its secondary plan stops from the
+ * next bill. Nothing is deleted. The business that pays the main subscription can't be archived while it has extras.
+ */
+export async function archiveBusiness(actor: Actor) {
+  if (actor.roleKey !== "owner") throw forbidden("Only the owner can archive a business.");
+  const db = systemDb();
+  const mine = await listMyBusinesses(actor.userId!);
+  if (mine.filter((b) => b.roleKey === "owner").length < 2) throw precondition("This is your only business. Cancel the subscription instead.");
+  const [o] = await db.select().from(organizations).where(eq(organizations.id, actor.organizationId));
+  if (!o) throw notFound("Business");
+  const [{ extras }] = await db.select({ extras: count() }).from(organizations).where(and(eq(organizations.billingParentId, o.id), isNull(organizations.deletedAt)));
+  if (extras > 0) throw precondition("This business pays for your other businesses. Archive those first.");
+  await db.update(organizations).set({ deletedAt: new Date() }).where(eq(organizations.id, o.id));
+  if (o.billingParentId) await syncExtraBusinesses(o.billingParentId);
+  return { next: mine.find((b) => b.id !== o.id && b.roleKey === "owner")! };
+}

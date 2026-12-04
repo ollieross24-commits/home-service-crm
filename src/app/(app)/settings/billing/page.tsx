@@ -1,10 +1,7 @@
 import type { Metadata } from "next";
-import { eq } from "drizzle-orm";
 import { requirePagePermission } from "@/server/auth/context";
 import { can } from "@/server/domain/_core/actor";
-import { systemDb } from "@/server/db/client";
-import { organizations } from "@/server/db/schema";
-import { billingState, refreshStripeAccount } from "@/server/domain/billing";
+import { billingStateOf, refreshStripeAccount } from "@/server/domain/billing";
 import { cardAccountFor } from "@/server/domain/payments";
 import { billingProvider } from "@/server/integrations/billing";
 import { connectProvider } from "@/server/integrations/payments/connect";
@@ -21,8 +18,7 @@ export default async function BillingSettings({ searchParams }: { searchParams: 
   const actor = await requirePagePermission(["settings.view", "settings.billing"]);
   const sp = await searchParams;
   if (sp.stripe === "return") await refreshStripeAccount(actor).catch(() => null);
-  const [o] = await systemDb().select().from(organizations).where(eq(organizations.id, actor.organizationId));
-  const st = billingState(o);
+  const { org: o, parent, state: st } = await billingStateOf(actor.organizationId);
   const owner = can(actor, "settings.billing");
   const cards = cardAccountFor(o);
   const tz = actor.timezone;
@@ -58,15 +54,20 @@ export default async function BillingSettings({ searchParams }: { searchParams: 
       <Card>
         <CardHeader
           title="Your Squall subscription"
-          actions={<Badge tone={st.status === "active" || st.status === "exempt" ? "success" : st.status === "trialing" ? "primary" : "warning"}>{st.status === "exempt" ? "No charge" : st.status.replace("_", " ")}</Badge>}
+          actions={<Badge tone={st.status === "active" || st.status === "exempt" ? "success" : st.status === "trialing" ? "primary" : "warning"}>{st.status === "exempt" ? "No charge" : st.status === "addon" ? "Extra business" : st.status.replace("_", " ")}</Badge>}
         />
         <CardBody className="space-y-3 text-[13.5px]">
           {st.status === "exempt" && <p>This business isn&apos;t charged.</p>}
+          {st.status === "addon" && (
+            <p>
+              Billed as an extra business on {parent?.name ?? "your main business"}&apos;s subscription (secondary plan). Switch to {parent?.name ?? "that business"} to manage billing.
+            </p>
+          )}
           {st.status === "trialing" && o.trialEndsAt && <p>Free trial until {fmtTz(o.trialEndsAt, tz, "MMMM d, yyyy")}. Subscribe any time — your remaining trial days are kept.</p>}
           {st.status === "active" && o.billingPeriodEnd && <p>Renews {fmtTz(o.billingPeriodEnd, tz, "MMMM d, yyyy")}.</p>}
           {st.message && st.status !== "trialing" && st.status !== "exempt" && <Alert tone="warning">{st.message}</Alert>}
-          {!billingProvider().isConfigured() && st.status !== "exempt" && <p className="text-muted-foreground">Subscriptions aren&apos;t switched on for this platform yet, so there&apos;s nothing to pay.</p>}
-          {owner && billingProvider().isConfigured() && st.status !== "exempt" && (
+          {!billingProvider().isConfigured() && st.status !== "exempt" && st.status !== "addon" && <p className="text-muted-foreground">Subscriptions aren&apos;t switched on for this platform yet, so there&apos;s nothing to pay.</p>}
+          {owner && billingProvider().isConfigured() && st.status !== "exempt" && st.status !== "addon" && (
             <div className="flex flex-wrap gap-2">
               {st.status !== "active" && st.status !== "past_due" && <RedirectButton action={subscribeAction}>Subscribe</RedirectButton>}
               {o.billingCustomerId && (
