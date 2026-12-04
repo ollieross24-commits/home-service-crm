@@ -7,6 +7,8 @@ import { AccountView } from "./account-view";
 import { ProfileCard } from "./profile-card";
 import { myTeamProfile } from "@/server/domain/team/profile";
 import { NotificationPrefs } from "./notification-prefs";
+import { DeleteAccount } from "./delete-account";
+import { accountDeletionPreview } from "@/server/domain/account";
 import { NOTIFICATION_TYPES } from "@/lib/notification-types";
 import { myNotificationPreferences } from "@/server/domain/notifications";
 import { canAny } from "@/server/domain/_core/actor";
@@ -17,7 +19,7 @@ export const metadata: Metadata = { title: "Account & security" };
 
 export default async function AccountPage() {
   const actor = await requireActor();
-  const [sessions, current, prefs, profile] = await Promise.all([auth.api.listSessions({ headers: await headers() }), getSession(), myNotificationPreferences(actor), myTeamProfile(actor)]);
+  const [sessions, current, prefs, profile, deletion] = await Promise.all([auth.api.listSessions({ headers: await headers() }), getSession(), myNotificationPreferences(actor), myTeamProfile(actor), accountDeletionPreview(actor)]);
   const types = NOTIFICATION_TYPES.filter((t) => !t.perm || canAny(actor, t.perm as Permission[]));
   const list = sessions.map((s) => ({
     id: s.id,
@@ -33,6 +35,7 @@ export default async function AccountPage() {
         <ProfileCard name={actor.userName} profile={profile ?? { title: null, bio: null, yearsExperience: null, photoUrl: null }} />
         <AccountView name={actor.userName} email={actor.userEmail ?? ""} sessions={list} currentToken={current?.session.token ?? null} />
         <NotificationPrefs types={types} initial={Object.fromEntries(prefs.map((p) => [p.type, { inApp: p.inApp, email: p.email }]))} emailConnected={(await emailStatus(actor.organizationId)).connected} />
+        <DeleteAccount {...deletion} />
       </div>
     </>
   );

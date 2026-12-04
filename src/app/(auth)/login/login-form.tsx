@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui/field";
 import { Alert } from "@/components/ui/misc";
 
-export function LoginForm({ next, resetDone }: { next?: string; resetDone?: boolean }) {
+export function LoginForm({ next, resetDone, deleted }: { next?: string; resetDone?: boolean; deleted?: boolean }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -39,6 +39,7 @@ export function LoginForm({ next, resetDone }: { next?: string; resetDone?: bool
         <p className="mt-1 text-[13.5px] text-muted-foreground">Welcome back.</p>
       </div>
       {resetDone && <Alert tone="success">Your password was changed. Sign in with the new one.</Alert>}
+      {deleted && <Alert tone="success">Your account was deleted.</Alert>}
       {error && <Alert tone="danger">{error}</Alert>}
       <Field label="Email" htmlFor="email">
         <Input id="email" name="email" type="email" autoComplete="email" required autoFocus />

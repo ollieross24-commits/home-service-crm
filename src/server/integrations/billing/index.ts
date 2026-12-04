@@ -37,6 +37,8 @@ export interface BillingProvider {
   getSubscription?(subscriptionId: string): Promise<{ cancelAtPeriodEnd: boolean; periodEnd: Date | null }>;
   /** Stops (or keeps) a subscription renewing at the end of the period it's in. */
   setCancelAtPeriodEnd?(subscriptionId: string, cancel: boolean): Promise<void>;
+  /** Ends a subscription right away (the business was deleted). */
+  cancelNow?(subscriptionId: string): Promise<void>;
 }
 
 /** Saved by "Turn on subscriptions": the webhook Stripe created for us, and its signing secret (encrypted). */
@@ -172,6 +174,14 @@ export const stripeBilling: BillingProvider = {
   },
   async setCancelAtPeriodEnd(subscriptionId, cancel) {
     await client().subscriptions.update(subscriptionId, cancel ? { cancel_at_period_end: true } : { cancel_at_period_end: false, cancel_at: "" });
+  },
+  async cancelNow(subscriptionId) {
+    try {
+      await client().subscriptions.cancel(subscriptionId);
+    } catch (e) {
+      // Already cancelled is fine.
+      if ((e as { code?: string }).code !== "resource_missing" && !String((e as Error).message).includes("canceled")) throw e;
+    }
   },
   async parseWebhook(raw, signature) {
     if (!webhookSecret && !process.env.STRIPE_BILLING_WEBHOOK_SECRET) await billingReady();
