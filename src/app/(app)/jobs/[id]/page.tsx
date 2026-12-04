@@ -148,7 +148,7 @@ export default async function JobPage({
             <CardBody className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  {can(actor, "customers.view") ? (
+                  {can(actor, "customers.view") || can(actor, "customers.view_assigned") ? (
                     <Link
                       href={`/customers/${customer.id}`}
                       className="text-[15px] font-semibold hover:text-primary hover:underline"

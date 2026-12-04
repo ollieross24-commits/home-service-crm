@@ -24,7 +24,7 @@ export const metadata: Metadata = { title: "Customers" };
 type SP = { q?: string; tag?: string; status?: string; sort?: string; page?: string; new?: string };
 
 export default async function CustomersPage({ searchParams }: { searchParams: Promise<SP> }) {
-  const actor = await requirePagePermission("customers.view");
+  const actor = await requirePagePermission(["customers.view", "customers.view_assigned"]);
   const sp = await searchParams;
   const status = (sp.status as "active" | "archived" | "all") || "active";
   const [data, tags, sources, fields] = await Promise.all([

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-04 — Choose whose jobs and customers each role sees
+- In **Team → Access**, editing a role now asks one question for **Jobs** and for **Customers**: see **All**, only their own (**Assigned only** for jobs, **On their jobs** for customers), or **None**. This replaces the two overlapping "View all jobs" and "View assigned jobs" boxes.
+- **Assigned only** jobs means the jobs they're assigned to, sold or booked. The schedule, My day, job pages and shared job cards in chat all follow it.
+- **On their jobs** customers is new: they only see customers who have a job they can see, in the customer list, search, pickers, customer pages and shared cards.
+- Built-in roles keep what they had. Technicians already see only their assigned jobs; set Customers to **On their jobs** on the Technician role if they shouldn't see everyone.
+
 ## 2026-12-04 — Dashboard: pick what to chart, and a 1-year forecast
 - The dashboard's money panel now has the measures along the top: **Revenue**, **Profit**, **Expenses**, **ARR** (the yearly value of your running service plans) and **Collected**, each with its total. Pick one to chart it for the day, week, month or year.
 - Money in and out shows as bars; ARR shows as a line, since it's a level that rises as plans are signed and falls as they end.

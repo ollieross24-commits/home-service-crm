@@ -6,7 +6,7 @@ import type { Tx } from "@/server/db/client";
 import { addresses, customers, estimates, jobs, leadSources, leads, notes, servicePlans, tasks } from "@/server/db/schema";
 import { normalizePhone } from "@/lib/phone";
 import { defineCommand, query, type CommandContext } from "../_core/command";
-import type { Actor } from "../_core/actor";
+import { can, type Actor } from "../_core/actor";
 import { conflict, invalid, notFound, precondition } from "../_core/errors";
 import { boolish, displayNameOf, optEmail, optText, postalCode, province, uuidOrNull } from "../_core/schemas";
 import { validateCustomFields } from "../custom-fields";
@@ -331,11 +331,26 @@ const lastService = sql<Date | null>`(select max(j.completed_at) from jobs j whe
 const nextJob = sql<Date | null>`(select min(j.starts_at) from jobs j where j.customer_id = ${qcol(customers.id)} and j.status in ('scheduled','en_route','started','rescheduled') and j.starts_at >= now() and j.deleted_at is null)`;
 const primaryAddress = sql<string | null>`(select concat_ws(', ', a.line1, a.city) from addresses a where a.customer_id = ${qcol(customers.id)} and a.deleted_at is null order by a.is_primary desc, a.created_at limit 1)`;
 
+const CUSTOMER_VIEW = ["customers.view", "customers.view_assigned"] as const;
+
+/**
+ * Who a person can see: everyone with "View all customers"; otherwise only customers with a job they're on,
+ * sold or booked (the same jobs they can see).
+ */
+export function customerVisibility(actor: Actor): SQL | undefined {
+  if (can(actor, "customers.view")) return undefined;
+  if (can(actor, "customers.view_assigned"))
+    return sql`exists (select 1 from jobs j where j.customer_id = ${qcol(customers.id)} and j.deleted_at is null and (
+      exists (select 1 from job_assignments ja where ja.job_id = j.id and ja.user_id = ${actor.userId} and ja.active)
+      or j.salesperson_id = ${actor.userId} or j.created_by = ${actor.userId}))`;
+  return sql`false`;
+}
+
 export async function listCustomers(actor: Actor, f: CustomerListFilters = {}) {
   const pageSize = Math.min(f.pageSize ?? 50, 200);
   const page = Math.max(1, f.page ?? 1);
-  return query(actor, "customers.view", async (tx) => {
-    const conds: (SQL | undefined)[] = [eq(customers.organizationId, actor.organizationId), isNull(customers.deletedAt)];
+  return query(actor, [...CUSTOMER_VIEW], async (tx) => {
+    const conds: (SQL | undefined)[] = [eq(customers.organizationId, actor.organizationId), isNull(customers.deletedAt), customerVisibility(actor)];
     if (f.status !== "all") conds.push(f.status === "archived" ? isNotNull(customers.archivedAt) : isNull(customers.archivedAt));
     if (f.tag) conds.push(sql`${f.tag} = any(${customers.tags})`);
     if (f.sourceId) conds.push(eq(customers.leadSourceId, f.sourceId));
@@ -384,7 +399,7 @@ export async function listCustomers(actor: Actor, f: CustomerListFilters = {}) {
 }
 
 export async function listCustomerTags(actor: Actor) {
-  return query(actor, "customers.view", async (tx) => {
+  return query(actor, [...CUSTOMER_VIEW], async (tx) => {
     const rows = await tx.execute<{ tag: string; n: number }>(
       sql`select t as tag, count(*)::int as n from customers, unnest(tags) t where organization_id = ${actor.organizationId} and deleted_at is null group by t order by n desc, t limit 100`,
     );
@@ -393,12 +408,12 @@ export async function listCustomerTags(actor: Actor) {
 }
 
 export async function getCustomerProfile(actor: Actor, id: string) {
-  return query(actor, "customers.view", async (tx) => {
+  return query(actor, [...CUSTOMER_VIEW], async (tx) => {
     const [c] = await tx
       .select({ customer: customers, sourceName: leadSources.name })
       .from(customers)
       .leftJoin(leadSources, eq(leadSources.id, customers.leadSourceId))
-      .where(and(eq(customers.id, id), eq(customers.organizationId, actor.organizationId)));
+      .where(and(eq(customers.id, id), eq(customers.organizationId, actor.organizationId), customerVisibility(actor)));
     if (!c) throw notFound("Customer");
     if (c.customer.mergedIntoId) return { mergedIntoId: c.customer.mergedIntoId as string } as const;
     const planRows = await tx
@@ -467,7 +482,7 @@ export async function getCustomerProfile(actor: Actor, id: string) {
 }
 
 export async function customerOptions(actor: Actor, q: string) {
-  return query(actor, "customers.view", async (tx) => {
+  return query(actor, [...CUSTOMER_VIEW], async (tx) => {
     const term = q.trim();
     const digits = term.replace(/\D/g, "");
     const rows = await tx
@@ -478,6 +493,7 @@ export async function customerOptions(actor: Actor, q: string) {
           eq(customers.organizationId, actor.organizationId),
           isNull(customers.deletedAt),
           isNull(customers.archivedAt),
+          customerVisibility(actor),
           term ? or(ilike(customers.displayName, `%${term}%`), ilike(customers.email, `%${term}%`), digits.length >= 3 ? ilike(customers.phoneNormalized, `%${digits}%`) : undefined) : undefined,
         ),
       )
@@ -488,7 +504,7 @@ export async function customerOptions(actor: Actor, q: string) {
 }
 
 export async function customerAddresses(actor: Actor, customerId: string) {
-  return query(actor, "customers.view", (tx) =>
+  return query(actor, [...CUSTOMER_VIEW], (tx) =>
     tx.select().from(addresses).where(and(eq(addresses.customerId, customerId), eq(addresses.organizationId, actor.organizationId), isNull(addresses.deletedAt))).orderBy(desc(addresses.isPrimary)),
   );
 }

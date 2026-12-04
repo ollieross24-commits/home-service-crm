@@ -1,6 +1,7 @@
 import "server-only";
 import { and, desc, eq, ilike, isNull, or, sql, type SQL } from "drizzle-orm";
 import { customers, estimates, invoices, jobs, leads } from "@/server/db/schema";
+import { customerVisibility } from "../customers";
 import { query } from "../_core/command";
 import { can, type Actor } from "../_core/actor";
 import { CARD_KINDS, type CardKind, type ChatCard } from "@/lib/chat-cards";
@@ -14,7 +15,7 @@ const money = (cents: number | null, currency: string) =>
 export function canSeeKind(actor: Actor, kind: CardKind) {
   switch (kind) {
     case "customer":
-      return can(actor, "customers.view");
+      return can(actor, "customers.view") || can(actor, "customers.view_assigned");
     case "lead":
       return can(actor, "leads.view");
     case "job":
@@ -48,7 +49,7 @@ export async function shareableRecords(actor: Actor, kind: CardKind, raw: string
       const rows = await tx
         .select({ id: customers.id, name: customers.displayName, phone: customers.phone, email: customers.email })
         .from(customers)
-        .where(and(eq(customers.organizationId, org), byId ? eq(customers.id, byId) : undefined, isNull(customers.deletedAt), q ? or(ilike(customers.displayName, like), ilike(customers.email, like), digits.length >= 3 ? ilike(customers.phoneNormalized, `%${digits}%`) : undefined) : undefined))
+        .where(and(eq(customers.organizationId, org), byId ? eq(customers.id, byId) : undefined, isNull(customers.deletedAt), customerVisibility(actor), q ? or(ilike(customers.displayName, like), ilike(customers.email, like), digits.length >= 3 ? ilike(customers.phoneNormalized, `%${digits}%`) : undefined) : undefined))
         .orderBy(desc(customers.updatedAt))
         .limit(8);
       return rows.map((r) => ({ kind, id: r.id, title: r.name, subtitle: r.phone ?? r.email ?? null }));

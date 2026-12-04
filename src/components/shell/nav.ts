@@ -46,7 +46,7 @@ export const NAV: NavGroup[] = [
     label: "Sales",
     items: [
       { key: "leads", label: "Leads", href: "/leads", icon: "Magnet", anyOf: ["leads.view"], phase: 2, description: "Everyone who might hire you, from first contact to won." },
-      { key: "customers", label: "Customers", href: "/customers", icon: "Users", anyOf: ["customers.view"], phase: 2, description: "Contacts, properties and full history." },
+      { key: "customers", label: "Customers", href: "/customers", icon: "Users", anyOf: ["customers.view", "customers.view_assigned"], phase: 2, description: "Contacts, properties and full history." },
       { key: "estimates", label: "Estimates", href: "/estimates", icon: "FileText", anyOf: ["estimates.view"], phase: 2, industry: "exterior_cleaning", description: "Quotes customers accept and sign online." },
       { key: "canvassing", label: "Canvassing", href: "/canvassing", icon: "MapPinned", anyOf: ["canvassing.view"], phase: 7, description: "Door-to-door map, pins and territories." },
     ],

@@ -1,4 +1,5 @@
 import "server-only";
+import { customerVisibility } from "../customers";
 import { and, eq, ilike, or } from "drizzle-orm";
 import { customers, estimates, jobs, leads, memberships, user } from "@/server/db/schema";
 import { isNull, desc } from "drizzle-orm";
@@ -24,13 +25,13 @@ const providers: Provider[] = [
     return rows.map((r) => ({ type: "Team", id: r.id, title: r.name, subtitle: r.title ?? r.email, href: `/team?member=${r.id}` }));
   },
   async (actor, q) => {
-    if (!can(actor, "customers.view")) return [];
+    if (!can(actor, "customers.view") && !can(actor, "customers.view_assigned")) return [];
     const digits = q.replace(/\D/g, "");
     const rows = await query(actor, null, (tx) =>
       tx
         .select({ id: customers.id, name: customers.displayName, phone: customers.phone, email: customers.email })
         .from(customers)
-        .where(and(eq(customers.organizationId, actor.organizationId), isNull(customers.deletedAt), or(ilike(customers.displayName, `%${q}%`), ilike(customers.email, `%${q}%`), digits.length >= 3 ? ilike(customers.phoneNormalized, `%${digits}%`) : undefined)))
+        .where(and(eq(customers.organizationId, actor.organizationId), isNull(customers.deletedAt), customerVisibility(actor), or(ilike(customers.displayName, `%${q}%`), ilike(customers.email, `%${q}%`), digits.length >= 3 ? ilike(customers.phoneNormalized, `%${digits}%`) : undefined)))
         .limit(6),
     );
     return rows.map((r) => ({ type: "Customers", id: r.id, title: r.name, subtitle: r.phone ?? r.email ?? undefined, href: `/customers/${r.id}` }));

@@ -26,7 +26,7 @@ import { CustomerActions, AddressList } from "./customer-client";
 export const metadata: Metadata = { title: "Customer" };
 
 export default async function CustomerPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ merged?: string }> }) {
-  const actor = await requirePagePermission("customers.view");
+  const actor = await requirePagePermission(["customers.view", "customers.view_assigned"]);
   const { id } = await params;
   const sp = await searchParams;
   const result = await getCustomerProfile(actor, id).catch((e) => {

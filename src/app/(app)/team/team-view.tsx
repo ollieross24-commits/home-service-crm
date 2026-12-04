@@ -1,4 +1,5 @@
 "use client";
+import { cn } from "@/lib/utils";
 import { TimeAgo } from "@/components/ui/time-ago";
 import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
@@ -657,7 +658,18 @@ function RoleEditor({
           </div>
           <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
             {groups.map((g) => {
-              const all = g.perms.every((p) => selected.has(p.code));
+              // Jobs and customers: one clear choice of whose records they see, instead of two overlapping boxes.
+              const scoped = g.perms.some((p) => p.code === `${g.key}.view_assigned`);
+              const viewAll = `${g.key}.view`;
+              const viewOwn = `${g.key}.view_assigned`;
+              const rest = scoped ? g.perms.filter((p) => p.code !== viewAll && p.code !== viewOwn) : g.perms;
+              const groupCodes = scoped ? [viewAll, ...rest.map((p) => p.code)] : g.perms.map((p) => p.code);
+              const all = groupCodes.every((c) => selected.has(c));
+              const seeing = selected.has(viewAll) ? "all" : selected.has(viewOwn) ? "own" : "none";
+              const setSeeing = (v: string) => {
+                toggle(viewAll, v === "all");
+                toggle(viewOwn, v === "own");
+              };
               return (
                 <fieldset
                   key={g.key}
@@ -667,16 +679,42 @@ function RoleEditor({
                     <label className="flex items-center gap-2">
                       <Checkbox
                         checked={all}
-                        onCheckedChange={(v) =>
-                          g.perms.forEach((p) => toggle(p.code, v === true))
-                        }
+                        onCheckedChange={(v) => {
+                          groupCodes.forEach((c) => toggle(c, v === true));
+                          if (scoped) toggle(viewOwn, false);
+                        }}
                         aria-label={`All ${g.label}`}
                       />
                       {g.label}
                     </label>
                   </legend>
+                  {scoped && (
+                    <div role="radiogroup" aria-label={`Which ${g.label.toLowerCase()} they can see`} className="mb-2 mt-1 grid grid-cols-3 rounded-lg bg-surface-2 p-0.5 text-[12.5px]">
+                      {[
+                        { v: "all", label: "All" },
+                        { v: "own", label: g.key === "jobs" ? "Assigned only" : "On their jobs" },
+                        { v: "none", label: "None" },
+                      ].map((o) => (
+                        <button
+                          key={o.v}
+                          type="button"
+                          role="radio"
+                          aria-checked={seeing === o.v}
+                          onClick={() => setSeeing(o.v)}
+                          className={cn("rounded-md px-2 py-1.5 font-medium transition-colors", seeing === o.v ? "bg-surface text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}
+                        >
+                          {o.label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  {scoped && seeing === "own" && (
+                    <p className="mb-2 text-[12px] text-muted-foreground">
+                      {g.key === "jobs" ? "Only jobs they're assigned to, sold or booked. The schedule shows only those too." : "Only customers who have a job they can see."}
+                    </p>
+                  )}
                   <div className="mt-1 space-y-1.5">
-                    {g.perms.map((p) => (
+                    {rest.map((p) => (
                       <label
                         key={p.code}
                         className="flex items-center gap-2 text-[13px] text-muted-foreground"

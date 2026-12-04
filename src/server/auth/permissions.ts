@@ -10,7 +10,7 @@ export const PERMISSION_GROUPS = {
   },
   customers: {
     label: "Customers",
-    perms: { view: "View customers", create: "Create customers", edit: "Edit customers", delete: "Archive/delete customers", export: "Export customers", merge: "Merge duplicates" },
+    perms: { view: "View all customers", view_assigned: "View customers on their jobs", create: "Create customers", edit: "Edit customers", delete: "Archive/delete customers", export: "Export customers", merge: "Merge duplicates" },
   },
   estimates: {
     label: "Estimates",
