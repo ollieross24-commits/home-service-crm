@@ -33,7 +33,31 @@ const NEAR = 0.82;
 const BOOST = 2.2;
 const BOOST_MONTHS = 4;
 
-export type ForecastMonth = { key: string; expected: number; low: number; high: number };
+export type ForecastMonth = { key: string; expected: number; low: number; high: number; closed?: boolean; changes?: string[] };
+
+/** What the owner knows is coming: months they close for weather, and changes like hiring that lift revenue. */
+export type PlannedChange = { id: string; month: string; kind: ChangeKind; label: string; /** Lift to monthly revenue once it's settled in, as a fraction (0.4 = +40%). */ effect: number };
+export type ChangeKind = "tech" | "rep" | "truck" | "price" | "other";
+export type ForecastPlan = { closedMonths?: number[]; changes?: PlannedChange[] };
+
+/** Usual lift from each kind of change, as a starting point the owner can adjust. */
+export const CHANGE_KINDS: { kind: ChangeKind; name: string; effect: number }[] = [
+  { kind: "tech", name: "Hire a technician", effect: 0.4 },
+  { kind: "rep", name: "Hire a sales rep", effect: 0.2 },
+  { kind: "truck", name: "New truck or equipment", effect: 0.1 },
+  { kind: "price", name: "Raise prices", effect: 0.05 },
+  { kind: "other", name: "Something else", effect: 0.1 },
+];
+
+/** A new hire takes a month to get going: half the lift in their first month, all of it after. */
+export function planLift(changes: PlannedChange[], key: string) {
+  let m = 1;
+  for (const c of changes) {
+    if (c.month > key) continue;
+    m *= 1 + (c.month === key ? c.effect / 2 : c.effect);
+  }
+  return Math.max(0, m);
+}
 export type BarrierState = Barrier & { status: "broken" | "next" | "later"; brokenIn: string | null; expectedIn: string | null };
 export type Forecast =
   | { status: "locked"; monthsHave: number; monthsNeed: number }
@@ -76,7 +100,10 @@ function fit(y: number[]) {
  * `history` is full months only, oldest first, each `{ key: "YYYY-MM", cents }`, ending with last month.
  * Leading months before the first sale are ignored.
  */
-export function forecastRevenue(history: { key: string; cents: number }[], horizon = 12): Forecast {
+export function forecastRevenue(history: { key: string; cents: number }[], horizon = 12, plan: ForecastPlan = {}): Forecast {
+  const closed = new Set(plan.closedMonths ?? []);
+  const isClosed = (key: string) => closed.has(Number(key.slice(5, 7)));
+  const changes = (plan.changes ?? []).filter((c) => /^\d{4}-\d{2}$/.test(c.month) && Number.isFinite(c.effect));
   const first = history.findIndex((h) => h.cents > 0);
   const hist = first < 0 ? [] : history.slice(first);
   // Needs three months that actually had sales, not one job and a few empty months.
@@ -110,7 +137,9 @@ export function forecastRevenue(history: { key: string; cents: number }[], horiz
   const sOf = (key: string) => (seasonal ? (season.get(Number(key.slice(5, 7))) ?? 1) : 1);
 
   // Growth from the last year at most, on a log scale so it reads as a percentage. Empty months count as small, not zero.
-  const recent = hist.slice(-12);
+  // Months the business is closed for weather say nothing about its growth, so they're left out.
+  const open = hist.filter((h) => !isClosed(h.key) || h.cents > 0);
+  const recent = (open.length >= FORECAST_MIN_MONTHS ? open : hist).slice(-12);
   const mean = recent.reduce((a, b) => a + b.cents, 0) / recent.length;
   const floor = Math.max(100, mean * 0.05);
   const logs = recent.map((h) => Math.log(Math.max(floor, h.cents / sOf(h.key))));
@@ -145,6 +174,8 @@ export function forecastRevenue(history: { key: string; cents: number }[], horiz
   }
 
   const lastKey = hist[hist.length - 1].key;
+  // Changes already in the past are in the real numbers; only the ones still to come move the forecast.
+  const ahead = changes.filter((c) => c.month > lastKey);
   const months: ForecastMonth[] = [];
   const expectedIn = new Map<number, string>();
   let boostLeft = 0;
@@ -155,28 +186,41 @@ export function forecastRevenue(history: { key: string; cents: number }[], horiz
       boostLeft = BOOST_MONTHS;
     }
   }
+  let lift = 1;
   for (let t = 1; t <= horizon; t++) {
     const key = addMonth(lastKey, t);
+    const here = ahead.filter((c) => c.month === key).map((c) => c.label);
+    // Closed for the season: nothing comes in and the business doesn't grow, but planned hires still count when it reopens.
+    if (isClosed(key)) {
+      lift = planLift(ahead, key);
+      months.push({ key, expected: 0, low: 0, high: 0, closed: true, changes: here.length ? here : undefined });
+      continue;
+    }
+    const prevLift = lift;
+    lift = planLift(ahead, key);
     let g = growth;
     if (growth > 0) {
-      const ahead = BARRIERS.find((b) => b.cents > level);
+      const wall = BARRIERS.find((b) => b.cents > level * lift);
       if (boostLeft > 0) {
         g = growth * BOOST;
         boostLeft--;
-      } else if (ahead && level >= ahead.cents * NEAR) g = growth * DRAG;
+      } else if (wall && level * lift >= wall.cents * NEAR && lift === prevLift) g = growth * DRAG;
     }
-    const before = level;
+    const before = level * prevLift;
     level = Math.max(level * (1 + g), avg3 * 0.4);
-    // Broke through a barrier: the new crew or truck fills up and growth jumps for a few months.
+    const now = level * lift;
+    // Broke through a barrier: the new crew or truck fills up and growth jumps for a few months. When a planned
+    // hire is what broke it, the hire is the jump, so it isn't counted twice.
     for (const b of BARRIERS) {
-      if (before < b.cents && level >= b.cents && !brokenIn.has(b.cents)) {
+      if (before < b.cents && now >= b.cents && !brokenIn.has(b.cents) && !expectedIn.has(b.cents)) {
         expectedIn.set(b.cents, key);
-        boostLeft = BOOST_MONTHS;
+        if (lift === prevLift) boostLeft = BOOST_MONTHS;
       }
     }
     const s = sOf(key);
     const spread = Math.exp(sigma * Math.sqrt(t) * 0.8);
-    months.push({ key, expected: Math.round(level * s), low: Math.round((level * s) / spread), high: Math.round(level * s * spread) });
+    const e = now * s;
+    months.push({ key, expected: Math.round(e), low: Math.round(e / spread), high: Math.round(e * spread), changes: here.length ? here : undefined });
   }
 
   const sum = (f: (m: ForecastMonth) => number) => months.reduce((a, m) => a + f(m), 0);

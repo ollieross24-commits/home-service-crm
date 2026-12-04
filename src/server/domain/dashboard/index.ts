@@ -3,7 +3,7 @@ import { q } from "@/server/db/qualified";
 import { TZDate } from "@date-fns/tz";
 import { addDays, addMonths, addWeeks, addYears, startOfMonth, startOfWeek, startOfYear } from "date-fns";
 import { and, asc, eq, gte, inArray, isNull, lt, sql } from "drizzle-orm";
-import { customers, estimates, jobs, leads, memberships, servicePlans, tasks, user } from "@/server/db/schema";
+import { customers, estimates, jobs, leads, memberships, servicePlans, tasks, organizations, user } from "@/server/db/schema";
 import { visitsPerYear, type Frequency, type Unit } from "@/lib/plan-schedule";
 import { forecastRevenue, monthPace, type Forecast } from "@/lib/forecast";
 import { query } from "../_core/command";
@@ -358,7 +358,9 @@ export async function revenueForecast(actor: Actor): Promise<RevenueForecast | n
         history.push({ key: key(d), cents: byKey.get(key(d)) ?? 0 });
       }
     }
-    const f = forecastRevenue(history);
+    const [org] = await tx.select({ settings: organizations.settings }).from(organizations).where(eq(organizations.id, actor.organizationId));
+    const plan = org?.settings.forecastPlan ?? {};
+    const f = forecastRevenue(history, 12, plan);
     const elapsed = (Date.now() - month.start.getTime()) / (month.end.getTime() - month.start.getTime());
     const thisMonth = f.status === "ready" ? monthPace(f.months[0].expected, byKey.get(thisKey) ?? 0, elapsed) : null;
     return { ...f, thisMonth, past: history.slice(-12), firstSale: firstKey };

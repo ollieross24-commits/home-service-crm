@@ -60,6 +60,13 @@ type Props = {
 
 const SLOT_PX = 22; // per 30 minutes
 
+/** The grid holds the whole day; it opens scrolled to just before opening time, and you can scroll to any hour. */
+const scrollToHour = (hour: number) => (el: HTMLDivElement | null) => {
+  if (!el || el.dataset.scrolled) return;
+  el.scrollTop = hour * 2 * SLOT_PX;
+  el.dataset.scrolled = "1";
+};
+
 function localDay(iso: string, tz: string) {
   return format(new TZDate(new Date(iso).getTime(), tz), "yyyy-MM-dd");
 }
@@ -450,14 +457,14 @@ function WeekGrid(
             );
           })}
         </div>
-        <div className="flex max-h-[70vh] overflow-y-auto pt-2">
-          <TimeColumn start={p.dayStartHour} end={p.dayEndHour} />
+        <div ref={scrollToHour(p.dayStartHour)} className="flex max-h-[70vh] overflow-y-auto pt-2">
+          <TimeColumn start={0} end={24} />
           {p.days.map((d) => (
             <SlotColumn
               key={d}
               day={d}
-              start={p.dayStartHour}
-              end={p.dayEndHour}
+              start={0}
+              end={24}
               interval={p.interval}
               jobs={p.jobs.filter((j) => localDay(j.startsAt!, p.tz) === d)}
               tz={p.tz}
@@ -603,14 +610,14 @@ function DayGrid(
               );
             })}
           </div>
-          <div className="flex max-h-[70vh] overflow-y-auto pt-2">
-            <TimeColumn start={p.dayStartHour} end={p.dayEndHour} />
+          <div ref={scrollToHour(p.dayStartHour)} className="flex max-h-[70vh] overflow-y-auto pt-2">
+            <TimeColumn start={0} end={24} />
             {columns.map((c) => (
               <SlotColumn
                 key={c.id ?? "none"}
                 day={p.day}
-                start={p.dayStartHour}
-                end={p.dayEndHour}
+                start={0}
+                end={24}
                 interval={p.interval}
                 jobs={p.jobs.filter((j) => (c.id ? j.assignees.some((a) => a.id === c.id) : j.assignees.length === 0))}
                 tz={p.tz}

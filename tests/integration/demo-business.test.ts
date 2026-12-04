@@ -5,6 +5,7 @@ import { customers, invoices, jobs, organizations, servicePlans } from "@/server
 import { createDemoBusiness, deleteDemoBusiness } from "@/server/domain/platform/demo";
 import { isPlatformOwner, listDemoBusinesses } from "@/server/domain/platform";
 import { revenueForecast } from "@/server/domain/dashboard";
+import { createPayRun, getPayRun } from "@/server/domain/payroll";
 import { actorFor, createOrgWithOwner } from "../support/factories";
 
 describe("demo business", () => {
@@ -27,6 +28,13 @@ describe("demo business", () => {
     const actor = await actorFor(o.owner.id, demo);
     expect((await revenueForecast(actor))?.status).toBe("ready");
     expect(await isPlatformOwner(actor)).toBe(true);
+
+    // Clock-ins and pay rates are there, so a pay run for the last two weeks pays the team.
+    const end = new Date(Date.now() - 86400_000).toISOString().slice(0, 10);
+    const start = new Date(Date.now() - 14 * 86400_000).toISOString().slice(0, 10);
+    const run = await createPayRun.orThrow(actor, { periodStart: start, periodEnd: end, payDate: end, frequency: "biweekly" });
+    const full = (await getPayRun(actor, run.id)) as unknown as { stubs: unknown[] };
+    expect(full.stubs.length).toBeGreaterThanOrEqual(4);
 
     // The owner's real business isn't removable this way; the demo is, with its made-up team.
     await expect(deleteDemoBusiness(o.organizationId)).rejects.toThrow(/demo/);

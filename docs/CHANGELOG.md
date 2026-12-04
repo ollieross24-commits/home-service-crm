@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-04 — Growth plan for the forecast; schedule scrolls the whole day; demo payroll
+- **Settings → Growth plan**: tap the months you close for weather, and add what's coming (for example "August: hire a 2nd tech", "Hire a sales rep", a new truck or a price rise) with how much each lifts revenue. Each kind starts with a typical lift you can change. The 12-month forecast puts nothing in closed months, leaves past closed months out of your growth rate, and lifts revenue from each change's month: half in the first month, all of it after. Planned changes show on the forecast chart, and the dashboard links to the plan.
+- **Schedule**: the week and day grids now cover the whole day. They open just before your opening time, and you can scroll earlier or later.
+- **Demo businesses** now include payroll: profiles and pay rates for the team (hourly, plus commission for the sales rep) and ten weeks of approved clock-ins, so a pay run can be tried end to end. If your own business has verified CRA tax tables, the demo gets a copy so deductions show. The demo also has an example growth plan (a 4th tech in four months).
+
 ## 2026-12-04 — Connect texting and email in a few clicks; Squall admin and demo businesses
 - **Settings → Integrations → Texting (Quo)**: choose **Connect Quo**, paste a Quo API key, and Squall brings in your numbers and sets up incoming texts for you. Quo has no "sign in with Quo" button for other apps, so the key is the one thing to paste. If Quo doesn't hand back the webhook's signing secret, the card asks for it. Disconnect at any time.
 - **Settings → Integrations → Email**: every business can send straight away from Squall's shared address under its own business name, with replies going to the business. To send from your own domain, type it in; Squall adds it and shows the DNS records to copy (tap to copy), and **Check records** verifies them.

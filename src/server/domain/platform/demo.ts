@@ -7,6 +7,7 @@ import {
   canvassPins,
   canvassStatuses,
   customers,
+  employeeProfiles,
   estimates,
   expenseCategories,
   expenses,
@@ -18,9 +19,12 @@ import {
   leads,
   memberships,
   organizations,
+  payRates,
   payments,
+  payrollRuleSets,
   roles,
   servicePlans,
+  timeEntries,
   user,
 } from "@/server/db/schema";
 import { normalizePhone } from "@/lib/phone";
@@ -94,10 +98,16 @@ export async function createDemoBusiness(ownerUserId: string) {
   const db = systemDb();
   await db
     .update(organizations)
-    .set({ settings: sql`${organizations.settings} || ${JSON.stringify({ demo: true, monthlyRevenueGoalCents: 3_000_000 })}::jsonb`, billingStatus: "exempt", trialEndsAt: null })
+    .set({ settings: sql`${organizations.settings} || ${JSON.stringify({
+      demo: true,
+      monthlyRevenueGoalCents: 3_000_000,
+      // An example growth plan, so the forecast shows how planned hires move it.
+      forecastPlan: { closedMonths: [], changes: [{ id: "demo-hire", month: (() => { const d = new Date(); d.setMonth(d.getMonth() + 4, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; })(), kind: "tech", label: "Hire a 4th tech", effect: 0.3 }] },
+    })}::jsonb`, billingStatus: "exempt", trialEndsAt: null })
     .where(eq(organizations.id, org));
 
   await withSystemTenant({ organizationId: org, userId: ownerUserId }, async (tx) => {
+    const now = new Date();
     // ---- Team: made-up people who can't sign in (no password), so they show on jobs and leaderboards.
     const roleRows = await tx.select({ id: roles.id, key: roles.key }).from(roles).where(eq(roles.organizationId, org));
     const roleId = (k: string) => roleRows.find((x) => x.key === k)!.id;
@@ -116,6 +126,51 @@ export async function createDemoBusiness(ownerUserId: string) {
     await tx.insert(memberships).values(people.map((p, i) => ({ organizationId: org, userId: p.id, roleId: roleId(crew[i].role) ?? roleId("technician"), status: "active" as const, title: crew[i].title })));
     const techs = people.slice(0, 3);
     const rep = people[3];
+
+    // ---- Payroll: profiles, pay rates and ten weeks of clock-ins, so a pay run can be tried end to end.
+    const hired = day(new Date(now.getFullYear() - 1, 3, 1));
+    await tx.insert(employeeProfiles).values(people.map((p, i) => ({ organizationId: org, userId: p.id, employeeNumber: String(101 + i), province: "PE", hireDate: hired })) as never);
+    const rates: { userId: string; kind: "hourly" | "per_job" | "job_percent" | "commission_percent"; amount: number }[] = [
+      { userId: people[0].id, kind: "hourly", amount: 2400 },
+      { userId: people[1].id, kind: "hourly", amount: 2000 },
+      { userId: people[2].id, kind: "hourly", amount: 1900 },
+      { userId: rep.id, kind: "hourly", amount: 1700 },
+      { userId: rep.id, kind: "commission_percent", amount: 800 },
+      { userId: people[4].id, kind: "hourly", amount: 2300 },
+    ];
+    await tx.insert(payRates).values(rates.map((x) => ({ organizationId: org, ...x, effectiveFrom: hired, createdBy: ownerUserId })) as never);
+    const shifts: (typeof timeEntries.$inferInsert)[] = [];
+    for (let d = 70; d >= 1; d--) {
+      const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() - d);
+      const dow = date.getDay();
+      if (dow === 0) continue;
+      people.forEach((p, i) => {
+        // Office works weekdays; the crew and rep work most weekdays and some Saturdays.
+        if (dow === 6 && (i === 4 || r() < 0.6)) return;
+        if (i !== 4 && r() < 0.08) return;
+        // About 7:00–8:45 in the morning, Atlantic time.
+        const start = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate(), 11 + between(0, 1), pick([0, 15, 30])));
+        const hours = i === 3 ? between(5, 7) : between(7, 9);
+        const end = new Date(start.getTime() + hours * 3600_000 + pick([0, 15, 30, 45]) * 60_000);
+        shifts.push({ organizationId: org, userId: p.id, clockInAt: start, clockOutAt: end, breakMinutes: hours >= 6 ? 30 : 0, source: "app", approvedAt: end, approvedBy: ownerUserId });
+      });
+    }
+    for (let i = 0; i < shifts.length; i += 200) await tx.insert(timeEntries).values(shifts.slice(i, i + 200));
+    // Tax tables the owner already checked in their own business, so the demo's pay stubs show real deductions.
+    const checked = await systemDb()
+      .select()
+      .from(payrollRuleSets)
+      .innerJoin(memberships, and(eq(memberships.organizationId, payrollRuleSets.organizationId), eq(memberships.userId, ownerUserId)))
+      .where(sql`${payrollRuleSets.verifiedAt} is not null and ${payrollRuleSets.organizationId} <> ${org}`);
+    const seen = new Set<string>();
+    const copy = checked.map((c) => c.payroll_rule_sets).filter((x) => {
+      const k = `${x.jurisdiction}|${x.effectiveFrom}`;
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+    if (copy.length)
+      await tx.insert(payrollRuleSets).values(copy.map((x) => ({ organizationId: org, jurisdiction: x.jurisdiction, effectiveFrom: x.effectiveFrom, edition: x.edition, parameters: x.parameters, sourceUrl: x.sourceUrl, verifiedAt: x.verifiedAt, verifiedBy: x.verifiedBy, createdBy: ownerUserId })));
 
     // ---- Customers around Charlottetown, each with a home address on the map.
     const custRows = Array.from({ length: 150 }, (_, i) => {
@@ -144,7 +199,6 @@ export async function createDemoBusiness(ownerUserId: string) {
     const addrOf = new Map(addrs.map((a) => [a.customerId, a.id]));
 
     // ---- Fourteen months of finished jobs, growing year over year with busy summers and quiet winters.
-    const now = new Date();
     const season = [0.25, 0.25, 0.45, 0.9, 1.25, 1.45, 1.5, 1.4, 1.15, 0.85, 0.45, 0.3];
     let jobNo = 1001;
     let invNo = 1001;

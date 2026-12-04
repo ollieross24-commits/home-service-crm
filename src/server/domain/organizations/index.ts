@@ -408,3 +408,28 @@ export const setRevenueGoal = defineCommand({
       .where(eq(organizations.id, actor.organizationId));
   },
 });
+
+const planChange = z.object({
+  id: z.string().min(1).max(40),
+  month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Pick a month"),
+  kind: z.enum(["tech", "rep", "truck", "price", "other"]),
+  label: z.string().trim().min(1, "Describe it").max(80),
+  effect: z.coerce.number().min(-0.9).max(3),
+});
+
+/** Saves the growth plan the 12-month forecast uses: months closed for weather and planned changes like hires. */
+export const setForecastPlan = defineCommand({
+  name: "organizations.setForecastPlan",
+  permission: "settings.manage",
+  input: z.object({ closedMonths: z.array(z.coerce.number().int().min(1).max(12)).max(11).default([]), changes: z.array(planChange).max(40).default([]) }),
+  run: async ({ tx, actor }, input) => {
+    const [org] = await tx.select({ settings: organizations.settings }).from(organizations).where(eq(organizations.id, actor.organizationId));
+    const closedMonths = [...new Set(input.closedMonths)].sort((a, b) => a - b);
+    const changes = [...input.changes].sort((a, b) => a.month.localeCompare(b.month));
+    await tx
+      .update(organizations)
+      .set({ settings: { ...(org?.settings ?? {}), forecastPlan: { closedMonths, changes } } })
+      .where(eq(organizations.id, actor.organizationId));
+    return { closedMonths, changes };
+  },
+});

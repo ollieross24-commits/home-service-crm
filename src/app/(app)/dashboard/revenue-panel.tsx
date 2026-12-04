@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { Check, ChevronLeft, ChevronRight, Flag, Lock, Pencil, Target, TrendingDown, TrendingUp } from "lucide-react";
 import { toast } from "sonner";
@@ -425,6 +426,10 @@ function ForecastView({ f, currency }: { f: RevenueForecast; currency: string })
       return { i: i, y: expected[i] ?? b.cents, label: `Breaks ${shortMoney(b.cents, currency)}/mo` };
     })
     .filter((m) => m.i >= 0);
+  // The owner's own plan: hires and other changes are marked on the line; closed months sit at zero.
+  for (const [j, m] of f.months.entries()) if (m.changes?.length) marks.push({ i: n + j, y: m.expected, label: m.changes.join(", ") });
+  const closedCount = f.months.filter((m) => m.closed).length;
+  const planned = f.months.reduce((a, m) => a + (m.changes?.length ?? 0), 0);
 
   return (
     <>
@@ -451,8 +456,16 @@ function ForecastView({ f, currency }: { f: RevenueForecast; currency: string })
             {f.growth >= 0.003 ? `Growing about ${(f.growth * 100).toFixed(1)}% a month` : f.growth <= -0.003 ? `Shrinking about ${(Math.abs(f.growth) * 100).toFixed(1)}% a month` : "Holding steady"}
             {f.seasonal ? ", with your busy and slow seasons built in" : ""}.
           </p>
+          <p className="mt-1 text-[13px] text-muted-foreground">
+            {planned || closedCount
+              ? [planned ? `${planned} planned change${planned === 1 ? "" : "s"}` : null, closedCount ? `closed ${closedCount} month${closedCount === 1 ? "" : "s"}` : null].filter(Boolean).join(" and ") + " included. "
+              : "Planning a hire or closing for winter? "}
+            <Link href="/settings/growth" className="font-medium text-primary underline-offset-4 hover:underline">
+              {planned || closedCount ? "Edit your plan" : "Add it to your plan"}
+            </Link>
+          </p>
         </div>
-        {f.thisMonth && <BeatIt pace={f.thisMonth} month={f.months[0].key} currency={currency} />}
+        {f.thisMonth && !f.months[0].closed && <BeatIt pace={f.thisMonth} month={f.months[0].key} currency={currency} />}
       </div>
 
       <div className="px-4 pt-3 sm:px-6">
@@ -469,7 +482,9 @@ function ForecastView({ f, currency }: { f: RevenueForecast; currency: string })
           tip={(i) =>
             i < n
               ? { title: monthName(labels[i], { month: "long", year: "numeric" }), lines: [formatMoney(actual[i] ?? 0, currency, { showCents: false })] }
-              : { title: `${monthName(labels[i], { month: "long", year: "numeric" })} · expected`, lines: [formatMoney(expected[i] ?? 0, currency, { showCents: false }), `${shortMoney(low[i] ?? 0, currency)} – ${shortMoney(high[i] ?? 0, currency)}`] }
+              : f.months[i - n]?.closed
+                ? { title: monthName(labels[i], { month: "long", year: "numeric" }), lines: ["Closed", ...(f.months[i - n].changes ?? [])] }
+                : { title: `${monthName(labels[i], { month: "long", year: "numeric" })} · expected`, lines: [formatMoney(expected[i] ?? 0, currency, { showCents: false }), `${shortMoney(low[i] ?? 0, currency)} – ${shortMoney(high[i] ?? 0, currency)}`, ...(f.months[i - n]?.changes ?? [])] }
           }
         />
         <p className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-[11.5px] text-muted-foreground">

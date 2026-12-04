@@ -77,3 +77,35 @@ describe("monthPace", () => {
     expect(monthPace(1_000_000, 100_000, 0.1).early).toBe(true);
   });
 });
+
+describe("forecast plan", () => {
+  const steady = months("2026-01", [300_000, 300_000, 300_000, 300_000, 300_000, 300_000]);
+
+  it("closed months bring in nothing, and empty winters in the past don't read as shrinking", () => {
+    const f = forecastRevenue(steady, 12, { closedMonths: [1, 2] });
+    if (f.status !== "ready") throw new Error("locked");
+    const jan = f.months.find((m) => m.key === "2027-01")!;
+    expect(jan).toMatchObject({ expected: 0, low: 0, high: 0, closed: true });
+    expect(f.months.find((m) => m.key === "2026-12")!.expected).toBeGreaterThan(250_000);
+
+    // A business that closed Jan–Feb: those zeros are left out of its growth.
+    const winter = months("2025-11", [300_000, 300_000, 0, 0, 300_000, 300_000, 300_000]);
+    const withPlan = forecastRevenue(winter, 12, { closedMonths: [1, 2] });
+    if (withPlan.status !== "ready") throw new Error("locked");
+    expect(withPlan.growth).toBeCloseTo(0, 2);
+  });
+
+  it("a planned hire lifts revenue from its month on, half in the first month", () => {
+    const base = forecastRevenue(steady);
+    const hire = forecastRevenue(steady, 12, { changes: [{ id: "a", month: "2026-09", kind: "tech", label: "Hire 2nd tech", effect: 0.4 }] });
+    if (base.status !== "ready" || hire.status !== "ready") throw new Error("locked");
+    const at = (f: typeof base, k: string) => (f.status === "ready" ? f.months.find((m) => m.key === k)!.expected : 0);
+    expect(at(hire, "2026-08")).toBe(at(base, "2026-08"));
+    expect(at(hire, "2026-09") / at(base, "2026-09")).toBeCloseTo(1.2, 1);
+    expect(at(hire, "2026-11") / at(base, "2026-11")).toBeGreaterThan(1.35);
+    expect(hire.months.find((m) => m.key === "2026-09")!.changes).toEqual(["Hire 2nd tech"]);
+    // A change already in the past is in the real numbers and isn't added again.
+    const past = forecastRevenue(steady, 12, { changes: [{ id: "b", month: "2026-03", kind: "tech", label: "Old hire", effect: 0.4 }] });
+    expect(past).toEqual(base);
+  });
+});

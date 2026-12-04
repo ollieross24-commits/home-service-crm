@@ -43,6 +43,8 @@ export type OrgSettings = {
   chargeTax?: boolean;
   /** Monthly completed-revenue goal shown on the dashboard. */
   monthlyRevenueGoalCents?: number;
+  /** What the owner knows is coming (closed months, hires), used by the 12-month forecast. */
+  forecastPlan?: { closedMonths?: number[]; changes?: { id: string; month: string; kind: "tech" | "rep" | "truck" | "price" | "other"; label: string; effect: number }[] };
   /** Sign-up answers: what they want first and how big the team is. Orders the first-week checklist. */
   onboarding?: { goal?: "paid" | "schedule" | "quotes" | "doors"; teamSize?: "solo" | "small" | "medium" | "large"; hidden?: boolean };
 };
