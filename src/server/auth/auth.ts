@@ -100,6 +100,11 @@ export const auth = betterAuth({
   },
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
+      if (ctx.path === "/sign-in/email") {
+        const email = String((ctx.body as { email?: string } | undefined)?.email ?? "").toLowerCase().trim();
+        const [u] = email ? await systemDb().select({ bannedAt: schema.user.bannedAt }).from(schema.user).where(eq(schema.user.email, email)) : [];
+        if (u?.bannedAt) throw new APIError("FORBIDDEN", { message: "This account has been suspended. Contact Squall support." });
+      }
       if (ctx.path === "/sign-up/email") {
         await assertSignupAllowed(ctx.body as { email?: string; inviteToken?: string });
       }

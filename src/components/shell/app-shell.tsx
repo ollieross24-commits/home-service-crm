@@ -7,7 +7,7 @@ import type { SwitcherProps } from "./sidebar";
 
 export function AppShell(props: {
   children: ReactNode;
-  user: { name: string; email: string | null };
+  user: { name: string; email: string | null; staff?: boolean };
   orgName: string;
   roleName: string | null;
   groups: NavGroup[];

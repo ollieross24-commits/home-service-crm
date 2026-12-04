@@ -11,6 +11,7 @@ import { requireActor } from "@/server/auth/context";
 import { canAny } from "@/server/domain/_core/actor";
 import { listMyNotifications } from "@/server/domain/notifications";
 import { AppShell } from "@/components/shell/app-shell";
+import { staffRole } from "@/server/domain/platform";
 import { LIVE_MODULES, NAV, QUICK_ACTIONS } from "@/components/shell/nav";
 
 /** My day is for people out in the field; owners and office staff run things from the dashboard. */
@@ -18,7 +19,7 @@ const FIELD_ROLES = new Set(["technician", "sales"]);
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const actor = await requireActor();
-  const [org] = await systemDb().select({ billingStatus: organizations.billingStatus, trialEndsAt: organizations.trialEndsAt, billingPeriodEnd: organizations.billingPeriodEnd, settings: organizations.settings }).from(organizations).where(eq(organizations.id, actor.organizationId));
+  const [org] = await systemDb().select({ billingStatus: organizations.billingStatus, trialEndsAt: organizations.trialEndsAt, billingPeriodEnd: organizations.billingPeriodEnd, settings: organizations.settings, suspendedAt: organizations.suspendedAt, suspendedReason: organizations.suspendedReason }).from(organizations).where(eq(organizations.id, actor.organizationId));
   const billing = billingState(org, new Date(), await billingReady());
   // Past the trial without a plan the app stays open to look around; saving changes asks for the plan (billing/gate).
   const limited = !billing.allowed;
@@ -40,7 +41,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   };
   return (
     <AppShell
-      user={{ name: actor.userName, email: actor.userEmail }}
+      user={{ name: actor.userName, email: actor.userEmail, staff: Boolean(await staffRole(actor.userId)) }}
       orgName={actor.organizationName}
       roleName={actor.roleName}
       groups={groups}
@@ -48,6 +49,11 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       unread={unread}
       switcher={switcher}
     >
+      {org?.suspendedAt && (
+        <div role="alert" className="mb-4 rounded-lg border border-danger/40 bg-danger-soft px-4 py-2.5 text-[13.5px]">
+          This business is suspended by Squall{org.suspendedReason ? `: ${org.suspendedReason}` : ""}. Everything is still here to look at, but nothing can be changed. Contact Squall support to sort it out.
+        </div>
+      )}
       {org?.settings.demo && (
         <div className="mb-4 rounded-lg border border-primary/30 bg-primary-soft px-4 py-2.5 text-[13.5px] text-primary-soft-foreground">
           You&apos;re in a demo business. Everything here is made up, and nothing is sent to anyone. Switch back to your business with the name at the top.

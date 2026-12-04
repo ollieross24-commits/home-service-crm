@@ -21,7 +21,7 @@ describe("demo business", () => {
     expect(await count(servicePlans)).toBe(14);
 
     const [org] = await db.select().from(organizations).where(eq(organizations.id, demo));
-    expect(org.billingStatus).toBe("exempt");
+    expect(org.billingStatus).toBe("comped");
     expect((await listDemoBusinesses(o.owner.id)).map((d) => d.id)).toEqual([demo]);
 
     // A year of sales is enough for the 12-month estimate to unlock.

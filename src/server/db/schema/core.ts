@@ -82,12 +82,26 @@ export const organizations = pgTable("organizations", {
   /** Which business types this account runs: "exterior_cleaning", "vending". Decides which modules show. */
   industries: text("industries").array().notNull().default(sql`'{exterior_cleaning}'::text[]`),
   // --- CRM subscription (this business paying the platform) ---
-  /** exempt (platform owner / grandfathered) | trialing | active | past_due | canceled */
+  /**
+   * exempt (the platform owner's own businesses) | comped (free, given by Squall staff, and demos)
+   * | trialing | active | past_due | canceled
+   */
   billingStatus: text("billing_status").notNull().default("trialing"),
   trialEndsAt: tstz("trial_ends_at"),
   billingCustomerId: text("billing_customer_id"),
   billingSubscriptionId: text("billing_subscription_id"),
   billingPeriodEnd: tstz("billing_period_end"),
+  // --- Set by Squall staff in the admin console ---
+  /** A suspended business can sign in and look, but can't change anything. */
+  suspendedAt: tstz("suspended_at"),
+  suspendedReason: text("suspended_reason"),
+  /** Percent off the subscription, until a date (or for good). Applied to Stripe as a coupon. */
+  discountPercent: integer("discount_percent"),
+  discountUntil: tstz("discount_until"),
+  discountNote: text("discount_note"),
+  billingCouponId: text("billing_coupon_id"),
+  /** Private notes only Squall staff see. */
+  adminNote: text("admin_note"),
   // --- The business's own Stripe account (Stripe Connect) for its customers' payments ---
   stripeAccountId: text("stripe_account_id"),
   stripeChargesEnabled: boolean("stripe_charges_enabled").notNull().default(false),

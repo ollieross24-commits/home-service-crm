@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { LogOut, Monitor, Moon, Plus, Search, Settings, Sun, UserRound } from "lucide-react";
+import { LogOut, Monitor, Moon, Plus, Search, Settings, Sun, UserRound, ShieldCheck } from "lucide-react";
 import { useTheme } from "next-themes";
 import { Button } from "@/components/ui/button";
 import { Dropdown, DropdownContent, DropdownItem, DropdownLabel, DropdownSeparator, DropdownTrigger } from "@/components/ui/dropdown";
@@ -26,7 +26,7 @@ export function Topbar({
   unread,
   switcher,
 }: {
-  user: { name: string; email: string | null };
+  user: { name: string; email: string | null; staff?: boolean };
   orgName: string;
   roleName: string | null;
   groups: NavGroup[];
@@ -110,6 +110,13 @@ export function Topbar({
                 <UserRound /> Account & security
               </Link>
             </DropdownItem>
+            {user.staff && (
+              <DropdownItem asChild>
+                <Link href="/admin">
+                  <ShieldCheck /> Squall admin
+                </Link>
+              </DropdownItem>
+            )}
             {groups.some((g) => g.items.some((i) => i.key === "settings")) && (
               <DropdownItem asChild>
                 <Link href="/settings">

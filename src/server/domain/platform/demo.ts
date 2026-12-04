@@ -103,7 +103,7 @@ export async function createDemoBusiness(ownerUserId: string) {
       monthlyRevenueGoalCents: 3_000_000,
       // An example growth plan, so the forecast shows how planned hires move it.
       forecastPlan: { closedMonths: [], changes: [{ id: "demo-hire", month: (() => { const d = new Date(); d.setMonth(d.getMonth() + 4, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; })(), kind: "tech", label: "Hire a 4th tech", effect: 0.3 }] },
-    })}::jsonb`, billingStatus: "exempt", trialEndsAt: null })
+    })}::jsonb`, billingStatus: "comped", trialEndsAt: null })
     .where(eq(organizations.id, org));
 
   await withSystemTenant({ organizationId: org, userId: ownerUserId }, async (tx) => {

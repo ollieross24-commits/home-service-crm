@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requirePagePermission } from "@/server/auth/context";
@@ -19,6 +20,13 @@ export default async function PlatformPage() {
   const domains = email ? await platformDomains().catch(() => []) : [];
   return (
     <div className="space-y-5">
+      <p className="rounded-lg bg-primary-soft px-4 py-3 text-[13.5px] text-primary-soft-foreground">
+        Manage businesses, people, discounts, bans and staff in the{" "}
+        <Link href="/admin" className="font-medium underline underline-offset-4">
+          admin console
+        </Link>
+        .
+      </p>
       <DemoBusinesses demos={demos.map((d) => ({ id: d.id, name: d.name, createdAt: d.createdAt.toISOString() }))} currentId={actor.organizationId} />
       <BillingSetup
         ready={ready}

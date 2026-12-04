@@ -13,6 +13,9 @@ import { appUrl } from "@/lib/app-url";
 
 type OrgBilling = Pick<typeof organizations.$inferSelect, "billingStatus" | "trialEndsAt" | "billingPeriodEnd">;
 
+/** Businesses that never pay: the platform owner's own ("exempt") and ones Squall gives away ("comped", demos). */
+export const freeStatus = (s: string) => s === "exempt" || s === "comped";
+
 export type BillingState = { status: string; allowed: boolean; enforced: boolean; trialDaysLeft: number | null; message: string | null };
 
 /**
@@ -23,7 +26,7 @@ export type BillingState = { status: string; allowed: boolean; enforced: boolean
 export function billingState(org: OrgBilling, now = new Date(), enforced = billingProvider().isConfigured()): BillingState {
   const days = org.trialEndsAt ? Math.ceil((org.trialEndsAt.getTime() - now.getTime()) / 86400_000) : null;
   const s = org.billingStatus;
-  if (s === "exempt" || s === "active") return { status: s, allowed: true, enforced, trialDaysLeft: null, message: null };
+  if (freeStatus(s) || s === "active") return { status: s, allowed: true, enforced, trialDaysLeft: null, message: null };
   if (s === "trialing") {
     const live = !org.trialEndsAt || org.trialEndsAt > now;
     return { status: s, allowed: live || !enforced, enforced, trialDaysLeft: days, message: live ? `${Math.max(days ?? 0, 0)} day${days === 1 ? "" : "s"} left in your free trial` : "Your free trial has ended" };
@@ -45,11 +48,11 @@ export async function startSubscription(actor: Actor) {
   const p = billingProvider();
   if (!(await billingReady())) throw precondition("Subscriptions aren't set up on this platform yet.");
   const o = await orgFor(actor);
-  if (o.billingStatus === "exempt") throw precondition("This business doesn't need a subscription.");
+  if (freeStatus(o.billingStatus)) throw precondition("This business doesn't need a subscription.");
   const customerId = await p.ensureCustomer({ id: o.id, name: o.name, email: o.email ?? actor.userEmail, customerId: o.billingCustomerId });
   if (customerId !== o.billingCustomerId) await systemDb().update(organizations).set({ billingCustomerId: customerId }).where(eq(organizations.id, o.id));
   const plan = planFor(o.industries, await activePeople(o.id));
-  return p.createCheckout({ customerId, organizationId: o.id, plan: plan.key, trialEnd: o.billingStatus === "trialing" ? o.trialEndsAt : null, successUrl: `${appUrl()}/billing?done=1`, cancelUrl: `${appUrl()}/billing` });
+  return p.createCheckout({ customerId, organizationId: o.id, plan: plan.key, couponId: o.billingCouponId, trialEnd: o.billingStatus === "trialing" ? o.trialEndsAt : null, successUrl: `${appUrl()}/billing?done=1`, cancelUrl: `${appUrl()}/billing` });
 }
 
 async function activePeople(orgId: string) {
@@ -72,7 +75,7 @@ export async function currentPlan(orgId: string) {
 export async function syncPlan(orgId: string) {
   try {
     const [o] = await systemDb().select().from(organizations).where(eq(organizations.id, orgId));
-    if (!o?.billingSubscriptionId || o.billingStatus === "exempt" || o.billingStatus === "canceled") return false;
+    if (!o?.billingSubscriptionId || freeStatus(o.billingStatus) || o.billingStatus === "canceled") return false;
     if (!(await billingReady())) return false;
     const plan = planFor(o.industries, await activePeople(orgId));
     return (await billingProvider().changePlan?.(o.billingSubscriptionId, plan.key)) ?? false;
@@ -106,7 +109,7 @@ export async function applyBillingUpdate(u: SubscriptionUpdate, payload: unknown
   if (!org) return done("unknown_business");
   // A subscription only ever belongs to the business whose customer it was created for.
   if (org.billingCustomerId && u.customerId && org.billingCustomerId !== u.customerId) return done("customer_mismatch");
-  if (org.billingStatus === "exempt") return done("exempt");
+  if (freeStatus(org.billingStatus)) return done("exempt");
   const set: Partial<typeof organizations.$inferInsert> = { billingCustomerId: u.customerId ?? org.billingCustomerId, billingSubscriptionId: u.subscriptionId ?? org.billingSubscriptionId };
   const status = u.status ? STATUS[u.status] : undefined;
   if (status) set.billingStatus = status;

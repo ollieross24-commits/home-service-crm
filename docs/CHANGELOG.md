@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-04 — Squall admin console; phones never zoom or scroll sideways
+- **Phones**: pages no longer zoom in when you tap a field, pinch-zoom is off, and nothing scrolls left or right. Only up and down.
+- **Squall admin** (account menu → Squall admin, for Squall staff only):
+  - **Overview**: monthly revenue from paying businesses (after discounts), how many are paying, on a trial, new this month, free, cancelled and suspended.
+  - **Businesses**: search by business, owner, email or phone, and filter by status. Each business shows its plan, trial, discount, people and history. Staff can edit its name, email and phone, keep a private note, add trial days, give a percent-off discount for some months or for good (it goes on their Stripe subscription or their checkout), make it free for good, and suspend it with a reason. A suspended business can sign in and look but can't change anything, and sees why.
+  - **People**: search everyone, edit a name, sign someone out on every device, or ban them with a reason. A banned person is signed out at once and can't sign back in.
+  - **Staff**: add people as Owner, Admin, Support or Viewer. Owners do everything; admins handle comps, discounts, suspensions, bans and support staff; support edits details and extends trials; viewers only look. Squall always keeps at least one owner.
+  - **Activity**: every change staff make, with who made it and when.
+- Fixed: opening a demo business no longer gives someone Squall admin, and no longer makes their next business free. Demo and comped businesses are now "free (comped)". They're never charged, and their card payments don't go through Squall's own Stripe account.
+
 ## 2026-12-04 — Facebook and Instagram ads send people to your Squall form
 - **Settings → Forms → (a form) → Use in Facebook and Instagram ads**: copy the ad link and paste it as the website URL in Meta Ads Manager. Meta fills in the campaign and ad names, so each lead shows which ad it came from.
 - Leads from ads are credited to Facebook or Instagram automatically (from the link's tags, or Meta's click id), whatever the form's usual source is. Google Ads clicks are credited to Google the same way.

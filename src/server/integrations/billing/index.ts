@@ -19,7 +19,12 @@ export type SubscriptionUpdate = {
 export interface BillingProvider {
   isConfigured(): boolean;
   ensureCustomer(org: { id: string; name: string; email: string | null; customerId: string | null }): Promise<string>;
-  createCheckout(o: { customerId: string; organizationId: string; trialEnd: Date | null; successUrl: string; cancelUrl: string; plan?: string }): Promise<string>;
+  createCheckout(o: { customerId: string; organizationId: string; trialEnd: Date | null; successUrl: string; cancelUrl: string; plan?: string; couponId?: string | null }): Promise<string>;
+  /**
+   * Makes a percent-off coupon (for a number of months, or for good) and puts it on the running subscription if
+   * there is one. Returns the coupon id so a later checkout can use it. percent null removes the discount.
+   */
+  setDiscount?(o: { subscriptionId: string | null; percent: number | null; months: number | null; label: string }): Promise<string | null>;
   createPortal(customerId: string, returnUrl: string): Promise<string>;
   parseWebhook(raw: string, signature: string | null): SubscriptionUpdate | null | Promise<SubscriptionUpdate | null>;
   /** Moves a running subscription to another plan (when the team grows or shrinks past a size). */
@@ -106,12 +111,27 @@ export const stripeBilling: BillingProvider = {
       line_items: [{ price: await priceId(o.plan), quantity: 1 }],
       subscription_data: { metadata: { organization_id: o.organizationId }, trial_end: trialEnd },
       metadata: { organization_id: o.organizationId },
-      allow_promotion_codes: true,
+      // A discount from Squall staff goes on automatically; otherwise people can type a promotion code.
+      ...(o.couponId ? { discounts: [{ coupon: o.couponId }] } : { allow_promotion_codes: true }),
       success_url: o.successUrl,
       cancel_url: o.cancelUrl,
     });
     if (!s.url) throw new Error("Stripe didn't return a checkout link");
     return s.url;
+  },
+  async setDiscount(o) {
+    const c = client();
+    if (o.percent === null) {
+      if (o.subscriptionId) await c.subscriptions.update(o.subscriptionId, { discounts: "" });
+      return null;
+    }
+    const coupon = await c.coupons.create({
+      percent_off: o.percent,
+      ...(o.months ? { duration: "repeating" as const, duration_in_months: o.months } : { duration: "forever" as const }),
+      name: o.label.slice(0, 40),
+    });
+    if (o.subscriptionId) await c.subscriptions.update(o.subscriptionId, { discounts: [{ coupon: coupon.id }] });
+    return coupon.id;
   },
   async createPortal(customerId, returnUrl) {
     return (await client().billingPortal.sessions.create({ customer: customerId, return_url: returnUrl })).url;

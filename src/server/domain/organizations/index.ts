@@ -4,7 +4,7 @@ import { sniffType } from "@/server/integrations/storage";
 import { z } from "zod";
 import { and, asc, count, eq, isNull, ne } from "drizzle-orm";
 import { systemDb, withSystemTenant, type Tx } from "@/server/db/client";
-import { holidays, memberships, organizations, roles, taxRates, type BusinessHours } from "@/server/db/schema";
+import { holidays, memberships, organizations, platformStaff, roles, taxRates, type BusinessHours } from "@/server/db/schema";
 import { SYSTEM_ROLES, type SystemRoleKey } from "@/server/auth/permissions";
 import { defineCommand, query } from "../_core/command";
 import type { Actor } from "../_core/actor";
@@ -99,8 +99,11 @@ export async function setupOrganization(userId: string, raw: z.input<typeof setu
     const [{ m }] = await db.select({ m: count() }).from(memberships).where(eq(memberships.userId, userId));
     if (m > 0) throw conflict("You already belong to a business.");
   }
-  // The platform owner's extra businesses aren't charged either.
-  const exempt = n === 0 || owned.some((o) => o.billingStatus === "exempt");
+  // The platform owner's businesses aren't charged: the very first business on a fresh install, and any business a
+  // Squall staff owner adds. (Comped and demo businesses are free too, but don't make their owners staff.)
+  const [staff] = await db.select({ role: platformStaff.role }).from(platformStaff).where(eq(platformStaff.userId, userId));
+  const exempt = n === 0 || staff?.role === "owner";
+  if (n === 0) await db.insert(platformStaff).values({ userId, role: "owner" }).onConflictDoNothing();
 
   const orgId = crypto.randomUUID();
   await withSystemTenant({ organizationId: orgId, userId }, async (tx) => {

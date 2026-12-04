@@ -130,7 +130,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
   // New owners (still on their trial, or past it) get a way to look around a fully loaded demo.
   const [orgRow] = actor.roleKey === "owner" ? await systemDb().select({ settings: organizations.settings, billingStatus: organizations.billingStatus }).from(organizations).where(eq(organizations.id, actor.organizationId)) : [];
-  const showDemo = Boolean(orgRow && !orgRow.settings.demo && orgRow.billingStatus !== "active" && orgRow.billingStatus !== "exempt");
+  const showDemo = Boolean(orgRow && !orgRow.settings.demo && orgRow.billingStatus !== "active" && orgRow.billingStatus !== "exempt" && orgRow.billingStatus !== "comped");
   const hasDemo = showDemo ? (await listDemoBusinesses(actor.userId!)).length > 0 : false;
 
   return (

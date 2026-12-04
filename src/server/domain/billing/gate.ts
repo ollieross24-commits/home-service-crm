@@ -32,6 +32,13 @@ const VENDING_FREE: Record<string, "site" | "machine" | "machineOrSite" | "none"
   "vending.resolveReport": "none",
 };
 
+/** A business Squall staff have suspended: people can sign in and look, but nothing can be changed. */
+export class Suspended extends DomainError {
+  constructor(reason: string | null) {
+    super("FORBIDDEN", `This business is suspended by Squall${reason ? `: ${reason}` : ""}. Contact Squall support to sort it out.`);
+  }
+}
+
 export class PlanRequired extends DomainError {
   constructor(message: string) {
     super("PRECONDITION", message);
@@ -52,7 +59,7 @@ export async function planLocked(organizationId: string) {
     .select({ status: organizations.billingStatus, trialEndsAt: organizations.trialEndsAt })
     .from(organizations)
     .where(eq(organizations.id, organizationId));
-  if (!o || o.status === "exempt" || o.status === "active" || o.status === "past_due") return false;
+  if (!o || o.status === "exempt" || o.status === "comped" || o.status === "active" || o.status === "past_due") return false;
   if (o.status === "trialing" && (!o.trialEndsAt || o.trialEndsAt > new Date())) return false;
   return enforced();
 }
@@ -83,6 +90,8 @@ const VENDING_LIMIT = "The free plan covers one vending location. Subscribe to a
 /** Throws when a command needs the plan. Called before every command a person runs. */
 export async function assertPlanAllows(actor: Actor, command: string, input: unknown) {
   if (actor.type === "system") return;
+  const [org] = await systemDb().select({ at: organizations.suspendedAt, reason: organizations.suspendedReason }).from(organizations).where(eq(organizations.id, actor.organizationId));
+  if (org?.at) throw new Suspended(org.reason);
   if (ALWAYS.some((p) => command.startsWith(p))) return;
   if (!(await planLocked(actor.organizationId))) return;
   const scope = VENDING_FREE[command];
