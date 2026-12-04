@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { requireActor } from "@/server/auth/context";
 import { addAdjustment, approvePayRun, createPayRun, markStubPaid, recalculatePayRun, recordRemittance, saveRuleSet, verifyRuleSet } from "@/server/domain/payroll";
 import { formObject, fromResult, safeAction } from "@/server/actions/run";
+import { setPay } from "@/server/domain/people";
 import { parseMoneyToCents } from "@/lib/money";
 import type { ActionState } from "@/lib/action-state";
 
@@ -72,5 +73,12 @@ export async function verifyRuleSetAction(_: ActionState, fd: FormData): Promise
     const o = formObject(fd) as Record<string, string | boolean>;
     if (o.confirm !== true) return { ok: false, message: "Confirm you checked these numbers against the CRA guide", at: Date.now() };
     return fromResult(await verifyRuleSet(await requireActor(), { id: String(o.id), confirm: o.confirm === true } as never), "Rule set verified", "/payroll");
+  });
+}
+
+export async function setPayAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return safeAction(async () => {
+    const o = formObject(fd) as Record<string, string>;
+    return fromResult(await setPay(await requireActor(), o as never), "Pay saved", ["/payroll", `/team/${o.userId}`]);
   });
 }

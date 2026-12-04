@@ -2,7 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { and, asc, desc, eq, gte, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
 import type { Tx } from "@/server/db/client";
-import { availability, employeeProfiles, memberships, payRates, shifts, timeEntries, timeOff, user, workDays } from "@/server/db/schema";
+import { availability, employeeProfiles, memberships, payRates, payStubLines, roles, shifts, timeEntries, timeOff, user, workDays } from "@/server/db/schema";
 import { todayIso } from "@/lib/dates";
 import { decrypt, encrypt, isValidSin } from "@/server/security/crypto";
 import { defineCommand, query } from "../_core/command";
@@ -100,33 +100,114 @@ export async function setInitialProvince(tx: Tx, organizationId: string, userId:
 
 // ---------- Pay rates (history, never overwritten) ----------
 
+export const PAY_KINDS = ["hourly", "per_job", "job_percent", "commission_percent", "minimum_hourly"] as const;
+type PayKind = (typeof PAY_KINDS)[number];
+
+function parseRate(v: string | number) {
+  const n = Number(String(v).replace(/[$,%\s]/g, ""));
+  if (!Number.isFinite(n) || n < 0) return null;
+  return Math.round(n * 100); // cents, or basis points
+}
+
+/**
+ * Starts a new rate (or ends the current one when amount is null). A rate that no pay stub has used yet is
+ * corrected in place when the start date is the same, so fixing a typo doesn't leave a one-day rate in the history.
+ * Returns whether anything changed.
+ */
+async function applyRate(tx: Tx, actor: Actor, userId: string, kind: PayKind, amount: number | null, effectiveFrom: string, note?: string | null) {
+  const [open] = await tx
+    .select()
+    .from(payRates)
+    .where(and(eq(payRates.organizationId, actor.organizationId), eq(payRates.userId, userId), eq(payRates.kind, kind), isNull(payRates.effectiveTo)));
+  if (open && amount === open.amount) return false;
+  if (!open && amount === null) return false;
+  if (open) {
+    const [used] = await tx.select({ id: payStubLines.id }).from(payStubLines).where(eq(payStubLines.payRateId, open.id)).limit(1);
+    if (!used && effectiveFrom === open.effectiveFrom) {
+      if (amount === null) await tx.delete(payRates).where(eq(payRates.id, open.id));
+      else await tx.update(payRates).set({ amount, effectiveFrom, note: note ?? open.note }).where(eq(payRates.id, open.id));
+      return true;
+    }
+    if (effectiveFrom <= open.effectiveFrom) throw precondition(`The current rate started ${open.effectiveFrom} and has been paid. Choose a later start date — past pay isn't changed.`);
+    await tx.update(payRates).set({ effectiveTo: effectiveFrom }).where(eq(payRates.id, open.id));
+  }
+  if (amount !== null) await tx.insert(payRates).values({ organizationId: actor.organizationId, userId, kind, amount, effectiveFrom, note, createdBy: actor.userId });
+  return true;
+}
+
 export const setPayRate = defineCommand({
   name: "people.setPayRate",
   permission: "payroll.run",
   input: z.object({
     userId: z.uuid(),
-    kind: z.enum(["hourly", "per_job", "job_percent", "commission_percent"]),
+    kind: z.enum(PAY_KINDS),
     amount: z.union([z.string(), z.number()]),
     effectiveFrom: z.iso.date(),
     note: optText(200),
   }),
   run: async ({ tx, actor, emit }, input) => {
     await assertMember(tx, actor.organizationId, input.userId);
-    const n = Number(String(input.amount).replace(/[$,%\s]/g, ""));
-    if (!Number.isFinite(n) || n < 0) throw invalid("Enter a valid rate", { amount: ["Enter a valid rate"] });
-    const amount = input.kind === "hourly" || input.kind === "per_job" ? Math.round(n * 100) : Math.round(n * 100); // cents, or basis points
-    const [open] = await tx
-      .select()
-      .from(payRates)
-      .where(and(eq(payRates.organizationId, actor.organizationId), eq(payRates.userId, input.userId), eq(payRates.kind, input.kind), isNull(payRates.effectiveTo)));
-    if (open) {
-      if (input.effectiveFrom <= open.effectiveFrom) throw precondition(`The current rate started ${open.effectiveFrom}. Choose a later start date — past pay isn't changed.`);
-      await tx.update(payRates).set({ effectiveTo: input.effectiveFrom }).where(eq(payRates.id, open.id));
-    }
-    await tx.insert(payRates).values({ organizationId: actor.organizationId, userId: input.userId, kind: input.kind, amount, effectiveFrom: input.effectiveFrom, note: input.note, createdBy: actor.userId });
+    const amount = parseRate(input.amount);
+    if (amount === null) throw invalid("Enter a valid rate", { amount: ["Enter a valid rate"] });
+    await applyRate(tx, actor, input.userId, input.kind, amount, input.effectiveFrom, input.note);
     await emit({ type: "employee.pay_rate_set", entityType: "user", entityId: input.userId, payload: { kind: input.kind, amount, effectiveFrom: input.effectiveFrom } });
   },
 });
+
+/** Sets all of one person's pay at once. A blank field means no rate of that kind from the start date. */
+export const setPay = defineCommand({
+  name: "people.setPay",
+  permission: "payroll.run",
+  input: z.object({
+    userId: z.uuid(),
+    effectiveFrom: z.iso.date(),
+    hourly: z.string().optional(),
+    minimum_hourly: z.string().optional(),
+    job_percent: z.string().optional(),
+    commission_percent: z.string().optional(),
+    per_job: z.string().optional(),
+  }),
+  run: async ({ tx, actor, emit }, input) => {
+    await assertMember(tx, actor.organizationId, input.userId);
+    const errors: Record<string, string[]> = {};
+    const values = new Map<PayKind, number | null>();
+    for (const k of PAY_KINDS) {
+      const raw = input[k]?.trim() ?? "";
+      if (raw === "") values.set(k, null);
+      else {
+        const n = parseRate(raw);
+        if (n === null) errors[k] = ["Enter a number, or leave it blank"];
+        else if ((k === "job_percent" || k === "commission_percent") && n > 10000) errors[k] = ["Can't be more than 100%"];
+        else values.set(k, n);
+      }
+    }
+    if (Object.keys(errors).length) throw invalid("Check the highlighted fields", errors);
+    let changed = 0;
+    for (const [k, v] of values) if (await applyRate(tx, actor, input.userId, k, v, input.effectiveFrom)) changed++;
+    if (changed) await emit({ type: "employee.pay_rate_set", entityType: "user", entityId: input.userId, payload: { effectiveFrom: input.effectiveFrom, rates: Object.fromEntries(values) } });
+    return { changed };
+  },
+});
+
+/** Everyone's current pay, for the Team pay table. */
+export async function teamPay(actor: Actor, today = todayIso(actor.timezone)) {
+  assertCan(actor, "payroll.view");
+  return query(actor, null, async (tx) => {
+    const people = await tx
+      .select({ userId: memberships.userId, name: user.name, role: roles.name })
+      .from(memberships)
+      .innerJoin(user, eq(user.id, memberships.userId))
+      .leftJoin(roles, eq(roles.id, memberships.roleId))
+      .where(and(eq(memberships.organizationId, actor.organizationId), eq(memberships.status, "active")))
+      .orderBy(asc(user.name));
+    const rates = await tx.select().from(payRates).where(eq(payRates.organizationId, actor.organizationId));
+    return people.map((p) => {
+      const mine = rates.filter((r) => r.userId === p.userId);
+      const cur = Object.fromEntries(PAY_KINDS.map((k) => [k, rateOn(mine, k, today)?.amount ?? null])) as Record<PayKind, number | null>;
+      return { userId: p.userId, name: p.name, role: p.role, rates: cur };
+    });
+  });
+}
 
 export const endPayRate = defineCommand({
   name: "people.endPayRate",

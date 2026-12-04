@@ -13,6 +13,7 @@ import { Alert, EmptyState } from "@/components/ui/misc";
 import { Checkbox, Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/switch";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { formatMoney } from "@/lib/money";
+import { TeamPay, type TeamPayRow } from "./team-pay";
 import { createRunAction, remittanceAction, saveRuleSetAction, verifyRuleSetAction } from "./actions";
 
 type Run = { id: string; periodStart: string; periodEnd: string; payDate: string; frequency: string; status: string; people: number; grossCents: number; netCents: number; unpaidCents: number };
@@ -39,7 +40,7 @@ const TEMPLATES: Record<string, object> = {
 export function PayrollView(
   props:
     | { mode: "employee"; today: string; year: number; stubs: Stub[] }
-    | { mode: "manager"; today: string; year: number; tab: string; perms: { run: boolean; approve: boolean; pay: boolean }; suggestion: { periodStart: string; periodEnd: string; payDate: string; frequency: string }; runs: Run[]; rules: Rule[]; remittances: Remit[]; t4: T4[]; stubs: Stub[] },
+    | { mode: "manager"; today: string; year: number; tab: string; perms: { run: boolean; approve: boolean; pay: boolean }; suggestion: { periodStart: string; periodEnd: string; payDate: string; frequency: string }; runs: Run[]; rules: Rule[]; remittances: Remit[]; t4: T4[]; stubs: Stub[]; team: TeamPayRow[] },
 ) {
   const router = useRouter();
   if (props.mode === "employee") return <MyStubs stubs={props.stubs} />;
@@ -47,6 +48,7 @@ export function PayrollView(
     <Tabs value={props.tab} onValueChange={(t) => router.replace(`/payroll?tab=${t}${props.year ? `&year=${props.year}` : ""}`, { scroll: false })}>
       <TabsList className="mb-4">
         <TabsTrigger value="runs">Pay runs</TabsTrigger>
+        <TabsTrigger value="team">Team pay</TabsTrigger>
         <TabsTrigger value="remittances">CRA remittances</TabsTrigger>
         <TabsTrigger value="t4">Year end (T4)</TabsTrigger>
         <TabsTrigger value="rates">Tax rates</TabsTrigger>
@@ -54,6 +56,9 @@ export function PayrollView(
       </TabsList>
       <TabsContent value="runs">
         <Runs runs={props.runs} canRun={props.perms.run} suggestion={props.suggestion} />
+      </TabsContent>
+      <TabsContent value="team">
+        <TeamPay rows={props.team} canEdit={props.perms.run} today={props.today} />
       </TabsContent>
       <TabsContent value="remittances">
         <Remittances rows={props.remittances} canPay={props.perms.pay} today={props.today} year={props.year} />
@@ -100,7 +105,7 @@ function Runs({ runs, canRun, suggestion }: { runs: Run[]; canRun: boolean; sugg
         }
       />
       {runs.length === 0 ? (
-        <EmptyState title="No pay runs yet" description="Set each person's pay rate on the Team page, then start a pay run for the period." />
+        <EmptyState title="No pay runs yet" description="Set each person's pay under Team pay, then start a pay run for the period." />
       ) : (
         <Table>
           <THead>

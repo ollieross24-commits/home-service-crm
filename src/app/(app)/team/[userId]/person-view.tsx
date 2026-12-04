@@ -36,6 +36,7 @@ const KIND_LABEL: Record<string, string> = {
   per_job: "Per job",
   job_percent: "% of job (split across crew)",
   commission_percent: "Sales commission %",
+  minimum_hourly: "Guaranteed wage (pays the greater)",
 };
 
 type Profile = {
@@ -65,7 +66,7 @@ type Rate = {
 const dollars = (c: number | null | undefined) =>
   c === null || c === undefined ? "" : (c / 100).toFixed(2);
 const rateText = (r: Rate) =>
-  r.kind === "hourly"
+  r.kind === "hourly" || r.kind === "minimum_hourly"
     ? `${formatMoney(r.amount)}/h`
     : r.kind === "per_job"
       ? `${formatMoney(r.amount)}/job`
@@ -296,7 +297,7 @@ export function PersonView(props: {
                   <TextField
                     name="amount"
                     label={
-                      kind === "hourly"
+                      kind === "hourly" || kind === "minimum_hourly"
                         ? "$ per hour"
                         : kind === "per_job"
                           ? "$ per job"

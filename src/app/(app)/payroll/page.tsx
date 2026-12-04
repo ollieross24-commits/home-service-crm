@@ -6,6 +6,7 @@ import { can } from "@/server/domain/_core/actor";
 import { listPayRuns, listRuleSets, myPayStubs, remittanceSummary, t4Summary } from "@/server/domain/payroll";
 import { PageHeader, Alert } from "@/components/ui/misc";
 import { todayIso } from "@/lib/dates";
+import { teamPay } from "@/server/domain/people";
 import { PayrollView } from "./payroll-view";
 
 export const metadata: Metadata = { title: "Payroll" };
@@ -27,7 +28,7 @@ export default async function PayrollPage({ searchParams }: { searchParams: Prom
       </>
     );
   }
-  const [runs, rules, remits, t4] = await Promise.all([listPayRuns(actor), listRuleSets(actor), remittanceSummary(actor, year), t4Summary(actor, year)]);
+  const [runs, rules, remits, t4, team] = await Promise.all([listPayRuns(actor), listRuleSets(actor), remittanceSummary(actor, year), t4Summary(actor, year), teamPay(actor, today)]);
   const last = runs.find((r) => r.run.status !== "void");
   let suggestion = { periodStart: today, periodEnd: format(addDays(parseISO(today), 13), "yyyy-MM-dd"), payDate: format(addDays(parseISO(today), 18), "yyyy-MM-dd"), frequency: "biweekly" };
   if (last && STEP[last.run.frequency]) {
@@ -59,6 +60,7 @@ export default async function PayrollPage({ searchParams }: { searchParams: Prom
         remittances={remits}
         t4={t4}
         stubs={serStubs(mine)}
+        team={team}
       />
     </>
   );

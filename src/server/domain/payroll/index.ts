@@ -134,7 +134,7 @@ export async function computeEarnings(tx: Tx, orgId: string, tz: string, userId:
     minutes += m;
     const r = rateOn(rates, "hourly", day(e.clockInAt));
     if (!r) {
-      if (m > 0 && !rates.some((x) => x.kind === "per_job" || x.kind === "job_percent")) problems.push(`No hourly rate on ${day(e.clockInAt)}`);
+      if (m > 0 && !rates.some((x) => x.kind === "per_job" || x.kind === "job_percent" || x.kind === "minimum_hourly" || x.kind === "commission_percent")) problems.push(`No hourly rate on ${day(e.clockInAt)}`);
       continue;
     }
     lines.push({ kind: "hourly", description: `${day(e.clockInAt)} · ${(m / 60).toFixed(2)} h`, quantity: Math.round((m / 60) * 100) / 100, rate: r.amount, amountCents: Math.round((m / 60) * r.amount), timeEntryId: e.id, payRateId: r.id });
@@ -163,6 +163,21 @@ export async function computeEarnings(tx: Tx, orgId: string, tz: string, userId:
   for (const job of sold) {
     const c = rateOn(rates, "commission_percent", day(job.completedAt!));
     if (c) lines.push({ kind: "commission", description: `Commission · job #${job.number}`, quantity: 1, rate: c.amount, amountCents: Math.round(((job.subtotalCents - job.discountCents) * c.amount) / 10000), jobId: job.id, payRateId: c.id });
+  }
+
+  // Guaranteed wage: if job pay and commission come to less than hours worked × the minimum, top it up.
+  let floorCents = 0;
+  let floorRate: (typeof rates)[number] | null = null;
+  for (const e of entries) {
+    if (!e.clockOutAt) continue;
+    const r = rateOn(rates, "minimum_hourly", day(e.clockInAt));
+    if (!r) continue;
+    floorRate = r;
+    floorCents += Math.round((paidMinutes(e) / 60) * r.amount);
+  }
+  const earned = lines.reduce((a, l) => a + l.amountCents, 0);
+  if (floorRate && floorCents > earned) {
+    lines.push({ kind: "minimum_topup", description: `Top-up to guaranteed wage (${(minutes / 60).toFixed(2)} h × $${(floorRate.amount / 100).toFixed(2)}/h)`, quantity: null, rate: floorRate.amount, amountCents: floorCents - earned, payRateId: floorRate.id });
   }
 
   return { lines, minutes, jobsCompleted: assigned.length, problems };

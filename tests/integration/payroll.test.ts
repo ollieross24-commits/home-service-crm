@@ -4,7 +4,7 @@ import { systemDb } from "@/server/db/client";
 import { payStubs, timeEntries } from "@/server/db/schema";
 import { createCustomer } from "@/server/domain/customers";
 import { createJob, transitionJobStatus } from "@/server/domain/jobs";
-import { addTimeEntry, clockIn, clockOut, editTimeEntry, getEmployeeProfile, saveEmployeeProfile, setPayRate, toggleBreak } from "@/server/domain/people";
+import { addTimeEntry, clockIn, clockOut, editTimeEntry, getEmployeeProfile, saveEmployeeProfile, setPayRate, setPay, teamPay, toggleBreak } from "@/server/domain/people";
 import { approvePayRun, listPayRuns, createPayRun, getPayRun, markStubPaid, myPayStubs, recordRemittance, remittanceSummary, saveRuleSet, t4Summary, verifyRuleSet, outstandingPayroll } from "@/server/domain/payroll";
 import { trialBalance, profitAndLoss } from "@/server/domain/accounting";
 import { addMember, businessSlot, createOrgWithOwner, expectDbError } from "../support/factories";
@@ -101,6 +101,36 @@ describe("payroll", () => {
     const blocked = await approvePayRun(actor, { id: run.data.id });
     expect(blocked.ok).toBe(false);
     expect((techStub.stub.calculation as { missingRules: string[] }).missingRules.length).toBeGreaterThan(0);
+  });
+
+  it("a guaranteed wage tops pay up to hours × the wage, and only when job pay is less; team pay edits all rates at once", async () => {
+    const { actor, tech, sales } = await setup();
+    const r = await setPay(actor, { userId: tech.user.id, effectiveFrom: "2026-01-01", job_percent: "30", minimum_hourly: "16", commission_percent: "", hourly: "", per_job: "" });
+    expect(r.ok).toBe(true);
+    expect((await setPay(actor, { userId: tech.user.id, effectiveFrom: "2026-01-01", job_percent: "150" })).ok).toBe(false);
+    // Same start date and never paid: a correction, not a new rate.
+    await setPay(actor, { userId: tech.user.id, effectiveFrom: "2026-01-01", job_percent: "25", minimum_hourly: "16" });
+    const row = (await teamPay(actor, "2026-11-10")).find((x) => x.userId === tech.user.id)!;
+    expect(row.rates).toMatchObject({ job_percent: 2500, minimum_hourly: 1600, hourly: null, commission_percent: null });
+    expect((await teamPay(sales.actor).catch(() => "denied"))).toBe("denied");
+
+    // Week 1: 10 h and one $200 job → 25% = $50 < 10 × $16 = $160, topped up by $110.
+    await addTimeEntry(actor, { userId: tech.user.id, clockInAt: iso("2026-11-02", 8), clockOutAt: iso("2026-11-02", 18) });
+    const c = await createCustomer(actor, { firstName: "Floor" });
+    if (!c.ok) throw new Error();
+    const j = await createJob(actor, { customerId: c.data.id, items: [{ name: "W", quantity: 1, unitPriceCents: 20000 }], startsAt: businessSlot().toISOString(), assigneeIds: [tech.user.id] });
+    if (!j.ok) throw new Error(j.error.message);
+    await transitionJobStatus(actor, { id: j.data.id, to: "started" });
+    await transitionJobStatus(actor, { id: j.data.id, to: "completed" });
+    await loadRules(actor, false);
+    const today = new Date().toISOString().slice(0, 10);
+    const run = await createPayRun(actor, { periodStart: "2026-11-01", periodEnd: today, payDate: today, frequency: "biweekly" });
+    if (!run.ok) throw new Error(run.error.message);
+    const stub = (await getPayRun(actor, run.data.id)).stubs.find((s) => s.stub.userId === tech.user.id)!;
+    const pct = stub.lines.find((l) => l.kind === "job_percent")?.amountCents ?? 0;
+    const topup = stub.lines.find((l) => l.kind === "minimum_topup")?.amountCents ?? 0;
+    expect(pct + topup).toBe(Math.max(16000, pct));
+    if (pct < 16000) expect(topup).toBe(16000 - pct);
   });
 
   it("full cycle: verified rules → deductions → approve (books, frozen stubs, locked time) → pay → remit → T4", async () => {

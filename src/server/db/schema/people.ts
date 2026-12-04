@@ -44,7 +44,7 @@ export const employeeProfiles = pgTable(
   (t) => [uniqueIndex("employee_profiles_org_user_uq").on(t.organizationId, t.userId)],
 );
 
-export const payRateKind = pgEnum("pay_rate_kind", ["hourly", "per_job", "job_percent", "commission_percent"]);
+export const payRateKind = pgEnum("pay_rate_kind", ["hourly", "per_job", "job_percent", "commission_percent", "minimum_hourly"]);
 
 /**
  * Compensation history. Rates are never edited in place: a new row starts on its effective date
@@ -57,7 +57,10 @@ export const payRates = pgTable(
     organizationId: org(),
     userId: person(),
     kind: payRateKind("kind").notNull(),
-    /** cents for hourly/per_job; basis points for percentages */
+    /**
+     * cents for hourly/per_job/minimum_hourly; basis points for percentages. minimum_hourly is a guaranteed
+     * wage: for each pay period the person gets whichever is more, their pay or hours worked × this rate.
+     */
     amount: bigint("amount", { mode: "number" }).notNull(),
     effectiveFrom: date("effective_from").notNull(),
     effectiveTo: date("effective_to"),

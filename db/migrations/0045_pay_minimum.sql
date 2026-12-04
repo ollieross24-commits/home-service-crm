@@ -1,0 +1,1 @@
+ALTER TYPE "public"."pay_rate_kind" ADD VALUE 'minimum_hourly';
