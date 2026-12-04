@@ -449,3 +449,20 @@ h3 { letter-spacing: -0.006em; }
   .topbar, .tabbar { background: var(--surface); backdrop-filter: none; border-color: var(--foreground); }
   .dlg { border-color: var(--foreground); }
 }
+
+/* ---------- Phones: vertical scrolling only ---------- */
+/* Nothing can push the page wider than the screen; wide tables and code scroll inside their own box. */
+html,
+body {
+  overflow-x: clip;
+  max-width: 100%;
+  overscroll-behavior-x: none;
+}
+/* iPhones zoom in when a field with text under 16px gets focus. Fields are 16px on phones so they never do. */
+@media (max-width: 767px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
