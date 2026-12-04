@@ -136,20 +136,15 @@ Satellite photos are taken from straight above, so a sloped edge looks shorter t
 - **Price rules**: price per foot per run type and product; extra charge for 2+ storeys or steep roofs; minimum job charge; a waste allowance (e.g. +5%) added to footage.
 - **Totals**: footage per run type and per product, so the crew knows how much light and clip to load.
 - **Check on site**: the measured footage shows on the install job; the crew can correct it, and the business sees how far off map measuring was over time.
-- **Imagery, at no cost to Squall**: OpenStreetMap (used for today's maps) has no satellite photos. The owner doesn't want to pay for imagery, so:
-  1. **Default: Esri satellite basemap on the ArcGIS Location Platform free tier** (about 2 million map tiles a month free, then $0.15 per 1,000; a house measurement loads roughly 20–60 tiles, so tens of thousands of measurements a month stay free). Works with the existing Leaflet maps. Needs a free ArcGIS developer account and Esri's attribution on the map.
-  2. **Hard monthly cap in Squall**: the app counts satellite map opens across all businesses and stops offering the satellite view before the free allowance runs out, so no bill can ever arrive. When capped, measuring falls back to the photo (option 4) until the next month.
-  3. **Optional: a business's own Google key** (Settings). A business that wants Google's imagery pastes its own Google Maps key; Google gives every account about 10,000 free map loads a month, and any charge above that is the business's, not Squall's.
-  4. **Always free: measuring from the photo** (4.2): mark a known size (garage door, front door) and draw. Needs no imagery service at all.
-  - **Google option with Squall's own key, still $0**: the Google Maps JavaScript API (satellite view + `geometry` library, `spherical.computeLength()`) gets about 10,000 free map loads a month. Google needs a billing account with a card even for free use, but a request quota set in Google Cloud Console (e.g. 300 loads a day) blocks anything above the free amount, so it can't charge. When Google's daily quota is used up, the app switches to Esri for the rest of the day.
-  - **The measuring math is Squall's own**: length along the earth's surface (the same formula as Google's `computeLength`), plus the pitch and arch math above. It works the same on any imagery, so switching providers changes nothing for the user.
-  - Not allowed by any provider's terms: downloading or saving their imagery to avoid fees. The app shows live tiles only.
-  - The Google Earth app is free for people to use, but its imagery can't be put inside another app for free; Google charges apps through the Maps Platform (option 3).
-  - Government aerial photos (e.g. PEI's orthophotos) are often sharper than satellite in rural areas, but PEI's are copyright of the province with no public map service found; worth asking the province later.
+- **Imagery: Esri (owner decision 2026-12-04)**. OpenStreetMap (used for today's maps) has no satellite photos, and the owner doesn't want to pay for imagery.
+  - **Esri satellite basemap on the ArcGIS Location Platform free tier**: about 2 million map tiles a month free (then $0.15 per 1,000). A house measurement loads roughly 20–60 tiles, so tens of thousands of measurements a month stay free. Works with the existing Leaflet maps. Needs a free ArcGIS developer account (its API key in the server settings) and Esri's attribution on the map.
+  - **Hard monthly cap in Squall**: the app counts satellite tiles loaded across all businesses and stops offering the satellite view before the free allowance runs out, so no bill can arrive. When capped, measuring falls back to the photo until the next month, and the owner gets an alert.
+  - **Always free fallback: measuring from the photo** (4.2): mark a known size (garage door, front door) and draw. Needs no imagery service.
+  - **The measuring math is Squall's own**: length along the earth's surface, plus the pitch and arch math above. It doesn't depend on the imagery provider, so a provider can be added or swapped later without changing how measuring works.
+  - Not allowed by Esri's terms: downloading or saving imagery to avoid fees. The app shows live tiles only.
   - Free-tier amounts change; check the current terms before launch.
-- **Later**: Google's 3D photorealistic tiles allow measuring true 3D lengths directly, with no pitch guess. Paid, and a bigger build; only for businesses using their own Google key.
-- "Google Earth" itself has no measuring API; the Google Maps Platform tiles above are how apps get the same imagery.
-
+- **Not chosen**: Google Maps (about 10,000 free map loads a month, card required, then paid) and Google Earth (free to use, but its imagery can't be put inside another app). Could return later as an option where a business pastes its own Google key, along with Google's 3D tiles for true 3D measuring.
+- **Later**: government aerial photos (e.g. PEI's orthophotos) are often sharper than satellite in rural areas, but PEI's are copyright of the province with no public map service found; worth asking the province.
 ### 4.2 Photo mockup
 
 Built to take under two minutes on a phone, with a photo taken in the driveway or uploaded.
