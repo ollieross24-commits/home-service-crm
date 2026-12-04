@@ -2,7 +2,10 @@ import "server-only";
 import { and, eq } from "drizzle-orm";
 import { systemDb } from "@/server/db/client";
 import { organizations, webhookEvents } from "@/server/db/schema";
-import { billingProvider, type SubscriptionUpdate } from "@/server/integrations/billing";
+import { billingProvider, billingReady, type SubscriptionUpdate } from "@/server/integrations/billing";
+import { planFor } from "@/lib/squall-plans";
+import { memberships } from "@/server/db/schema";
+import { count } from "drizzle-orm";
 import { connectProvider } from "@/server/integrations/payments/connect";
 import { assertCan, type Actor } from "../_core/actor";
 import { notFound, precondition } from "../_core/errors";
@@ -14,10 +17,10 @@ export type BillingState = { status: string; allowed: boolean; enforced: boolean
 
 /**
  * Whether a business may use the app. Billing is only enforced once the platform's Stripe subscription
- * price and webhook are configured; until then everyone has full access.
+ * price and webhook are configured; until then everyone has full access. Pages pass `await billingReady()`
+ * as `enforced`, since subscriptions can be switched on from inside the app.
  */
-export function billingState(org: OrgBilling, now = new Date()): BillingState {
-  const enforced = billingProvider().isConfigured();
+export function billingState(org: OrgBilling, now = new Date(), enforced = billingProvider().isConfigured()): BillingState {
   const days = org.trialEndsAt ? Math.ceil((org.trialEndsAt.getTime() - now.getTime()) / 86400_000) : null;
   const s = org.billingStatus;
   if (s === "exempt" || s === "active") return { status: s, allowed: true, enforced, trialDaysLeft: null, message: null };
@@ -40,12 +43,43 @@ async function orgFor(actor: Actor) {
 export async function startSubscription(actor: Actor) {
   assertCan(actor, "settings.billing");
   const p = billingProvider();
-  if (!p.isConfigured()) throw precondition("Subscriptions aren't set up on this platform yet.");
+  if (!(await billingReady())) throw precondition("Subscriptions aren't set up on this platform yet.");
   const o = await orgFor(actor);
   if (o.billingStatus === "exempt") throw precondition("This business doesn't need a subscription.");
   const customerId = await p.ensureCustomer({ id: o.id, name: o.name, email: o.email ?? actor.userEmail, customerId: o.billingCustomerId });
   if (customerId !== o.billingCustomerId) await systemDb().update(organizations).set({ billingCustomerId: customerId }).where(eq(organizations.id, o.id));
-  return p.createCheckout({ customerId, organizationId: o.id, trialEnd: o.billingStatus === "trialing" ? o.trialEndsAt : null, successUrl: `${appUrl()}/billing?done=1`, cancelUrl: `${appUrl()}/billing` });
+  const plan = planFor(o.industries, await activePeople(o.id));
+  return p.createCheckout({ customerId, organizationId: o.id, plan: plan.key, trialEnd: o.billingStatus === "trialing" ? o.trialEndsAt : null, successUrl: `${appUrl()}/billing?done=1`, cancelUrl: `${appUrl()}/billing` });
+}
+
+async function activePeople(orgId: string) {
+  const [{ n }] = await systemDb().select({ n: count() }).from(memberships).where(and(eq(memberships.organizationId, orgId), eq(memberships.status, "active")));
+  return Number(n);
+}
+
+/** The plan a business is on (or would be on), for the billing page. */
+export async function currentPlan(orgId: string) {
+  const o = (await systemDb().select().from(organizations).where(eq(organizations.id, orgId)))[0];
+  if (!o) throw notFound("Business");
+  const people = await activePeople(orgId);
+  return { plan: planFor(o.industries, people), people };
+}
+
+/**
+ * Keeps a running subscription on the right plan when people join or leave. Never throws: a failed change is
+ * logged and tried again the next time the team changes.
+ */
+export async function syncPlan(orgId: string) {
+  try {
+    const [o] = await systemDb().select().from(organizations).where(eq(organizations.id, orgId));
+    if (!o?.billingSubscriptionId || o.billingStatus === "exempt" || o.billingStatus === "canceled") return false;
+    if (!(await billingReady())) return false;
+    const plan = planFor(o.industries, await activePeople(orgId));
+    return (await billingProvider().changePlan?.(o.billingSubscriptionId, plan.key)) ?? false;
+  } catch (e) {
+    console.error("billing plan sync failed", e);
+    return false;
+  }
 }
 
 /** Stripe's customer portal: change card, see receipts, cancel. */

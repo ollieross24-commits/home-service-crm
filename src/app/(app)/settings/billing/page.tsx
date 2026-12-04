@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
+import { billingReady } from "@/server/integrations/billing";
 import { eq } from "drizzle-orm";
 import { requirePagePermission } from "@/server/auth/context";
 import { can } from "@/server/domain/_core/actor";
 import { systemDb } from "@/server/db/client";
 import { organizations } from "@/server/db/schema";
-import { billingState, refreshStripeAccount } from "@/server/domain/billing";
+import { billingState, currentPlan, refreshStripeAccount } from "@/server/domain/billing";
+import { formatMoney } from "@/lib/money";
 import { cardAccountFor } from "@/server/domain/payments";
-import { billingProvider } from "@/server/integrations/billing";
 import { connectProvider } from "@/server/integrations/payments/connect";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
@@ -22,7 +23,8 @@ export default async function BillingSettings({ searchParams }: { searchParams: 
   const sp = await searchParams;
   if (sp.stripe === "return") await refreshStripeAccount(actor).catch(() => null);
   const [o] = await systemDb().select().from(organizations).where(eq(organizations.id, actor.organizationId));
-  const st = billingState(o);
+  const st = billingState(o, new Date(), await billingReady());
+  const plan = await currentPlan(o.id);
   const owner = can(actor, "settings.billing");
   const cards = cardAccountFor(o);
   const tz = actor.timezone;
@@ -65,8 +67,13 @@ export default async function BillingSettings({ searchParams }: { searchParams: 
           {st.status === "trialing" && o.trialEndsAt && <p>Free trial until {fmtTz(o.trialEndsAt, tz, "MMMM d, yyyy")}. Subscribe any time — your remaining trial days are kept.</p>}
           {st.status === "active" && o.billingPeriodEnd && <p>Renews {fmtTz(o.billingPeriodEnd, tz, "MMMM d, yyyy")}.</p>}
           {st.message && st.status !== "trialing" && st.status !== "exempt" && <Alert tone="warning">{st.message}</Alert>}
-          {!billingProvider().isConfigured() && st.status !== "exempt" && <p className="text-muted-foreground">Subscriptions aren&apos;t switched on for this platform yet, so there&apos;s nothing to pay.</p>}
-          {owner && billingProvider().isConfigured() && st.status !== "exempt" && (
+          {st.status !== "exempt" && (
+            <p>
+              Your plan: <span className="font-semibold">{plan.plan.name}</span> · {formatMoney(plan.plan.cents, "CAD", { showCents: false })} a month ({plan.plan.people.toLowerCase()}). You have {plan.people} active {plan.people === 1 ? "person" : "people"}; the plan moves up or down on its own as your team changes.
+            </p>
+          )}
+          {!st.enforced && st.status !== "exempt" && <p className="text-muted-foreground">Subscriptions aren&apos;t switched on for this platform yet, so there&apos;s nothing to pay.</p>}
+          {owner && st.enforced && st.status !== "exempt" && (
             <div className="flex flex-wrap gap-2">
               {st.status !== "active" && st.status !== "past_due" && <RedirectButton action={subscribeAction}>Subscribe</RedirectButton>}
               {o.billingCustomerId && (

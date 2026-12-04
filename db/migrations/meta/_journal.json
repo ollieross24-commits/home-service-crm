@@ -281,6 +281,20 @@
       "when": 1796320695458,
       "tag": "0039_workdays_chat_cards",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1796347898678,
+      "tag": "0040_platform_connections",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1796348468313,
+      "tag": "0041_audit_skip_deleted_org",
+      "breakpoints": true
     }
   ]
 }

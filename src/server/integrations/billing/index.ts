@@ -1,5 +1,7 @@
 import "server-only";
 import Stripe from "stripe";
+import { SQUALL_PLANS } from "@/lib/squall-plans";
+import { getPlatform, setPlatform } from "../credentials";
 
 export type SubscriptionUpdate = {
   eventId: string;
@@ -17,9 +19,72 @@ export type SubscriptionUpdate = {
 export interface BillingProvider {
   isConfigured(): boolean;
   ensureCustomer(org: { id: string; name: string; email: string | null; customerId: string | null }): Promise<string>;
-  createCheckout(o: { customerId: string; organizationId: string; trialEnd: Date | null; successUrl: string; cancelUrl: string }): Promise<string>;
+  createCheckout(o: { customerId: string; organizationId: string; trialEnd: Date | null; successUrl: string; cancelUrl: string; plan?: string }): Promise<string>;
   createPortal(customerId: string, returnUrl: string): Promise<string>;
-  parseWebhook(raw: string, signature: string | null): SubscriptionUpdate | null;
+  parseWebhook(raw: string, signature: string | null): SubscriptionUpdate | null | Promise<SubscriptionUpdate | null>;
+  /** Moves a running subscription to another plan (when the team grows or shrinks past a size). */
+  changePlan?(subscriptionId: string, plan: string): Promise<boolean>;
+}
+
+/** Saved by "Turn on subscriptions": the webhook Stripe created for us, and its signing secret (encrypted). */
+type BillingSetup = { endpointId: string; mode: "live" | "test"; at: string };
+
+/** Whether Stripe's own key is a live or test key, without revealing it. */
+export const stripeMode = () => (process.env.STRIPE_SECRET_KEY?.startsWith("sk_live") || process.env.STRIPE_SECRET_KEY?.startsWith("rk_live") ? "live" : "test");
+
+/** The subscription prices, created once in Stripe and found again by their lookup keys. */
+async function priceId(lookupKey: string | undefined) {
+  const key = lookupKey ?? SQUALL_PLANS[1].key;
+  const found = await client().prices.list({ lookup_keys: [key], active: true, limit: 1 });
+  if (found.data[0]) return found.data[0].id;
+  if (process.env.STRIPE_BILLING_PRICE_ID) return process.env.STRIPE_BILLING_PRICE_ID;
+  throw new Error("Subscription prices aren't set up yet");
+}
+
+let webhookSecret: string | null = null;
+
+/** Whether subscriptions are switched on: either set up from the app (saved in the database) or by environment. */
+export async function billingReady(): Promise<boolean> {
+  if (override) return override.isConfigured();
+  if (!process.env.STRIPE_SECRET_KEY) return false;
+  if (process.env.STRIPE_BILLING_PRICE_ID && process.env.STRIPE_BILLING_WEBHOOK_SECRET) return true;
+  const saved = await getPlatform<BillingSetup, { webhookSecret: string }>("billing").catch(() => null);
+  webhookSecret = saved?.secret?.webhookSecret ?? null;
+  return Boolean(webhookSecret);
+}
+
+export async function billingSetupInfo() {
+  const saved = await getPlatform<BillingSetup>("billing").catch(() => null);
+  return { keyPresent: Boolean(process.env.STRIPE_SECRET_KEY), mode: stripeMode(), fromEnv: Boolean(process.env.STRIPE_BILLING_PRICE_ID && process.env.STRIPE_BILLING_WEBHOOK_SECRET), saved: saved?.value ?? null };
+}
+
+/**
+ * One click from the platform owner: creates the Squall product and its four monthly prices (reusing any that
+ * already exist), and a webhook so Stripe tells us about subscriptions. Stripe only shows a webhook's signing
+ * secret when it's created, so any older Squall webhook to the same address is replaced.
+ */
+export async function setUpBilling(webhookUrl: string) {
+  const stripe = client();
+  const existing = await stripe.prices.list({ lookup_keys: SQUALL_PLANS.map((p) => p.key), active: true, limit: 10 });
+  const have = new Set(existing.data.map((p) => p.lookup_key));
+  let productId = existing.data[0] ? (typeof existing.data[0].product === "string" ? existing.data[0].product : existing.data[0].product.id) : null;
+  if (!productId) productId = (await stripe.products.create({ name: "Squall", description: "Field service CRM", metadata: { squall: "subscription" } })).id;
+  for (const p of SQUALL_PLANS) {
+    if (have.has(p.key)) continue;
+    await stripe.prices.create({ product: productId, currency: "cad", unit_amount: p.cents, recurring: { interval: "month" }, lookup_key: p.key, nickname: `${p.name} (${p.people})` });
+  }
+  const hooks = await stripe.webhookEndpoints.list({ limit: 100 });
+  for (const h of hooks.data) if (h.url === webhookUrl && h.metadata?.squall === "billing") await stripe.webhookEndpoints.del(h.id);
+  const hook = await stripe.webhookEndpoints.create({
+    url: webhookUrl,
+    enabled_events: ["checkout.session.completed", "customer.subscription.created", "customer.subscription.updated", "customer.subscription.deleted"],
+    description: "Squall subscriptions",
+    metadata: { squall: "billing" },
+  });
+  if (!hook.secret) throw new Error("Stripe didn't return a webhook secret");
+  await setPlatform("billing", { endpointId: hook.id, mode: stripeMode(), at: new Date().toISOString() } satisfies BillingSetup, { webhookSecret: hook.secret });
+  webhookSecret = hook.secret;
+  return { endpointId: hook.id, mode: stripeMode() };
 }
 
 const client = () => new Stripe(process.env.STRIPE_SECRET_KEY!);
@@ -38,7 +103,7 @@ export const stripeBilling: BillingProvider = {
       mode: "subscription",
       customer: o.customerId,
       client_reference_id: o.organizationId,
-      line_items: [{ price: process.env.STRIPE_BILLING_PRICE_ID!, quantity: 1 }],
+      line_items: [{ price: await priceId(o.plan), quantity: 1 }],
       subscription_data: { metadata: { organization_id: o.organizationId }, trial_end: trialEnd },
       metadata: { organization_id: o.organizationId },
       allow_promotion_codes: true,
@@ -51,8 +116,17 @@ export const stripeBilling: BillingProvider = {
   async createPortal(customerId, returnUrl) {
     return (await client().billingPortal.sessions.create({ customer: customerId, return_url: returnUrl })).url;
   },
-  parseWebhook(raw, signature) {
-    const secret = process.env.STRIPE_BILLING_WEBHOOK_SECRET;
+  async changePlan(subscriptionId, plan) {
+    const sub = await client().subscriptions.retrieve(subscriptionId);
+    const item = sub.items.data[0];
+    const price = await priceId(plan);
+    if (!item || item.price.id === price) return false;
+    await client().subscriptions.update(subscriptionId, { items: [{ id: item.id, price }], proration_behavior: "create_prorations" });
+    return true;
+  },
+  async parseWebhook(raw, signature) {
+    if (!webhookSecret && !process.env.STRIPE_BILLING_WEBHOOK_SECRET) await billingReady();
+    const secret = process.env.STRIPE_BILLING_WEBHOOK_SECRET ?? webhookSecret;
     if (!secret || !signature) throw new Error("Missing billing webhook secret or signature");
     const e = Stripe.webhooks.constructEvent(raw, signature, secret);
     const base = { eventId: e.id, type: e.type };

@@ -2,7 +2,8 @@ import "server-only";
 import { eq } from "drizzle-orm";
 import { Resend } from "resend";
 import { systemDb } from "@/server/db/client";
-import { outboundEmails } from "@/server/db/schema";
+import { organizations, outboundEmails } from "@/server/db/schema";
+import { getConnection, getPlatform } from "../credentials";
 
 export type SendEmailInput = {
   organizationId: string | null;
@@ -21,6 +22,40 @@ export type SendEmailResult = { id: string; status: "sent" | "failed" | "not_sen
 export function emailProviderStatus(): { connected: boolean; provider: string | null; from: string | null } {
   const connected = Boolean(process.env.RESEND_API_KEY);
   return { connected, provider: connected ? "resend" : null, from: process.env.EMAIL_FROM ?? null };
+}
+
+export type PlatformEmail = { from: string; at: string };
+export type OrgEmailDomain = { domain: string; domainId: string; local: string; status: string; records?: { type: string; name: string; value: string; priority?: number; status: string }[] };
+
+/** The shared Resend account: from the environment, or saved by the platform owner in the app. */
+export async function platformEmail(): Promise<{ apiKey: string; from: string } | null> {
+  if (process.env.RESEND_API_KEY) return { apiKey: process.env.RESEND_API_KEY, from: process.env.EMAIL_FROM ?? "no-reply@example.com" };
+  const saved = await getPlatform<PlatformEmail, { apiKey: string }>("email").catch(() => null);
+  return saved?.secret?.apiKey ? { apiKey: saved.secret.apiKey, from: saved.value.from } : null;
+}
+
+const bare = (from: string) => from.match(/<([^>]+)>/)?.[1] ?? from.trim();
+const quoted = (name: string) => `"${name.replace(/["\\<>]/g, "")}"`;
+
+/**
+ * Who an email is from. A business with its own verified domain sends from it; everyone else sends from the
+ * platform's address under their own business name, with replies going to the business.
+ */
+export async function emailSender(organizationId: string | null) {
+  const platform = await platformEmail();
+  if (!platform) return null;
+  if (!organizationId) return { apiKey: platform.apiKey, from: platform.from, replyTo: undefined as string | undefined };
+  const [org] = await systemDb().select({ name: organizations.name, email: organizations.email }).from(organizations).where(eq(organizations.id, organizationId));
+  const own = await getConnection<OrgEmailDomain>(organizationId, "email_domain").catch(() => null);
+  const name = org?.name ?? "Squall";
+  if (own?.meta.status === "verified") return { apiKey: platform.apiKey, from: `${quoted(name)} <${own.meta.local}@${own.meta.domain}>`, replyTo: org?.email ?? undefined };
+  return { apiKey: platform.apiKey, from: `${quoted(name)} <${bare(platform.from)}>`, replyTo: org?.email ?? undefined };
+}
+
+/** For screens: whether this business's email goes out, and from what address. */
+export async function emailStatus(organizationId: string | null) {
+  const s = await emailSender(organizationId);
+  return { connected: Boolean(s), from: s?.from ?? null };
 }
 
 /**
@@ -44,8 +79,8 @@ export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult>
     })
     .returning({ id: outboundEmails.id });
 
-  const apiKey = process.env.RESEND_API_KEY;
-  if (!apiKey) {
+  const sender = await emailSender(input.organizationId);
+  if (!sender) {
     await db
       .update(outboundEmails)
       .set({ status: "not_sent", error: "Email provider not connected" })
@@ -54,14 +89,14 @@ export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult>
   }
 
   try {
-    const resend = new Resend(apiKey);
+    const resend = new Resend(sender.apiKey);
     const res = await resend.emails.send({
-      from: process.env.EMAIL_FROM ?? "no-reply@example.com",
+      from: sender.from,
       to: input.to,
       subject: input.subject,
       html: input.html,
       text: input.text,
-      replyTo: input.replyTo,
+      replyTo: input.replyTo ?? sender.replyTo,
     });
     if (res.error) throw new Error(res.error.message);
     await db

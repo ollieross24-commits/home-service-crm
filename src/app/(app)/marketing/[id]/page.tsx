@@ -3,8 +3,8 @@ import { notFound } from "next/navigation";
 import { requirePagePermission } from "@/server/auth/context";
 import { can } from "@/server/domain/_core/actor";
 import { customerTags, getCampaign } from "@/server/domain/marketing";
-import { smsStatus } from "@/server/integrations/sms";
-import { emailProviderStatus } from "@/server/integrations/email";
+import { quoStatus } from "@/server/integrations/sms/quo-connect";
+import { emailStatus } from "@/server/integrations/email";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Alert, PageHeader } from "@/components/ui/misc";
@@ -24,7 +24,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
   const d = await getCampaign(actor, id).catch(() => null);
   if (!d) notFound();
   const c = d.c;
-  const connected = c.channel === "sms" ? smsStatus().connected : emailProviderStatus().connected;
+  const connected = c.channel === "sms" ? (await quoStatus(actor.organizationId)).connected : (await emailStatus(actor.organizationId)).connected;
   const counts = d.recipients.reduce<Record<string, number>>((m, r) => ((m[r.r.status] = (m[r.r.status] ?? 0) + 1), m), {});
   return (
     <>

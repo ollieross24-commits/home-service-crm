@@ -8,7 +8,7 @@ import { NotificationPrefs } from "./notification-prefs";
 import { NOTIFICATION_TYPES } from "@/lib/notification-types";
 import { myNotificationPreferences } from "@/server/domain/notifications";
 import { canAny } from "@/server/domain/_core/actor";
-import { emailProviderStatus } from "@/server/integrations/email";
+import { emailStatus } from "@/server/integrations/email";
 import type { Permission } from "@/server/auth/permissions";
 
 export const metadata: Metadata = { title: "Account & security" };
@@ -29,7 +29,7 @@ export default async function AccountPage() {
       <PageHeader title="Account & security" description="Your profile, password, signed-in devices and notifications." />
       <div className="space-y-5">
         <AccountView name={actor.userName} email={actor.userEmail ?? ""} sessions={list} currentToken={current?.session.token ?? null} />
-        <NotificationPrefs types={types} initial={Object.fromEntries(prefs.map((p) => [p.type, { inApp: p.inApp, email: p.email }]))} emailConnected={emailProviderStatus().connected} />
+        <NotificationPrefs types={types} initial={Object.fromEntries(prefs.map((p) => [p.type, { inApp: p.inApp, email: p.email }]))} emailConnected={(await emailStatus(actor.organizationId)).connected} />
       </div>
     </>
   );

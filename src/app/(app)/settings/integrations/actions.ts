@@ -1,9 +1,76 @@
 "use server";
+import { revalidatePath } from "next/cache";
 import { requireActor } from "@/server/auth/context";
 import { saveNumber } from "@/server/domain/inbox";
+import { can } from "@/server/domain/_core/actor";
+import { forbidden } from "@/server/domain/_core/errors";
 import { formObject, fromResult, safeAction } from "@/server/actions/run";
+import { connectQuo, disconnectQuo, saveQuoWebhookSecret } from "@/server/integrations/sms/quo-connect";
+import { checkOrgEmailDomain, removeOrgEmailDomain, setOrgEmailDomain } from "@/server/integrations/email/connect";
+import { appUrl } from "@/lib/app-url";
 import type { ActionState } from "@/lib/action-state";
 
+const PATH = "/settings/integrations";
+const done = (message: string, data?: unknown): ActionState => {
+  revalidatePath(PATH);
+  return { ok: true, message, at: Date.now(), data };
+};
+
+async function manager() {
+  const actor = await requireActor();
+  if (!can(actor, "settings.integrations") && !can(actor, "settings.manage")) throw forbidden("You need permission to manage integrations.");
+  return actor;
+}
+
 export async function saveNumberAction(_: ActionState, fd: FormData): Promise<ActionState> {
-  return safeAction(async () => fromResult(await saveNumber(await requireActor(), formObject(fd) as never), "Number added", "/settings/integrations"));
+  return safeAction(async () => fromResult(await saveNumber(await requireActor(), formObject(fd) as never), "Number added", PATH));
+}
+
+export async function connectQuoAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return safeAction(async () => {
+    const a = await manager();
+    const meta = await connectQuo(a.organizationId, a.userId, String(formObject(fd).apiKey ?? ""), `${appUrl()}/api/webhooks/quo/${a.organizationId}`);
+    return done(meta.needsSecret ? "Quo connected. One more step for incoming texts." : `Quo connected with ${meta.numbers} number${meta.numbers === 1 ? "" : "s"}`, meta);
+  });
+}
+
+export async function quoSecretAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return safeAction(async () => {
+    const a = await manager();
+    await saveQuoWebhookSecret(a.organizationId, String(formObject(fd).secret ?? ""));
+    return done("Incoming texts are on");
+  });
+}
+
+export async function disconnectQuoAction(): Promise<ActionState> {
+  return safeAction(async () => {
+    const a = await manager();
+    await disconnectQuo(a.organizationId);
+    return done("Quo disconnected");
+  });
+}
+
+export async function emailDomainAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return safeAction(async () => {
+    const a = await manager();
+    const o = formObject(fd);
+    const meta = await setOrgEmailDomain(a.organizationId, a.userId, String(o.domain ?? ""), String(o.local ?? ""));
+    return done(meta.status === "verified" ? "Domain verified" : "Domain added. Add the DNS records below.", meta);
+  });
+}
+
+export async function checkEmailDomainAction(): Promise<ActionState> {
+  return safeAction(async () => {
+    const a = await manager();
+    const meta = await checkOrgEmailDomain(a.organizationId);
+    return done(meta.status === "verified" ? "Verified. Emails now come from your domain." : "Not all records are live yet. Try again in a few minutes.", meta);
+  });
+}
+
+export async function removeEmailDomainAction(): Promise<ActionState> {
+  return safeAction(async () => {
+    const a = await manager();
+    await removeOrgEmailDomain(a.organizationId);
+    return done("Back to the shared address");
+  });
 }

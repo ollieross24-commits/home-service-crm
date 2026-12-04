@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { billingReady } from "@/server/integrations/billing";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { eq } from "drizzle-orm";
@@ -18,7 +19,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   const actor = await requireActor();
   const sp = await searchParams;
   const [o] = await systemDb().select().from(organizations).where(eq(organizations.id, actor.organizationId));
-  const st = billingState(o);
+  const st = billingState(o, new Date(), await billingReady());
   if (st.allowed && !sp.done) redirect("/dashboard");
   const owner = can(actor, "settings.billing");
   return (

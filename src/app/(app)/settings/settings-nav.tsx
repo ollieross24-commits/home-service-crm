@@ -19,11 +19,12 @@ const ITEMS = [
   { href: "/settings/audit", label: "Audit log" },
 ];
 
-export function SettingsNav() {
+export function SettingsNav({ platform = false }: { platform?: boolean }) {
   const path = usePathname();
+  const items = platform ? [...ITEMS, { href: "/settings/platform", label: "Squall admin" }] : ITEMS;
   return (
     <nav className="flex shrink-0 gap-1 overflow-x-auto md:w-52 md:flex-col" aria-label="Settings">
-      {ITEMS.map((i) => (
+      {items.map((i) => (
         <Link
           key={i.href}
           href={i.href}

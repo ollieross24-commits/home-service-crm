@@ -4,3 +4,4 @@ import "@/server/domain/notifications/consumer";
 import "@/server/domain/plans/consumer";
 import "@/server/automations/consumer";
 import "@/server/domain/canvassing/consumer";
+import "@/server/domain/billing/consumer";

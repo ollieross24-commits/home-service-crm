@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { billingReady } from "@/server/integrations/billing";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { eq } from "drizzle-orm";
@@ -19,7 +20,7 @@ const FIELD_ROLES = new Set(["technician", "sales"]);
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const actor = await requireActor();
   const [org] = await systemDb().select({ billingStatus: organizations.billingStatus, trialEndsAt: organizations.trialEndsAt, billingPeriodEnd: organizations.billingPeriodEnd, settings: organizations.settings }).from(organizations).where(eq(organizations.id, actor.organizationId));
-  const billing = billingState(org);
+  const billing = billingState(org, new Date(), await billingReady());
   // Data is never deleted: when the subscription ends, everything waits behind the billing page.
   if (!billing.allowed) redirect("/billing");
   // Menus by role (Team → Access) trim the menu; permissions still decide what can be opened. Owners always see everything.

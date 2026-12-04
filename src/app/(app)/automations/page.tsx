@@ -5,8 +5,8 @@ import { can } from "@/server/domain/_core/actor";
 import { listAutomationRuns, listAutomations, liveFlows } from "@/server/domain/automations";
 import { chain, STEP_INFO, stepSummary } from "@/lib/automation-flow";
 import { getOrganization } from "@/server/domain/organizations";
-import { smsStatus } from "@/server/integrations/sms";
-import { emailProviderStatus } from "@/server/integrations/email";
+import { quoStatus } from "@/server/integrations/sms/quo-connect";
+import { emailStatus } from "@/server/integrations/email";
 import { Alert, PageHeader } from "@/components/ui/misc";
 import { fmtTz } from "@/lib/tz-input";
 import { RECIPE, type RecipeKey } from "@/lib/automation-recipes";
@@ -18,8 +18,8 @@ export default async function AutomationsPage() {
   const actor = await requirePagePermission("automations.view");
   const [list, runs, org] = await Promise.all([listAutomations(actor), listAutomationRuns(actor), getOrganization(actor)]);
   const flows = await liveFlows(actor);
-  const sms = smsStatus().connected;
-  const email = emailProviderStatus().connected;
+  const sms = (await quoStatus(actor.organizationId)).connected;
+  const email = (await emailStatus(actor.organizationId)).connected;
   return (
     <>
       <PageHeader title="Automations" description="Reminders and follow-ups that go out on their own, one step after another. Each step is re-checked just before it runs, so a reminder is skipped if the job was moved or cancelled." />

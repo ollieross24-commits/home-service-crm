@@ -4,7 +4,7 @@ import { MessagesSquare, PenSquare } from "lucide-react";
 import type { Actor } from "@/server/domain/_core/actor";
 import { can } from "@/server/domain/_core/actor";
 import { listConversations, teamChatUnread, type ConversationFilter } from "@/server/domain/inbox";
-import { smsStatus } from "@/server/integrations/sms";
+import { quoStatus } from "@/server/integrations/sms/quo-connect";
 import { buttonVariants } from "@/components/ui/button";
 import { Alert } from "@/components/ui/misc";
 import { AutoRefresh } from "@/components/crm/auto-refresh";
@@ -23,7 +23,7 @@ const FILTERS: { key: ConversationFilter; label: string }[] = [
 /** Two-pane inbox: conversation list on the left, the open thread (children) on the right. On phones only one pane shows. */
 export async function InboxShell({ actor, activeId, filter, q, children }: { actor: Actor; activeId?: string; filter: ConversationFilter; q?: string; children: ReactNode }) {
   const [rows, chatUnread] = await Promise.all([listConversations(actor, { filter, q }), teamChatUnread(actor)]);
-  const sms = smsStatus();
+  const sms = (await quoStatus(actor.organizationId));
   const today = fmtTz(new Date(), actor.timezone, "yyyy-MM-dd");
   const qs = (f: string) => `?filter=${f}${q ? `&q=${encodeURIComponent(q)}` : ""}`;
   return (

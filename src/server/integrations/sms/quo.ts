@@ -48,7 +48,7 @@ export const quoProvider: SmsProvider = {
   name: "quo",
   isConfigured: () => Boolean(process.env.QUO_API_KEY),
   async send(input) {
-    const key = process.env.QUO_API_KEY;
+    const key = input.apiKey ?? process.env.QUO_API_KEY;
     if (!key) throw new Error("Quo is not connected");
     const res = await fetch(`${API}/messages`, {
       method: "POST",

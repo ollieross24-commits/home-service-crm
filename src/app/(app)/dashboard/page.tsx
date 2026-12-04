@@ -13,7 +13,7 @@ import { completedVsCollected, profitAndLoss, receivablesAging } from "@/server/
 import { listPayments } from "@/server/domain/payments";
 import { canvassPins, customers, estimates, invitations, invoices, jobs, memberships, organizations, services } from "@/server/db/schema";
 import { firstWeekSteps, isGoal, isTeamSize } from "@/lib/onboarding";
-import { emailProviderStatus } from "@/server/integrations/email";
+import { emailStatus } from "@/server/integrations/email";
 import { ALL_NAV_ITEMS, LIVE_MODULES, QUICK_ACTIONS } from "@/components/shell/nav";
 import { NAV_ICONS } from "@/components/shell/icons";
 
@@ -85,7 +85,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     { label: "Company details", done: Boolean(setup.org.phone && setup.org.addressLine1 && setup.org.email), href: "/settings" },
     { label: "Logo", done: Boolean(setup.org.logoUrl), href: "/settings" },
     { label: "Google review link", done: Boolean(setup.org.settings.googleReviewUrl), href: "/settings/operations" },
-    { label: "Email sending", done: emailProviderStatus().connected, href: "/settings/integrations" },
+    { label: "Email sending", done: (await emailStatus(actor.organizationId)).connected, href: "/settings/integrations" },
   ];
   const money = can(actor, "accounting.view")
     ? await (async () => {

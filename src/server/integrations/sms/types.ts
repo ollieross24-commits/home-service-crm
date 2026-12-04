@@ -1,4 +1,4 @@
-export type SmsSendInput = { from: string; fromNumberId?: string | null; to: string; body: string; mediaUrls?: string[] };
+export type SmsSendInput = { from: string; fromNumberId?: string | null; to: string; body: string; mediaUrls?: string[]; /** The business's own key, when it connected its own account. */ apiKey?: string | null };
 export type SmsSendResult = { providerMessageId: string | null; status: "queued" | "sent" };
 
 /** A provider event reduced to what the inbox needs. */

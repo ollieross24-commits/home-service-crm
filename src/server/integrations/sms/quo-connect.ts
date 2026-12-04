@@ -1,0 +1,95 @@
+import "server-only";
+import { and, eq } from "drizzle-orm";
+import { systemDb } from "@/server/db/client";
+import { messagingNumbers } from "@/server/db/schema";
+import { toE164 } from "@/lib/phone";
+import { getConnection, removeConnection, saveConnection } from "../credentials";
+
+const API = "https://api.openphone.com/v1";
+
+/**
+ * A business connecting its own Quo account. Quo only offers API keys (no "sign in with Quo" for other apps),
+ * so the owner pastes a key once. From it we read their phone numbers and ask Quo to send texts to this
+ * business's own webhook address. If Quo doesn't hand back a signing secret, the owner pastes that too.
+ */
+export type QuoMeta = { numbers: number; webhookId: string | null; webhookUrl: string; needsSecret: boolean; at: string };
+export type QuoSecret = { apiKey: string; webhookKey?: string };
+
+async function quo<T>(apiKey: string, path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(`${API}${path}`, { ...init, headers: { Authorization: apiKey, "Content-Type": "application/json", ...(init?.headers ?? {}) } });
+  const json = (await res.json().catch(() => ({}))) as T & { message?: string };
+  if (res.status === 401 || res.status === 403) throw new Error("Quo didn't accept that API key. Check you copied all of it.");
+  if (!res.ok) throw new Error(json.message || `Quo returned ${res.status}`);
+  return json;
+}
+
+type QuoNumber = { id: string; number?: string; phoneNumber?: string; formattedNumber?: string; name?: string };
+
+export async function connectQuo(organizationId: string, userId: string | null, apiKey: string, webhookUrl: string) {
+  const key = apiKey.trim();
+  if (key.length < 16 || /\s/.test(key)) throw new Error("That doesn't look like a Quo API key.");
+  const list = await quo<{ data?: QuoNumber[] }>(key, "/phone-numbers");
+  const nums = (list.data ?? []).map((n) => ({ id: n.id, e164: toE164(n.number ?? n.phoneNumber ?? n.formattedNumber ?? ""), name: n.name ?? null })).filter((n): n is { id: string; e164: string; name: string | null } => Boolean(n.e164));
+  if (!nums.length) throw new Error("This Quo account has no phone numbers yet. Add one in Quo, then connect again.");
+
+  // A number belongs to one business; if another business already has it, stop rather than steal its texts.
+  const db = systemDb();
+  for (const n of nums) {
+    const [taken] = await db.select({ org: messagingNumbers.organizationId }).from(messagingNumbers).where(and(eq(messagingNumbers.provider, "quo"), eq(messagingNumbers.e164, n.e164)));
+    if (taken && taken.org !== organizationId) throw new Error(`${n.e164} is already connected to another business in Squall.`);
+  }
+  for (const n of nums) {
+    await db
+      .insert(messagingNumbers)
+      .values({ organizationId, provider: "quo", e164: n.e164, providerNumberId: n.id, label: n.name, active: true })
+      .onConflictDoUpdate({ target: [messagingNumbers.provider, messagingNumbers.e164], set: { providerNumberId: n.id, label: n.name, active: true } });
+  }
+
+  // Replace an earlier Squall webhook (its secret can't be read back), then make a fresh one.
+  const prev = await getConnection<QuoMeta, QuoSecret>(organizationId, "quo").catch(() => null);
+  if (prev?.meta.webhookId && prev.secret?.apiKey) await quo(prev.secret.apiKey, `/webhooks/${prev.meta.webhookId}`, { method: "DELETE" }).catch(() => null);
+  let webhookId: string | null = null;
+  let webhookKey: string | undefined;
+  try {
+    const hook = await quo<{ data?: { id?: string; key?: string; signingKey?: string; secret?: string } }>(key, "/webhooks/messages", {
+      method: "POST",
+      body: JSON.stringify({ url: webhookUrl, events: ["message.received", "message.delivered"], label: "Squall" }),
+    });
+    webhookId = hook.data?.id ?? null;
+    webhookKey = hook.data?.key ?? hook.data?.signingKey ?? hook.data?.secret;
+  } catch {
+    // Some Quo plans or keys can't create webhooks through the API; the owner adds it in Quo instead.
+  }
+  const meta: QuoMeta = { numbers: nums.length, webhookId, webhookUrl, needsSecret: !webhookKey, at: new Date().toISOString() };
+  await saveConnection(organizationId, "quo", meta, { apiKey: key, webhookKey } satisfies QuoSecret, userId);
+  return meta;
+}
+
+/** When Quo didn't return the webhook's signing secret: the owner copies it from Quo's webhook page. */
+export async function saveQuoWebhookSecret(organizationId: string, secret: string) {
+  const c = await getConnection<QuoMeta, QuoSecret>(organizationId, "quo");
+  if (!c?.secret) throw new Error("Connect Quo first.");
+  const s = secret.trim();
+  if (!/^[A-Za-z0-9+/=]{16,}$/.test(s)) throw new Error("That doesn't look like a Quo signing secret.");
+  await saveConnection(organizationId, "quo", { ...c.meta, needsSecret: false }, { ...c.secret, webhookKey: s }, null);
+}
+
+export async function disconnectQuo(organizationId: string) {
+  const c = await getConnection<QuoMeta, QuoSecret>(organizationId, "quo").catch(() => null);
+  if (c?.meta.webhookId && c.secret?.apiKey) await quo(c.secret.apiKey, `/webhooks/${c.meta.webhookId}`, { method: "DELETE" }).catch(() => null);
+  await removeConnection(organizationId, "quo");
+  await systemDb().update(messagingNumbers).set({ active: false }).where(and(eq(messagingNumbers.organizationId, organizationId), eq(messagingNumbers.provider, "quo")));
+}
+
+/** The Quo key a business sends with: its own connection, or the platform-wide one from the environment. */
+export async function quoKeyFor(organizationId: string) {
+  const c = await getConnection<QuoMeta, QuoSecret>(organizationId, "quo").catch(() => null);
+  return c?.secret?.apiKey ?? process.env.QUO_API_KEY ?? null;
+}
+
+export async function quoStatus(organizationId: string) {
+  const c = await getConnection<QuoMeta, QuoSecret>(organizationId, "quo").catch(() => null);
+  if (c) return { connected: true, own: true, receiving: Boolean(c.secret?.webhookKey), meta: c.meta };
+  const env = Boolean(process.env.QUO_API_KEY);
+  return { connected: env, own: false, receiving: env && Boolean(process.env.QUO_WEBHOOK_SECRET), meta: null };
+}

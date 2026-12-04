@@ -1,4 +1,5 @@
 import "server-only";
+import { quoKeyFor } from "@/server/integrations/sms/quo-connect";
 import { z } from "zod";
 import { and, asc, desc, eq, gt, ilike, inArray, isNull, or, sql } from "drizzle-orm";
 import { systemDb, withSystemTenant, type Tx } from "@/server/db/client";
@@ -234,10 +235,12 @@ export async function sendSms(actor: Actor, raw: z.input<typeof sendInput>): Pro
     await db.update(messages).set({ status, error }).where(eq(messages.id, messageId));
     return { ok: true as const, data: { messageId, conversationId, status, error } };
   };
-  if (!provider.isConfigured()) return fail("not_sent", "Quo isn't connected. Add the API key under Settings → Integrations.");
+  // The business's own Quo account when it connected one; the platform-wide key otherwise (and in tests, the fake).
+  const apiKey = provider.name === "quo" ? await quoKeyFor(actor.organizationId) : null;
+  if (!apiKey && !provider.isConfigured()) return fail("not_sent", "Quo isn't connected. Connect it under Settings → Integrations.");
   if (!from) return fail("not_sent", "No business number is set up for texting. Add your Quo number under Settings → Integrations.");
   try {
-    const r = await provider.send({ from, fromNumberId, to, body });
+    const r = await provider.send({ from, fromNumberId, to, body, apiKey: apiKey ?? undefined });
     await db.update(messages).set({ status: r.status, providerMessageId: r.providerMessageId, provider: provider.name }).where(eq(messages.id, messageId));
     return { ok: true, data: { messageId, conversationId, status: r.status } };
   } catch (e) {
@@ -248,7 +251,9 @@ export async function sendSms(actor: Actor, raw: z.input<typeof sendInput>): Pro
 // ---------- Inbound (webhook) ----------
 
 /** Processes one provider event exactly once. Returns what happened, for the webhook response and tests. */
-export async function handleSmsEvent(provider: string, ev: SmsEvent, payload: unknown): Promise<string> {
+export async function handleSmsEvent(provider: string, ev: SmsEvent, payload: unknown, onlyOrg?: string): Promise<string> {
+  // A business's own webhook may only touch that business's numbers and messages.
+  const mine = <T,>(col: T) => (onlyOrg ? eq(col as never, onlyOrg) : undefined);
   const db = systemDb();
   const [logged] = await db.insert(webhookEvents).values({ provider, eventId: ev.eventId, type: ev.kind === "ignored" ? ev.type : ev.kind, payload: payload as object }).onConflictDoNothing().returning({ id: webhookEvents.id });
   if (!logged) {
@@ -267,7 +272,7 @@ export async function handleSmsEvent(provider: string, ev: SmsEvent, payload: un
     const [m] = await db
       .update(messages)
       .set({ status: ev.status, error: ev.error ?? null, deliveredAt: ev.status === "delivered" ? new Date() : undefined })
-      .where(and(eq(messages.provider, provider), eq(messages.providerMessageId, ev.providerMessageId)))
+      .where(and(eq(messages.provider, provider), eq(messages.providerMessageId, ev.providerMessageId), mine(messages.organizationId)))
       .returning({ org: messages.organizationId });
     return done(m ? "status_updated" : "unknown_message", m?.org);
   }
@@ -275,7 +280,7 @@ export async function handleSmsEvent(provider: string, ev: SmsEvent, payload: un
   const to = toE164(ev.to);
   const from = toE164(ev.from);
   if (!to || !from) return done("bad_number");
-  const [num] = await db.select().from(messagingNumbers).where(and(eq(messagingNumbers.provider, provider), eq(messagingNumbers.e164, to), eq(messagingNumbers.active, true)));
+  const [num] = await db.select().from(messagingNumbers).where(and(eq(messagingNumbers.provider, provider), eq(messagingNumbers.e164, to), eq(messagingNumbers.active, true), mine(messagingNumbers.organizationId)));
   if (!num) return done("unknown_number");
 
   const out = await withSystemTenant({ organizationId: num.organizationId, userId: null }, async (tx) => {

@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-04 — Connect texting and email in a few clicks; Squall admin and demo businesses
+- **Settings → Integrations → Texting (Quo)**: choose **Connect Quo**, paste a Quo API key, and Squall brings in your numbers and sets up incoming texts for you. Quo has no "sign in with Quo" button for other apps, so the key is the one thing to paste. If Quo doesn't hand back the webhook's signing secret, the card asks for it. Disconnect at any time.
+- **Settings → Integrations → Email**: every business can send straight away from Squall's shared address under its own business name, with replies going to the business. To send from your own domain, type it in; Squall adds it and shows the DNS records to copy (tap to copy), and **Check records** verifies them.
+- Stripe card payments can be connected right from the Integrations page; it goes to Stripe and comes back.
+- **Settings → Squall admin** (platform owner only):
+  - **Squall subscriptions**: one click creates the plans in Stripe (Service Solo $30, Team $50 for up to 5 people, Crew $100 for 6 to 15, Vending $25 a month) and the payment webhook. Nobody is asked to pay until this is on. A business's plan follows its active team size automatically.
+  - **Shared email**: paste a Resend key and the address to send from; Squall shows the DNS records for that domain.
+  - **Demo businesses**: builds a full made-up business (150 customers, 14 months of jobs and sales with busy summers, invoices, leads, estimates, service plans, expenses, a team and door-knocking pins) and opens it. It's free and appears in the business switcher. Remove it when done.
+- Removing a business no longer fails on its audit history (migration 0041).
+
 ## 2026-12-04 — Choose whose jobs and customers each role sees
 - In **Team → Access**, editing a role now asks one question for **Jobs** and for **Customers**: see **All**, only their own (**Assigned only** for jobs, **On their jobs** for customers), or **None**. This replaces the two overlapping "View all jobs" and "View assigned jobs" boxes.
 - **Assigned only** jobs means the jobs they're assigned to, sold or booked. The schedule, My day, job pages and shared job cards in chat all follow it.
