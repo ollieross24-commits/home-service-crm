@@ -33,6 +33,10 @@ export interface BillingProvider {
   listPaidInvoices?(since: Date): Promise<PaidInvoice[]>;
   /** Moves a running subscription to another plan (when the team grows or shrinks past a size). */
   changePlan?(subscriptionId: string, plan: string): Promise<boolean>;
+  /** Whether a subscription is set to stop at the end of its period, and when that period ends. */
+  getSubscription?(subscriptionId: string): Promise<{ cancelAtPeriodEnd: boolean; periodEnd: Date | null }>;
+  /** Stops (or keeps) a subscription renewing at the end of the period it's in. */
+  setCancelAtPeriodEnd?(subscriptionId: string, cancel: boolean): Promise<void>;
 }
 
 /** Saved by "Turn on subscriptions": the webhook Stripe created for us, and its signing secret (encrypted). */
@@ -160,6 +164,14 @@ export const stripeBilling: BillingProvider = {
     if (!item || item.price.id === price) return false;
     await client().subscriptions.update(subscriptionId, { items: [{ id: item.id, price }], proration_behavior: "create_prorations" });
     return true;
+  },
+  async getSubscription(subscriptionId) {
+    const sub = await client().subscriptions.retrieve(subscriptionId);
+    const end = (sub as unknown as { current_period_end?: number }).current_period_end ?? sub.items?.data?.[0]?.current_period_end;
+    return { cancelAtPeriodEnd: sub.cancel_at_period_end || Boolean(sub.cancel_at), periodEnd: end ? new Date(end * 1000) : null };
+  },
+  async setCancelAtPeriodEnd(subscriptionId, cancel) {
+    await client().subscriptions.update(subscriptionId, cancel ? { cancel_at_period_end: true } : { cancel_at_period_end: false, cancel_at: "" });
   },
   async parseWebhook(raw, signature) {
     if (!webhookSecret && !process.env.STRIPE_BILLING_WEBHOOK_SECRET) await billingReady();

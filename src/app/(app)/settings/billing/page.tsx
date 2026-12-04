@@ -1,33 +1,28 @@
 import type { Metadata } from "next";
-import { billingReady } from "@/server/integrations/billing";
+import Link from "next/link";
 import { eq } from "drizzle-orm";
 import { requirePagePermission } from "@/server/auth/context";
 import { can } from "@/server/domain/_core/actor";
 import { systemDb } from "@/server/db/client";
 import { organizations } from "@/server/db/schema";
-import { billingState, currentPlan, freeStatus, refreshStripeAccount } from "@/server/domain/billing";
-import { formatMoney } from "@/lib/money";
+import { refreshStripeAccount } from "@/server/domain/billing";
 import { cardAccountFor } from "@/server/domain/payments";
 import { connectProvider } from "@/server/integrations/payments/connect";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Alert } from "@/components/ui/misc";
-import { fmtTz } from "@/lib/tz-input";
 import { RedirectButton } from "@/app/billing/redirect-button";
-import { connectStripeAction, portalAction, subscribeAction } from "@/app/billing/actions";
+import { connectStripeAction } from "@/app/billing/actions";
 
-export const metadata: Metadata = { title: "Payments & subscription" };
+export const metadata: Metadata = { title: "Card payments" };
 
 export default async function BillingSettings({ searchParams }: { searchParams: Promise<{ stripe?: string }> }) {
   const actor = await requirePagePermission(["settings.view", "settings.billing"]);
   const sp = await searchParams;
   if (sp.stripe === "return") await refreshStripeAccount(actor).catch(() => null);
   const [o] = await systemDb().select().from(organizations).where(eq(organizations.id, actor.organizationId));
-  const st = billingState(o, new Date(), await billingReady());
-  const plan = await currentPlan(o.id);
   const owner = can(actor, "settings.billing");
   const cards = cardAccountFor(o);
-  const tz = actor.timezone;
   return (
     <div className="space-y-5">
       <Card>
@@ -58,32 +53,11 @@ export default async function BillingSettings({ searchParams }: { searchParams: 
         </CardBody>
       </Card>
       <Card>
-        <CardHeader
-          title="Your Squall subscription"
-          actions={<Badge tone={st.status === "active" || freeStatus(st.status) ? "success" : st.status === "trialing" ? "primary" : "warning"}>{freeStatus(st.status) ? "No charge" : st.status.replace("_", " ")}</Badge>}
-        />
-        <CardBody className="space-y-3 text-[13.5px]">
-          {freeStatus(st.status) && <p>This business isn&apos;t charged.</p>}
-          {st.status === "trialing" && o.trialEndsAt && <p>Free trial until {fmtTz(o.trialEndsAt, tz, "MMMM d, yyyy")}. Subscribe any time — your remaining trial days are kept.</p>}
-          {st.status === "active" && o.billingPeriodEnd && <p>Renews {fmtTz(o.billingPeriodEnd, tz, "MMMM d, yyyy")}.</p>}
-          {st.message && st.status !== "trialing" && !freeStatus(st.status) && <Alert tone="warning">{st.message}</Alert>}
-          {!freeStatus(st.status) && (
-            <p>
-              Your plan: <span className="font-semibold">{plan.plan.name}</span> · {formatMoney(plan.plan.cents, "CAD", { showCents: false })} a month ({plan.plan.people.toLowerCase()}). You have {plan.people} active {plan.people === 1 ? "person" : "people"}; the plan moves up or down on its own as your team changes.
-              {plan.plan.key === "squall_vending" && " Without it, your first vending location (its machines, stock and margins) stays free after the 14-day trial."}
-            </p>
-          )}
-          {!st.enforced && !freeStatus(st.status) && <p className="text-muted-foreground">Subscriptions aren&apos;t switched on for this platform yet, so there&apos;s nothing to pay.</p>}
-          {owner && st.enforced && !freeStatus(st.status) && (
-            <div className="flex flex-wrap gap-2">
-              {st.status !== "active" && st.status !== "past_due" && <RedirectButton action={subscribeAction}>Subscribe</RedirectButton>}
-              {o.billingCustomerId && (
-                <RedirectButton action={portalAction} variant="secondary">
-                  Manage billing (card, receipts, cancel)
-                </RedirectButton>
-              )}
-            </div>
-          )}
+        <CardHeader title="Your Squall plan" description="What Squall costs, your card for it, and receipts are on the Plan page." />
+        <CardBody>
+          <Link href="/settings/plan" className="text-[13.5px] font-medium text-primary hover:underline">
+            See your plan
+          </Link>
         </CardBody>
       </Card>
     </div>

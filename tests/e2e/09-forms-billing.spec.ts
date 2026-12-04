@@ -89,11 +89,13 @@ test("build a website form, embed it on another site, and submissions become lea
   expect(pub.headers()["content-security-policy"]).toContain("frame-ancestors *");
 });
 
-test("payments & subscription settings: the platform owner's business isn't charged and uses the platform Stripe", async ({ page }) => {
+test("plan settings: the platform owner's business isn't charged, and every plan is listed", async ({ page }) => {
   await signIn(page, OWNER.email, PW);
-  await page.goto("/settings/billing");
-  await expect(page.getByText("This business isn't charged.")).toBeVisible();
+  await page.goto("/settings/plan");
+  await expect(page.getByText("This business isn't charged for Squall.")).toBeVisible();
   await expect(page.getByText("No charge")).toBeVisible();
+  await expect(page.getByText("Service · Crew")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Plans" })).toBeVisible();
   const [vendor] = await db`select billing_status, trial_ends_at from organizations where name = 'Island Vending'`;
   expect(vendor.billing_status).toBe("trialing");
   expect(vendor.trial_ends_at).not.toBeNull();
@@ -175,7 +177,8 @@ test("screens", async ({ browser }) => {
   await shot("settings-tax", "/settings/taxes");
   await shot("settings-website-forms", "/settings/forms");
   await shot("form-builder", `/settings/forms/${await id("select id from web_forms limit 1")}`);
-  await shot("settings-payments-subscription", "/settings/billing");
+  await shot("settings-card-payments", "/settings/billing");
+  await shot("settings-plan", "/settings/plan");
   await shot("settings-integrations", "/settings/integrations");
   const pub = ((await db.unsafe("select public_id from web_forms limit 1"))[0] as unknown as { public_id: string }).public_id;
   await shot("public-website-form", `/f/${pub}`);

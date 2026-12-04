@@ -66,7 +66,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
             {vending ? "Your first vending location, its machines, stock and margins stay free. Everything else is view-only until you subscribe." : "Everything is still here to look at. Subscribe to keep adding and changing things."}
           </span>
           {actor.roleKey === "owner" && (
-            <Link href="/settings/billing" className="font-medium text-primary hover:underline">
+            <Link href="/settings/plan" className="font-medium text-primary hover:underline">
               See plans
             </Link>
           )}
@@ -75,7 +75,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       {!limited && billing.enforced && billing.message && (billing.status === "past_due" || (billing.status === "trialing" && (billing.trialDaysLeft ?? 0) <= 7)) && (
         <div className="mb-4 flex flex-wrap items-center gap-2 rounded-lg border border-warning/40 bg-warning-soft px-4 py-2.5 text-[13.5px]">
           <span className="flex-1">{billing.message}</span>
-          <Link href="/settings/billing" className="font-medium text-primary hover:underline">
+          <Link href="/settings/plan" className="font-medium text-primary hover:underline">
             {billing.status === "past_due" ? "Update card" : "Subscribe"}
           </Link>
         </div>

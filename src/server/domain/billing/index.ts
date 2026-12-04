@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { systemDb } from "@/server/db/client";
 import { organizations, webhookEvents } from "@/server/db/schema";
 import { billingProvider, billingReady, type SubscriptionUpdate } from "@/server/integrations/billing";
-import { planFor } from "@/lib/squall-plans";
+import { SQUALL_PLANS, planFor } from "@/lib/squall-plans";
 import { memberships } from "@/server/db/schema";
 import { count } from "drizzle-orm";
 import { connectProvider } from "@/server/integrations/payments/connect";
@@ -60,14 +60,6 @@ async function activePeople(orgId: string) {
   return Number(n);
 }
 
-/** The plan a business is on (or would be on), for the billing page. */
-export async function currentPlan(orgId: string) {
-  const o = (await systemDb().select().from(organizations).where(eq(organizations.id, orgId)))[0];
-  if (!o) throw notFound("Business");
-  const people = await activePeople(orgId);
-  return { plan: planFor(o.industries, people), people };
-}
-
 /**
  * Keeps a running subscription on the right plan when people join or leave. Never throws: a failed change is
  * logged and tried again the next time the team changes.
@@ -90,7 +82,75 @@ export async function billingPortal(actor: Actor) {
   assertCan(actor, "settings.billing");
   const o = await orgFor(actor);
   if (!o.billingCustomerId) throw precondition("There's no subscription yet.");
-  return billingProvider().createPortal(o.billingCustomerId, `${appUrl()}/settings/billing`);
+  return billingProvider().createPortal(o.billingCustomerId, `${appUrl()}/settings/plan`);
+}
+
+const INCLUDES: Record<string, string[]> = {
+  squall_service_solo: ["Customers, scheduling and jobs", "Estimates, invoices and card payments", "Texts, email and automations", "Door-to-door map and website forms"],
+  squall_service_team: ["Everything in Solo", "Up to 5 active people", "Team schedule and time tracking", "Payroll and commission"],
+  squall_service_crew: ["Everything in Team", "6 to 15 active people", "Crews", "Team leaderboards"],
+  squall_vending: ["Any team size", "Locations, machines and stock", "Routes and restocking", "Profit and host payouts"],
+};
+const HOW_TO: Record<string, string> = { squall_service_solo: "With just you", squall_service_team: "With 2 to 5 active people", squall_service_crew: "With 6 to 15 active people" };
+
+/** Everything the Plan settings page shows: the plan the business is on, what it costs, and the other plans. */
+export async function planOverview(actor: Actor, now = new Date()) {
+  const o = await orgFor(actor);
+  const people = await activePeople(o.id);
+  const plan = planFor(o.industries, people);
+  const enforced = await billingReady();
+  const st = billingState(o, now, enforced);
+  const free = freeStatus(o.billingStatus);
+  const vendingOnly = plan.key === "squall_vending";
+  const idx = SQUALL_PLANS.findIndex((p) => p.key === plan.key);
+  const next = !vendingOnly && idx < 2 ? { name: SQUALL_PLANS[idx + 1].name, from: SQUALL_PLANS[idx].max + 1 } : null;
+  const discountLive = o.discountPercent && (!o.discountUntil || o.discountUntil > now);
+  let subscription: { cancelAtPeriodEnd: boolean; periodEnd: Date | null } | null = null;
+  if (enforced && o.billingSubscriptionId && !free && o.billingStatus !== "canceled") {
+    subscription = await billingProvider()
+      .getSubscription?.(o.billingSubscriptionId)
+      .catch((e) => {
+        console.error("reading the subscription failed", e);
+        return null;
+      }) ?? null;
+  }
+  return {
+    name: o.name,
+    industries: o.industries,
+    status: o.billingStatus,
+    free,
+    enforced,
+    locked: !st.allowed,
+    message: st.message,
+    trialEndsAt: o.trialEndsAt,
+    periodEnd: subscription?.periodEnd ?? o.billingPeriodEnd,
+    customerId: o.billingCustomerId,
+    people,
+    plan: { key: plan.key as string, name: plan.name as string, cents: plan.cents as number },
+    next,
+    discountPercent: discountLive ? o.discountPercent : null,
+    discountUntil: discountLive ? o.discountUntil : null,
+    subscription,
+    plans: SQUALL_PLANS.map((p) => ({
+      key: p.key as string,
+      name: p.name as string,
+      cents: p.cents as number,
+      people: p.people as string,
+      current: p.key === plan.key,
+      includes: INCLUDES[p.key],
+      howTo: p.key === "squall_vending" ? "For businesses that only run vending." : vendingOnly ? "For service businesses." : HOW_TO[p.key],
+    })),
+  };
+}
+
+/** Stops the subscription renewing at the end of this period, or undoes that. */
+export async function setPlanCancelled(actor: Actor, cancel: boolean) {
+  assertCan(actor, "settings.billing");
+  const o = await orgFor(actor);
+  if (!o.billingSubscriptionId || freeStatus(o.billingStatus) || o.billingStatus === "canceled") throw precondition("There's no subscription to cancel.");
+  const p = billingProvider();
+  if (!p.setCancelAtPeriodEnd || !(await billingReady())) throw precondition("Subscriptions aren't set up on this platform yet.");
+  await p.setCancelAtPeriodEnd(o.billingSubscriptionId, cancel);
 }
 
 const STATUS: Record<string, string | undefined> = { active: "active", trialing: "trialing", past_due: "past_due", unpaid: "past_due", canceled: "canceled", incomplete_expired: "canceled", paused: "canceled" };

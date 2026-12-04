@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 
 const ITEMS = [
   { href: "/settings", label: "Company" },
+  { href: "/settings/plan", label: "Plan" },
   { href: "/settings/pricebook", label: "Price book" },
   { href: "/settings/customization", label: "Fields & pipeline" },
   { href: "/settings/agreements", label: "Agreements" },
@@ -14,7 +15,7 @@ const ITEMS = [
   { href: "/settings/quote-form", label: "Quote form & QR" },
   { href: "/settings/taxes", label: "Tax" },
   { href: "/settings/growth", label: "Growth plan" },
-  { href: "/settings/billing", label: "Payments & subscription" },
+  { href: "/settings/billing", label: "Card payments" },
   { href: "/settings/integrations", label: "Integrations" },
   { href: "/settings/import", label: "Import data" },
   { href: "/settings/audit", label: "Audit log" },

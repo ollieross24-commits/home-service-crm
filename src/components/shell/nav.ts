@@ -97,7 +97,8 @@ export const NAV: NavGroup[] = [
     ],
     setup: [
       { label: "Tax", href: "/settings/taxes", anyOf: ["settings.manage"] },
-      { label: "Payments & subscription", href: "/settings/billing", anyOf: ["settings.billing"] },
+      { label: "Plan", href: "/settings/plan", anyOf: ["settings.billing"] },
+      { label: "Card payments", href: "/settings/billing", anyOf: ["settings.billing"] },
     ],
   },
   {

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { systemDb } from "@/server/db/client";
 import { organizations, payments } from "@/server/db/schema";
-import { applyBillingUpdate, billingState, connectStripe, refreshStripeAccount, startSubscription } from "@/server/domain/billing";
+import { applyBillingUpdate, billingState, connectStripe, planOverview, refreshStripeAccount, setPlanCancelled, startSubscription } from "@/server/domain/billing";
 import { cardAccountFor, handleProviderEvent, startCardCheckout } from "@/server/domain/payments";
 import { createCustomer } from "@/server/domain/customers";
 import { createInvoice, issueInvoice } from "@/server/domain/invoices";
@@ -100,6 +100,52 @@ describe("CRM subscription", () => {
     await expect(startSubscription(office.actor)).rejects.toThrow();
     await systemDb().update(organizations).set({ billingStatus: "exempt" }).where(eq(organizations.id, a.actor.organizationId));
     expect(await sub(a.actor.organizationId, (await orgRow(a.actor.organizationId)).billingCustomerId!, "canceled")).toBe("exempt");
+  });
+});
+
+describe("Plan settings", () => {
+  it("shows the plan, the next size up and the other plans; owners can cancel at period end and undo it", async () => {
+    const cancels: [string, boolean][] = [];
+    let cancelAtPeriodEnd = false;
+    setBillingProviderForTests({
+      ...billing,
+      getSubscription: async () => ({ cancelAtPeriodEnd, periodEnd: new Date(Date.now() + 20 * 86400_000) }),
+      setCancelAtPeriodEnd: async (id, c) => {
+        cancels.push([id, c]);
+        cancelAtPeriodEnd = c;
+      },
+    });
+    const a = await signup();
+    let p = await planOverview(a.actor);
+    expect(p.status).toBe("trialing");
+    expect(p.plan.key).toBe("squall_service_solo");
+    expect(p.next).toEqual({ name: "Service · Team", from: 2 });
+    expect(p.plans.filter((x) => x.current).map((x) => x.key)).toEqual(["squall_service_solo"]);
+    expect(p.subscription).toBeNull();
+    await expect(setPlanCancelled(a.actor, true)).rejects.toThrow(/no subscription/);
+
+    await startSubscription(a.actor);
+    await sub(a.actor.organizationId, (await orgRow(a.actor.organizationId)).billingCustomerId!, "active");
+    await systemDb().update(organizations).set({ discountPercent: 50, discountUntil: null }).where(eq(organizations.id, a.actor.organizationId));
+    p = await planOverview(a.actor);
+    expect(p.status).toBe("active");
+    expect(p.discountPercent).toBe(50);
+    expect(p.subscription?.cancelAtPeriodEnd).toBe(false);
+
+    const office = await addMember(a.actor, "office", "Olive Office");
+    await expect(setPlanCancelled(office.actor, true)).rejects.toThrow();
+    expect((await planOverview(a.actor)).plan.key).toBe("squall_service_team");
+
+    await setPlanCancelled(a.actor, true);
+    expect((await planOverview(a.actor)).subscription?.cancelAtPeriodEnd).toBe(true);
+    await setPlanCancelled(a.actor, false);
+    expect(cancels).toEqual([["sub_1", true], ["sub_1", false]]);
+
+    const v = await createOrgWithOwner("Vend Co", ["vending"]);
+    const pv = await planOverview(v.actor);
+    expect(pv.plan.key).toBe("squall_vending");
+    expect(pv.next).toBeNull();
+    expect(pv.plans.find((x) => x.key === "squall_service_solo")?.howTo).toBe("For service businesses.");
   });
 });
 

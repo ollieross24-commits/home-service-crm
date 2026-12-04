@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-04 — Plan page in settings
+- **Settings → Plan** (every business): your Squall plan, what it costs (after any discount), how many active people you have and where the next plan starts, trial end or renewal date, and every plan side by side with what it includes.
+- Owners can subscribe, open "Card and receipts" (Stripe's billing page), cancel at the end of the billing period, and undo a cancel with "Keep my plan". Others see the plan but can't change it.
+- Switching between a service and a vending plan is done by changing what your business does, on the same page.
+- **Settings → Card payments** is the new name for the page that connects your own Stripe for customer payments. The trial and payment banners now link to Plan.
+
 ## 2026-12-04 — Revenue page in Squall admin
 - **Squall admin → Revenue**:
   - **MRR**: what paying businesses are billed each month after discounts, with the change over the last 30 days.
