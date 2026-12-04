@@ -132,7 +132,7 @@ Satellite photos are taken from straight above, so a sloped edge looks shorter t
 | Trees | Tapped on the map, then height and wrap style | Trunk wraps and canopy wraps priced per tree or per foot |
 | Bushes, wreaths, garland | Counted | Price each |
 
-- **Pitch**: picked per roof section from common pitches (4/12 to 12/12), default 6/12. Later, the Google Solar API can fill in pitch automatically where it covers the address.
+- **Pitch**: picked per roof section from common pitches (4/12 to 12/12), default 6/12. The crew confirms pitch on site.
 - **Price rules**: price per foot per run type and product; extra charge for 2+ storeys or steep roofs; minimum job charge; a waste allowance (e.g. +5%) added to footage.
 - **Totals**: footage per run type and per product, so the crew knows how much light and clip to load.
 - **Check on site**: the measured footage shows on the install job; the crew can correct it, and the business sees how far off map measuring was over time.
@@ -145,6 +145,7 @@ Satellite photos are taken from straight above, so a sloped edge looks shorter t
   - Free-tier amounts change; check the current terms before launch.
 - **Not chosen**: Google Maps (about 10,000 free map loads a month, card required, then paid) and Google Earth (free to use, but its imagery can't be put inside another app). Could return later as an option where a business pastes its own Google key, along with Google's 3D tiles for true 3D measuring.
 - **Later**: government aerial photos (e.g. PEI's orthophotos) are often sharper than satellite in rural areas, but PEI's are copyright of the province with no public map service found; worth asking the province.
+
 ### 4.2 Photo mockup
 
 Built to take under two minutes on a phone, with a photo taken in the driveway or uploaded.
