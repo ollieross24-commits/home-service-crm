@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-04 — Dashboard: pick what to chart, and a 1-year forecast
+- The dashboard's money panel now has the measures along the top: **Revenue**, **Profit**, **Expenses**, **ARR** (the yearly value of your running service plans) and **Collected**, each with its total. Pick one to chart it for the day, week, month or year.
+- Money in and out shows as bars; ARR shows as a line, since it's a level that rises as plans are signed and falls as they end.
+- **Next 12 months** is a forecast of your revenue for the coming year. It unlocks once you have three months with finished jobs. It works out how fast you're growing from your own months (and, after two years, your busy and slow seasons), and shows a likely range around it.
+- It knows the usual revenue walls for a service business: about $10k a month (one person doing the work), $25k (a full crew), $50k (a second crew and someone booking), then about $1M, $2M and $5M a year. Growth slows as you get close to a wall and jumps for a few months once you push past it. Each wall shows whether you've broken it, when the forecast expects you to, or that it's further out.
+- **Beat your forecast**: the forecast is always a goal. It shows what this month was expected to bring in (worked out from the months before it), how much is in so far, and whether you're on pace, ahead or behind.
+- The monthly goal now fills a ring. The panel was rearranged and restyled.
+
 ## 2026-12-04 — Feels more like a phone app
 - On a phone, every pop-up form now rises from the bottom as a sheet, like on an iPhone. Pull it down by the top bar to close it; a quick flick closes it and a short pull springs back. It follows your finger and slows down if you pull it up. Its buttons stay pinned to the bottom of long forms.
 - The **More** menu works the same way, and it slides back down when it closes instead of disappearing.

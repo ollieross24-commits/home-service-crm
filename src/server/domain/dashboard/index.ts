@@ -3,7 +3,9 @@ import { q } from "@/server/db/qualified";
 import { TZDate } from "@date-fns/tz";
 import { addDays, addMonths, addWeeks, addYears, startOfMonth, startOfWeek, startOfYear } from "date-fns";
 import { and, asc, eq, gte, inArray, isNull, lt, sql } from "drizzle-orm";
-import { customers, estimates, jobs, leads, memberships, tasks, user } from "@/server/db/schema";
+import { customers, estimates, jobs, leads, memberships, servicePlans, tasks, user } from "@/server/db/schema";
+import { visitsPerYear, type Frequency, type Unit } from "@/lib/plan-schedule";
+import { forecastRevenue, monthPace, type Forecast } from "@/lib/forecast";
 import { query } from "../_core/command";
 import { can, type Actor } from "../_core/actor";
 
@@ -196,7 +198,8 @@ export async function dashboardData(actor: Actor, period: Period) {
   });
 }
 
-export type PanelBucket = { key: string; revenue: number; collected: number; expenses: number };
+/** `arr` is annual recurring revenue from service plans as it stood at the end of the bucket (or now). */
+export type PanelBucket = { key: string; revenue: number; collected: number; expenses: number; arr: number };
 export type RevenuePanel = {
   period: Period;
   offset: number;
@@ -204,8 +207,8 @@ export type RevenuePanel = {
   end: string;
   unit: "hour" | "day" | "month";
   buckets: PanelBucket[];
-  totals: { revenue: number; collected: number; expenses: number; profit: number; jobs: number };
-  previous: { revenue: number; collected: number; expenses: number; profit: number };
+  totals: { revenue: number; collected: number; expenses: number; profit: number; arr: number; jobs: number };
+  previous: { revenue: number; collected: number; expenses: number; profit: number; arr: number };
   /** Monthly goal (cents) and progress for the current month; null when no goal is set. */
   goal: { cents: number; monthRevenue: number } | null;
 };
@@ -257,21 +260,24 @@ export async function revenuePanel(actor: Actor, period: Period, offset = 0, goa
 
     // Every bucket in the range, so the chart has no gaps.
     const keys: string[] = [];
+    const ends: Date[] = [];
     const z = new TZDate(start.getTime(), tz);
     const endMs = end.getTime();
     for (let d = z; d.getTime() < endMs; ) {
       const y = d.getFullYear(), m = String(d.getMonth() + 1).padStart(2, "0"), dd = String(d.getDate()).padStart(2, "0"), h = String(d.getHours()).padStart(2, "0");
       keys.push(unit === "hour" ? `${y}-${m}-${dd} ${h}` : unit === "day" ? `${y}-${m}-${dd}` : `${y}-${m}`);
       d = unit === "hour" ? new TZDate(d.getTime() + 3600_000, tz) : unit === "day" ? addDays(d, 1) : addMonths(d, 1);
+      ends.push(new Date(d.getTime()));
     }
+    const arrAt = await planArr(tx, org, tz);
     const rows = <T extends { k: string; v: number }>(r: readonly T[]) => [...r];
     const map = (r: { k: string; v: number }[]) => new Map(r.map((x) => [x.k, Number(x.v)]));
     const R = map(rows(rev)), C = map(rows(col)), E = map(rows(exp));
-    const buckets = keys.map((k) => ({ key: k, revenue: R.get(k) ?? 0, collected: C.get(k) ?? 0, expenses: E.get(k) ?? 0 }));
+    const buckets = keys.map((k, i) => ({ key: k, revenue: R.get(k) ?? 0, collected: C.get(k) ?? 0, expenses: E.get(k) ?? 0, arr: arrAt(ends[i]) }));
     const sum = (f: (b: PanelBucket) => number) => buckets.reduce((a, b) => a + f(b), 0);
-    const totals = { revenue: sum((b) => b.revenue), collected: sum((b) => b.collected), expenses: sum((b) => b.expenses), profit: 0, jobs: rows(rev).reduce((a, r) => a + Number(r.n), 0) };
+    const totals = { revenue: sum((b) => b.revenue), collected: sum((b) => b.collected), expenses: sum((b) => b.expenses), profit: 0, arr: arrAt(end), jobs: rows(rev).reduce((a, r) => a + Number(r.n), 0) };
     totals.profit = totals.revenue - totals.expenses;
-    const p = { revenue: Number(prev?.revenue ?? 0), collected: Number(prev?.collected ?? 0), expenses: Number(prev?.expenses ?? 0), profit: 0 };
+    const p = { revenue: Number(prev?.revenue ?? 0), collected: Number(prev?.collected ?? 0), expenses: Number(prev?.expenses ?? 0), profit: 0, arr: arrAt(start) };
     p.profit = p.revenue - p.expenses;
 
     let goal: RevenuePanel["goal"] = null;
@@ -283,5 +289,78 @@ export async function revenuePanel(actor: Actor, period: Period, offset = 0, goa
       goal = { cents: goalCents, monthRevenue: Number(g?.v ?? 0) };
     }
     return { period, offset: off, start: start.toISOString(), end: end.toISOString(), unit, buckets, totals, previous: p, goal };
+  });
+}
+
+type Tx = Parameters<Parameters<typeof query>[2]>[0];
+
+/**
+ * Annual recurring revenue from service plans at any moment: the yearly value (pre-tax price per visit × visits a
+ * year) of every plan that was signed and running then. Moments in the future count as now.
+ */
+async function planArr(tx: Tx, org: string, tz: string) {
+  const plans = await tx
+    .select({
+      perVisit: servicePlans.perVisitSubtotalCents,
+      frequency: servicePlans.frequency,
+      customEvery: servicePlans.customEvery,
+      customUnit: servicePlans.customUnit,
+      activatedAt: servicePlans.activatedAt,
+      cancelledAt: servicePlans.cancelledAt,
+      startDate: servicePlans.startDate,
+      endDate: servicePlans.endDate,
+    })
+    .from(servicePlans)
+    .where(and(eq(servicePlans.organizationId, org), isNull(servicePlans.deletedAt)));
+  const annual = plans.map((p) => ({ ...p, annual: p.perVisit * visitsPerYear(p.frequency as Frequency, p.customEvery, p.customUnit as Unit | null) }));
+  return (when: Date) => {
+    const at = new Date(Math.min(when.getTime() - 1, Date.now()));
+    const day = new TZDate(at.getTime(), tz);
+    const d = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
+    return Math.round(
+      annual
+        .filter((p) => p.activatedAt && p.activatedAt <= at && p.startDate <= d && p.endDate > d && (!p.cancelledAt || p.cancelledAt > at))
+        .reduce((s, p) => s + p.annual, 0),
+    );
+  };
+}
+
+export type RevenueForecast = Forecast & {
+  /** This month against what the forecast expected for it (built only from the months before). */
+  thisMonth: ReturnType<typeof monthPace> | null;
+  /** Real revenue for the last twelve full months, oldest first, to draw behind the forecast. */
+  past: { key: string; cents: number }[];
+  /** Whether jobs are finishing at all yet, for the locked message. */
+  firstSale: string | null;
+};
+
+/** The one-year revenue forecast for the dashboard. Uses completed revenue by month in the org's time zone. */
+export async function revenueForecast(actor: Actor): Promise<RevenueForecast | null> {
+  if (!can(actor, "dashboard.financials")) return null;
+  const tz = actor.timezone;
+  const month = periodRange("month", tz);
+  return query(actor, "dashboard.view", async (tx) => {
+    const ts = (d: Date) => sql`${d.toISOString()}::timestamptz`;
+    const rows = await tx.execute<{ k: string; v: number }>(sql`
+      select to_char(date_trunc('month', completed_at at time zone ${tz}), 'YYYY-MM') as k, coalesce(sum(subtotal_cents - discount_cents),0)::bigint as v
+      from jobs where organization_id = ${actor.organizationId} and deleted_at is null and status = 'completed' and completed_at < ${ts(month.end)}
+        and completed_at >= ${ts(addMonths(new TZDate(month.start.getTime(), tz), -36))}
+      group by 1 order by 1`);
+    const byKey = new Map([...rows].map((r) => [r.k, Number(r.v)]));
+    const cur = new TZDate(month.start.getTime(), tz);
+    const key = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    const thisKey = key(cur);
+    // Full months only: from the first sale (at most three years back) up to last month.
+    const firstKey = [...byKey.keys()].find((k) => byKey.get(k)! > 0) ?? null;
+    const history: { key: string; cents: number }[] = [];
+    if (firstKey && firstKey < thisKey) {
+      for (let d = new TZDate(Number(firstKey.slice(0, 4)), Number(firstKey.slice(5, 7)) - 1, 1, tz); key(d) < thisKey; d = addMonths(d, 1)) {
+        history.push({ key: key(d), cents: byKey.get(key(d)) ?? 0 });
+      }
+    }
+    const f = forecastRevenue(history);
+    const elapsed = (Date.now() - month.start.getTime()) / (month.end.getTime() - month.start.getTime());
+    const thisMonth = f.status === "ready" ? monthPace(f.months[0].expected, byKey.get(thisKey) ?? 0, elapsed) : null;
+    return { ...f, thisMonth, past: history.slice(-12), firstSale: firstKey };
   });
 }

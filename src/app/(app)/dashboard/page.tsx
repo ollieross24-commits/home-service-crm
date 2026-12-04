@@ -8,7 +8,7 @@ import { addDays, format } from "date-fns";
 import { requireActor } from "@/server/auth/context";
 import { can, canAny } from "@/server/domain/_core/actor";
 import { query } from "@/server/domain/_core/command";
-import { dashboardData, periodRange, revenuePanel, type Period } from "@/server/domain/dashboard";
+import { dashboardData, periodRange, revenueForecast, revenuePanel, type Period } from "@/server/domain/dashboard";
 import { completedVsCollected, profitAndLoss, receivablesAging } from "@/server/domain/accounting";
 import { listPayments } from "@/server/domain/payments";
 import { canvassPins, customers, estimates, invitations, invoices, jobs, memberships, organizations, services } from "@/server/db/schema";
@@ -69,7 +69,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       return { org, members, invites, svc, cust, jobN, invN, priced, sent, doors };
     }),
   ]);
-  const panel = d.showMoney ? await revenuePanel(actor, "month", 0, setup.org.settings.monthlyRevenueGoalCents ?? null) : null;
+  const [panel, forecast] = d.showMoney ? await Promise.all([revenuePanel(actor, "month", 0, setup.org.settings.monthlyRevenueGoalCents ?? null), revenueForecast(actor)]) : [null, null];
   const ob = setup.org.settings.onboarding;
   const firstWeek = firstWeekSteps(isGoal(ob?.goal) ? ob.goal : undefined, isTeamSize(ob?.teamSize) ? ob.teamSize : undefined, {
     pricedServices: setup.priced,
@@ -157,7 +157,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
       {can(actor, "settings.manage") && !ob?.hidden && <FirstWeek steps={firstWeek} extras={extras} />}
 
-      {panel && <RevenuePanel initial={panel} tz={tz} currency={actor.currency} canSetGoal={can(actor, "settings.manage")} />}
+      {panel && <RevenuePanel initial={panel} forecast={forecast} tz={tz} currency={actor.currency} canSetGoal={can(actor, "settings.manage")} />}
 
       {d.showMoney && (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
