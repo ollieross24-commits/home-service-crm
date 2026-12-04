@@ -5,30 +5,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { setLogoAction } from "./actions";
-
-const MAX_SIDE = 512;
-
-/** Shrinks the picture in the browser so what we store and send in emails stays small. Keeps transparency. */
-async function toSmallImage(file: File): Promise<string> {
-  const url = URL.createObjectURL(file);
-  try {
-    const img = new Image();
-    img.src = url;
-    await img.decode();
-    const scale = Math.min(1, MAX_SIDE / Math.max(img.naturalWidth || MAX_SIDE, img.naturalHeight || MAX_SIDE));
-    const w = Math.max(1, Math.round((img.naturalWidth || MAX_SIDE) * scale));
-    const h = Math.max(1, Math.round((img.naturalHeight || MAX_SIDE) * scale));
-    const canvas = document.createElement("canvas");
-    canvas.width = w;
-    canvas.height = h;
-    canvas.getContext("2d")!.drawImage(img, 0, 0, w, h);
-    const png = canvas.toDataURL("image/png");
-    // Photos make big PNGs; WebP keeps them well under the upload limit.
-    return png.length < 700_000 ? png : canvas.toDataURL("image/webp", 0.9);
-  } finally {
-    URL.revokeObjectURL(url);
-  }
-}
+import { toSmallImage } from "@/lib/small-image";
 
 export function LogoDrop({ current, canEdit }: { current: string | null; canEdit: boolean }) {
   const input = useRef<HTMLInputElement>(null);

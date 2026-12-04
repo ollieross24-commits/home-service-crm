@@ -130,6 +130,12 @@ export const memberships = pgTable(
     title: text("title"),
     phone: text("phone"),
     color: text("color"),
+    /** Their public profile, shown to customers on job pages: a photo, a short bio and years in the trade. */
+    bio: text("bio"),
+    yearsExperience: integer("years_experience"),
+    photoData: text("photo_data"),
+    photoType: text("photo_type"),
+    photoUrl: text("photo_url"),
     deactivatedAt: tstz("deactivated_at"),
     ...timestamps(),
   },

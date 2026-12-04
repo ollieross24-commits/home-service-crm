@@ -10,6 +10,8 @@ import { listEntityFiles } from "@/server/domain/files";
 import { JobPhotos } from "./job-photos";
 import { invoiceForJob } from "@/server/domain/invoices";
 import { JobInvoiceButton } from "./invoice-button";
+import { CustomerLinkButton } from "./customer-link";
+import { appUrl } from "@/lib/app-url";
 import { DomainError } from "@/server/domain/_core/errors";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Alert, Avatar } from "@/components/ui/misc";
@@ -126,6 +128,9 @@ export default async function JobPage({
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
+          {data.showPrices && job.status !== "cancelled" && (
+            <CustomerLinkButton url={`${appUrl()}/p/job/${job.confirmationToken}`} />
+          )}
           {(jobInvoice ||
             (can(actor, "invoices.create") && job.status !== "cancelled")) && (
             <JobInvoiceButton jobId={id} invoice={jobInvoice} />

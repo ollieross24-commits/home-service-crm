@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-04 — Team profiles and a booking page for customers
+- **Account → Your profile**: everyone can add a photo, a title, years in the trade and a short bio. Managers can edit anyone's. Photos are resized on the phone before upload and kept out of the audit log.
+- **Customer booking page**: on any job, **Customer link** copies (or shares, on a phone) a private link for the customer. It shows the date and time window, the address, who's doing the work with their photo and bio, who booked it, the price breakdown with tax, a link to the invoice once there is one, your terms and your contact details. While the job is booked and not yet confirmed, the customer can tick the terms and confirm it.
+
 ## 2026-12-04 — Free after the trial: look around, vending's first location stays free
 - Every new business gets 14 days with everything on. After that, without a plan, nothing is locked away: the dashboard, records and reports stay open to look at, and a banner explains. Adding or changing things asks for the plan. Billing, notifications and the business's own settings still save, so they can subscribe and tidy up.
 - **Vending**: after the trial, the first location stays free for good, with its machines, slots, stock, visits, revenue and margins. A second location, routes, host payouts and the rest of the app need the $25 plan.

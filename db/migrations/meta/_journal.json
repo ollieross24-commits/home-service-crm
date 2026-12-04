@@ -295,6 +295,13 @@
       "when": 1796348468313,
       "tag": "0041_audit_skip_deleted_org",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1796355430542,
+      "tag": "0042_team_profiles",
+      "breakpoints": true
     }
   ]
 }
