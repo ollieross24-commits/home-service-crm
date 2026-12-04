@@ -15,6 +15,8 @@ export type SubscriptionUpdate = {
   trialEnd: Date | null;
 };
 
+export type PaidInvoice = { id: string; customerId: string | null; amountCents: number; currency: string; paidAt: Date };
+
 /** The platform charging businesses for the CRM (Stripe Billing on the platform's own account). */
 export interface BillingProvider {
   isConfigured(): boolean;
@@ -27,6 +29,8 @@ export interface BillingProvider {
   setDiscount?(o: { subscriptionId: string | null; percent: number | null; months: number | null; label: string }): Promise<string | null>;
   createPortal(customerId: string, returnUrl: string): Promise<string>;
   parseWebhook(raw: string, signature: string | null): SubscriptionUpdate | null | Promise<SubscriptionUpdate | null>;
+  /** Paid subscription invoices since a date, newest first: what businesses actually paid Squall. */
+  listPaidInvoices?(since: Date): Promise<PaidInvoice[]>;
   /** Moves a running subscription to another plan (when the team grows or shrinks past a size). */
   changePlan?(subscriptionId: string, plan: string): Promise<boolean>;
 }
@@ -132,6 +136,19 @@ export const stripeBilling: BillingProvider = {
     });
     if (o.subscriptionId) await c.subscriptions.update(o.subscriptionId, { discounts: [{ coupon: coupon.id }] });
     return coupon.id;
+  },
+  async listPaidInvoices(since) {
+    const out: PaidInvoice[] = [];
+    const list = client().invoices.list({ status: "paid", created: { gte: Math.floor(since.getTime() / 1000) }, limit: 100 });
+    for await (const inv of list) {
+      // Only subscription bills: the platform account can hold other payments too.
+      const sub = (inv as unknown as { subscription?: unknown }).subscription ?? inv.parent?.subscription_details?.subscription;
+      if (!sub || inv.amount_paid <= 0) continue;
+      const paidAt = inv.status_transitions?.paid_at ?? inv.created;
+      out.push({ id: inv.id!, customerId: typeof inv.customer === "string" ? inv.customer : (inv.customer?.id ?? null), amountCents: inv.amount_paid, currency: inv.currency, paidAt: new Date(paidAt * 1000) });
+      if (out.length >= 5000) break;
+    }
+    return out;
   },
   async createPortal(customerId, returnUrl) {
     return (await client().billingPortal.sessions.create({ customer: customerId, return_url: returnUrl })).url;

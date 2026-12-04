@@ -24,10 +24,12 @@ import {
   updateBusiness,
 } from "@/server/domain/platform/admin";
 import { setupOrganization } from "@/server/domain/organizations";
+import { resetRevenueCacheForTests, revenueReport } from "@/server/domain/platform/revenue";
 import { actorFor, createOrgWithOwner, createUser } from "../support/factories";
 
 afterEach(() => {
   setBillingProviderForTests(null);
+  resetRevenueCacheForTests();
   resetPlanGateForTests();
 });
 
@@ -119,5 +121,35 @@ describe("Squall admin console", () => {
 
     const log = await systemDb().select({ a: platformAudit.action }).from(platformAudit).where(eq(platformAudit.targetId, shop.organizationId));
     expect(log.map((l) => l.a)).toEqual(expect.arrayContaining(["business.discount", "business.discount_removed", "business.comp", "business.suspend", "business.unsuspend"]));
+  });
+
+  it("revenue: MRR and ARR from paying plans after discounts, income by month from Stripe, trial pipeline", async () => {
+    const platform = await createOrgWithOwner("Squall HQ");
+    const a = await customerBusiness("Paying One");
+    const b = await customerBusiness("Paying Two");
+    await customerBusiness("Still Trying");
+    const db = systemDb();
+    await db.update(organizations).set({ billingStatus: "active", billingCustomerId: "cus_a" }).where(eq(organizations.id, a.organizationId));
+    await db.update(organizations).set({ billingStatus: "active", billingCustomerId: "cus_b", discountPercent: 50 }).where(eq(organizations.id, b.organizationId));
+    const now = new Date();
+    const lastMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 10));
+    setBillingProviderForTests({
+      isConfigured: () => true,
+      listPaidInvoices: async () => [
+        { id: "in_1", customerId: "cus_a", amountCents: 3000, currency: "cad", paidAt: now },
+        { id: "in_2", customerId: "cus_a", amountCents: 3000, currency: "cad", paidAt: lastMonth },
+        { id: "in_3", customerId: "cus_b", amountCents: 1500, currency: "cad", paidAt: now },
+      ],
+    } as unknown as BillingProvider);
+
+    const r = await revenueReport(platform.actor, now);
+    // Solo plan is $30: one full price, one at half.
+    expect(r.mrr).toMatchObject({ mrrCents: 4500, arrCents: 54000, paying: 2, discountCents: 1500, trialing: 1, pipelineCents: 3000 });
+    expect(r.thisMonth).toBe(4500);
+    expect(r.lastMonth).toBe(3000);
+    expect(r.last12).toBe(7500);
+    expect(r.top[0]).toMatchObject({ name: "Paying One", cents: 6000 });
+    expect(r.history.at(-1)?.mrrCents).toBe(4500);
+    await expect(revenueReport(a.actor)).rejects.toThrow(/Squall staff/);
   });
 });

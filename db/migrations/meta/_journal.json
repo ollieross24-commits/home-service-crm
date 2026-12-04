@@ -309,6 +309,13 @@
       "when": 1796402211906,
       "tag": "0043_platform_admin",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1796406925014,
+      "tag": "0044_mrr_snapshots",
+      "breakpoints": true
     }
   ]
 }

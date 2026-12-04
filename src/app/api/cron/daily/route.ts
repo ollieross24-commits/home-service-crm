@@ -5,6 +5,7 @@ import { organizations } from "@/server/db/schema";
 import { generateDueVisitJobs, processRenewals } from "@/server/domain/plans";
 import { sendRevisitReminders } from "@/server/domain/canvassing";
 import { processEvents } from "@/server/events/processor";
+import { recordMrrSnapshot } from "@/server/domain/platform/revenue";
 
 // Daily housekeeping for every business: plan visit jobs, renewal reminders, renewals/expiry, door come-back reminders.
 export async function GET(req: Request) {
@@ -23,5 +24,7 @@ export async function GET(req: Request) {
     }
   }
   const events = await processEvents({ limit: 1000 });
-  return NextResponse.json({ results, events });
+  // Squall's own MRR, once a day, for the admin console's revenue history.
+  const mrr = await recordMrrSnapshot().catch((e) => ({ error: e instanceof Error ? e.message : String(e) }));
+  return NextResponse.json({ results, events, mrr });
 }

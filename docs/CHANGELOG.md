@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-04 — Revenue page in Squall admin
+- **Squall admin → Revenue**:
+  - **MRR**: what paying businesses are billed each month after discounts, with the change over the last 30 days.
+  - **ARR**: MRR × 12.
+  - **Income**: what Stripe collected on subscriptions this month, last month, so far this year and over the last 12 months, before Stripe's fees.
+  - **Charts**: income by month, and MRR over time. MRR is saved once a day from now on, so that line fills in as days go by.
+  - **Breakdowns**: MRR by plan, the average per business, what discounts cost each month, what the businesses on a trial would add if they all subscribe, and the top paying businesses.
+
 ## 2026-12-04 — Squall admin console; phones never zoom or scroll sideways
 - **Phones**: pages no longer zoom in when you tap a field, pinch-zoom is off, and nothing scrolls left or right. Only up and down.
 - **Squall admin** (account menu → Squall admin, for Squall staff only):

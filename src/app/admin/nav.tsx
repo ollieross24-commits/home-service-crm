@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 
 const TABS = [
   ["/admin", "Overview"],
+  ["/admin/revenue", "Revenue"],
   ["/admin/businesses", "Businesses"],
   ["/admin/people", "People"],
   ["/admin/staff", "Staff"],

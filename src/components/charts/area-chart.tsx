@@ -162,14 +162,20 @@ export function AreaChart({
         className="ml-12 mt-1.5 flex justify-between text-[10.5px] text-subtle-foreground"
         aria-hidden
       >
-        {points.map((p, i) => (
-          <span
-            key={p.key}
-            className={i % 2 === 1 ? "hidden sm:inline" : undefined}
-          >
-            {p.label}
-          </span>
-        ))}
+        {points.map((p, i) => {
+          // Up to 12 points label every other one on phones; longer runs (daily data) label about six evenly.
+          const step = Math.ceil(points.length / 6);
+          const many = points.length > 12;
+          const show = !many || i % step === 0 || i === points.length - 1;
+          return (
+            <span
+              key={p.key}
+              className={!many ? (i % 2 === 1 ? "hidden sm:inline" : undefined) : i === points.length - 1 ? "flex w-0 justify-end whitespace-nowrap" : "w-0 whitespace-nowrap"}
+            >
+              {show && (!many || i === points.length - 1 || points.length - 1 - i >= step / 2) ? p.label : ""}
+            </span>
+          );
+        })}
       </div>
       <table className="sr-only">
         <tbody>

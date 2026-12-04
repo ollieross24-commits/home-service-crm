@@ -1,6 +1,6 @@
 import "server-only";
 import { z } from "zod";
-import { and, count, desc, eq, ilike, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, ilike, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { systemDb } from "@/server/db/client";
 import { customers, jobs, memberships, organizations, platformAudit, platformStaff, roles, session, user, PLATFORM_ROLES, type PlatformRole } from "@/server/db/schema";
 import { billingProvider, billingReady } from "@/server/integrations/billing";
@@ -11,6 +11,7 @@ import type { Actor } from "../_core/actor";
 type Who = Pick<Actor, "userId">;
 import { conflict, forbidden, invalid, notFound, precondition } from "../_core/errors";
 import { requireStaff, roleAtLeast } from ".";
+import { currentMrr } from "./revenue";
 
 /**
  * Squall's admin console: every business and person on the platform, and what staff can do about them.
@@ -46,17 +47,7 @@ export async function platformOverview(actor: Who) {
   const [{ people }] = await db.select({ people: count() }).from(user);
   const [{ banned }] = await db.select({ banned: count() }).from(user).where(isNotNull(user.bannedAt));
   const [{ suspended }] = await db.select({ suspended: count() }).from(organizations).where(isNotNull(organizations.suspendedAt));
-  // Monthly revenue from paying businesses: each one's plan price, less any discount.
-  const paying = await db
-    .select({ id: organizations.id, industries: organizations.industries, discount: organizations.discountPercent, until: organizations.discountUntil, people: sql<number>`(select count(*) from memberships m where m.organization_id = "organizations"."id" and m.status = 'active')::int` })
-    .from(organizations)
-    .where(and(real, inArray(organizations.billingStatus, ["active", "past_due"])));
-  const now = new Date();
-  const mrrCents = paying.reduce((sum, o) => {
-    const price = planFor(o.industries, o.people).cents;
-    const off = o.discount && (!o.until || o.until > now) ? o.discount : 0;
-    return sum + Math.round((price * (100 - off)) / 100);
-  }, 0);
+  const { mrrCents } = await currentMrr();
   const counts = Object.fromEntries(byStatus.map((r) => [r.status, Number(r.n)])) as Record<string, number>;
   return {
     businesses: Object.values(counts).reduce((a, b) => a + b, 0),
