@@ -26,7 +26,7 @@ export type NavGroup = {
 };
 
 // Which phases are live. Update as modules ship.
-export const LIVE_MODULES = new Set<string>(["dashboard", "team", "settings", "calendar", "leads", "customers", "estimates", "jobs", "field", "invoices", "payments", "expenses", "profit", "reports", "service-plans", "time", "payroll", "inbox", "automations", "marketing", "canvassing", "vending", "vending-machines", "vending-locations", "vending-products", "vending-routes", "vending-payouts", "vending-profit"]);
+export const LIVE_MODULES = new Set<string>(["dashboard", "team", "settings", "calendar", "leads", "customers", "estimates", "jobs", "field", "invoices", "payments", "expenses", "profit", "reports", "service-plans", "time", "payroll", "inbox", "automations", "marketing", "canvassing", "vending", "vending-machines", "vending-locations", "vending-products", "vending-routes", "vending-payouts", "vending-profit", "lighting"]);
 
 export const NAV: NavGroup[] = [
   {
@@ -68,6 +68,14 @@ export const NAV: NavGroup[] = [
       { label: "Roles & permissions", href: "/team?tab=roles", anyOf: ["team.manage_roles"] },
       { label: "Business hours", href: "/settings/hours", anyOf: ["settings.manage"] },
     ],
+  },
+  {
+    key: "lighting",
+    label: "Lighting",
+    items: [
+      { key: "lighting", label: "Measurements", href: "/lighting", icon: "Ruler", anyOf: ["estimates.view"], phase: 11, industry: "holiday_lighting", description: "Measure rooflines on the satellite map and turn the footage into a quote." },
+    ],
+    setup: [{ label: "Lighting prices", href: "/lighting/settings", anyOf: ["settings.manage"] }],
   },
   {
     key: "vending",

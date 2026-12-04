@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-04 — More trades under one business, and measuring houses for lights
+- Sign-up asks which trades you run and you can tick more than one: exterior cleaning, holiday & permanent lighting, trash bin cleaning, car detailing and vending. Each trade adds its own starting services, checklists and first-week steps. A short extra step asks how you work (seasonal or permanent lights, mobile or shop detailing, and so on).
+- Settings → **Services & trades** switches trades on or off later.
+- A second business name is the secondary plan: it's billed as an extra on the first business's subscription, and you confirm the charge before it's created. Owners with more than one business can archive one from Settings.
+- **Lighting → Measurements**: find a house on the satellite map and trace eaves, ridges, peaks, hips, walkways and arches. Peaks and hips are corrected for the roof pitch, arches use their width and height, and corners, trees, bushes and wreaths are typed in. Footage and price add up as you draw.
+- **Lighting prices** sets a price per foot for each kind of run, separately for seasonal and permanent lights, plus extras for two-storey and steep roofs, a waste allowance and a minimum job price.
+- **Make a quote** turns a measurement into an estimate with one line per kind of run.
+
 ## 2026-12-03 — A phone layout that feels like an app
 - On phones and tablets the icon strip down the left is gone. A floating bar along the bottom holds Home, Schedule, Inbox and Map (whatever your role can open), and **More** slides up a sheet with every section and the business switcher.
 - The top bar shows the business name with round search, create, notification and account buttons.

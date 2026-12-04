@@ -59,3 +59,9 @@ Claude vision on uploaded receipt → suggested vendor/date/amount/HST/category;
 
 ## OpenStreetMap (canvassing map)
 - Map tiles load in the user's browser from tile.openstreetmap.org with the required attribution. OSM's tile policy allows light use like a small sales team; heavy use should switch to a paid tile provider or Google Maps.
+
+## Esri satellite imagery (lighting measurements)
+- The lighting measure screen shows Esri World Imagery tiles (ArcGIS Location Platform) so a roofline can be traced. The key is `ESRI_API_KEY`; restrict it to the app's referrer in the ArcGIS dashboard, because the browser sees it in tile URLs.
+- Cost guard: the free tier is 2,000,000 tiles a month. Each map view counts as 60 tiles in the platform-wide `platform_usage` table; once `ESRI_MONTHLY_TILE_CAP` (default 1,800,000) is reached, the measure screen falls back to the OpenStreetMap street map until the next month. Measuring still works on the street map, just with less detail.
+- With no key set, the street map is used and the screen says satellite isn't set up.
+- Lengths are computed in the browser and again on the server from the traced points (haversine distance), then corrected for roof pitch and arch shape; see `src/lib/lighting.ts`.

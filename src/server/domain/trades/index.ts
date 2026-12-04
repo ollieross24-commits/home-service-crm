@@ -1,8 +1,20 @@
 import "server-only";
+import { and, count, eq, isNull } from "drizzle-orm";
 import type { Tx } from "@/server/db/client";
+import { lightMeasurements, organizations } from "@/server/db/schema";
 import type { SetupFacts } from "@/lib/onboarding";
+import { lightingPriced } from "@/lib/lighting";
 
 /** First-week progress for each trade the business runs. Filled in as each trade's module records work. */
-export async function tradeSetupFacts(_tx: Tx, _organizationId: string, _industries: readonly string[]): Promise<Partial<SetupFacts>> {
-  return {};
+export async function tradeSetupFacts(tx: Tx, organizationId: string, industries: readonly string[]): Promise<Partial<SetupFacts>> {
+  const facts: Partial<SetupFacts> = {};
+  if (industries.includes("holiday_lighting")) {
+    const [[org], [m]] = await Promise.all([
+      tx.select({ settings: organizations.settings }).from(organizations).where(eq(organizations.id, organizationId)),
+      tx.select({ n: count() }).from(lightMeasurements).where(and(eq(lightMeasurements.organizationId, organizationId), isNull(lightMeasurements.deletedAt))),
+    ]);
+    facts.lightingPriced = lightingPriced(org?.settings?.lighting);
+    facts.measurements = m?.n ?? 0;
+  }
+  return facts;
 }

@@ -267,6 +267,20 @@
       "when": 1796406632615,
       "tag": "0037_extra_business_billing",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1796406966459,
+      "tag": "0038_lighting_measurements",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1796406972381,
+      "tag": "0039_lighting_rls",
+      "breakpoints": true
     }
   ]
 }

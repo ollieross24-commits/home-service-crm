@@ -12,3 +12,5 @@ export * from "./canvassing";
 export * from "./vending";
 export * from "./forms";
 export * from "./imports";
+export * from "./lighting";
+export * from "./platform";

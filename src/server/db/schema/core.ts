@@ -45,6 +45,8 @@ export type OrgSettings = {
   monthlyRevenueGoalCents?: number;
   /** Sign-up answers: what they want first and how big the team is. Orders the first-week checklist. */
   onboarding?: { goal?: "paid" | "schedule" | "quotes" | "doors"; teamSize?: "solo" | "small" | "medium" | "large"; hidden?: boolean };
+  /** Holiday lighting: price per foot by run type, extras and minimum. */
+  lighting?: Partial<import("@/lib/lighting").LightingPrices>;
   /** Answers to each trade's sign-up question. */
   trades?: { lightingMode?: "seasonal" | "permanent" | "both"; binArea?: string; detailingMode?: "mobile" | "shop" | "both" };
 };
