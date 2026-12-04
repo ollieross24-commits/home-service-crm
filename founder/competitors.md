@@ -6,7 +6,7 @@ Research date 2026-12-04. Public sources only. Several pricing figures come from
 
 | Name | Type | Entry price (1 user) | Team price | Notes | Source |
 |---|---|---|---|---|---|
-| RevDek | Direct | $49/mo | $79/mo for 2-10 users; $99 for 10+ | Built for pressure washing, windows, lawn. iPhone app. The founder's current tool. | [revdek.ai](https://revdek.ai/) |
+| RevDek | Direct | $99/mo | $199/mo for 5 users | Built for pressure washing, windows, lawn. iPhone app. The founder's current tool. | [revdek.ai](https://revdek.ai/); updated by founder (current RevDek customer), Dec 2026 |
 | QuoteIQ | Direct | $29.99/mo | $99.99-$699.99 tiers; +$25/user | Exterior cleaning focus. Canvassing map (Atlas) on every plan, AI, financing. | [QuoteIQ help: 2026 plans](https://intercom.help/quoteiq/en/articles/16152075-quoteiq-pricing-plans-2026) |
 | Jobber | Direct | $49/mo Core (~$29 annual) | Connect ~$199 / Grow ~$299 for 5 users (sources conflict) | Market leader, Canadian company. 4.6 on Capterra (1,456 reviews). | [costbench](https://costbench.com/software/field-service-management/jobber/), [getonecrew](https://www.getonecrew.com/post/jobber-pricing), [Capterra](https://www.capterra.com/p/127994/Jobber/reviews/) |
 | Housecall Pro | Direct | $79/mo Basic ($59 annual) | $189 for 5 users, $329 for 8 | US-focused. 4.7 on Capterra, 2.9 on Trustpilot (583 reviews). | [swivl.tech](https://swivl.tech/blog/housecall-pro-pricing), [Trustpilot](https://www.trustpilot.com/review/www.housecallpro.com) |
@@ -19,9 +19,9 @@ Research date 2026-12-04. Public sources only. Several pricing figures come from
 
 ## 2. Price range (1 user, monthly billing)
 
-Lowest $29.99 (QuoteIQ). Median about $49 (Jobber Core, RevDek, GorillaDesk). Highest about $79 (Housecall Pro). For a 5-person team, roughly $79 (RevDek) to $199-$299 (Jobber), plus separate payroll and bookkeeping costs. One guide puts the typical washing business at $150 to $300 a month on software ([RevDek search summary](https://servicebusinessacademy.org/top-10-crms-for-pressure-washing-businesses/)).
+Lowest $29.99 (QuoteIQ). Median about $49 (Jobber Core, GorillaDesk). Highest $99 (RevDek). For a 5-person team, roughly $189 (Housecall Pro) to $199 (RevDek) and $199-$299 (Jobber), plus separate payroll and bookkeeping costs. One guide puts the typical washing business at $150 to $300 a month on software ([RevDek search summary](https://servicebusinessacademy.org/top-10-crms-for-pressure-washing-businesses/)).
 
-**Your proposed prices sit at or below the bottom of the market:** $30 solo matches QuoteIQ's floor, and $50 for 5 users is cheaper than RevDek's $79 team plan.
+**Your proposed prices sit at or below the bottom of the market:** $30 solo matches QuoteIQ's floor, and $50 for 5 users is a quarter of RevDek's $199.
 
 ## 3. Positioning map
 
@@ -30,7 +30,7 @@ Axes: **trade-specific (exterior cleaning) vs general home service** and **price
 ```
                  trade-specific
                        |
-   QuoteIQ ($$-$$$)    |   RevDek ($)      <- Squall proposed ($)
+   QuoteIQ ($$-$$$)    |   RevDek ($$$)    Squall proposed ($)
    ResponsiBid (add-on)|
   ---------------------+--------------------- price
    Housecall Pro ($$$) |   GorillaDesk ($)
