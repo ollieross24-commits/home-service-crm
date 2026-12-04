@@ -10,6 +10,7 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Alert } from "@/components/ui/misc";
 import { EstimateStatusBadge } from "@/components/crm/status";
 import { EstimateDocument } from "@/components/crm/estimate-document";
+import { resolveDocStyle } from "@/lib/doc-style";
 import { fmtTz } from "@/lib/tz-input";
 import { EstimateActions } from "./estimate-actions";
 
@@ -82,6 +83,7 @@ export default async function EstimatePage({ params }: { params: Promise<{ id: s
           totals={{ subtotalCents: est.subtotalCents, discountCents: est.discountCents, taxCents: est.taxCents, totalCents: est.totalCents }}
           message={est.message}
           terms={est.terms}
+          style={resolveDocStyle(org.settings.documents, org.branding?.primaryColor)}
         />
         <div className="space-y-5">
           <Card>

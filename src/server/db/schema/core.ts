@@ -37,6 +37,8 @@ export type OrgSettings = {
   invoiceDueDays?: number;
   estimateValidDays?: number;
   minBookingNoticeHours?: number;
+  /** How invoices and estimates look, and their default terms. */
+  documents?: import("@/lib/doc-style").DocStyle;
   /** Shown on invoices for non-card payments, e.g. e-Transfer address. */
   paymentInstructions?: string;
   /** Add 15% tax to new estimates, invoices, jobs and plans (can be switched per document). Default on. */

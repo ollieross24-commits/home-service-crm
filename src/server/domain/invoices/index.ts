@@ -62,7 +62,7 @@ export const createInvoiceFromJob = defineCommand({
         discountCents: job.discountCents,
         taxCents: job.taxCents,
         totalCents: job.totalCents,
-        terms: o.settings.confirmationTerms ?? null,
+        terms: o.settings.documents?.invoiceTerms || o.settings.confirmationTerms || null,
         publicToken: generateToken(24),
         createdBy: actor.userId,
       })
@@ -121,7 +121,7 @@ export const createInvoice = defineCommand({
         taxCents: totals.taxCents,
         totalCents: totals.totalCents,
         notes: input.notes,
-        terms: o.settings.confirmationTerms ?? null,
+        terms: o.settings.documents?.invoiceTerms || o.settings.confirmationTerms || null,
         publicToken: generateToken(24),
         createdBy: actor.userId,
       })

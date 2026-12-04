@@ -11,6 +11,7 @@ const ITEMS = [
   { href: "/settings/agreements", label: "Agreements" },
   { href: "/settings/hours", label: "Hours & holidays" },
   { href: "/settings/operations", label: "Scheduling & billing" },
+  { href: "/settings/documents", label: "Invoices & estimates" },
   { href: "/settings/forms", label: "Website forms" },
   { href: "/settings/quote-form", label: "Quote form & QR" },
   { href: "/settings/taxes", label: "Tax" },

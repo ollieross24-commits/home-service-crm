@@ -6,6 +6,8 @@ import { InvoiceDocument } from "@/components/crm/invoice-document";
 import { Alert } from "@/components/ui/misc";
 import { formatInTz } from "@/lib/dates";
 import { PayPanel } from "./pay-panel";
+import { resolveDocStyle } from "@/lib/doc-style";
+import { PrintDocButton } from "@/components/crm/print-doc-button";
 
 export const metadata: Metadata = { title: "Invoice" };
 
@@ -18,13 +20,16 @@ export default async function PublicInvoicePage({ params, searchParams }: { para
   const tz = d.org.timezone;
   const card = !!cardAccountFor(d.org);
   return (
-    <div className="mx-auto max-w-3xl space-y-5">
+    <div className="mx-auto max-w-3xl space-y-5 [&>*:not(article)]:print:hidden">
       {sp.checkout === "success" && i.status !== "paid" && (
         <Alert tone="info" title="Payment processing">Thanks! We&apos;re waiting for confirmation from the card processor. This page will show &quot;Paid&quot; once it&apos;s confirmed — refresh in a moment.</Alert>
       )}
       {i.status === "paid" && <Alert tone="success" title="Paid in full — thank you!" />}
       {sp.checkout === "cancelled" && i.status !== "paid" && <Alert tone="warning">Payment was cancelled. You haven&apos;t been charged.</Alert>}
       {i.status === "void" && <Alert tone="warning">This invoice was cancelled. Nothing is owed.</Alert>}
+      <div className="flex justify-end print:hidden">
+        <PrintDocButton />
+      </div>
       {d.balanceCents > 0 && i.status !== "void" && <PayPanel token={token} balanceCents={d.balanceCents} cardEnabled={card} businessName={d.org.name} />}
       <InvoiceDocument
         org={d.org}
@@ -39,6 +44,7 @@ export default async function PublicInvoicePage({ params, searchParams }: { para
         notes={i.notes}
         terms={i.terms}
         paymentInstructions={d.org.settings.paymentInstructions}
+        style={resolveDocStyle(d.org.settings.documents, d.org.branding?.primaryColor)}
       />
     </div>
   );

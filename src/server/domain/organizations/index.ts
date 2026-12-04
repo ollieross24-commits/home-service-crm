@@ -270,6 +270,35 @@ export const updateOperationalSettings = defineCommand({
   },
 });
 
+const hex = z.union([z.literal("").transform(() => null), z.string().regex(/^#[0-9a-fA-F]{6}$/, "Pick a colour")]).optional();
+const opt = (n: number) => z.union([z.literal("").transform(() => null), z.string().trim().max(n)]).optional();
+
+/** How invoices and estimates look: layout, colour, font, titles, columns, thank-you line, footer and default terms. */
+export const setDocumentStyle = defineCommand({
+  name: "organizations.setDocumentStyle",
+  permission: "settings.manage",
+  input: z.object({
+    layout: z.enum(["classic", "modern", "bold", "minimal"]).default("classic"),
+    accent: hex,
+    font: z.enum(["sans", "serif"]).default("sans"),
+    invoiceTitle: opt(40),
+    estimateTitle: opt(40),
+    showUnitPrice: z.boolean().default(true),
+    showQuantity: z.boolean().default(true),
+    showTaxNumber: z.boolean().default(true),
+    thankYou: opt(200),
+    footer: opt(1000),
+    invoiceTerms: opt(10_000),
+    estimateTerms: opt(10_000),
+  }),
+  run: async ({ tx, actor }, input) => {
+    const [cur] = await tx.select({ settings: organizations.settings }).from(organizations).where(eq(organizations.id, actor.organizationId));
+    const documents = Object.fromEntries(Object.entries(input).map(([k, v]) => [k, v ?? null])) as NonNullable<OrgSettings["documents"]>;
+    await tx.update(organizations).set({ settings: { ...(cur?.settings ?? {}), documents } }).where(eq(organizations.id, actor.organizationId));
+    return documents;
+  },
+});
+
 export const upsertTaxRate = defineCommand({
   name: "organizations.upsertTaxRate",
   permission: "settings.manage",

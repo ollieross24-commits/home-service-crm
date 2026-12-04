@@ -2,6 +2,8 @@
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { CalendarCheck, CheckCircle2, Eraser, XCircle } from "lucide-react";
 import { EstimateDocument, type DocItem } from "@/components/crm/estimate-document";
+import type { ResolvedDocStyle } from "@/lib/doc-style";
+import { PrintDocButton } from "@/components/crm/print-doc-button";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/input";
 import { Field } from "@/components/ui/field";
@@ -16,7 +18,8 @@ type Props = {
   token: string;
   status: string;
   tz: string;
-  org: { name: string; phone: string | null; email: string | null; website: string | null; logoUrl: string | null; taxNumber: string | null; addressLine1: string | null; city: string | null };
+  org: { name: string; phone: string | null; email: string | null; website: string | null; logoUrl: string | null; taxNumber: string | null; addressLine1: string | null; city: string | null; province: string | null; postalCode: string | null };
+  docStyle: ResolvedDocStyle;
   estimate: { number: number; title: string | null; date: string; validUntil: string | null; message: string | null; terms: string | null; discountType: string; discountValue: number; allowSelfBooking: boolean; acceptedAt: string | null };
   recipient: { name: string; email: string | null } | null;
   address: string | null;
@@ -36,7 +39,10 @@ export function PublicEstimate(p: Props) {
   const open = state === "view" && ["sent", "viewed", "draft"].includes(p.status);
 
   return (
-    <div className="mx-auto max-w-3xl space-y-5">
+    <div className="mx-auto max-w-3xl space-y-5 [&>*:not(article)]:print:hidden">
+      <div className="flex justify-end">
+        <PrintDocButton />
+      </div>
       {state === "accepted" && (
         <Alert tone="success" title="Thank you — this estimate is accepted.">
           {bookedAt ? `You're booked for ${fmtTz(bookedAt, p.tz, "EEEE, MMMM d 'at' h:mm a")}. ` : ""}
@@ -47,6 +53,7 @@ export function PublicEstimate(p: Props) {
       {p.status === "expired" && state === "view" && <Alert tone="warning" title="This estimate has expired.">Please contact {p.org.name} for an updated quote.</Alert>}
       <EstimateDocument
         org={p.org}
+        style={p.docStyle}
         number={p.estimate.number}
         title={p.estimate.title}
         date={p.estimate.date}

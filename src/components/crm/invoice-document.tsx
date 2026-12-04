@@ -1,4 +1,6 @@
 import { formatMoney } from "@/lib/money";
+import { resolveDocStyle, type ResolvedDocStyle } from "@/lib/doc-style";
+import { DocBody, DocFooter, DocFrame, DocHeader, DocItems, DocLabel, DocSection, DocTotals, type DocLine, type DocOrg } from "./doc-parts";
 
 export function InvoiceDocument({
   org,
@@ -13,108 +15,90 @@ export function InvoiceDocument({
   notes,
   terms,
   paymentInstructions,
+  style,
 }: {
-  org: { name: string; phone: string | null; email: string | null; logoUrl: string | null; taxNumber: string | null; addressLine1: string | null; city: string | null };
+  org: DocOrg;
   number: number;
   status: string;
   issued: string | null;
   due: string | null;
   customer: { name: string; email: string | null };
   address: string | null;
-  items: { id: string; name: string; description: string | null; quantity: number; lineTotalCents: number }[];
-  totals: { subtotalCents: number; discountCents: number; taxCents: number; totalCents: number; paidCents: number; refundedCents: number; tipCents: number };
+  items: DocLine[];
+  totals: { subtotalCents: number; discountCents: number; taxCents: number; totalCents: number; paidCents: number; refundedCents: number; tipCents: number; taxLabel?: string };
   notes: string | null;
   terms: string | null;
   paymentInstructions?: string | null;
+  style?: ResolvedDocStyle;
 }) {
+  const s = style ?? resolveDocStyle(null);
   const balance = totals.totalCents - totals.paidCents;
+  const open = status !== "paid" && status !== "void";
+  const rows = [
+    { label: "Subtotal", value: formatMoney(totals.subtotalCents) },
+    ...(totals.discountCents > 0 ? [{ label: "Discount", value: `−${formatMoney(totals.discountCents)}` }] : []),
+    ...(totals.taxCents > 0 ? [{ label: totals.taxLabel ?? "Tax", value: formatMoney(totals.taxCents) }] : []),
+  ];
+  const after = [
+    ...(totals.paidCents > 0 ? [{ label: "Paid", value: `−${formatMoney(totals.paidCents)}` }] : []),
+    ...(totals.tipCents > 0 ? [{ label: "Tips received", value: formatMoney(totals.tipCents) }] : []),
+    ...(totals.refundedCents > 0 ? [{ label: "Refunded", value: formatMoney(totals.refundedCents) }] : []),
+  ];
   return (
-    <div className="rounded-lg border border-border bg-surface p-5 shadow-sm sm:p-8">
-      <div className="flex flex-col justify-between gap-4 sm:flex-row">
-        <div>
-          {org.logoUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={org.logoUrl} alt={org.name} className="mb-2 h-12 w-auto object-contain" />
-          ) : (
-            <p className="text-[18px] font-bold">{org.name}</p>
+    <DocFrame s={s}>
+      <DocHeader
+        s={s}
+        org={org}
+        title={status === "void" ? `Void ${s.invoiceTitle.toLowerCase()}` : s.invoiceTitle}
+        number={number}
+        meta={[issued ? `Issued ${issued}` : null, due && open ? `Due ${due}` : null, status === "paid" ? "Paid in full" : null].filter((x): x is string => !!x)}
+      />
+      <DocBody>
+        <div className="mt-6 grid gap-4 sm:grid-cols-2">
+          <div>
+            <DocLabel s={s}>Bill to</DocLabel>
+            <p className="mt-1 font-semibold">{customer.name}</p>
+            {address && <p className="text-[13px] text-[#4b5563]">{address}</p>}
+            {customer.email && <p className="text-[13px] text-[#4b5563]">{customer.email}</p>}
+          </div>
+          {open && balance > 0 && (
+            <div className="sm:text-right">
+              <DocLabel s={s}>Amount due</DocLabel>
+              <p className="mt-1 text-[24px] font-semibold tabular">{formatMoney(balance)}</p>
+              {due && <p className="text-[13px] text-[#4b5563]">by {due}</p>}
+            </div>
           )}
-          <p className="text-[13px] text-muted-foreground">{[org.addressLine1, org.city].filter(Boolean).join(", ")}</p>
-          <p className="text-[13px] text-muted-foreground">{[org.phone, org.email].filter(Boolean).join(" · ")}</p>
-          {org.taxNumber && <p className="text-[12px] text-subtle-foreground">Tax # {org.taxNumber}</p>}
         </div>
-        <div className="sm:text-right">
-          <p className="text-[12px] font-semiboldr text-primary">{status === "void" ? "Void invoice" : "Invoice"}</p>
-          <p className="text-[20px] font-semibold">#{number}</p>
-          {issued && <p className="text-[13px] text-muted-foreground">Issued {issued}</p>}
-          {due && status !== "paid" && status !== "void" && <p className="text-[13px] text-muted-foreground">Due {due}</p>}
-        </div>
-      </div>
-      <div className="mt-6 border-t border-border pt-5">
-        <p className="text-[12px] font-medium text-muted-foreground">Bill to</p>
-        <p className="mt-1 font-medium">{customer.name}</p>
-        {address && <p className="text-[13.5px] text-muted-foreground">{address}</p>}
-      </div>
-      <table className="mt-6 w-full text-[14px]">
-        <thead>
-          <tr className="border-b border-border text-left text-[12px] text-muted-foreground">
-            <th className="py-2 font-medium">Description</th>
-            <th className="w-16 py-2 text-right font-medium">Qty</th>
-            <th className="w-28 py-2 text-right font-medium">Amount</th>
-          </tr>
-        </thead>
-        <tbody>
-          {items.map((i) => (
-            <tr key={i.id} className="border-b border-border/60 align-top">
-              <td className="py-3">
-                <p className="font-medium">{i.name}</p>
-                {i.description && <p className="text-[13px] text-muted-foreground">{i.description}</p>}
-              </td>
-              <td className="py-3 text-right tabular">{i.quantity}</td>
-              <td className="py-3 text-right tabular">{formatMoney(i.lineTotalCents)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <div className="ml-auto mt-5 w-full max-w-xs space-y-1 text-[14px]">
-        <L label="Subtotal" v={formatMoney(totals.subtotalCents)} />
-        {totals.discountCents > 0 && <L label="Discount" v={`−${formatMoney(totals.discountCents)}`} />}
-        {totals.taxCents > 0 && <L label="Tax (15%)" v={formatMoney(totals.taxCents)} />}
-        <div className="flex justify-between border-t border-border pt-2 text-[16px] font-semibold">
-          <span>Total</span>
-          <span className="tabular">{formatMoney(totals.totalCents)}</span>
-        </div>
-        {totals.paidCents > 0 && <L label="Paid" v={`−${formatMoney(totals.paidCents)}`} />}
-        {totals.tipCents > 0 && <L label="Tips received (thank you!)" v={formatMoney(totals.tipCents)} />}
-        {totals.refundedCents > 0 && <L label="Refunded" v={formatMoney(totals.refundedCents)} />}
-        {status !== "void" && (
-          <div className="flex justify-between rounded-md bg-surface-2 px-2 py-1.5 text-[15px] font-semibold">
-            <span>Balance due</span>
-            <span className="tabular">{formatMoney(Math.max(0, balance))}</span>
+        <DocItems s={s} items={items} />
+        <DocTotals
+          s={s}
+          rows={rows}
+          total={{ label: "Total", value: formatMoney(totals.totalCents) }}
+          due={status !== "void" && (after.length > 0 || open) ? { label: "Balance due", value: formatMoney(Math.max(0, balance)) } : null}
+        />
+        {after.length > 0 && (
+          <div className="ml-auto mt-2 w-full max-w-xs space-y-1 text-[13px]">
+            {after.map((r) => (
+              <div key={r.label} className="flex justify-between text-[#6b7280]">
+                <span>{r.label}</span>
+                <span className="tabular">{r.value}</span>
+              </div>
+            ))}
           </div>
         )}
-      </div>
-      {notes && <p className="mt-5 whitespace-pre-wrap text-[13.5px]">{notes}</p>}
-      {paymentInstructions && balance > 0 && status !== "void" && (
-        <div className="mt-5 rounded-md border border-border p-3 text-[13.5px]">
-          <p className="font-medium">Other ways to pay</p>
-          <p className="whitespace-pre-wrap text-muted-foreground">{paymentInstructions}</p>
-        </div>
-      )}
-      {terms && (
-        <div className="mt-6 border-t border-border pt-4">
-          <p className="text-[12px] font-medium text-muted-foreground">Terms</p>
-          <p className="mt-1 whitespace-pre-wrap text-[13px] text-muted-foreground">{terms}</p>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function L({ label, v }: { label: string; v: string }) {
-  return (
-    <div className="flex justify-between">
-      <span className="text-muted-foreground">{label}</span>
-      <span className="tabular">{v}</span>
-    </div>
+        {notes && <p className="mt-6 whitespace-pre-wrap text-[13.5px]">{notes}</p>}
+        {paymentInstructions && balance > 0 && status !== "void" && (
+          <DocSection s={s} title="How to pay" boxed>
+            {paymentInstructions}
+          </DocSection>
+        )}
+        {terms && (
+          <DocSection s={s} title="Terms">
+            {terms}
+          </DocSection>
+        )}
+        <DocFooter s={s} />
+      </DocBody>
+    </DocFrame>
   );
 }

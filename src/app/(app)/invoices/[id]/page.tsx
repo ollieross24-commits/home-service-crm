@@ -11,6 +11,7 @@ import { Alert } from "@/components/ui/misc";
 import { Badge } from "@/components/ui/badge";
 import { InvoiceStatusBadge } from "@/components/crm/status";
 import { InvoiceDocument } from "@/components/crm/invoice-document";
+import { resolveDocStyle } from "@/lib/doc-style";
 import { formatMoney } from "@/lib/money";
 import { fmtTz } from "@/lib/tz-input";
 import { InvoiceActions, PaymentRow } from "./invoice-actions";
@@ -78,6 +79,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
           notes={i.notes}
           terms={i.terms}
           paymentInstructions={org.settings.paymentInstructions}
+          style={resolveDocStyle(org.settings.documents, org.branding?.primaryColor)}
         />
         <div className="space-y-5">
           <Card>

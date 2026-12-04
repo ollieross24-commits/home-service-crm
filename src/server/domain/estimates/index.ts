@@ -106,7 +106,7 @@ export const createEstimate = defineCommand({
         addressId,
         title: input.title,
         message: input.message,
-        terms: input.terms ?? settings.confirmationTerms ?? null,
+        terms: input.terms ?? (settings.documents?.estimateTerms || settings.confirmationTerms || null),
         validUntil: input.validUntil ?? format(addDays(new Date(), settings.estimateValidDays ?? 30), "yyyy-MM-dd"),
         discountType: disc.type,
         discountValue: disc.stored,

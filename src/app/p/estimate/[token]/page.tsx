@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { getPublicEstimate } from "@/server/domain/estimates";
 import { formatInTz } from "@/lib/dates";
 import { PublicEstimate } from "./public-estimate";
+import { resolveDocStyle } from "@/lib/doc-style";
 
 export const metadata: Metadata = { title: "Your estimate" };
 
@@ -16,7 +17,8 @@ export default async function PublicEstimatePage({ params }: { params: Promise<{
       token={token}
       status={expired ? "expired" : e.status}
       tz={org.timezone}
-      org={{ name: org.name, phone: org.phone, email: org.email, website: org.website, logoUrl: org.logoUrl, taxNumber: org.taxNumber, addressLine1: org.addressLine1, city: org.city }}
+      org={{ name: org.name, phone: org.phone, email: org.email, website: org.website, logoUrl: org.logoUrl, taxNumber: org.taxNumber, addressLine1: org.addressLine1, city: org.city, province: org.province, postalCode: org.postalCode }}
+      docStyle={resolveDocStyle(org.settings.documents, org.branding?.primaryColor)}
       estimate={{
         number: e.number,
         title: e.title,
