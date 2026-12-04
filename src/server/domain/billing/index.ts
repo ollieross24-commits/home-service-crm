@@ -124,6 +124,7 @@ export async function connectStripe(actor: Actor) {
   const c = connectProvider();
   if (!c.isConfigured()) throw precondition("Stripe Connect isn't set up on this platform yet.");
   const o = await orgFor(actor);
+  if (o.settings.demo) throw precondition("This is a demo business, so it can't take real card payments.");
   let acct = o.stripeAccountId;
   if (!acct) {
     acct = await c.createAccount({ organizationId: o.id, email: o.email ?? actor.userEmail, businessName: o.name, country: "CA" });

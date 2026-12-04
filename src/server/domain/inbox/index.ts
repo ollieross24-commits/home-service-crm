@@ -5,7 +5,7 @@ import { and, asc, desc, eq, gt, ilike, inArray, isNull, or, sql } from "drizzle
 import { systemDb, withSystemTenant, type Tx } from "@/server/db/client";
 import { CARD_KINDS } from "@/lib/chat-cards";
 import { resolveCard } from "./cards";
-import { chatChannels, chatMembers, chatMessages, conversations, customers, leads, memberships, messageTemplates, messages, messagingNumbers, user, webhookEvents } from "@/server/db/schema";
+import { chatChannels, chatMembers, chatMessages, conversations, customers, leads, memberships, messageTemplates, messages, messagingNumbers, organizations, user, webhookEvents } from "@/server/db/schema";
 import { smsProvider, type SmsEvent } from "@/server/integrations/sms";
 import { scheduleEventProcessing } from "@/server/events/schedule";
 import { normalizePhone, toE164 } from "@/lib/phone";
@@ -235,6 +235,8 @@ export async function sendSms(actor: Actor, raw: z.input<typeof sendInput>): Pro
     await db.update(messages).set({ status, error }).where(eq(messages.id, messageId));
     return { ok: true as const, data: { messageId, conversationId, status, error } };
   };
+  const [org] = await db.select({ settings: organizations.settings }).from(organizations).where(eq(organizations.id, actor.organizationId));
+  if (org?.settings.demo) return fail("not_sent", "This is a demo business, so texts are recorded but not sent.");
   // The business's own Quo account when it connected one; the platform-wide key otherwise (and in tests, the fake).
   const apiKey = provider.name === "quo" ? await quoKeyFor(actor.organizationId) : null;
   if (!apiKey && !provider.isConfigured()) return fail("not_sent", "Quo isn't connected. Connect it under Settings → Integrations.");

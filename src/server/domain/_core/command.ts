@@ -89,6 +89,8 @@ export function defineCommand<S extends z.ZodType, O>(def: CommandDef<S, O>): Co
   const orThrow = async (actor: Actor, raw: z.input<S>): Promise<O> => {
     if (def.permission) assertCan(actor, def.permission);
     const input = def.input.parse(raw);
+    // Past the free trial without a plan, most changes wait for a subscription (see billing/gate).
+    await (await import("../billing/gate")).assertPlanAllows(actor, def.name, input);
     const emitted = { count: 0 };
     const runner = actor.type === "system" ? withSystemTenant : withTenant;
     const out = await runner({ organizationId: actor.organizationId, userId: actor.userId }, (tx) =>

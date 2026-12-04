@@ -45,7 +45,9 @@ export async function emailSender(organizationId: string | null) {
   const platform = await platformEmail();
   if (!platform) return null;
   if (!organizationId) return { apiKey: platform.apiKey, from: platform.from, replyTo: undefined as string | undefined };
-  const [org] = await systemDb().select({ name: organizations.name, email: organizations.email }).from(organizations).where(eq(organizations.id, organizationId));
+  const [org] = await systemDb().select({ name: organizations.name, email: organizations.email, settings: organizations.settings }).from(organizations).where(eq(organizations.id, organizationId));
+  // Demo businesses are made-up: their emails are recorded but never sent.
+  if (org?.settings.demo) return null;
   const own = await getConnection<OrgEmailDomain>(organizationId, "email_domain").catch(() => null);
   const name = org?.name ?? "Squall";
   if (own?.meta.status === "verified") return { apiKey: platform.apiKey, from: `${quoted(name)} <${own.meta.local}@${own.meta.domain}>`, replyTo: org?.email ?? undefined };

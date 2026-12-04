@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-04 — Free after the trial: look around, vending's first location stays free
+- Every new business gets 14 days with everything on. After that, without a plan, nothing is locked away: the dashboard, records and reports stay open to look at, and a banner explains. Adding or changing things asks for the plan. Billing, notifications and the business's own settings still save, so they can subscribe and tidy up.
+- **Vending**: after the trial, the first location stays free for good, with its machines, slots, stock, visits, revenue and margins. A second location, routes, host payouts and the rest of the app need the $25 plan.
+- **See a demo**: owners still on a trial (or past it) see "See Squall fully loaded" on the dashboard. It opens a made-up business with a year of jobs, customers, sales and payroll (one per person). Demo businesses never send texts or emails and can't connect Stripe, and a banner says you're in a demo.
+- Nothing changes until subscriptions are switched on in Squall admin.
+
 ## 2026-12-04 — Growth plan for the forecast; schedule scrolls the whole day; demo payroll
 - **Settings → Growth plan**: tap the months you close for weather, and add what's coming (for example "August: hire a 2nd tech", "Hire a sales rep", a new truck or a price rise) with how much each lifts revenue. Each kind starts with a typical lift you can change. The 12-month forecast puts nothing in closed months, leaves past closed months out of your growth rate, and lifts revenue from each change's month: half in the first month, all of it after. Planned changes show on the forecast chart, and the dashboard links to the plan.
 - **Schedule**: the week and day grids now cover the whole day. They open just before your opening time, and you can scroll earlier or later.

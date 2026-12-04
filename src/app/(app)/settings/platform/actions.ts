@@ -78,3 +78,22 @@ export async function deleteDemoAction(id: string): Promise<ActionState> {
     return ok("Demo removed");
   });
 }
+
+/**
+ * Any owner can look around a fully loaded demo business (one per person). It opens the one they have, or builds it.
+ * Demo businesses never send real texts or emails, so they can't stand in for a real business.
+ */
+export async function openMyDemoAction(): Promise<ActionState> {
+  let go: string | null = null;
+  const st = await safeAction(async () => {
+    const actor = await requireActor();
+    if (actor.roleKey !== "owner") return { ok: false, message: "Only business owners can open a demo.", at: Date.now() };
+    const mine = await listDemoBusinesses(actor.userId!);
+    const id = mine[0]?.id ?? (await createDemoBusiness(actor.userId!)).organizationId;
+    (await cookies()).set(ACTIVE_ORG_COOKIE, id, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 60 * 60 * 24 * 365 });
+    go = homeFor(["exterior_cleaning"]);
+    return ok("Demo business ready");
+  });
+  if (go) redirect(go);
+  return st;
+}

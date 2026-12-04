@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import { billingReady } from "@/server/integrations/billing";
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { systemDb } from "@/server/db/client";
 import { organizations } from "@/server/db/schema";
@@ -21,8 +20,9 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const actor = await requireActor();
   const [org] = await systemDb().select({ billingStatus: organizations.billingStatus, trialEndsAt: organizations.trialEndsAt, billingPeriodEnd: organizations.billingPeriodEnd, settings: organizations.settings }).from(organizations).where(eq(organizations.id, actor.organizationId));
   const billing = billingState(org, new Date(), await billingReady());
-  // Data is never deleted: when the subscription ends, everything waits behind the billing page.
-  if (!billing.allowed) redirect("/billing");
+  // Past the trial without a plan the app stays open to look around; saving changes asks for the plan (billing/gate).
+  const limited = !billing.allowed;
+  const vending = (actor.industries ?? []).includes("vending");
   // Menus by role (Team → Access) trim the menu; permissions still decide what can be opened. Owners always see everything.
   const menu = actor.roleKey && actor.roleKey !== "owner" ? org?.settings.roleMenus?.[actor.roleKey] : undefined;
   const groups = NAV.map((g) => ({
@@ -48,7 +48,25 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       unread={unread}
       switcher={switcher}
     >
-      {billing.enforced && billing.message && (billing.status === "past_due" || (billing.status === "trialing" && (billing.trialDaysLeft ?? 0) <= 7)) && (
+      {org?.settings.demo && (
+        <div className="mb-4 rounded-lg border border-primary/30 bg-primary-soft px-4 py-2.5 text-[13.5px] text-primary-soft-foreground">
+          You&apos;re in a demo business. Everything here is made up, and nothing is sent to anyone. Switch back to your business with the name at the top.
+        </div>
+      )}
+      {limited && (
+        <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-warning/40 bg-warning-soft px-4 py-2.5 text-[13.5px]">
+          <span className="min-w-0 flex-1">
+            {billing.message}.{" "}
+            {vending ? "Your first vending location, its machines, stock and margins stay free. Everything else is view-only until you subscribe." : "Everything is still here to look at. Subscribe to keep adding and changing things."}
+          </span>
+          {actor.roleKey === "owner" && (
+            <Link href="/settings/billing" className="font-medium text-primary hover:underline">
+              See plans
+            </Link>
+          )}
+        </div>
+      )}
+      {!limited && billing.enforced && billing.message && (billing.status === "past_due" || (billing.status === "trialing" && (billing.trialDaysLeft ?? 0) <= 7)) && (
         <div className="mb-4 flex flex-wrap items-center gap-2 rounded-lg border border-warning/40 bg-warning-soft px-4 py-2.5 text-[13.5px]">
           <span className="flex-1">{billing.message}</span>
           <Link href="/settings/billing" className="font-medium text-primary hover:underline">

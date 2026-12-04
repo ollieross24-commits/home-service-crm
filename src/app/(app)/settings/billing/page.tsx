@@ -70,6 +70,7 @@ export default async function BillingSettings({ searchParams }: { searchParams: 
           {st.status !== "exempt" && (
             <p>
               Your plan: <span className="font-semibold">{plan.plan.name}</span> · {formatMoney(plan.plan.cents, "CAD", { showCents: false })} a month ({plan.plan.people.toLowerCase()}). You have {plan.people} active {plan.people === 1 ? "person" : "people"}; the plan moves up or down on its own as your team changes.
+              {plan.plan.key === "squall_vending" && " Without it, your first vending location (its machines, stock and margins) stays free after the 14-day trial."}
             </p>
           )}
           {!st.enforced && st.status !== "exempt" && <p className="text-muted-foreground">Subscriptions aren&apos;t switched on for this platform yet, so there&apos;s nothing to pay.</p>}

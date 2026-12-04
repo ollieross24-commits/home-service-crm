@@ -32,6 +32,9 @@ import { Avatar } from "@/components/ui/misc";
 import { JobStatusBadge } from "@/components/crm/status";
 import { RevenuePanel } from "./revenue-panel";
 import { FirstWeek } from "./first-week";
+import { DemoPrompt } from "./demo-prompt";
+import { listDemoBusinesses } from "@/server/domain/platform";
+import { systemDb } from "@/server/db/client";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
@@ -125,6 +128,11 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     { n: d.attention.overdueTasks, label: "overdue tasks", href: "/dashboard", icon: ListTodo },
   ].filter((a) => a.n > 0);
 
+  // New owners (still on their trial, or past it) get a way to look around a fully loaded demo.
+  const [orgRow] = actor.roleKey === "owner" ? await systemDb().select({ settings: organizations.settings, billingStatus: organizations.billingStatus }).from(organizations).where(eq(organizations.id, actor.organizationId)) : [];
+  const showDemo = Boolean(orgRow && !orgRow.settings.demo && orgRow.billingStatus !== "active" && orgRow.billingStatus !== "exempt");
+  const hasDemo = showDemo ? (await listDemoBusinesses(actor.userId!)).length > 0 : false;
+
   return (
     <div className="space-y-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
@@ -139,6 +147,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           </p>
         </div>
       </div>
+
+      {showDemo && <DemoPrompt hasDemo={hasDemo} />}
 
       {quick.length > 0 && (
         // Phones: the things people make most, one tap away. The computer has the Create menu instead.
