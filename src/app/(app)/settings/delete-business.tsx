@@ -46,6 +46,7 @@ export function DeleteBusiness({ name, platformOwner }: { name: string; platform
           <ActionForm action={deleteBusinessAction} successToast={false}>
             <FormError />
             <TextField name="name" label={`Type ${name} to confirm`} autoComplete="off" required />
+            <TextField name="password" type="password" label="Your password" autoComplete="current-password" required />
             <div className="mt-3 flex flex-wrap justify-end gap-2">
               <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
                 Keep the business
