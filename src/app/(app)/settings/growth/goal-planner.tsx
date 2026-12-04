@@ -15,13 +15,13 @@ export type PlannerFacts = {
   winRate: number;
   workDaysPerWeek: number;
   jobsPerTechDay: number;
-  plansPerMonth: number;
+  planWinRate: number;
   planMonthlyCents: number;
   avgPlanMonthlyCents: number;
   monthlyCents: number;
   techs: number;
   activePlans: number;
-  history: { avgJobCents: number | null; winRate: number | null; quotes: number; plansPerMonth: number };
+  history: { avgJobCents: number | null; winRate: number | null; quotes: number; plansPerMonth: number; planWinRate: number | null; planPriceCents: number | null };
 };
 export type SavedGoal = { goalCents: number | null; period: "month" | "year" };
 
@@ -40,7 +40,8 @@ export function GoalPlanner({ facts, saved, closedMonths, canEdit }: { facts: Pl
   const [days, setDays] = useState(String(facts.workDaysPerWeek));
   const [perTech, setPerTech] = useState(String(facts.jobsPerTechDay));
   const [avg, setAvg] = useState(String(Math.round(facts.avgJobCents / 100)));
-  const [plans, setPlans] = useState(String(facts.plansPerMonth));
+  const [planWin, setPlanWin] = useState(String(Math.round(facts.planWinRate * 100)));
+  const [planPrice, setPlanPrice] = useState(String(Math.round(facts.avgPlanMonthlyCents / 100)));
   const [dirty, setDirty] = useState(!saved.goalCents);
   const [pending, start] = useTransition();
   const edit = (f: (v: string) => void) => (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -59,12 +60,12 @@ export function GoalPlanner({ facts, saved, closedMonths, canEdit }: { facts: Pl
         jobsPerTechDay: Math.max(0.5, num(perTech) || 3),
         closedMonths,
         planMonthlyCents: facts.planMonthlyCents,
-        avgPlanMonthlyCents: facts.avgPlanMonthlyCents,
-        plansPerMonth: Math.max(0, num(plans)),
+        avgPlanMonthlyCents: Math.max(0, num(planPrice)) * 100,
+        planWinRate: Math.min(100, Math.max(0, num(planWin))) / 100,
         currentMonthlyCents: facts.monthlyCents,
         techs: facts.techs,
       }),
-    [goal, period, avg, days, win, perTech, plans, closedMonths, facts],
+    [goal, period, avg, days, win, perTech, planWin, planPrice, closedMonths, facts],
   );
 
   const save = () =>
@@ -76,7 +77,8 @@ export function GoalPlanner({ facts, saved, closedMonths, canEdit }: { facts: Pl
         workDaysPerWeek: num(days),
         jobsPerTechDay: num(perTech),
         avgJobCents: Math.round(num(avg) * 100),
-        plansPerMonth: num(plans),
+        planWinRate: Math.min(100, Math.max(0, num(planWin))) / 100,
+        planPriceCents: Math.round(num(planPrice) * 100),
       });
       if (r.ok) {
         toast.success("Goal saved. Your dashboard tracks it.");
@@ -118,16 +120,17 @@ export function GoalPlanner({ facts, saved, closedMonths, canEdit }: { facts: Pl
           </div>
           {facts.monthlyCents > 0 && (
             <p className="pb-2 text-[13px] text-muted-foreground">
-              You&apos;re at about {dollars(facts.monthlyCents)} a month now{p.gap > 0.01 ? `, so this is ${Math.round(p.gap * 100)}% more` : p.gap < -0.01 ? ", already past this" : ""}.
+              You&apos;re at about {dollars(facts.monthlyCents)} a month now{p.gap >= 2 ? `, so this is about ${one(p.gap + 1)}× that` : p.gap > 0.01 ? `, so this is ${Math.round(p.gap * 100)}% more` : p.gap < -0.01 ? ", already past this" : ""}.
             </p>
           )}
         </div>
 
         {/* The answer first: houses a day. */}
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
           <Stat big label={`houses a day, ${Math.min(7, Math.max(1, num(days) || 5))} days a week`} value={one(p.jobsPerDay)} />
           <Stat label="houses a week" value={String(Math.ceil(p.jobsPerWeek))} sub={`${Math.ceil(p.jobsPerMonth)} a month at ${dollars(Math.max(1, num(avg)) * 100)} each`} />
-          <Stat label="quotes a week" value={String(Math.ceil(p.quotesPerWeek))} sub={`${one(p.quotesPerDay)} a day at a ${Math.round(Math.min(100, Math.max(1, num(win) || 30)))}% win rate`} />
+          <Stat label="quotes a week" value={String(Math.ceil(p.quotesPerWeek))} sub={`${one(p.quotesPerDay)} a day at a ${Math.round(Math.min(100, Math.max(1, num(win) || 30)))}% close rate`} />
+          <Stat label="new service plans a month" value={one(p.newPlansPerMonth)} sub={`${Math.round(Math.min(100, Math.max(0, num(planWin))))}% of houses sign up`} />
           <Stat label={p.techsNeeded === 1 ? "tech or crew" : "techs or crews"} value={String(p.techsNeeded)} sub={p.techsNeeded > facts.techs ? `${p.techsNeeded - facts.techs} more than now` : "you have enough"} />
         </div>
         <p className="text-[13px] text-muted-foreground">
@@ -152,11 +155,24 @@ export function GoalPlanner({ facts, saved, closedMonths, canEdit }: { facts: Pl
         <details className="rounded-xl border border-border p-3.5" open={!saved.goalCents}>
           <summary className="cursor-pointer text-[13.5px] font-medium">Your numbers</summary>
           <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            <Field label="Win rate (%)" value={win} onChange={edit(setWin)} disabled={!canEdit} hint={h.winRate !== null ? `Your last ${h.quotes} quotes: ${Math.round(h.winRate * 100)}%` : "Starts at 30%. Change it once you know yours."} />
+            <Field
+              label="Service plan win rate (%)"
+              value={planWin}
+              onChange={edit(setPlanWin)}
+              disabled={!canEdit}
+              hint={`Of the houses you do, how many sign up for a plan. ${h.planWinRate !== null ? `Your last 6 months: ${Math.round(h.planWinRate * 100)}%.` : "Starts at 30%. Change it once you know yours."}`}
+            />
+            <Field
+              label="Service plan price a month ($)"
+              value={planPrice}
+              onChange={edit(setPlanPrice)}
+              disabled={!canEdit}
+              hint={h.planPriceCents ? `Your ${facts.activePlans} running plans average ${dollars(h.planPriceCents)}.` : "A guess: two visits a year at your average job. Change it to your plan's price."}
+            />
+            <Field label="Quote close rate (%)" value={win} onChange={edit(setWin)} disabled={!canEdit} hint={h.winRate !== null ? `Your last ${h.quotes} quotes: ${Math.round(h.winRate * 100)}%` : "Of the quotes you give, how many become jobs. Starts at 30%."} />
             <Field label="Average job ($)" value={avg} onChange={edit(setAvg)} disabled={!canEdit} hint={h.avgJobCents ? `Your last year: ${dollars(h.avgJobCents)}` : "Your usual price for one house"} />
             <Field label="Days worked a week" value={days} onChange={edit(setDays)} disabled={!canEdit} />
             <Field label="Houses one tech does a day" value={perTech} onChange={edit(setPerTech)} disabled={!canEdit} />
-            <Field label="New service plans a month" value={plans} onChange={edit(setPlans)} disabled={!canEdit} hint={`Lately: ${one(h.plansPerMonth)} a month. ${facts.activePlans} running now${facts.avgPlanMonthlyCents ? `, about ${dollars(facts.avgPlanMonthlyCents)} a month each` : ""}.`} />
           </div>
         </details>
 

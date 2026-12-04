@@ -463,7 +463,8 @@ export const setGoalPlan = defineCommand({
     workDaysPerWeek: optNum(1, 7),
     jobsPerTechDay: optNum(0.5, 30),
     avgJobCents: optNum(100, 100_000_000),
-    plansPerMonth: optNum(0, 1000),
+    planWinRate: optNum(0, 1),
+    planPriceCents: optNum(100, 10_000_000),
   }),
   run: async ({ tx, actor }, input) => {
     const [org] = await tx.select({ settings: organizations.settings }).from(organizations).where(eq(organizations.id, actor.organizationId));

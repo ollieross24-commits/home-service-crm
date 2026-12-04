@@ -14,6 +14,8 @@ export type GoalInputs = {
   workDaysPerWeek: number;
   /** Share of quotes that turn into jobs (0.3 = 30%). */
   winRate: number;
+  /** Share of one-off customers who sign up for a service plan (0.3 = 30%). */
+  planWinRate: number;
   /** Houses one tech or crew can finish in a day. */
   jobsPerTechDay: number;
   /** Months closed for the season (1–12). */
@@ -22,8 +24,6 @@ export type GoalInputs = {
   planMonthlyCents: number;
   /** What one service plan brings in each month, on average. */
   avgPlanMonthlyCents: number;
-  /** New service plans signed each month. */
-  plansPerMonth: number;
   /** Revenue now, per month (last three months' average). */
   currentMonthlyCents: number;
   /** Techs working now. */
@@ -41,6 +41,8 @@ export type GoalPlan = {
   fromPlansCents: number;
   fromJobsCents: number;
   jobsPerMonth: number;
+  /** New service plans signed each month from those one-off jobs. */
+  newPlansPerMonth: number;
   jobsPerWeek: number;
   jobsPerDay: number;
   quotesPerWeek: number;
@@ -60,13 +62,17 @@ export function planForGoal(i: GoalInputs): GoalPlan {
   const openMonths = Math.max(1, 12 - new Set(i.closedMonths.filter((m) => m >= 1 && m <= 12)).size);
   const monthlyCents = i.period === "year" ? i.goalCents / openMonths : i.goalCents;
   const yearlyCents = monthlyCents * openMonths;
-  // Plans signed through the year average out to half a year's worth on top of the ones running now.
-  const newPlans = i.plansPerMonth * i.avgPlanMonthlyCents * ((openMonths + 1) / 2);
-  const fromPlansCents = Math.min(monthlyCents, i.planMonthlyCents + newPlans);
-  const fromJobsCents = Math.max(0, monthlyCents - fromPlansCents);
   const avg = Math.max(100, i.avgJobCents);
+  const planWin = Math.max(0, Math.min(1, i.planWinRate));
+  // Each one-off job signs a plan planWin of the time. Plans signed through the year average out to
+  // (open months + 1) / 2 months of billing in a typical month, so every job is worth its price plus that.
+  const planValuePerJob = planWin * Math.max(0, i.avgPlanMonthlyCents) * ((openMonths + 1) / 2);
+  const needed = Math.max(0, monthlyCents - i.planMonthlyCents);
+  const jobsPerMonth = needed / (avg + planValuePerJob);
+  const newPlansPerMonth = jobsPerMonth * planWin;
+  const fromPlansCents = Math.min(monthlyCents, i.planMonthlyCents + jobsPerMonth * planValuePerJob);
+  const fromJobsCents = Math.max(0, monthlyCents - fromPlansCents);
   const days = Math.max(1, Math.min(7, i.workDaysPerWeek));
-  const jobsPerMonth = fromJobsCents / avg;
   const jobsPerWeek = jobsPerMonth / WEEKS_PER_MONTH;
   const jobsPerDay = jobsPerWeek / days;
   const win = Math.max(0.01, Math.min(1, i.winRate));
@@ -83,19 +89,18 @@ export function planForGoal(i: GoalInputs): GoalPlan {
 
   const steps: string[] = [];
   steps.push(`Finish ${r1(jobsPerDay)} houses a day, ${days} days a week (${Math.ceil(jobsPerWeek)} a week at about ${money(avg)} each).`);
-  steps.push(`Give ${Math.ceil(quotesPerWeek)} quotes a week. At a ${Math.round(win * 100)}% win rate that's ${Math.ceil(jobsPerWeek)} jobs.`);
+  steps.push(`Give ${Math.ceil(quotesPerWeek)} quotes a week. At a ${Math.round(win * 100)}% close rate that's ${Math.ceil(jobsPerWeek)} jobs.`);
   if (techsNeeded > i.techs) steps.push(`Have ${techsNeeded} techs or crews working (${techsNeeded - i.techs} more than now), each doing about ${r1(i.jobsPerTechDay)} houses a day.`);
   else steps.push(`Your ${i.techs} ${i.techs === 1 ? "tech" : "techs"} can cover it at about ${r1(jobsPerDay / Math.max(1, i.techs))} houses a day each.`);
-  if (i.avgPlanMonthlyCents > 0) {
-    const plansFor10 = Math.ceil((monthlyCents * 0.1) / i.avgPlanMonthlyCents);
+  if (i.avgPlanMonthlyCents > 0 && planWin > 0) {
     steps.push(
-      i.plansPerMonth > 0
-        ? `Keep signing ${r1(i.plansPerMonth)} service plans a month: with the ones running now they cover ${money(fromPlansCents)} of each month. ${plansFor10} more plans cover another 10% of the goal.`
-        : `Sell service plans: ${plansFor10} plans cover 10% of the goal before you book a single one-off job.`,
+      `Offer a service plan at every house. At a ${Math.round(planWin * 100)}% win rate that's about ${r1(newPlansPerMonth)} new plans a month at ${money(i.avgPlanMonthlyCents)} a month each. With the plans running now they cover ${money(fromPlansCents)} of a typical month.`,
     );
+  } else if (i.avgPlanMonthlyCents > 0) {
+    steps.push(`Offer a service plan at every house. ${Math.ceil((monthlyCents * 0.1) / i.avgPlanMonthlyCents)} plans cover 10% of the goal before you book a single one-off job.`);
   }
   const next = walls.find((w) => w.status === "now");
   if (next) steps.push(`Get past the ${money(next.cents)} a month wall: ${next.how[0].charAt(0).toLowerCase()}${next.how[0].slice(1)}.`);
 
-  return { monthlyCents, yearlyCents, openMonths, fromPlansCents, fromJobsCents, jobsPerMonth, jobsPerWeek, jobsPerDay, quotesPerWeek, quotesPerDay: quotesPerWeek / days, techsNeeded, gap, walls, steps };
+  return { monthlyCents, yearlyCents, openMonths, fromPlansCents, fromJobsCents, jobsPerMonth, newPlansPerMonth, jobsPerWeek, jobsPerDay, quotesPerWeek, quotesPerDay: quotesPerWeek / days, techsNeeded, gap, walls, steps };
 }

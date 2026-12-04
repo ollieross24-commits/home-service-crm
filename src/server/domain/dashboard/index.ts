@@ -378,10 +378,14 @@ type GoalSettings = NonNullable<import("@/server/db/schema").OrgSettings["goalPl
 
 export type GrowthFacts = BusinessFacts & {
   /** From the business's history, before the owner's own numbers are applied. */
-  history: { avgJobCents: number | null; winRate: number | null; quotes: number; plansPerMonth: number };
+  history: { avgJobCents: number | null; winRate: number | null; quotes: number; plansPerMonth: number; planWinRate: number | null; planPriceCents: number | null };
   jobsPerTechDay: number;
   planMonthlyCents: number;
+  /** What one service plan brings in each month: the owner's number, else the average running plan, else two visits a year. */
   avgPlanMonthlyCents: number;
+  /** Share of one-off customers who sign a service plan. */
+  planWinRate: number;
+  /** New plans a month at that win rate and the current pace of jobs. */
   plansPerMonth: number;
   techs: number;
   activePlans: number;
@@ -405,7 +409,9 @@ async function factsIn(tx: Tx, org: string, tz: string, g: GoalSettings): Promis
       from estimates where organization_id = ${org} and deleted_at is null and sent_at >= ${ago(365)}::timestamptz`),
   );
   const [planRow] = list(
-    await tx.execute<{ signed: number }>(sql`select count(*)::int as signed from service_plans where organization_id = ${org} and deleted_at is null and activated_at >= ${ago(182)}::timestamptz`),
+    await tx.execute<{ signed: number; jobs: number }>(sql`select
+      (select count(*)::int from service_plans where organization_id = ${org} and deleted_at is null and activated_at >= ${ago(182)}::timestamptz) as signed,
+      (select count(*)::int from jobs where organization_id = ${org} and deleted_at is null and status = 'completed' and completed_at >= ${ago(182)}::timestamptz) as jobs`),
   );
   const [techRow] = list(
     await tx.execute<{ n: number }>(sql`select count(*)::int as n from memberships m join roles r on r.id = m.role_id where m.organization_id = ${org} and m.status = 'active' and r.key = 'technician'`),
@@ -419,19 +425,25 @@ async function factsIn(tx: Tx, org: string, tz: string, g: GoalSettings): Promis
   const histAvg = Number(jobRow?.n ?? 0) >= 3 && jobRow?.avg ? Number(jobRow.avg) : null;
   const histWin = Number(est?.decided ?? 0) >= 5 ? Number(est.won) / Number(est.decided) : null;
   const histPlans = Math.round((Number(planRow?.signed ?? 0) / 6) * 10) / 10;
+  const histPlanWin = Number(planRow?.jobs ?? 0) >= 10 ? Math.min(1, Number(planRow.signed) / Number(planRow.jobs)) : null;
   const avgJobCents = g.avgJobCents ?? histAvg ?? 30_000;
+  const histPlanPrice = activePlans > 0 ? Math.round(planMonthlyCents / activePlans) : null;
+  const avgPlanMonthlyCents = g.planPriceCents ?? histPlanPrice ?? Math.round((avgJobCents * 2) / 12);
+  const planWinRate = g.planWinRate ?? 0.3;
+  const monthlyCents = Math.round(Number(jobRow?.rev ?? 0) / 3);
   return {
     avgJobCents,
     workDaysPerWeek: g.workDaysPerWeek ?? 5,
     winRate: g.winRate ?? 0.3,
-    monthlyCents: Math.round(Number(jobRow?.rev ?? 0) / 3),
+    monthlyCents,
     jobsPerTechDay: g.jobsPerTechDay ?? 3,
     planMonthlyCents,
-    avgPlanMonthlyCents: activePlans > 0 ? Math.round(planMonthlyCents / activePlans) : 0,
-    plansPerMonth: g.plansPerMonth ?? histPlans,
+    avgPlanMonthlyCents,
+    planWinRate,
+    plansPerMonth: Math.round((monthlyCents / Math.max(100, avgJobCents)) * planWinRate * 10) / 10,
     techs: Math.max(1, Number(techRow?.n ?? 0)),
     activePlans,
-    history: { avgJobCents: histAvg, winRate: histWin, quotes: Number(est?.decided ?? 0), plansPerMonth: histPlans },
+    history: { avgJobCents: histAvg, winRate: histWin, quotes: Number(est?.decided ?? 0), plansPerMonth: histPlans, planWinRate: histPlanWin, planPriceCents: histPlanPrice },
   };
 }
 

@@ -55,7 +55,7 @@ export type OrgSettings = {
    * The owner's revenue goal and the numbers the goal planner works from. Blank numbers fall back to the
    * business's own history (win rate starts at 30%).
    */
-  goalPlan?: { goalCents?: number | null; period?: "month" | "year"; winRate?: number | null; workDaysPerWeek?: number | null; jobsPerTechDay?: number | null; avgJobCents?: number | null; plansPerMonth?: number | null };
+  goalPlan?: { goalCents?: number | null; period?: "month" | "year"; winRate?: number | null; workDaysPerWeek?: number | null; jobsPerTechDay?: number | null; avgJobCents?: number | null; plansPerMonth?: number | null; planWinRate?: number | null; planPriceCents?: number | null };
   /** Sign-up answers: what they want first and how big the team is. Orders the first-week checklist. */
   onboarding?: { goal?: "paid" | "schedule" | "quotes" | "doors"; teamSize?: "solo" | "small" | "medium" | "large"; hidden?: boolean };
 };

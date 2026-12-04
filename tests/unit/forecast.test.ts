@@ -152,7 +152,7 @@ describe("plain-number changes and service plan growth", () => {
 });
 
 describe("planForGoal", () => {
-  const base = { goalCents: 1_000_000, period: "month" as const, avgJobCents: 25_000, workDaysPerWeek: 5, winRate: 0.3, jobsPerTechDay: 3, closedMonths: [], planMonthlyCents: 0, avgPlanMonthlyCents: 0, plansPerMonth: 0, currentMonthlyCents: 600_000, techs: 1 };
+  const base = { goalCents: 1_000_000, period: "month" as const, avgJobCents: 25_000, workDaysPerWeek: 5, winRate: 0.3, jobsPerTechDay: 3, closedMonths: [], planMonthlyCents: 0, avgPlanMonthlyCents: 0, planWinRate: 0.3, currentMonthlyCents: 600_000, techs: 1 };
 
   it("$10k a month at $250 a house is about 2 houses a day, 5 days a week", () => {
     const p = planForGoal(base);
@@ -168,9 +168,18 @@ describe("planForGoal", () => {
     const year = planForGoal({ ...base, goalCents: 10_000_000, period: "year", closedMonths: [1, 2] });
     expect(year.openMonths).toBe(10);
     expect(year.monthlyCents).toBe(1_000_000);
-    const withPlans = planForGoal({ ...base, planMonthlyCents: 200_000, avgPlanMonthlyCents: 10_000, plansPerMonth: 2 });
-    expect(withPlans.fromPlansCents).toBe(200_000 + 2 * 10_000 * 6.5);
+    const withPlans = planForGoal({ ...base, planMonthlyCents: 200_000, avgPlanMonthlyCents: 10_000 });
+    // $8k left after running plans; each house is worth $250 plus 30% × $100 × 6.5 months of plan billing.
+    expect(withPlans.jobsPerMonth).toBeCloseTo(800_000 / (25_000 + 0.3 * 10_000 * 6.5), 5);
+    expect(withPlans.newPlansPerMonth).toBeCloseTo(withPlans.jobsPerMonth * 0.3, 5);
+    expect(withPlans.fromPlansCents + withPlans.fromJobsCents).toBeCloseTo(1_000_000, 0);
     expect(withPlans.jobsPerMonth).toBeLessThan(40);
+  });
+
+  it("a higher service plan win rate means fewer houses to book", () => {
+    const at = (planWinRate: number) => planForGoal({ ...base, avgPlanMonthlyCents: 8_000, planWinRate }).jobsPerMonth;
+    expect(at(0.5)).toBeLessThan(at(0.3));
+    expect(at(0)).toBe(40);
   });
 
   it("a lower win rate means more quotes; a bigger goal needs more techs", () => {
