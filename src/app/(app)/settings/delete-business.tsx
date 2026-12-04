@@ -7,6 +7,12 @@ import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { deleteBusinessAction } from "../account/delete-actions";
 
+const EXPORTS = [
+  { href: "/api/export/customers?q=", label: "customers" },
+  { href: "/api/export/leads?q=", label: "leads" },
+  { href: "/api/export/journal?from=1900-01-01", label: "the books" },
+];
+
 /** Owner-only: removes the whole business and everything in it. */
 export function DeleteBusiness({ name, platformOwner }: { name: string; platformOwner: boolean }) {
   const [open, setOpen] = useState(false);
@@ -16,17 +22,14 @@ export function DeleteBusiness({ name, platformOwner }: { name: string; platform
       <CardBody className="space-y-3 text-[13.5px]">
         <p>
           Your Squall subscription stops right away. Download what you need to keep first:{" "}
-          <a href="/api/export/customers" className="text-primary hover:underline">
-            customers
-          </a>
-          ,{" "}
-          <a href="/api/export/leads" className="text-primary hover:underline">
-            leads
-          </a>{" "}
-          and{" "}
-          <a href="/api/export/journal" className="text-primary hover:underline">
-            the books
-          </a>
+          {EXPORTS.map((e, n) => (
+            <span key={e.href}>
+              {n > 0 && (n === EXPORTS.length - 1 ? " and " : ", ")}
+              <a href={e.href} className="text-primary hover:underline">
+                {e.label}
+              </a>
+            </span>
+          ))}
           . Tax law may require you to keep payroll and sales records for several years. To only leave this business yourself, use{" "}
           <Link href="/account" className="text-primary hover:underline">
             Account
