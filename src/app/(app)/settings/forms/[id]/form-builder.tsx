@@ -56,6 +56,8 @@ export function FormBuilder({ canEdit, form, urls, sources, submissions, orgName
   const htmlCode = `<form action="${urls.submit}" method="POST"${hasPhotos ? ' enctype="multipart/form-data"' : ""}>\n${fields
     .map((f) => (f.type === "textarea" ? `  <textarea name="${f.id}" placeholder="${f.label}"></textarea>` : f.type === "photos" ? `  <label>${f.label} <input type="file" name="${f.id}" accept="image/*" multiple></label>` : f.type === "checkboxes" ? (f.options ?? []).map((o) => `  <label><input type="checkbox" name="${f.id}[]" value="${o}"> ${o}</label>`).join("\n") : `  <input name="${f.id}" placeholder="${f.label}"${f.required ? " required" : ""}>`))
     .join("\n")}\n  <input type="text" name="_gotcha" style="display:none">\n  <button type="submit">${s.submitLabel || "Send"}</button>\n</form>`;
+  // Meta fills {{campaign.name}} and {{ad.name}} in itself, so each lead shows which ad it came from.
+  const adUrl = `${urls.page}?utm_source=facebook&utm_medium=paid&utm_campaign={{campaign.name}}&utm_content={{ad.name}}`;
   const copy = (t: string) => navigator.clipboard.writeText(t).then(() => toast.success("Copied"));
   return (
     <div className="space-y-5">
@@ -248,6 +250,31 @@ export function FormBuilder({ canEdit, form, urls, sources, submissions, orgName
           ))}
           <p className="text-[12.5px] text-muted-foreground">
             Direct link: <a className="text-primary hover:underline" href={urls.page} target="_blank" rel="noreferrer">{urls.page}</a> · Developers can also POST JSON to <code>{urls.submit}</code>.
+          </p>
+        </CardBody>
+      </Card>
+      <Card>
+        <CardHeader
+          title="Use in Facebook and Instagram ads"
+          description="Ads send people straight to this form. Every request lands in Leads, credited to Facebook or Instagram with the campaign and ad it came from."
+        />
+        <CardBody className="space-y-3 text-[13.5px]">
+          <ol className="list-decimal space-y-1.5 pl-5">
+            <li>In Meta Ads Manager, make a campaign with the Leads or Traffic goal, and choose Website as where people go.</li>
+            <li>Paste this link as the ad&apos;s website URL. Leave the curly brackets as they are; Meta fills them in.</li>
+          </ol>
+          <div className="relative">
+            <pre className="overflow-auto whitespace-pre-wrap break-all rounded-lg bg-surface-2 p-3 pr-12 text-[11.5px]">{adUrl}</pre>
+            <Button size="icon-sm" variant="secondary" className="absolute right-2 top-2" aria-label="Copy ad link" onClick={() => copy(adUrl)}>
+              <Copy />
+            </Button>
+          </div>
+          <p className="text-muted-foreground">
+            Add your Meta Pixel in{" "}
+            <Link href="/settings/integrations" className="text-primary hover:underline">
+              Settings, Integrations
+            </Link>{" "}
+            so Meta learns which clicks turned into leads and finds more people like them.
           </p>
         </CardBody>
       </Card>

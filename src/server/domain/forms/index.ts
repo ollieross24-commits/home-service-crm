@@ -127,9 +127,27 @@ export async function getForm(actor: Actor, id: string) {
 
 /** The public view of a form (no login). */
 export async function getPublicForm(publicId: string) {
-  const [row] = await systemDb().select({ f: webForms, orgName: organizations.name, orgPhone: organizations.phone }).from(webForms).innerJoin(organizations, eq(organizations.id, webForms.organizationId)).where(eq(webForms.publicId, publicId));
+  const [row] = await systemDb().select({ f: webForms, orgName: organizations.name, orgPhone: organizations.phone, orgSettings: organizations.settings }).from(webForms).innerJoin(organizations, eq(organizations.id, webForms.organizationId)).where(eq(webForms.publicId, publicId));
   if (!row || !row.f.active) return null;
-  return { publicId, name: row.f.name, fields: row.f.fields, settings: row.f.settings, orgName: row.orgName, orgPhone: row.orgPhone };
+  return { publicId, name: row.f.name, fields: row.f.fields, settings: row.f.settings, orgName: row.orgName, orgPhone: row.orgPhone, metaPixelId: row.orgSettings.metaPixelId ?? null };
+}
+
+/**
+ * People who arrive from an ad are credited to that platform, whatever the form's default source is:
+ * a utm_source of facebook/fb/instagram/ig/meta, or Meta's fbclid click id on the page link.
+ */
+export function adSource(utmSource: string, pageUrl?: string | null): "facebook" | "instagram" | "google" | null {
+  const s = utmSource.toLowerCase();
+  if (["instagram", "ig"].includes(s)) return "instagram";
+  if (["facebook", "fb", "meta", "facebook_ads", "meta_ads"].includes(s)) return "facebook";
+  if (["google", "google_ads", "adwords"].includes(s)) return "google";
+  if (!pageUrl) return null;
+  try {
+    const q = new URL(pageUrl).searchParams;
+    if (q.get("fbclid")) return "facebook";
+    if (q.get("gclid")) return "google";
+  } catch {}
+  return null;
 }
 
 const str = (v: unknown) => (Array.isArray(v) ? v.map(String).join(", ") : v == null ? "" : String(v)).trim();
@@ -215,7 +233,7 @@ export async function submitForm(publicId: string, data: Record<string, unknown>
     }
   }
   const utm = (k: string) => str(data[`utm_${k}`]) || (meta.pageUrl ? (() => { try { return new URL(meta.pageUrl!).searchParams.get(`utm_${k}`) ?? ""; } catch { return ""; } })() : "");
-  const [src] = await db.select({ id: leadSources.id }).from(leadSources).where(and(eq(leadSources.organizationId, row.org.id), eq(leadSources.key, form.settings.sourceKey || "website")));
+  const [src] = await db.select({ id: leadSources.id }).from(leadSources).where(and(eq(leadSources.organizationId, row.org.id), eq(leadSources.key, adSource(utm("source"), meta.pageUrl) ?? (form.settings.sourceKey || "website"))));
   const consent = form.settings.askConsent && ["on", "true", "yes", "1"].includes(str(data._consent || data.marketingConsent).toLowerCase());
   const r = await createLead(systemActor(row.org), {
     ...lead,

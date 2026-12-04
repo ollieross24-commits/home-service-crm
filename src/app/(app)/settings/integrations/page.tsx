@@ -16,7 +16,7 @@ import { storageStatus } from "@/server/integrations/storage";
 import { listNumbers } from "@/server/domain/inbox";
 import { can } from "@/server/domain/_core/actor";
 import { QuoNumbers } from "./quo-numbers";
-import { EmailDomain, QuoConnect } from "./connect-panels";
+import { EmailDomain, MetaAds, QuoConnect } from "./connect-panels";
 import { RedirectButton } from "@/app/billing/redirect-button";
 import { connectStripeAction } from "@/app/billing/actions";
 import { connectProvider } from "@/server/integrations/payments/connect";
@@ -67,6 +67,7 @@ export default async function IntegrationsPage() {
   return (
     <div className="space-y-5">
       <QuoConnect canManage={manage} quo={{ connected: quo.connected, own: quo.own, receiving: quo.receiving, numbers: quo.meta?.numbers ?? numbers.filter((n) => n.active).length, webhookUrl: quo.meta?.webhookUrl ?? null }} />
+      <MetaAds canManage={manage} pixelId={orgRow.settings.metaPixelId ?? null} />
       <EmailDomain canManage={manage} sharedFrom={shared?.from ?? null} domain={ownDomain ? { domain: ownDomain.meta.domain, local: ownDomain.meta.local, status: ownDomain.meta.status, records: ownDomain.meta.records ?? [] } : null} />
       <Card>
         <CardHeader title="Other services" description="The real connection status of every other outside service." />

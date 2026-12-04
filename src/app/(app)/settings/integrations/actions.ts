@@ -2,6 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { requireActor } from "@/server/auth/context";
 import { saveNumber } from "@/server/domain/inbox";
+import { setMetaPixel } from "@/server/domain/organizations";
 import { can } from "@/server/domain/_core/actor";
 import { forbidden } from "@/server/domain/_core/errors";
 import { formObject, fromResult, safeAction } from "@/server/actions/run";
@@ -72,5 +73,12 @@ export async function removeEmailDomainAction(): Promise<ActionState> {
     const a = await manager();
     await removeOrgEmailDomain(a.organizationId);
     return done("Back to the shared address");
+  });
+}
+
+export async function metaPixelAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return safeAction(async () => {
+    const pixelId = String(formObject(fd).pixelId ?? "").replace(/\s/g, "");
+    return fromResult(await setMetaPixel(await manager(), { pixelId }), pixelId ? "Pixel saved. Your forms now report leads to Meta." : "Pixel removed", PATH);
   });
 }

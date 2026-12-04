@@ -8,11 +8,12 @@ import { Input, Select, Textarea } from "@/components/ui/input";
 import { Alert } from "@/components/ui/misc";
 import type { FormField, FormSettings } from "@/server/db/schema";
 import { PHOTO_SEND_LIMIT, shrinkPhoto } from "@/lib/shrink-photo";
+import { trackLead } from "./meta-pixel";
 
 const MAX_PHOTOS = 6;
 type Photo = { key: string; file: File; url: string };
 
-type F = { publicId: string; name: string; fields: FormField[]; settings: FormSettings; orgName: string; orgPhone: string | null };
+type F = { publicId: string; name: string; fields: FormField[]; settings: FormSettings; orgName: string; orgPhone: string | null; metaPixelId?: string | null };
 
 export function HostedForm({ form, embed, page, sent, error }: { form: F; embed: boolean; page: string | null; sent: boolean; error: string | null }) {
   const root = useRef<HTMLDivElement>(null);
@@ -62,9 +63,11 @@ export function HostedForm({ form, embed, page, sent, error }: { form: F; embed:
       const res = await fetch(`/api/forms/${form.publicId}`, { method: "POST", headers, body: payload });
       const j = (await res.json()) as { ok: boolean; message: string; fieldErrors?: Record<string, string[]>; redirectUrl?: string | null };
       if (j.ok) {
+        trackLead(form.name);
         if (j.redirectUrl) {
           if (embed) window.parent.postMessage({ type: "crm-form-redirect", form: form.publicId, url: j.redirectUrl }, "*");
-          else window.location.href = j.redirectUrl;
+          // Give the ad pixel a moment to send the Lead before leaving the page.
+          else setTimeout(() => (window.location.href = j.redirectUrl!), window.fbq ? 400 : 0);
         }
         setDone(j.message);
       } else {

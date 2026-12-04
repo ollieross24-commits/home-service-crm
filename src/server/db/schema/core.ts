@@ -45,6 +45,8 @@ export type OrgSettings = {
   monthlyRevenueGoalCents?: number;
   /** A made-up business for looking around: never sends texts or emails, can't take card payments. */
   demo?: boolean;
+  /** Meta (Facebook/Instagram) Pixel for the business's ads: hosted forms report a Lead to it. */
+  metaPixelId?: string | null;
   /** What the owner knows is coming (closed months, hires), used by the 12-month forecast. */
   forecastPlan?: { closedMonths?: number[]; changes?: { id: string; month: string; kind: "tech" | "rep" | "truck" | "price" | "other"; label: string; effect: number }[] };
   /** Sign-up answers: what they want first and how big the team is. Orders the first-week checklist. */

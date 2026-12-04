@@ -418,6 +418,19 @@ const planChange = z.object({
 });
 
 /** Saves the growth plan the 12-month forecast uses: months closed for weather and planned changes like hires. */
+/** The business's Meta Pixel, so Facebook and Instagram ads learn which clicks became leads. */
+export const setMetaPixel = defineCommand({
+  name: "organizations.setMetaPixel",
+  permission: "settings.manage",
+  input: z.object({ pixelId: z.union([z.string().trim().regex(/^\d{6,20}$/, "A Pixel ID is the long number in Meta Events Manager"), z.literal("")]).default("") }),
+  run: async ({ tx, actor }, input) => {
+    const [org] = await tx.select({ settings: organizations.settings }).from(organizations).where(eq(organizations.id, actor.organizationId));
+    const metaPixelId = input.pixelId || null;
+    await tx.update(organizations).set({ settings: { ...(org?.settings ?? {}), metaPixelId } }).where(eq(organizations.id, actor.organizationId));
+    return { metaPixelId };
+  },
+});
+
 export const setForecastPlan = defineCommand({
   name: "organizations.setForecastPlan",
   permission: "settings.manage",

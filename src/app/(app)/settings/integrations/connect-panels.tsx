@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useState } from "react";
 import { ActionForm, FormError, SubmitButton } from "@/components/action-form";
 import { TextField } from "@/components/form-fields";
@@ -8,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Dialog, DialogBody, DialogContent, DialogTrigger } from "@/components/ui/dialog";
-import { checkEmailDomainAction, connectQuoAction, disconnectQuoAction, emailDomainAction, quoSecretAction, removeEmailDomainAction } from "./actions";
+import { checkEmailDomainAction, connectQuoAction, metaPixelAction, disconnectQuoAction, emailDomainAction, quoSecretAction, removeEmailDomainAction } from "./actions";
 
 type Quo = { connected: boolean; own: boolean; receiving: boolean; numbers: number; webhookUrl: string | null };
 
@@ -74,6 +75,38 @@ export function QuoConnect({ quo, canManage }: { quo: Quo; canManage: boolean })
               </RunButton>
             )}
           </div>
+        )}
+      </CardBody>
+    </Card>
+  );
+}
+
+/** Facebook and Instagram ads: the business's Meta Pixel, so its hosted forms report each lead back to Meta. */
+export function MetaAds({ pixelId, canManage }: { pixelId: string | null; canManage: boolean }) {
+  return (
+    <Card>
+      <CardHeader
+        title="Facebook and Instagram ads"
+        description="Send ad clicks to your Squall form. Leads land in Leads, credited to the ad they came from."
+        actions={pixelId ? <Badge tone="success">Pixel on</Badge> : <Badge tone="neutral">No pixel</Badge>}
+      />
+      <CardBody className="space-y-3 text-[13.5px]">
+        <p className="text-muted-foreground">
+          Each form has a ready-made ad link under{" "}
+          <Link href="/settings/forms" className="text-primary hover:underline">
+            Settings, Forms
+          </Link>
+          . Add your Pixel ID so Meta sees which clicks became leads and shows your ads to more people like them.
+        </p>
+        {canManage && (
+          <ActionForm action={metaPixelAction} className="space-y-3">
+            <FormError />
+            <div className="flex flex-wrap items-end gap-2">
+              <TextField name="pixelId" label="Meta Pixel ID" inputMode="numeric" placeholder="e.g. 1234567890123456" defaultValue={pixelId ?? ""} autoComplete="off" spellCheck={false} className="min-w-0 flex-1" />
+              <SubmitButton>Save</SubmitButton>
+            </div>
+            <p className="text-[12.5px] text-muted-foreground">Find it in Meta Events Manager, under Data sources. Leave it empty to remove it.</p>
+          </ActionForm>
         )}
       </CardBody>
     </Card>

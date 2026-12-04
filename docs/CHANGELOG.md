@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-04 — Facebook and Instagram ads send people to your Squall form
+- **Settings → Forms → (a form) → Use in Facebook and Instagram ads**: copy the ad link and paste it as the website URL in Meta Ads Manager. Meta fills in the campaign and ad names, so each lead shows which ad it came from.
+- Leads from ads are credited to Facebook or Instagram automatically (from the link's tags, or Meta's click id), whatever the form's usual source is. Google Ads clicks are credited to Google the same way.
+- **Settings → Integrations → Facebook and Instagram ads**: add your Meta Pixel ID. Your hosted forms then report each new lead to Meta, so it can show your ads to more people like the ones who asked for a quote.
+
 ## 2026-12-04 — Team profiles and a booking page for customers
 - **Account → Your profile**: everyone can add a photo, a title, years in the trade and a short bio. Managers can edit anyone's. Photos are resized on the phone before upload and kept out of the audit log.
 - **Customer booking page**: on any job, **Customer link** copies (or shares, on a phone) a private link for the customer. It shows the date and time window, the address, who's doing the work with their photo and bio, who booked it, the price breakdown with tax, a link to the invoice once there is one, your terms and your contact details. While the job is booked and not yet confirmed, the customer can tick the terms and confirm it.

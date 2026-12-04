@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { systemDb } from "@/server/db/client";
 import { formSubmissions, leadSources, leads, notifications } from "@/server/db/schema";
-import { defaultFormFields, getForm, saveForm, submitForm } from "@/server/domain/forms";
+import { adSource, defaultFormFields, getForm, getPublicForm, saveForm, submitForm } from "@/server/domain/forms";
+import { setMetaPixel } from "@/server/domain/organizations";
 import { processEvents } from "@/server/events/processor";
 import { addMember, createOrgWithOwner } from "../support/factories";
 
@@ -31,6 +32,24 @@ describe("website forms", () => {
     await processEvents();
     const n = await systemDb().select().from(notifications).where(eq(notifications.userId, o.actor.userId!));
     expect(n.some((x) => x.type === "lead.created")).toBe(true);
+  });
+
+  it("ad clicks are credited to the ad platform whatever the form's default source; the Meta Pixel reaches the hosted form", async () => {
+    const o = await createOrgWithOwner();
+    const f = await saveForm.orThrow(o.actor, { name: "Ad form", fields: await defaultFormFields(o.actor), settings: { sourceKey: "website" } });
+    await submitForm(f.publicId, { name: "Ig Person", email: "ig@example.com" }, { ip: ip(), pageUrl: "https://squall.test/f/x?utm_source=ig&utm_campaign=Spring%20promo&utm_content=Before%20and%20after" });
+    await submitForm(f.publicId, { name: "Click Person", email: "fb@example.com" }, { ip: ip(), pageUrl: "https://squall.test/f/x?fbclid=IwAR123" });
+    await submitForm(f.publicId, { name: "Plain Person", email: "p@example.com" }, { ip: ip(), pageUrl: "https://squall.test/f/x" });
+    const rows = await systemDb().select({ name: leads.firstName, src: leadSources.key, campaign: leads.utmCampaign }).from(leads).leftJoin(leadSources, eq(leadSources.id, leads.sourceId)).where(eq(leads.organizationId, o.actor.organizationId));
+    const by = Object.fromEntries(rows.map((r) => [r.name, r]));
+    expect(by.Ig).toMatchObject({ src: "instagram", campaign: "Spring promo" });
+    expect(by.Click.src).toBe("facebook");
+    expect(by.Plain.src).toBe("website");
+    expect(adSource("Google_Ads")).toBe("google");
+
+    expect((await setMetaPixel(o.actor, { pixelId: "abc" })).ok).toBe(false);
+    expect((await setMetaPixel(o.actor, { pixelId: "1234567890123456" })).ok).toBe(true);
+    expect((await getPublicForm(f.publicId))?.metaPixelId).toBe("1234567890123456");
   });
 
   it("validates required answers, email and phone format, and needs a way to reach the person", async () => {
