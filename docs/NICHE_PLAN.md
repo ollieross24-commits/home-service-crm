@@ -48,8 +48,8 @@ Each niche also needs, for selling:
 
 | Feature | What it does | How the business benefits |
 |---|---|---|
-| Roofline quote builder | Measure each run (eaves, peaks, ridges) in feet, plus trees by height and wrap, bushes and wreaths; price per foot by product (C9, mini lights, LED) | Quote in the driveway in minutes and close on the spot |
-| Photo mockup | Draw the lights on a photo of the house inside the quote | Customers buy what they can see; higher close rate |
+| Measure from the map | Trace the roofline on a satellite view and get a priced quote (see 4.1) | Quote from the office without a site visit; quote in the driveway in minutes |
+| Photo mockup | Draw the lights on a photo of the house, pick colour and pattern, set the photo to night (see 4.2) | Customers buy what they can see; higher close rate |
 | Install + takedown pairing | Accepting the quote creates both jobs: install in the chosen window, takedown in January | No forgotten takedowns; January is planned before December starts |
 | Customer light inventory | Per customer: strands, clips, lengths per run, who owns them, storage bin label and shelf, QR label on the bin | Next year's install is faster and nothing gets lost in storage |
 | Season capacity planner | Install slots per crew per day against what's sold; booking cutoff date on quote forms | Never oversell the season; know when to stop selling or hire |
@@ -72,6 +72,46 @@ Each niche also needs, for selling:
 
 Not storing: Wi-Fi passwords or the homeowner's app password. Record which account is used, never its secrets.
 
+### 4.1 Measure from the map
+
+The estimator opens the customer's address on a satellite view and traces each run of lights. Every run has a type, and each type has its own price per foot (set by the business, separately for seasonal and permanent products). The quote fills itself in as runs are drawn.
+
+Satellite photos are taken from straight above, so a sloped edge looks shorter than it is. The app corrects for that with the roof pitch:
+
+| Run type | How it's measured | Math |
+|---|---|---|
+| Eave / gutter line | Traced on the map | Length as drawn (it's level) |
+| Ridge | Traced on the map | Length as drawn (it's level) |
+| Rake (sloped gable edge, "peak") | Traced on the map + roof pitch | Drawn length × √(1 + (pitch ÷ 12)²) — e.g. 6/12 pitch × 1.118 |
+| Hip or valley | Traced on the map + roof pitch | Drawn length × √(1 + (pitch ÷ 12)² ÷ 2) |
+| Arch (over a door, window or entry) | Width traced on the map, height typed in | Arc length from width *c* and height *h*: radius *r* = (c²/4 + h²) ÷ 2h, angle θ = 2·asin(c ÷ 2r), length = r·θ |
+| Vertical (house corners, columns, posts) | Can't be seen from above: height typed in, or by storeys (default 10 ft each) | Height × count |
+| Ground (walkway, driveway, stake lights) | Traced on the map | Length as drawn |
+| Trees | Tapped on the map, then height and wrap style | Trunk wraps and canopy wraps priced per tree or per foot |
+| Bushes, wreaths, garland | Counted | Price each |
+
+- **Pitch**: picked per roof section from common pitches (4/12 to 12/12), default 6/12. Later, the Google Solar API can fill in pitch automatically where it covers the address.
+- **Price rules**: price per foot per run type and product; extra charge for 2+ storeys or steep roofs; minimum job charge; a waste allowance (e.g. +5%) added to footage.
+- **Totals**: footage per run type and per product, so the crew knows how much light and clip to load.
+- **Check on site**: the measured footage shows on the install job; the crew can correct it, and the business sees how far off map measuring was over time.
+- **Imagery**: OpenStreetMap (used for today's maps) has no satellite photos. Needs a paid satellite source with an API key: Google Map Tiles API (best imagery; also unlocks the Solar API for pitch and Google's 3D tiles later) or Mapbox Satellite. Choose in the design. Rural imagery can be blurry; the estimator can always fall back to the photo mockup or on-site numbers.
+- **Later**: Google's 3D photorealistic tiles allow measuring true 3D lengths directly, with no pitch guess. A bigger build; not in the first version.
+- "Google Earth" itself has no measuring API; the Google Maps Platform tiles above are how apps get the same imagery.
+
+### 4.2 Photo mockup
+
+Built to take under two minutes on a phone, with a photo taken in the driveway or uploaded.
+
+- **Draw**: tap points along the roofline to lay a strand; it snaps into straight runs and smooth arches. Drag points to adjust; undo; copy a run.
+- **Light style**: C9, C7, mini lights, icicles, net lights on bushes, tree wraps, and permanent-light track. Bulb spacing (e.g. every 12 in) and bulb size adjustable.
+- **Colour**: warm white, cool white, multicolour, or any colours picked from a palette.
+- **Patterns (permanent lights)**: solid, alternating, chase, twinkle, and themed presets (Christmas, Halloween, Canada Day, team colours). Animated preview, exportable as a short video or GIF for the customer.
+- **Photo adjustments**: brightness, contrast, and a "night" slider that darkens and tints the photo to dusk so the lights pop. Glow strength and glow size per strand.
+- **Compare**: before/after slider; seasonal vs permanent side by side on the same photo.
+- **Into the quote**: the finished mockup is saved on the estimate, shown on the customer's quote link and in the PDF, and copied to the install job so the crew installs what was sold.
+- **Measuring from the photo (optional)**: mark something of known size (a garage door is usually 16 ft, a front door 80 in) and the strands drawn on the photo get lengths too. Useful for vertical runs and arches the satellite view can't show.
+- Runs in the browser (canvas); no app download.
+
 ### Commercial
 Storefronts, HOAs and towns: several sites under one account, one contract, install and takedown per site.
 
@@ -79,7 +119,8 @@ Storefronts, HOAs and towns: several sites under one account, one contract, inst
 
 | Feature | What it does | How the business benefits |
 |---|---|---|
-| Garbage-day scheduling | Each address stores its pickup day and recycling week (A/B); cleans are scheduled for pickup day, after the truck | Bins are empty when the crew arrives; routes are grouped by day |
+| Import the area's collection schedule | Load the town's or waste authority's pickup schedule (see 5.1); every customer is matched to their pickup day automatically | No asking customers their garbage day; plan routes around the real schedule |
+| Garbage-day scheduling | Each address gets its pickup day and recycling week (A/B) from the imported schedule; cleans are scheduled for pickup day, after the truck | Bins are empty when the crew arrives; routes are grouped by day |
 | Per-bin subscriptions | Plans by number of bins and frequency (monthly, every 2 months, quarterly, one-time); price per extra bin | Simple pricing customers understand |
 | Automatic card billing | Charge the card on file each visit or each month; retry failed cards and text the customer | No invoices to chase on a $15 job |
 | Self-serve sign-up | Website form checks the address is in the service area, shows the next clean date from the pickup day, takes the card | Sells 24/7 with no quoting |
@@ -91,6 +132,26 @@ Storefronts, HOAs and towns: several sites under one account, one contract, inst
 | Add-ons | Pad cleaning, deodorizer, bin liners | Higher revenue per stop |
 | Apartments & HOAs | One account with many bins or dumpster pads, one monthly invoice | Bigger accounts on the same route |
 | Route reports | Stops per hour, revenue per route day, churn per month | Know which days and streets make money |
+
+### 5.1 Importing the collection schedule
+
+Towns and waste authorities publish schedules in different shapes, so the import takes several:
+
+| What they publish | How it's imported |
+|---|---|
+| Zone map (GeoJSON, KML/KMZ, shapefile) | Zones with their pickup day and week are loaded onto the map; each customer is placed in a zone by their address pin |
+| Street list (CSV or spreadsheet) | Columns for street, optional house-number range, day, week; matched to customer addresses |
+| Calendar file (ICS) | Pickup dates, including holiday weeks when pickup moves a day |
+| Only a PDF or a web page | Draw the zones by hand on the map and set each zone's day and week |
+
+- **What the schedule holds**: pickup weekday, which stream goes out which week (garbage, compost, recycling — e.g. alternating weeks), and holiday changes.
+- **Matching**: every customer, lead and door-knock pin gets its pickup day. Addresses outside every zone are flagged for the business to fix.
+- **Planning**: the calendar and route builder group stops by zone and pickup day; a new sign-up is offered the next clean date from its pickup day.
+- **Holiday shifts**: when pickup moves (e.g. after Christmas or Canada Day), scheduled cleans in that zone move with it and customers get a text.
+- **Which bin**: the clean follows the stream picked up that day (or all bins, per the plan), so the crew cleans bins that were just emptied.
+- **Updates**: re-importing a schedule shows what changed (zones, days) and which customers' clean days move, before anything is applied.
+- **Shared schedules (later)**: once one business imports a town's schedule, other Squall businesses in that town could start from it.
+- Many Canadian towns publish through a waste-calendar provider (e.g. ReCollect); pulling from those directly depends on their terms, so the first version imports files.
 
 ## 6. Car detailing
 
@@ -121,5 +182,6 @@ Each step gets its own design and plan before it is built.
 
 - Pricing: one subscription for every trade, or a higher tier for some (e.g. permanent lighting)?
 - Lighting season is Oct–Jan. Ship seasonal lighting before next September to sell for the 2027 season?
-- Photo mockup: drawing on a photo is the most complex lighting feature. Launch without it and add it later?
+- Satellite imagery: Google Map Tiles API or Mapbox? Both charge per map load; who pays — included in the subscription, or a limit per plan?
+- Map measuring and the photo mockup are the two largest lighting features. Ship both for the first lighting release, or measuring first?
 - Detailing: mobile only, shop only, or both from the start?
