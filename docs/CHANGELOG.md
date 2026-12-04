@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-04 — Feels more like a phone app
+- On a phone, every pop-up form now rises from the bottom as a sheet, like on an iPhone. Pull it down by the top bar to close it; a quick flick closes it and a short pull springs back. It follows your finger and slows down if you pull it up. Its buttons stay pinned to the bottom of long forms.
+- The **More** menu works the same way, and it slides back down when it closes instead of disappearing.
+- Buttons react the moment you touch them, and small buttons get extra invisible room on touch screens so every one is at least 44 points to tap.
+- Headings are set slightly tighter, the way large text is set on Apple devices.
+- Settings on your phone or computer are respected: **Reduce motion** turns the sliding and springing off, **Reduce transparency** makes the top and bottom bars solid, and **Increase contrast** adds solid bars with stronger borders.
+- Double-tap zoom no longer delays taps.
+
 ## 2026-12-03 — Availability, team chat with shared cards, drawn territories
 - **Availability** (under Work): everyone gets a calendar of the days they can work. Tap one or more days, choose any time or set hours, add a note, and save. The same screen asks for days off, and **Every week** keeps your usual days. Usual days show lightly, added days solid, time off crossed out.
 - Owners and office staff open Availability on the whole team: a week with everyone's hours, how many people can work each day, and a link into each person's calendar to add or remove days for them. You get a notification when someone adds days.

@@ -1,13 +1,14 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { LayoutGrid, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { NAV_ICONS } from "./icons";
 import type { NavGroup, NavItem } from "./nav";
 import { BusinessSwitcher } from "./business-switcher";
 import type { SwitcherProps } from "./sidebar";
+import { useSheetDrag } from "@/components/ui/use-sheet-drag";
 
 /** Short names for the bar; everything else keeps its menu name. */
 const TAB_LABEL: Record<string, string> = { dashboard: "Home", vending: "Home", field: "My day", calendar: "Schedule", canvassing: "Map", "vending-machines": "Machines", "vending-routes": "Routes" };
@@ -24,6 +25,14 @@ const isActive = (pathname: string, href: string) => pathname === href || pathna
 export function BottomTabs({ groups, switcher }: { groups: NavGroup[]; switcher: SwitcherProps }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  // Closing slides the sheet back down the way it came before it unmounts.
+  const [closing, setClosing] = useState(false);
+  const close = useCallback(() => setClosing(true), []);
+  const shut = useCallback(() => {
+    setOpen(false);
+    setClosing(false);
+  }, []);
+  const panel = useSheetDrag<HTMLDivElement>(shut, open);
   const all = groups.flatMap((g) => g.items);
   const byKey = new Map(all.map((i) => [i.key, i]));
   const tabs: NavItem[] = [];
@@ -37,15 +46,16 @@ export function BottomTabs({ groups, switcher }: { groups: NavGroup[]; switcher:
 
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && close();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open]);
+  }, [open, close]);
   // A page change (from the sheet or anywhere else) closes it. Adjusted during render, once per path.
   const [lastPath, setLastPath] = useState(pathname);
   if (lastPath !== pathname) {
     setLastPath(pathname);
     if (open) setOpen(false);
+    if (closing) setClosing(false);
   }
 
   return (
@@ -61,7 +71,7 @@ export function BottomTabs({ groups, switcher }: { groups: NavGroup[]; switcher:
             </Link>
           );
         })}
-        <button type="button" onClick={() => setOpen(true)} aria-expanded={open} aria-haspopup="dialog" className={cn("tab-item", (open || !onTab) && "tab-item-active")}>
+        <button type="button" onClick={() => { setClosing(false); setOpen(true); }} aria-expanded={open} aria-haspopup="dialog" className={cn("tab-item", (open || !onTab) && "tab-item-active")}>
           <LayoutGrid className="size-[21px]" aria-hidden strokeWidth={open || !onTab ? 2.3 : 1.9} />
           <span>More</span>
         </button>
@@ -69,14 +79,21 @@ export function BottomTabs({ groups, switcher }: { groups: NavGroup[]; switcher:
 
       {open && (
         <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="All sections">
-          <button type="button" aria-label="Close" className="sheet-scrim absolute inset-0" onClick={() => setOpen(false)} />
-          <div className="sheet-panel absolute inset-x-0 bottom-0 max-h-[86dvh] overflow-y-auto rounded-t-[28px] border-t border-border bg-surface px-4 pb-[max(env(safe-area-inset-bottom),20px)] pt-2">
-            <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-border" aria-hidden />
-            <div className="mb-4 flex items-center gap-2">
+          <button type="button" aria-label="Close" tabIndex={-1} data-closing={closing || undefined} className="sheet-scrim absolute inset-0" onClick={close} />
+          <div
+            ref={panel}
+            data-closing={closing || undefined}
+            onAnimationEnd={(e) => e.target === e.currentTarget && closing && shut()}
+            className="sheet-panel absolute inset-x-0 bottom-0 max-h-[86dvh] overflow-y-auto rounded-t-[28px] border-t border-border bg-surface px-4 pb-[max(env(safe-area-inset-bottom),20px)] pt-2"
+          >
+            <div data-sheet-handle className="-mx-4 -mt-2 touch-none select-none px-4 pb-3 pt-2" aria-hidden>
+              <div className="mx-auto h-1.5 w-10 rounded-full bg-border" />
+            </div>
+            <div data-sheet-handle className="mb-4 flex touch-none select-none items-center gap-2">
               <div className="min-w-0 flex-1">
                 <BusinessSwitcher businesses={switcher.businesses} currentId={switcher.currentId} canAdd={switcher.canAdd} bar />
               </div>
-              <button type="button" onClick={() => setOpen(false)} className="grid size-10 place-items-center rounded-full bg-surface-2 text-muted-foreground hover:text-foreground" aria-label="Close">
+              <button type="button" onClick={close} className="grid size-11 place-items-center rounded-full bg-surface-2 text-muted-foreground hover:text-foreground" aria-label="Close">
                 <X className="size-5" aria-hidden />
               </button>
             </div>

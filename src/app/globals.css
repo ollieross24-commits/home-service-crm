@@ -398,3 +398,53 @@ input, textarea { caret-color: var(--primary); }
   .sheet-scrim, .sheet-panel { animation: none; }
   .tab-item:active { transform: none; }
 }
+
+/* ---------- Feel: motion, press feedback, materials (Apple's fluid-interface rules, on the web) ---------- */
+
+/* No 300ms wait on taps anywhere. */
+html { touch-action: manipulation; }
+
+/* Dialogs. On phones they are sheets that rise from the bottom and leave the same way; on wider screens a
+   card that grows out of the middle. The scrim follows a drag through --sheet-progress. */
+.dlg-scrim { background: rgb(0 0 0 / calc(0.42 * var(--sheet-progress, 1))); }
+.dlg-scrim[data-state="open"] { animation: scrim-in 240ms ease-out; }
+.dlg-scrim[data-state="closed"] { animation: scrim-out 220ms ease-in forwards; }
+@keyframes scrim-out { to { opacity: 0; } }
+@keyframes sheet-down { from { transform: none; } to { transform: translateY(100%); } }
+@keyframes card-in { from { opacity: 0; transform: translateY(6px) scale(0.97); } }
+@keyframes card-out { to { opacity: 0; transform: translateY(4px) scale(0.98); } }
+@media (max-width: 639px) {
+  .dlg[data-state="open"] { animation: sheet-up 380ms cubic-bezier(0.32, 0.72, 0, 1); }
+  .dlg[data-state="closed"] { animation: sheet-down 260ms cubic-bezier(0.32, 0.72, 0, 1) forwards; }
+  /* Already pulled off screen by a drag: don't jump back to animate out again. */
+  .dlg[data-dismissed][data-state="closed"] { animation: none; }
+}
+@media (min-width: 640px) {
+  .dlg[data-state="open"] { animation: card-in 220ms cubic-bezier(0.2, 0.9, 0.3, 1); }
+  .dlg[data-state="closed"] { animation: card-out 150ms ease-in forwards; }
+}
+.sheet-panel { touch-action: pan-y; }
+.sheet-panel[data-closing] { animation: sheet-down 260ms cubic-bezier(0.32, 0.72, 0, 1) forwards; }
+.sheet-scrim { background: rgb(0 0 0 / calc(0.4 * var(--sheet-progress, 1))); }
+.sheet-scrim[data-closing] { animation: scrim-out 220ms ease-in forwards; }
+
+/* Headings: tighter tracking and leading as type gets bigger; body text stays at 0. */
+h1 { letter-spacing: -0.022em; line-height: 1.15; }
+h2 { letter-spacing: -0.012em; line-height: 1.25; }
+h3 { letter-spacing: -0.006em; }
+
+/* Bars float as a translucent material: a bright top edge where light catches it. */
+.tabbar { box-shadow: var(--shadow-lg), inset 0 1px 0 rgb(255 255 255 / 0.45); }
+.dark .tabbar { box-shadow: var(--shadow-lg), inset 0 1px 0 rgb(255 255 255 / 0.06); }
+
+@media (prefers-reduced-motion: reduce) {
+  .dlg[data-state], .dlg-scrim[data-state], .sheet-panel[data-closing], .sheet-scrim[data-closing] { animation-duration: 1ms !important; }
+}
+/* Less see-through when people ask for it, and solid edges for more contrast. */
+@media (prefers-reduced-transparency: reduce) {
+  .topbar, .tabbar { background: var(--surface); backdrop-filter: none; }
+}
+@media (prefers-contrast: more) {
+  .topbar, .tabbar { background: var(--surface); backdrop-filter: none; border-color: var(--foreground); }
+  .dlg { border-color: var(--foreground); }
+}
