@@ -21,7 +21,7 @@ function signed(body: object) {
 test("texting a customer is recorded honestly; replies arrive by signed webhook; STOP opts out", async ({ page, request }) => {
   await signIn(page, OWNER.email, PW);
   await page.goto("/settings/integrations");
-  await expect(page.getByText("Quo (OpenPhone)")).toBeVisible();
+  await expect(page.getByText("Texting (Quo)")).toBeVisible();
   await page.getByLabel("Quo phone number").fill("902-555-0100");
   await page.getByLabel("Label").fill("Main line");
   await page.getByRole("button", { name: "Add number" }).click();
