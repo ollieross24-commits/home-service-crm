@@ -24,7 +24,7 @@ test("invoice a completed job, collect payments, refund, and see it in the books
   const ctx = await browser.newContext();
   const cust = await ctx.newPage();
   await cust.goto(`/p/invoice/${inv.public_token}`);
-  await expect(cust.getByText("Amount due")).toBeVisible();
+  await expect(cust.getByText("Amount due").first()).toBeVisible();
   await expect(cust.getByText(/Online card payment isn't available/)).toBeVisible();
   await expect(cust.getByText("$425.50").first()).toBeVisible();
   await ctx.close();
