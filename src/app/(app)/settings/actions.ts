@@ -10,7 +10,9 @@ import {
   updateOperationalSettings,
   setChargeTax,
   setLogo,
+  updateIndustries,
 } from "@/server/domain/organizations";
+import { isIndustry } from "@/lib/industries";
 import { formObject, fromResult, safeAction } from "@/server/actions/run";
 import type { ActionState } from "@/lib/action-state";
 import { readAddress } from "@/server/actions/address";
@@ -72,4 +74,12 @@ export async function setChargeTaxAction(chargeTax: boolean) {
 
 export async function setLogoAction(dataUrl: string | null) {
   return safeAction(async () => fromResult(await setLogo(await requireActor(), { dataUrl }), dataUrl ? "Logo saved" : "Logo removed", "/settings"));
+}
+
+/** Settings → Services & trades: which trades this business runs. */
+export async function saveTradesAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return safeAction(async () => {
+    const industries = fd.getAll("industries[]").map(String).filter(isIndustry);
+    return fromResult(await updateIndustries(await requireActor(), { industries }), "Trades saved", "/settings");
+  });
 }

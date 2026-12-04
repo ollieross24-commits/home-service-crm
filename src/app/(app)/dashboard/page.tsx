@@ -13,6 +13,7 @@ import { completedVsCollected, profitAndLoss, receivablesAging } from "@/server/
 import { listPayments } from "@/server/domain/payments";
 import { canvassPins, customers, estimates, invitations, invoices, jobs, memberships, organizations, services } from "@/server/db/schema";
 import { firstWeekSteps, isGoal, isTeamSize } from "@/lib/onboarding";
+import { tradeSetupFacts } from "@/server/domain/trades";
 import { emailProviderStatus } from "@/server/integrations/email";
 import { ALL_NAV_ITEMS, LIVE_MODULES, QUICK_ACTIONS } from "@/components/shell/nav";
 import { NAV_ICONS } from "@/components/shell/icons";
@@ -66,7 +67,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       const [{ priced }] = await tx.select({ priced: count() }).from(services).where(and(eq(services.organizationId, actor.organizationId), gt(services.defaultPriceCents, 0)));
       const [{ sent }] = await tx.select({ sent: count() }).from(estimates).where(and(eq(estimates.organizationId, actor.organizationId), isNotNull(estimates.sentAt)));
       const [{ doors }] = await tx.select({ doors: count() }).from(canvassPins).where(eq(canvassPins.organizationId, actor.organizationId));
-      return { org, members, invites, svc, cust, jobN, invN, priced, sent, doors };
+      const trade = await tradeSetupFacts(tx, actor.organizationId, actor.industries ?? []);
+      return { org, members, invites, svc, cust, jobN, invN, priced, sent, doors, trade };
     }),
   ]);
   const panel = d.showMoney ? await revenuePanel(actor, "month", 0, setup.org.settings.monthlyRevenueGoalCents ?? null) : null;
@@ -80,7 +82,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     cardPayments: Boolean(setup.org.stripeChargesEnabled),
     teammates: setup.members - 1 + setup.invites,
     doors: setup.doors,
-  });
+    ...setup.trade,
+  }, actor.industries);
   const extras = [
     { label: "Company details", done: Boolean(setup.org.phone && setup.org.addressLine1 && setup.org.email), href: "/settings" },
     { label: "Logo", done: Boolean(setup.org.logoUrl), href: "/settings" },

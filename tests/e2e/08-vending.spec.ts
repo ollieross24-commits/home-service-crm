@@ -9,7 +9,8 @@ const env = config({ path: ".env.e2e", processEnv: {} }).parsed!;
 test("a new vending business signs up, sets up a machine, restocks, gets a QR report and pays the host", async ({ page, browser, request }) => {
   // sign up a separate business
   await page.goto("/signup");
-  await page.getByRole("radio", { name: /Vending/ }).check();
+  await page.getByRole("checkbox", { name: /Vending/ }).check();
+  await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("radio", { name: "Just me" }).check();
   await page.getByLabel("Business name").fill("Island Vending");
   await page.getByRole("button", { name: "Continue" }).click();

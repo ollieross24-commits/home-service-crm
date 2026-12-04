@@ -14,6 +14,7 @@ import type { ActionState } from "@/lib/action-state";
 import { zodFieldErrors } from "@/server/domain/_core/command";
 import { readAddress } from "@/server/actions/address";
 import { SERVICE_CHOICES, isGoal, isTeamSize } from "@/lib/onboarding";
+import { homeFor, isIndustry } from "@/lib/industries";
 
 const accountSchema = z.object({
   name: z.string().trim().min(2, "Enter your name").max(120),
@@ -58,11 +59,16 @@ export async function finishSignupAction(_: ActionState, fd: FormData): Promise<
       timezone: String(o.timezone ?? "America/Halifax"),
       phone: String(o.phone ?? ""),
       email: String(o.email ?? account?.email ?? session?.user.email ?? ""),
-      industries: list("industries") as never,
+      industries: list("industries").filter(isIndustry).length ? list("industries").filter(isIndustry) : undefined,
       goal: isGoal(o.goal) ? o.goal : undefined,
       teamSize: isTeamSize(o.teamSize) ? o.teamSize : undefined,
+      trades: {
+        lightingMode: ["seasonal", "permanent", "both"].includes(String(o.lightingMode)) ? (o.lightingMode as "seasonal") : undefined,
+        binArea: String(o.binArea ?? "").trim().slice(0, 120) || undefined,
+        detailingMode: ["mobile", "shop", "both"].includes(String(o.detailingMode)) ? (o.detailingMode as "mobile") : undefined,
+      },
       services: list("services").filter((x): x is (typeof SERVICE_CHOICES)[number] => (SERVICE_CHOICES as readonly string[]).includes(x)),
     });
-    redirect("/dashboard");
+    redirect(homeFor(list("industries")));
   });
 }

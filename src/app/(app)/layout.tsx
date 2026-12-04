@@ -6,7 +6,7 @@ import { systemDb } from "@/server/db/client";
 import { organizations } from "@/server/db/schema";
 import { billingState } from "@/server/domain/billing";
 import { listMyBusinesses } from "@/server/domain/organizations";
-import { businessKind } from "@/lib/industries";
+import { allowsIndustry, businessKind } from "@/lib/industries";
 import { requireActor } from "@/server/auth/context";
 import { canAny } from "@/server/domain/_core/actor";
 import { listMyNotifications } from "@/server/domain/notifications";
@@ -23,7 +23,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const menu = actor.roleKey && actor.roleKey !== "owner" ? org?.settings.roleMenus?.[actor.roleKey] : undefined;
   const groups = NAV.map((g) => ({
     ...g,
-    items: g.items.filter((i) => canAny(actor, i.anyOf) && (!i.industry || (actor.industries ?? []).includes(i.industry)) && (g.key === "system" || !menu || menu.includes(i.key))),
+    items: g.items.filter((i) => canAny(actor, i.anyOf) && allowsIndustry(i.industry, actor.industries) && (g.key === "system" || !menu || menu.includes(i.key))),
   })).filter((g) => g.items.length > 0);
   const visible = new Set(groups.flatMap((g) => g.items.map((i) => i.key)));
   const quickActions = QUICK_ACTIONS.filter((a) => LIVE_MODULES.has(a.module) && visible.has(a.module) && canAny(actor, a.anyOf)).map(({ label, href, module }) => ({ label, href, module }));

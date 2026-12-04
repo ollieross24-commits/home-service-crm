@@ -45,6 +45,8 @@ export type OrgSettings = {
   monthlyRevenueGoalCents?: number;
   /** Sign-up answers: what they want first and how big the team is. Orders the first-week checklist. */
   onboarding?: { goal?: "paid" | "schedule" | "quotes" | "doors"; teamSize?: "solo" | "small" | "medium" | "large"; hidden?: boolean };
+  /** Answers to each trade's sign-up question. */
+  trades?: { lightingMode?: "seasonal" | "permanent" | "both"; binArea?: string; detailingMode?: "mobile" | "shop" | "both" };
 };
 
 export type Branding = { primaryColor?: string; accentColor?: string };
@@ -73,7 +75,7 @@ export const organizations = pgTable("organizations", {
   branding: jsonb("branding").$type<Branding>().notNull().default({}),
   businessHours: jsonb("business_hours").$type<BusinessHours>().notNull(),
   settings: jsonb("settings").$type<OrgSettings>().notNull().default({}),
-  /** Which business types this account runs: "exterior_cleaning", "vending". Decides which modules show. */
+  /** Which trades this business runs (see src/lib/industries.ts). Decides which modules show. */
   industries: text("industries").array().notNull().default(sql`'{exterior_cleaning}'::text[]`),
   // --- CRM subscription (this business paying the platform) ---
   /** exempt (platform owner / grandfathered) | trialing | active | past_due | canceled */

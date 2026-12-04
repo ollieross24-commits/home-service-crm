@@ -8,6 +8,7 @@ import { PageHeader } from "@/components/ui/misc";
 import { onboardingOverview, teamLeaderboard } from "@/server/domain/team/hub";
 import { getOrganization } from "@/server/domain/organizations";
 import { NAV } from "@/components/shell/nav";
+import { allowsIndustry } from "@/lib/industries";
 import { TeamView } from "./team-view";
 
 export const metadata: Metadata = { title: "Team" };
@@ -33,7 +34,7 @@ export default async function TeamPage({
   const pages = NAV.filter((g) => g.key !== "system").flatMap((g) =>
     g.items
       .filter(
-        (i) => !i.industry || (actor.industries ?? []).includes(i.industry),
+        (i) => allowsIndustry(i.industry, actor.industries),
       )
       .map((i) => ({
         key: i.key,

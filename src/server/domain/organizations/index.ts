@@ -10,10 +10,10 @@ import { defineCommand, query } from "../_core/command";
 import type { Actor } from "../_core/actor";
 import { conflict, forbidden, invalid, notFound, precondition } from "../_core/errors";
 import { slugify } from "@/lib/utils";
-import { INDUSTRY_KEYS } from "@/lib/industries";
+import { INDUSTRY_KEYS, SERVICE_TRADES, type Industry } from "@/lib/industries";
 import { publicSignupOpen } from "@/server/auth/auth";
 import { statutoryHolidays } from "@/lib/holidays";
-import { seedOrgDefaults, seedVendingServices } from "./seed";
+import { seedOrgDefaults, seedServiceIndicators, seedTrade, seedVendingServices, tradesFor } from "./seed";
 import { ensureLedger } from "../ledger";
 import { appUrl } from "@/lib/app-url";
 
@@ -64,7 +64,10 @@ export const setupOrganizationInput = z.object({
   timezone: z.string().min(3).default("America/Halifax"),
   phone: z.string().trim().max(40).optional().or(z.literal("")),
   email: z.email().optional().or(z.literal("")),
-  industries: z.array(z.enum(INDUSTRY_KEYS)).min(1, "Choose at least one").default(["exterior_cleaning"]),
+  /** Left out: worked out from the services picked, or exterior cleaning. */
+  industries: z.array(z.enum(INDUSTRY_KEYS)).min(1, "Choose at least one").optional(),
+  /** Answers to each trade's sign-up question. */
+  trades: z.object({ lightingMode: z.enum(["seasonal", "permanent", "both"]).optional(), binArea: z.string().trim().max(120).optional(), detailingMode: z.enum(["mobile", "shop", "both"]).optional() }).optional(),
   goal: z.enum(["paid", "schedule", "quotes", "doors"]).optional(),
   teamSize: z.enum(["solo", "small", "medium", "large"]).optional(),
   /** Services picked at sign-up; empty means the usual four. */
@@ -83,7 +86,9 @@ export const TRIAL_DAYS = Number(process.env.TRIAL_DAYS ?? 14);
  * customers, money, team and settings.
  */
 export async function setupOrganization(userId: string, raw: z.input<typeof setupOrganizationInput>, opts: { additional?: boolean } = {}) {
-  const input = setupOrganizationInput.parse(raw);
+  const parsed = setupOrganizationInput.parse(raw);
+  const industries = tradesFor(parsed.industries ?? (parsed.services?.length ? [] : ["exterior_cleaning"]), parsed.services) as Industry[];
+  const input = { ...parsed, industries };
   const db = systemDb();
   const [{ n }] = await db.select({ n: count() }).from(organizations);
   const owned = await db
@@ -133,6 +138,7 @@ export async function setupOrganization(userId: string, raw: z.input<typeof setu
         estimateValidDays: 30,
         minBookingNoticeHours: 24,
         ...(input.goal || input.teamSize ? { onboarding: { goal: input.goal, teamSize: input.teamSize } } : {}),
+        ...(input.trades && Object.values(input.trades).some(Boolean) ? { trades: input.trades } : {}),
       },
     });
     const roleIds = await seedSystemRoles(tx, orgId);
@@ -348,6 +354,9 @@ export const updateIndustries = defineCommand({
   input: z.object({ industries: z.array(z.enum(INDUSTRY_KEYS)).min(1, "Choose at least one") }),
   run: async ({ tx, actor, emit }, input) => {
     await tx.update(organizations).set({ industries: input.industries }).where(eq(organizations.id, actor.organizationId));
+    // Switching a trade on seeds its price book once; switching it off only hides it (nothing is deleted).
+    for (const t of SERVICE_TRADES) if (input.industries.includes(t)) await seedTrade(tx, actor.organizationId, t);
+    if (input.industries.some((i) => (SERVICE_TRADES as readonly string[]).includes(i))) await seedServiceIndicators(tx, actor.organizationId);
     if (input.industries.includes("vending")) {
       await seedVendingServices(tx, actor.organizationId);
       // System roles were stored when the business was created; give them their default vending access now.

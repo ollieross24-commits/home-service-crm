@@ -31,7 +31,7 @@ export function TopNav({
   const all = groups.filter((g) => g.key !== "system").flatMap((g) => g.items);
   const flat = all.length <= 9;
   // A vending-only business lives in its vending pages, so those sit in the bar instead of a menu.
-  const vendingOnly = !all.some((i) => i.industry === "exterior_cleaning");
+  const vendingOnly = !all.some((i) => i.industry === "service");
   const isPinned = (g: NavGroup) =>
     g.pinned || (vendingOnly && g.key === "vending");
   const pinned = flat ? all : groups.filter(isPinned).flatMap((g) => g.items);

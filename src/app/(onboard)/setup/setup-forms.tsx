@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowLeft, Building2, CalendarDays, Check, FileText, MapPin, SprayCan, Store, User, Users, UsersRound, Wallet } from "lucide-react";
+import { ArrowLeft, Building2, CalendarDays, Car, Check, FileText, Lightbulb, MapPin, SprayCan, Store, Trash2, User, Users, UsersRound, Wallet } from "lucide-react";
 import { ActionForm, FormError, SubmitButton, useFormState } from "@/components/action-form";
 import { SelectField, TextField } from "@/components/form-fields";
 import { AddressFields } from "@/components/address-fields";
@@ -9,12 +9,15 @@ import { Button } from "@/components/ui/button";
 import { SquallMark } from "@/components/brand/squall-mark";
 import { TIMEZONE_OPTIONS } from "@/lib/timezones";
 import { COUNTRIES, addressErrors, isCountry } from "@/lib/regions";
-import { GOALS, SERVICE_CHOICES, DEFAULT_SERVICES, TEAM_SIZES, firstWeekSteps, type Goal, type TeamSize } from "@/lib/onboarding";
-import type { Industry } from "@/lib/industries";
+import { COMMON_SERVICES, GOALS, TEAM_SIZES, TRADE_QUESTIONS, TRADE_SERVICES, firstWeekSteps, type Goal, type TeamSize } from "@/lib/onboarding";
+import { INDUSTRIES, SERVICE_TRADES, isServiceBusiness, type Industry, type ServiceTrade } from "@/lib/industries";
 import { cn } from "@/lib/utils";
 import { finishSignupAction } from "./actions";
 
-type Step = "kind" | "services" | "team" | "goal" | "name" | "address" | "plan" | "account";
+type Step = "kind" | "services" | "details" | "team" | "goal" | "name" | "address" | "plan" | "account";
+
+const TRADE_ICON: Record<Industry, typeof Wallet> = { exterior_cleaning: SprayCan, holiday_lighting: Lightbulb, bin_cleaning: Trash2, car_detailing: Car, vending: Store };
+const isTrade = (k: string): k is ServiceTrade => (SERVICE_TRADES as readonly string[]).includes(k);
 
 const GOAL_ICON: Record<Goal, typeof Wallet> = { paid: Wallet, schedule: CalendarDays, quotes: FileText, doors: MapPin };
 const TEAM_ICON: Record<TeamSize, typeof User> = { solo: User, small: Users, medium: UsersRound, large: Building2 };
@@ -38,8 +41,9 @@ export function SetupForms({ signedIn, defaultEmail }: { signedIn: boolean; defa
 }
 
 function Flow({ signedIn, defaultEmail }: { signedIn: boolean; defaultEmail?: string }) {
-  const [kind, setKind] = useState<Industry | null>(null);
-  const [services, setServices] = useState<string[]>([...DEFAULT_SERVICES]);
+  const [trades, setTrades] = useState<Industry[]>([]);
+  const [services, setServices] = useState<string[]>([]);
+  const [answers, setAnswers] = useState<{ lightingMode?: string; detailingMode?: string }>({});
   const [team, setTeam] = useState<TeamSize | null>(null);
   const [goal, setGoal] = useState<Goal | null>(null);
   const [name, setName] = useState("");
@@ -50,11 +54,29 @@ function Flow({ signedIn, defaultEmail }: { signedIn: boolean; defaultEmail?: st
   const [dir, setDir] = useState<1 | -1>(1);
   const root = useRef<HTMLDivElement>(null);
 
-  const stepsFor = (k: Industry | null): Step[] => {
-    const s: Step[] = k === "vending" ? ["kind", "team", "name", "address", "plan"] : ["kind", "services", "team", "goal", "name", "address", "plan"];
-    return signedIn ? s : [...s, "account"];
+  const service = trades.length > 0 && isServiceBusiness(trades);
+  const serviceTrades = trades.filter(isTrade);
+  const asks = serviceTrades.some((t) => t in TRADE_QUESTIONS);
+  const steps: Step[] = [
+    "kind",
+    ...(service ? (["services"] as const) : []),
+    ...(asks ? (["details"] as const) : []),
+    "team",
+    ...(service ? (["goal"] as const) : []),
+    "name",
+    "address",
+    "plan",
+    ...(signedIn ? [] : (["account"] as const)),
+  ];
+  /** Ticking a trade ticks its common services; unticking it drops all of its services. */
+  const toggleTrade = (k: Industry) => {
+    const on = trades.includes(k);
+    setTrades((cur) => (on ? cur.filter((x) => x !== k) : INDUSTRIES.map((i) => i.key).filter((x) => x === k || cur.includes(x))));
+    if (isTrade(k)) {
+      const mine = TRADE_SERVICES[k] as readonly string[];
+      setServices((cur) => (on ? cur.filter((x) => !mine.includes(x)) : [...cur, ...COMMON_SERVICES[k].filter((x) => !cur.includes(x))]));
+    }
   };
-  const steps = stepsFor(kind);
   const [step, setStep] = useState<Step>("kind");
   const at = steps.indexOf(step);
   const last = at === steps.length - 1;
@@ -74,16 +96,16 @@ function Flow({ signedIn, defaultEmail }: { signedIn: boolean; defaultEmail?: st
   };
   const back = () => at > 0 && go(steps[at - 1], -1);
   /** Single-choice screens move on by themselves, after the tap has had a moment to show. */
-  const pickThenNext = (fn: () => void, from: Step, newKind: Industry | null = kind) => {
+  const pickThenNext = (fn: () => void, from: Step) => {
     fn();
-    const list = stepsFor(newKind);
-    const to = list[list.indexOf(from) + 1];
+    const to = steps[steps.indexOf(from) + 1];
     setDir(1);
     setProblem(null);
     setTimeout(() => setStep((cur) => (cur === from && to ? to : cur)), 220);
   };
 
   function check(s: Step): string | null {
+    if (s === "kind" && trades.length === 0) return "Pick at least one. You can add more later.";
     if (s === "services" && services.length === 0) return "Pick at least one. You can add more later.";
     if (s === "name" && name.trim().length < 2) return "Enter your business name.";
     if (s === "address") {
@@ -118,7 +140,7 @@ function Flow({ signedIn, defaultEmail }: { signedIn: boolean; defaultEmail?: st
   }, [step]);
 
   const regionName = (COUNTRIES[isCountry(region.country) ? region.country : "CA"].regions.find((r) => r[0] === region.code)?.[1]) ?? "your area";
-  const firstStep = firstWeekSteps(goal ?? undefined, team ?? undefined, { pricedServices: 0, customers: 0, quotesSent: 0, jobs: 0, invoices: 0, cardPayments: false, teammates: 0, doors: 0 })[0];
+  const firstStep = firstWeekSteps(goal ?? undefined, team ?? undefined, { pricedServices: 0, customers: 0, quotesSent: 0, jobs: 0, invoices: 0, cardPayments: false, teammates: 0, doors: 0 }, trades)[0];
   const pct = Math.round(((at + (last ? 1 : 0)) / steps.length) * 100);
   const tzLabel = TIMEZONE_OPTIONS.find(([v]) => v === tz)?.[1] ?? tz;
 
@@ -170,11 +192,12 @@ function Flow({ signedIn, defaultEmail }: { signedIn: boolean; defaultEmail?: st
           "kind",
           "What kind of business do you run?",
           <>
-            A few quick questions, about a minute. Joining someone else&apos;s team? Open the invite link they sent you instead.
+            Pick everything you do: it all runs under one business name. A few quick questions, about a minute. Joining someone else&apos;s team? Open the invite link they sent you instead.
           </>,
-          <div className="space-y-3" role="radiogroup" aria-labelledby="q-kind">
-            <Choice type="radio" name="industries[]" value="exterior_cleaning" checked={kind === "exterior_cleaning"} onChange={() => pickThenNext(() => setKind("exterior_cleaning"), "kind", "exterior_cleaning")} icon={SprayCan} title="Service business" note="You do the work on site: cleaning, washing, lights." />
-            <Choice type="radio" name="industries[]" value="vending" checked={kind === "vending"} onChange={() => pickThenNext(() => setKind("vending"), "kind", "vending")} icon={Store} title="Vending & kiosks" note="Machines in other people's locations, restocked on a route." />
+          <div className="space-y-3" role="group" aria-labelledby="q-kind">
+            {INDUSTRIES.map((i) => (
+              <Choice key={i.key} type="checkbox" name="industries[]" value={i.key} checked={trades.includes(i.key)} onChange={() => toggleTrade(i.key)} icon={TRADE_ICON[i.key]} title={i.label} note={i.description} />
+            ))}
             <p className="pt-3 text-center text-[13.5px] text-muted-foreground">
               Already have an account?{" "}
               <Link href="/login" className="font-medium text-primary hover:underline">
@@ -184,24 +207,45 @@ function Flow({ signedIn, defaultEmail }: { signedIn: boolean; defaultEmail?: st
           </div>,
         )}
 
-        {kind !== "vending" &&
+        {service &&
           screen(
             "services",
             "What do you offer?",
             "Pick all that apply. They go straight into your price book.",
-            <div className="flex flex-wrap gap-2.5">
-              {SERVICE_CHOICES.map((s) => {
-                const on = services.includes(s);
-                return (
-                  <label key={s} className={cn("ob-press relative inline-flex min-h-12 cursor-pointer items-center gap-2 rounded-full border-2 px-4 text-[15px] font-medium transition-colors", on ? "border-primary bg-primary-soft text-primary-soft-foreground" : "border-border bg-surface hover:border-border-strong", "has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary/40")}>
-                    <input type="checkbox" name="services[]" value={s} checked={on} onChange={() => setServices((cur) => (on ? cur.filter((x) => x !== s) : [...cur, s]))} className="peer absolute inset-0 size-full cursor-pointer appearance-none rounded-full opacity-0" />
-                    <span className={cn("grid size-5 place-items-center rounded-full transition-colors", on ? "bg-primary text-primary-foreground" : "border border-border-strong")} aria-hidden>
-                      {on && <Check className="size-3.5" strokeWidth={3} />}
-                    </span>
-                    {s}
-                  </label>
-                );
-              })}
+            <div className="space-y-5">
+              {serviceTrades.map((t) => (
+                <fieldset key={t}>
+                  {serviceTrades.length > 1 && <legend className="mb-2 text-[13px] font-semibold uppercase tracking-wide text-muted-foreground">{INDUSTRIES.find((i) => i.key === t)?.label}</legend>}
+                  <div className="flex flex-wrap gap-2.5">
+                    {TRADE_SERVICES[t].map((s) => {
+                      const on = services.includes(s);
+                      return (
+                        <label key={s} className={cn("ob-press relative inline-flex min-h-12 cursor-pointer items-center gap-2 rounded-full border-2 px-4 text-[15px] font-medium transition-colors", on ? "border-primary bg-primary-soft text-primary-soft-foreground" : "border-border bg-surface hover:border-border-strong", "has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary/40")}>
+                          <input type="checkbox" name="services[]" value={s} checked={on} onChange={() => setServices((cur) => (on ? cur.filter((x) => x !== s) : [...cur, s]))} className="peer absolute inset-0 size-full cursor-pointer appearance-none rounded-full opacity-0" />
+                          <span className={cn("grid size-5 place-items-center rounded-full transition-colors", on ? "bg-primary text-primary-foreground" : "border border-border-strong")} aria-hidden>
+                            {on && <Check className="size-3.5" strokeWidth={3} />}
+                          </span>
+                          {s}
+                        </label>
+                      );
+                    })}
+                  </div>
+                </fieldset>
+              ))}
+            </div>,
+          )}
+
+        {asks &&
+          screen(
+            "details",
+            "A little about how you work",
+            "This shapes your first week. You can change it later in Settings.",
+            <div className="space-y-6">
+              {serviceTrades.includes("holiday_lighting") && <Pick name="lightingMode" q={TRADE_QUESTIONS.holiday_lighting} value={answers.lightingMode} onChange={(v) => setAnswers((a) => ({ ...a, lightingMode: v }))} />}
+              {serviceTrades.includes("bin_cleaning") && (
+                <TextField name="binArea" label={TRADE_QUESTIONS.bin_cleaning.label} hint={TRADE_QUESTIONS.bin_cleaning.hint} placeholder="e.g. Charlottetown" className="[&_input]:h-12 [&_input]:text-[16px]" />
+              )}
+              {serviceTrades.includes("car_detailing") && <Pick name="detailingMode" q={TRADE_QUESTIONS.car_detailing} value={answers.detailingMode} onChange={(v) => setAnswers((a) => ({ ...a, detailingMode: v }))} />}
             </div>,
           )}
 
@@ -216,7 +260,7 @@ function Flow({ signedIn, defaultEmail }: { signedIn: boolean; defaultEmail?: st
           </div>,
         )}
 
-        {kind !== "vending" &&
+        {service &&
           screen(
             "goal",
             "What should Squall sort out first?",
@@ -274,15 +318,15 @@ function Flow({ signedIn, defaultEmail }: { signedIn: boolean; defaultEmail?: st
           name.trim() ? `${name.trim()} is ready to go` : "Your business is ready to go",
           signedIn ? "Here's what's set up for you." : "Here's what's set up. Save it with an account on the next screen.",
           <ul className="divide-y divide-border border-y border-border">
-            {(kind === "vending"
-              ? ["Your price book, with machine sales and service calls", "Lead stages for finding new locations", "Restock board and route planning"]
-              : [
-                  `${services.length} service${services.length === 1 ? "" : "s"} in your price book: ${services.slice(0, 3).join(", ")}${services.length > 3 ? "…" : ""}`,
-                  `Sales tax for ${regionName}`,
-                  "Statutory holidays marked as closed days",
-                  `Your first week, starting with “${firstStep.title.toLowerCase()}”`,
-                ]
-            ).map((line, i) => (
+            {[
+              ...(service ? [`${services.length} service${services.length === 1 ? "" : "s"} in your price book: ${services.slice(0, 3).join(", ")}${services.length > 3 ? "…" : ""}`] : []),
+              ...(serviceTrades.includes("holiday_lighting") ? ["Roofline measuring on the satellite map and light mockups"] : []),
+              ...(serviceTrades.includes("bin_cleaning") ? ["Garbage pickup schedule and bin routes"] : []),
+              ...(serviceTrades.includes("car_detailing") ? ["Vehicles on every customer and prices by vehicle size"] : []),
+              ...(trades.includes("vending") ? ["Machine sales and service calls in your price book", "Restock board and route planning"] : []),
+              `Sales tax for ${regionName}`,
+              ...(service ? ["Statutory holidays marked as closed days", `Your first week, starting with “${firstStep.title.toLowerCase()}”`] : ["Lead stages for finding new locations"]),
+            ].map((line, i) => (
               <li key={line} className={cn("flex items-start gap-3 py-3.5 text-[15.5px]", step === "plan" && "ob-tick")} style={{ animationDelay: `${150 + i * 140}ms` }}>
                 <span className="grid size-7 shrink-0 place-items-center rounded-full bg-success text-white" aria-hidden>
                   <Check className="size-4" strokeWidth={3} />
@@ -320,7 +364,7 @@ function Flow({ signedIn, defaultEmail }: { signedIn: boolean; defaultEmail?: st
           </SubmitButton>
         ) : step === "kind" || step === "team" || step === "goal" ? (
           // Tapping an answer moves on; the button is there for keyboards and second thoughts.
-          <Button type="button" size="lg" className="ob-press h-12 w-full text-[16px]" onClick={next} disabled={(step === "kind" && !kind) || (step === "team" && !team) || (step === "goal" && !goal)}>
+          <Button type="button" size="lg" className="ob-press h-12 w-full text-[16px]" onClick={next} disabled={(step === "team" && !team) || (step === "goal" && !goal)}>
             Continue
           </Button>
         ) : (
@@ -333,7 +377,24 @@ function Flow({ signedIn, defaultEmail }: { signedIn: boolean; defaultEmail?: st
   );
 }
 
-function Choice({ type, name, value, checked, onChange, icon: Icon, title, note, stacked }: { type: "radio"; name: string; value: string; checked: boolean; onChange: () => void; icon: typeof User; title: string; note?: string; stacked?: boolean }) {
+/** One of a trade's sign-up questions with a few fixed answers. */
+function Pick({ name, q, value, onChange }: { name: string; q: { label: string; options: readonly (readonly [string, string])[] }; value?: string; onChange: (v: string) => void }) {
+  return (
+    <fieldset>
+      <legend className="mb-2.5 text-[15px] font-semibold">{q.label}</legend>
+      <div className="flex flex-wrap gap-2.5">
+        {q.options.map(([v, l]) => (
+          <label key={v} className={cn("ob-press relative inline-flex min-h-12 cursor-pointer items-center rounded-full border-2 px-4 text-[15px] font-medium transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary/40", value === v ? "border-primary bg-primary-soft text-primary-soft-foreground" : "border-border bg-surface hover:border-border-strong")}>
+            <input type="radio" name={name} value={v} checked={value === v} onChange={() => onChange(v)} className="absolute inset-0 size-full cursor-pointer appearance-none rounded-full opacity-0" />
+            {l}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+function Choice({ type, name, value, checked, onChange, icon: Icon, title, note, stacked }: { type: "radio" | "checkbox"; name: string; value: string; checked: boolean; onChange: () => void; icon: typeof User; title: string; note?: string; stacked?: boolean }) {
   return (
     <label
       className={cn(
