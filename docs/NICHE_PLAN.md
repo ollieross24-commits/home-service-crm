@@ -39,8 +39,50 @@ The app already has business kinds in `src/lib/industries.ts` (`exterior_cleanin
 Each niche also needs, for selling:
 
 - A landing page aimed at its searches ("holiday lighting software", "permanent lights CRM", "trash bin cleaning software", "mobile detailing app").
-- Sign-up that asks the trade first and shapes the trial around it.
+- Sign-up that asks the trade first and shapes the trial around it (see 3.1).
 - Demo data for that trade, so the trial isn't empty.
+
+### 3.1 Onboarding: one business name, many services
+
+Every new trade is added to sign-up as it ships. One business name can offer any mix of trades on one subscription.
+
+**Today**: sign-up (`src/app/(onboard)/setup/setup-forms.tsx`) asks one question, "Service business" or "Vending & kiosks" (pick one), then a list of services (window cleaning, pressure washing, … Christmas lights).
+
+**Planned sign-up steps:**
+
+1. **What do you do?** Pick every trade that applies, as cards with a picture each:
+   - Exterior cleaning (windows, pressure washing, gutters, soft wash, roofs, solar panels)
+   - Holiday & permanent lighting
+   - Trash bin cleaning
+   - Car detailing
+   - Vending & kiosks
+2. **Which services?** One list, grouped under each picked trade, with the common ones ticked. These become the price book.
+3. **A short question per trade**, only for trades picked:
+   - Lighting: seasonal, permanent, or both? Which permanent brands do you sell?
+   - Trash bins: which town or area do you serve? Import its pickup schedule now, or later.
+   - Car detailing: mobile, shop, or both?
+4. Team size, goal, business name, address (as today).
+5. **Your setup**: a summary of what they get for each trade (price book, screens, checklists, automations), then create the account.
+
+**What picking a trade does:**
+
+- Switches on that trade's screens and menu items (e.g. Lighting mockups, Bin routes, Vehicles).
+- Seeds its starting data: services and prices, checklists, lead stages, automations, demo data.
+- Adds its steps to the first-week checklist, mixed with the goal steps (five steps at most, as today). For example: lighting "Set your price per foot" and "Measure your first house"; bins "Import your area's pickup schedule"; detailing "Set package prices by vehicle size".
+- The home screen leads with the busiest trade's work (e.g. the restock board for vending-only, today's route for bins-only, the dashboard for a mix).
+
+**Later, in Settings → Services & trades**: switch trades on or off at any time. Switching one on seeds its data once (like `seedVendingServices` today). Switching one off hides its screens; nothing is deleted, and switching it back on brings everything back.
+
+### 3.2 More than one business name: secondary plan
+
+- The subscription covers **one business name with any number of trades**.
+- **Each extra business name** (a separate brand, with its own customers, price book, invoices, books and HST number) costs a **secondary plan**, billed on the owner's existing subscription as an add-on, so there is one bill and one card.
+- **Add a business** (the business switcher) shows the secondary plan price and asks the owner to confirm before the business is created. No separate free trial for extra businesses; if the owner is still in their trial, the extra business shares it.
+- Removing an extra business (archive) stops its secondary plan charge from the next billing period.
+- The platform owner's own businesses stay exempt, as today.
+- Where someone wants two trades under one brand, the app steers them to adding a trade, not a business, so they don't pay twice by mistake.
+
+**Changes to billing today**: each business currently has its own trial and its own full subscription (`src/server/domain/billing`). This becomes: the owner's first business holds the main subscription; each extra business they own adds one quantity of the secondary-plan price to that same Stripe subscription (needs a second price id beside `STRIPE_BILLING_PRICE_ID`). A business whose owner's subscription lapses is limited the same way the main one is.
 
 ## 4. Holiday & permanent lighting
 
@@ -170,7 +212,7 @@ Towns and waste authorities publish schedules in different shapes, so the import
 
 ## 7. Order
 
-1. **Trade-pack foundation**: trade selection at sign-up and in Settings, per-trade starting data, per-trade screens switched on, wording changes. Needed by all three.
+1. **Trade-pack foundation**: multi-trade sign-up (3.1), Settings → Services & trades, per-trade starting data, per-trade screens switched on, wording changes, and the secondary plan for extra business names (3.2). Needed by all three.
 2. **Holiday & permanent lighting.** Largest ticket, and existing window/gutter customers can add it for winter. Seasonal first (install/takedown pairing, inventory, quote builder), then permanent.
 3. **Trash bin cleaning.** Mostly reuses service plans and auto-billing; the new work is garbage-day scheduling, skips and route mode.
 4. **Car detailing.** Most new records (vehicles, check-in); the most competition, so build last.
@@ -180,7 +222,9 @@ Each step gets its own design and plan before it is built.
 
 ## 8. Open questions
 
-- Pricing: one subscription for every trade, or a higher tier for some (e.g. permanent lighting)?
+- Pricing: main plan and secondary plan prices? Same main price whatever trades are picked?
+- Vending: today it's always a separate business. Allow it as a trade under the same business name as service trades, or keep it separate (and charge the secondary plan)?
+- A business someone else owns that you're only a member of: never counts toward your secondary plans (assumed).
 - Lighting season is Oct–Jan. Ship seasonal lighting before next September to sell for the 2027 season?
 - Satellite imagery: Google Map Tiles API or Mapbox? Both charge per map load; who pays — included in the subscription, or a limit per plan?
 - Map measuring and the photo mockup are the two largest lighting features. Ship both for the first lighting release, or measuring first?
