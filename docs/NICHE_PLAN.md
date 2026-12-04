@@ -136,8 +136,18 @@ Satellite photos are taken from straight above, so a sloped edge looks shorter t
 - **Price rules**: price per foot per run type and product; extra charge for 2+ storeys or steep roofs; minimum job charge; a waste allowance (e.g. +5%) added to footage.
 - **Totals**: footage per run type and per product, so the crew knows how much light and clip to load.
 - **Check on site**: the measured footage shows on the install job; the crew can correct it, and the business sees how far off map measuring was over time.
-- **Imagery**: OpenStreetMap (used for today's maps) has no satellite photos. Needs a paid satellite source with an API key: Google Map Tiles API (best imagery; also unlocks the Solar API for pitch and Google's 3D tiles later) or Mapbox Satellite. Choose in the design. Rural imagery can be blurry; the estimator can always fall back to the photo mockup or on-site numbers.
-- **Later**: Google's 3D photorealistic tiles allow measuring true 3D lengths directly, with no pitch guess. A bigger build; not in the first version.
+- **Imagery, at no cost to Squall**: OpenStreetMap (used for today's maps) has no satellite photos. The owner doesn't want to pay for imagery, so:
+  1. **Default: Esri satellite basemap on the ArcGIS Location Platform free tier** (about 2 million map tiles a month free, then $0.15 per 1,000; a house measurement loads roughly 20–60 tiles, so tens of thousands of measurements a month stay free). Works with the existing Leaflet maps. Needs a free ArcGIS developer account and Esri's attribution on the map.
+  2. **Hard monthly cap in Squall**: the app counts satellite map opens across all businesses and stops offering the satellite view before the free allowance runs out, so no bill can ever arrive. When capped, measuring falls back to the photo (option 4) until the next month.
+  3. **Optional: a business's own Google key** (Settings). A business that wants Google's imagery pastes its own Google Maps key; Google gives every account about 10,000 free map loads a month, and any charge above that is the business's, not Squall's.
+  4. **Always free: measuring from the photo** (4.2): mark a known size (garage door, front door) and draw. Needs no imagery service at all.
+  - **Google option with Squall's own key, still $0**: the Google Maps JavaScript API (satellite view + `geometry` library, `spherical.computeLength()`) gets about 10,000 free map loads a month. Google needs a billing account with a card even for free use, but a request quota set in Google Cloud Console (e.g. 300 loads a day) blocks anything above the free amount, so it can't charge. When Google's daily quota is used up, the app switches to Esri for the rest of the day.
+  - **The measuring math is Squall's own**: length along the earth's surface (the same formula as Google's `computeLength`), plus the pitch and arch math above. It works the same on any imagery, so switching providers changes nothing for the user.
+  - Not allowed by any provider's terms: downloading or saving their imagery to avoid fees. The app shows live tiles only.
+  - The Google Earth app is free for people to use, but its imagery can't be put inside another app for free; Google charges apps through the Maps Platform (option 3).
+  - Government aerial photos (e.g. PEI's orthophotos) are often sharper than satellite in rural areas, but PEI's are copyright of the province with no public map service found; worth asking the province later.
+  - Free-tier amounts change; check the current terms before launch.
+- **Later**: Google's 3D photorealistic tiles allow measuring true 3D lengths directly, with no pitch guess. Paid, and a bigger build; only for businesses using their own Google key.
 - "Google Earth" itself has no measuring API; the Google Maps Platform tiles above are how apps get the same imagery.
 
 ### 4.2 Photo mockup
@@ -226,6 +236,5 @@ Each step gets its own design and plan before it is built.
 - Vending: today it's always a separate business. Allow it as a trade under the same business name as service trades, or keep it separate (and charge the secondary plan)?
 - A business someone else owns that you're only a member of: never counts toward your secondary plans (assumed).
 - Lighting season is Oct–Jan. Ship seasonal lighting before next September to sell for the 2027 season?
-- Satellite imagery: Google Map Tiles API or Mapbox? Both charge per map load; who pays — included in the subscription, or a limit per plan?
 - Map measuring and the photo mockup are the two largest lighting features. Ship both for the first lighting release, or measuring first?
 - Detailing: mobile only, shop only, or both from the start?
