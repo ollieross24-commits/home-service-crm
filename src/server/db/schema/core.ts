@@ -48,7 +48,12 @@ export type OrgSettings = {
   /** Meta (Facebook/Instagram) Pixel for the business's ads: hosted forms report a Lead to it. */
   metaPixelId?: string | null;
   /** What the owner knows is coming (closed months, hires), used by the 12-month forecast. */
-  forecastPlan?: { closedMonths?: number[]; changes?: { id: string; month: string; kind: "tech" | "rep" | "truck" | "price" | "other"; label: string; effect: number }[] };
+  forecastPlan?: { closedMonths?: number[]; changes?: { id: string; month: string; kind: "tech" | "rep" | "truck" | "price" | "other"; label: string; effect: number; qty?: number }[] };
+  /**
+   * The owner's revenue goal and the numbers the goal planner works from. Blank numbers fall back to the
+   * business's own history (win rate starts at 30%).
+   */
+  goalPlan?: { goalCents?: number | null; period?: "month" | "year"; winRate?: number | null; workDaysPerWeek?: number | null; jobsPerTechDay?: number | null; avgJobCents?: number | null; plansPerMonth?: number | null };
   /** Sign-up answers: what they want first and how big the team is. Orders the first-week checklist. */
   onboarding?: { goal?: "paid" | "schedule" | "quotes" | "doors"; teamSize?: "solo" | "small" | "medium" | "large"; hidden?: boolean };
 };

@@ -455,6 +455,7 @@ function ForecastView({ f, currency }: { f: RevenueForecast; currency: string })
           <p className="mt-1 text-[13px] text-muted-foreground">
             {f.growth >= 0.003 ? `Growing about ${(f.growth * 100).toFixed(1)}% a month` : f.growth <= -0.003 ? `Shrinking about ${(Math.abs(f.growth) * 100).toFixed(1)}% a month` : "Holding steady"}
             {f.seasonal ? ", with your busy and slow seasons built in" : ""}.
+            {f.newPlansCents > 0 && ` Includes ${shortMoney(f.newPlansCents, currency)} from service plans you'll sign at your current pace.`}
           </p>
           <p className="mt-1 text-[13px] text-muted-foreground">
             {planned || closedCount
@@ -509,7 +510,12 @@ function ForecastView({ f, currency }: { f: RevenueForecast; currency: string })
       {/* The walls: the monthly revenue levels where service businesses stall until they add people. */}
       <div className="mt-4 border-t border-border px-4 py-4 sm:px-6">
         <h3 className="text-[13.5px] font-semibold">Revenue walls</h3>
-        <p className="mt-0.5 text-[12.5px] text-muted-foreground">Growth usually stalls just under each one, then takes off once you push past it.</p>
+        <p className="mt-0.5 text-[12.5px] text-muted-foreground">
+          Growth usually stalls just under each one, then takes off once you push past it.{" "}
+          <Link href="/settings/growth" className="font-medium text-primary underline-offset-4 hover:underline">
+            Plan your goal
+          </Link>
+        </p>
         <ol className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {f.barriers.map((b) => (
             <li key={b.cents} className={cn("flex gap-3 rounded-xl border p-3", b.status === "next" ? "border-warning/50 bg-warning-soft/40" : "border-border")}>
@@ -522,6 +528,11 @@ function ForecastView({ f, currency }: { f: RevenueForecast; currency: string })
                 <span className={cn("mt-0.5 block text-[12.5px] font-medium", b.status === "broken" ? "text-success" : b.status === "next" ? "text-warning" : "text-subtle-foreground")}>
                   {b.status === "broken" ? `Broken in ${monthName(b.brokenIn!, { month: "long", year: "numeric" })}` : b.expectedIn === f.months[0].key ? "Breaking through it now. Hold it for three months to make it stick." : b.expectedIn ? `Expected to break in ${monthName(b.expectedIn, { month: "long", year: "numeric" })}` : b.status === "next" ? "Your next wall. Not reached this year at your current pace." : "Further out"}
                 </span>
+                {b.status === "next" && (
+                  <span className="mt-1 block text-[12.5px]">
+                    To break it: {b.how.slice(0, 2).map((x) => x.charAt(0).toLowerCase() + x.slice(1)).join("; ")}.
+                  </span>
+                )}
               </span>
             </li>
           ))}

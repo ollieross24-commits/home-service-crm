@@ -5,7 +5,8 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Input, Select } from "@/components/ui/input";
-import { CHANGE_KINDS, type ChangeKind, type PlannedChange } from "@/lib/forecast";
+import { CHANGE_KINDS, changeDollars, type BusinessFacts, type ChangeKind, type PlannedChange } from "@/lib/forecast";
+import { formatMoney } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { saveGrowthPlanAction } from "./actions";
 
@@ -17,9 +18,12 @@ const nextMonth = () => {
 };
 
 /** Months closed for weather and planned changes (hires, trucks, price rises) that the 12-month forecast builds in. */
-export function GrowthPlanEditor({ initial, canEdit }: { initial: { closedMonths: number[]; changes: PlannedChange[] }; canEdit: boolean }) {
+export function GrowthPlanEditor({ initial, facts, canEdit }: { initial: { closedMonths: number[]; changes: PlannedChange[] }; facts: BusinessFacts; canEdit: boolean }) {
   const [closed, setClosed] = useState<number[]>(initial.closedMonths);
-  const [changes, setChanges] = useState<PlannedChange[]>(initial.changes);
+  // Changes saved as a bare percent are shown as their kind's plain question with its usual answer.
+  const [changes, setChanges] = useState<PlannedChange[]>(() =>
+    initial.changes.map((c) => (c.qty !== undefined && c.qty !== null ? c : { ...c, qty: c.kind === "price" ? Math.round(c.effect * 100) : CHANGE_KINDS.find((k) => k.kind === c.kind)!.qty })),
+  );
   const [dirty, setDirty] = useState(false);
   const [pending, start] = useTransition();
   const touch = () => setDirty(true);
@@ -34,12 +38,12 @@ export function GrowthPlanEditor({ initial, canEdit }: { initial: { closedMonths
   };
   const add = () => {
     const k = CHANGE_KINDS[0];
-    setChanges((cs) => [...cs, { id: crypto.randomUUID().slice(0, 8), month: nextMonth(), kind: k.kind, label: k.name, effect: k.effect }]);
+    setChanges((cs) => [...cs, { id: crypto.randomUUID().slice(0, 8), month: nextMonth(), kind: k.kind, label: k.name, effect: k.effect, qty: k.qty }]);
     touch();
   };
   const save = () =>
     start(async () => {
-      const r = await saveGrowthPlanAction({ closedMonths: closed, changes });
+      const r = await saveGrowthPlanAction({ closedMonths: closed, changes: changes.map(({ addCents: _, ...c }) => ({ ...c, effect: c.kind === "price" ? (c.qty ?? 0) / 100 : 0 })) });
       if (r.ok) {
         toast.success("Plan saved. The forecast on your dashboard now includes it.");
         setDirty(false);
@@ -78,7 +82,7 @@ export function GrowthPlanEditor({ initial, canEdit }: { initial: { closedMonths
       <Card>
         <CardHeader
           title="What's coming"
-          description="Hires and other changes you're planning. From their month on, the forecast lifts revenue by the amount you set: half in the first month while they settle in, all of it after."
+          description="Hires and other changes you're planning, in plain numbers: how many houses a new tech does a day, how many quotes a rep gives a week. Squall turns that into dollars with your average job and win rate, and adds it to the forecast from that month: half in the first month while they settle in, all of it after."
           actions={
             canEdit && (
               <Button variant="secondary" size="sm" onClick={add}>
@@ -94,7 +98,7 @@ export function GrowthPlanEditor({ initial, canEdit }: { initial: { closedMonths
         ) : (
           <ul className="divide-y divide-border">
             {changes.map((c) => (
-              <li key={c.id} className="grid gap-2 px-5 py-3.5 sm:grid-cols-[9.5rem_11rem_minmax(0,1fr)_7rem_auto] sm:items-end">
+              <li key={c.id} className="grid gap-2 px-5 py-3.5 sm:grid-cols-[9.5rem_11rem_minmax(0,1fr)_10rem_auto] sm:items-end">
                 <label className="text-[12.5px] text-muted-foreground">
                   Month
                   <Input type="month" value={c.month} disabled={!canEdit} onChange={(e) => update(c.id, { month: e.target.value })} className="mt-1" />
@@ -109,7 +113,7 @@ export function GrowthPlanEditor({ initial, canEdit }: { initial: { closedMonths
                       const k = CHANGE_KINDS.find((x) => x.kind === e.target.value)!;
                       const was = CHANGE_KINDS.find((x) => x.kind === c.kind)!;
                       // Swap in the new kind's usual lift and name, unless they'd typed their own.
-                      update(c.id, { kind: k.kind as ChangeKind, effect: k.effect, label: c.label === was.name ? k.name : c.label });
+                      update(c.id, { kind: k.kind as ChangeKind, effect: k.effect, qty: k.qty, label: c.label === was.name ? k.name : c.label });
                     }}
                   >
                     {CHANGE_KINDS.map((k) => (
@@ -124,19 +128,21 @@ export function GrowthPlanEditor({ initial, canEdit }: { initial: { closedMonths
                   <Input value={c.label} maxLength={80} disabled={!canEdit} onChange={(e) => update(c.id, { label: e.target.value })} placeholder="Hire 2nd tech" className="mt-1" />
                 </label>
                 <label className="text-[12.5px] text-muted-foreground">
-                  Revenue lift
+                  {CHANGE_KINDS.find((x) => x.kind === c.kind)!.ask}
                   <span className="relative mt-1 block">
+                    {c.kind === "other" && <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[13px] text-muted-foreground">$</span>}
                     <Input
                       type="number"
-                      inputMode="numeric"
-                      value={Math.round(c.effect * 100)}
+                      inputMode="decimal"
+                      value={c.qty ?? 0}
                       disabled={!canEdit}
-                      onChange={(e) => update(c.id, { effect: Number(e.target.value || 0) / 100 })}
-                      className="pr-7 tabular"
-                      aria-label="Revenue lift in percent"
+                      onChange={(e) => update(c.id, { qty: Number(e.target.value || 0) })}
+                      className={cn("tabular", c.kind === "price" && "pr-7", c.kind === "other" && "pl-6")}
+                      aria-label={CHANGE_KINDS.find((x) => x.kind === c.kind)!.ask}
                     />
-                    <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[13px] text-muted-foreground">%</span>
+                    {c.kind === "price" && <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[13px] text-muted-foreground">%</span>}
                   </span>
+                  <span className="mt-1 block text-[12px] text-foreground">+{formatMoney(changeDollars(c.kind, c.qty ?? 0, facts), "CAD", { showCents: false })} a month</span>
                 </label>
                 {canEdit && (
                   <Button

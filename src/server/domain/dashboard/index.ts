@@ -3,9 +3,9 @@ import { q } from "@/server/db/qualified";
 import { TZDate } from "@date-fns/tz";
 import { addDays, addMonths, addWeeks, addYears, startOfMonth, startOfWeek, startOfYear } from "date-fns";
 import { and, asc, eq, gte, inArray, isNull, lt, sql } from "drizzle-orm";
-import { customers, estimates, jobs, leads, memberships, servicePlans, tasks, organizations, user } from "@/server/db/schema";
+import { customers, estimates, jobs, leads, memberships, roles, servicePlans, tasks, organizations, user } from "@/server/db/schema";
 import { visitsPerYear, type Frequency, type Unit } from "@/lib/plan-schedule";
-import { forecastRevenue, monthPace, type Forecast } from "@/lib/forecast";
+import { forecastRevenue, monthPace, resolveChanges, type BusinessFacts, type Forecast } from "@/lib/forecast";
 import { query } from "../_core/command";
 import { can, type Actor } from "../_core/actor";
 
@@ -360,9 +360,84 @@ export async function revenueForecast(actor: Actor): Promise<RevenueForecast | n
     }
     const [org] = await tx.select({ settings: organizations.settings }).from(organizations).where(eq(organizations.id, actor.organizationId));
     const plan = org?.settings.forecastPlan ?? {};
-    const f = forecastRevenue(history, 12, plan);
+    const facts = await factsIn(tx, actor.organizationId, tz, org?.settings.goalPlan ?? {});
+    const f = forecastRevenue(history, 12, {
+      closedMonths: plan.closedMonths,
+      changes: resolveChanges(plan.changes ?? [], facts),
+      planGrowth: facts.plansPerMonth > 0 && facts.avgPlanMonthlyCents > 0 ? { perMonth: facts.plansPerMonth, monthlyCents: facts.avgPlanMonthlyCents } : null,
+    });
     const elapsed = (Date.now() - month.start.getTime()) / (month.end.getTime() - month.start.getTime());
     const thisMonth = f.status === "ready" ? monthPace(f.months[0].expected, byKey.get(thisKey) ?? 0, elapsed) : null;
     return { ...f, thisMonth, past: history.slice(-12), firstSale: firstKey };
+  });
+}
+
+// ---------- Goal planner facts ----------
+
+type GoalSettings = NonNullable<import("@/server/db/schema").OrgSettings["goalPlan"]>;
+
+export type GrowthFacts = BusinessFacts & {
+  /** From the business's history, before the owner's own numbers are applied. */
+  history: { avgJobCents: number | null; winRate: number | null; quotes: number; plansPerMonth: number };
+  jobsPerTechDay: number;
+  planMonthlyCents: number;
+  avgPlanMonthlyCents: number;
+  plansPerMonth: number;
+  techs: number;
+  activePlans: number;
+};
+
+/** The numbers the goal planner and the forecast's planned changes work from: the owner's own, else the history's. */
+const list = <T,>(r: Iterable<T>) => [...r];
+
+async function factsIn(tx: Tx, org: string, tz: string, g: GoalSettings): Promise<GrowthFacts> {
+  const ago = (days: number) => new Date(Date.now() - days * 86400_000).toISOString();
+  const [jobRow] = list(
+    await tx.execute<{ n: number; avg: number | null; rev: number }>(sql`
+      select count(*)::int as n, avg(subtotal_cents - discount_cents)::bigint as avg,
+        coalesce(sum(subtotal_cents - discount_cents) filter (where completed_at >= ${ago(91)}::timestamptz), 0)::bigint as rev
+      from jobs where organization_id = ${org} and deleted_at is null and status = 'completed' and completed_at >= ${ago(365)}::timestamptz and subtotal_cents > 0`),
+  );
+  const [est] = list(
+    await tx.execute<{ won: number; decided: number }>(sql`
+      select count(*) filter (where status in ('accepted','converted'))::int as won,
+        count(*) filter (where status in ('accepted','converted','declined','expired'))::int as decided
+      from estimates where organization_id = ${org} and deleted_at is null and sent_at >= ${ago(365)}::timestamptz`),
+  );
+  const [planRow] = list(
+    await tx.execute<{ signed: number }>(sql`select count(*)::int as signed from service_plans where organization_id = ${org} and deleted_at is null and activated_at >= ${ago(182)}::timestamptz`),
+  );
+  const [techRow] = list(
+    await tx.execute<{ n: number }>(sql`select count(*)::int as n from memberships m join roles r on r.id = m.role_id where m.organization_id = ${org} and m.status = 'active' and r.key = 'technician'`),
+  );
+  const arr = await planArr(tx, org, tz);
+  const planMonthlyCents = Math.round(arr(new Date()) / 12);
+  const [activeRow] = list(
+    await tx.execute<{ n: number }>(sql`select count(*)::int as n from service_plans where organization_id = ${org} and deleted_at is null and status = 'active'`),
+  );
+  const activePlans = Number(activeRow?.n ?? 0);
+  const histAvg = Number(jobRow?.n ?? 0) >= 3 && jobRow?.avg ? Number(jobRow.avg) : null;
+  const histWin = Number(est?.decided ?? 0) >= 5 ? Number(est.won) / Number(est.decided) : null;
+  const histPlans = Math.round((Number(planRow?.signed ?? 0) / 6) * 10) / 10;
+  const avgJobCents = g.avgJobCents ?? histAvg ?? 30_000;
+  return {
+    avgJobCents,
+    workDaysPerWeek: g.workDaysPerWeek ?? 5,
+    winRate: g.winRate ?? 0.3,
+    monthlyCents: Math.round(Number(jobRow?.rev ?? 0) / 3),
+    jobsPerTechDay: g.jobsPerTechDay ?? 3,
+    planMonthlyCents,
+    avgPlanMonthlyCents: activePlans > 0 ? Math.round(planMonthlyCents / activePlans) : 0,
+    plansPerMonth: g.plansPerMonth ?? histPlans,
+    techs: Math.max(1, Number(techRow?.n ?? 0)),
+    activePlans,
+    history: { avgJobCents: histAvg, winRate: histWin, quotes: Number(est?.decided ?? 0), plansPerMonth: histPlans },
+  };
+}
+
+export async function growthFacts(actor: Actor) {
+  return query(actor, "settings.view", async (tx) => {
+    const [org] = await tx.select({ settings: organizations.settings }).from(organizations).where(eq(organizations.id, actor.organizationId));
+    return factsIn(tx, actor.organizationId, actor.timezone, org?.settings.goalPlan ?? {});
   });
 }

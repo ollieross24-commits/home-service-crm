@@ -14,7 +14,7 @@ const ITEMS = [
   { href: "/settings/forms", label: "Website forms" },
   { href: "/settings/quote-form", label: "Quote form & QR" },
   { href: "/settings/taxes", label: "Tax" },
-  { href: "/settings/growth", label: "Growth plan" },
+  { href: "/settings/growth", label: "Goals & growth" },
   { href: "/settings/billing", label: "Card payments" },
   { href: "/settings/integrations", label: "Integrations" },
   { href: "/settings/import", label: "Import data" },

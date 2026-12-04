@@ -15,16 +15,21 @@
 
 export const FORECAST_MIN_MONTHS = 3;
 
-export type Barrier = { cents: number; label: string };
+export type Barrier = { cents: number; label: string; /** What usually gets a business past it, most important first. */ how: string[] };
 
 /** Monthly revenue levels where service businesses commonly plateau, and what usually gets them past it. */
 export const BARRIERS: Barrier[] = [
-  { cents: 1_000_000, label: "Owner doing the work: past this you need a helper" },
-  { cents: 2_500_000, label: "First full crew" },
-  { cents: 5_000_000, label: "Second crew and someone booking jobs" },
-  { cents: 8_500_000, label: "About $1M a year: office staff and systems" },
-  { cents: 16_500_000, label: "About $2M a year: managers running crews" },
-  { cents: 42_000_000, label: "About $5M a year: a second location" },
+  { cents: 500_000, label: "Side job to full-time", how: ["Work it full days, not evenings", "Get a reliable truck and the right gear", "Ask every happy customer for a review and a referral"] },
+  { cents: 1_000_000, label: "Owner doing the work: past this you need a helper", how: ["Hire a helper so you finish two houses in the time of one", "Book your schedule two weeks out before you hire", "Raise prices on your busiest days"] },
+  { cents: 1_700_000, label: "About $200k a year: you're on the tools all day", how: ["Step off the tools one day a week to quote and sell", "Train your helper to run a job without you", "Sell service plans so next year starts half booked"] },
+  { cents: 2_500_000, label: "First full crew", how: ["Promote a crew lead and pay them a bit more", "Buy a second truck or trailer", "Write down how every job is done so a new hire can follow it"] },
+  { cents: 3_500_000, label: "One crew is full", how: ["Hire for a second crew before the first is maxed", "Spend a set amount on ads every month, not only when it's slow", "Have someone else answer the phone and book"] },
+  { cents: 5_000_000, label: "Second crew and someone booking jobs", how: ["Hire an office person to book, invoice and chase payment", "Put door-knocking or a sales rep on a weekly target", "Track profit per job and drop the jobs that lose money"] },
+  { cents: 8_500_000, label: "About $1M a year: office staff and systems", how: ["Run everything through one system: quotes, jobs, invoices, pay", "Hold a weekly numbers meeting with your crew leads", "Get a bookkeeper and a monthly profit report"] },
+  { cents: 12_500_000, label: "About $1.5M a year: crew leads run the day", how: ["Hire an operations manager to run the schedule and crews", "Pay crew leads a bonus on quality and on-time jobs", "Add a service you can sell to the customers you already have"] },
+  { cents: 16_500_000, label: "About $2M a year: managers running crews", how: ["Have a manager own each area: sales, operations, office", "Build a hiring pipeline so you're never short a tech", "Plan the year: hires, trucks and ad spend by month"] },
+  { cents: 25_000_000, label: "About $3M a year: a marketing machine", how: ["Hire someone whose whole job is getting leads", "Know your cost per lead and per sale for every channel", "Lock in commercial and recurring contracts"] },
+  { cents: 42_000_000, label: "About $5M a year: a second location", how: ["Open a second location with a proven manager", "Copy what works in the first one exactly", "Keep the numbers for each location separate"] },
 ];
 
 /** How much growth slows just under a barrier, how close counts as "just under", and the jump after it. */
@@ -36,18 +41,68 @@ const BOOST_MONTHS = 4;
 export type ForecastMonth = { key: string; expected: number; low: number; high: number; closed?: boolean; changes?: string[] };
 
 /** What the owner knows is coming: months they close for weather, and changes like hiring that lift revenue. */
-export type PlannedChange = { id: string; month: string; kind: ChangeKind; label: string; /** Lift to monthly revenue once it's settled in, as a fraction (0.4 = +40%). */ effect: number };
+export type PlannedChange = {
+  id: string;
+  month: string;
+  kind: ChangeKind;
+  label: string;
+  /** Lift to monthly revenue once it's settled in, as a fraction (0.4 = +40%). Used for price rises. */
+  effect: number;
+  /** Revenue added each month once it's settled in, in cents. Worked out from `qty` for hires and trucks. */
+  addCents?: number;
+  /** What the owner typed: jobs a day for a tech or truck, quotes a week for a rep, percent for prices, $ for other. */
+  qty?: number;
+};
 export type ChangeKind = "tech" | "rep" | "truck" | "price" | "other";
-export type ForecastPlan = { closedMonths?: number[]; changes?: PlannedChange[] };
+/** New service plans expected each month, and what one plan brings in per month. */
+export type PlanGrowth = { perMonth: number; monthlyCents: number };
+export type ForecastPlan = { closedMonths?: number[]; changes?: PlannedChange[]; planGrowth?: PlanGrowth | null };
 
-/** Usual lift from each kind of change, as a starting point the owner can adjust. */
-export const CHANGE_KINDS: { kind: ChangeKind; name: string; effect: number }[] = [
-  { kind: "tech", name: "Hire a technician", effect: 0.4 },
-  { kind: "rep", name: "Hire a sales rep", effect: 0.2 },
-  { kind: "truck", name: "New truck or equipment", effect: 0.1 },
-  { kind: "price", name: "Raise prices", effect: 0.05 },
-  { kind: "other", name: "Something else", effect: 0.1 },
+/** Things the owner knows about their business that turn a change into dollars. */
+export type BusinessFacts = { avgJobCents: number; workDaysPerWeek: number; winRate: number; monthlyCents: number };
+
+/**
+ * Each kind of change, asked about in plain terms. `qty` is what the owner fills in; `dollars` turns it into
+ * monthly revenue. Nobody knows that a tech is "+40%", but they know a tech can do about 3 houses a day.
+ */
+export const CHANGE_KINDS: { kind: ChangeKind; name: string; ask: string; unit: string; qty: number; effect: number }[] = [
+  { kind: "tech", name: "Hire a technician", ask: "Houses a day they'll do", unit: "a day", qty: 3, effect: 0 },
+  { kind: "rep", name: "Hire a sales rep", ask: "Quotes a week they'll give", unit: "a week", qty: 15, effect: 0 },
+  { kind: "truck", name: "New truck or equipment", ask: "Extra houses a week it allows", unit: "a week", qty: 5, effect: 0 },
+  { kind: "price", name: "Raise prices", ask: "Price rise", unit: "%", qty: 5, effect: 0.05 },
+  { kind: "other", name: "Something else", ask: "Extra revenue a month", unit: "$", qty: 1000, effect: 0 },
 ];
+
+export const WEEKS_PER_MONTH = 52 / 12;
+
+/** Monthly revenue a change adds once it's settled in, from what the owner typed. */
+export function changeDollars(kind: ChangeKind, qty: number, f: BusinessFacts) {
+  const q = Math.max(0, qty || 0);
+  if (kind === "tech") return Math.round(q * f.workDaysPerWeek * WEEKS_PER_MONTH * f.avgJobCents);
+  if (kind === "rep") return Math.round(q * f.winRate * WEEKS_PER_MONTH * f.avgJobCents);
+  if (kind === "truck") return Math.round(q * WEEKS_PER_MONTH * f.avgJobCents);
+  if (kind === "price") return Math.round((f.monthlyCents * q) / 100);
+  return Math.round(q * 100);
+}
+
+/** Works out each change's dollars from what the owner typed, using today's numbers for the business. */
+export function resolveChanges(changes: PlannedChange[], f: BusinessFacts): PlannedChange[] {
+  return changes.map((c) => {
+    if (c.qty === undefined || c.qty === null) return c; // saved before changes were asked in plain terms: a percent
+    if (c.kind === "price") return { ...c, effect: c.qty / 100, addCents: 0 };
+    return { ...c, effect: 0, addCents: changeDollars(c.kind, c.qty, f) };
+  });
+}
+
+/** Extra revenue from planned changes in a month: half in the first month while it settles in, all of it after. */
+export function planAdd(changes: PlannedChange[], key: string) {
+  let add = 0;
+  for (const c of changes) {
+    if (c.month > key || !c.addCents) continue;
+    add += c.month === key ? c.addCents / 2 : c.addCents;
+  }
+  return add;
+}
 
 /** A new hire takes a month to get going: half the lift in their first month, all of it after. */
 export function planLift(changes: PlannedChange[], key: string) {
@@ -71,6 +126,8 @@ export type Forecast =
       /** The last twelve months of real revenue, for comparison. */
       lastYear: number;
       barriers: BarrierState[];
+      /** Revenue in the year from service plans signed from now on (already inside the months above). */
+      newPlansCents: number;
     };
 
 const addMonth = (key: string, n: number) => {
@@ -187,34 +244,44 @@ export function forecastRevenue(history: { key: string; cents: number }[], horiz
     }
   }
   let lift = 1;
+  let add = 0;
+  const pg = plan.planGrowth && plan.planGrowth.perMonth > 0 && plan.planGrowth.monthlyCents > 0 ? plan.planGrowth : null;
+  // New service plans stack up: each month's signings keep paying every month after.
+  const plansAdd = (t: number) => (pg ? pg.perMonth * t * pg.monthlyCents : 0);
+  let planCents = 0;
   for (let t = 1; t <= horizon; t++) {
     const key = addMonth(lastKey, t);
     const here = ahead.filter((c) => c.month === key).map((c) => c.label);
     // Closed for the season: nothing comes in and the business doesn't grow, but planned hires still count when it reopens.
     if (isClosed(key)) {
       lift = planLift(ahead, key);
+      add = planAdd(ahead, key) + plansAdd(t);
       months.push({ key, expected: 0, low: 0, high: 0, closed: true, changes: here.length ? here : undefined });
       continue;
     }
     const prevLift = lift;
+    const prevAdd = add;
     lift = planLift(ahead, key);
+    add = planAdd(ahead, key) + plansAdd(t);
+    const steady = lift === prevLift && planAdd(ahead, key) === planAdd(ahead, addMonth(key, -1));
     let g = growth;
     if (growth > 0) {
-      const wall = BARRIERS.find((b) => b.cents > level * lift);
+      const wall = BARRIERS.find((b) => b.cents > level * lift + add);
       if (boostLeft > 0) {
         g = growth * BOOST;
         boostLeft--;
-      } else if (wall && level * lift >= wall.cents * NEAR && lift === prevLift) g = growth * DRAG;
+      } else if (wall && level * lift + add >= wall.cents * NEAR && steady) g = growth * DRAG;
     }
-    const before = level * prevLift;
+    const before = level * prevLift + prevAdd;
     level = Math.max(level * (1 + g), avg3 * 0.4);
-    const now = level * lift;
+    const now = level * lift + add;
+    planCents += plansAdd(t) * sOf(key);
     // Broke through a barrier: the new crew or truck fills up and growth jumps for a few months. When a planned
     // hire is what broke it, the hire is the jump, so it isn't counted twice.
     for (const b of BARRIERS) {
       if (before < b.cents && now >= b.cents && !brokenIn.has(b.cents) && !expectedIn.has(b.cents)) {
         expectedIn.set(b.cents, key);
-        if (lift === prevLift) boostLeft = BOOST_MONTHS;
+        if (steady) boostLeft = BOOST_MONTHS;
       }
     }
     const s = sOf(key);
@@ -247,6 +314,7 @@ export function forecastRevenue(history: { key: string; cents: number }[], horiz
     total: { expected: sum((m) => m.expected), low: sum((m) => m.low), high: sum((m) => m.high) },
     lastYear: hist.slice(-12).reduce((a, b) => a + b.cents, 0),
     barriers: shown,
+    newPlansCents: Math.round(planCents),
   };
 }
 

@@ -4,7 +4,7 @@ import { sniffType } from "@/server/integrations/storage";
 import { z } from "zod";
 import { and, asc, count, eq, isNull, ne } from "drizzle-orm";
 import { systemDb, withSystemTenant, type Tx } from "@/server/db/client";
-import { holidays, memberships, organizations, platformStaff, roles, taxRates, type BusinessHours } from "@/server/db/schema";
+import { holidays, memberships, organizations, platformStaff, roles, taxRates, type BusinessHours, type OrgSettings } from "@/server/db/schema";
 import { SYSTEM_ROLES, type SystemRoleKey } from "@/server/auth/permissions";
 import { defineCommand, query } from "../_core/command";
 import type { Actor } from "../_core/actor";
@@ -417,7 +417,34 @@ const planChange = z.object({
   month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Pick a month"),
   kind: z.enum(["tech", "rep", "truck", "price", "other"]),
   label: z.string().trim().min(1, "Describe it").max(80),
-  effect: z.coerce.number().min(-0.9).max(3),
+  effect: z.coerce.number().min(-0.9).max(3).default(0),
+  qty: z.coerce.number().min(0).max(10_000_000).optional(),
+});
+
+const optNum = (min: number, max: number) => z.union([z.literal("").transform(() => null), z.null(), z.coerce.number().min(min).max(max)]).optional();
+
+/** Saves the revenue goal and the numbers the goal planner works from. Blank numbers use the business's history. */
+export const setGoalPlan = defineCommand({
+  name: "organizations.setGoalPlan",
+  permission: "settings.manage",
+  input: z.object({
+    goalCents: optNum(0, 10_000_000_000),
+    period: z.enum(["month", "year"]).default("month"),
+    winRate: optNum(0.01, 1),
+    workDaysPerWeek: optNum(1, 7),
+    jobsPerTechDay: optNum(0.5, 30),
+    avgJobCents: optNum(100, 100_000_000),
+    plansPerMonth: optNum(0, 1000),
+  }),
+  run: async ({ tx, actor }, input) => {
+    const [org] = await tx.select({ settings: organizations.settings }).from(organizations).where(eq(organizations.id, actor.organizationId));
+    const goalPlan = Object.fromEntries(Object.entries(input).map(([k, v]) => [k, v ?? null])) as NonNullable<OrgSettings["goalPlan"]>;
+    const settings: OrgSettings = { ...(org?.settings ?? {}), goalPlan };
+    // A monthly goal is also the dashboard's goal ring, so the two never disagree.
+    if (input.goalCents) settings.monthlyRevenueGoalCents = Math.round(input.period === "year" ? input.goalCents / Math.max(1, 12 - (org?.settings.forecastPlan?.closedMonths?.length ?? 0)) : input.goalCents);
+    await tx.update(organizations).set({ settings }).where(eq(organizations.id, actor.organizationId));
+    return goalPlan;
+  },
 });
 
 /** Saves the growth plan the 12-month forecast uses: months closed for weather and planned changes like hires. */
