@@ -9,7 +9,8 @@ const env = config({ path: ".env.e2e", processEnv: {} }).parsed!;
 test("a new vending business signs up, sets up a machine, restocks, gets a QR report and pays the host", async ({ page, browser, request }) => {
   // sign up a separate business
   await page.goto("/signup");
-  await page.getByRole("radio", { name: /Vending/ }).check();
+  await page.getByRole("checkbox", { name: /Vending/ }).check();
+  await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("radio", { name: "Just me" }).check();
   await page.getByLabel("Business name").fill("Island Vending");
   await page.getByRole("button", { name: "Continue" }).click();
@@ -170,7 +171,7 @@ test("an owner runs a separate vending business next to the service business and
   await page.getByRole("menuitem", { name: "Add a business" }).click();
   await page.waitForURL(/\/businesses\/new/);
   await page.getByLabel("Business name").fill("Ross Vending");
-  await page.getByRole("radio", { name: /Vending & kiosks/ }).check();
+  await page.getByRole("checkbox", { name: /Vending & kiosks/ }).check();
   await page.getByRole("button", { name: "Create business" }).click();
   await page.waitForURL(/\/vending$/);
   await expect(page.getByRole("button", { name: "Business: Ross Vending. Switch business" })).toBeVisible();

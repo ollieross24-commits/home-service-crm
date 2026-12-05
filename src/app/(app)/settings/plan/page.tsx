@@ -23,6 +23,7 @@ const STATUS: Record<string, [string, "success" | "primary" | "warning" | "neutr
   canceled: ["Cancelled", "neutral"],
   exempt: ["No charge", "success"],
   comped: ["Free", "success"],
+  addon: ["Extra business", "primary"],
 };
 
 export default async function PlanSettings() {
@@ -40,6 +41,10 @@ export default async function PlanSettings() {
         <CardBody className="space-y-4 text-[13.5px]">
           {p.free ? (
             <p>This business isn&apos;t charged for Squall.</p>
+          ) : p.status === "addon" ? (
+            <p>
+              This business is billed as an extra business on {p.paidBy ?? "your main business"}&apos;s plan. Switch to {p.paidBy ?? "that business"} to see the plan, change your card or cancel.
+            </p>
           ) : (
             <>
               <div>
@@ -98,10 +103,10 @@ export default async function PlanSettings() {
         </div>
         <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {p.plans.map((x) => (
-            <li key={x.key} className={`rounded-xl border p-4 ${x.current && !p.free ? "border-primary bg-primary-soft/40" : "border-border bg-surface"}`}>
+            <li key={x.key} className={`rounded-xl border p-4 ${x.current && !p.free && p.status !== "addon" ? "border-primary bg-primary-soft/40" : "border-border bg-surface"}`}>
               <div className="flex items-start justify-between gap-2">
                 <p className="font-semibold">{x.name}</p>
-                {x.current && !p.free && <Badge tone="primary">Your plan</Badge>}
+                {x.current && !p.free && p.status !== "addon" && <Badge tone="primary">Your plan</Badge>}
               </div>
               <p className="mt-1">
                 <span className="text-[20px] font-semibold tabular">{formatMoney(x.cents, "CAD", { showCents: false })}</span>
@@ -116,7 +121,7 @@ export default async function PlanSettings() {
                   </li>
                 ))}
               </ul>
-              {!x.current && !p.free && <p className="mt-3 text-[12.5px] text-muted-foreground">{x.howTo}</p>}
+              {!x.current && !p.free && p.status !== "addon" && p.status !== "addon" && <p className="mt-3 text-[12.5px] text-muted-foreground">{x.howTo}</p>}
             </li>
           ))}
         </ul>
@@ -131,7 +136,7 @@ export default async function PlanSettings() {
         )}
       </section>
 
-      <IndustriesForm current={p.industries} name={p.name} canAdd={actor.roleKey === "owner"} />
+      <IndustriesForm current={p.industries} canEdit={can(actor, "settings.manage")} canAdd={actor.roleKey === "owner"} />
     </div>
   );
 }

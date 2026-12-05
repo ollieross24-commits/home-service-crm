@@ -1,5 +1,6 @@
 // Squall's own staff and their actions. System tables: only the server (systemDb) reads or writes them.
-import { date, index, integer, jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { date, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { timestamps } from "./_helpers";
 import { sql } from "drizzle-orm";
 import { user } from "./auth";
 
@@ -38,3 +39,19 @@ export const platformMrrSnapshots = pgTable("platform_mrr_snapshots", {
   trialing: integer("trialing").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/**
+ * Platform-wide usage counters (not per business), e.g. satellite map views per month, so free allowances of
+ * outside services are never exceeded. Only the server (owner role) reads and writes it.
+ */
+export const platformUsage = pgTable(
+  "platform_usage",
+  {
+    key: text("key").notNull(),
+    /** yyyy-mm */
+    period: text("period").notNull(),
+    count: integer("count").notNull().default(0),
+    ...timestamps(),
+  },
+  (t) => [primaryKey({ columns: [t.key, t.period] })],
+);

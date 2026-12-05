@@ -58,6 +58,14 @@ export type OrgSettings = {
   goalPlan?: { goalCents?: number | null; period?: "month" | "year"; winRate?: number | null; workDaysPerWeek?: number | null; jobsPerTechDay?: number | null; avgJobCents?: number | null; plansPerMonth?: number | null; planWinRate?: number | null; planPriceCents?: number | null };
   /** Sign-up answers: what they want first and how big the team is. Orders the first-week checklist. */
   onboarding?: { goal?: "paid" | "schedule" | "quotes" | "doors"; teamSize?: "solo" | "small" | "medium" | "large"; hidden?: boolean };
+  /** Holiday lighting: price per foot by run type, extras and minimum. */
+  lighting?: Partial<import("@/lib/lighting").LightingPrices>;
+  /** Bin cleaning: days after the garbage pickup that bins are cleaned (0 = same day, after the truck). */
+  bins?: { cleanOffsetDays?: number };
+  /** Car detailing: prices per vehicle size and condition extras. */
+  detailing?: Partial<import("@/lib/detailing").DetailingPrices>;
+  /** Answers to each trade's sign-up question. */
+  trades?: { lightingMode?: "seasonal" | "permanent" | "both"; binArea?: string; detailingMode?: "mobile" | "shop" | "both" };
 };
 
 export type Branding = { primaryColor?: string; accentColor?: string };
@@ -86,14 +94,16 @@ export const organizations = pgTable("organizations", {
   branding: jsonb("branding").$type<Branding>().notNull().default({}),
   businessHours: jsonb("business_hours").$type<BusinessHours>().notNull(),
   settings: jsonb("settings").$type<OrgSettings>().notNull().default({}),
-  /** Which business types this account runs: "exterior_cleaning", "vending". Decides which modules show. */
+  /** Which trades this business runs (see src/lib/industries.ts). Decides which modules show. */
   industries: text("industries").array().notNull().default(sql`'{exterior_cleaning}'::text[]`),
   // --- CRM subscription (this business paying the platform) ---
   /**
    * exempt (the platform owner's own businesses) | comped (free, given by Squall staff, and demos)
-   * | trialing | active | past_due | canceled
+   * | trialing | active | past_due | canceled | addon (an extra business billed on another business's subscription)
    */
   billingStatus: text("billing_status").notNull().default("trialing"),
+  /** For an extra business ("addon"): the owner's business whose subscription carries it as a secondary plan. */
+  billingParentId: uuid("billing_parent_id"),
   trialEndsAt: tstz("trial_ends_at"),
   billingCustomerId: text("billing_customer_id"),
   billingSubscriptionId: text("billing_subscription_id"),

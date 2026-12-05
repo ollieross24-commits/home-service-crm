@@ -4,9 +4,9 @@ import Link from "next/link";
 import { eq } from "drizzle-orm";
 import { systemDb } from "@/server/db/client";
 import { organizations } from "@/server/db/schema";
-import { billingState } from "@/server/domain/billing";
+import { billingStateOf } from "@/server/domain/billing";
 import { listMyBusinesses } from "@/server/domain/organizations";
-import { businessKind } from "@/lib/industries";
+import { allowsIndustry, businessKind } from "@/lib/industries";
 import { requireActor } from "@/server/auth/context";
 import { canAny } from "@/server/domain/_core/actor";
 import { listMyNotifications } from "@/server/domain/notifications";
@@ -20,7 +20,7 @@ const FIELD_ROLES = new Set(["technician", "sales"]);
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const actor = await requireActor();
   const [org] = await systemDb().select({ billingStatus: organizations.billingStatus, trialEndsAt: organizations.trialEndsAt, billingPeriodEnd: organizations.billingPeriodEnd, settings: organizations.settings, suspendedAt: organizations.suspendedAt, suspendedReason: organizations.suspendedReason }).from(organizations).where(eq(organizations.id, actor.organizationId));
-  const billing = billingState(org, new Date(), await billingReady());
+  const { state: billing } = await billingStateOf(actor.organizationId);
   // Past the trial without a plan the app stays open to look around; saving changes asks for the plan (billing/gate).
   const limited = !billing.allowed;
   const vending = (actor.industries ?? []).includes("vending");
@@ -28,7 +28,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const menu = actor.roleKey && actor.roleKey !== "owner" ? org?.settings.roleMenus?.[actor.roleKey] : undefined;
   const groups = NAV.map((g) => ({
     ...g,
-    items: g.items.filter((i) => canAny(actor, i.anyOf) && (!i.fieldRoles || FIELD_ROLES.has(actor.roleKey ?? "")) && (!i.industry || (actor.industries ?? []).includes(i.industry)) && (g.key === "system" || !menu || menu.includes(i.key))),
+    items: g.items.filter((i) => canAny(actor, i.anyOf) && (!i.fieldRoles || FIELD_ROLES.has(actor.roleKey ?? "")) && allowsIndustry(i.industry, actor.industries) && (g.key === "system" || !menu || menu.includes(i.key))),
   })).filter((g) => g.items.length > 0);
   const visible = new Set(groups.flatMap((g) => g.items.map((i) => i.key)));
   const quickActions = QUICK_ACTIONS.filter((a) => LIVE_MODULES.has(a.module) && visible.has(a.module) && canAny(actor, a.anyOf)).map(({ label, href, module }) => ({ label, href, module }));

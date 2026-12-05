@@ -9,11 +9,20 @@ test("first run: owner creates account and business", async ({ page }) => {
   await page.goto("/");
   await expect(page).toHaveURL(/\/login/);
   await page.goto("/setup");
-  // One question per screen; tapping an answer moves on by itself.
-  await page.getByRole("radio", { name: /Service business/ }).check();
+  // One question per screen; tapping a single answer moves on by itself. Trades are pick-all-that-apply.
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByText("Pick at least one. You can add more later.")).toBeVisible();
+  await page.getByRole("checkbox", { name: /Exterior cleaning/ }).check();
+  await page.getByRole("checkbox", { name: /Holiday & permanent lighting/ }).check();
+  await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByRole("heading", { name: "What do you offer?" })).toBeVisible();
+  await expect(page.getByRole("group", { name: "Holiday & permanent lighting" })).toBeVisible(); // grouped by trade
   await page.getByRole("checkbox", { name: "Soft Wash" }).uncheck();
-  await page.getByRole("checkbox", { name: "Christmas Lights" }).check();
+  await page.getByRole("checkbox", { name: "Christmas Light Takedown" }).uncheck();
+  await expect(page.getByRole("checkbox", { name: "Christmas Lights" })).toBeChecked();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByRole("heading", { name: "A little about how you work" })).toBeVisible();
+  await page.getByRole("radio", { name: "Both" }).check();
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("radio", { name: "2 to 5 people" }).check();
   await page.getByRole("radio", { name: /Winning more work/ }).check();
@@ -38,6 +47,7 @@ test("first run: owner creates account and business", async ({ page }) => {
 
   await expect(page.getByRole("heading", { name: "Ross' Washes is ready to go" })).toBeVisible();
   await expect(page.getByText("4 services in your price book")).toBeVisible();
+  await expect(page.getByText("Roofline measuring on the satellite map and light mockups")).toBeVisible();
   await expect(page.getByText("Sales tax for Prince Edward Island")).toBeVisible();
   await page.getByRole("button", { name: "Save my setup" }).click();
   // The login comes last.
@@ -51,7 +61,9 @@ test("first run: owner creates account and business", async ({ page }) => {
   // The checklist follows the goal they picked: prices first, then a customer and a quote.
   await expect(page.getByRole("heading", { name: "Your first week" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Open price book" })).toHaveCount(0); // window cleaning already has a price
-  await expect(page.getByRole("link", { name: "Add customer" })).toBeVisible();
+  // Lighting puts its own first steps in front of the goal's.
+  await expect(page.getByRole("link", { name: "Lighting prices" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Add your first customer/ })).toBeVisible();
 });
 
 test("sign-up stays open for new businesses (from the login page)", async ({ browser }) => {

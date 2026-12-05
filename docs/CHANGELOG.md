@@ -120,6 +120,37 @@
 - Uploaded files (job photos, receipts, logos and form photos) are now kept in a private storage bucket in your Supabase project, so they survive restarts and redeploys.
 - Fixed: the "send me offers" tick box on forms drawn on your own website wasn't being saved.
 - Fixed: on sign-up, the cursor could jump back to the first box while you were typing in another one.
+## 2026-12-05 — Installs, takedowns and light storage
+- **Lighting → Installs & takedowns** lists every house with Christmas lights booked for the season. Jobs with the Christmas Lights service show up by themselves.
+- **Make takedown jobs** creates the takedown for every house that doesn't have one (or one at a time), with the storage spot in the crew's instructions. Each house shows where it stands: install booked, up, takedown booked, taken down.
+- Each house records whose lights they are, how many feet, what goes up and where they're stored. Next season's install picks those up automatically.
+- **Permanent systems** keep their install date, warranty end and controller or app.
+
+## 2026-12-05 — Light mockups on a photo of the house
+- **Lighting → Photo mockup**: take or choose a photo of the house, then tap along the roofline to draw lights. Pick C9 bulbs, mini lights, permanent pucks, icicles or garland; warm or cool white, multicolour, red & green, candy cane and other sets, or any colour for permanent lights; steady, pairs or every-third patterns; bulb size per strand.
+- Sliders turn a daytime photo to evening, set the photo's brightness and the glow around each bulb.
+- **Save mockup** keeps the picture; **Download** saves a copy to share by text or social media.
+- **Show on a quote** puts the mockup at the top of the customer's online quote, so they see their own house lit up before they accept.
+
+## 2026-12-05 — Car detailing: vehicles and prices by size
+- **Detailing → Vehicles** keeps each customer's vehicles (year, make, model, colour, plate, notes). The size is picked from the make and model (a RAV4 is a small SUV, an F-150 a full-size truck, a Sprinter oversize) and can be changed.
+- **Prices by vehicle size** sets each detailing service's price for cars, small SUVs, large SUVs and trucks, and oversize vehicles. A blank size steps up from the car price. Condition extras (pet hair, heavy dirt, odour, stains) have their own prices.
+- **Quote** on a vehicle: tick the services and any condition extras, see the total for that size, and make an estimate in one tap.
+- A customer's page shows their vehicles when the business does detailing. The Vehicle check-in checklist (walk-around photos, existing damage, sign-off) comes with the trade.
+
+## 2026-12-05 — Bin cleaning: plan around garbage day
+- **Bins → Pickup schedule** imports your city's garbage schedule: a GeoJSON map of collection zones from its open-data site, a spreadsheet with Street and Day columns, or a calendar file (.ics) of pickup dates. Or draw an area on the map and pick its day.
+- Areas can be every week or every other week, and holiday changes move or cancel a pickup.
+- Customers are placed in an area by their address (inside the outline, or by street name). Each gets a clean date: pickup day after the truck, or one or two days later (your choice).
+- The next two weeks show which areas the truck visits each day and how many bins to clean. **Book** opens a new job on that day; customers already booked show it.
+
+## 2026-12-04 — More trades under one business, and measuring houses for lights
+- Sign-up asks which trades you run and you can tick more than one: exterior cleaning, holiday & permanent lighting, trash bin cleaning, car detailing and vending. Each trade adds its own starting services, checklists and first-week steps. A short extra step asks how you work (seasonal or permanent lights, mobile or shop detailing, and so on).
+- Settings → **Services & trades** switches trades on or off later.
+- A second business name is the secondary plan: it's billed as an extra on the first business's subscription, and you confirm the charge before it's created. Owners with more than one business can archive one from Settings.
+- **Lighting → Measurements**: find a house on the satellite map and trace eaves, ridges, peaks, hips, walkways and arches. Peaks and hips are corrected for the roof pitch, arches use their width and height, and corners, trees, bushes and wreaths are typed in. Footage and price add up as you draw.
+- **Lighting prices** sets a price per foot for each kind of run, separately for seasonal and permanent lights, plus extras for two-storey and steep roofs, a waste allowance and a minimum job price.
+- **Make a quote** turns a measurement into an estimate with one line per kind of run.
 
 ## 2026-12-03 — A phone layout that feels like an app
 - On phones and tablets the icon strip down the left is gone. A floating bar along the bottom holds Home, Schedule, Inbox and Map (whatever your role can open), and **More** slides up a sheet with every section and the business switcher.

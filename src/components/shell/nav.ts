@@ -1,4 +1,5 @@
 import type { Permission } from "@/server/auth/permissions";
+import type { IndustryGate } from "@/lib/industries";
 
 export type NavItem = {
   key: string;
@@ -10,8 +11,8 @@ export type NavItem = {
   /** Roadmap phase in which the module ships. Items whose phase isn't built yet show a "Planned" page. */
   phase: number;
   description: string;
-  /** Only shown to businesses that run this industry. */
-  industry?: "vending" | "exterior_cleaning";
+  /** Only shown to businesses that run this trade ("service" = any trade that runs on jobs). */
+  industry?: IndustryGate;
   /** Only for people whose role is Technician or Sales rep (My day). */
   fieldRoles?: boolean;
 };
@@ -27,7 +28,7 @@ export type NavGroup = {
 };
 
 // Which phases are live. Update as modules ship.
-export const LIVE_MODULES = new Set<string>(["dashboard", "team", "settings", "calendar", "leads", "customers", "estimates", "jobs", "field", "invoices", "payments", "expenses", "profit", "reports", "service-plans", "time", "availability", "team-chat", "payroll", "inbox", "automations", "marketing", "canvassing", "vending", "vending-machines", "vending-locations", "vending-products", "vending-routes", "vending-payouts", "vending-profit"]);
+export const LIVE_MODULES = new Set<string>(["dashboard", "team", "settings", "calendar", "leads", "customers", "estimates", "jobs", "field", "invoices", "payments", "expenses", "profit", "reports", "service-plans", "time", "availability", "team-chat", "payroll", "inbox", "automations", "marketing", "canvassing", "vending", "vending-machines", "vending-locations", "vending-products", "vending-routes", "vending-payouts", "vending-profit", "lighting", "lighting-installs", "bins", "detailing"]);
 
 export const NAV: NavGroup[] = [
   {
@@ -35,9 +36,9 @@ export const NAV: NavGroup[] = [
     label: "Overview",
     pinned: true,
     items: [
-      { key: "field", label: "My day", href: "/field", icon: "Sun", anyOf: ["jobs.update_status", "jobs.view_assigned"], fieldRoles: true, phase: 2, industry: "exterior_cleaning", description: "Your jobs today: call, text, get directions, update the status." },
-      { key: "dashboard", label: "Dashboard", href: "/dashboard", icon: "LayoutDashboard", anyOf: ["dashboard.view"], phase: 2, industry: "exterior_cleaning", description: "Today's jobs, money and anything waiting on you." },
-      { key: "calendar", label: "Schedule", href: "/calendar", icon: "CalendarDays", anyOf: ["calendar.view"], phase: 2, industry: "exterior_cleaning", description: "Drag jobs onto days and crews." },
+      { key: "field", label: "My day", href: "/field", icon: "Sun", anyOf: ["jobs.update_status", "jobs.view_assigned"], fieldRoles: true, phase: 2, industry: "service", description: "Your jobs today: call, text, get directions, update the status." },
+      { key: "dashboard", label: "Dashboard", href: "/dashboard", icon: "LayoutDashboard", anyOf: ["dashboard.view"], phase: 2, industry: "service", description: "Today's jobs, money and anything waiting on you." },
+      { key: "calendar", label: "Schedule", href: "/calendar", icon: "CalendarDays", anyOf: ["calendar.view"], phase: 2, industry: "service", description: "Drag jobs onto days and crews." },
       { key: "inbox", label: "Inbox", href: "/inbox", icon: "Inbox", anyOf: ["inbox.view"], phase: 6, description: "Customer texts and team chat." },
     ],
   },
@@ -47,7 +48,7 @@ export const NAV: NavGroup[] = [
     items: [
       { key: "leads", label: "Leads", href: "/leads", icon: "Magnet", anyOf: ["leads.view"], phase: 2, description: "Everyone who might hire you, from first contact to won." },
       { key: "customers", label: "Customers", href: "/customers", icon: "Users", anyOf: ["customers.view", "customers.view_assigned"], phase: 2, description: "Contacts, properties and full history." },
-      { key: "estimates", label: "Estimates", href: "/estimates", icon: "FileText", anyOf: ["estimates.view"], phase: 2, industry: "exterior_cleaning", description: "Quotes customers accept and sign online." },
+      { key: "estimates", label: "Estimates", href: "/estimates", icon: "FileText", anyOf: ["estimates.view"], phase: 2, industry: "service", description: "Quotes customers accept and sign online." },
       { key: "canvassing", label: "Canvassing", href: "/canvassing", icon: "MapPinned", anyOf: ["canvassing.view"], phase: 7, description: "Door-to-door map, pins and territories." },
     ],
     setup: [
@@ -59,8 +60,8 @@ export const NAV: NavGroup[] = [
     key: "work",
     label: "Work",
     items: [
-      { key: "jobs", label: "Jobs", href: "/jobs", icon: "Briefcase", anyOf: ["jobs.view", "jobs.view_assigned"], phase: 2, industry: "exterior_cleaning", description: "Past due, unassigned and coming up." },
-      { key: "service-plans", label: "Service plans", href: "/service-plans", icon: "Repeat", anyOf: ["service_plans.view"], phase: 4, industry: "exterior_cleaning", description: "Recurring work customers sign up for." },
+      { key: "jobs", label: "Jobs", href: "/jobs", icon: "Briefcase", anyOf: ["jobs.view", "jobs.view_assigned"], phase: 2, industry: "service", description: "Past due, unassigned and coming up." },
+      { key: "service-plans", label: "Service plans", href: "/service-plans", icon: "Repeat", anyOf: ["service_plans.view"], phase: 4, industry: "service", description: "Recurring work customers sign up for." },
       { key: "team", label: "Team", href: "/team", icon: "UsersRound", anyOf: ["team.view", "team.time_clock"], phase: 1, description: "People, roles, onboarding and the leaderboard." },
       { key: "team-chat", label: "Team chat", href: "/inbox/team", icon: "MessagesSquare", anyOf: ["inbox.team_chat"], phase: 6, description: "Group chat and direct messages with the crew." },
       { key: "availability", label: "Availability", href: "/availability", icon: "CalendarCheck2", anyOf: ["team.time_clock", "team.view"], phase: 5, description: "Days people can work, and who's free this week." },
@@ -71,6 +72,30 @@ export const NAV: NavGroup[] = [
       { label: "Roles & permissions", href: "/team?tab=roles", anyOf: ["team.manage_roles"] },
       { label: "Business hours", href: "/settings/hours", anyOf: ["settings.manage"] },
     ],
+  },
+  {
+    key: "lighting",
+    label: "Lighting",
+    items: [
+      { key: "lighting", label: "Measurements", href: "/lighting", icon: "Ruler", anyOf: ["estimates.view"], phase: 11, industry: "holiday_lighting", description: "Measure rooflines on the satellite map and turn the footage into a quote." },
+      { key: "lighting-installs", label: "Installs & takedowns", href: "/lighting/installs", icon: "CalendarDays", anyOf: ["jobs.view"], phase: 11, industry: "holiday_lighting", description: "Every house with lights up, its takedown job, where the lights are stored and permanent warranties." },
+    ],
+    setup: [{ label: "Lighting prices", href: "/lighting/settings", anyOf: ["settings.manage"] }],
+  },
+  {
+    key: "bins",
+    label: "Bins",
+    items: [
+      { key: "bins", label: "Pickup schedule", href: "/bins/schedule", icon: "Trash2", anyOf: ["calendar.view"], phase: 11, industry: "bin_cleaning", description: "Garbage days for your areas and whose bins are due for a clean." },
+    ],
+  },
+  {
+    key: "detailing",
+    label: "Detailing",
+    items: [
+      { key: "detailing", label: "Vehicles", href: "/detailing", icon: "Car", anyOf: ["customers.view"], phase: 11, industry: "car_detailing", description: "Customers' vehicles, their size and a quick quote for each." },
+    ],
+    setup: [{ label: "Prices by vehicle size", href: "/detailing/pricing", anyOf: ["settings.manage"] }],
   },
   {
     key: "vending",
@@ -106,7 +131,7 @@ export const NAV: NavGroup[] = [
     label: "Growth",
     items: [
       { key: "marketing", label: "Marketing", href: "/marketing", icon: "Megaphone", anyOf: ["marketing.view"], phase: 7, description: "Texts and emails to groups of customers, and review requests." },
-      { key: "automations", label: "Automations", href: "/automations", icon: "Workflow", anyOf: ["automations.view"], phase: 7, industry: "exterior_cleaning", description: "Follow-ups and reminders that send themselves." },
+      { key: "automations", label: "Automations", href: "/automations", icon: "Workflow", anyOf: ["automations.view"], phase: 7, industry: "service", description: "Follow-ups and reminders that send themselves." },
     ],
     setup: [
       { label: "Website forms", href: "/settings/forms", anyOf: ["settings.manage"] },

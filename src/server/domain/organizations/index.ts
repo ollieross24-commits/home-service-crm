@@ -10,12 +10,14 @@ import { defineCommand, query } from "../_core/command";
 import type { Actor } from "../_core/actor";
 import { conflict, forbidden, invalid, notFound, precondition } from "../_core/errors";
 import { slugify } from "@/lib/utils";
-import { INDUSTRY_KEYS } from "@/lib/industries";
+import { INDUSTRY_KEYS, SERVICE_TRADES, type Industry } from "@/lib/industries";
 import { publicSignupOpen } from "@/server/auth/auth";
 import { statutoryHolidays } from "@/lib/holidays";
-import { seedOrgDefaults, seedVendingServices } from "./seed";
+import { seedOrgDefaults, seedServiceIndicators, seedTrade, seedVendingServices, tradesFor } from "./seed";
 import { ensureLedger } from "../ledger";
 import { appUrl } from "@/lib/app-url";
+import { payingBusinessOf, syncExtraBusinesses } from "../billing";
+import { billingProvider, billingReady } from "@/server/integrations/billing";
 
 export const DEFAULT_BUSINESS_HOURS: BusinessHours = {
   mon: { open: "08:00", close: "18:00" },
@@ -64,7 +66,10 @@ export const setupOrganizationInput = z.object({
   timezone: z.string().min(3).default("America/Halifax"),
   phone: z.string().trim().max(40).optional().or(z.literal("")),
   email: z.email().optional().or(z.literal("")),
-  industries: z.array(z.enum(INDUSTRY_KEYS)).min(1, "Choose at least one").default(["exterior_cleaning"]),
+  /** Left out: worked out from the services picked, or exterior cleaning. */
+  industries: z.array(z.enum(INDUSTRY_KEYS)).min(1, "Choose at least one").optional(),
+  /** Answers to each trade's sign-up question. */
+  trades: z.object({ lightingMode: z.enum(["seasonal", "permanent", "both"]).optional(), binArea: z.string().trim().max(120).optional(), detailingMode: z.enum(["mobile", "shop", "both"]).optional() }).optional(),
   goal: z.enum(["paid", "schedule", "quotes", "doors"]).optional(),
   teamSize: z.enum(["solo", "small", "medium", "large"]).optional(),
   /** Services picked at sign-up; empty means the usual four. */
@@ -82,12 +87,14 @@ export const TRIAL_DAYS = Number(process.env.TRIAL_DAYS ?? 14);
  * second, completely separate one (e.g. a vending business next to a cleaning business). Each business has its own
  * customers, money, team and settings.
  */
-export async function setupOrganization(userId: string, raw: z.input<typeof setupOrganizationInput>, opts: { additional?: boolean } = {}) {
-  const input = setupOrganizationInput.parse(raw);
+export async function setupOrganization(userId: string, raw: z.input<typeof setupOrganizationInput>, opts: { additional?: boolean; confirmCharge?: boolean } = {}) {
+  const parsed = setupOrganizationInput.parse(raw);
+  const industries = tradesFor(parsed.industries ?? (parsed.services?.length ? [] : ["exterior_cleaning"]), parsed.services) as Industry[];
+  const input = { ...parsed, industries };
   const db = systemDb();
   const [{ n }] = await db.select({ n: count() }).from(organizations);
   const owned = await db
-    .select({ billingStatus: organizations.billingStatus })
+    .select({ id: organizations.id, billingStatus: organizations.billingStatus, createdAt: organizations.createdAt })
     .from(memberships)
     .innerJoin(roles, eq(roles.id, memberships.roleId))
     .innerJoin(organizations, eq(organizations.id, memberships.organizationId))
@@ -104,6 +111,9 @@ export async function setupOrganization(userId: string, raw: z.input<typeof setu
   const [staff] = await db.select({ role: platformStaff.role }).from(platformStaff).where(eq(platformStaff.userId, userId));
   const exempt = n === 0 || staff?.role === "owner";
   if (n === 0) await db.insert(platformStaff).values({ userId, role: "owner" }).onConflictDoNothing();
+  // Anyone else's extra business is a secondary plan on the business that pays the main subscription.
+  const payer = opts.additional && !exempt ? await payingBusinessOf(userId) : null;
+  if (payer && (await billingReady()) && !opts.confirmCharge) throw precondition("Confirm the extra business charge to continue.");
 
   const orgId = crypto.randomUUID();
   await withSystemTenant({ organizationId: orgId, userId }, async (tx) => {
@@ -126,8 +136,9 @@ export async function setupOrganization(userId: string, raw: z.input<typeof setu
       email: input.email || null,
       industries: input.industries,
       // The first business on a fresh install is the platform owner's and never pays; everyone else starts a trial.
-      billingStatus: exempt ? "exempt" : "trialing",
-      trialEndsAt: exempt ? null : new Date(Date.now() + TRIAL_DAYS * 86400_000),
+      billingStatus: exempt ? "exempt" : payer ? "addon" : "trialing",
+      billingParentId: payer?.id ?? null,
+      trialEndsAt: exempt || payer ? null : new Date(Date.now() + TRIAL_DAYS * 86400_000),
       businessHours: DEFAULT_BUSINESS_HOURS,
       settings: {
         bookingIntervalMinutes: 30,
@@ -136,6 +147,7 @@ export async function setupOrganization(userId: string, raw: z.input<typeof setu
         estimateValidDays: 30,
         minBookingNoticeHours: 24,
         ...(input.goal || input.teamSize ? { onboarding: { goal: input.goal, teamSize: input.teamSize } } : {}),
+        ...(input.trades && Object.values(input.trades).some(Boolean) ? { trades: input.trades } : {}),
       },
     });
     const roleIds = await seedSystemRoles(tx, orgId);
@@ -150,6 +162,7 @@ export async function setupOrganization(userId: string, raw: z.input<typeof setu
     await seedOrgDefaults(tx, orgId, input.industries, input.services);
     await ensureLedger(tx, orgId);
   });
+  if (payer) await syncExtraBusinesses(payer.id);
   return { organizationId: orgId };
 }
 
@@ -380,6 +393,9 @@ export const updateIndustries = defineCommand({
   input: z.object({ industries: z.array(z.enum(INDUSTRY_KEYS)).min(1, "Choose at least one") }),
   run: async ({ tx, actor, emit }, input) => {
     await tx.update(organizations).set({ industries: input.industries }).where(eq(organizations.id, actor.organizationId));
+    // Switching a trade on seeds its price book once; switching it off only hides it (nothing is deleted).
+    for (const t of SERVICE_TRADES) if (input.industries.includes(t)) await seedTrade(tx, actor.organizationId, t);
+    if (input.industries.some((i) => (SERVICE_TRADES as readonly string[]).includes(i))) await seedServiceIndicators(tx, actor.organizationId);
     if (input.industries.includes("vending")) {
       await seedVendingServices(tx, actor.organizationId);
       // System roles were stored when the business was created; give them their default vending access now.
@@ -506,3 +522,21 @@ export const setForecastPlan = defineCommand({
     return { closedMonths, changes };
   },
 });
+
+/**
+ * Archives one of an owner's extra businesses: it disappears from the switcher and its secondary plan stops from the
+ * next bill. Nothing is deleted. The business that pays the main subscription can't be archived while it has extras.
+ */
+export async function archiveBusiness(actor: Actor) {
+  if (actor.roleKey !== "owner") throw forbidden("Only the owner can archive a business.");
+  const db = systemDb();
+  const mine = await listMyBusinesses(actor.userId!);
+  if (mine.filter((b) => b.roleKey === "owner").length < 2) throw precondition("This is your only business. Cancel the subscription instead.");
+  const [o] = await db.select().from(organizations).where(eq(organizations.id, actor.organizationId));
+  if (!o) throw notFound("Business");
+  const [{ extras }] = await db.select({ extras: count() }).from(organizations).where(and(eq(organizations.billingParentId, o.id), isNull(organizations.deletedAt)));
+  if (extras > 0) throw precondition("This business pays for your other businesses. Archive those first.");
+  await db.update(organizations).set({ deletedAt: new Date() }).where(eq(organizations.id, o.id));
+  if (o.billingParentId) await syncExtraBusinesses(o.billingParentId);
+  return { next: mine.find((b) => b.id !== o.id && b.roleKey === "owner")! };
+}

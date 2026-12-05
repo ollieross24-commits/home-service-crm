@@ -2,7 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { and, asc, count, eq } from "drizzle-orm";
+import { and, asc, count, eq, isNull } from "drizzle-orm";
 import { auth } from "./auth";
 import { systemDb } from "@/server/db/client";
 import { memberships, organizations, roles } from "@/server/db/schema";
@@ -34,7 +34,7 @@ export async function loadActor(userId: string, preferredOrgId?: string | null):
     .from(memberships)
     .innerJoin(organizations, eq(organizations.id, memberships.organizationId))
     .innerJoin(roles, eq(roles.id, memberships.roleId))
-    .where(and(eq(memberships.userId, userId), eq(memberships.status, "active")))
+    .where(and(eq(memberships.userId, userId), eq(memberships.status, "active"), isNull(organizations.deletedAt)))
     .orderBy(asc(memberships.createdAt));
   if (rows.length === 0) return null;
   const chosen = rows.find((r) => r.organizationId === preferredOrgId) ?? rows[0];

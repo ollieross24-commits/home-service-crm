@@ -1,3 +1,4 @@
+import type { Industry } from "@/lib/industries";
 import { eq } from "drizzle-orm";
 import { systemDb } from "@/server/db/client";
 import { user } from "@/server/db/schema";
@@ -24,7 +25,7 @@ export async function actorFor(userId: string, orgId?: string): Promise<Actor> {
 }
 
 /** Creates a business with an owner and returns the owner's actor. */
-export async function createOrgWithOwner(name = "Test Washes", industries: ("exterior_cleaning" | "vending")[] = ["exterior_cleaning"]) {
+export async function createOrgWithOwner(name = "Test Washes", industries: Industry[] = ["exterior_cleaning"]) {
   const owner = await createUser(`${name} Owner`);
   const { organizationId } = await setupOrganization(owner.id, { name, province: "PE", timezone: "America/Halifax", industries });
   return { owner, organizationId, actor: await actorFor(owner.id, organizationId) };

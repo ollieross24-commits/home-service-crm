@@ -1,11 +1,9 @@
 import "server-only";
-import { and, eq } from "drizzle-orm";
+import { and, asc, count, eq, isNull } from "drizzle-orm";
 import { systemDb } from "@/server/db/client";
-import { organizations, webhookEvents } from "@/server/db/schema";
+import { memberships, organizations, roles, webhookEvents } from "@/server/db/schema";
 import { billingProvider, billingReady, type SubscriptionUpdate } from "@/server/integrations/billing";
 import { SQUALL_PLANS, planFor } from "@/lib/squall-plans";
-import { memberships } from "@/server/db/schema";
-import { count } from "drizzle-orm";
 import { connectProvider } from "@/server/integrations/payments/connect";
 import { assertCan, type Actor } from "../_core/actor";
 import { notFound, precondition } from "../_core/errors";
@@ -23,7 +21,13 @@ export type BillingState = { status: string; allowed: boolean; enforced: boolean
  * price and webhook are configured; until then everyone has full access. Pages pass `await billingReady()`
  * as `enforced`, since subscriptions can be switched on from inside the app.
  */
-export function billingState(org: OrgBilling, now = new Date(), enforced = billingProvider().isConfigured()): BillingState {
+export function billingState(org: OrgBilling, now = new Date(), enforced = billingProvider().isConfigured(), parent?: OrgBilling | null): BillingState {
+  // An extra business follows the subscription of the business that pays for it.
+  if (org.billingStatus === "addon") {
+    if (!parent) return { status: "addon", allowed: !enforced, enforced, trialDaysLeft: null, message: "This business isn't linked to a subscription" };
+    const p = billingState(parent, now, enforced);
+    return { ...p, status: "addon" };
+  }
   const days = org.trialEndsAt ? Math.ceil((org.trialEndsAt.getTime() - now.getTime()) / 86400_000) : null;
   const s = org.billingStatus;
   if (freeStatus(s) || s === "active") return { status: s, allowed: true, enforced, trialDaysLeft: null, message: null };
@@ -33,6 +37,52 @@ export function billingState(org: OrgBilling, now = new Date(), enforced = billi
   }
   if (s === "past_due") return { status: s, allowed: true, enforced, trialDaysLeft: null, message: "Your last payment didn't go through. Update your card to keep your account active." };
   return { status: s, allowed: !enforced, enforced, trialDaysLeft: null, message: "Your subscription has ended" };
+}
+
+/** A business's billing state, reading the paying business for an extra one. */
+export async function billingStateOf(organizationId: string, now = new Date()) {
+  const db = systemDb();
+  const [o] = await db.select().from(organizations).where(eq(organizations.id, organizationId));
+  if (!o) throw notFound("Business");
+  const [parent] = o.billingParentId ? await db.select().from(organizations).where(eq(organizations.id, o.billingParentId)) : [];
+  return { org: o, parent: parent ?? null, state: billingState(o, now, await billingReady(), parent ?? null) };
+}
+
+/** How many extra businesses a paying business carries. */
+export async function extraBusinessCount(parentId: string) {
+  const [{ n }] = await systemDb().select({ n: count() }).from(organizations).where(and(eq(organizations.billingParentId, parentId), eq(organizations.billingStatus, "addon"), isNull(organizations.deletedAt)));
+  return n;
+}
+
+/** Keeps the paying business's Stripe subscription in step with its number of extra businesses. */
+export async function syncExtraBusinesses(parentId: string) {
+  const [p] = await systemDb().select().from(organizations).where(eq(organizations.id, parentId));
+  const p2 = billingProvider();
+  if (!p?.billingSubscriptionId || !(await billingReady())) return;
+  await p2.setExtraBusinesses?.(p.billingSubscriptionId, await extraBusinessCount(parentId));
+}
+
+/**
+ * What adding another business would cost this owner: nothing for the platform owner or while billing is off,
+ * otherwise the secondary plan on the business that pays.
+ */
+export async function extraBusinessQuote(userId: string) {
+  const parent = await payingBusinessOf(userId);
+  const p = billingProvider();
+  if (!parent || freeStatus(parent.billingStatus) || !(await billingReady())) return { charged: false as const };
+  return { charged: true as const, parentName: parent.name, price: (await p.extraBusinessPrice?.().catch(() => null)) ?? null };
+}
+
+/** The owner's business that pays the main subscription (oldest one they own that isn't an extra). */
+export async function payingBusinessOf(userId: string) {
+  const owned = await systemDb()
+    .select({ id: organizations.id, name: organizations.name, billingStatus: organizations.billingStatus, billingParentId: organizations.billingParentId })
+    .from(memberships)
+    .innerJoin(roles, eq(roles.id, memberships.roleId))
+    .innerJoin(organizations, eq(organizations.id, memberships.organizationId))
+    .where(and(eq(memberships.userId, userId), eq(memberships.status, "active"), eq(roles.key, "owner"), isNull(organizations.deletedAt)))
+    .orderBy(asc(organizations.createdAt));
+  return owned.find((o) => o.billingStatus === "exempt") ?? owned.find((o) => o.billingStatus !== "addon") ?? null;
 }
 
 async function orgFor(actor: Actor) {
@@ -49,10 +99,11 @@ export async function startSubscription(actor: Actor) {
   if (!(await billingReady())) throw precondition("Subscriptions aren't set up on this platform yet.");
   const o = await orgFor(actor);
   if (freeStatus(o.billingStatus)) throw precondition("This business doesn't need a subscription.");
+  if (o.billingStatus === "addon") throw precondition("This business is billed as an extra business on your main business's subscription. Manage billing there.");
   const customerId = await p.ensureCustomer({ id: o.id, name: o.name, email: o.email ?? actor.userEmail, customerId: o.billingCustomerId });
   if (customerId !== o.billingCustomerId) await systemDb().update(organizations).set({ billingCustomerId: customerId }).where(eq(organizations.id, o.id));
   const plan = planFor(o.industries, await activePeople(o.id));
-  return p.createCheckout({ customerId, organizationId: o.id, plan: plan.key, couponId: o.billingCouponId, trialEnd: o.billingStatus === "trialing" ? o.trialEndsAt : null, successUrl: `${appUrl()}/billing?done=1`, cancelUrl: `${appUrl()}/billing` });
+  return p.createCheckout({ customerId, organizationId: o.id, plan: plan.key, couponId: o.billingCouponId, trialEnd: o.billingStatus === "trialing" ? o.trialEndsAt : null, extraBusinesses: await extraBusinessCount(o.id), successUrl: `${appUrl()}/billing?done=1`, cancelUrl: `${appUrl()}/billing` });
 }
 
 async function activePeople(orgId: string) {
@@ -99,7 +150,8 @@ export async function planOverview(actor: Actor, now = new Date()) {
   const people = await activePeople(o.id);
   const plan = planFor(o.industries, people);
   const enforced = await billingReady();
-  const st = billingState(o, now, enforced);
+  const { parent } = await billingStateOf(o.id, now);
+  const st = billingState(o, now, enforced, parent);
   const free = freeStatus(o.billingStatus);
   const vendingOnly = plan.key === "squall_vending";
   const idx = SQUALL_PLANS.findIndex((p) => p.key === plan.key);
@@ -119,6 +171,8 @@ export async function planOverview(actor: Actor, now = new Date()) {
     industries: o.industries,
     status: o.billingStatus,
     free,
+    /** For an extra business: the business whose subscription pays for it. */
+    paidBy: o.billingStatus === "addon" ? (parent?.name ?? null) : null,
     enforced,
     locked: !st.allowed,
     message: st.message,
@@ -170,12 +224,15 @@ export async function applyBillingUpdate(u: SubscriptionUpdate, payload: unknown
   // A subscription only ever belongs to the business whose customer it was created for.
   if (org.billingCustomerId && u.customerId && org.billingCustomerId !== u.customerId) return done("customer_mismatch");
   if (freeStatus(org.billingStatus)) return done("exempt");
+  if (org.billingStatus === "addon") return done("addon");
   const set: Partial<typeof organizations.$inferInsert> = { billingCustomerId: u.customerId ?? org.billingCustomerId, billingSubscriptionId: u.subscriptionId ?? org.billingSubscriptionId };
   const status = u.status ? STATUS[u.status] : undefined;
   if (status) set.billingStatus = status;
   if (u.periodEnd) set.billingPeriodEnd = u.periodEnd;
   if (u.status === "trialing" && u.trialEnd) set.trialEndsAt = u.trialEnd;
   await db.update(organizations).set(set).where(eq(organizations.id, org.id));
+  // A subscription created after extra businesses were added picks them up once it exists.
+  if (set.billingSubscriptionId && !org.billingSubscriptionId) await syncExtraBusinesses(org.id).catch(() => null);
   return done(status ?? "linked");
 }
 

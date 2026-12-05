@@ -27,6 +27,11 @@ npm run e2e         # browser tests (uses database crm_e2e, starts the app on :3
 ```
 
 ## Latest results (2026-12-01, subscriptions, Connect, forms)
+
+### 2026-12-05 — Trades: lighting, bins, detailing
+- Vitest: 203 passed — adds lighting math (roof pitch, hips, arches, trees, pricing, rounding), satellite tile cap, measurements to estimates, photo mockups (bulb spacing, colours, patterns, only shown through the quote's own link), installs and takedowns (season sync, storage carried forward, takedown jobs made once, permanent warranties), bin pickup schedules (day names, every-other-week, holiday moves, GeoJSON/CSV/ICS imports, zone matching by outline then street), detailing (size prices with step-up, condition extras, size guessed from make and model, vehicle quotes), multi-trade sign-up and the secondary plan.
+- Playwright desktop: 41 passed — adds a lighting business tracing a roofline into a quote, a photo mockup shown on the online quote, the installs page, a bins business importing a street list and booking a clean, and a detailing business pricing by size and quoting a truck.
+
 - Vitest: 146 passed — adds billing/Connect (5): trial and paywall rules, subscribe keeps trial, webhooks activate/past-due/cancel once, cross-business protection, owners only, exempt untouched, card payments routed to the connected account and wrong-account events ignored, account.updated; forms (4): field mapping, notes, source/UTM, consent, validation, label matching, honeypot, rate limit, inactive forms, permissions, isolation.
 - Playwright desktop: 25 passed — adds building a form and submitting it through the embed script on an outside page, a plain HTML form post (303 to thank-you), framing headers, and the payments & subscription settings page.
 

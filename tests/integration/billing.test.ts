@@ -18,6 +18,8 @@ const billing: BillingProvider = {
   createCheckout: async (o) => (checkouts.push({ customerId: o.customerId, trialEnd: o.trialEnd }), "https://checkout.stripe.test/sub"),
   createPortal: async () => "https://billing.stripe.test/portal",
   parseWebhook: () => null,
+  extraBusinessPrice: async () => null,
+  setExtraBusinesses: async () => {},
 };
 const connect: ConnectProvider = {
   isConfigured: () => true,

@@ -323,6 +323,83 @@
       "when": 1796418344771,
       "tag": "0045_pay_minimum",
       "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1796435184610,
+      "tag": "0046_extra_business_billing",
+      "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1796435185610,
+      "tag": "0047_lighting_measurements",
+      "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1796435186610,
+      "tag": "0048_lighting_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1796435187610,
+      "tag": "0049_bin_pickup_zones",
+      "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1796435188610,
+      "tag": "0050_bins_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1796435189610,
+      "tag": "0051_customer_vehicles",
+      "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1796435190610,
+      "tag": "0052_detailing_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1796435191610,
+      "tag": "0053_light_mockups",
+      "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1796435192610,
+      "tag": "0054_mockups_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1796435193610,
+      "tag": "0055_light_installs",
+      "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1796435194610,
+      "tag": "0056_installs_rls",
+      "breakpoints": true
     }
   ]
 }

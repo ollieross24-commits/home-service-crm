@@ -54,11 +54,13 @@ async function enforced() {
 }
 
 /** True when the business is past its trial (or cancelled) and subscriptions are switched on. */
-export async function planLocked(organizationId: string) {
+export async function planLocked(organizationId: string): Promise<boolean> {
   const [o] = await systemDb()
-    .select({ status: organizations.billingStatus, trialEndsAt: organizations.trialEndsAt })
+    .select({ status: organizations.billingStatus, trialEndsAt: organizations.trialEndsAt, parentId: organizations.billingParentId })
     .from(organizations)
     .where(eq(organizations.id, organizationId));
+  // An extra business follows the subscription of the business that pays for it.
+  if (o?.status === "addon") return o.parentId ? planLocked(o.parentId) : enforced();
   if (!o || o.status === "exempt" || o.status === "comped" || o.status === "active" || o.status === "past_due") return false;
   if (o.status === "trialing" && (!o.trialEndsAt || o.trialEndsAt > new Date())) return false;
   return enforced();

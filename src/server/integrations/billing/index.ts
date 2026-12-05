@@ -21,13 +21,17 @@ export type PaidInvoice = { id: string; customerId: string | null; amountCents: 
 export interface BillingProvider {
   isConfigured(): boolean;
   ensureCustomer(org: { id: string; name: string; email: string | null; customerId: string | null }): Promise<string>;
-  createCheckout(o: { customerId: string; organizationId: string; trialEnd: Date | null; successUrl: string; cancelUrl: string; plan?: string; couponId?: string | null }): Promise<string>;
+  createCheckout(o: { customerId: string; organizationId: string; trialEnd: Date | null; successUrl: string; cancelUrl: string; plan?: string; couponId?: string | null; extraBusinesses?: number }): Promise<string>;
   /**
    * Makes a percent-off coupon (for a number of months, or for good) and puts it on the running subscription if
    * there is one. Returns the coupon id so a later checkout can use it. percent null removes the discount.
    */
   setDiscount?(o: { subscriptionId: string | null; percent: number | null; months: number | null; label: string }): Promise<string | null>;
   createPortal(customerId: string, returnUrl: string): Promise<string>;
+  /** The secondary plan each extra business name adds, or null when the platform hasn't set one. */
+  extraBusinessPrice?(): Promise<{ amountCents: number; currency: string; interval: string } | null>;
+  /** Sets how many extra businesses a live subscription carries (0 removes the line). */
+  setExtraBusinesses?(subscriptionId: string, quantity: number): Promise<void>;
   parseWebhook(raw: string, signature: string | null): SubscriptionUpdate | null | Promise<SubscriptionUpdate | null>;
   /** Paid subscription invoices since a date, newest first: what businesses actually paid Squall. */
   listPaidInvoices?(since: Date): Promise<PaidInvoice[]>;
@@ -118,7 +122,10 @@ export const stripeBilling: BillingProvider = {
       mode: "subscription",
       customer: o.customerId,
       client_reference_id: o.organizationId,
-      line_items: [{ price: await priceId(o.plan), quantity: 1 }],
+      line_items: [
+        { price: await priceId(o.plan), quantity: 1 },
+        ...(o.extraBusinesses && process.env.STRIPE_BILLING_EXTRA_PRICE_ID ? [{ price: process.env.STRIPE_BILLING_EXTRA_PRICE_ID, quantity: o.extraBusinesses }] : []),
+      ],
       subscription_data: { metadata: { organization_id: o.organizationId }, trial_end: trialEnd },
       metadata: { organization_id: o.organizationId },
       // A discount from Squall staff goes on automatically; otherwise people can type a promotion code.
@@ -182,6 +189,21 @@ export const stripeBilling: BillingProvider = {
       // Already cancelled is fine.
       if ((e as { code?: string }).code !== "resource_missing" && !String((e as Error).message).includes("canceled")) throw e;
     }
+  },
+  async extraBusinessPrice() {
+    const id = process.env.STRIPE_BILLING_EXTRA_PRICE_ID;
+    if (!id || !process.env.STRIPE_SECRET_KEY) return null;
+    const p = await client().prices.retrieve(id);
+    return { amountCents: p.unit_amount ?? 0, currency: p.currency.toUpperCase(), interval: p.recurring?.interval ?? "month" };
+  },
+  async setExtraBusinesses(subscriptionId, quantity) {
+    const price = process.env.STRIPE_BILLING_EXTRA_PRICE_ID;
+    if (!price) return;
+    const sub = await client().subscriptions.retrieve(subscriptionId);
+    const item = sub.items.data.find((i) => i.price.id === price);
+    if (item && quantity === 0) await client().subscriptionItems.del(item.id, { proration_behavior: "none" });
+    else if (item) await client().subscriptionItems.update(item.id, { quantity, proration_behavior: "create_prorations" });
+    else if (quantity > 0) await client().subscriptionItems.create({ subscription: subscriptionId, price, quantity, proration_behavior: "create_prorations" });
   },
   async parseWebhook(raw, signature) {
     if (!webhookSecret && !process.env.STRIPE_BILLING_WEBHOOK_SECRET) await billingReady();

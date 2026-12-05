@@ -52,7 +52,7 @@ describe("Squall admin console", () => {
     expect(await isPlatformOwner(shop.actor)).toBe(false);
     const { organizationId: second } = await setupOrganization(shop.owner.id, { name: "Shop Two", province: "PE", timezone: "America/Halifax", industries: ["vending"] }, { additional: true });
     const [two] = await systemDb().select({ s: organizations.billingStatus }).from(organizations).where(eq(organizations.id, second));
-    expect(two.s).toBe("trialing");
+    expect(two.s).toBe("addon"); // billed on the first business's subscription, never free
 
     // Support can edit and extend trials but not ban; admins can't make owners; Squall always keeps an owner.
     const helper = await createUser("Helper Person", `helper-${Date.now()}@example.com`);
