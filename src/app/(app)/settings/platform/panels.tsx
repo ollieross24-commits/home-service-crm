@@ -45,7 +45,7 @@ export function BillingSetup({ ready, mode, keyPresent, plans, savedAt }: { read
   );
 }
 
-export function SharedEmail({ connected, from, fromEnv, domains }: { connected: boolean; from: string | null; fromEnv: boolean; domains: { id: string; name: string; status: string }[] }) {
+export function SharedEmail({ connected, from, fromEnv, domains, gmail }: { connected: boolean; from: string | null; fromEnv: boolean; domains: { id: string; name: string; status: string }[]; gmail: string | null }) {
   const [records, setRecords] = useState<DnsRecord[]>([]);
   const sending = from?.split("@")[1]?.replace(/>.*$/, "").toLowerCase();
   const verified = domains.some((d) => d.name === sending && d.status === "verified");
@@ -54,13 +54,19 @@ export function SharedEmail({ connected, from, fromEnv, domains }: { connected: 
       <CardHeader
         title="Squall email"
         description="Sends sign-in emails, team invitations and alerts to staff, and delivers for each business's own verified domain. Businesses can't email customers from Squall's address."
-        actions={connected ? verified || fromEnv ? <Badge tone="success">Sending</Badge> : <Badge tone="warning">Domain not verified</Badge> : <Badge tone="warning">Not connected</Badge>}
+        actions={connected ? verified || fromEnv ? <Badge tone="success">Sending</Badge> : <Badge tone="warning">Domain not verified</Badge> : gmail ? <Badge tone="success">Sending from Gmail</Badge> : <Badge tone="warning">Not connected</Badge>}
       />
       <CardBody className="space-y-4 text-[13.5px]">
         {connected && (
           <p>
             Sending as <span className="font-medium">{from}</span>
             {fromEnv && <span className="text-muted-foreground"> (from the server settings)</span>}
+          </p>
+        )}
+        {!connected && gmail && (
+          <p>
+            Sign-in emails, invitations and staff alerts go out from <span className="font-medium">{gmail}</span> through Gmail
+            <span className="text-muted-foreground"> (from the server settings). Gmail allows about 500 a day. Connect Resend below to send from your own domain instead.</span>
           </p>
         )}
         {!fromEnv && (

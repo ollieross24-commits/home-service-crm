@@ -24,4 +24,22 @@ describe("who emails come from", () => {
     expect((await emailSender(o.actor.organizationId, "invoice"))?.from).toBe('"Domain Co" <hello@domainco.test>');
     expect((await emailStatus(o.actor.organizationId)).connected).toBe(true);
   });
+
+  it("without Resend, a Gmail account sends Squall's account emails, never customer emails", async () => {
+    await clearPlatform("email");
+    process.env.GMAIL_USER = "squall.test@gmail.com";
+    process.env.GMAIL_APP_PASSWORD = "abcd efgh ijkl mnop";
+    try {
+      const o = await createOrgWithOwner("Gmail Co");
+      const invite = await emailSender(o.actor.organizationId, "team.invitation");
+      expect(invite?.from).toBe('"Gmail Co" <squall.test@gmail.com>');
+      expect(invite?.transport).toEqual({ kind: "gmail", user: "squall.test@gmail.com", pass: "abcdefghijklmnop" });
+      expect((await emailSender(null, "auth.password_reset"))?.from).toBe("Squall <squall.test@gmail.com>");
+      expect(await emailSender(o.actor.organizationId, "invoice")).toBeNull();
+      expect((await emailStatus(o.actor.organizationId)).connected).toBe(false);
+    } finally {
+      delete process.env.GMAIL_USER;
+      delete process.env.GMAIL_APP_PASSWORD;
+    }
+  });
 });

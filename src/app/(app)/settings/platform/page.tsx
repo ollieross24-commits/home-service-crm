@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { requirePagePermission } from "@/server/auth/context";
 import { isPlatformOwner, listDemoBusinesses } from "@/server/domain/platform";
 import { billingReady, billingSetupInfo } from "@/server/integrations/billing";
-import { platformEmail } from "@/server/integrations/email";
+import { gmailAccount, platformEmail } from "@/server/integrations/email";
 import { platformDomains } from "@/server/integrations/email/connect";
 import { SQUALL_PLANS } from "@/lib/squall-plans";
 import { formatMoney } from "@/lib/money";
@@ -35,7 +35,7 @@ export default async function PlatformPage() {
         savedAt={typeof info.saved?.at === "string" ? info.saved.at : null}
         plans={SQUALL_PLANS.map((p) => ({ name: p.name, people: p.people, price: formatMoney(p.cents) }))}
       />
-      <SharedEmail connected={Boolean(email)} from={email?.from ?? null} fromEnv={Boolean(process.env.RESEND_API_KEY)} domains={domains} />
+      <SharedEmail connected={Boolean(email)} from={email?.from ?? null} fromEnv={Boolean(process.env.RESEND_API_KEY)} domains={domains} gmail={gmailAccount()?.user ?? null} />
     </div>
   );
 }

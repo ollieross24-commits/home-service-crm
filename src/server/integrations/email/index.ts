@@ -1,5 +1,6 @@
 import "server-only";
 import { eq } from "drizzle-orm";
+import nodemailer from "nodemailer";
 import { Resend } from "resend";
 import { systemDb } from "@/server/db/client";
 import { organizations, outboundEmails } from "@/server/db/schema";
@@ -20,8 +21,9 @@ export type SendEmailInput = {
 export type SendEmailResult = { id: string; status: "sent" | "failed" | "not_sent"; error?: string };
 
 export function emailProviderStatus(): { connected: boolean; provider: string | null; from: string | null } {
-  const connected = Boolean(process.env.RESEND_API_KEY);
-  return { connected, provider: connected ? "resend" : null, from: process.env.EMAIL_FROM ?? null };
+  if (process.env.RESEND_API_KEY) return { connected: true, provider: "resend", from: process.env.EMAIL_FROM ?? null };
+  const gmail = gmailAccount();
+  return { connected: Boolean(gmail), provider: gmail ? "gmail" : null, from: gmail ? `Squall <${gmail.user}>` : null };
 }
 
 export type PlatformEmail = { from: string; at: string };
@@ -34,6 +36,18 @@ export async function platformEmail(): Promise<{ apiKey: string; from: string } 
   return saved?.secret?.apiKey ? { apiKey: saved.secret.apiKey, from: saved.value.from } : null;
 }
 
+/**
+ * Free fallback for Squall's own account emails: a Gmail account sending through Gmail's SMTP server with an app
+ * password (GMAIL_USER + GMAIL_APP_PASSWORD). Used only when Resend isn't set up, and never for customer emails.
+ */
+export function gmailAccount(): { user: string; pass: string } | null {
+  const user = process.env.GMAIL_USER?.trim();
+  const pass = process.env.GMAIL_APP_PASSWORD?.replace(/\s+/g, "");
+  return user && pass ? { user, pass } : null;
+}
+
+type Transport = { kind: "resend"; apiKey: string } | { kind: "gmail"; user: string; pass: string };
+
 const bare = (from: string) => from.match(/<([^>]+)>/)?.[1] ?? from.trim();
 const quoted = (name: string) => `"${name.replace(/["\\<>]/g, "")}"`;
 
@@ -44,17 +58,24 @@ export const accountEmail = (category: string) => /^(auth|team|notification)\./.
  * Who an email is from. Emails to customers go out only from the business's own verified domain. Account emails
  * to staff come from Squall's address under the business name, with replies going to the business.
  */
-export async function emailSender(organizationId: string | null, category = "customer") {
+export async function emailSender(organizationId: string | null, category = "customer"): Promise<{ transport: Transport; from: string; replyTo: string | undefined } | null> {
   const platform = await platformEmail();
-  if (!platform) return null;
-  if (!organizationId) return { apiKey: platform.apiKey, from: platform.from, replyTo: undefined as string | undefined };
+  const gmail = platform ? null : gmailAccount();
+  if (!platform && !gmail) return null;
+  // Squall's own sender: Resend when set up, otherwise the Gmail account (Gmail only sends as its own address).
+  const own: { transport: Transport; address: string; from: string } = platform
+    ? { transport: { kind: "resend", apiKey: platform.apiKey }, address: bare(platform.from), from: platform.from }
+    : { transport: { kind: "gmail", ...gmail! }, address: gmail!.user, from: `Squall <${gmail!.user}>` };
+  if (!organizationId) return { transport: own.transport, from: own.from, replyTo: undefined };
   const [org] = await systemDb().select({ name: organizations.name, email: organizations.email, settings: organizations.settings }).from(organizations).where(eq(organizations.id, organizationId));
   // Demo businesses are made-up: their emails are recorded but never sent.
   if (org?.settings.demo) return null;
-  const own = await getConnection<OrgEmailDomain>(organizationId, "email_domain").catch(() => null);
   const name = org?.name ?? "Squall";
-  if (own?.meta.status === "verified") return { apiKey: platform.apiKey, from: `${quoted(name)} <${own.meta.local}@${own.meta.domain}>`, replyTo: org?.email ?? undefined };
-  if (accountEmail(category)) return { apiKey: platform.apiKey, from: `${quoted(name)} <${bare(platform.from)}>`, replyTo: org?.email ?? undefined };
+  if (platform) {
+    const domain = await getConnection<OrgEmailDomain>(organizationId, "email_domain").catch(() => null);
+    if (domain?.meta.status === "verified") return { transport: own.transport, from: `${quoted(name)} <${domain.meta.local}@${domain.meta.domain}>`, replyTo: org?.email ?? undefined };
+  }
+  if (accountEmail(category)) return { transport: own.transport, from: `${quoted(name)} <${own.address}>`, replyTo: org?.email ?? undefined };
   return null;
 }
 
@@ -87,30 +108,32 @@ export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult>
 
   const sender = await emailSender(input.organizationId, input.category);
   if (!sender) {
-    const error = input.organizationId && !accountEmail(input.category) && (await platformEmail()) ? "Connect your email domain in Settings → Integrations" : "Email provider not connected";
+    const error = input.organizationId && !accountEmail(input.category) && ((await platformEmail()) || gmailAccount()) ? "Connect your email domain in Settings → Integrations" : "Email provider not connected";
     await db.update(outboundEmails).set({ status: "not_sent", error }).where(eq(outboundEmails.id, row.id));
     return { id: row.id, status: "not_sent", error };
   }
 
+  const provider = sender.transport.kind;
   try {
-    const resend = new Resend(sender.apiKey);
-    const res = await resend.emails.send({
-      from: sender.from,
-      to: input.to,
-      subject: input.subject,
-      html: input.html,
-      text: input.text,
-      replyTo: input.replyTo ?? sender.replyTo,
-    });
-    if (res.error) throw new Error(res.error.message);
+    const replyTo = input.replyTo ?? sender.replyTo;
+    let providerMessageId: string | null = null;
+    if (sender.transport.kind === "resend") {
+      const res = await new Resend(sender.transport.apiKey).emails.send({ from: sender.from, to: input.to, subject: input.subject, html: input.html, text: input.text, replyTo });
+      if (res.error) throw new Error(res.error.message);
+      providerMessageId = res.data?.id ?? null;
+    } else {
+      const mail = nodemailer.createTransport({ service: "gmail", auth: { user: sender.transport.user, pass: sender.transport.pass } });
+      const info = await mail.sendMail({ from: sender.from, to: input.to, subject: input.subject, html: input.html, text: input.text, replyTo });
+      providerMessageId = info.messageId ?? null;
+    }
     await db
       .update(outboundEmails)
-      .set({ status: "sent", provider: "resend", providerMessageId: res.data?.id ?? null, sentAt: new Date() })
+      .set({ status: "sent", provider, providerMessageId, sentAt: new Date() })
       .where(eq(outboundEmails.id, row.id));
     return { id: row.id, status: "sent" };
   } catch (e) {
     const error = e instanceof Error ? e.message : String(e);
-    await db.update(outboundEmails).set({ status: "failed", provider: "resend", error }).where(eq(outboundEmails.id, row.id));
+    await db.update(outboundEmails).set({ status: "failed", provider, error }).where(eq(outboundEmails.id, row.id));
     return { id: row.id, status: "failed", error };
   }
 }
