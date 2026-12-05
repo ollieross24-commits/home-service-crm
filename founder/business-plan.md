@@ -77,73 +77,123 @@ Memos: `board/offers.md`, `board/monopoly.md`, `board/product.md`.
 
 ## The competition
 
-Research date 2026-12-04. Public sources only. Several pricing figures come from third-party sites that disagree with each other; check each vendor's own pricing page before quoting it.
+Research dates 2026-12-04 and 2026-12-05. Public sources only. Most prices come from third-party roundups that often disagree (several are written by rival vendors). Check each vendor's own pricing page before quoting a number. Prices are USD unless marked.
 
-### 1. The table (most direct first)
+### 1. The table (by niche, most direct first)
 
-| Name | Type | Entry price (1 user) | Team price | Notes | Source |
-|---|---|---|---|---|---|
-| RevDek | Direct | $99/mo | $199/mo for 5 users | Built for pressure washing, windows, lawn. iPhone app. The founder's current tool. | [revdek.ai](https://revdek.ai/); updated by founder (current RevDek customer), Dec 2026 |
-| QuoteIQ | Direct | $29.99/mo | $99.99-$699.99 tiers; +$25/user | Exterior cleaning focus. Canvassing map (Atlas) on every plan, AI, financing. | [QuoteIQ help: 2026 plans](https://intercom.help/quoteiq/en/articles/16152075-quoteiq-pricing-plans-2026) |
-| Jobber | Direct | $49/mo Core (~$29 annual) | Connect ~$199 / Grow ~$299 for 5 users (sources conflict) | Market leader, Canadian company. 4.6 on Capterra (1,456 reviews). | [costbench](https://costbench.com/software/field-service-management/jobber/), [getonecrew](https://www.getonecrew.com/post/jobber-pricing), [Capterra](https://www.capterra.com/p/127994/Jobber/reviews/) |
-| Housecall Pro | Direct | $79/mo Basic ($59 annual) | $189 for 5 users, $329 for 8 | US-focused. 4.7 on Capterra, 2.9 on Trustpilot (583 reviews). | [swivl.tech](https://swivl.tech/blog/housecall-pro-pricing), [Trustpilot](https://www.trustpilot.com/review/www.housecallpro.com) |
-| GorillaDesk | Direct | $49/mo | Unlimited admin users | Routing up to 25 stops. | [servicebusinessacademy](https://servicebusinessacademy.org/industries/pressure-washing/) |
-| Workiz | Direct | ~$65/mo | not checked | Call tracking, lead scoring. | [whichservicesoftware](https://whichservicesoftware.com/pressure-washing-software/) |
-| ResponsiBid | Indirect | $179-$225/mo (+$800 setup in one source) | n/a | Quoting bolt-on used *beside* Jobber or Housecall Pro. | [servicepro.co](https://servicepro.co/blog/pressure-washing-software) |
-| Canvassing apps (SalesRabbit, Spotio) | Indirect | not checked | not checked | A second tool for door-knocking teams. | not verified |
-| Spreadsheets, Google Calendar, Wave or QuickBooks, Quo | Substitute | $0-$60 combined (not verified) | | What most solo operators run on. | n/a |
-| Paper, phone and texting | Substitute | $0 | | First-season operators. | n/a |
+#### Exterior cleaning (pressure washing, windows, gutters, soft wash)
 
-### 2. Price range (1 user, monthly billing)
+| Name | Entry (1 user) | ~5 users | Notes | Source |
+|---|---|---|---|---|
+| RevDek | $99/mo | $199/mo | Built for washing, windows, lawn. iPhone app. Your current tool. | founder, Dec 2026; [revdek.ai](https://revdek.ai/) |
+| QuoteIQ | $29.99/mo | $99.99+ (+$25/user) | Canvassing map on every plan, AI, financing. | [QuoteIQ 2026 plans](https://intercom.help/quoteiq/en/articles/16152075-quoteiq-pricing-plans-2026) |
+| Jobber | $49/mo (~$29 annual) | about $199-$299 | Market leader, Canadian company. Capterra 4.6 (1,456 reviews). | [costbench](https://costbench.com/software/field-service-management/jobber/), [Capterra](https://www.capterra.com/p/127994/Jobber/reviews/) |
+| Housecall Pro | $79/mo | $189 | US-focused. Capterra 4.7, Trustpilot 2.9 (583 reviews). | [swivl](https://swivl.tech/blog/housecall-pro-pricing), [Trustpilot](https://www.trustpilot.com/review/www.housecallpro.com) |
+| GorillaDesk | $49/mo | unlimited admins | Routing up to 25 stops. | [servicebusinessacademy](https://servicebusinessacademy.org/industries/pressure-washing/) |
+| Workiz | ~$65/mo | not checked | Call tracking. | [whichservicesoftware](https://whichservicesoftware.com/pressure-washing-software/) |
+| ResponsiBid | $179-$225/mo | n/a | Quoting add-on used beside Jobber or Housecall Pro. | [servicepro](https://servicepro.co/blog/pressure-washing-software) |
 
-Lowest $29.99 (QuoteIQ). Median about $49 (Jobber Core, GorillaDesk). Highest $99 (RevDek). For a 5-person team, roughly $189 (Housecall Pro) to $199 (RevDek) and $199-$299 (Jobber), plus separate payroll and bookkeeping costs. One guide puts the typical washing business at $150 to $300 a month on software ([RevDek search summary](https://servicebusinessacademy.org/top-10-crms-for-pressure-washing-businesses/)).
+#### Lawn care and landscaping
 
-**Your proposed prices sit at or below the bottom of the market:** $30 solo matches QuoteIQ's floor, and $50 for 5 users is a quarter of RevDek's $199.
+| Name | Price | Notes | Source |
+|---|---|---|---|
+| Yardbook | **Free** Starter; Business $34.99/mo | The free floor for solo lawn operators. | [cleansavannah](https://www.cleansavannah.com/post/best-lawn-care-invoicing-software-2026), [skillmammoth](https://skillmammoth.com/blog/best-crm-for-lawn-care) |
+| Service Autopilot | $49-$75 entry up to $225-$499, plus a sign-up fee | Routing strength; support complaints. Capterra 4.1 (139), G2 3.7 (21). | [servicebusinessacademy](https://servicebusinessacademy.org/top-10-landscaping-softwares-companies-2026/), [Capterra](https://www.capterra.com/p/122075/Service-Autopilot/reviews/) |
+| Jobber | as above | Very strong in lawn. | as above |
+| LMN | ~$297/mo for 1 office + 5 crew, ~$847 onboarding | Estimating-heavy, for bigger crews. | [pilotsuite](https://pilotsuite.co/articles/best-landscaping-business-software) |
+| Aspire | quote-based, about $400-$1,000+/mo | Large commercial landscapers. | [arrivy](https://www.arrivy.com/blog/best-software-for-landscaping-businesses/) |
+
+#### Residential cleaning (maid services)
+
+| Name | Price | Notes | Source |
+|---|---|---|---|
+| ZenMaid | $19 + $4/user to $49 + $24/user per month; SMS extra; Starter capped at 40 appointments a month | Capterra 4.7 (205). Complaints: speed, glitches, weak mobile. | [bizzly](https://www.bizzly.net/guides/zenmaid-alternatives), [Capterra](https://www.capterra.com/p/133875/ZenMaid-Software/reviews/) |
+| BookingKoala | $27 / $57 / $197, no per-user fee | Booking plus website builder. | [costbench](https://costbench.com/software/cleaning-service-software/bookingkoala/) |
+| Launch27 | $75 / $150 / $299 | Online booking. | [servicebusinessacademy](https://servicebusinessacademy.org/top-10-best-launch27-alternatives-2026/) |
+| Jobber, Housecall Pro | as above | General tools many cleaners use. | as above |
+
+#### HVAC
+
+| Name | Price | Notes | Source |
+|---|---|---|---|
+| ServiceTitan | $245-$398 per technician per month, 12-month contract, $5k-$50k setup (estimates) | "Usually not under 15 technicians." | [runacall](https://www.runacall.com/learn/articles/hvac-software-pricing-2026-real-costs-for-7-platforms), [pilotsuite](https://pilotsuite.co/articles/best-hvac-software-small-contractors) |
+| FieldEdge | about $100-$125 per user per month | 5-15 tech shops on QuickBooks Desktop. | [pilotsuite](https://pilotsuite.co/articles/best-hvac-software-small-contractors) |
+| FieldPulse | $49-$115 per user (conflicting; quote-based) | Seat-based. | [fervorstudio](https://fervorstudio.ca/news/best-hvac-software/) |
+| Jobber, Housecall Pro | as above | The usual small-shop pick. | as above |
+
+#### Vending
+
+| Name | Price | Notes | Source |
+|---|---|---|---|
+| Cantaloupe (Seed) | about $10-$40 per machine per month + $200-$500 hardware + 2-4% card fees | Card readers, telemetry, routes. | [wifitalents](https://wifitalents.com/best/vending-machine-management-software/) |
+| Nayax | about $10-$25 per machine per month + hardware + 2-3.5% | Same model. | [wifitalents](https://wifitalents.com/best/vending-machine-management-software/) |
+| Parlevel | about $12-$60 per machine per month + telemetry hardware | "Less favorable for very small fleets." | [gitnux](https://gitnux.org/best/vending-route-management-software/) |
+| VendSoft | flat $29-$99/mo for up to 50-500 machines (sources conflict: $99-$199) | The small-operator option. | [gitnux](https://gitnux.org/best/vending-route-management-software/), [wifitalents](https://wifitalents.com/best/vending-machines-software/) |
+
+All vending figures come from aggregator sites; no vendor price list was found.
+
+#### Substitutes (every niche)
+Spreadsheets, Google Calendar, Wave or QuickBooks, Quo/OpenPhone, paper. **Payroll is usually a separate service:** Wagepoint, Gusto, or QuickBooks Payroll.
+
+### 2. Price range by niche (small team)
+
+| Niche | Lowest | Middle | Highest | Your Crew tier ($89, 5 users) |
+|---|---|---|---|---|
+| Exterior cleaning | $29.99 (QuoteIQ, 1 user) | ~$190-$199 for 5 users (Housecall Pro, RevDek, Jobber) | $299 (Jobber) | **Under half** |
+| Lawn | $0 (Yardbook) | ~$125-$199 (Service Autopilot, Jobber) | ~$297+ (LMN) | Below middle, but loses on price to Yardbook |
+| Cleaning | $27 (BookingKoala) | ~$57-$150 | $299 (Launch27) | Middle |
+| HVAC | ~$49/user (FieldPulse) | ~$500-$625 for 5 (FieldEdge) | $1,200+ for 5 (ServiceTitan) | Far below, but missing HVAC features |
+| Vending | per machine: $10-$40 + hardware | | | Different model; not comparable |
 
 ### 3. Positioning map
 
-Axes: **trade-specific (exterior cleaning) vs general home service** and **price for a 5-person team**.
+Axes: **does it run the whole back office (payroll + books)?** vs **price for a 5-person team**.
 
 ```
-                 trade-specific
-                       |
-   QuoteIQ ($$-$$$)    |   RevDek ($$$)    Squall proposed ($)
-   ResponsiBid (add-on)|
-  ---------------------+--------------------- price
-   Housecall Pro ($$$) |   GorillaDesk ($)
-   Jobber ($$$)        |   Workiz ($$)
-                       |
-                 general home service
-       expensive                    cheap
+                  runs payroll + books in the app
+                              |
+                              |   Squall ($89)   <- alone in this corner
+                              |
+  ----------------------------+---------------------------- price
+   ServiceTitan  LMN          |   RevDek   Jobber   QuoteIQ
+   FieldEdge  Aspire          |   Housecall  ZenMaid  BookingKoala
+                              |   Service Autopilot   Yardbook (free)
+                              |
+                  CRM only (payroll and books are a separate tool)
+        expensive                                         cheap
 ```
-
-No one on the map offers **Canadian payroll plus built-in books**. That is the empty square (see section 5).
 
 ### 4. What their customers complain about (ranked)
 
-1. **Per-user pricing and price increases** (Jobber). A Capterra reviewer called a $40 monthly increase "a little steep". A competitor-run roundup cites a 10-user team paying about $10,000 a year. *Thin evidence: under three primary reviews read, and the roundup is from a rival.* [Capterra](https://www.capterra.com/p/127994/Jobber/reviews/?page=8), [myquoteiq roundup](https://myquoteiq.com/?p=16932)
-2. **Constant changes, bugs and lag** (Housecall Pro). Trustpilot reviewers complain about changes that hurt performance and about the new scheduling system. Software Advice lists lag and bugs as the top drawback. [Trustpilot](https://www.trustpilot.com/review/housecallpro.com?page=2), [Software Advice](https://www.softwareadvice.com/bpm/housecall-profile/reviews/)
-3. **Sales and billing tactics** (Housecall Pro). A Capterra reviewer accused the sales team of taking money in a "sneaky" way. *Thin.* [Capterra](https://www.capterra.com/p/140363/housecall-pro/reviews)
-4. **Limited customisation** (Jobber). Listed by G2 as a common complaint. [G2](https://g2.com/products/jobber/reviews?page=1)
-5. **Needing several tools** (category-wide). Bolt-ons such as ResponsiBid exist because the main CRMs don't quote or canvass well enough. *Inferred from the market, not from reviews.*
+1. **Per-user pricing and price rises.** Jobber: a Capterra reviewer called a $40/month rise "a little steep" ([Capterra](https://www.capterra.com/p/127994/Jobber/reviews/?page=8)). Per-user fees also show up at ZenMaid, FieldEdge, FieldPulse and ServiceTitan. *Primary reviews are thin; the theme rests mostly on the pricing structures.*
+2. **Bugs, lag and changes nobody asked for.** Housecall Pro on Trustpilot and Software Advice ([Trustpilot](https://www.trustpilot.com/review/housecallpro.com?page=2), [Software Advice](https://www.softwareadvice.com/bpm/housecall-profile/reviews/)). ZenMaid: "slow and glitchy performance" and calendar items "reappearing randomly" ([G2](https://www.g2.com/products/zenmaid-software), [Capterra](https://www.capterra.com/p/133875/ZenMaid-Software/reviews/)).
+3. **Poor support.** Service Autopilot: SelectHub lists "unresponsive or poor customer service" ([SelectHub](https://www.selecthub.com/p/field-service-software/service-autopilot/)). A G2 reviewer warns new users to expect limited help ([G2](https://g2.com/products/service-autopilot/reviews?page=3)).
+4. **Weak mobile for field staff.** ZenMaid ([G2](https://www.g2.com/products/zenmaid-software)). *Thin.*
+5. **Setup fees and contracts.** LMN (~$847 onboarding), ServiceTitan ($5k-$50k, 12 months), Service Autopilot (sign-up fee). *From pricing pages and roundups, not reviews.*
+6. **Too small for the big vending suites.** Parlevel "less favorable for very small fleets" ([gitnux](https://gitnux.org/best/vending-route-management-software/)). *Thin.*
 
-Not found: reviews for RevDek, and any Reddit threads (none surfaced in search).
+Not found: RevDek reviews, Cantaloupe reviews, Reddit threads.
 
 ### 5. The gap
 
-**A Canadian-first back office for exterior cleaning crews.** The evidence:
+**Canadian payroll and books, built in, for crews with hourly employees.** Now confirmed for the market leader: Jobber's payroll is a Gusto integration that only **U.S.** customers can use, on the Connect and Grow plans, and it doesn't handle salary or commission pay ([Jobber + Gusto announcement](https://prnewswire.com/news-releases/jobber-partners-with-gusto-to-speed-up-and-simplify-payroll-for-home-service-businesses-301932243.html), [Gusto support](https://support.gusto.com/article/230913112019060/integrate-with-jobber)). No other tool in any niche advertised Canadian payroll (CPP/EI) inside the CRM.
 
-- The trade-specific tools (QuoteIQ, RevDek) are US-priced and US-built. None advertises Canadian payroll (CPP, EI, provincial tax) or HST-aware books. *Unverified for Jobber, which is Canadian; check its Canada payroll offer before claiming this.*
-- Crews pay per user and for extras (complaint 1). Squall bundles payroll, bookkeeping and canvassing, which teams otherwise buy separately.
-- No one else ties canvassing door-knocks to revenue per QR code or sign.
+**Which niches the gap matters in:**
 
-The gap only holds if payroll is finished and correct for each province you sell in. Today it is PEI-only and unverified.
+| Niche | Fit | Why |
+|---|---|---|
+| **Exterior cleaning** | **Best** | Seasonal hourly crews plus door-knocking reps. Squall's canvassing, commission and plans fit. You know this trade. |
+| **Residential cleaning** | **Strong second** | Many hourly cleaners, so payroll pain is high. Cleaning tools are cheap but none run payroll. Squall would need a booking page as good as BookingKoala's. |
+| **Lawn care** | Good | Hourly crews and recurring routes. Free Yardbook takes the solo end, so sell Crew, not Solo. Route optimisation is missing (KNOWN_ISSUES). |
+| **HVAC** | **Poor: skip** | Needs equipment history, flat-rate price books, financing and maintenance agreements. Squall would be a toy next to FieldEdge. |
+| **Vending** | Separate, small | Operators pay per machine for card readers and telemetry. Squall only imports CSVs. Only an edge for someone who runs both a service business and machines. |
 
 ### 6. The threat
 
-- **Jobber** could copy fastest. It is Canadian, has the money, and already has payroll partnerships in the US. If it ships Canadian payroll, the gap closes for Jobber users.
-- **QuoteIQ** already has canvassing and the lowest entry price. It would win any "cheapest exterior cleaning CRM" fight.
-- **Defence:** own the Maritime and Canadian washing niche through relationships and case studies before either notices, and make leaving expensive (a year of books and payroll history in Squall).
+- **Jobber** could copy fastest. It is Canadian, has the money and already integrates payroll in the US. If it adds Canadian payroll (with Wagepoint, for example), the gap closes for its users. No sign of that was found this session.
+- **QuoteIQ** wins any price fight in exterior cleaning, and its canvassing map overlaps with yours.
+- **Yardbook** is free, so the solo lawn market is lost on price.
+- **Defence:** get Canadian washing and cleaning crews on board first, with case studies, free migration and texting the founder. Keep a year of their books and payroll in Squall, with an open export so they trust it.
 
 ## Pricing
 
