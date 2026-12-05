@@ -1,7 +1,8 @@
 # Changelog
 
-## 2026-12-05 — Customer emails come from your own domain
-- Businesses no longer email customers from Squall's shared address. Estimates, invoices, receipts, reminders, service plan agreements, automations and email campaigns go out once you add and verify your own domain in **Settings → Integrations → Email**. Until then they're saved with "Connect your email domain" as the reason, and you can still text them or share the link.
+## 2026-12-05 — Email estimates and invoices from your own Gmail
+- **Email** on an estimate, invoice or service plan opens a ready-written message in Gmail (or your phone or computer's mail app) with the customer's address, subject and link filled in. Press Send there: it comes from your own address and replies land in your inbox. Squall marks the estimate or invoice as sent; a draft invoice is issued first. Invoices with a balance get a payment reminder instead.
+- Businesses no longer email customers from Squall's shared address. Squall only sends customer emails itself (including automations and campaigns) once you add and verify your own domain in **Settings → Integrations → Email**. Until then, automatic emails are saved with "Connect your email domain" as the reason; texts still go out.
 - Sign-in and password emails, team invitations and alerts to staff still come from Squall.
 
 ## 2026-12-04 — Team pay, goal planner, invoice designs, delete your data

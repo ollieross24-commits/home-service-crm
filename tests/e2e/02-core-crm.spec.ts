@@ -67,14 +67,17 @@ test("lead → estimate → customer accepts online with signature and books a t
   await page.waitForURL(/\/estimates\/[0-9a-f-]+$/);
   await expect(page.getByRole("heading", { name: /Estimate #\d+/ })).toBeVisible();
 
-  // Email isn't connected → sending reports it honestly; mark sent manually
-  await page.getByRole("button", { name: "Send" }).click();
-  await page.getByRole("button", { name: "Send email" }).click();
-  await expect(page.getByText(/Email isn't connected, so nothing was sent/)).toBeVisible();
-  await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
-  await page.getByRole("button", { name: "More actions" }).click();
-  await page.getByRole("menuitem", { name: /Mark as sent/ }).click();
-  await expect(page.getByText("Marked as sent")).toBeVisible();
+  // No email domain: Squall doesn't send it; the business emails it from Gmail and the estimate counts as sent
+  await expect(page.getByRole("button", { name: "Send", exact: true })).toHaveCount(0);
+  await page.context().route("https://mail.google.com/**", (r) => r.fulfill({ contentType: "text/html", body: "Gmail" }));
+  const gmail = page.waitForEvent("popup");
+  await page.getByRole("button", { name: "Email", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Email from Gmail" }).click();
+  const tab = await gmail;
+  await expect(page.getByText("Estimate marked as sent")).toBeVisible();
+  await expect.poll(() => tab.url()).toContain("mail.google.com/mail/?view=cm");
+  expect(decodeURIComponent(tab.url())).toContain("/p/estimate/");
+  await tab.close();
   const [row] = await db`select public_token from estimates order by created_at desc limit 1`;
 
   // customer opens link in a fresh browser

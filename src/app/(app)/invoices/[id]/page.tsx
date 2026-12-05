@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePagePermission } from "@/server/auth/context";
 import { can } from "@/server/domain/_core/actor";
+import { emailStatus } from "@/server/integrations/email";
 import { getInvoice } from "@/server/domain/invoices";
 import { getOrganization } from "@/server/domain/organizations";
 import { DomainError } from "@/server/domain/_core/errors";
@@ -59,6 +60,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
           </p>
         </div>
         <InvoiceActions
+          emailConnected={(await emailStatus(actor.organizationId)).connected}
           invoice={{ id, status: i.status, balanceCents: d.balanceCents, publicUrl: d.publicUrl, email: d.customer.email }}
           perms={{ send: can(actor, "invoices.send"), collect: can(actor, "payments.collect"), void: can(actor, "invoices.void") }}
         />

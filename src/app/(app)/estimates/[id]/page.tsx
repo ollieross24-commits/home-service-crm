@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePagePermission } from "@/server/auth/context";
 import { can } from "@/server/domain/_core/actor";
+import { emailStatus } from "@/server/integrations/email";
 import { getEstimate } from "@/server/domain/estimates";
 import { getOrganization } from "@/server/domain/organizations";
 import { DomainError } from "@/server/domain/_core/errors";
@@ -61,6 +62,7 @@ export default async function EstimatePage({ params }: { params: Promise<{ id: s
           </p>
         </div>
         <EstimateActions
+          emailConnected={(await emailStatus(actor.organizationId)).connected}
           estimate={{ id, status: est.status, publicUrl: e.publicUrl, recipientEmail: e.recipientEmail, jobId: est.jobId, optional: e.items.filter((i) => i.optional).map((i) => ({ id: i.id, name: i.name, selected: i.selected })) }}
           perms={{ send: can(actor, "estimates.send"), edit: can(actor, "estimates.edit"), create: can(actor, "estimates.create"), del: can(actor, "estimates.delete"), accept: can(actor, "jobs.create") }}
         />

@@ -10,13 +10,23 @@ import { Dialog, DialogBody, DialogContent, DialogFooter } from "@/components/ui
 import { Dropdown, DropdownContent, DropdownItem, DropdownSeparator, DropdownTrigger } from "@/components/ui/dropdown";
 import { Alert } from "@/components/ui/misc";
 import { TextDocButton } from "@/components/crm/text-doc-button";
+import { EmailDocButton } from "@/components/crm/email-doc-button";
 import { Input, Textarea } from "@/components/ui/input";
 import { Field } from "@/components/ui/field";
 import { centsToInput } from "@/lib/money";
 import type { ActionState } from "@/lib/action-state";
 import { issueAction, markSentAction, recordPaymentAction, refundAction, sendAction, voidAction } from "../actions";
 
-export function InvoiceActions({ invoice, perms }: { invoice: { id: string; status: string; balanceCents: number; publicUrl: string; email: string | null }; perms: { send: boolean; collect: boolean; void: boolean } }) {
+export function InvoiceActions({
+  invoice,
+  perms,
+  emailConnected = false,
+}: {
+  invoice: { id: string; status: string; balanceCents: number; publicUrl: string; email: string | null };
+  perms: { send: boolean; collect: boolean; void: boolean };
+  /** The business's own email domain is verified, so Squall can send it for them. */
+  emailConnected?: boolean;
+}) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [payOpen, setPayOpen] = useState(false);
@@ -40,7 +50,7 @@ export function InvoiceActions({ invoice, perms }: { invoice: { id: string; stat
           <DollarSign /> Record payment
         </Button>
       )}
-      {perms.send && invoice.status !== "void" && invoice.status !== "paid" && (
+      {perms.send && invoice.status !== "void" && invoice.status !== "paid" && emailConnected && (
         <Button
           variant="secondary"
           loading={pending}
@@ -68,6 +78,9 @@ export function InvoiceActions({ invoice, perms }: { invoice: { id: string; stat
         <Copy /> Copy link
       </Button>
       {perms.send && invoice.status !== "void" && invoice.status !== "paid" && <TextDocButton kind={open && invoice.status !== "draft" && invoice.balanceCents > 0 ? "invoice_reminder" : "invoice"} id={invoice.id} label={invoice.status === "draft" ? "Issue & text" : "Text"} />}
+      {perms.send && invoice.status !== "void" && invoice.status !== "paid" && (
+        <EmailDocButton kind={open && invoice.status !== "draft" && invoice.balanceCents > 0 ? "invoice_reminder" : "invoice"} id={invoice.id} label={invoice.status === "draft" ? "Issue & email" : open && invoice.balanceCents > 0 ? "Email reminder" : "Email"} />
+      )}
       <Dropdown>
         <DropdownTrigger asChild>
           <Button variant="secondary" size="icon" aria-label="More actions">

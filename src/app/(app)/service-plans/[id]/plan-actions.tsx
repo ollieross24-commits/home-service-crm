@@ -30,6 +30,7 @@ import { Textarea } from "@/components/ui/input";
 import { Field } from "@/components/ui/field";
 import { Alert } from "@/components/ui/misc";
 import { TextDocButton } from "@/components/crm/text-doc-button";
+import { EmailDocButton } from "@/components/crm/email-doc-button";
 import {
   cancelPlanAction,
   offlineAction,
@@ -98,6 +99,7 @@ export function PlanActions({
       {perms.edit && unsigned && (
         <TextDocButton kind="plan" id={plan.id} label="Text to sign" />
       )}
+      {perms.edit && unsigned && <EmailDocButton kind="plan" id={plan.id} label="Email to sign" />}
       <Dropdown>
         <DropdownTrigger asChild>
           <Button variant="secondary" size="icon" aria-label="More actions">

@@ -12,14 +12,18 @@ import { Field } from "@/components/ui/field";
 import { Checkbox } from "@/components/ui/switch";
 import { Alert } from "@/components/ui/misc";
 import { TextDocButton } from "@/components/crm/text-doc-button";
+import { EmailDocButton } from "@/components/crm/email-doc-button";
 import { acceptByStaffAction, deleteEstimateAction, duplicateEstimateAction, markSentAction, sendEstimateAction } from "../actions";
 
 export function EstimateActions({
   estimate,
   perms,
+  emailConnected = false,
 }: {
   estimate: { id: string; status: string; publicUrl: string; recipientEmail: string | null; jobId: string | null; optional: { id: string; name: string; selected: boolean }[] };
   perms: { send: boolean; edit: boolean; create: boolean; del: boolean; accept: boolean };
+  /** The business's own email domain is verified, so Squall can send it for them. */
+  emailConnected?: boolean;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -38,11 +42,12 @@ export function EstimateActions({
     });
   return (
     <div className="flex flex-wrap gap-2">
-      {perms.send && open && (
+      {perms.send && open && emailConnected && (
         <Button onClick={() => setSendOpen(true)}>
           <Send /> Send
         </Button>
       )}
+      {perms.send && open && <EmailDocButton kind="estimate" id={estimate.id} />}
       <Button
         variant="secondary"
         onClick={() => {

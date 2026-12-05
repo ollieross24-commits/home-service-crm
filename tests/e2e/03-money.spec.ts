@@ -13,9 +13,15 @@ test("invoice a completed job, collect payments, refund, and see it in the books
   await page.waitForURL(/\/invoices\/[0-9a-f-]+$/);
   await expect(page.getByText(/This is a draft/)).toBeVisible();
 
-  // Email isn't connected: issue & email reports it honestly, but the invoice is issued
+  // Issue & email from Gmail: the invoice is issued and a ready-written message opens
+  await page.context().route("https://mail.google.com/**", (r) => r.fulfill({ contentType: "text/html", body: "Gmail" }));
+  const gmail = page.waitForEvent("popup");
   await page.getByRole("button", { name: "Issue & email" }).click();
-  await expect(page.getByText(/Email isn't connected/).first()).toBeVisible();
+  await page.getByRole("menuitem", { name: "Email from Gmail" }).click();
+  const tab = await gmail;
+  await expect(page.getByText("Invoice marked as sent")).toBeVisible();
+  await expect.poll(() => tab.url()).toContain("mail.google.com/mail/?view=cm");
+  await tab.close();
   await page.reload();
   await expect(page.getByText("Unpaid").first()).toBeVisible();
 
