@@ -390,6 +390,11 @@ async function publicContext(token: string) {
   return row ?? null;
 }
 
+/** The estimate a public link points to (id only, no side effects), for files shown on the online quote. */
+export async function publicEstimateId(token: string) {
+  return (await publicContext(token))?.estimate.id ?? null;
+}
+
 export async function getPublicEstimate(token: string) {
   const ctx = await publicContext(token);
   if (!ctx) return null;

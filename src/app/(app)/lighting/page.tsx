@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Ruler, Settings2 } from "lucide-react";
+import { ImagePlus, Ruler, Settings2 } from "lucide-react";
 import { requirePagePermission } from "@/server/auth/context";
 import { can } from "@/server/domain/_core/actor";
 import { listMeasurements } from "@/server/domain/lighting";
+import { listMockups } from "@/server/domain/lighting/mockups";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -17,7 +18,7 @@ export const metadata: Metadata = { title: "Lighting" };
 
 export default async function LightingPage() {
   const actor = await requirePagePermission("estimates.view");
-  const rows = await listMeasurements(actor);
+  const [rows, mockups] = await Promise.all([listMeasurements(actor), listMockups(actor)]);
   return (
     <>
       <PageHeader
@@ -29,6 +30,13 @@ export default async function LightingPage() {
               <Button asChild variant="secondary">
                 <Link href="/lighting/settings">
                   <Settings2 /> Prices
+                </Link>
+              </Button>
+            )}
+            {can(actor, "estimates.create") && (
+              <Button asChild variant="secondary">
+                <Link href="/lighting/mockup/new">
+                  <ImagePlus /> Photo mockup
                 </Link>
               </Button>
             )}
@@ -74,6 +82,40 @@ export default async function LightingPage() {
                   <TD>{PRODUCT_LABEL[m.product === "permanent" ? "permanent" : "seasonal"]}</TD>
                   <TD className="text-right tabular-nums">{m.quote?.feet ?? 0}</TD>
                   <TD className="text-right tabular-nums">{formatMoney(m.quote?.totalCents ?? 0)}</TD>
+                  <TD className="hidden md:table-cell">{fmtTz(m.createdAt, actor.timezone, "MMM d, yyyy")}</TD>
+                </TR>
+              ))}
+            </TBody>
+          </Table>
+        )}
+      </Card>
+      <h2 className="mb-2 mt-6 text-[15px] font-semibold">Photo mockups</h2>
+      <Card>
+        {mockups.length === 0 ? (
+          <EmptyState title="No mockups yet" description="Take a photo of the house, draw the lights on it and show the customer before they decide." />
+        ) : (
+          <Table>
+            <THead>
+              <TR>
+                <TH>Mockup</TH>
+                <TH className="hidden sm:table-cell">For</TH>
+                <TH className="hidden md:table-cell">Made</TH>
+              </TR>
+            </THead>
+            <TBody>
+              {mockups.map(({ mockup: m, customerName, leadName }) => (
+                <TR key={m.id}>
+                  <TD>
+                    <Link href={`/lighting/mockup/${m.id}`} className="font-medium hover:underline">
+                      {m.label}
+                    </Link>
+                    {m.estimateId && (
+                      <Badge tone="success" className="ml-2">
+                        On a quote
+                      </Badge>
+                    )}
+                  </TD>
+                  <TD className="hidden sm:table-cell">{customerName ?? leadName ?? "—"}</TD>
                   <TD className="hidden md:table-cell">{fmtTz(m.createdAt, actor.timezone, "MMM d, yyyy")}</TD>
                 </TR>
               ))}

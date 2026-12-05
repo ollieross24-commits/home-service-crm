@@ -160,6 +160,9 @@ Built to take under two minutes on a phone, with a photo taken in the driveway o
 - **Measuring from the photo (optional)**: mark something of known size (a garage door is usually 16 ft, a front door 80 in) and the strands drawn on the photo get lengths too. Useful for vertical runs and arches the satellite view can't show.
 - Runs in the browser (canvas); no app download.
 
+
+**Built (2026-12-05):** photo upload, strands drawn by tapping, five light styles, nine colour sets plus any colour, patterns, bulb size, evening/brightness/glow sliders, saved picture, download, and the mockup shown on the customer's online quote. **Not yet:** measuring footage from the photo, animated chase patterns, and before/after side by side.
+
 ### Commercial
 Storefronts, HOAs and towns: several sites under one account, one contract, install and takedown per site.
 

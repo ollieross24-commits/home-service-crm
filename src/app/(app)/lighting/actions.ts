@@ -2,6 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { requireActor } from "@/server/auth/context";
 import { claimSatelliteView, deleteMeasurement, estimateFromMeasurement, saveLightingPrices, saveMeasurement } from "@/server/domain/lighting";
+import { attachMockup, createMockup, deleteMockup, saveMockup, setMockupPhoto } from "@/server/domain/lighting/mockups";
 import { fromResult, safeAction } from "@/server/actions/run";
 import type { ActionState } from "@/lib/action-state";
 import { RUN_TYPES } from "@/lib/lighting";
@@ -46,4 +47,36 @@ export async function saveLightingPricesAction(_: ActionState, fd: FormData): Pr
     };
     return fromResult(await saveLightingPrices(await requireActor(), input as never), "Lighting prices saved", "/lighting/settings");
   });
+}
+
+// ---------- photo mockups ----------
+
+const res = <T extends object>(r: { ok: true; data: T } | { ok: false; error: { message: string } }) => (r.ok ? { ok: true as const, ...r.data } : { ok: false as const, message: r.error.message });
+
+export async function createMockupAction(input: { customerId?: string | null; leadId?: string | null; label: string }) {
+  const r = await createMockup(await requireActor(), input);
+  if (r.ok) revalidatePath("/lighting");
+  return res(r);
+}
+
+export async function setMockupPhotoAction(id: string, fileId: string) {
+  return res(await setMockupPhoto(await requireActor(), { id, fileId }).then((r) => (r.ok ? { ok: true as const, data: {} } : r)));
+}
+
+export async function saveMockupAction(input: { id: string; label?: string; design: unknown; imageFileId?: string | null }) {
+  const r = await saveMockup(await requireActor(), input as never);
+  if (r.ok) revalidatePath("/lighting");
+  return res(r.ok ? { ok: true as const, data: {} } : r);
+}
+
+export async function attachMockupAction(id: string, estimateId: string | null) {
+  const r = await attachMockup(await requireActor(), { id, estimateId });
+  if (r.ok) revalidatePath(`/lighting/mockup/${id}`);
+  return res(r.ok ? { ok: true as const, data: {} } : r);
+}
+
+export async function deleteMockupAction(id: string) {
+  const r = await deleteMockup(await requireActor(), { id });
+  if (r.ok) revalidatePath("/lighting");
+  return res(r.ok ? { ok: true as const, data: {} } : r);
 }

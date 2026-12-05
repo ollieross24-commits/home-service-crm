@@ -379,7 +379,7 @@ Maps every requirement in the Master Build Prompt to a status. Statuses: Not sta
 | L2 | Lighting (P11) | Price per foot per run type, seasonal and permanent; storey/steep extras, waste, minimum | Tested |
 | L3 | Lighting (P11) | Measurement to estimate, one line per run type | Tested |
 | L4 | Lighting (P11) | Satellite tile cap with street-map fallback | Tested |
-| L5 | Lighting (P11) | Photo mockup: draw lights on a house photo, colours, patterns, glow | Not started |
+| L5 | Lighting (P11) | Photo mockup: draw lights on a house photo, styles, colours, patterns, evening/brightness/glow; shown on the online quote | Tested |
 | L6 | Lighting (P11) | Install/takedown pairing, light inventory, permanent install records | Not started |
 | N1 | Bins (P11) | Import pickup schedule (GeoJSON/CSV/ICS) or draw zones; holiday changes; clean date after pickup day; book from the list | Tested |
 | D1 | Detailing (P11) | Vehicles with size guessed from make/model; prices per size with step-up; condition extras; quote a vehicle; check-in checklist | Tested |

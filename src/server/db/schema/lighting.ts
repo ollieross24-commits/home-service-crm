@@ -3,8 +3,9 @@ import { id, softDelete, timestamps } from "./_helpers";
 import { organizations } from "./core";
 import { user } from "./auth";
 import { addresses, customers, leads } from "./crm";
-import { estimates } from "./ops";
+import { estimates, files } from "./ops";
 import type { LightingQuote, Run } from "@/lib/lighting";
+import type { MockupDesign } from "@/lib/mockup";
 
 const org = () =>
   uuid("organization_id")
@@ -39,4 +40,26 @@ export const lightMeasurements = pgTable(
     ...softDelete(),
   },
   (t) => [index("light_measurements_org_idx").on(t.organizationId, t.createdAt), index("light_measurements_customer_idx").on(t.customerId)],
+);
+
+/** Lights drawn on a photo of the house, so the customer sees the result before saying yes. */
+export const lightMockups = pgTable(
+  "light_mockups",
+  {
+    id: id(),
+    organizationId: org(),
+    customerId: uuid("customer_id").references(() => customers.id, { onDelete: "set null" }),
+    leadId: uuid("lead_id").references(() => leads.id, { onDelete: "set null" }),
+    label: text("label").notNull(),
+    photoFileId: uuid("photo_file_id").references(() => files.id, { onDelete: "set null" }),
+    /** The rendered picture (photo + lights), refreshed on every save. */
+    imageFileId: uuid("image_file_id").references(() => files.id, { onDelete: "set null" }),
+    design: jsonb("design").$type<MockupDesign>().notNull(),
+    /** The quote it's shown on, to the customer. */
+    estimateId: uuid("estimate_id").references(() => estimates.id, { onDelete: "set null" }),
+    createdBy: uuid("created_by").references(() => user.id, { onDelete: "set null" }),
+    ...timestamps(),
+    ...softDelete(),
+  },
+  (t) => [index("light_mockups_org_idx").on(t.organizationId, t.createdAt), index("light_mockups_estimate_idx").on(t.estimateId)],
 );

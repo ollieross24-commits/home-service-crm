@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-05 — Light mockups on a photo of the house
+- **Lighting → Photo mockup**: take or choose a photo of the house, then tap along the roofline to draw lights. Pick C9 bulbs, mini lights, permanent pucks, icicles or garland; warm or cool white, multicolour, red & green, candy cane and other sets, or any colour for permanent lights; steady, pairs or every-third patterns; bulb size per strand.
+- Sliders turn a daytime photo to evening, set the photo's brightness and the glow around each bulb.
+- **Save mockup** keeps the picture; **Download** saves a copy to share by text or social media.
+- **Show on a quote** puts the mockup at the top of the customer's online quote, so they see their own house lit up before they accept.
+
 ## 2026-12-05 — Car detailing: vehicles and prices by size
 - **Detailing → Vehicles** keeps each customer's vehicles (year, make, model, colour, plate, notes). The size is picked from the make and model (a RAV4 is a small SUV, an F-150 a full-size truck, a Sprinter oversize) and can be changed.
 - **Prices by vehicle size** sets each detailing service's price for cars, small SUVs, large SUVs and trucks, and oversize vehicles. A blank size steps up from the car price. Condition extras (pet hair, heavy dirt, odour, stains) have their own prices.
