@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-05 — Installs, takedowns and light storage
+- **Lighting → Installs & takedowns** lists every house with Christmas lights booked for the season. Jobs with the Christmas Lights service show up by themselves.
+- **Make takedown jobs** creates the takedown for every house that doesn't have one (or one at a time), with the storage spot in the crew's instructions. Each house shows where it stands: install booked, up, takedown booked, taken down.
+- Each house records whose lights they are, how many feet, what goes up and where they're stored. Next season's install picks those up automatically.
+- **Permanent systems** keep their install date, warranty end and controller or app.
+
 ## 2026-12-05 — Light mockups on a photo of the house
 - **Lighting → Photo mockup**: take or choose a photo of the house, then tap along the roofline to draw lights. Pick C9 bulbs, mini lights, permanent pucks, icicles or garland; warm or cool white, multicolour, red & green, candy cane and other sets, or any colour for permanent lights; steady, pairs or every-third patterns; bulb size per strand.
 - Sliders turn a daytime photo to evening, set the photo's brightness and the glow around each bulb.

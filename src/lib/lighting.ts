@@ -231,3 +231,38 @@ export function priceRuns(runs: readonly Run[], product: LightProduct, prices: L
 
 /** Very rough tiles a map view loads at house zoom; used to stay inside the imagery free allowance. */
 export const TILES_PER_MAP_VIEW = 60;
+
+// ---------- seasons, installs and takedowns ----------
+
+/** A holiday season runs from summer to summer: lights put up in Nov 2026 and taken down in Jan 2027 are season 2026. */
+export function seasonOf(isoDate: string) {
+  const y = Number(isoDate.slice(0, 4));
+  const m = Number(isoDate.slice(5, 7));
+  return m <= 6 ? y - 1 : y;
+}
+export const seasonLabel = (season: number) => `${season}–${String((season + 1) % 100).padStart(2, "0")}`;
+
+export const INSTALL_SERVICES = { seasonal: "Christmas Lights", permanent: "Permanent Lighting Install" } as const;
+export const TAKEDOWN_SERVICE = "Christmas Light Takedown";
+
+export const LIGHT_OWNERSHIP = ["rented", "customer_owned"] as const;
+export type LightOwnership = (typeof LIGHT_OWNERSHIP)[number];
+export const OWNERSHIP_LABEL: Record<LightOwnership, string> = { rented: "Our lights (rented)", customer_owned: "Customer's lights" };
+
+export type InstallStatus = "planned" | "installed" | "takedown_booked" | "taken_down" | "permanent";
+export const INSTALL_STATUS_LABEL: Record<InstallStatus, string> = {
+  planned: "Install booked",
+  installed: "Up, takedown needed",
+  takedown_booked: "Takedown booked",
+  taken_down: "Taken down",
+  permanent: "Permanent",
+};
+
+/** Where an install stands from its two jobs. */
+export function installStatus(kind: string, install: { status: string } | null, takedown: { status: string; startsAt: string | Date | null } | null): InstallStatus {
+  if (kind === "permanent") return "permanent";
+  if (takedown?.status === "completed") return "taken_down";
+  if (takedown && takedown.status !== "cancelled") return "takedown_booked";
+  if (install?.status === "completed") return "installed";
+  return "planned";
+}

@@ -69,3 +69,11 @@ test("a lights mockup drawn on a photo shows on the customer's online quote", as
   await expect(img).toBeVisible();
   expect(await img.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0);
 });
+
+test("installs & takedowns page lists the season", async ({ page }) => {
+  await signIn(page, OWNER.email, PW);
+  await page.goto("/lighting/installs");
+  await expect(page.getByRole("heading", { name: "Installs & takedowns" })).toBeVisible();
+  await expect(page.getByText(/Season 20\d\d–\d\d/)).toBeVisible();
+  await expect(page.getByText("Permanent systems")).toBeVisible();
+});

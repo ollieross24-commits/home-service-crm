@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { requireActor } from "@/server/auth/context";
 import { claimSatelliteView, deleteMeasurement, estimateFromMeasurement, saveLightingPrices, saveMeasurement } from "@/server/domain/lighting";
 import { attachMockup, createMockup, deleteMockup, saveMockup, setMockupPhoto } from "@/server/domain/lighting/mockups";
+import { createTakedowns, updateInstall } from "@/server/domain/lighting/installs";
 import { fromResult, safeAction } from "@/server/actions/run";
 import type { ActionState } from "@/lib/action-state";
 import { RUN_TYPES } from "@/lib/lighting";
@@ -79,4 +80,18 @@ export async function deleteMockupAction(id: string) {
   const r = await deleteMockup(await requireActor(), { id });
   if (r.ok) revalidatePath("/lighting");
   return res(r.ok ? { ok: true as const, data: {} } : r);
+}
+
+// ---------- installs and takedowns ----------
+
+export async function updateInstallAction(input: unknown) {
+  const r = await updateInstall(await requireActor(), input as never);
+  if (r.ok) revalidatePath("/lighting/installs");
+  return r.ok ? { ok: true as const } : { ok: false as const, message: r.error.message };
+}
+
+export async function createTakedownsAction(ids: string[]) {
+  const r = await createTakedowns(await requireActor(), { ids });
+  if (r.ok) revalidatePath("/lighting/installs");
+  return r.ok ? { ok: true as const, made: r.data.made } : { ok: false as const, message: r.error.message };
 }

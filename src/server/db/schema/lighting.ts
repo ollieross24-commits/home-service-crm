@@ -1,9 +1,9 @@
-import { doublePrecision, index, integer, jsonb, pgTable, text, uuid } from "drizzle-orm/pg-core";
+import { date, doublePrecision, index, integer, jsonb, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { id, softDelete, timestamps } from "./_helpers";
 import { organizations } from "./core";
 import { user } from "./auth";
 import { addresses, customers, leads } from "./crm";
-import { estimates, files } from "./ops";
+import { estimates, files, jobs } from "./ops";
 import type { LightingQuote, Run } from "@/lib/lighting";
 import type { MockupDesign } from "@/lib/mockup";
 
@@ -62,4 +62,46 @@ export const lightMockups = pgTable(
     ...softDelete(),
   },
   (t) => [index("light_mockups_org_idx").on(t.organizationId, t.createdAt), index("light_mockups_estimate_idx").on(t.estimateId)],
+);
+
+/**
+ * One customer's lights for one season (seasonal), or a permanent system. Pairs the install job with its takedown,
+ * and records whose lights they are and where they're stored, or the permanent system's warranty.
+ */
+export const lightInstalls = pgTable(
+  "light_installs",
+  {
+    id: id(),
+    organizationId: org(),
+    customerId: uuid("customer_id")
+      .notNull()
+      .references(() => customers.id, { onDelete: "cascade" }),
+    addressId: uuid("address_id").references(() => addresses.id, { onDelete: "set null" }),
+    /** seasonal | permanent */
+    kind: text("kind").notNull().default("seasonal"),
+    /** Season start year (2026 = the 2026–27 holidays). Permanent systems use their install year. */
+    season: integer("season").notNull(),
+    installJobId: uuid("install_job_id").references(() => jobs.id, { onDelete: "set null" }),
+    takedownJobId: uuid("takedown_job_id").references(() => jobs.id, { onDelete: "set null" }),
+    measurementId: uuid("measurement_id").references(() => lightMeasurements.id, { onDelete: "set null" }),
+    feet: integer("feet"),
+    /** rented | customer_owned */
+    ownership: text("ownership").notNull().default("rented"),
+    /** Where the lights are kept between seasons, e.g. "Bin 14, shelf B". */
+    storage: text("storage"),
+    /** Colours, bulb type, clips, timer: what to put back up next year. */
+    details: text("details"),
+    /** Permanent systems. */
+    installedOn: date("installed_on"),
+    warrantyUntil: date("warranty_until"),
+    controller: text("controller"),
+    notes: text("notes"),
+    ...timestamps(),
+    ...softDelete(),
+  },
+  (t) => [
+    index("light_installs_org_season_idx").on(t.organizationId, t.season),
+    uniqueIndex("light_installs_install_job_uq").on(t.installJobId),
+    index("light_installs_customer_idx").on(t.customerId),
+  ],
 );

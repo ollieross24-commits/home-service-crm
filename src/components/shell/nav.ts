@@ -26,7 +26,7 @@ export type NavGroup = {
 };
 
 // Which phases are live. Update as modules ship.
-export const LIVE_MODULES = new Set<string>(["dashboard", "team", "settings", "calendar", "leads", "customers", "estimates", "jobs", "field", "invoices", "payments", "expenses", "profit", "reports", "service-plans", "time", "payroll", "inbox", "automations", "marketing", "canvassing", "vending", "vending-machines", "vending-locations", "vending-products", "vending-routes", "vending-payouts", "vending-profit", "lighting", "bins", "detailing"]);
+export const LIVE_MODULES = new Set<string>(["dashboard", "team", "settings", "calendar", "leads", "customers", "estimates", "jobs", "field", "invoices", "payments", "expenses", "profit", "reports", "service-plans", "time", "payroll", "inbox", "automations", "marketing", "canvassing", "vending", "vending-machines", "vending-locations", "vending-products", "vending-routes", "vending-payouts", "vending-profit", "lighting", "lighting-installs", "bins", "detailing"]);
 
 export const NAV: NavGroup[] = [
   {
@@ -74,6 +74,7 @@ export const NAV: NavGroup[] = [
     label: "Lighting",
     items: [
       { key: "lighting", label: "Measurements", href: "/lighting", icon: "Ruler", anyOf: ["estimates.view"], phase: 11, industry: "holiday_lighting", description: "Measure rooflines on the satellite map and turn the footage into a quote." },
+      { key: "lighting-installs", label: "Installs & takedowns", href: "/lighting/installs", icon: "CalendarDays", anyOf: ["jobs.view"], phase: 11, industry: "holiday_lighting", description: "Every house with lights up, its takedown job, where the lights are stored and permanent warranties." },
     ],
     setup: [{ label: "Lighting prices", href: "/lighting/settings", anyOf: ["settings.manage"] }],
   },
