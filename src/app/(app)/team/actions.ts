@@ -39,11 +39,13 @@ export async function inviteAction(
     const texted = textStatus === "sent" || textStatus === "queued";
     const sentBy = [emailed && "email", texted && "text"].filter(Boolean).join(" and ");
     const problems = [
-      emailStatus === "not_sent" && "email isn't set up",
+      emailStatus === "not_sent" && "email isn't connected",
       emailStatus === "failed" && `the email failed: ${emailError}`,
       textStatus && !texted && `the text wasn't sent: ${textError}`,
     ].filter(Boolean);
-    const msg = !problems.length
+    const msg = !sentBy && emailStatus === "not_sent" && !textStatus
+      ? "Invitation created. Email isn't connected, so copy the link and send it yourself."
+      : !problems.length
       ? `Invitation sent by ${sentBy}`
       : `${sentBy ? `Invitation sent by ${sentBy}` : "Invitation created"}, but ${problems.join(", and ")}.${sentBy ? "" : " Copy the link and send it yourself."}`;
     return { ...fromResult({ ok: true, data: res.data }, msg, "/team") };
