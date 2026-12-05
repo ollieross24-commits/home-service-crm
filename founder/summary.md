@@ -1,6 +1,6 @@
 # Summary
 
-**What has to change first:** the verdict is **Incomplete**. No cost numbers (CFO) and no buyer test (panel or real buyers) exist yet, so profitability can't be computed. Run `/founder-cfo` with your real monthly costs, then test the price on 10 real washing owners or with `/founder-consumer`.
+**Verdict: Profitable on paper.** Each paying business leaves **$46.94 of $49** (96%). Fixed costs are **$43 a month**, so **1 customer** breaks even. Year 1 operating profit is **$6,707** if the ramp reaches 24 businesses. The weak point is that ramp: it's an estimate, and no buyer test has run yet. At half the sign-ups, year 1 profit is $3,093. Your time isn't counted.
 
 Squall is an all-in-one app for small home-service crews: jobs, recurring plans, canvassing, SMS, Canadian payroll and built-in books. Its strongest market is Canadian exterior cleaning owners with 2 to 15 crew.
 
@@ -8,7 +8,7 @@ Squall is an all-in-one app for small home-service crews: jobs, recurring plans,
 - **Competitors:** $29.99 (QuoteIQ) to $99 (RevDek) for one user; $189 to $299 for 5 users (Housecall Pro, RevDek $199, Jobber). Nobody found bundles Canadian payroll and books. Jobber, a Canadian company, is the fastest possible copier.
 - **Price (draft):** Solo $39, Crew $89 (5 users), Company $169 (15 users), same numbers in CAD for Canada and USD for the US. Founding offer: $49/mo, any tier, locked, first 20 businesses.
 - **Biggest risk:** a payroll mistake at a stranger's business. Fix: verify CRA rates against PDOC, and sell payroll only in the provinces that are loaded.
-- **Needed to start:** about $200 and a few hours a week (your figures). Cash need is unknown until the CFO step.
+- **Needed to start:** **$378** cash (marketing $200, Apple $143.75, Google $34.50). Earned back in month 4. Skip the app stores and it drops to $200.
 
 **This week:** fix the four trust gaps, then message 10 Maritime washing owners offering a founding spot with a free move into Squall.
 

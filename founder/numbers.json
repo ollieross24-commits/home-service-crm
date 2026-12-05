@@ -1,0 +1,24 @@
+{
+  "business": "Squall (CRM subscriptions; 'per day' in this tool means per month: days_per_month is 1, and volume counts paying businesses)",
+  "unit": "paying business-month",
+  "price": 49.00,
+  "variable": [
+    {"label": "Stripe card fee 2.9% + $0.30 on $49 (estimate from public rate)", "cost": 1.72},
+    {"label": "Stripe Billing 0.7% on $49", "cost": 0.34}
+  ],
+  "fixed_monthly": [
+    {"label": "Supabase Pro database, US$25 (about CA$34.50; estimate at 1.38 CAD per USD)", "cost": 34.50},
+    {"label": "Cloudflare Workers Paid, US$5 (about CA$6.90; estimate)", "cost": 6.90},
+    {"label": "Domain, CA$25 a year", "cost": 2.08},
+    {"label": "Resend email, free tier (3,000 emails a month)", "cost": 0.00}
+  ],
+  "startup": [
+    {"label": "Marketing budget (founder)", "cost": 200.00},
+    {"label": "Apple Developer, CA$125 + 15% HST, first year (founder)", "cost": 143.75},
+    {"label": "Google Play, US$25 one-time (about CA$34.50)", "cost": 34.50}
+  ],
+  "days_per_month": 1,
+  "capacity_per_day": 50,
+  "plan_per_day": 30,
+  "ramp_per_day": [1, 2, 4, 7, 10, 13, 15, 17, 19, 20, 22, 24]
+}
