@@ -7,7 +7,7 @@ import { DnsRecords, type DnsRecord } from "@/components/dns-records";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { switchBusinessAction } from "@/app/businesses/actions";
-import { addEmailDomainAction, connectEmailAction, createDemoAction, deleteDemoAction, disconnectEmailAction, setUpBillingAction } from "./actions";
+import { addEmailDomainAction, connectEmailAction, createDemoAction, deleteDemoAction, disconnectEmailAction, sendTestEmailAction, setUpBillingAction } from "./actions";
 
 export function BillingSetup({ ready, mode, keyPresent, plans, savedAt }: { ready: boolean; mode: string; keyPresent: boolean; plans: { name: string; people: string; price: string }[]; savedAt: string | null }) {
   return (
@@ -62,6 +62,11 @@ export function SharedEmail({ connected, from, fromEnv, domains, gmail }: { conn
             Sending as <span className="font-medium">{from}</span>
             {fromEnv && <span className="text-muted-foreground"> (from the server settings)</span>}
           </p>
+        )}
+        {(connected || gmail) && (
+          <RunButton run={sendTestEmailAction} variant="secondary">
+            Send me a test email
+          </RunButton>
         )}
         {!connected && gmail && (
           <p>

@@ -15,6 +15,8 @@ import { defineCommand, query } from "../_core/command";
 import type { Actor } from "../_core/actor";
 import { conflict, forbidden, invalid, notFound, precondition } from "../_core/errors";
 import { appUrl } from "@/lib/app-url";
+import { toE164 } from "@/lib/phone";
+import { sendSms } from "../inbox";
 
 const INVITE_TTL_DAYS = 7;
 
@@ -106,6 +108,17 @@ async function sendInviteEmail(opts: { orgName: string; orgId: string; email: st
 export const inviteInput = z.object({
   email: z.email("Enter a valid email").transform((v) => v.toLowerCase().trim()),
   name: z.string().trim().max(120).optional().transform((v) => v || null),
+  phone: z
+    .string()
+    .trim()
+    .max(40)
+    .optional()
+    .transform((v, ctx) => {
+      if (!v) return null;
+      const e164 = toE164(v);
+      if (!e164) ctx.addIssue({ code: "custom", message: "Enter a 10-digit mobile number" });
+      return e164;
+    }),
   roleId: z.uuid("Choose a role"),
 });
 
@@ -139,6 +152,7 @@ export const inviteMember = defineCommand({
         organizationId: actor.organizationId,
         email: input.email,
         name: input.name,
+        phone: input.phone,
         roleId: role.id,
         tokenHash: hashToken(token),
         invitedBy: actor.userId,
@@ -146,7 +160,7 @@ export const inviteMember = defineCommand({
       })
       .returning({ id: invitations.id });
     await emit({ type: "member.invited", entityType: "invitation", entityId: inv.id, payload: { email: input.email, role: role.key } });
-    return { id: inv.id, token, email: input.email, name: input.name };
+    return { id: inv.id, token, email: input.email, name: input.name, phone: input.phone };
   },
 });
 
@@ -164,7 +178,14 @@ export async function inviteMemberAndEmail(actor: Actor, raw: z.input<typeof inv
     inviteId: res.data.id,
   });
   const inviteUrl = `${appUrl()}/invite/${res.data.token}`;
-  return { ok: true as const, data: { id: res.data.id, emailStatus: email.status, emailError: email.error, inviteUrl } };
+  // Text the link too, from the business's Quo number, when a mobile was given.
+  let text: { status: "sent" | "queued" | "not_sent" | "failed" | null; error?: string } = { status: null };
+  if (res.data.phone) {
+    const body = `${actor.userName} invited you to join ${actor.organizationName} on Squall. Create your account: ${inviteUrl}`;
+    const sms = await sendSms(actor, { phone: res.data.phone, body, category: "team.invitation" });
+    text = sms.ok ? { status: sms.data.status, error: sms.data.error } : { status: "not_sent", error: sms.error.message };
+  }
+  return { ok: true as const, data: { id: res.data.id, emailStatus: email.status, emailError: email.error, textStatus: text.status, textError: text.error, inviteUrl } };
 }
 
 export const revokeInvitation = defineCommand({
@@ -233,10 +254,10 @@ export async function acceptInvitation(userId: string, userEmail: string, token:
     if (!claimed.length) throw precondition("This invitation was already used.");
     await tx
       .insert(memberships)
-      .values({ organizationId: inv.organizationId, userId, roleId: inv.roleId, status: "active" })
+      .values({ organizationId: inv.organizationId, userId, roleId: inv.roleId, status: "active", phone: inv.phone })
       .onConflictDoUpdate({
         target: [memberships.organizationId, memberships.userId],
-        set: { roleId: inv.roleId, status: "active", deactivatedAt: null },
+        set: { roleId: inv.roleId, status: "active", deactivatedAt: null, ...(inv.phone ? { phone: inv.phone } : {}) },
       });
     if (province && /^[A-Z]{2}$/.test(province))
       await tx.insert(employeeProfiles).values({ organizationId: inv.organizationId, userId, province }).onConflictDoUpdate({ target: [employeeProfiles.organizationId, employeeProfiles.userId], set: { province } });

@@ -30,15 +30,22 @@ export async function inviteAction(
     const res = await inviteMemberAndEmail(actor, {
       email: String(o.email ?? ""),
       name: String(o.name ?? ""),
+      phone: String(o.phone ?? ""),
       roleId: String(o.roleId ?? ""),
     });
     if (!res.ok) return fromResult(res);
-    const msg =
-      res.data.emailStatus === "sent"
-        ? "Invitation sent"
-        : res.data.emailStatus === "not_sent"
-          ? "Invitation created. Email isn't connected, so copy the link and send it yourself."
-          : `Invitation created, but the email failed: ${res.data.emailError}`;
+    const { emailStatus, emailError, textStatus, textError } = res.data;
+    const emailed = emailStatus === "sent";
+    const texted = textStatus === "sent" || textStatus === "queued";
+    const sentBy = [emailed && "email", texted && "text"].filter(Boolean).join(" and ");
+    const problems = [
+      emailStatus === "not_sent" && "email isn't set up",
+      emailStatus === "failed" && `the email failed: ${emailError}`,
+      textStatus && !texted && `the text wasn't sent: ${textError}`,
+    ].filter(Boolean);
+    const msg = !problems.length
+      ? `Invitation sent by ${sentBy}`
+      : `${sentBy ? `Invitation sent by ${sentBy}` : "Invitation created"}, but ${problems.join(", and ")}.${sentBy ? "" : " Copy the link and send it yourself."}`;
     return { ...fromResult({ ok: true, data: res.data }, msg, "/team") };
   });
 }

@@ -11,6 +11,8 @@ import { homeFor } from "@/lib/industries";
 import { setUpBilling } from "@/server/integrations/billing";
 import { addPlatformDomain, connectPlatformEmail, disconnectPlatformEmail } from "@/server/integrations/email/connect";
 import { appUrl } from "@/lib/app-url";
+import { sendEmail } from "@/server/integrations/email";
+import { emailLayout } from "@/server/integrations/email/templates";
 import type { ActionState } from "@/lib/action-state";
 
 const PATH = "/settings/platform";
@@ -32,6 +34,24 @@ export async function connectEmailAction(_: ActionState, fd: FormData): Promise<
     const r = await connectPlatformEmail(String(o.apiKey ?? ""), String(o.from ?? ""));
     revalidatePath(PATH);
     return ok(r.verified ? "Email connected" : "Key saved. Add the DNS records below to finish.", r);
+  });
+}
+
+/** Sends a test email to the signed-in owner and reports exactly what the mail server said. */
+export async function sendTestEmailAction(): Promise<ActionState> {
+  return safeAction(async () => {
+    const actor = await requirePlatformOwner(await requireActor());
+    if (!actor.userEmail) return { ok: false, message: "Your account has no email address.", at: Date.now() };
+    const r = await sendEmail({
+      organizationId: null,
+      to: actor.userEmail,
+      subject: "Squall test email",
+      category: "auth.test",
+      html: emailLayout({ businessName: "Squall", heading: "Email works", bodyHtml: "<p>Squall can send sign-in emails, invitations and alerts.</p>" }),
+      text: "Squall can send sign-in emails, invitations and alerts.",
+    });
+    if (r.status === "sent") return ok(`Test email sent to ${actor.userEmail}. Check your spam folder if it isn't in your inbox.`);
+    return { ok: false, message: `Not sent: ${r.error ?? "unknown error"}`, at: Date.now() };
   });
 }
 

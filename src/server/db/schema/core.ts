@@ -187,6 +187,8 @@ export const invitations = pgTable(
       .references(() => organizations.id, { onDelete: "cascade" }),
     email: text("email").notNull(),
     name: text("name"),
+    /** Their mobile, so the invitation is also texted and their team profile starts with it. */
+    phone: text("phone"),
     roleId: uuid("role_id")
       .notNull()
       .references(() => roles.id),

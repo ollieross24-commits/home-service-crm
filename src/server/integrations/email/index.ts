@@ -41,7 +41,9 @@ export async function platformEmail(): Promise<{ apiKey: string; from: string } 
  * password (GMAIL_USER + GMAIL_APP_PASSWORD). Used only when Resend isn't set up, and never for customer emails.
  */
 export function gmailAccount(): { user: string; pass: string } | null {
-  const user = process.env.GMAIL_USER?.trim();
+  const raw = process.env.GMAIL_USER?.trim().toLowerCase();
+  // "squall.crm" and "squall.crm@gmail.com" both mean the same account.
+  const user = raw && !raw.includes("@") ? `${raw}@gmail.com` : raw;
   const pass = process.env.GMAIL_APP_PASSWORD?.replace(/\s+/g, "");
   return user && pass ? { user, pass } : null;
 }

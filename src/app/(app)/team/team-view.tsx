@@ -518,6 +518,14 @@ export function TeamView(props: {
                   label="Name"
                   hint="Optional — pre-fills their account."
                 />
+                <TextField
+                  name="phone"
+                  label="Mobile"
+                  type="tel"
+                  inputMode="tel"
+                  autoComplete="tel"
+                  hint="Optional — we also text them the invitation from your Quo number."
+                />
                 <SelectField
                   name="roleId"
                   label="Role"
