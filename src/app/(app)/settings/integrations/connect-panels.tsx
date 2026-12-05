@@ -115,7 +115,7 @@ export function MetaAds({ pixelId, canManage }: { pixelId: string | null; canMan
 
 type Domain = { domain: string; local: string; status: string; records: DnsRecord[] } | null;
 
-/** Sending email from the business's own domain. Without one, emails come from Squall's address under the business name. */
+/** Sending email from the business's own domain. Customer emails only go out once it's verified. */
 export function EmailDomain({ domain, sharedFrom, canManage }: { domain: Domain; sharedFrom: string | null; canManage: boolean }) {
   const [d, setD] = useState<Domain>(domain);
   const verified = d?.status === "verified";
@@ -123,8 +123,8 @@ export function EmailDomain({ domain, sharedFrom, canManage }: { domain: Domain;
     <Card>
       <CardHeader
         title="Email"
-        description="Invitations, estimates, invoices, receipts and reminders."
-        actions={verified ? <Badge tone="success">Your domain</Badge> : sharedFrom ? <Badge tone="success">Shared address</Badge> : <Badge tone="warning">Not connected</Badge>}
+        description="Estimates, invoices, receipts, reminders and campaigns go out from your own domain."
+        actions={verified ? <Badge tone="success">Your domain</Badge> : d ? <Badge tone="warning">Waiting for records</Badge> : <Badge tone="warning">Not connected</Badge>}
       />
       <CardBody className="space-y-4 text-[13.5px]">
         {verified ? (
@@ -132,7 +132,7 @@ export function EmailDomain({ domain, sharedFrom, canManage }: { domain: Domain;
             Emails come from <span className="font-medium">{`${d!.local}@${d!.domain}`}</span>.
           </p>
         ) : sharedFrom ? (
-          <p className="text-muted-foreground">Emails come from Squall&apos;s address under your business name, and replies go to your business email. Add your own domain to send from it instead.</p>
+          <p className="text-muted-foreground">Add your business&apos;s domain to email customers. Until it&apos;s verified, estimates, invoices and reminders are saved but not emailed; you can still text them or share the link. Team invitations and sign-in emails come from Squall either way.</p>
         ) : (
           <p className="text-muted-foreground">Email isn&apos;t switched on for Squall yet, so emails are saved below but not delivered.</p>
         )}
@@ -160,7 +160,7 @@ export function EmailDomain({ domain, sharedFrom, canManage }: { domain: Domain;
                   Check records
                 </RunButton>
               )}
-              <RunButton run={removeEmailDomainAction} variant="danger-ghost" confirm="Stop using your domain? Emails go back to the shared address." onDone={(s) => s.ok && setD(null)}>
+              <RunButton run={removeEmailDomainAction} variant="danger-ghost" confirm="Stop using your domain? Emails to customers stop until you add one again." onDone={(s) => s.ok && setD(null)}>
                 Remove domain
               </RunButton>
             </div>

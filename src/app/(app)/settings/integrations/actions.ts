@@ -72,7 +72,7 @@ export async function removeEmailDomainAction(): Promise<ActionState> {
   return safeAction(async () => {
     const a = await manager();
     await removeOrgEmailDomain(a.organizationId);
-    return done("Back to the shared address");
+    return done("Domain removed. Emails to customers are off until you add one.");
   });
 }
 

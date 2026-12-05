@@ -52,8 +52,8 @@ export function SharedEmail({ connected, from, fromEnv, domains }: { connected: 
   return (
     <Card>
       <CardHeader
-        title="Shared email"
-        description="The account every business sends invoices, estimates and reminders through, unless they connect their own domain."
+        title="Squall email"
+        description="Sends sign-in emails, team invitations and alerts to staff, and delivers for each business's own verified domain. Businesses can't email customers from Squall's address."
         actions={connected ? verified || fromEnv ? <Badge tone="success">Sending</Badge> : <Badge tone="warning">Domain not verified</Badge> : <Badge tone="warning">Not connected</Badge>}
       />
       <CardBody className="space-y-4 text-[13.5px]">

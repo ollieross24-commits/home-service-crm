@@ -27,7 +27,7 @@ export function emailProviderStatus(): { connected: boolean; provider: string | 
 export type PlatformEmail = { from: string; at: string };
 export type OrgEmailDomain = { domain: string; domainId: string; local: string; status: string; records?: { type: string; name: string; value: string; priority?: number; status: string }[] };
 
-/** The shared Resend account: from the environment, or saved by the platform owner in the app. */
+/** Squall's Resend account: from the environment, or saved by the platform owner in the app. */
 export async function platformEmail(): Promise<{ apiKey: string; from: string } | null> {
   if (process.env.RESEND_API_KEY) return { apiKey: process.env.RESEND_API_KEY, from: process.env.EMAIL_FROM ?? "no-reply@example.com" };
   const saved = await getPlatform<PlatformEmail, { apiKey: string }>("email").catch(() => null);
@@ -37,11 +37,14 @@ export async function platformEmail(): Promise<{ apiKey: string; from: string } 
 const bare = (from: string) => from.match(/<([^>]+)>/)?.[1] ?? from.trim();
 const quoted = (name: string) => `"${name.replace(/["\\<>]/g, "")}"`;
 
+/** Emails about people's own Squall account (sign-in, invitations, alerts to staff). Squall sends these itself. */
+export const accountEmail = (category: string) => /^(auth|team|notification)\./.test(category);
+
 /**
- * Who an email is from. A business with its own verified domain sends from it; everyone else sends from the
- * platform's address under their own business name, with replies going to the business.
+ * Who an email is from. Emails to customers go out only from the business's own verified domain. Account emails
+ * to staff come from Squall's address under the business name, with replies going to the business.
  */
-export async function emailSender(organizationId: string | null) {
+export async function emailSender(organizationId: string | null, category = "customer") {
   const platform = await platformEmail();
   if (!platform) return null;
   if (!organizationId) return { apiKey: platform.apiKey, from: platform.from, replyTo: undefined as string | undefined };
@@ -51,12 +54,13 @@ export async function emailSender(organizationId: string | null) {
   const own = await getConnection<OrgEmailDomain>(organizationId, "email_domain").catch(() => null);
   const name = org?.name ?? "Squall";
   if (own?.meta.status === "verified") return { apiKey: platform.apiKey, from: `${quoted(name)} <${own.meta.local}@${own.meta.domain}>`, replyTo: org?.email ?? undefined };
-  return { apiKey: platform.apiKey, from: `${quoted(name)} <${bare(platform.from)}>`, replyTo: org?.email ?? undefined };
+  if (accountEmail(category)) return { apiKey: platform.apiKey, from: `${quoted(name)} <${bare(platform.from)}>`, replyTo: org?.email ?? undefined };
+  return null;
 }
 
-/** For screens: whether this business's email goes out, and from what address. */
-export async function emailStatus(organizationId: string | null) {
-  const s = await emailSender(organizationId);
+/** For screens: whether this business's emails go out (customer emails by default), and from what address. */
+export async function emailStatus(organizationId: string | null, category = "customer") {
+  const s = await emailSender(organizationId, category);
   return { connected: Boolean(s), from: s?.from ?? null };
 }
 
@@ -81,13 +85,11 @@ export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult>
     })
     .returning({ id: outboundEmails.id });
 
-  const sender = await emailSender(input.organizationId);
+  const sender = await emailSender(input.organizationId, input.category);
   if (!sender) {
-    await db
-      .update(outboundEmails)
-      .set({ status: "not_sent", error: "Email provider not connected" })
-      .where(eq(outboundEmails.id, row.id));
-    return { id: row.id, status: "not_sent", error: "Email provider not connected" };
+    const error = input.organizationId && !accountEmail(input.category) && (await platformEmail()) ? "Connect your email domain in Settings → Integrations" : "Email provider not connected";
+    await db.update(outboundEmails).set({ status: "not_sent", error }).where(eq(outboundEmails.id, row.id));
+    return { id: row.id, status: "not_sent", error };
   }
 
   try {

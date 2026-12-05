@@ -1,0 +1,27 @@
+import { afterAll, describe, expect, it } from "vitest";
+import { clearPlatform, saveConnection, setPlatform } from "@/server/integrations/credentials";
+import { emailSender, emailStatus } from "@/server/integrations/email";
+import { createOrgWithOwner } from "../support/factories";
+
+describe("who emails come from", () => {
+  afterAll(() => clearPlatform("email"));
+
+  it("customer emails need the business's own domain; account emails still come from Squall", async () => {
+    await setPlatform("email", { from: "Squall <hello@squall.test>", at: new Date().toISOString() }, { apiKey: "re_test" });
+    const o = await createOrgWithOwner("Domain Co");
+
+    // No domain yet: estimates and invoices aren't sent from Squall's address.
+    expect(await emailSender(o.actor.organizationId, "invoice")).toBeNull();
+    expect(await emailSender(o.actor.organizationId, "automation.appointment_reminder")).toBeNull();
+    expect((await emailStatus(o.actor.organizationId)).connected).toBe(false);
+    // Invitations, sign-in and staff alerts still go out.
+    expect((await emailSender(o.actor.organizationId, "team.invitation"))?.from).toBe('"Domain Co" <hello@squall.test>');
+    expect(await emailSender(o.actor.organizationId, "notification.job_assigned")).not.toBeNull();
+    expect((await emailSender(null, "auth.password_reset"))?.from).toBe("Squall <hello@squall.test>");
+
+    // A verified domain sends everything from the business.
+    await saveConnection(o.actor.organizationId, "email_domain", { domain: "domainco.test", domainId: "d1", local: "hello", status: "verified" }, null, null);
+    expect((await emailSender(o.actor.organizationId, "invoice"))?.from).toBe('"Domain Co" <hello@domainco.test>');
+    expect((await emailStatus(o.actor.organizationId)).connected).toBe(true);
+  });
+});

@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-05 — Customer emails come from your own domain
+- Businesses no longer email customers from Squall's shared address. Estimates, invoices, receipts, reminders, service plan agreements, automations and email campaigns go out once you add and verify your own domain in **Settings → Integrations → Email**. Until then they're saved with "Connect your email domain" as the reason, and you can still text them or share the link.
+- Sign-in and password emails, team invitations and alerts to staff still come from Squall.
+
 ## 2026-12-04 — Team pay, goal planner, invoice designs, delete your data
 - **Payroll → Team pay**: see and edit everyone's pay in one place: hourly, guaranteed wage, % of job, % commission and per-job. A **guaranteed wage** pays the greater of what someone earned (commission, % of job, per-job and hourly) or their hours × that wage. When it's higher, the pay stub shows a "Top-up to guaranteed wage" line.
 - **Settings → Goals & growth → Plan your goal**: set a monthly or yearly revenue goal. Squall shows how many houses a day, a week and a month it takes, how many techs, and how many quotes a week at your quote close rate. Each house can also sign a service plan: set your **service plan win rate** (30% to start, change it any time) and plan price. The plans they sign count toward the goal, so a higher win rate means fewer houses to book. It ends with step-by-step how to get there.
