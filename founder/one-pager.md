@@ -12,9 +12,9 @@
 |---|---:|
 | Price (founding) | $49 a month |
 | Contribution | $46.94 (96%) |
-| Fixed costs | $43 a month |
+| Fixed costs | $9 a month |
 | Break-even | 1 paying business |
-| Year 1 operating profit | $6,707 |
+| Year 1 operating profit | $7,121 |
 | Cash needed | $378 |
 | Startup money earned back | month 4 |
 - **Evidence:** runs a real 6-person washing company daily. Board 2 FUND IF, 1 PASS. Competitor gap: no bundled Canadian payroll and books found. No outside paying customer yet.

@@ -5,7 +5,8 @@
 | Price $49 | Founding offer, `pricing.md` |
 | Stripe 2.9% + CA$0.30 per card charge | Third-party summaries of Stripe Canada pricing ([photonpay](https://www.photonpay.com/ca/blog/article/stripe-fees-canada), [ecomcalctools](https://ecomcalctools.com/blog/fees-stripe/stripe-canada-fees/)). Check on [stripe.com/ca/pricing](https://stripe.com/ca/pricing). The founder estimated "about 2%"; real total is about 3.6% + $0.30. |
 | Stripe Billing 0.7% | [stripe.com/ca/pricing](https://stripe.com/ca/pricing) (search summary) |
-| Supabase Pro US$25/mo; free projects pause after a week of inactivity | [supabase.com/pricing](https://supabase.com/pricing), via 2026 guides. Pay for Pro: a paused database means customers are locked out. |
+| Neon free plan: 1 GB storage, 100 CU-hours a month per project, sleeps after 5 min | [Neon free plan FAQ](https://neon.com/faqs/free-plan-limits-and-quotas), updated Nov 2026 |
+| Cloudflare R2 free tier (about 10 GB) | **Estimate** (not verified this session) |
 | Cloudflare Workers Paid US$5/mo | **Estimate** (from memory; not verified this session) |
 | CAD per USD 1.38 | **Estimate** |
 | Domain CA$25/yr | Founder |

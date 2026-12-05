@@ -1,6 +1,6 @@
 # Summary
 
-**Verdict: Profitable on paper.** Each paying business leaves **$46.94 of $49** (96%). Fixed costs are **$43 a month**, so **1 customer** breaks even. Year 1 operating profit is **$6,707** if the ramp reaches 24 businesses. The weak point is that ramp: it's an estimate, and no buyer test has run yet. At half the sign-ups, year 1 profit is $3,093. Your time isn't counted.
+**Verdict: Profitable on paper.** Each paying business leaves **$46.94 of $49** (96%). Fixed costs are **$9 a month** (Neon free database), so **1 customer** breaks even. Year 1 operating profit is **$7,121** if the ramp reaches 24 businesses. The weak point is that ramp: it's an estimate, and no buyer test has run yet. At half the sign-ups, year 1 profit is $3,507. Your time isn't counted.
 
 Squall is an all-in-one app for small home-service crews: jobs, recurring plans, canvassing, SMS, Canadian payroll and built-in books. Its strongest market is Canadian exterior cleaning owners with 2 to 15 crew.
 
