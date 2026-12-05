@@ -26,7 +26,7 @@ export type NavGroup = {
 };
 
 // Which phases are live. Update as modules ship.
-export const LIVE_MODULES = new Set<string>(["dashboard", "team", "settings", "calendar", "leads", "customers", "estimates", "jobs", "field", "invoices", "payments", "expenses", "profit", "reports", "service-plans", "time", "payroll", "inbox", "automations", "marketing", "canvassing", "vending", "vending-machines", "vending-locations", "vending-products", "vending-routes", "vending-payouts", "vending-profit", "lighting", "bins"]);
+export const LIVE_MODULES = new Set<string>(["dashboard", "team", "settings", "calendar", "leads", "customers", "estimates", "jobs", "field", "invoices", "payments", "expenses", "profit", "reports", "service-plans", "time", "payroll", "inbox", "automations", "marketing", "canvassing", "vending", "vending-machines", "vending-locations", "vending-products", "vending-routes", "vending-payouts", "vending-profit", "lighting", "bins", "detailing"]);
 
 export const NAV: NavGroup[] = [
   {
@@ -83,6 +83,14 @@ export const NAV: NavGroup[] = [
     items: [
       { key: "bins", label: "Pickup schedule", href: "/bins/schedule", icon: "Trash2", anyOf: ["calendar.view"], phase: 11, industry: "bin_cleaning", description: "Garbage days for your areas and whose bins are due for a clean." },
     ],
+  },
+  {
+    key: "detailing",
+    label: "Detailing",
+    items: [
+      { key: "detailing", label: "Vehicles", href: "/detailing", icon: "Car", anyOf: ["customers.view"], phase: 11, industry: "car_detailing", description: "Customers' vehicles, their size and a quick quote for each." },
+    ],
+    setup: [{ label: "Prices by vehicle size", href: "/detailing/pricing", anyOf: ["settings.manage"] }],
   },
   {
     key: "vending",

@@ -49,6 +49,8 @@ export type OrgSettings = {
   lighting?: Partial<import("@/lib/lighting").LightingPrices>;
   /** Bin cleaning: days after the garbage pickup that bins are cleaned (0 = same day, after the truck). */
   bins?: { cleanOffsetDays?: number };
+  /** Car detailing: prices per vehicle size and condition extras. */
+  detailing?: Partial<import("@/lib/detailing").DetailingPrices>;
   /** Answers to each trade's sign-up question. */
   trades?: { lightingMode?: "seasonal" | "permanent" | "both"; binArea?: string; detailingMode?: "mobile" | "shop" | "both" };
 };

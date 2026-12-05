@@ -218,6 +218,8 @@ Towns and waste authorities publish schedules in different shapes, so the import
 | Fleet & dealership accounts | Many vehicles under one account, by unit or stock number, one monthly invoice | Large accounts with predictable work |
 | Photo gallery to review | Before/after gallery sent with the review request and ready for social posts | More reviews and free marketing |
 
+**Built (2026-12-05):** vehicle records with the size guessed from make and model, prices per size with a step-up for blank sizes, condition extras, quote a vehicle into an estimate, vehicles on the customer page, and the Vehicle check-in checklist. **Not yet:** packages with add-ons and online booking, a damage diagram, mobile travel fees and water/power notes, weather reschedule texts, coating warranties, memberships per vehicle, fleet accounts and the review gallery.
+
 ## 7. Order
 
 1. **Trade-pack foundation**: multi-trade sign-up (3.1), Settings → Services & trades, per-trade starting data, per-trade screens switched on, wording changes, and the secondary plan for extra business names (3.2). Needed by all three.

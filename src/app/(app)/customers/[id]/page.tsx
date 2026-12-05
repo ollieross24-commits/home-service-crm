@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { listVehicles } from "@/server/domain/detailing";
+import { SIZE_LABEL, vehicleName, type VehicleSize } from "@/lib/detailing";
 import { HubLinkButton } from "./hub-link";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -44,6 +46,7 @@ export default async function CustomerPage({ params, searchParams }: { params: P
   ]);
   const c = data.customer;
   const tz = actor.timezone;
+  const vehicles = actor.industries?.includes("car_detailing") ? await listVehicles(actor, { customerId: id }) : null;
   const path = `/customers/${id}`;
   const upcoming = data.jobs.filter((j) => ["scheduled", "rescheduled", "en_route", "started", "unscheduled"].includes(j.status));
   const e164 = toE164(c.phone);
@@ -133,6 +136,31 @@ export default async function CustomerPage({ params, searchParams }: { params: P
 
       <div className="grid gap-5 xl:grid-cols-3">
         <div className="space-y-5 xl:col-span-2">
+          {vehicles && (
+            <Card>
+              <CardHeader
+                title="Vehicles"
+                actions={
+                  <Link href={`/detailing?customer=${id}`} className={buttonVariants({ size: "sm", variant: "secondary" })}>
+                    {can(actor, "customers.edit") ? "Add or quote" : "Open"}
+                  </Link>
+                }
+              />
+              <CardBody className="text-[13.5px]">
+                {vehicles.length === 0 ? (
+                  <span className="text-muted-foreground">No vehicles yet.</span>
+                ) : (
+                  <ul className="space-y-1">
+                    {vehicles.map((v) => (
+                      <li key={v.vehicle.id}>
+                        <span className="font-medium">{vehicleName(v.vehicle)}</span> <span className="text-muted-foreground">· {SIZE_LABEL[v.vehicle.size as VehicleSize] ?? v.vehicle.size}{v.vehicle.plate ? ` · ${v.vehicle.plate}` : ""}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </CardBody>
+            </Card>
+          )}
           <Card>
             <CardHeader
               title="Jobs"

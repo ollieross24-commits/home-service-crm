@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-05 — Car detailing: vehicles and prices by size
+- **Detailing → Vehicles** keeps each customer's vehicles (year, make, model, colour, plate, notes). The size is picked from the make and model (a RAV4 is a small SUV, an F-150 a full-size truck, a Sprinter oversize) and can be changed.
+- **Prices by vehicle size** sets each detailing service's price for cars, small SUVs, large SUVs and trucks, and oversize vehicles. A blank size steps up from the car price. Condition extras (pet hair, heavy dirt, odour, stains) have their own prices.
+- **Quote** on a vehicle: tick the services and any condition extras, see the total for that size, and make an estimate in one tap.
+- A customer's page shows their vehicles when the business does detailing. The Vehicle check-in checklist (walk-around photos, existing damage, sign-off) comes with the trade.
+
 ## 2026-12-05 — Bin cleaning: plan around garbage day
 - **Bins → Pickup schedule** imports your city's garbage schedule: a GeoJSON map of collection zones from its open-data site, a spreadsheet with Street and Day columns, or a calendar file (.ics) of pickup dates. Or draw an area on the map and pick its day.
 - Areas can be every week or every other week, and holiday changes move or cancel a pickup.
