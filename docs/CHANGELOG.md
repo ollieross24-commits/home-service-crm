@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-05 — Bin cleaning: plan around garbage day
+- **Bins → Pickup schedule** imports your city's garbage schedule: a GeoJSON map of collection zones from its open-data site, a spreadsheet with Street and Day columns, or a calendar file (.ics) of pickup dates. Or draw an area on the map and pick its day.
+- Areas can be every week or every other week, and holiday changes move or cancel a pickup.
+- Customers are placed in an area by their address (inside the outline, or by street name). Each gets a clean date: pickup day after the truck, or one or two days later (your choice).
+- The next two weeks show which areas the truck visits each day and how many bins to clean. **Book** opens a new job on that day; customers already booked show it.
+
 ## 2026-12-04 — More trades under one business, and measuring houses for lights
 - Sign-up asks which trades you run and you can tick more than one: exterior cleaning, holiday & permanent lighting, trash bin cleaning, car detailing and vending. Each trade adds its own starting services, checklists and first-week steps. A short extra step asks how you work (seasonal or permanent lights, mobile or shop detailing, and so on).
 - Settings → **Services & trades** switches trades on or off later.

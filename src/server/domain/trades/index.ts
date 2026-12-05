@@ -1,7 +1,7 @@
 import "server-only";
 import { and, count, eq, isNull } from "drizzle-orm";
 import type { Tx } from "@/server/db/client";
-import { lightMeasurements, organizations } from "@/server/db/schema";
+import { binPickupZones, lightMeasurements, organizations } from "@/server/db/schema";
 import type { SetupFacts } from "@/lib/onboarding";
 import { lightingPriced } from "@/lib/lighting";
 
@@ -15,6 +15,10 @@ export async function tradeSetupFacts(tx: Tx, organizationId: string, industries
     ]);
     facts.lightingPriced = lightingPriced(org?.settings?.lighting);
     facts.measurements = m?.n ?? 0;
+  }
+  if (industries.includes("bin_cleaning")) {
+    const [z] = await tx.select({ n: count() }).from(binPickupZones).where(and(eq(binPickupZones.organizationId, organizationId), isNull(binPickupZones.deletedAt)));
+    facts.pickupZones = z?.n ?? 0;
   }
   return facts;
 }

@@ -381,5 +381,5 @@ Maps every requirement in the Master Build Prompt to a status. Statuses: Not sta
 | L4 | Lighting (P11) | Satellite tile cap with street-map fallback | Tested |
 | L5 | Lighting (P11) | Photo mockup: draw lights on a house photo, colours, patterns, glow | Not started |
 | L6 | Lighting (P11) | Install/takedown pairing, light inventory, permanent install records | Not started |
-| N1 | Bins (P11) | Import pickup schedule, zones, schedule cleans after pickup day | Not started |
+| N1 | Bins (P11) | Import pickup schedule (GeoJSON/CSV/ICS) or draw zones; holiday changes; clean date after pickup day; book from the list | Tested |
 | D1 | Detailing (P11) | Vehicles, size pricing, check-in | Not started |

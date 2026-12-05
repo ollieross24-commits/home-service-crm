@@ -281,6 +281,20 @@
       "when": 1796406972381,
       "tag": "0039_lighting_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1796420050327,
+      "tag": "0040_bin_pickup_zones",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1796420051505,
+      "tag": "0041_bins_rls",
+      "breakpoints": true
     }
   ]
 }

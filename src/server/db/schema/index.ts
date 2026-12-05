@@ -14,3 +14,4 @@ export * from "./forms";
 export * from "./imports";
 export * from "./lighting";
 export * from "./platform";
+export * from "./bins";

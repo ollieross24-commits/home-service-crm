@@ -26,7 +26,7 @@ export type NavGroup = {
 };
 
 // Which phases are live. Update as modules ship.
-export const LIVE_MODULES = new Set<string>(["dashboard", "team", "settings", "calendar", "leads", "customers", "estimates", "jobs", "field", "invoices", "payments", "expenses", "profit", "reports", "service-plans", "time", "payroll", "inbox", "automations", "marketing", "canvassing", "vending", "vending-machines", "vending-locations", "vending-products", "vending-routes", "vending-payouts", "vending-profit", "lighting"]);
+export const LIVE_MODULES = new Set<string>(["dashboard", "team", "settings", "calendar", "leads", "customers", "estimates", "jobs", "field", "invoices", "payments", "expenses", "profit", "reports", "service-plans", "time", "payroll", "inbox", "automations", "marketing", "canvassing", "vending", "vending-machines", "vending-locations", "vending-products", "vending-routes", "vending-payouts", "vending-profit", "lighting", "bins"]);
 
 export const NAV: NavGroup[] = [
   {
@@ -76,6 +76,13 @@ export const NAV: NavGroup[] = [
       { key: "lighting", label: "Measurements", href: "/lighting", icon: "Ruler", anyOf: ["estimates.view"], phase: 11, industry: "holiday_lighting", description: "Measure rooflines on the satellite map and turn the footage into a quote." },
     ],
     setup: [{ label: "Lighting prices", href: "/lighting/settings", anyOf: ["settings.manage"] }],
+  },
+  {
+    key: "bins",
+    label: "Bins",
+    items: [
+      { key: "bins", label: "Pickup schedule", href: "/bins/schedule", icon: "Trash2", anyOf: ["calendar.view"], phase: 11, industry: "bin_cleaning", description: "Garbage days for your areas and whose bins are due for a clean." },
+    ],
   },
   {
     key: "vending",

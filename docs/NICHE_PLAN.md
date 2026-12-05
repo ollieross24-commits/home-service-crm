@@ -198,6 +198,8 @@ Towns and waste authorities publish schedules in different shapes, so the import
 - **Holiday shifts**: when pickup moves (e.g. after Christmas or Canada Day), scheduled cleans in that zone move with it and customers get a text.
 - **Which bin**: the clean follows the stream picked up that day (or all bins, per the plan), so the crew cleans bins that were just emptied.
 - **Updates**: re-importing a schedule shows what changed (zones, days) and which customers' clean days move, before anything is applied.
+
+**Built (2026-12-05):** GeoJSON zones, street-list CSV and ICS imports; drawn zones; weekly and every-other-week days; holiday moves and cancellations; clean on pickup day or 1–2 days after; addresses placed by outline then street name; two-week pickup view; Book opens a job on the clean date. **Not yet:** KML/KMZ and shapefiles, house-number ranges, which stream goes out which week, leads and door pins, auto-moving booked jobs and texting customers on holiday shifts, and the re-import diff.
 - **Shared schedules (later)**: once one business imports a town's schedule, other Squall businesses in that town could start from it.
 - Many Canadian towns publish through a waste-calendar provider (e.g. ReCollect); pulling from those directly depends on their terms, so the first version imports files.
 
