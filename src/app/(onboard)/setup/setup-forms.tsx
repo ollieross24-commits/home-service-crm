@@ -339,7 +339,7 @@ function Flow({ signedIn, defaultEmail }: { signedIn: boolean; defaultEmail?: st
           screen(
             "account",
             "Save your setup",
-            `Create your login. Squall is free for 14 days, no card needed. After that it's from ${formatMoney(service ? SQUALL_PLANS[0].cents : SQUALL_PLANS[3].cents, region.country === "US" ? "USD" : "CAD")} a month.`,
+            `Create your login. Squall is free for 14 days, no card needed. After that it's from ${formatMoney(service ? SQUALL_PLANS[0].cents : SQUALL_PLANS[3].cents, region.country === "US" ? "USD" : "CAD", { showCents: false })} a month.`,
             <div className="space-y-4 [&_input]:h-12 [&_input]:text-[16px]">
               <TextField name="ownerName" label="Your name" autoComplete="name" />
               <TextField name="ownerEmail" label="Email" type="email" autoComplete="email" defaultValue={defaultEmail} />

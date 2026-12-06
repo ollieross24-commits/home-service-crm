@@ -25,7 +25,7 @@ export default async function WelcomePage() {
     key: p.key,
     name: p.name.replace(/^Service · /, ""),
     people: p.people,
-    price: formatMoney(p.cents, org?.currency ?? "CAD"),
+    price: formatMoney(p.cents, org?.currency ?? "CAD", { showCents: false }),
     suggested: p.key === suggested,
   }));
   return (
