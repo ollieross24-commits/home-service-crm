@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import Link from "next/link";
+import { cn } from "@/lib/utils";
 import { Topbar, type QuickAction } from "./topbar";
 import type { NavGroup } from "./nav";
 import { BizAccent } from "./biz-accent";
@@ -14,11 +16,25 @@ export function AppShell(props: {
   quickActions: QuickAction[];
   unread: number;
   switcher: SwitcherProps;
+  /** Days left in the free trial, shown quietly above the top bar. */
+  trial?: { daysLeft: number; canPick: boolean } | null;
 }) {
   return (
     <div className="flex h-dvh overflow-hidden" data-biz={props.switcher.businesses.find((b) => b.id === props.switcher.currentId)?.kind ?? "exterior_cleaning"}>
       <BizAccent kind={props.switcher.businesses.find((b) => b.id === props.switcher.currentId)?.kind ?? "exterior_cleaning"} />
       <div className="flex min-w-0 flex-1 flex-col">
+        {props.trial && (
+          <p className={cn("flex h-7 shrink-0 items-center justify-center gap-1.5 bg-surface-2/60 px-3 text-[12px] text-muted-foreground", props.trial.daysLeft <= 3 && "bg-warning-soft text-foreground")}>
+            <span>
+              {props.trial.daysLeft} day{props.trial.daysLeft === 1 ? "" : "s"} left in your free trial
+            </span>
+            {props.trial.canPick && (
+              <Link href="/settings/plan" className="font-medium text-primary hover:underline">
+                Pick a plan
+              </Link>
+            )}
+          </p>
+        )}
         <Topbar user={props.user} orgName={props.orgName} roleName={props.roleName} groups={props.groups} quickActions={props.quickActions} unread={props.unread} switcher={props.switcher} />
         <main className="min-h-0 flex-1 overflow-y-auto">
           <div className="mx-auto w-full max-w-[1440px] px-4 pb-28 pt-5 sm:px-6 lg:px-8 lg:py-7">{props.children}</div>

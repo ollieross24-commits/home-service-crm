@@ -15,7 +15,9 @@ test("a bin cleaning business imports its pickup schedule and books a clean afte
   await page.getByLabel("Which town or area do you serve?").fill("Charlottetown");
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("radio", { name: "Just me" }).check();
+  await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("radio", { name: /Winning more work/ }).check();
+  await page.getByRole("button", { name: "Continue" }).click();
   await page.getByLabel("Business name").fill("Clean Cans");
   await page.getByRole("button", { name: "Continue" }).click();
   await fillAddress(page);
@@ -25,6 +27,9 @@ test("a bin cleaning business imports its pickup schedule and books a clean afte
   await page.getByLabel("Email").fill(BINS.email);
   await page.getByLabel("Password").fill(BINS.password);
   await page.getByRole("button", { name: "Create account" }).click();
+  await page.waitForURL(/\/welcome/);
+  await page.getByRole("button", { name: "Skip tour" }).click();
+  await page.getByRole("link", { name: "Start my free trial" }).click();
   await page.waitForURL(/\/dashboard/);
   // bins puts the pickup schedule first
   await expect(page.getByRole("link", { name: "Pickup schedule" }).first()).toBeVisible();

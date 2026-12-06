@@ -14,7 +14,7 @@ import type { ActionState } from "@/lib/action-state";
 import { zodFieldErrors } from "@/server/domain/_core/command";
 import { readAddress } from "@/server/actions/address";
 import { SERVICE_CHOICES, isGoal, isTeamSize } from "@/lib/onboarding";
-import { homeFor, isIndustry } from "@/lib/industries";
+import { isIndustry } from "@/lib/industries";
 
 const accountSchema = z.object({
   name: z.string().trim().min(2, "Enter your name").max(120),
@@ -69,6 +69,6 @@ export async function finishSignupAction(_: ActionState, fd: FormData): Promise<
       },
       services: list("services").filter((x): x is (typeof SERVICE_CHOICES)[number] => (SERVICE_CHOICES as readonly string[]).includes(x)),
     });
-    redirect(homeFor(list("industries")));
+    redirect("/welcome");
   });
 }

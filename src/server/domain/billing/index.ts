@@ -246,11 +246,21 @@ export async function connectStripe(actor: Actor) {
   const o = await orgFor(actor);
   if (o.settings.demo) throw precondition("This is a demo business, so it can't take real card payments.");
   let acct = o.stripeAccountId;
-  if (!acct) {
-    acct = await c.createAccount({ organizationId: o.id, email: o.email ?? actor.userEmail, businessName: o.name, country: "CA" });
-    await systemDb().update(organizations).set({ stripeAccountId: acct }).where(eq(organizations.id, o.id));
+  try {
+    if (!acct) {
+      acct = await c.createAccount({ organizationId: o.id, email: o.email ?? actor.userEmail, businessName: o.name, country: o.country || "CA" });
+      await systemDb().update(organizations).set({ stripeAccountId: acct }).where(eq(organizations.id, o.id));
+    }
+    return await c.onboardingLink(acct, `${appUrl()}/settings/billing?stripe=return`, `${appUrl()}/settings/billing?stripe=refresh`);
+  } catch (e) {
+    // Stripe says exactly what's wrong (Connect not turned on, platform profile unfinished, ...): show it.
+    const err = e as { type?: string; message?: string };
+    if (typeof err?.type === "string" && err.type.startsWith("Stripe")) {
+      console.error("[stripe connect]", err.message);
+      throw precondition(`Stripe said: ${err.message}`);
+    }
+    throw e;
   }
-  return c.onboardingLink(acct, `${appUrl()}/settings/billing?stripe=return`, `${appUrl()}/settings/billing?stripe=refresh`);
 }
 
 /** Re-reads the account from Stripe (after onboarding returns), in case the webhook hasn't arrived yet. */

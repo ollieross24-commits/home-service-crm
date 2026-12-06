@@ -12,6 +12,8 @@ import { COUNTRIES, addressErrors, isCountry } from "@/lib/regions";
 import { COMMON_SERVICES, GOALS, TEAM_SIZES, TRADE_QUESTIONS, TRADE_SERVICES, firstWeekSteps, type Goal, type TeamSize } from "@/lib/onboarding";
 import { INDUSTRIES, SERVICE_TRADES, isServiceBusiness, type Industry, type ServiceTrade } from "@/lib/industries";
 import { cn } from "@/lib/utils";
+import { SQUALL_PLANS } from "@/lib/squall-plans";
+import { formatMoney } from "@/lib/money";
 import { finishSignupAction } from "./actions";
 
 type Step = "kind" | "services" | "details" | "team" | "goal" | "name" | "address" | "plan" | "account";
@@ -95,15 +97,6 @@ function Flow({ signedIn, defaultEmail }: { signedIn: boolean; defaultEmail?: st
     if (!last) go(steps[at + 1], 1);
   };
   const back = () => at > 0 && go(steps[at - 1], -1);
-  /** Single-choice screens move on by themselves, after the tap has had a moment to show. */
-  const pickThenNext = (fn: () => void, from: Step) => {
-    fn();
-    const to = steps[steps.indexOf(from) + 1];
-    setDir(1);
-    setProblem(null);
-    setTimeout(() => setStep((cur) => (cur === from && to ? to : cur)), 220);
-  };
-
   function check(s: Step): string | null {
     if (s === "kind" && trades.length === 0) return "Pick at least one. You can add more later.";
     if (s === "services" && services.length === 0) return "Pick at least one. You can add more later.";
@@ -260,7 +253,7 @@ function Flow({ signedIn, defaultEmail }: { signedIn: boolean; defaultEmail?: st
           "Count yourself. Squall costs the same either way.",
           <div className="grid grid-cols-2 gap-3" role="radiogroup" aria-labelledby="q-team">
             {TEAM_SIZES.map((t) => (
-              <Choice key={t.key} type="radio" name="teamSize" value={t.key} checked={team === t.key} onChange={() => pickThenNext(() => setTeam(t.key), "team")} icon={TEAM_ICON[t.key]} title={t.label} stacked />
+              <Choice key={t.key} type="radio" name="teamSize" value={t.key} checked={team === t.key} onChange={() => setTeam(t.key)} icon={TEAM_ICON[t.key]} title={t.label} stacked />
             ))}
           </div>,
         )}
@@ -272,7 +265,7 @@ function Flow({ signedIn, defaultEmail }: { signedIn: boolean; defaultEmail?: st
             "We'll put that at the top of your first week.",
             <div className="space-y-3" role="radiogroup" aria-labelledby="q-goal">
               {GOALS.map((g) => (
-                <Choice key={g.key} type="radio" name="goal" value={g.key} checked={goal === g.key} onChange={() => pickThenNext(() => setGoal(g.key), "goal")} icon={GOAL_ICON[g.key]} title={g.label} note={g.description} />
+                <Choice key={g.key} type="radio" name="goal" value={g.key} checked={goal === g.key} onChange={() => setGoal(g.key)} icon={GOAL_ICON[g.key]} title={g.label} note={g.description} />
               ))}
             </div>,
           )}
@@ -346,7 +339,7 @@ function Flow({ signedIn, defaultEmail }: { signedIn: boolean; defaultEmail?: st
           screen(
             "account",
             "Save your setup",
-            "Create your login. Your free trial starts today.",
+            `Create your login. Squall is free for 14 days, no card needed. After that it's from ${formatMoney(service ? SQUALL_PLANS[0].cents : SQUALL_PLANS[3].cents, region.country === "US" ? "USD" : "CAD")} a month.`,
             <div className="space-y-4 [&_input]:h-12 [&_input]:text-[16px]">
               <TextField name="ownerName" label="Your name" autoComplete="name" />
               <TextField name="ownerEmail" label="Email" type="email" autoComplete="email" defaultValue={defaultEmail} />
@@ -368,7 +361,7 @@ function Flow({ signedIn, defaultEmail }: { signedIn: boolean; defaultEmail?: st
             {signedIn ? "Open Squall" : "Create account"}
           </SubmitButton>
         ) : step === "kind" || step === "team" || step === "goal" ? (
-          // Tapping an answer moves on; the button is there for keyboards and second thoughts.
+          // Picking an answer only selects it; Continue moves on.
           <Button type="button" size="lg" className="ob-press h-12 w-full text-[16px]" onClick={next} disabled={(step === "team" && !team) || (step === "goal" && !goal)}>
             Continue
           </Button>

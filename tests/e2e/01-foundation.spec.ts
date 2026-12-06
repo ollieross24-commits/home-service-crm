@@ -25,7 +25,9 @@ test("first run: owner creates account and business", async ({ page }) => {
   await page.getByRole("radio", { name: "Both" }).check();
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("radio", { name: "2 to 5 people" }).check();
+  await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("radio", { name: /Winning more work/ }).check();
+  await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByRole("heading", { name: "What's your business called?" })).toBeVisible();
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByText("Enter your business name.")).toBeVisible();
@@ -55,6 +57,17 @@ test("first run: owner creates account and business", async ({ page }) => {
   await page.getByLabel("Email").fill(OWNER.email);
   await page.getByLabel("Password").fill(OWNER.password);
   await page.getByRole("button", { name: "Create account" }).click();
+
+  // A short tour comes first. The very first business is the platform owner's, so it has no trial or plans.
+  await page.waitForURL(/\/welcome/);
+  await expect(page.getByRole("heading", { name: "Welcome, Ollie." })).toBeVisible();
+  await page.getByRole("button", { name: "Show me around" }).click();
+  await expect(page.getByRole("heading", { name: "Customers and jobs" })).toBeVisible();
+  for (let i = 0; i < 4; i++) await page.getByRole("button", { name: "Next" }).click();
+  await expect(page.getByRole("heading", { name: "Grow the business" })).toBeVisible();
+  await page.getByRole("button", { name: "See plans" }).click();
+  await expect(page.getByRole("heading", { name: "You're all set" })).toBeVisible();
+  await page.getByRole("link", { name: "Open Squall" }).click();
 
   await page.waitForURL(/\/dashboard/);
   await expect(page.getByRole("heading", { name: /Good (morning|afternoon|evening), Ollie/ })).toBeVisible();

@@ -12,6 +12,7 @@ test("a new vending business signs up, sets up a machine, restocks, gets a QR re
   await page.getByRole("checkbox", { name: /Vending/ }).check();
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("radio", { name: "Just me" }).check();
+  await page.getByRole("button", { name: "Continue" }).click();
   await page.getByLabel("Business name").fill("Island Vending");
   await page.getByRole("button", { name: "Continue" }).click();
   await fillAddress(page);
@@ -22,7 +23,15 @@ test("a new vending business signs up, sets up a machine, restocks, gets a QR re
   await page.getByLabel("Email").fill(VENDOR.email);
   await page.getByLabel("Password").fill(VENDOR.password);
   await page.getByRole("button", { name: "Create account" }).click();
+  // Straight after sign-up: the tour, then the plans and the free trial.
+  await page.waitForURL(/\/welcome/);
+  await expect(page.getByText(/-day free trial has started/)).toBeVisible();
+  await page.getByRole("button", { name: "Skip tour" }).click();
+  await expect(page.getByRole("heading", { name: "Free for your trial, then pick a plan" })).toBeVisible();
+  await expect(page.getByText("Vending", { exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Start my free trial" }).click();
   await page.waitForURL(/\/vending$/);
+  await expect(page.getByText(/1[34] days left in your free trial/)).toBeVisible();
   await expect(page.getByRole("link", { name: "Restock board" })).toBeVisible();
 
   // it can't see the other business's customers

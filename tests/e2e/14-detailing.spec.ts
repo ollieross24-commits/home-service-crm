@@ -13,7 +13,9 @@ test("a detailing business prices by vehicle size and quotes a customer's truck"
   await page.getByRole("radio", { name: /Mobile/ }).check();
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("radio", { name: "Just me" }).check();
+  await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("radio", { name: /Winning more work/ }).check();
+  await page.getByRole("button", { name: "Continue" }).click();
   await page.getByLabel("Business name").fill("Shine Co");
   await page.getByRole("button", { name: "Continue" }).click();
   await fillAddress(page);
@@ -23,6 +25,9 @@ test("a detailing business prices by vehicle size and quotes a customer's truck"
   await page.getByLabel("Email").fill(DET.email);
   await page.getByLabel("Password").fill(DET.password);
   await page.getByRole("button", { name: "Create account" }).click();
+  await page.waitForURL(/\/welcome/);
+  await page.getByRole("button", { name: "Skip tour" }).click();
+  await page.getByRole("link", { name: "Start my free trial" }).click();
   await page.waitForURL(/\/dashboard/);
   await expect(page.getByRole("link", { name: "Vehicle prices" }).first()).toBeVisible();
 

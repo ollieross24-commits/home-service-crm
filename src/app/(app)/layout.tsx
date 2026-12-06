@@ -48,6 +48,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       quickActions={quickActions}
       unread={unread}
       switcher={switcher}
+      trial={billing.status === "trialing" && billing.allowed && billing.trialDaysLeft !== null && billing.trialDaysLeft > 0 ? { daysLeft: billing.trialDaysLeft, canPick: actor.roleKey === "owner" } : null}
     >
       {org?.suspendedAt && (
         <div role="alert" className="mb-4 rounded-lg border border-danger/40 bg-danger-soft px-4 py-2.5 text-[13.5px]">
@@ -72,11 +73,11 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
           )}
         </div>
       )}
-      {!limited && billing.enforced && billing.message && (billing.status === "past_due" || (billing.status === "trialing" && (billing.trialDaysLeft ?? 0) <= 7)) && (
+      {!limited && billing.enforced && billing.message && billing.status === "past_due" && (
         <div className="mb-4 flex flex-wrap items-center gap-2 rounded-lg border border-warning/40 bg-warning-soft px-4 py-2.5 text-[13.5px]">
           <span className="flex-1">{billing.message}</span>
           <Link href="/settings/plan" className="font-medium text-primary hover:underline">
-            {billing.status === "past_due" ? "Update card" : "Subscribe"}
+            Update card
           </Link>
         </div>
       )}
