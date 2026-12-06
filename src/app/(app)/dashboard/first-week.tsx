@@ -32,7 +32,7 @@ export function FirstWeek({ steps, extras }: { steps: FirstWeekStep[]; extras: E
   }
 
   return (
-    <Card className="overflow-hidden">
+    <Card data-tour="first-week" className="overflow-hidden">
       <div className="flex items-start justify-between gap-3 p-4 sm:p-5">
         <div className="min-w-0">
           <h2 className="text-[17px] font-semibold tracking-tight">Your first week</h2>

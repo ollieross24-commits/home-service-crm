@@ -21,7 +21,7 @@ export function PriceBook({ services, categories, canEdit }: { services: Service
   const [catOpen, setCatOpen] = useState(false);
   const s = editing === "new" ? null : editing;
   return (
-    <Card>
+    <Card data-tour="pricebook">
       <CardHeader
         title="Price book"
         description="Services you offer, with default prices and how long they take. Estimates and jobs start from these."

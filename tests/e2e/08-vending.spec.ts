@@ -23,10 +23,11 @@ test("a new vending business signs up, sets up a machine, restocks, gets a QR re
   await page.getByLabel("Email").fill(VENDOR.email);
   await page.getByLabel("Password").fill(VENDOR.password);
   await page.getByRole("button", { name: "Create account" }).click();
-  // Straight after sign-up: the tour, then the plans and the free trial.
-  await page.waitForURL(/\/welcome/);
-  await expect(page.getByText(/-day free trial has started/)).toBeVisible();
-  await page.getByRole("button", { name: "Skip tour" }).click();
+  // Straight after sign-up: the guided setup, then the plans and the free trial.
+  await page.waitForURL(/\/vending\?guide=1/);
+  await expect(page.getByRole("heading", { name: "Your vending home" })).toBeVisible();
+  await page.getByRole("button", { name: "End the guide" }).click();
+  await page.waitForURL(/\/welcome\?plans=1/);
   await expect(page.getByRole("heading", { name: "Free for your trial, then pick a plan" })).toBeVisible();
   await expect(page.getByText("Any team size")).toBeVisible();
   await page.getByRole("link", { name: "Start my free trial" }).click();

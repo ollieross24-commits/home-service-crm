@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { ReactNode } from "react";
 import { billingReady } from "@/server/integrations/billing";
 import Link from "next/link";
@@ -5,6 +6,7 @@ import { eq } from "drizzle-orm";
 import { systemDb } from "@/server/db/client";
 import { organizations } from "@/server/db/schema";
 import { billingStateOf } from "@/server/domain/billing";
+import { SetupGuide } from "@/components/shell/setup-guide";
 import { listMyBusinesses } from "@/server/domain/organizations";
 import { allowsIndustry, businessKind } from "@/lib/industries";
 import { requireActor } from "@/server/auth/context";
@@ -82,6 +84,11 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         </div>
       )}
       {children}
+      {actor.roleKey === "owner" && (
+        <Suspense>
+          <SetupGuide industries={actor.industries ?? []} />
+        </Suspense>
+      )}
     </AppShell>
   );
 }

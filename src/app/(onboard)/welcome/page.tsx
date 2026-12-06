@@ -12,7 +12,8 @@ import { Welcome } from "./welcome";
 export const metadata: Metadata = { title: "Welcome to Squall" };
 
 /** Straight after sign-up: a short tour of how Squall works, then the plans and the free trial. */
-export default async function WelcomePage() {
+export default async function WelcomePage({ searchParams }: { searchParams: Promise<{ plans?: string }> }) {
+  const plansOnly = (await searchParams).plans === "1";
   const actor = await requireActor();
   const [{ state }, [org]] = await Promise.all([
     billingStateOf(actor.organizationId),
@@ -36,6 +37,7 @@ export default async function WelcomePage() {
       next={homeFor(actor.industries)}
       trialDaysLeft={state.status === "trialing" ? Math.max(state.trialDaysLeft ?? 14, 0) : null}
       plans={plans}
+      plansOnly={plansOnly}
     />
   );
 }

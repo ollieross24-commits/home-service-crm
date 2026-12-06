@@ -58,14 +58,19 @@ test("first run: owner creates account and business", async ({ page }) => {
   await page.getByLabel("Password").fill(OWNER.password);
   await page.getByRole("button", { name: "Create account" }).click();
 
-  // A short tour comes first. The very first business is the platform owner's, so it has no trial or plans.
-  await page.waitForURL(/\/welcome/);
-  await expect(page.getByRole("heading", { name: "Welcome, Ollie." })).toBeVisible();
-  await page.getByRole("button", { name: "Show me around" }).click();
-  await expect(page.getByRole("heading", { name: "Customers and jobs" })).toBeVisible();
-  for (let i = 0; i < 4; i++) await page.getByRole("button", { name: "Next" }).click();
-  await expect(page.getByRole("heading", { name: "Grow the business" })).toBeVisible();
-  await page.getByRole("button", { name: "See plans" }).click();
+  // The guided setup starts on the dashboard and walks page by page. The very first business is the platform owner's,
+  // so it ends without a trial or plans.
+  await page.waitForURL(/\/dashboard\?guide=1/);
+  await expect(page.getByRole("heading", { name: "Your setup checklist" })).toBeVisible();
+  const guide = page.getByRole("dialog", { name: "Your setup checklist" });
+  await expect(guide.getByText(/Setup 1 of \d+/)).toBeVisible();
+  await guide.getByRole("button", { name: "Next" }).click();
+  await page.waitForURL(/\/settings\/pricebook/);
+  await expect(page.getByRole("heading", { name: "Set your prices" })).toBeVisible();
+  await page.getByRole("dialog", { name: "Set your prices" }).getByRole("button", { name: "Back" }).click();
+  await page.waitForURL(/\/dashboard/);
+  await page.getByRole("button", { name: "End the guide" }).click();
+  await page.waitForURL(/\/welcome\?plans=1/);
   await expect(page.getByRole("heading", { name: "You're all set" })).toBeVisible();
   await page.getByRole("link", { name: "Open Squall" }).click();
 

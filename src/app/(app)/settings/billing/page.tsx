@@ -25,7 +25,7 @@ export default async function BillingSettings({ searchParams }: { searchParams: 
   const cards = cardAccountFor(o);
   return (
     <div className="space-y-5">
-      <Card>
+      <Card data-tour="stripe">
         <CardHeader
           title="Take card payments (your Stripe)"
           description="Connect your own Stripe account so customers can pay invoices by card. The money goes straight to your Stripe account; Stripe's fees are charged to you by Stripe."

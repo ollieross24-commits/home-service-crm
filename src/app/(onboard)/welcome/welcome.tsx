@@ -77,6 +77,7 @@ export function Welcome({
   next,
   trialDaysLeft,
   plans,
+  plansOnly = false,
 }: {
   firstName: string;
   businessName: string;
@@ -84,11 +85,13 @@ export function Welcome({
   next: string;
   trialDaysLeft: number | null;
   plans: { key: string; name: string; people: string; price: string; suggested: boolean }[];
+  /** Straight to the plans, after the guided setup in the app. */
+  plansOnly?: boolean;
 }) {
   const tour = service ? SERVICE_TOUR : VENDING_TOUR;
   // Step 0 is the hello, then the tour, then the plans.
   const total = tour.length + 2;
-  const [at, setAt] = useState(0);
+  const [at, setAt] = useState(plansOnly ? total - 1 : 0);
   const [dir, setDir] = useState<1 | -1>(1);
   const go = (to: number) => {
     setDir(to > at ? 1 : -1);
@@ -101,14 +104,16 @@ export function Welcome({
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-xl flex-col px-4 sm:px-6">
       <header className="flex h-16 items-center gap-3">
-        {at > 0 ? (
+        {plansOnly ? (
+          <SquallMark size={28} className="text-primary" />
+        ) : at > 0 ? (
           <button type="button" onClick={() => go(at - 1)} className="grid size-10 place-items-center rounded-full text-muted-foreground hover:bg-surface-2 hover:text-foreground" aria-label="Back">
             <ArrowLeft className="size-5" />
           </button>
         ) : (
           <SquallMark size={28} className="text-primary" />
         )}
-        <div className="flex flex-1 justify-center gap-1.5" aria-hidden>
+        <div className={cn("flex flex-1 justify-center gap-1.5", plansOnly && "invisible")} aria-hidden>
           {Array.from({ length: total }, (_, i) => (
             <span key={i} className={cn("h-1.5 rounded-full transition-all duration-300", i === at ? "w-6 bg-primary" : i < at ? "w-1.5 bg-primary/50" : "w-1.5 bg-border-strong")} />
           ))}

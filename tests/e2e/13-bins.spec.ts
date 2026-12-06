@@ -27,8 +27,9 @@ test("a bin cleaning business imports its pickup schedule and books a clean afte
   await page.getByLabel("Email").fill(BINS.email);
   await page.getByLabel("Password").fill(BINS.password);
   await page.getByRole("button", { name: "Create account" }).click();
-  await page.waitForURL(/\/welcome/);
-  await page.getByRole("button", { name: "Skip tour" }).click();
+  await page.waitForURL(/\?guide=1/);
+  await page.getByRole("button", { name: "End the guide" }).click();
+  await page.waitForURL(/\/welcome\?plans=1/);
   await page.getByRole("link", { name: "Start my free trial" }).click();
   await page.waitForURL(/\/dashboard/);
   // bins puts the pickup schedule first
