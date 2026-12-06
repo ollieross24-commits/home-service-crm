@@ -104,7 +104,9 @@ export function SetupGuide({ industries }: { industries: readonly string[] }) {
       if (el || ++tries > 30) {
         window.clearInterval(find);
         if (el) {
-          el.scrollIntoView({ block: "center", behavior: "smooth" });
+          // Bring it near the top, so the guide card at the bottom doesn't cover it on a phone.
+          (el as HTMLElement).style.scrollMarginTop = "24px";
+          el.scrollIntoView({ block: "start", behavior: "smooth" });
           window.setTimeout(measure, 350);
         }
         measure();
