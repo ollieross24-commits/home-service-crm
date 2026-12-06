@@ -28,7 +28,7 @@ test("a new vending business signs up, sets up a machine, restocks, gets a QR re
   await expect(page.getByText(/-day free trial has started/)).toBeVisible();
   await page.getByRole("button", { name: "Skip tour" }).click();
   await expect(page.getByRole("heading", { name: "Free for your trial, then pick a plan" })).toBeVisible();
-  await expect(page.getByText("Vending", { exact: true })).toBeVisible();
+  await expect(page.getByText("Any team size")).toBeVisible();
   await page.getByRole("link", { name: "Start my free trial" }).click();
   await page.waitForURL(/\/vending$/);
   await expect(page.getByText(/1[34] days left in your free trial/)).toBeVisible();

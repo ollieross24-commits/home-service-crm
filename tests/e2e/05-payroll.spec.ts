@@ -114,6 +114,6 @@ test("time → pay rate → CRA rates → pay run → approve → pay → stub",
   await expect(page.getByRole("button", { name: /Record payment|Overdue/ })).toBeVisible();
   await page.goto("/payroll?tab=mine");
   await expect(page.getByText(`Pay date ${today}`)).toBeVisible();
-  await page.goto("/time");
+  await page.goto(`/time?week=${yesterday}`);
   await expect(page.getByText("Paid", { exact: true }).first()).toBeVisible();
 });
