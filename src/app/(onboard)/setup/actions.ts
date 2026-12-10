@@ -2,12 +2,12 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { count } from "drizzle-orm";
+import { count, sql } from "drizzle-orm";
 import { auth, publicSignupOpen } from "@/server/auth/auth";
 import { clientIp, rateLimit } from "@/server/security/rate-limit";
 import { getSession } from "@/server/auth/context";
 import { systemDb } from "@/server/db/client";
-import { organizations } from "@/server/db/schema";
+import { organizations, user } from "@/server/db/schema";
 import { setupOrganization } from "@/server/domain/organizations";
 import { formObject, safeAction } from "@/server/actions/run";
 import type { ActionState } from "@/lib/action-state";
@@ -18,7 +18,8 @@ import { homeFor, isIndustry } from "@/lib/industries";
 
 const accountSchema = z.object({
   name: z.string().trim().min(2, "Enter your name").max(120),
-  email: z.email("Enter a valid email"),
+  // One account per email, whatever the capitals or stray spaces.
+  email: z.string().trim().toLowerCase().pipe(z.email("Enter a valid email")),
   password: z.string().min(10, "Use at least 10 characters").max(128),
 });
 
@@ -45,11 +46,14 @@ export async function finishSignupAction(_: ActionState, fd: FormData): Promise<
       const [{ n }] = await systemDb().select({ n: count() }).from(organizations);
       if (n > 0 && !publicSignupOpen()) return { ok: false, message: "New accounts are by invitation only. Ask a business owner to invite you.", at: Date.now() };
       if (!(await rateLimit(`signup:${(await clientIp()) ?? "unknown"}`, 5, 3600))) return { ok: false, message: "Too many sign-ups from this network. Try again later.", at: Date.now() };
+      const taken = { ok: false, message: "That email already has an account. Sign in instead.", fieldErrors: { ownerEmail: ["That email already has an account"] }, at: Date.now() } satisfies ActionState;
+      const [dupe] = await systemDb().select({ id: user.id }).from(user).where(sql`lower(${user.email}) = ${account!.email}`).limit(1);
+      if (dupe) return taken;
       const res = await auth.api.signUpEmail({ body: account!, headers: await headers() }).catch((e: unknown) => {
         if (/exist/i.test(String((e as Error)?.message))) return null;
         throw e;
       });
-      if (!res) return { ok: false, message: "That email already has an account. Sign in instead.", fieldErrors: { ownerEmail: ["That email already has an account"] }, at: Date.now() };
+      if (!res) return taken;
       userId = res.user.id;
     }
     const list = (k: string) => ([o[k] ?? []].flat() as string[]).filter(Boolean);

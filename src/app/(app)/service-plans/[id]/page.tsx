@@ -15,6 +15,7 @@ import { formatMoney } from "@/lib/money";
 import { fmtTz } from "@/lib/tz-input";
 import { FREQUENCY_LABEL, type Frequency } from "@/lib/plan-schedule";
 import { PlanActions, SkipVisitButton } from "./plan-actions";
+import { isPlatformOwner } from "@/server/domain/platform";
 import { listEntityFiles } from "@/server/domain/files";
 import { Avatar } from "@/components/ui/misc";
 import { buttonVariants } from "@/components/ui/button";
@@ -231,6 +232,7 @@ export default async function PlanPage({
               customerId: d.customer.id,
             }}
             perms={{
+              noAgreement: await isPlatformOwner(actor),
               edit: can(actor, "service_plans.edit"),
               cancel: can(actor, "service_plans.cancel"),
               create: can(actor, "service_plans.create"),

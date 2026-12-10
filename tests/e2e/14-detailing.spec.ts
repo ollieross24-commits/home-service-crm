@@ -22,8 +22,12 @@ test("a detailing business prices by vehicle size and quotes a customer's truck"
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("button", { name: "Save my setup" }).click();
   await page.getByLabel("Your name").fill(DET.name);
-  await page.getByLabel("Email").fill(DET.email);
+  // an email that already has an account is refused, whatever the capitals
+  await page.getByLabel("Email").fill("  Owner@RossWashes.test ");
   await page.getByLabel("Password").fill(DET.password);
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page.getByText("That email already has an account").first()).toBeVisible();
+  await page.getByLabel("Email").fill(DET.email);
   await page.getByRole("button", { name: "Create account" }).click();
   await page.waitForURL(/\?guide=1/);
   await page.getByRole("button", { name: "End the guide" }).click();

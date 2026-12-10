@@ -7,6 +7,7 @@ import {
   Copy,
   FileSignature,
   MoreHorizontal,
+  Repeat,
   Pencil,
   Send,
   SkipForward,
@@ -34,6 +35,7 @@ import { EmailDocButton } from "@/components/crm/email-doc-button";
 import {
   cancelPlanAction,
   offlineAction,
+  startWithoutAgreementAction,
   prepareLinkAction,
   sendPlanAction,
   skipVisitAction,
@@ -49,7 +51,7 @@ export function PlanActions({
     publicUrl: string | null;
     customerId: string;
   };
-  perms: { edit: boolean; cancel: boolean; create: boolean };
+  perms: { edit: boolean; cancel: boolean; create: boolean; noAgreement?: boolean };
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -126,6 +128,20 @@ export function PlanActions({
               >
                 <FileSignature /> Customer signed on paper
               </DropdownItem>
+              {perms.noAgreement && (
+                <DropdownItem
+                  onSelect={() =>
+                    confirm("Start this plan with no agreement on file? The customer isn't sent anything.") &&
+                    start(async () => {
+                      const r = await startWithoutAgreementAction(plan.id);
+                      r.ok ? toast.success(r.message) : toast.error(r.message);
+                      router.refresh();
+                    })
+                  }
+                >
+                  <Repeat /> Start without an agreement
+                </DropdownItem>
+              )}
             </>
           )}
           {plan.publicUrl && (

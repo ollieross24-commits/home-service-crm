@@ -194,3 +194,19 @@ describe("service plans", () => {
     expect(good.ok).toBe(true);
   });
 });
+
+describe("starting a plan without an agreement", () => {
+  it("activates with no signed agreement and sends the customer nothing", async () => {
+    const { actor, planId, organizationId } = await setup();
+    await preparePlanForSignature(actor, { id: planId, templateId: null });
+    const { startPlanWithoutAgreement } = await import("@/server/domain/plans");
+    const res = await startPlanWithoutAgreement(actor, { id: planId, confirm: true });
+    expect(res.ok).toBe(true);
+    const p = await getPlan(actor, planId);
+    expect(p.plan.status).toBe("active");
+    expect(p.agreements.every((a) => a.agreement.status !== "signed")).toBe(true);
+    await processEvents();
+    const sent = await systemDb().execute<{ n: number }>(sql`select (select count(*) from outbound_emails where organization_id = ${organizationId}) + (select count(*) from messages where organization_id = ${organizationId} and direction = 'outbound') as n`);
+    expect(Number(sent[0].n)).toBe(0);
+  });
+});

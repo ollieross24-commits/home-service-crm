@@ -507,7 +507,7 @@ export async function emailPlanForSignature(actor: Actor, planId: string) {
 async function activateInTx(
   ctx: CommandContext,
   planId: string,
-  sig: { signatureId: string | null; offline: boolean },
+  sig: { signatureId: string | null; offline: boolean; noAgreement?: boolean },
 ) {
   const { tx, actor, emit } = ctx;
   const [lock] = await tx.execute<{ id: string }>(
@@ -528,7 +528,10 @@ async function activateInTx(
     .where(and(eq(agreements.planId, p.id), eq(agreements.status, "pending")))
     .orderBy(desc(agreements.createdAt))
     .limit(1);
-  if (agr)
+  if (agr && sig.noAgreement)
+    // Started without an agreement: an unsigned one waiting on the customer is withdrawn.
+    await tx.update(agreements).set({ status: "void" }).where(eq(agreements.id, agr.id));
+  else if (agr)
     await tx
       .update(agreements)
       .set({
@@ -552,6 +555,7 @@ async function activateInTx(
       customerId: p.customerId,
       contractValueCents: p.contractValueCents,
       offline: sig.offline,
+      noAgreement: Boolean(sig.noAgreement),
     },
   });
   return { alreadyActive: false };
@@ -674,6 +678,20 @@ export const activatePlanOffline = defineCommand({
       });
     return activateInTx(ctx, input.id, { signatureId: null, offline: true });
   },
+});
+
+/**
+ * Starts a plan the customer agreed to before Squall (or by word of mouth), with no agreement on file.
+ * Sends the customer nothing: no agreement, no signature request, no email or text.
+ */
+export const startPlanWithoutAgreement = defineCommand({
+  name: "plans.startWithoutAgreement",
+  permission: "service_plans.edit",
+  input: z.object({
+    id: z.uuid(),
+    confirm: z.literal(true, { error: "Confirm starting the plan without an agreement" }),
+  }),
+  run: async (ctx, input) => activateInTx(ctx, input.id, { signatureId: null, offline: true, noAgreement: true }),
 });
 
 export async function getPublicPlan(token: string) {

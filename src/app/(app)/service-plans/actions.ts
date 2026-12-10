@@ -1,9 +1,11 @@
 "use server";
+import { isPlatformOwner } from "@/server/domain/platform";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireActor } from "@/server/auth/context";
 import {
   activatePlanOffline,
+  startPlanWithoutAgreement,
   cancelPlan,
   createPlan,
   emailPlanForSignature,
@@ -101,6 +103,17 @@ export async function offlineAction(id: string) {
   return fromResult(
     await activatePlanOffline(await requireActor(), { id, confirm: true }),
     "Plan activated",
+    `/service-plans/${id}`,
+  );
+}
+
+/** Only for the Squall owner's own business: starting plans that were agreed before Squall, with nothing on file. */
+export async function startWithoutAgreementAction(id: string) {
+  const actor = await requireActor();
+  if (!(await isPlatformOwner(actor))) return { ok: false as const, message: "Only the Squall owner can do that." };
+  return fromResult(
+    await startPlanWithoutAgreement(actor, { id, confirm: true }),
+    "Plan started. Nothing was sent to the customer.",
     `/service-plans/${id}`,
   );
 }
