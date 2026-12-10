@@ -14,15 +14,20 @@ export const GMAIL_SCOPES = ["openid", "email", "https://www.googleapis.com/auth
 export type GmailMeta = { email: string; status: "connected" | "reconnect"; error?: string };
 type GmailSecret = { refreshToken: string };
 
+/** The OAuth client, ignoring spaces, line breaks or quotes picked up when the values were pasted in. */
+const clean = (v: string | undefined) => v?.trim().replace(/^["']|["']$/g, "").trim() ?? "";
+const clientId = () => clean(process.env.GOOGLE_CLIENT_ID);
+const clientSecret = () => clean(process.env.GOOGLE_CLIENT_SECRET);
+
 export function gmailOAuthConfigured() {
-  return Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
+  return Boolean(clientId() && clientSecret());
 }
 
 export const gmailRedirectUri = () => `${appUrl()}/api/integrations/gmail/callback`;
 
 export function gmailAuthUrl(state: string, loginHint?: string) {
   const u = new URL("https://accounts.google.com/o/oauth2/v2/auth");
-  u.searchParams.set("client_id", process.env.GOOGLE_CLIENT_ID!);
+  u.searchParams.set("client_id", clientId());
   u.searchParams.set("redirect_uri", gmailRedirectUri());
   u.searchParams.set("response_type", "code");
   u.searchParams.set("scope", GMAIL_SCOPES.join(" "));
@@ -39,7 +44,7 @@ async function tokenRequest(body: Record<string, string>) {
   const res = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ client_id: process.env.GOOGLE_CLIENT_ID!, client_secret: process.env.GOOGLE_CLIENT_SECRET!, ...body }),
+    body: new URLSearchParams({ client_id: clientId(), client_secret: clientSecret(), ...body }),
   });
   const json = (await res.json().catch(() => ({}))) as { access_token?: string; refresh_token?: string; id_token?: string; scope?: string; error?: string; error_description?: string };
   if (!res.ok || !json.access_token) throw Object.assign(new Error(json.error_description || json.error || `Google said ${res.status}`), { code: json.error });
