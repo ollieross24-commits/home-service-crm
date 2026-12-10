@@ -30,7 +30,7 @@ export async function clearPlatform(key: PlatformKey) {
   await systemDb().delete(platformSettings).where(eq(platformSettings.key, key));
 }
 
-export type OrgProvider = "quo" | "email_domain";
+export type OrgProvider = "quo" | "email_domain" | "gmail";
 
 export async function getConnection<T extends Record<string, unknown>, S = Record<string, string>>(organizationId: string, provider: OrgProvider) {
   const [row] = await systemDb()

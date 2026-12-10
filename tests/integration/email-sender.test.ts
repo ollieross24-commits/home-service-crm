@@ -42,4 +42,17 @@ describe("who emails come from", () => {
       delete process.env.GMAIL_APP_PASSWORD;
     }
   });
+
+  it("a connected Gmail sends everything for that business, from its own address", async () => {
+    await clearPlatform("email");
+    const o = await createOrgWithOwner("Inbox Co");
+    await saveConnection(o.actor.organizationId, "gmail", { email: "owner@gmail.test", status: "connected" }, { refreshToken: "rt_test" }, null);
+    const s = await emailSender(o.actor.organizationId, "invoice");
+    expect(s?.from).toBe('"Inbox Co" <owner@gmail.test>');
+    expect(s?.transport).toEqual({ kind: "gmail_api", organizationId: o.actor.organizationId, email: "owner@gmail.test", refreshToken: "rt_test" });
+    expect((await emailStatus(o.actor.organizationId)).connected).toBe(true);
+    // Once Google drops access, nothing goes out until it's reconnected.
+    await saveConnection(o.actor.organizationId, "gmail", { email: "owner@gmail.test", status: "reconnect" }, undefined, null);
+    expect(await emailSender(o.actor.organizationId, "invoice")).toBeNull();
+  });
 });

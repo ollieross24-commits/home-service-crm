@@ -16,7 +16,8 @@ import { storageStatus } from "@/server/integrations/storage";
 import { listNumbers } from "@/server/domain/inbox";
 import { can } from "@/server/domain/_core/actor";
 import { QuoNumbers } from "./quo-numbers";
-import { EmailDomain, MetaAds, QuoConnect } from "./connect-panels";
+import { EmailDomain, GmailConnect, MetaAds, QuoConnect } from "./connect-panels";
+import { gmailConnection, gmailOAuthConfigured } from "@/server/integrations/email/gmail-oauth";
 import { RedirectButton } from "@/app/billing/redirect-button";
 import { connectStripeAction } from "@/app/billing/actions";
 import { connectProvider } from "@/server/integrations/payments/connect";
@@ -30,9 +31,10 @@ export const metadata: Metadata = { title: "Integrations" };
 
 type Status = "connected" | "not_connected" | "planned";
 
-export default async function IntegrationsPage() {
+export default async function IntegrationsPage({ searchParams }: { searchParams: Promise<{ gmail?: string; why?: string }> }) {
+  const sp = await searchParams;
   const actor = await requirePagePermission(["settings.view", "settings.integrations"]);
-  const [shared, ownDomain, quo] = await Promise.all([platformEmail(), getConnection<OrgEmailDomain>(actor.organizationId, "email_domain").catch(() => null), quoStatus(actor.organizationId)]);
+  const [shared, ownDomain, quo, gmail] = await Promise.all([platformEmail(), getConnection<OrgEmailDomain>(actor.organizationId, "email_domain").catch(() => null), quoStatus(actor.organizationId), gmailConnection(actor.organizationId)]);
   const manage = can(actor, "settings.integrations") || can(actor, "settings.manage");
   const [orgRow] = await systemDb().select().from(organizations).where(eq(organizations.id, actor.organizationId));
   const cards = cardAccountFor(orgRow);
@@ -66,6 +68,7 @@ export default async function IntegrationsPage() {
 
   return (
     <div className="space-y-5">
+      <GmailConnect configured={gmailOAuthConfigured()} canManage={manage} gmail={gmail ? { email: gmail.meta.email, status: gmail.meta.status } : null} notice={sp.gmail ?? null} why={sp.why ?? null} />
       <QuoConnect canManage={manage} quo={{ connected: quo.connected, own: quo.own, receiving: quo.receiving, numbers: quo.meta?.numbers ?? numbers.filter((n) => n.active).length, webhookUrl: quo.meta?.webhookUrl ?? null }} />
       <MetaAds canManage={manage} pixelId={orgRow.settings.metaPixelId ?? null} />
       <EmailDomain canManage={manage} sharedFrom={shared?.from ?? null} domain={ownDomain ? { domain: ownDomain.meta.domain, local: ownDomain.meta.local, status: ownDomain.meta.status, records: ownDomain.meta.records ?? [] } : null} />

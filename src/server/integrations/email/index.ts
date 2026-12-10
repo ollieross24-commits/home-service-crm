@@ -5,6 +5,7 @@ import { Resend } from "resend";
 import { systemDb } from "@/server/db/client";
 import { organizations, outboundEmails } from "@/server/db/schema";
 import { getConnection, getPlatform } from "../credentials";
+import { gmailConnection, sendViaGmail } from "./gmail-oauth";
 
 export type SendEmailInput = {
   organizationId: string | null;
@@ -48,7 +49,11 @@ export function gmailAccount(): { user: string; pass: string } | null {
   return user && pass ? { user, pass } : null;
 }
 
-type Transport = { kind: "resend"; apiKey: string } | { kind: "gmail"; user: string; pass: string };
+type Transport =
+  | { kind: "resend"; apiKey: string }
+  | { kind: "gmail"; user: string; pass: string }
+  /** The business's own Gmail, connected with "Connect Gmail". */
+  | { kind: "gmail_api"; organizationId: string; email: string; refreshToken: string };
 
 const bare = (from: string) => from.match(/<([^>]+)>/)?.[1] ?? from.trim();
 const quoted = (name: string) => `"${name.replace(/["\\<>]/g, "")}"`;
@@ -63,21 +68,27 @@ export const accountEmail = (category: string) => /^(auth|team|notification)\./.
 export async function emailSender(organizationId: string | null, category = "customer"): Promise<{ transport: Transport; from: string; replyTo: string | undefined } | null> {
   const platform = await platformEmail();
   const gmail = platform ? null : gmailAccount();
-  if (!platform && !gmail) return null;
   // Squall's own sender: Resend when set up, otherwise the Gmail account (Gmail only sends as its own address).
-  const own: { transport: Transport; address: string; from: string } = platform
+  const own: { transport: Transport; address: string; from: string } | null = platform
     ? { transport: { kind: "resend", apiKey: platform.apiKey }, address: bare(platform.from), from: platform.from }
-    : { transport: { kind: "gmail", ...gmail! }, address: gmail!.user, from: `Squall <${gmail!.user}>` };
-  if (!organizationId) return { transport: own.transport, from: own.from, replyTo: undefined };
+    : gmail
+      ? { transport: { kind: "gmail", ...gmail }, address: gmail.user, from: `Squall <${gmail.user}>` }
+      : null;
+  if (!organizationId) return own ? { transport: own.transport, from: own.from, replyTo: undefined } : null;
   const [org] = await systemDb().select({ name: organizations.name, email: organizations.email, settings: organizations.settings }).from(organizations).where(eq(organizations.id, organizationId));
   // Demo businesses are made-up: their emails are recorded but never sent.
   if (org?.settings.demo) return null;
   const name = org?.name ?? "Squall";
   if (platform) {
     const domain = await getConnection<OrgEmailDomain>(organizationId, "email_domain").catch(() => null);
-    if (domain?.meta.status === "verified") return { transport: own.transport, from: `${quoted(name)} <${domain.meta.local}@${domain.meta.domain}>`, replyTo: org?.email ?? undefined };
+    if (domain?.meta.status === "verified") return { transport: own!.transport, from: `${quoted(name)} <${domain.meta.local}@${domain.meta.domain}>`, replyTo: org?.email ?? undefined };
   }
-  if (accountEmail(category)) return { transport: own.transport, from: `${quoted(name)} <${own.address}>`, replyTo: org?.email ?? undefined };
+  // The business's own Gmail sends everything for it, from its own address.
+  const g = await gmailConnection(organizationId);
+  if (g?.meta.status === "connected" && g.secret?.refreshToken) {
+    return { transport: { kind: "gmail_api", organizationId, email: g.meta.email, refreshToken: g.secret.refreshToken }, from: `${quoted(name)} <${g.meta.email}>`, replyTo: undefined };
+  }
+  if (own && accountEmail(category)) return { transport: own.transport, from: `${quoted(name)} <${own.address}>`, replyTo: org?.email ?? undefined };
   return null;
 }
 
@@ -110,7 +121,7 @@ export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult>
 
   const sender = await emailSender(input.organizationId, input.category);
   if (!sender) {
-    const error = input.organizationId && !accountEmail(input.category) && ((await platformEmail()) || gmailAccount()) ? "Connect your email domain in Settings → Integrations" : "Email provider not connected";
+    const error = input.organizationId && !accountEmail(input.category) && ((await platformEmail()) || gmailAccount()) ? "Connect your Gmail or your email domain in Settings → Integrations" : "Email provider not connected";
     await db.update(outboundEmails).set({ status: "not_sent", error }).where(eq(outboundEmails.id, row.id));
     return { id: row.id, status: "not_sent", error };
   }
@@ -123,6 +134,8 @@ export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult>
       const res = await new Resend(sender.transport.apiKey).emails.send({ from: sender.from, to: input.to, subject: input.subject, html: input.html, text: input.text, replyTo });
       if (res.error) throw new Error(res.error.message);
       providerMessageId = res.data?.id ?? null;
+    } else if (sender.transport.kind === "gmail_api") {
+      providerMessageId = await sendViaGmail(sender.transport.organizationId, sender.transport.refreshToken, sender.transport.email, { from: sender.from, to: input.to, subject: input.subject, html: input.html, text: input.text, replyTo });
     } else {
       const mail = nodemailer.createTransport({ service: "gmail", auth: { user: sender.transport.user, pass: sender.transport.pass } });
       const info = await mail.sendMail({ from: sender.from, to: input.to, subject: input.subject, html: input.html, text: input.text, replyTo });

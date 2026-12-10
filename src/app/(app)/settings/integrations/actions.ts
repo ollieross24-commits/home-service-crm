@@ -8,6 +8,8 @@ import { forbidden } from "@/server/domain/_core/errors";
 import { formObject, fromResult, safeAction } from "@/server/actions/run";
 import { connectQuo, disconnectQuo, saveQuoWebhookSecret } from "@/server/integrations/sms/quo-connect";
 import { checkOrgEmailDomain, removeOrgEmailDomain, setOrgEmailDomain } from "@/server/integrations/email/connect";
+import { disconnectGmail } from "@/server/integrations/email/gmail-oauth";
+import { sendEmail } from "@/server/integrations/email";
 import { appUrl } from "@/lib/app-url";
 import type { ActionState } from "@/lib/action-state";
 
@@ -80,5 +82,32 @@ export async function metaPixelAction(_: ActionState, fd: FormData): Promise<Act
   return safeAction(async () => {
     const pixelId = String(formObject(fd).pixelId ?? "").replace(/\s/g, "");
     return fromResult(await setMetaPixel(await manager(), { pixelId }), pixelId ? "Pixel saved. Your forms now report leads to Meta." : "Pixel removed", PATH);
+  });
+}
+
+export async function disconnectGmailAction(): Promise<ActionState> {
+  return safeAction(async () => {
+    const a = await manager();
+    await disconnectGmail(a.organizationId);
+    return done("Gmail disconnected");
+  });
+}
+
+/** Sends a test email to the person who taps it, through whatever this business sends with, and reports the real result. */
+export async function sendBusinessTestEmailAction(): Promise<ActionState> {
+  return safeAction(async () => {
+    const a = await manager();
+    if (!a.userEmail) return { ok: false, message: "Your account has no email address.", at: Date.now() };
+    const r = await sendEmail({
+      organizationId: a.organizationId,
+      to: a.userEmail,
+      subject: `Test email from ${a.organizationName}`,
+      html: `<p>This is a test from Squall. If you can read it, emails from ${a.organizationName} are working.</p>`,
+      text: `This is a test from Squall. If you can read it, emails from ${a.organizationName} are working.`,
+      category: "settings.test",
+    });
+    revalidatePath(PATH);
+    if (r.status === "sent") return { ok: true, message: `Sent to ${a.userEmail}. Check your inbox.`, at: Date.now() };
+    return { ok: false, message: r.error ?? "It wasn't sent", at: Date.now() };
   });
 }

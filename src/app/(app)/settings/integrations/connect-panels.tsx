@@ -6,10 +6,11 @@ import { TextField } from "@/components/form-fields";
 import { RunButton } from "@/components/run-button";
 import { DnsRecords, type DnsRecord } from "@/components/dns-records";
 import { Badge } from "@/components/ui/badge";
+import { Alert } from "@/components/ui/misc";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Dialog, DialogBody, DialogContent, DialogTrigger } from "@/components/ui/dialog";
-import { checkEmailDomainAction, connectQuoAction, metaPixelAction, disconnectQuoAction, emailDomainAction, quoSecretAction, removeEmailDomainAction } from "./actions";
+import { checkEmailDomainAction, connectQuoAction, metaPixelAction, disconnectQuoAction, emailDomainAction, quoSecretAction, removeEmailDomainAction, disconnectGmailAction, sendBusinessTestEmailAction } from "./actions";
 
 type Quo = { connected: boolean; own: boolean; receiving: boolean; numbers: number; webhookUrl: string | null };
 
@@ -134,7 +135,7 @@ export function EmailDomain({ domain, sharedFrom, canManage }: { domain: Domain;
         ) : sharedFrom ? (
           <p className="text-muted-foreground">Add your business&apos;s domain to email customers. Until it&apos;s verified, estimates, invoices and reminders are saved but not emailed; you can still text them or share the link. Team invitations and sign-in emails come from Squall either way.</p>
         ) : (
-          <p className="text-muted-foreground">Email isn&apos;t switched on for Squall yet, so emails are saved below but not delivered.</p>
+          <p className="text-muted-foreground">To use your own domain instead of Gmail, Squall&apos;s email service needs to be switched on first.</p>
         )}
 
         {canManage && sharedFrom && !d && (
@@ -174,4 +175,57 @@ export function EmailDomain({ domain, sharedFrom, canManage }: { domain: Domain;
 function normal(x: unknown): Domain {
   const m = x as { domain: string; local: string; status: string; records?: DnsRecord[] } | undefined;
   return m ? { domain: m.domain, local: m.local, status: m.status, records: m.records ?? [] } : null;
+}
+
+const GMAIL_NOTICE: Record<string, { tone: "success" | "warning"; text: string }> = {
+  connected: { tone: "success", text: "Gmail connected. Your emails now go out from your Gmail." },
+  cancelled: { tone: "warning", text: "Gmail wasn't connected. You closed Google's page before allowing it." },
+  expired: { tone: "warning", text: "That sign-in took too long or was opened in another browser. Tap Connect Gmail again." },
+  forbidden: { tone: "warning", text: "Only someone who manages integrations can connect Gmail." },
+  off: { tone: "warning", text: "Gmail sign-in isn't switched on for Squall yet." },
+};
+
+/** Connect Gmail: the business's emails go out from its own Gmail address, free. */
+export function GmailConnect({ configured, canManage, gmail, notice, why }: { configured: boolean; canManage: boolean; gmail: { email: string; status: string } | null; notice: string | null; why: string | null }) {
+  const n = notice === "failed" ? { tone: "warning" as const, text: `Gmail wasn't connected. ${why ?? ""}`.trim() } : notice ? GMAIL_NOTICE[notice] : null;
+  const live = gmail?.status === "connected";
+  if (!configured && !gmail) return null;
+  return (
+    <Card>
+      <CardHeader
+        title="Gmail"
+        description="Send estimates, invoices, reminders and team emails from your own Gmail address. It's free."
+        actions={live ? <Badge tone="success">Connected</Badge> : gmail ? <Badge tone="warning">Reconnect</Badge> : <Badge tone="neutral">Not connected</Badge>}
+      />
+      <CardBody className="space-y-3 text-[13.5px]">
+        {n && <Alert tone={n.tone}>{n.text}</Alert>}
+        {gmail ? (
+          <p>
+            {live ? "Emails go out from " : "Google stopped Squall's access to "}
+            <span className="font-medium">{gmail.email}</span>
+            {live ? ". Replies land in that inbox. Squall can send from it but never reads it." : ". Reconnect it so emails keep going out."}
+          </p>
+        ) : (
+          <p className="text-muted-foreground">Sign in with Google and allow Squall to send email. Squall can only send from your Gmail. It can&apos;t read your inbox. Google may show a warning that Squall isn&apos;t verified yet. Tap Advanced, then Go to Squall, to carry on.</p>
+        )}
+        {canManage && (
+          <div className="flex flex-wrap gap-2">
+            {(!live || !gmail) && configured && (
+              <Button asChild >
+                {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- a full page visit, since it redirects to Google */}
+                <a href="/api/integrations/gmail/start">{gmail ? "Reconnect Gmail" : "Connect Gmail"}</a>
+              </Button>
+            )}
+            {live && <RunButton run={sendBusinessTestEmailAction} variant="secondary">Send me a test email</RunButton>}
+            {gmail && (
+              <RunButton run={disconnectGmailAction} variant="danger-ghost" confirm="Disconnect Gmail? Emails to customers stop until you connect it or your own domain again.">
+                Disconnect
+              </RunButton>
+            )}
+          </div>
+        )}
+        {live && <p className="text-[12.5px] text-muted-foreground">A free Gmail account can send about 500 emails a day. Google Workspace sends up to 2,000.</p>}
+      </CardBody>
+    </Card>
+  );
 }
