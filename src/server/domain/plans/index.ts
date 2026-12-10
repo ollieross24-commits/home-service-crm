@@ -1257,10 +1257,12 @@ export async function listPlans(
         and(
           eq(servicePlans.organizationId, actor.organizationId),
           isNull(servicePlans.deletedAt),
-          f.status
+          f.status && f.status !== "all"
             ? f.status === "pending"
               ? inArray(servicePlans.status, ["draft", "pending_signature"])
-              : eq(servicePlans.status, f.status as never)
+              : f.status === "ended"
+                ? inArray(servicePlans.status, ["expired", "renewed"])
+                : eq(servicePlans.status, f.status as never)
             : undefined,
           f.q
             ? sql`(${customers.displayName} ilike ${"%" + f.q + "%"} or ${servicePlans.name} ilike ${"%" + f.q + "%"})`
@@ -1469,6 +1471,8 @@ export async function planAnalytics(actor: Actor, today: string) {
       active: active.length,
       pending: pending.length,
       cancelled: plans.filter((p) => p.plan.status === "cancelled").length,
+      ended: plans.filter((p) => p.plan.status === "expired" || p.plan.status === "renewed").length,
+      all: plans.length,
     };
     return {
       statusCounts,

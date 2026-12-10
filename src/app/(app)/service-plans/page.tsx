@@ -50,11 +50,12 @@ export default async function PlansPage({
 }) {
   const actor = await requirePagePermission("service_plans.view");
   const sp = await searchParams;
-  const tab = ["active", "pending", "cancelled", "templates"].includes(
+  // Every plan by default, so a plan seen on a customer's page is always here too.
+  const tab = ["active", "pending", "ended", "cancelled", "templates"].includes(
     sp.status ?? "",
   )
     ? sp.status!
-    : "active";
+    : "all";
   const today = formatInTz(new Date(), actor.timezone, "yyyy-MM-dd");
   const [a, rows, templates] = await Promise.all([
     planAnalytics(actor, today),
@@ -66,8 +67,10 @@ export default async function PlansPage({
   const cur = actor.currency;
   const canCreate = can(actor, "service_plans.create");
   const tabs = [
+    { key: "all", label: "All", n: a.statusCounts.all },
     { key: "active", label: "Active", n: a.statusCounts.active },
-    { key: "pending", label: "Awaiting signature", n: a.statusCounts.pending },
+    { key: "pending", label: "Not signed yet", n: a.statusCounts.pending },
+    { key: "ended", label: "Ended", n: a.statusCounts.ended },
     { key: "cancelled", label: "Cancelled", n: a.statusCounts.cancelled },
     { key: "templates", label: "Templates", n: templates.length },
   ];
@@ -101,7 +104,7 @@ export default async function PlansPage({
           <Link
             key={t.key}
             href={
-              t.key === "active"
+              t.key === "all"
                 ? "/service-plans"
                 : `/service-plans?status=${t.key}`
             }
