@@ -489,7 +489,8 @@ const serviceColor = sql<string | null>`(select s.color from job_items ji join s
 const itemCount = sql<number>`(select count(*)::int from job_items ji where ji.job_id = ${q(jobs.id)})`;
 const addressText = sql<string | null>`(select concat_ws(', ', a.line1, a.city) from addresses a where a.id = ${q(jobs.addressId)})`;
 
-function visibilityFilter(actor: Actor): SQL | undefined {
+/** Jobs this actor may open: everything with jobs.view, only their own with jobs.view_assigned. */
+export function visibilityFilter(actor: Actor): SQL | undefined {
   if (can(actor, "jobs.view")) return undefined;
   if (can(actor, "jobs.view_assigned"))
     return or(

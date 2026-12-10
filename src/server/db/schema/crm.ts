@@ -146,6 +146,8 @@ export const customers = pgTable(
     marketingConsentAt: tstz("marketing_consent_at"),
     marketingConsentSource: text("marketing_consent_source"),
     cardOnFile: boolean("card_on_file").notNull().default(false),
+    /** Kept off the "Due for service" list until this time (snoozed, or far in the future for "not coming back"). */
+    rebookHiddenUntil: tstz("rebook_hidden_until"),
     archivedAt: tstz("archived_at"),
     mergedIntoId: uuid("merged_into_id"),
     createdBy: uuid("created_by").references(() => user.id, { onDelete: "set null" }),

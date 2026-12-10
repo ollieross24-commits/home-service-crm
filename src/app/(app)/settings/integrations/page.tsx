@@ -60,7 +60,14 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
       status: storageStatus().kind !== "local" ? "connected" : "not_connected",
       detail: storageStatus().kind === "s3" ? "Using an S3-compatible bucket." : storageStatus().kind === "supabase" ? "Using a private bucket in your Supabase project." : "Using the server's local disk. Fine for testing; before going live set the S3_* settings (e.g. a private Supabase Storage bucket) so files aren't lost on redeploy.",
     },
-    { name: "Google Maps", purpose: "Address lookup, routes, distance and the canvassing map.", status: "planned", detail: "Arrives with the calendar (Phase 2) and canvassing (Phase 7)." },
+    {
+      name: "Maps and address lookup",
+      purpose: "Address search, the map picker, door-knocking maps and job routes.",
+      status: "connected",
+      detail: process.env.ESRI_API_KEY
+        ? "Street maps and address lookup from OpenStreetMap; satellite photos from Esri. Nothing to set up."
+        : "Street maps and address lookup from OpenStreetMap. Nothing to set up. Satellite photos are switched off right now.",
+    },
   ];
 
   const tone = { connected: "success", not_connected: "warning", planned: "neutral" } as const;

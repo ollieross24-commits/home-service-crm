@@ -1,0 +1,1 @@
+ALTER TABLE "customers" ADD COLUMN "rebook_hidden_until" timestamp with time zone;

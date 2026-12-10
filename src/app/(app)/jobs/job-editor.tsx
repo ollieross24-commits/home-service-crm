@@ -47,6 +47,7 @@ export function NewJobEditor({
   canSchedule,
   initialStart,
   expenseCategories,
+  initialCopy,
 }: {
   initialCustomer: CustomerOption | null;
   services: EditorService[];
@@ -60,6 +61,8 @@ export function NewJobEditor({
   initialStart: string;
   /** Present when the user can add expenses: lets them log job costs (materials, dump fees) while creating the job. */
   expenseCategories?: { id: string; name: string }[];
+  /** "Book again": a past job for this customer to start from. */
+  initialCopy?: { title: string; instructions: string; addressId: string | null; items: EditorItem[] } | null;
 }) {
   const [costs, setCosts] = useState<
     { vendor: string; categoryId: string; amount: string }[]
@@ -75,19 +78,19 @@ export function NewJobEditor({
     { id: string; label: string; isPrimary: boolean }[]
   >([]);
   const [addressId, setAddressId] = useState<string | null>(null);
-  const [items, setItems] = useState<EditorItem[]>([]);
+  const [items, setItems] = useState<EditorItem[]>(initialCopy?.items ?? []);
   const [discount, setDiscount] = useState<EditorDiscount>({
     type: "none",
     value: "",
   });
-  const [title, setTitle] = useState("");
-  const [instructions, setInstructions] = useState("");
+  const [title, setTitle] = useState(initialCopy?.title ?? "");
+  const [instructions, setInstructions] = useState(initialCopy?.instructions ?? "");
   const [internal, setInternal] = useState("");
   const [ind, setInd] = useState<string[]>([]);
   const [schedule, setSchedule] = useState(!!initialStart);
   const [sched, setSched] = useState({
     local: initialStart,
-    duration: 120,
+    duration: Math.ceil((initialCopy?.items.reduce((m, i) => m + (i.durationMinutes ?? 0), 0) ?? 0) / 30) * 30 || 120,
     assigneeIds: [] as string[],
     crewId: null as string | null,
   });
@@ -105,12 +108,13 @@ export function NewJobEditor({
       if (!alive) return;
       setAddresses(a);
       setLoadedFor(customer.id);
-      setAddressId(a.find((x) => x.isPrimary)?.id ?? a[0]?.id ?? null);
+      const copied = initialCopy?.addressId && customer.id === initialCustomer?.id ? a.find((x) => x.id === initialCopy.addressId) : undefined;
+      setAddressId(copied?.id ?? a.find((x) => x.isPrimary)?.id ?? a[0]?.id ?? null);
     });
     return () => {
       alive = false;
     };
-  }, [customer]);
+  }, [customer, initialCopy, initialCustomer]);
 
   const [durationTouched, setDurationTouched] = useState(false);
   const onItems = (next: EditorItem[]) => {

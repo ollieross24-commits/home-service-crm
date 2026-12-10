@@ -2,6 +2,9 @@ import type { Metadata } from "next";
 import { requirePagePermission } from "@/server/auth/context";
 import { can } from "@/server/domain/_core/actor";
 import { getCustomerProfile } from "@/server/domain/customers";
+import { getJob } from "@/server/domain/jobs";
+import { centsToInput } from "@/lib/money";
+import type { EditorItem } from "@/components/crm/line-items-editor";
 import { PageHeader } from "@/components/ui/misc";
 import { listExpenseCategories } from "@/server/domain/expenses";
 import { isoToLocalInput } from "@/lib/tz-input";
@@ -14,7 +17,7 @@ export const metadata: Metadata = { title: "New job" };
 export default async function NewJobPage({
   searchParams,
 }: {
-  searchParams: Promise<{ customer?: string; start?: string }>;
+  searchParams: Promise<{ customer?: string; start?: string; again?: string }>;
 }) {
   const actor = await requirePagePermission("jobs.create");
   const sp = await searchParams;
@@ -39,11 +42,37 @@ export default async function NewJobPage({
       };
     }
   }
+  // "Book again": start from a past job's services, address and notes for the crew.
+  let copy: { number: number; title: string; instructions: string; addressId: string | null; items: EditorItem[] } | null = null;
+  if (sp.again && customer) {
+    const past = await getJob(actor, sp.again).catch(() => null);
+    if (past && past.job.customerId === customer.id) {
+      copy = {
+        number: past.job.number,
+        title: past.job.title ?? "",
+        instructions: past.job.instructions ?? "",
+        addressId: past.job.addressId,
+        items: past.items.map((i) => ({
+          key: `again-${i.id}`,
+          serviceId: i.serviceId,
+          name: i.name,
+          description: i.description ?? "",
+          quantity: String(i.quantity),
+          price: past.showPrices ? centsToInput(i.unitPriceCents) : "",
+          taxRateBps: i.taxRateBps,
+          durationMinutes: i.durationMinutes,
+          optional: false,
+          selected: true,
+        })),
+      };
+    }
+  }
   return (
     <>
-      <PageHeader title="New job" />
+      <PageHeader title="New job" description={copy ? `Starting from job #${copy.number}. Change anything before you save.` : undefined} />
       <NewJobEditor
         initialCustomer={customer}
+        initialCopy={copy}
         services={services}
         defaultTaxBps={defaultTaxBps}
         members={opts.members}

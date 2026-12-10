@@ -27,6 +27,7 @@ import { outstandingPayroll } from "@/server/domain/payroll";
 import { planAnalytics } from "@/server/domain/plans";
 import { homeFor } from "@/lib/industries";
 import { cn } from "@/lib/utils";
+import { dueForServiceSummary } from "@/server/domain/rebook";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Avatar } from "@/components/ui/misc";
@@ -57,7 +58,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const sp = await searchParams;
   const period = (PERIODS.find((p) => p.key === sp.period)?.key ?? "month") as Period;
   const tz = actor.timezone;
-  const [d, setup] = await Promise.all([
+  const [d, setup, due] = await Promise.all([
     dashboardData(actor, period),
     query(actor, null, async (tx) => {
       const [org] = await tx.select().from(organizations).where(eq(organizations.id, actor.organizationId));
@@ -73,6 +74,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       const trade = await tradeSetupFacts(tx, actor.organizationId, actor.industries ?? []);
       return { org, members, invites, svc, cust, jobN, invN, priced, sent, doors, trade };
     }),
+    dueForServiceSummary(actor).catch(() => null),
   ]);
   const [panel, forecast] = d.showMoney ? await Promise.all([revenuePanel(actor, "month", 0, setup.org.settings.monthlyRevenueGoalCents ?? null), revenueForecast(actor)]) : [null, null];
   const ob = setup.org.settings.onboarding;
@@ -173,10 +175,19 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       {panel && <RevenuePanel initial={panel} forecast={forecast} tz={tz} currency={actor.currency} canSetGoal={can(actor, "settings.manage")} />}
 
       {d.showMoney && (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className={cn("grid grid-cols-1 gap-3 sm:grid-cols-3", due && "sm:grid-cols-2 lg:grid-cols-4")}>
           <Kpi label="Booked, not done" value={formatMoney(d.booked.valueCents)} sub={`${d.booked.count} scheduled jobs ${p.label.toLowerCase()}`} />
           <Kpi label="Estimates out" value={formatMoney(d.openEstimates.valueCents)} sub={`${d.openEstimates.count} awaiting an answer`} />
           <Kpi label="New leads" value={String(d.newLeads)} sub={`${plural(d.wonEstimates.count, "estimate")} won · ${formatMoney(d.wonEstimates.valueCents)}`} />
+          {due && (
+            <Kpi
+              label="Due for service"
+              value={formatMoney(due.waitingCents, actor.currency, { showCents: false })}
+              sub={due.count ? `${plural(due.count, "customer")} to book again` : due.soon ? `${due.soon} due in the next month` : "Nobody due right now"}
+              hint="What your due and overdue customers usually spend"
+              href="/customers/due"
+            />
+          )}
         </div>
       )}
 
@@ -351,12 +362,23 @@ function MoneyRow({ label, v, strong }: { label: string; v: number; strong?: boo
   );
 }
 
-function Kpi({ label, value, sub, hint }: { label: string; value: string; sub?: string; hint?: string }) {
-  return (
-    <Card className="px-4 py-3" title={hint}>
+function Kpi({ label, value, sub, hint, href }: { label: string; value: string; sub?: string; hint?: string; href?: string }) {
+  const body = (
+    <>
       <p className="text-[12px] font-medium text-muted-foreground">{label}</p>
       <p className="mt-1 text-[22px] font-semibold tabular">{value}</p>
       {sub && <p className="text-[12px] text-subtle-foreground">{sub}</p>}
+    </>
+  );
+  if (href)
+    return (
+      <Link href={href} title={hint} className="block rounded-[var(--radius-lg)] border border-border bg-surface px-4 py-3 shadow-[var(--shadow-sm)] transition-colors hover:border-border-strong">
+        {body}
+      </Link>
+    );
+  return (
+    <Card className="px-4 py-3" title={hint}>
+      {body}
     </Card>
   );
 }

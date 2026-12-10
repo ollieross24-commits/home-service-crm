@@ -18,7 +18,7 @@ export function DetailingPricesForm({ prices, services, canEdit }: { prices: Det
           <EmptyState title="No detailing services yet" description="Add services in the price book first." />
         ) : (
           <CardBody>
-            <div className="overflow-x-auto">
+            <div className="relative overflow-x-auto">
               <table className="w-full min-w-[640px] text-[13.5px]">
                 <thead>
                   <tr className="text-left text-muted-foreground">

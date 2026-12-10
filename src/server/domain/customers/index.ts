@@ -10,6 +10,7 @@ import { can, type Actor } from "../_core/actor";
 import { conflict, invalid, notFound, precondition } from "../_core/errors";
 import { boolish, displayNameOf, optEmail, optText, postalCode, province, uuidOrNull } from "../_core/schemas";
 import { validateCustomFields } from "../custom-fields";
+import { visibilityFilter as jobVisibility } from "../jobs";
 
 // ---------- Schemas ----------
 
@@ -430,7 +431,8 @@ export async function getCustomerProfile(actor: Actor, id: string) {
       tx
         .select({ id: jobs.id, number: jobs.number, title: jobs.title, status: jobs.status, startsAt: jobs.startsAt, completedAt: jobs.completedAt, totalCents: jobs.totalCents, paymentStatus: jobs.paymentStatus })
         .from(jobs)
-        .where(and(eq(jobs.customerId, id), isNull(jobs.deletedAt)))
+        // Only list jobs this person can open, so a tech or rep never follows a link to a 404.
+        .where(and(eq(jobs.customerId, id), isNull(jobs.deletedAt), jobVisibility(actor)))
         .orderBy(sql`${jobs.startsAt} desc nulls first`)
         .limit(100),
       tx

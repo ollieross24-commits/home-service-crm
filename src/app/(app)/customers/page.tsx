@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { Download, Upload, Users } from "lucide-react";
+import { CalendarHeart, Download, Upload, Users } from "lucide-react";
 import { requirePagePermission } from "@/server/auth/context";
 import { can } from "@/server/domain/_core/actor";
 import { listCustomerTags, listCustomers } from "@/server/domain/customers";
@@ -45,6 +45,11 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
         description="Everyone you've worked for, with their jobs, money and history in one place."
         actions={
           <>
+            {can(actor, "jobs.view") && can(actor, "customers.view") && (
+              <Link href="/customers/due" className={buttonVariants({ variant: "secondary" })}>
+                <CalendarHeart /> Due for service
+              </Link>
+            )}
             {can(actor, "customers.export") && (
               <a href={`/api/export/customers?${new URLSearchParams({ q: sp.q ?? "", tag: sp.tag ?? "", status })}`} className={buttonVariants({ variant: "secondary" })}>
                 <Download /> Export CSV

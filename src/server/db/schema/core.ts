@@ -45,6 +45,8 @@ export type OrgSettings = {
   paymentInstructions?: string;
   /** Add 15% tax to new estimates, invoices, jobs and plans (can be switched per document). Default on. */
   chargeTax?: boolean;
+  /** "Due for service": how many days until a customer with only one visit is due again. Blank = by trade. */
+  rebookDays?: number;
   /** Monthly completed-revenue goal shown on the dashboard. */
   monthlyRevenueGoalCents?: number;
   /** A made-up business for looking around: never sends texts or emails, can't take card payments. */

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { MapPin, MessageSquare, Phone, Printer } from "lucide-react";
+import { CalendarPlus, MapPin, MessageSquare, Phone, Printer } from "lucide-react";
 import { requirePagePermission } from "@/server/auth/context";
 import { can } from "@/server/domain/_core/actor";
 import { getJob } from "@/server/domain/jobs";
@@ -128,6 +128,14 @@ export default async function JobPage({
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
+          {can(actor, "jobs.create") && (job.status === "completed" || job.status === "cancelled") && (
+            <Link
+              href={`/jobs/new?customer=${job.customerId}&again=${job.id}`}
+              className={buttonVariants({ variant: "secondary" })}
+            >
+              <CalendarPlus /> Book again
+            </Link>
+          )}
           {data.showPrices && job.status !== "cancelled" && (
             <CustomerLinkButton url={`${appUrl()}/p/job/${job.confirmationToken}`} />
           )}
