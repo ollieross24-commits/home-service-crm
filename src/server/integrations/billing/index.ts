@@ -111,7 +111,17 @@ const client = () => new Stripe(process.env.STRIPE_SECRET_KEY!);
 export const stripeBilling: BillingProvider = {
   isConfigured: () => Boolean(process.env.STRIPE_SECRET_KEY && process.env.STRIPE_BILLING_PRICE_ID && process.env.STRIPE_BILLING_WEBHOOK_SECRET),
   async ensureCustomer(org) {
-    if (org.customerId) return org.customerId;
+    if (org.customerId) {
+      // A customer from Stripe test mode doesn't exist with live keys: make a new one.
+      const found = await client()
+        .customers.retrieve(org.customerId)
+        .then((c) => !("deleted" in c && c.deleted))
+        .catch((e: { code?: string }) => {
+          if (e?.code === "resource_missing") return false;
+          throw e;
+        });
+      if (found) return org.customerId;
+    }
     const c = await client().customers.create({ name: org.name, email: org.email ?? undefined, metadata: { organization_id: org.id } });
     return c.id;
   },

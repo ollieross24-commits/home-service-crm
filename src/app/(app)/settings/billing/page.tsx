@@ -19,7 +19,8 @@ export const metadata: Metadata = { title: "Card payments" };
 export default async function BillingSettings({ searchParams }: { searchParams: Promise<{ stripe?: string }> }) {
   const actor = await requirePagePermission(["settings.view", "settings.billing"]);
   const sp = await searchParams;
-  if (sp.stripe === "return") await refreshStripeAccount(actor).catch(() => null);
+  // Re-read on return from onboarding, and on every visit so an account from the other Stripe mode gets cleared.
+  if (sp.stripe === "return" || can(actor, "settings.billing")) await refreshStripeAccount(actor).catch(() => null);
   const [o] = await systemDb().select().from(organizations).where(eq(organizations.id, actor.organizationId));
   const owner = can(actor, "settings.billing");
   const cards = cardAccountFor(o);

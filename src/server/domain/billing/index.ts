@@ -267,6 +267,11 @@ export async function connectStripe(actor: Actor) {
   if (o.settings.demo) throw precondition("This is a demo business, so it can't take real card payments.");
   let acct = o.stripeAccountId;
   try {
+    // An account from Stripe test mode doesn't exist with live keys (or the other way round): start a new one.
+    if (acct && !(await c.getAccount(acct).then(() => true, (e) => !missing(e)))) {
+      await forgetStripeAccount(o.id);
+      acct = null;
+    }
     if (!acct) {
       acct = await c.createAccount({ organizationId: o.id, email: o.email ?? actor.userEmail, businessName: o.name, country: o.country || "CA" });
       await systemDb().update(organizations).set({ stripeAccountId: acct }).where(eq(organizations.id, o.id));
@@ -283,11 +288,24 @@ export async function connectStripe(actor: Actor) {
   }
 }
 
+/** Stripe's "No such account/customer": the id is from the other mode (test vs live) or was deleted. */
+const missing = (e: unknown) => (e as { code?: string })?.code === "resource_missing" || /No such (account|customer)/i.test((e as { message?: string })?.message ?? "");
+
+async function forgetStripeAccount(orgId: string) {
+  await systemDb().update(organizations).set({ stripeAccountId: null, stripeChargesEnabled: false, stripeDetailsSubmitted: false }).where(eq(organizations.id, orgId));
+}
+
 /** Re-reads the account from Stripe (after onboarding returns), in case the webhook hasn't arrived yet. */
 export async function refreshStripeAccount(actor: Actor) {
   const o = await orgFor(actor);
   if (!o.stripeAccountId || !connectProvider().isConfigured()) return null;
-  const a = await connectProvider().getAccount(o.stripeAccountId);
+  let a: Awaited<ReturnType<ReturnType<typeof connectProvider>["getAccount"]>>;
+  try {
+    a = await connectProvider().getAccount(o.stripeAccountId);
+  } catch (e) {
+    if (missing(e)) await forgetStripeAccount(o.id);
+    throw e;
+  }
   await systemDb().update(organizations).set({ stripeChargesEnabled: a.chargesEnabled, stripeDetailsSubmitted: a.detailsSubmitted }).where(eq(organizations.id, o.id));
   return a;
 }
