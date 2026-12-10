@@ -11,10 +11,21 @@ export const SQUALL_PLANS = [
 
 export type SquallPlan = (typeof SQUALL_PLANS)[number];
 
-/** The plan for a business: vending-only businesses get Vending; everyone else is priced by active people. */
-export function planFor(industries: readonly string[], activePeople: number): SquallPlan {
+/** The smallest plan a business can be on: vending-only businesses get Vending; everyone else is priced by active people. */
+export function smallestPlanFor(industries: readonly string[], activePeople: number): SquallPlan {
   if (industries.length > 0 && industries.every((i) => i === "vending")) return SQUALL_PLANS[3];
   if (activePeople <= 1) return SQUALL_PLANS[0];
   if (activePeople <= 5) return SQUALL_PLANS[1];
   return SQUALL_PLANS[2];
+}
+
+/**
+ * The plan a business is on: the one the owner picked, unless the team has outgrown it, then the smallest that fits.
+ * Picking a bigger plan than the team needs is allowed (room to hire); a smaller one isn't.
+ */
+export function planFor(industries: readonly string[], activePeople: number, chosen?: string | null): SquallPlan {
+  const min = smallestPlanFor(industries, activePeople);
+  if (min.key === "squall_vending" || !chosen) return min;
+  const pick = SQUALL_PLANS.find((p) => p.key === chosen && p.key !== "squall_vending");
+  return pick && pick.max >= min.max ? pick : min;
 }

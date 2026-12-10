@@ -1,6 +1,9 @@
 "use client";
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { choosePlanAction } from "@/app/(app)/settings/plan/actions";
 import { ArrowLeft, Check, FileText, MapPinned, Package, Repeat, Route, Store, TrendingUp, Users, Wallet, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SquallMark } from "@/components/brand/squall-mark";
@@ -77,6 +80,7 @@ export function Welcome({
   next,
   trialDaysLeft,
   plans,
+  picked,
   plansOnly = false,
 }: {
   firstName: string;
@@ -84,7 +88,9 @@ export function Welcome({
   service: boolean;
   next: string;
   trialDaysLeft: number | null;
-  plans: { key: string; name: string; people: string; price: string; suggested: boolean }[];
+  plans: { key: string; name: string; people: string; price: string; suggested: boolean; fits: boolean }[];
+  /** The plan selected to start with: the one already picked, else the one that fits the team. */
+  picked: string;
   /** Straight to the plans, after the guided setup in the app. */
   plansOnly?: boolean;
 }) {
@@ -100,6 +106,22 @@ export function Welcome({
   const lastStep = at === total - 1;
   const slide = at > 0 && !lastStep ? tour[at - 1] : null;
   const trial = trialDaysLeft !== null;
+  const router = useRouter();
+  const [plan, setPlan] = useState(picked);
+  const [saving, startSaving] = useTransition();
+  const chosen = plans.find((p) => p.key === plan);
+  // Saves the plan they tapped, then goes on. The trial stays free whichever plan they pick.
+  const start = () =>
+    startSaving(async () => {
+      if (plans.length > 1) {
+        const r = await choosePlanAction(plan);
+        if (!r.ok) {
+          toast.error(r.message ?? "Couldn't save your plan");
+          return;
+        }
+      }
+      router.push(next);
+    });
 
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-xl flex-col px-4 sm:px-6">
@@ -171,33 +193,51 @@ export function Welcome({
         {lastStep && (
           <div className="space-y-5">
             <div className="space-y-2">
-              <h1 className="text-[26px] font-semibold leading-tight tracking-tight">{trial ? "Free for your trial, then pick a plan" : "You're all set"}</h1>
+              <h1 className="text-[26px] font-semibold leading-tight tracking-tight">{trial ? "Pick your plan" : "You're all set"}</h1>
               <p className="text-[16px] text-muted-foreground">
                 {trial
-                  ? `Use everything free for ${trialDaysLeft} more day${trialDaysLeft === 1 ? "" : "s"}. No card needed now. After the trial, Squall is a monthly subscription. Choose a plan any time in Settings → Plan.`
+                  ? `Tap the plan you want. Everything is free for ${trialDaysLeft} more day${trialDaysLeft === 1 ? "" : "s"}, with no card needed. After the trial, it's a monthly subscription.`
                   : "This business isn't charged. Jump in whenever you're ready."}
               </p>
             </div>
             {trial && (
-              <ul className="space-y-2.5">
-                {plans.map((p) => (
-                  <li key={p.key} className={cn("flex items-center gap-3 rounded-xl border bg-surface px-4 py-3.5", p.suggested ? "border-primary ring-1 ring-primary" : "border-border")}>
-                    <div className="min-w-0 flex-1">
-                      <p className="flex items-center gap-2 font-medium">
-                        {p.name}
-                        {p.suggested && <span className="rounded-full bg-primary-soft px-2 py-0.5 text-[12px] font-medium text-primary-soft-foreground">Fits your team</span>}
-                      </p>
-                      <p className="text-[13.5px] text-muted-foreground">{p.people}</p>
-                    </div>
-                    <p className="shrink-0 text-right">
-                      <span className="text-[18px] font-semibold tabular-nums">{p.price}</span>
-                      <span className="text-[13px] text-muted-foreground"> /month</span>
-                    </p>
-                  </li>
-                ))}
-              </ul>
+              <div role="radiogroup" aria-label="Plan" className="space-y-2.5">
+                {plans.map((p) => {
+                  const on = p.key === plan;
+                  return (
+                    <button
+                      key={p.key}
+                      type="button"
+                      role="radio"
+                      aria-checked={on}
+                      disabled={!p.fits}
+                      onClick={() => setPlan(p.key)}
+                      className={cn(
+                        "flex w-full items-center gap-3 rounded-xl border bg-surface px-4 py-3.5 text-left transition-colors",
+                        on ? "border-primary ring-1 ring-primary" : "border-border hover:border-border-strong",
+                        !p.fits && "cursor-not-allowed opacity-50",
+                      )}
+                    >
+                      <span className={cn("grid size-5 shrink-0 place-items-center rounded-full border-2", on ? "border-primary bg-primary" : "border-border-strong")} aria-hidden>
+                        {on && <Check className="size-3 text-primary-foreground" strokeWidth={3} />}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-center gap-2 font-medium">
+                          {p.name}
+                          {p.suggested && <span className="rounded-full bg-primary-soft px-2 py-0.5 text-[12px] font-medium text-primary-soft-foreground">Fits your team</span>}
+                        </span>
+                        <span className="block text-[13.5px] text-muted-foreground">{p.fits ? p.people : `${p.people}. Your team is too big for this plan.`}</span>
+                      </span>
+                      <span className="shrink-0 text-right">
+                        <span className="text-[18px] font-semibold tabular-nums">{p.price}</span>
+                        <span className="text-[13px] text-muted-foreground"> /month</span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
             )}
-            {trial && <p className="text-[13px] text-muted-foreground">Plus tax. Cancel any time. The plan follows how many people are on your team.</p>}
+            {trial && <p className="text-[13px] text-muted-foreground">Plus tax. You won&apos;t be charged during the trial. Change plans or cancel any time in Settings → Plan. If your team outgrows a plan, it moves up to the next one.</p>}
           </div>
         )}
       </main>
@@ -205,12 +245,13 @@ export function Welcome({
       <footer className="sticky bottom-0 -mx-4 space-y-2 bg-background/95 px-4 pb-[max(env(safe-area-inset-bottom),16px)] pt-3 backdrop-blur sm:-mx-6 sm:px-6">
         {lastStep ? (
           <>
-            <Button asChild size="lg" className="ob-press h-12 w-full text-[16px]">
-              <Link href={next}>{trial ? "Start my free trial" : "Open Squall"}</Link>
-            </Button>
-            {trial && (
-              <Button asChild variant="ghost" size="lg" className="h-11 w-full text-[15px]">
-                <Link href="/settings/plan">Pick a plan now</Link>
+            {trial ? (
+              <Button type="button" size="lg" loading={saving} className="ob-press h-12 w-full text-[16px]" onClick={start}>
+                {plans.length > 1 && chosen ? `Start my free trial on ${chosen.name}` : "Start my free trial"}
+              </Button>
+            ) : (
+              <Button asChild size="lg" className="ob-press h-12 w-full text-[16px]">
+                <Link href={next}>Open Squall</Link>
               </Button>
             )}
           </>

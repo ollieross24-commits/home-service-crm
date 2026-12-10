@@ -30,8 +30,17 @@ test("a bin cleaning business imports its pickup schedule and books a clean afte
   await page.waitForURL(/\?guide=1/);
   await page.getByRole("button", { name: "End the guide" }).click();
   await page.waitForURL(/\/welcome\?plans=1/);
-  await page.getByRole("link", { name: "Start my free trial" }).click();
+  // tap a plan; the button names it and the choice is saved
+  await page.getByRole("radio", { name: /Crew/ }).click();
+  await expect(page.getByRole("radio", { name: /Crew/ })).toHaveAttribute("aria-checked", "true");
+  await page.getByRole("button", { name: "Start my free trial on Crew" }).click();
   await page.waitForURL(/\/dashboard/);
+  await page.goto("/settings/plan");
+  await expect(page.getByText("Service · Crew", { exact: true }).first()).toBeVisible();
+  // switch back down from the plan page
+  await page.getByRole("button", { name: "Switch to Solo" }).click();
+  await expect(page.getByText("You're on Solo")).toBeVisible();
+  await page.goto("/dashboard");
   // bins puts the pickup schedule first
   await expect(page.getByRole("link", { name: "Pickup schedule" }).first()).toBeVisible();
 

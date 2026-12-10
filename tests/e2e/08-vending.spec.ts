@@ -28,9 +28,9 @@ test("a new vending business signs up, sets up a machine, restocks, gets a QR re
   await expect(page.getByRole("heading", { name: "Your vending home" })).toBeVisible();
   await page.getByRole("button", { name: "End the guide" }).click();
   await page.waitForURL(/\/welcome\?plans=1/);
-  await expect(page.getByRole("heading", { name: "Free for your trial, then pick a plan" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Pick your plan" })).toBeVisible();
   await expect(page.getByText("Any team size")).toBeVisible();
-  await page.getByRole("link", { name: "Start my free trial" }).click();
+  await page.getByRole("button", { name: "Start my free trial" }).click();
   await page.waitForURL(/\/vending$/);
   await expect(page.getByText(/1[34] days left in your free trial/)).toBeVisible();
   await expect(page.getByRole("link", { name: "Restock board" })).toBeVisible();

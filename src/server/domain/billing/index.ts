@@ -3,7 +3,7 @@ import { and, asc, count, eq, isNull } from "drizzle-orm";
 import { systemDb } from "@/server/db/client";
 import { memberships, organizations, roles, webhookEvents } from "@/server/db/schema";
 import { billingProvider, billingReady, type SubscriptionUpdate } from "@/server/integrations/billing";
-import { SQUALL_PLANS, planFor } from "@/lib/squall-plans";
+import { SQUALL_PLANS, planFor, smallestPlanFor } from "@/lib/squall-plans";
 import { connectProvider } from "@/server/integrations/payments/connect";
 import { assertCan, type Actor } from "../_core/actor";
 import { notFound, precondition } from "../_core/errors";
@@ -102,7 +102,7 @@ export async function startSubscription(actor: Actor) {
   if (o.billingStatus === "addon") throw precondition("This business is billed as an extra business on your main business's subscription. Manage billing there.");
   const customerId = await p.ensureCustomer({ id: o.id, name: o.name, email: o.email ?? actor.userEmail, customerId: o.billingCustomerId });
   if (customerId !== o.billingCustomerId) await systemDb().update(organizations).set({ billingCustomerId: customerId }).where(eq(organizations.id, o.id));
-  const plan = planFor(o.industries, await activePeople(o.id));
+  const plan = planFor(o.industries, await activePeople(o.id), o.settings.plan);
   return p.createCheckout({ customerId, organizationId: o.id, plan: plan.key, couponId: o.billingCouponId, trialEnd: o.billingStatus === "trialing" ? o.trialEndsAt : null, extraBusinesses: await extraBusinessCount(o.id), successUrl: `${appUrl()}/billing?done=1`, cancelUrl: `${appUrl()}/billing` });
 }
 
@@ -120,7 +120,7 @@ export async function syncPlan(orgId: string) {
     const [o] = await systemDb().select().from(organizations).where(eq(organizations.id, orgId));
     if (!o?.billingSubscriptionId || freeStatus(o.billingStatus) || o.billingStatus === "canceled") return false;
     if (!(await billingReady())) return false;
-    const plan = planFor(o.industries, await activePeople(orgId));
+    const plan = planFor(o.industries, await activePeople(orgId), o.settings.plan);
     return (await billingProvider().changePlan?.(o.billingSubscriptionId, plan.key)) ?? false;
   } catch (e) {
     console.error("billing plan sync failed", e);
@@ -148,7 +148,7 @@ const HOW_TO: Record<string, string> = { squall_service_solo: "With just you", s
 export async function planOverview(actor: Actor, now = new Date()) {
   const o = await orgFor(actor);
   const people = await activePeople(o.id);
-  const plan = planFor(o.industries, people);
+  const plan = planFor(o.industries, people, o.settings.plan);
   const enforced = await billingReady();
   const { parent } = await billingStateOf(o.id, now);
   const st = billingState(o, now, enforced, parent);
@@ -191,10 +191,30 @@ export async function planOverview(actor: Actor, now = new Date()) {
       cents: p.cents as number,
       people: p.people as string,
       current: p.key === plan.key,
+      /** The owner can move to this plan: a service plan big enough for the team, for a service business. */
+      choosable: !vendingOnly && p.key !== "squall_vending" && p.max >= smallestPlanFor(o.industries, people).max,
       includes: INCLUDES[p.key],
       howTo: p.key === "squall_vending" ? "For businesses that only run vending." : vendingOnly ? "For service businesses." : HOW_TO[p.key],
     })),
   };
+}
+
+/** Saves the plan the owner picked and moves a running subscription onto it. */
+export async function choosePlan(actor: Actor, key: string) {
+  assertCan(actor, "settings.billing");
+  const o = await orgFor(actor);
+  const people = await activePeople(o.id);
+  const min = smallestPlanFor(o.industries, people);
+  const pick = SQUALL_PLANS.find((p) => p.key === key);
+  if (!pick) throw precondition("That plan doesn't exist.");
+  if (min.key === "squall_vending" || pick.key === "squall_vending") {
+    if (pick.key !== min.key) throw precondition(min.key === "squall_vending" ? "Vending-only businesses are on the Vending plan." : "The Vending plan is for businesses that only run vending.");
+  } else if (pick.max < min.max) {
+    throw precondition(`Your team has ${people} active people, so the smallest plan that fits is ${min.name.replace(/^Service · /, "")}.`);
+  }
+  await systemDb().update(organizations).set({ settings: { ...o.settings, plan: pick.key } }).where(eq(organizations.id, o.id));
+  await syncPlan(o.id);
+  return pick;
 }
 
 /** Stops the subscription renewing at the end of this period, or undoes that. */

@@ -28,7 +28,7 @@ test("a detailing business prices by vehicle size and quotes a customer's truck"
   await page.waitForURL(/\?guide=1/);
   await page.getByRole("button", { name: "End the guide" }).click();
   await page.waitForURL(/\/welcome\?plans=1/);
-  await page.getByRole("link", { name: "Start my free trial" }).click();
+  await page.getByRole("button", { name: /^Start my free trial/ }).click();
   await page.waitForURL(/\/dashboard/);
   await expect(page.getByRole("link", { name: "Vehicle prices" }).first()).toBeVisible();
 

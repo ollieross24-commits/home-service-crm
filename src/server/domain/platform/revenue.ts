@@ -25,6 +25,7 @@ export async function currentMrr(now = new Date()) {
       name: organizations.name,
       status: organizations.billingStatus,
       industries: organizations.industries,
+      chosenPlan: sql<string | null>`${organizations.settings}->>'plan'`,
       discount: organizations.discountPercent,
       until: organizations.discountUntil,
       trialEndsAt: organizations.trialEndsAt,
@@ -41,7 +42,7 @@ export async function currentMrr(now = new Date()) {
   let trialing = 0;
   let pastDue = 0;
   for (const o of rows) {
-    const plan = planFor(o.industries, o.people);
+    const plan = planFor(o.industries, o.people, o.chosenPlan);
     if (o.status === "trialing") {
       if (!o.trialEndsAt || o.trialEndsAt > now) {
         trialing++;

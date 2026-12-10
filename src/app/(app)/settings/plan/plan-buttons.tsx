@@ -1,6 +1,6 @@
 "use client";
 import { RunButton } from "@/components/run-button";
-import { cancelPlanAction, resumePlanAction } from "./actions";
+import { choosePlanAction, cancelPlanAction, resumePlanAction } from "./actions";
 
 export function CancelButton({ until }: { until: string | null }) {
   return (
@@ -12,4 +12,12 @@ export function CancelButton({ until }: { until: string | null }) {
 
 export function ResumeButton() {
   return <RunButton run={resumePlanAction}>Keep my plan</RunButton>;
+}
+
+export function ChoosePlanButton({ planKey, name }: { planKey: string; name: string }) {
+  return (
+    <RunButton run={() => choosePlanAction(planKey)} variant="secondary" size="sm" className="mt-3 w-full">
+      Switch to {name}
+    </RunButton>
+  );
 }

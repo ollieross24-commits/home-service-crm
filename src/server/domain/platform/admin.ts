@@ -131,7 +131,7 @@ export async function getBusiness(actor: Who, id: string) {
     auditFor("business", id),
   ]);
   const active = members.filter((m) => m.status === "active").length;
-  return { org: o, members, customers: Number(c), jobs: Number(j), plan: planFor(o.industries, active), history };
+  return { org: o, members, customers: Number(c), jobs: Number(j), plan: planFor(o.industries, active, o.settings?.plan), history };
 }
 
 const businessEdit = z.object({

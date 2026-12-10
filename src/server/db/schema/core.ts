@@ -22,6 +22,8 @@ export type BusinessHours = Record<
 >;
 
 export type OrgSettings = {
+  /** The Squall plan the owner picked. The team size can still push it up to a bigger plan. */
+  plan?: string;
   /** Who signs staff agreements for the company. Signature is the typed name in a script font. */
   onboardingSigner?: { name: string; title?: string };
   /** Secret in the URL card-reader platforms (Nayax, Cantaloupe, via Zapier/Make…) post live vending sales to. */

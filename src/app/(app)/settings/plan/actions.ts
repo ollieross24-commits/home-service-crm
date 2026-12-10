@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { requireActor } from "@/server/auth/context";
 import { safeAction } from "@/server/actions/run";
-import { setPlanCancelled } from "@/server/domain/billing";
+import { choosePlan, setPlanCancelled } from "@/server/domain/billing";
 import type { ActionState } from "@/lib/action-state";
 
 export async function cancelPlanAction(): Promise<ActionState> {
@@ -18,5 +18,13 @@ export async function resumePlanAction(): Promise<ActionState> {
     await setPlanCancelled(await requireActor(), false);
     revalidatePath("/settings/plan");
     return { ok: true, message: "Your plan keeps going", at: Date.now() };
+  });
+}
+
+export async function choosePlanAction(key: string): Promise<ActionState> {
+  return safeAction(async () => {
+    const plan = await choosePlan(await requireActor(), key);
+    revalidatePath("/settings/plan");
+    return { ok: true, message: `You're on ${plan.name.replace(/^Service · /, "")}`, at: Date.now() };
   });
 }

@@ -12,7 +12,7 @@ import { Alert } from "@/components/ui/misc";
 import { RedirectButton } from "@/app/billing/redirect-button";
 import { portalAction, subscribeAction } from "@/app/billing/actions";
 import { IndustriesForm } from "../industries-form";
-import { CancelButton, ResumeButton } from "./plan-buttons";
+import { CancelButton, ChoosePlanButton, ResumeButton } from "./plan-buttons";
 
 export const metadata: Metadata = { title: "Plan" };
 
@@ -121,13 +121,13 @@ export default async function PlanSettings() {
                   </li>
                 ))}
               </ul>
-              {!x.current && !p.free && p.status !== "addon" && p.status !== "addon" && <p className="mt-3 text-[12.5px] text-muted-foreground">{x.howTo}</p>}
+              {!x.current && !p.free && p.status !== "addon" && (owner && x.choosable ? <ChoosePlanButton planKey={x.key} name={x.name.replace(/^Service · /, "")} /> : <p className="mt-3 text-[12.5px] text-muted-foreground">{x.choosable ? x.howTo : x.key === "squall_vending" || p.plan.key === "squall_vending" ? x.howTo : "Your team is too big for this plan."}</p>)}
             </li>
           ))}
         </ul>
         {owner && (
           <p className="text-[13px]">
-            To move between service plans, add or remove people in{" "}
+            Pick any service plan your team fits in. If your team grows past it, it moves up to the next plan by itself. To manage people, go to{" "}
             <Link href="/team" className="text-primary hover:underline">
               Team
             </Link>
