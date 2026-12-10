@@ -33,14 +33,17 @@ export default async function BillingSettings({ searchParams }: { searchParams: 
           actions={cards ? <Badge tone="success">Ready</Badge> : o.stripeAccountId ? <Badge tone="warning">Setup not finished</Badge> : <Badge>Not connected</Badge>}
         />
         <CardBody className="space-y-3 text-[13.5px]">
-          {cards && cards.account === null && <p>Card payments use this platform&apos;s own Stripe account (platform owner).</p>}
+          {cards && cards.account === null && (
+            <p>
+              Card payments go into Squall&apos;s own Stripe account, because this is the platform owner&apos;s business. To have them go to this business&apos;s own Stripe instead, tap Connect Stripe.
+            </p>
+          )}
           {o.stripeAccountId && <p className="text-muted-foreground">Stripe account {o.stripeAccountId}</p>}
           {o.stripeAccountId && !o.stripeChargesEnabled && <Alert tone="warning">Stripe still needs a few details before you can take payments (business info, bank account, ID). Continue setup to finish.</Alert>}
           {!connectProvider().isConfigured() ? (
             <p className="text-muted-foreground">Stripe Connect isn&apos;t set up on this platform yet (the platform owner needs to add the Connect webhook).</p>
           ) : (
-            owner &&
-            !(cards && cards.account === null) && (
+            owner && (
               <div className="flex flex-wrap gap-2">
                 <RedirectButton action={connectStripeAction}>{o.stripeAccountId ? (o.stripeChargesEnabled ? "Update Stripe details" : "Continue Stripe setup") : "Connect Stripe"}</RedirectButton>
                 {o.stripeChargesEnabled && (

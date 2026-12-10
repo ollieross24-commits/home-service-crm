@@ -175,7 +175,8 @@ export function cardAccountFor(org: { billingStatus: string; stripeAccountId: st
   if (!paymentProvider().isConfigured()) return null;
   if (org.stripeAccountId && org.stripeChargesEnabled) return { account: org.stripeAccountId };
   // Straight into the platform's account only when the platform's own webhook is set up, or the payment would never be marked paid.
-  if (org.billingStatus === "exempt" && !org.stripeAccountId && (paymentProvider().takesPlatformPayments?.() ?? true)) return { account: null };
+  // Until its own connected account is finished, the platform owner's business keeps using the platform account.
+  if (org.billingStatus === "exempt" && (paymentProvider().takesPlatformPayments?.() ?? true)) return { account: null };
   return null;
 }
 
