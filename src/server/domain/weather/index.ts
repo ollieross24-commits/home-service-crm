@@ -1,0 +1,401 @@
+import "server-only";
+import { and, eq, isNull, sql } from "drizzle-orm";
+import type { Tx } from "@/server/db/client";
+import { addresses, organizations, type BusinessHours } from "@/server/db/schema";
+import { forecasts } from "@/server/integrations/weather";
+import { haversineKm } from "@/lib/route-plan";
+import { shiftIsoDay, todayIso } from "@/lib/dates";
+import {
+  forecastDays,
+  judge,
+  localMs,
+  summarize,
+  wxCell,
+  wxRules,
+  type WxCell,
+  type WxDay,
+  type WxPoint,
+  type WxRules,
+  type WxSummary,
+  type WxVerdict,
+} from "@/lib/weather";
+import { planMoves, type MoveChoice, type PlanDay, type PlanJob, type SlotWeather } from "@/lib/weather-plan";
+import { query } from "../_core/command";
+import { can, type Actor } from "../_core/actor";
+import { concurrentCapacity, loadSchedulingRules } from "../scheduling";
+import { routeJobs } from "../jobs";
+
+const HOUR = 3600_000;
+const DAY = 24 * HOUR;
+/** Jobs and days get a forecast this far ahead. MET goes a little further, but the last days are rough. */
+export const WX_DAYS = 7;
+/** How many days ahead the planner looks for a better time. Days past the forecast count as "unknown". */
+const PLAN_DAYS = 10;
+/** A job with no forecast of its own borrows the nearest one loaded, if it's this close (km). */
+const NEAR_KM = 30;
+
+const DAY_KEYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const;
+const toMin = (hhmm: string) => {
+  const [h, m] = hhmm.split(":").map(Number);
+  return h * 60 + (m || 0);
+};
+
+/** The weather over a stretch of time and whether work should go ahead in it. */
+export type WxView = { summary: WxSummary; verdict: WxVerdict };
+type Spot = { lat: number | null; lng: number | null };
+type Booked = Spot & { startsAt: Date | string | null; endsAt: Date | string | null };
+
+type WxContext = {
+  tz: string;
+  hours: BusinessHours;
+  holidays: Map<string, string>;
+  rules: WxRules | null;
+  area: WxCell | null;
+  step: number;
+  buffer: number;
+};
+
+/**
+ * Where the business works, as a forecast cell: the middle of its recent and upcoming job addresses, else of all
+ * its addresses, else of its leads. Null for a business with nothing on the map yet.
+ */
+export async function orgArea(tx: Tx, organizationId: string): Promise<WxCell | null> {
+  const tries = [
+    sql`select percentile_cont(0.5) within group (order by a.lat) as lat, percentile_cont(0.5) within group (order by a.lng) as lng
+        from jobs j join addresses a on a.id = j.address_id
+        where j.organization_id = ${organizationId} and j.deleted_at is null and a.deleted_at is null
+          and a.lat is not null and a.lng is not null
+          and j.starts_at >= now() - interval '60 days' and j.starts_at < now() + interval '14 days'`,
+    sql`select percentile_cont(0.5) within group (order by lat) as lat, percentile_cont(0.5) within group (order by lng) as lng
+        from addresses where organization_id = ${organizationId} and deleted_at is null and lat is not null and lng is not null`,
+    sql`select percentile_cont(0.5) within group (order by lat) as lat, percentile_cont(0.5) within group (order by lng) as lng
+        from leads where organization_id = ${organizationId} and deleted_at is null and lat is not null and lng is not null`,
+  ];
+  for (const q of tries) {
+    const [row] = await tx.execute<{ lat: number | string | null; lng: number | string | null }>(q);
+    const cell = wxCell(row?.lat == null ? null : Number(row.lat), row?.lng == null ? null : Number(row.lng));
+    if (cell) return cell;
+  }
+  return null;
+}
+
+async function loadContext(tx: Tx, organizationId: string): Promise<WxContext> {
+  const sched = await loadSchedulingRules(tx, organizationId);
+  const [org] = await tx.select({ industries: organizations.industries }).from(organizations).where(eq(organizations.id, organizationId));
+  return {
+    tz: sched.timezone,
+    hours: sched.businessHours,
+    holidays: sched.holidays,
+    rules: wxRules(org?.industries, sched.settings?.weather),
+    area: await orgArea(tx, organizationId),
+    step: sched.settings?.bookingIntervalMinutes ?? 30,
+    buffer: sched.settings?.defaultTravelBufferMinutes ?? 0,
+  };
+}
+
+const msOf = (d: Date | string | null | undefined) => (d == null ? null : new Date(d).getTime());
+
+/** Forecasts for one page: the business's area plus the cells its jobs are in, read once. */
+export class WeatherKit {
+  constructor(
+    readonly tz: string,
+    readonly hours: BusinessHours,
+    readonly rules: WxRules | null,
+    readonly area: WxCell | null,
+    private readonly loaded: Map<string, { cell: WxCell; points: WxPoint[] }>,
+    readonly now: number,
+  ) {}
+
+  /** Whether there's any forecast at all (none for a business with nothing on the map, or when MET is down). */
+  get ready() {
+    return this.loaded.size > 0;
+  }
+
+  /** Forecast steps for a spot: its own cell, else the nearest one loaded close by. No pin: the business's area. */
+  pointsAt(spot?: Spot | null): WxPoint[] | null {
+    const cell = spot ? wxCell(spot.lat, spot.lng) : null;
+    if (!cell) return this.area ? (this.loaded.get(this.area.key)?.points ?? null) : null;
+    const own = this.loaded.get(cell.key);
+    if (own) return own.points;
+    let best: { km: number; points: WxPoint[] } | null = null;
+    for (const l of this.loaded.values()) {
+      const km = haversineKm(cell, l.cell);
+      if (km <= NEAR_KM && (!best || km < best.km)) best = { km, points: l.points };
+    }
+    return best?.points ?? null;
+  }
+
+  /** The weather at a spot between two times. Null past the end of the forecast. */
+  slot(spot: Spot | null | undefined, from: number, to: number): WxView | null {
+    const points = this.pointsAt(spot);
+    const summary = points ? summarize(points, from, to) : null;
+    return summary ? { summary, verdict: judge(summary, this.rules) } : null;
+  }
+
+  /** The weather over a job's booked hours, for jobs that haven't finished and start within the next week. */
+  job(j: Booked): WxView | null {
+    const s = msOf(j.startsAt);
+    if (s == null || s - this.now > WX_DAYS * DAY) return null;
+    let e = msOf(j.endsAt) ?? s + HOUR;
+    if (e <= s) e = s + HOUR;
+    if (e <= this.now) return null;
+    return this.slot(j, s, e);
+  }
+
+  /** Working-hours forecasts for the next `n` local days, today first, at a spot (or the area). */
+  days(n: number = WX_DAYS, spot?: Spot | null): WxDay[] {
+    const points = this.pointsAt(spot);
+    if (!points) return [];
+    const today = todayIso(this.tz);
+    return forecastDays(
+      points,
+      Array.from({ length: n }, (_, i) => shiftIsoDay(today, i)),
+      this.tz,
+      this.hours,
+      this.rules,
+    );
+  }
+}
+
+async function kitFor(ctx: WxContext, spots: readonly (Spot | null | undefined)[]): Promise<WeatherKit> {
+  // The area first, then the cells with the most jobs, so the per-page cap only ever drops the stragglers.
+  const counts = new Map<string, { cell: WxCell; n: number }>();
+  for (const s of spots) {
+    const c = s ? wxCell(s.lat, s.lng) : null;
+    if (!c) continue;
+    const e = counts.get(c.key);
+    if (e) e.n++;
+    else counts.set(c.key, { cell: c, n: 1 });
+  }
+  const cells = [ctx.area, ...[...counts.values()].sort((a, b) => b.n - a.n).map((e) => e.cell)].filter((c): c is WxCell => Boolean(c));
+  const got = await forecasts(cells);
+  const loaded = new Map<string, { cell: WxCell; points: WxPoint[] }>();
+  for (const c of cells) {
+    const points = got.get(c.key);
+    if (points?.length) loaded.set(c.key, { cell: c, points });
+  }
+  return new WeatherKit(ctx.tz, ctx.hours, ctx.rules, ctx.area, loaded, Date.now());
+}
+
+/** The business's weather rules and the forecasts for its area and the given spots (job pins, usually). */
+export async function weatherKit(actor: Actor, spots: readonly (Spot | null | undefined)[] = []): Promise<WeatherKit> {
+  const ctx = await query(actor, null, (tx) => loadContext(tx, actor.organizationId));
+  return kitFor(ctx, spots);
+}
+
+/** Today and the stretch the planner looks at, as local midnights. */
+function planRange(tz: string) {
+  const today = todayIso(tz);
+  return { today, from: new Date(localMs(today, 0, tz)), to: new Date(localMs(shiftIsoDay(today, PLAN_DAYS), 0, tz)) };
+}
+
+/** Days jobs can move to: open days (not holidays) from today, with their hours in minutes after midnight. */
+function planDays(ctx: WxContext, today: string, n: number): PlanDay[] {
+  const out: PlanDay[] = [];
+  for (let i = 0; i < n; i++) {
+    const day = shiftIsoDay(today, i);
+    if (ctx.holidays.has(day)) continue;
+    const h = ctx.hours?.[DAY_KEYS[new Date(`${day}T12:00:00Z`).getUTCDay()]];
+    if (!h) continue;
+    const open = toMin(h.open);
+    const close = toMin(h.close);
+    if (close > open) out.push({ day, open, close });
+  }
+  return out;
+}
+
+type RouteRow = Awaited<ReturnType<typeof routeJobs>>[number];
+
+const planJob = (r: RouteRow): PlanJob | null =>
+  r.startsAt && r.endsAt ? { id: r.id, startsAt: r.startsAt.getTime(), endsAt: r.endsAt.getTime(), lat: r.lat, lng: r.lng, assigneeIds: r.assignees.map((a) => a.id) } : null;
+
+/** A suggested new time, ready for the page. */
+export type WxMove = {
+  day: string;
+  /** New start, ISO. */
+  start: string;
+  weather: SlotWeather;
+  view: WxView | null;
+  detourKm: number | null;
+  /** The closest job already booked that day ("#1042 Ann Lee") and roughly how far by road. */
+  near: { label: string; km: number } | null;
+  booked: number;
+};
+
+function toMove(c: MoveChoice, duration: number, spot: Spot, kit: WeatherKit, rows: readonly RouteRow[]): WxMove {
+  const near = c.near ? rows.find((r) => r.id === c.near!.id) : undefined;
+  return {
+    day: c.day,
+    start: new Date(c.start).toISOString(),
+    weather: c.weather,
+    view: kit.slot(spot, c.start, c.start + duration * 60_000),
+    detourKm: c.detourKm == null ? null : Math.round(c.detourKm * 10) / 10,
+    near: near && c.near ? { label: `#${near.number} ${near.customerName}`, km: Math.round(c.near.km * 10) / 10 } : null,
+    booked: c.booked,
+  };
+}
+
+const slotLevel = (kit: WeatherKit) => (job: Spot, s: number, e: number): SlotWeather => kit.slot(job, s, e)?.verdict.level ?? "unknown";
+
+export type WxBoardJob = {
+  id: string;
+  number: number;
+  title: string | null;
+  status: string;
+  customerName: string;
+  customerPhone: string | null;
+  address: string | null;
+  startsAt: string;
+  endsAt: string;
+  people: string[];
+  view: WxView;
+  /** Scheduled (not under way) and more than an hour out, so it can still be moved. */
+  movable: boolean;
+  moves: WxMove[];
+};
+
+export type WxBoard = {
+  tz: string;
+  rules: WxRules | null;
+  located: boolean;
+  days: WxDay[];
+  bad: WxBoardJob[];
+  watch: WxBoardJob[];
+  canMove: boolean;
+};
+
+/**
+ * The rain-day board: booked jobs in the next week the weather will probably stop, each with better times on a
+ * day with good weather, room for the same people, and (where it can) a route that already passes nearby.
+ */
+export async function weatherBoard(actor: Actor): Promise<WxBoard> {
+  const { today, from, to } = planRange(actor.timezone);
+  const [ctx, rows, capacity] = await Promise.all([
+    query(actor, "calendar.view", (tx) => loadContext(tx, actor.organizationId)),
+    routeJobs(actor, from, to),
+    query(actor, null, (tx) => concurrentCapacity(tx, actor.organizationId)),
+  ]);
+  const kit = await kitFor(ctx, rows);
+  const canMove = can(actor, "calendar.schedule");
+  const now = kit.now;
+
+  const looked = rows.map((r) => ({ r, view: kit.job(r) })).filter((x): x is { r: RouteRow; view: WxView } => Boolean(x.view && x.r.startsAt && x.r.endsAt));
+  const movable = (r: RouteRow) => (r.status === "scheduled" || r.status === "rescheduled") && r.startsAt!.getTime() > now + HOUR;
+  const bad = looked.filter((x) => x.view.verdict.level === "bad");
+  const watch = looked.filter((x) => x.view.verdict.level === "watch");
+
+  const plans =
+    canMove && bad.length
+      ? planMoves({
+          tz: ctx.tz,
+          days: planDays(ctx, today, PLAN_DAYS),
+          step: ctx.step,
+          buffer: ctx.buffer,
+          capacity,
+          notBefore: now + HOUR,
+          jobs: rows.map(planJob).filter((j): j is PlanJob => Boolean(j)),
+          move: bad.filter((x) => movable(x.r)).map((x) => x.r.id),
+          weather: slotLevel(kit),
+        })
+      : new Map<string, MoveChoice[]>();
+
+  const card = ({ r, view }: { r: RouteRow; view: WxView }): WxBoardJob => {
+    const duration = Math.round((r.endsAt!.getTime() - r.startsAt!.getTime()) / 60_000);
+    return {
+      id: r.id,
+      number: r.number,
+      title: r.title,
+      status: r.status,
+      customerName: r.customerName,
+      customerPhone: r.customerPhone,
+      address: r.address,
+      startsAt: r.startsAt!.toISOString(),
+      endsAt: r.endsAt!.toISOString(),
+      people: r.assignees.map((a) => a.name),
+      view,
+      movable: movable(r),
+      moves: (plans.get(r.id) ?? []).map((c) => toMove(c, duration, r, kit, rows)),
+    };
+  };
+  return {
+    tz: ctx.tz,
+    rules: ctx.rules,
+    located: kit.ready,
+    days: kit.days(WX_DAYS),
+    bad: bad.map(card),
+    watch: watch.map(card),
+    canMove,
+  };
+}
+
+export type WxBookingHelp = {
+  /** Whose forecast this is: the job's address, or the business's area when the address has no pin. */
+  at: "address" | "area" | null;
+  rules: WxRules | null;
+  /** The weather at the picked time, when it's within the next week. */
+  slot: WxView | null;
+  days: WxDay[];
+  /** Good times close to jobs already booked, best first. */
+  moves: WxMove[];
+};
+
+/**
+ * Weather for the booking form: the forecast at the picked time and place, the week ahead there, and the best
+ * times to book it around the jobs already on the calendar.
+ */
+export async function bookingHelp(
+  actor: Actor,
+  input: { addressId?: string | null; startsAt?: string | null; durationMinutes?: number | null; jobId?: string | null; assigneeIds?: readonly string[] },
+): Promise<WxBookingHelp> {
+  const { today, from, to } = planRange(actor.timezone);
+  const [ctx, rows, capacity, pin] = await Promise.all([
+    query(actor, "calendar.schedule", (tx) => loadContext(tx, actor.organizationId)),
+    routeJobs(actor, from, to),
+    query(actor, null, (tx) => concurrentCapacity(tx, actor.organizationId)),
+    input.addressId
+      ? query(actor, null, async (tx) => {
+          const [a] = await tx
+            .select({ lat: addresses.lat, lng: addresses.lng })
+            .from(addresses)
+            .where(and(eq(addresses.id, input.addressId!), eq(addresses.organizationId, actor.organizationId), isNull(addresses.deletedAt)));
+          return a ?? null;
+        })
+      : Promise.resolve(null),
+  ]);
+  const spot: Spot = wxCell(pin?.lat, pin?.lng) ? { lat: pin!.lat, lng: pin!.lng } : { lat: null, lng: null };
+  const kit = await kitFor(ctx, [spot, ...rows]);
+  const duration = Math.min(16 * 60, Math.max(15, Math.round(input.durationMinutes ?? 60)));
+  const start = msOf(input.startsAt);
+  const picked = start != null && !Number.isNaN(start) ? start : null;
+
+  const id = input.jobId ?? "new";
+  const others = rows.filter((r) => r.id !== id).map(planJob).filter((j): j is PlanJob => Boolean(j));
+  const job: PlanJob = {
+    id,
+    // With no time picked, plan from the start of today so every open slot is a choice.
+    startsAt: picked ?? from.getTime(),
+    endsAt: (picked ?? from.getTime()) + duration * 60_000,
+    lat: spot.lat,
+    lng: spot.lng,
+    assigneeIds: [...(input.assigneeIds ?? [])],
+  };
+  const choices =
+    planMoves({
+      tz: ctx.tz,
+      days: planDays(ctx, today, PLAN_DAYS),
+      step: ctx.step,
+      buffer: ctx.buffer,
+      capacity,
+      notBefore: kit.now + HOUR,
+      jobs: [...others, job],
+      move: [id],
+      weather: slotLevel(kit),
+    }).get(id) ?? [];
+  return {
+    at: wxCell(spot.lat, spot.lng) ? "address" : ctx.area ? "area" : null,
+    rules: ctx.rules,
+    slot: picked != null ? kit.job({ ...spot, startsAt: new Date(picked), endsAt: new Date(picked + duration * 60_000) }) : null,
+    days: kit.days(WX_DAYS, spot),
+    moves: choices.map((c) => toMove(c, duration, spot, kit, rows)),
+  };
+}

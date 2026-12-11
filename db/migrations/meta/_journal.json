@@ -414,6 +414,13 @@
       "when": 1796934179257,
       "tag": "0058_rebook_hidden",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1796949698828,
+      "tag": "0059_weather_forecasts",
+      "breakpoints": true
     }
   ]
 }

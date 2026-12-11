@@ -1,5 +1,5 @@
 // Squall's own staff and their actions. System tables: only the server (systemDb) reads or writes them.
-import { date, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { date, doublePrecision, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { timestamps } from "./_helpers";
 import { sql } from "drizzle-orm";
 import { user } from "./auth";
@@ -55,3 +55,22 @@ export const platformUsage = pgTable(
   },
   (t) => [primaryKey({ columns: [t.key, t.period] })],
 );
+
+/**
+ * Weather forecasts from MET Norway, one row per 0.1° cell (about 11 km), shared by every business in it. Holds
+ * no business or address data, only the rounded cell. Only the server (owner role) reads and writes it.
+ */
+export const weatherForecasts = pgTable("weather_forecasts", {
+  /** "46.2,-63.1" */
+  cell: text("cell").primaryKey(),
+  lat: doublePrecision("lat").notNull(),
+  lng: doublePrecision("lng").notNull(),
+  points: jsonb("points").$type<import("@/lib/weather").WxPoint[]>(),
+  /** When the forecast in `points` was downloaded. */
+  fetchedAt: timestamp("fetched_at", { withTimezone: true }),
+  /** Don't ask MET again before this (their Expires header, or a short back-off after a failure). */
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  /** MET's Last-Modified, sent back as If-Modified-Since so an unchanged forecast costs nothing. */
+  lastModified: text("last_modified"),
+  ...timestamps(),
+});

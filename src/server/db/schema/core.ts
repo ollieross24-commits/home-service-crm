@@ -47,6 +47,8 @@ export type OrgSettings = {
   chargeTax?: boolean;
   /** "Due for service": how many days until a customer with only one visit is due again. Blank = by trade. */
   rebookDays?: number;
+  /** Weather warnings: the rain, wind and cold that stop work outside. Missing fields use the trade's defaults. */
+  weather?: import("@/lib/weather").WxSettings;
   /** Monthly completed-revenue goal shown on the dashboard. */
   monthlyRevenueGoalCents?: number;
   /** A made-up business for looking around: never sends texts or emails, can't take card payments. */
