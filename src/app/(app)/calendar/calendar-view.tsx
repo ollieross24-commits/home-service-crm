@@ -4,7 +4,7 @@ import { useEffect, useMemo, useOptimistic, useState, useTransition } from "reac
 import { useRouter } from "next/navigation";
 import { TZDate } from "@date-fns/tz";
 import { addDays, format } from "date-fns";
-import { CalendarPlus, ChevronLeft, ChevronRight, GripVertical, Map as MapIcon, MapPin, Printer, Search } from "lucide-react";
+import { CalendarPlus, ChevronLeft, ChevronRight, GripVertical, Map as MapIcon, MapPin, Printer, Route as RouteIcon, Search } from "lucide-react";
 import { toast } from "sonner";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -517,11 +517,18 @@ function PhoneDay(p: Props & { week: string[]; jobsFor: (d: string) => Job[]; ho
           {jobs.length === 1 ? "1 job" : `${jobs.length} jobs`}
           {p.showMoney && jobs.length > 0 && `, ${formatMoney(total, "CAD", { showCents: false })}`}
         </span>
-        {p.routeUrl && (
-          <a href={p.routeUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-medium text-primary">
-            <MapIcon className="size-4" aria-hidden /> Route
-          </a>
-        )}
+        <span className="flex items-center gap-4">
+          {jobs.length > 0 && (
+            <Link href={`/calendar/route?date=${p.anchor}`} className="inline-flex items-center gap-1 font-medium text-primary">
+              <RouteIcon className="size-4" aria-hidden /> Plan route
+            </Link>
+          )}
+          {p.routeUrl && (
+            <a href={p.routeUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-medium text-primary">
+              <MapIcon className="size-4" aria-hidden /> Route
+            </a>
+          )}
+        </span>
       </div>
       {jobs.length === 0 ? (
         <Card className="flex flex-col items-center gap-3 px-4 py-10 text-center">
@@ -591,6 +598,11 @@ function DayGrid(
           <a href={p.routeUrl} target="_blank" rel="noreferrer" className={buttonVariants({ variant: "secondary", size: "sm" })}>
             <MapIcon /> Open route in Google Maps
           </a>
+        )}
+        {p.jobs.length > 0 && (
+          <Link href={`/calendar/route?date=${p.day}`} className={buttonVariants({ variant: "secondary", size: "sm" })}>
+            <RouteIcon /> Plan route
+          </Link>
         )}
         <a href={`/print/day?date=${p.day}`} target="_blank" rel="noreferrer" className={buttonVariants({ variant: "secondary", size: "sm" })}>
           <Printer /> Print job sheets

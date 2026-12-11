@@ -97,6 +97,8 @@ export default async function FieldPage() {
     customerName: j.customerName,
     customerPhone: j.customerPhone,
     address: j.address,
+    lat: j.lat,
+    lng: j.lng,
     color: j.color,
   });
   return (

@@ -488,6 +488,9 @@ const assigneeAgg = sql<{ id: string; name: string }[]>`coalesce((select json_ag
 const serviceColor = sql<string | null>`(select s.color from job_items ji join services s on s.id = ji.service_id where ji.job_id = ${q(jobs.id)} order by ji.sort_order limit 1)`;
 const itemCount = sql<number>`(select count(*)::int from job_items ji where ji.job_id = ${q(jobs.id)})`;
 const addressText = sql<string | null>`(select concat_ws(', ', a.line1, a.city) from addresses a where a.id = ${q(jobs.addressId)})`;
+// The job address's map pin; null when the job has no address or the address has no pin.
+const addressLat = sql<number | null>`(select a.lat from addresses a where a.id = ${q(jobs.addressId)})`;
+const addressLng = sql<number | null>`(select a.lng from addresses a where a.id = ${q(jobs.addressId)})`;
 
 /** Jobs this actor may open: everything with jobs.view, only their own with jobs.view_assigned. */
 export function visibilityFilter(actor: Actor): SQL | undefined {
@@ -513,6 +516,8 @@ function jobListSelect() {
     customerName: customers.displayName,
     customerPhone: customers.phone,
     address: addressText,
+    lat: addressLat,
+    lng: addressLng,
     totalCents: jobs.totalCents,
     paymentStatus: jobs.paymentStatus,
     crewId: jobs.crewId,
@@ -578,6 +583,34 @@ export async function calendarJobs(actor: Actor, from: Date, to: Date) {
       .limit(200);
     return { scheduled, unscheduled };
   });
+}
+
+/** Statuses that still need a drive: booked, on the way or under way. */
+const ROUTE_STATUSES = ["scheduled", "rescheduled", "en_route", "started"] as const;
+
+/**
+ * Jobs starting in [from, to) that someone still has to drive to, in booked order, for the route planner.
+ * Read-only: planning a route never moves a job.
+ */
+export async function routeJobs(actor: Actor, from: Date, to: Date) {
+  return query(actor, "calendar.view", (tx) =>
+    tx
+      .select(jobListSelect())
+      .from(jobs)
+      .innerJoin(customers, eq(customers.id, jobs.customerId))
+      .where(
+        and(
+          eq(jobs.organizationId, actor.organizationId),
+          isNull(jobs.deletedAt),
+          visibilityFilter(actor),
+          gte(jobs.startsAt, from),
+          lt(jobs.startsAt, to),
+          inArray(jobs.status, [...ROUTE_STATUSES]),
+        ),
+      )
+      .orderBy(asc(jobs.startsAt), asc(jobs.number))
+      .limit(500),
+  );
 }
 
 export async function getJob(actor: Actor, id: string) {

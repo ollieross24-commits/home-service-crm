@@ -18,3 +18,16 @@ export function greeting(tz: string) {
 export function todayIso(tz: string) {
   return format(nowIn(tz), "yyyy-MM-dd");
 }
+
+/** True for a real calendar date written YYYY-MM-DD (so not, say, February 30th), e.g. from a `?date=` link. */
+export function isIsoDay(s: unknown): s is string {
+  if (typeof s !== "string" || !/^(19|20)\d\d-\d\d-\d\d$/.test(s)) return false;
+  const t = new Date(`${s}T00:00:00Z`);
+  return !Number.isNaN(t.getTime()) && t.toISOString().startsWith(s);
+}
+
+/** The calendar date `n` days from `day`, both YYYY-MM-DD. Plain date arithmetic, so no time zone can shift it. */
+export function shiftIsoDay(day: string, n: number) {
+  const [y, m, d] = day.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
+}

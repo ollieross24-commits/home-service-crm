@@ -20,11 +20,13 @@ import { toast } from "sonner";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { JobStatusBadge } from "@/components/crm/status";
+import { getLocation } from "@/lib/geolocation";
 import { toE164 } from "@/lib/phone";
 import { fmtTz } from "@/lib/tz-input";
 import { cn } from "@/lib/utils";
 import { transitionAction } from "../jobs/actions";
 import { TimeClock } from "@/components/crm/time-clock";
+import { RoutePlanCard } from "./route-card";
 
 type J = {
   id: string;
@@ -36,19 +38,10 @@ type J = {
   customerName: string;
   customerPhone: string | null;
   address: string | null;
+  lat: number | null;
+  lng: number | null;
   color: string | null;
 };
-
-function getLocation(): Promise<{ lat: number; lng: number } | null> {
-  if (!navigator.geolocation) return Promise.resolve(null);
-  return new Promise((r) =>
-    navigator.geolocation.getCurrentPosition(
-      (p) => r({ lat: p.coords.latitude, lng: p.coords.longitude }),
-      () => r(null),
-      { timeout: 4000, maximumAge: 60000 },
-    ),
-  );
-}
 
 type Pay = {
   byJob: Record<string, { cents: number; parts: string[] }>;
@@ -185,6 +178,8 @@ export function FieldDay({
               />
             </Link>
           )}
+
+          <RoutePlanCard jobs={today} />
 
           {today.length > 0 ? (
             <section aria-label="Today's jobs">
