@@ -318,6 +318,30 @@ export const bookingBlocks = pgTable(
   (t) => [index("booking_blocks_org_idx").on(t.organizationId, t.dateFrom, t.dateTo)],
 );
 
+/**
+ * A link that lets Claude or ChatGPT read the business (and, if allowed, add notes) as the person who made it. Only a
+ * hash of the secret is kept, so the full link is shown once, when it is made.
+ */
+export const mcpLinks = pgTable(
+  "mcp_links",
+  {
+    id: id(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    tokenHash: text("token_hash").notNull(),
+    allowChanges: boolean("allow_changes").notNull().default(false),
+    lastUsedAt: tstz("last_used_at"),
+    revokedAt: tstz("revoked_at"),
+    ...timestamps(),
+  },
+  (t) => [uniqueIndex("mcp_links_token_hash_uq").on(t.tokenHash), index("mcp_links_org_idx").on(t.organizationId)],
+);
+
 export const holidays = pgTable(
   "holidays",
   {

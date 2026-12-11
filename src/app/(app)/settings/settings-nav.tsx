@@ -19,6 +19,7 @@ const ITEMS = [
   { href: "/settings/growth", label: "Goals & growth" },
   { href: "/settings/billing", label: "Card payments" },
   { href: "/settings/integrations", label: "Integrations" },
+  { href: "/settings/connect-ai", label: "Claude & ChatGPT" },
   { href: "/settings/import", label: "Import data" },
   { href: "/settings/audit", label: "Audit log" },
 ];
