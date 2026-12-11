@@ -4,7 +4,7 @@ import { useEffect, useMemo, useOptimistic, useState, useTransition } from "reac
 import { useRouter } from "next/navigation";
 import { TZDate } from "@date-fns/tz";
 import { addDays, format } from "date-fns";
-import { CalendarPlus, ChevronLeft, ChevronRight, GripVertical, Map as MapIcon, MapPin, Printer, Route as RouteIcon, Search } from "lucide-react";
+import { AlertTriangle, CalendarPlus, ChevronLeft, ChevronRight, CloudSun, GripVertical, Map as MapIcon, MapPin, Printer, Route as RouteIcon, Search } from "lucide-react";
 import { toast } from "sonner";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -12,6 +12,8 @@ import { Input } from "@/components/ui/input";
 import { Avatar, Alert } from "@/components/ui/misc";
 import { Dialog, DialogBody, DialogContent, DialogFooter } from "@/components/ui/dialog";
 import { JobStatusBadge } from "@/components/crm/status";
+import { WxBadge, WxChip, WxIcon } from "@/components/crm/weather";
+import type { WxView } from "@/lib/weather";
 import { formatMoney } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { scheduleJobAction } from "../jobs/actions";
@@ -56,7 +58,13 @@ type Props = {
   canCreate: boolean;
   showMoney: boolean;
   nav: { prev: string; next: string };
+  /** Forecasts by job id and by day (YYYY-MM-DD) for the next week or so. Null when there's no forecast where the business works. */
+  weather: { jobs: Record<string, WxView>; days: Record<string, WxView> } | null;
 };
+
+/** The forecast for a booked job, unless it's done. */
+const jobWx = (p: Pick<Props, "weather">, j: Job) => (j.status === "completed" ? undefined : p.weather?.jobs[j.id]);
+const WATCH_TEXT = "text-[color:oklch(0.5_0.12_60)] dark:text-warning";
 
 const SLOT_PX = 22; // per 30 minutes
 
@@ -197,6 +205,8 @@ export function CalendarView(p: Props) {
     const way = stops.slice(0, -1).map(encodeURIComponent).join("|");
     return `https://www.google.com/maps/dir/?api=1&destination=${dest}${way ? `&waypoints=${way}` : ""}&travelmode=driving`;
   };
+  // Booked jobs on screen that the weather will probably stop.
+  const rainedOut = p.view === "revenue" ? 0 : (p.view === "day" ? dayJobs(p.anchor) : jobs).filter((j) => jobWx(p, j)?.verdict.level === "bad").length;
 
   return (
     <div className="flex flex-col gap-4">
@@ -222,6 +232,11 @@ export function CalendarView(p: Props) {
             title
           )}
         </h1>
+        {p.weather && (
+          <Link href="/calendar/weather" aria-label="Weather" className={cn(buttonVariants({ variant: "secondary" }), "max-sm:w-9 max-sm:px-0")}>
+            <CloudSun /> <span className="hidden sm:inline">Weather</span>
+          </Link>
+        )}
         <div className="relative hidden sm:block">
           <Search className="pointer-events-none absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
           <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter jobs" className="w-44 pl-8" aria-label="Filter jobs" />
@@ -249,6 +264,16 @@ export function CalendarView(p: Props) {
           ))}
         </div>
       </div>
+
+      {rainedOut > 0 && (
+        <Link href="/calendar/weather" className="flex items-center gap-2 rounded-lg border border-danger/25 bg-danger-soft/60 px-4 py-2.5 text-[13.5px] font-medium text-danger hover:bg-danger-soft">
+          <AlertTriangle className="size-4 shrink-0" aria-hidden />
+          <span className="flex-1">
+            {rainedOut === 1 ? "1 booked job is" : `${rainedOut} booked jobs are`} in bad weather{p.view === "day" ? " this day" : ""}
+          </span>
+          <span className="shrink-0 underline-offset-2 hover:underline">Find new times</span>
+        </Link>
+      )}
 
       <div className="flex flex-col gap-4 xl:flex-row">
         <div className="min-w-0 flex-1">
@@ -310,15 +335,32 @@ export function CalendarView(p: Props) {
   );
 }
 
-function JobBlock({ job, tz, showMoney, compact, onPick, canSchedule }: { job: Job; tz: string; showMoney: boolean; compact?: boolean; onPick?: (j: Job) => void; canSchedule: boolean }) {
+function JobBlock({
+  job,
+  tz,
+  showMoney,
+  compact,
+  onPick,
+  canSchedule,
+  wx,
+}: {
+  job: Job;
+  tz: string;
+  showMoney: boolean;
+  compact?: boolean;
+  onPick?: (j: Job) => void;
+  canSchedule: boolean;
+  wx?: WxView;
+}) {
   return (
     <div
       draggable={canSchedule && !["completed", "started", "en_route"].includes(job.status)}
       onDragStart={(e) => e.dataTransfer.setData("text/job", job.id)}
-      className={cn("h-full overflow-hidden rounded-md border border-black/5 px-1.5 py-1 text-[11.5px] leading-tight text-white shadow-sm", statusTone[job.status])}
+      className={cn("relative h-full overflow-hidden rounded-md border border-black/5 px-1.5 py-1 text-[11.5px] leading-tight text-white shadow-sm", statusTone[job.status])}
       style={{ background: job.color ?? "var(--primary)" }}
     >
-      <Link href={`/jobs/${job.id}`} className="block font-semibold hover:underline" onClick={(e) => e.stopPropagation()}>
+      {wx && <WxBadge view={wx} className="absolute top-0.5 right-0.5" />}
+      <Link href={`/jobs/${job.id}`} className={cn("block font-semibold hover:underline", wx && "pr-4")} onClick={(e) => e.stopPropagation()}>
         {format(new TZDate(new Date(job.startsAt!).getTime(), tz), "h:mm")} {job.customerName}
       </Link>
       {!compact && (
@@ -362,6 +404,7 @@ function SlotColumn({
   onPick,
   canSchedule,
   assigneeId,
+  weather,
 }: {
   day: string;
   start: number;
@@ -375,6 +418,8 @@ function SlotColumn({
   onPick: (j: Job) => void;
   canSchedule: boolean;
   assigneeId?: string | null;
+  /** Forecasts by job id. */
+  weather?: Props["weather"];
 }) {
   const [over, setOver] = useState<number | null>(null);
   const slots = ((end - start) * 60) / 30;
@@ -411,7 +456,7 @@ function SlotColumn({
         const { col, cols } = pos[j.id];
         return (
           <div key={j.id} className="absolute px-0.5" style={{ top, height: h, left: `${(col / cols) * 100}%`, width: `${100 / cols}%` }}>
-            <JobBlock job={j} tz={tz} showMoney={showMoney} compact={h < SLOT_PX * 2} onPick={onPick} canSchedule={canSchedule} />
+            <JobBlock job={j} tz={tz} showMoney={showMoney} compact={h < SLOT_PX * 2} onPick={onPick} canSchedule={canSchedule} wx={jobWx({ weather: weather ?? null }, j)} />
           </div>
         );
       })}
@@ -453,6 +498,7 @@ function WeekGrid(
                     </a>
                   )}
                 </p>
+                {p.weather?.days[d] && <WxChip view={p.weather.days[d]} small className="mt-1" />}
               </div>
             );
           })}
@@ -473,6 +519,7 @@ function WeekGrid(
               onDrop={p.onDrop}
               onPick={p.onPick}
               canSchedule={p.canSchedule}
+              weather={p.weather}
             />
           ))}
         </div>
@@ -496,16 +543,23 @@ function PhoneDay(p: Props & { week: string[]; jobsFor: (d: string) => Job[]; ho
           const date = new Date(`${d}T12:00:00Z`);
           const on = d === p.anchor;
           const busy = p.jobsFor(d).length > 0;
+          const wx = p.weather?.days[d];
+          const level = wx?.verdict.level;
           return (
             <Link
               key={d}
               href={p.href(d)}
               aria-current={on ? "date" : undefined}
-              aria-label={format(date, "EEEE, MMMM d")}
+              aria-label={`${format(date, "EEEE, MMMM d")}${level === "bad" ? ", bad weather" : level === "watch" ? ", weather to watch" : ""}`}
               className={cn("flex flex-col items-center gap-1 rounded-2xl py-2 transition-colors", on ? "bg-primary text-primary-foreground" : "hover:bg-surface-2")}
             >
               <span className={cn("text-[11.5px] font-medium", on ? "opacity-90" : "text-muted-foreground")}>{format(date, "EEEEE")}</span>
               <span className={cn("text-[16px] font-semibold tabular", !on && d === p.today && "text-primary")}>{format(date, "d")}</span>
+              {wx ? (
+                <WxIcon kind={wx.summary.sky.kind} plain={on || level !== "ok"} className={cn("size-3.5", !on && level === "bad" && "text-danger", !on && level === "watch" && WATCH_TEXT)} />
+              ) : (
+                <span className="size-3.5" aria-hidden />
+              )}
               <span className={cn("size-1.5 rounded-full", busy ? (on ? "bg-primary-foreground" : "bg-primary") : "bg-transparent")} aria-hidden />
             </Link>
           );
@@ -513,9 +567,12 @@ function PhoneDay(p: Props & { week: string[]; jobsFor: (d: string) => Job[]; ho
       </nav>
       {p.holiday && <Alert tone="warning">Closed: {p.holiday}</Alert>}
       <div className="flex items-center justify-between gap-3 text-[13px] text-muted-foreground">
-        <span>
-          {jobs.length === 1 ? "1 job" : `${jobs.length} jobs`}
-          {p.showMoney && jobs.length > 0 && `, ${formatMoney(total, "CAD", { showCents: false })}`}
+        <span className="flex min-w-0 items-center gap-2">
+          <span className="truncate">
+            {jobs.length === 1 ? "1 job" : `${jobs.length} jobs`}
+            {p.showMoney && jobs.length > 0 && `, ${formatMoney(total, "CAD", { showCents: false })}`}
+          </span>
+          {p.weather?.days[p.anchor] && <WxChip view={p.weather.days[p.anchor]} small />}
         </span>
         <span className="flex items-center gap-4">
           {jobs.length > 0 && (
@@ -541,34 +598,45 @@ function PhoneDay(p: Props & { week: string[]; jobsFor: (d: string) => Job[]; ho
         </Card>
       ) : (
         <ol className="space-y-2">
-          {jobs.map((j) => (
-            <li key={j.id}>
-              <Link href={`/jobs/${j.id}`} className={cn("flex gap-3 rounded-2xl border border-border bg-surface p-3 active:bg-surface-2", j.status === "completed" && "opacity-60")}>
-                <div className="w-[58px] shrink-0 pt-0.5 text-[12.5px] leading-tight">
-                  <p className="font-semibold tabular">{time(j.startsAt!)}</p>
-                  {j.endsAt && <p className="tabular text-muted-foreground">{time(j.endsAt)}</p>}
-                </div>
-                <span className="w-1 shrink-0 rounded-full" style={{ background: j.color ?? "var(--primary)" }} aria-hidden />
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-start justify-between gap-2">
-                    <p className="truncate text-[15px] font-semibold">{j.customerName}</p>
-                    {p.showMoney && <p className="shrink-0 text-[13px] tabular text-muted-foreground">{formatMoney(j.totalCents, "CAD", { showCents: false })}</p>}
+          {jobs.map((j) => {
+            const wx = jobWx(p, j);
+            return (
+              <li key={j.id}>
+                <Link href={`/jobs/${j.id}`} className={cn("flex gap-3 rounded-2xl border border-border bg-surface p-3 active:bg-surface-2", j.status === "completed" && "opacity-60")}>
+                  <div className="w-[58px] shrink-0 pt-0.5 text-[12.5px] leading-tight">
+                    <p className="font-semibold tabular">{time(j.startsAt!)}</p>
+                    {j.endsAt && <p className="tabular text-muted-foreground">{time(j.endsAt)}</p>}
                   </div>
-                  {j.title && <p className="truncate text-[13.5px]">{j.title}</p>}
-                  {j.address && (
-                    <p className="mt-0.5 flex items-center gap-1 truncate text-[12.5px] text-muted-foreground">
-                      <MapPin className="size-3.5 shrink-0" aria-hidden />
-                      <span className="truncate">{j.address}</span>
-                    </p>
-                  )}
-                  <div className="mt-2 flex items-center justify-between gap-2">
-                    <span className="truncate text-[12.5px] text-muted-foreground">{j.assignees.map((a) => a.name.split(" ")[0]).join(", ") || "Unassigned"}</span>
-                    <JobStatusBadge status={j.status} />
+                  <span className="w-1 shrink-0 rounded-full" style={{ background: j.color ?? "var(--primary)" }} aria-hidden />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="truncate text-[15px] font-semibold">{j.customerName}</p>
+                      {p.showMoney && <p className="shrink-0 text-[13px] tabular text-muted-foreground">{formatMoney(j.totalCents, "CAD", { showCents: false })}</p>}
+                    </div>
+                    {j.title && <p className="truncate text-[13.5px]">{j.title}</p>}
+                    {j.address && (
+                      <p className="mt-0.5 flex items-center gap-1 truncate text-[12.5px] text-muted-foreground">
+                        <MapPin className="size-3.5 shrink-0" aria-hidden />
+                        <span className="truncate">{j.address}</span>
+                      </p>
+                    )}
+                    {wx && wx.verdict.level !== "ok" && (
+                      <p aria-hidden className={cn("mt-0.5 text-[12.5px] font-medium", wx.verdict.level === "bad" ? "text-danger" : WATCH_TEXT)}>
+                        {wx.verdict.reasons.join(" · ")}
+                      </p>
+                    )}
+                    <div className="mt-2 flex items-center justify-between gap-2">
+                      <span className="truncate text-[12.5px] text-muted-foreground">{j.assignees.map((a) => a.name.split(" ")[0]).join(", ") || "Unassigned"}</span>
+                      <span className="flex shrink-0 items-center gap-1.5">
+                        {wx && <WxChip view={wx} small />}
+                        <JobStatusBadge status={j.status} />
+                      </span>
+                    </div>
                   </div>
-                </div>
-              </Link>
-            </li>
-          ))}
+                </Link>
+              </li>
+            );
+          })}
         </ol>
       )}
     </div>
@@ -585,7 +653,14 @@ function DayGrid(
     routeUrl: string | null;
   },
 ) {
-  const columns = [...p.members.map((m) => ({ id: m.userId as string | null, name: m.name, color: m.color })), { id: null, name: "Unassigned", color: null }];
+  // Someone no longer on the team can still be on a job that day: they get a column too, so the job doesn't vanish.
+  const former = new Map<string, string>();
+  for (const j of p.jobs) for (const a of j.assignees) if (!p.members.some((m) => m.userId === a.id)) former.set(a.id, a.name);
+  const columns = [
+    ...p.members.map((m) => ({ id: m.userId as string | null, name: m.name, color: m.color, former: false })),
+    ...[...former].map(([id, name]) => ({ id: id as string | null, name, color: null, former: true })),
+    { id: null, name: "Unassigned", color: null, former: false },
+  ];
   const total = p.jobs.reduce((s, j) => s + j.totalCents, 0);
   return (
     <div className="space-y-3">
@@ -594,6 +669,7 @@ function DayGrid(
         <span>
           {p.jobs.length} jobs{p.showMoney && ` · ${formatMoney(total)} booked`}
         </span>
+        {p.weather?.days[p.day] && <WxChip view={p.weather.days[p.day]} label />}
         {p.routeUrl && (
           <a href={p.routeUrl} target="_blank" rel="noreferrer" className={buttonVariants({ variant: "secondary", size: "sm" })}>
             <MapIcon /> Open route in Google Maps
@@ -617,6 +693,7 @@ function DayGrid(
               return (
                 <div key={c.id ?? "none"} className="flex flex-1 items-center gap-1.5 border-l border-border px-2 py-2 text-[12.5px] font-semibold">
                   {c.id && <Avatar name={c.name} color={c.color} size={20} />} <span className="truncate">{c.name}</span>
+                  {c.former && <span className="shrink-0 font-normal text-muted-foreground">Deactivated</span>}
                   <span className="ml-auto font-normal text-muted-foreground">{cj.length}</span>
                 </div>
               );
@@ -638,7 +715,9 @@ function DayGrid(
                 onDrop={p.onDrop}
                 onPick={p.onPick}
                 canSchedule={p.canSchedule}
-                assigneeId={c.id}
+                // A drop on a former teammate's column changes the time only, never hands them the job.
+                assigneeId={c.former ? undefined : c.id}
+                weather={p.weather}
               />
             ))}
           </div>
@@ -677,9 +756,12 @@ function MonthGrid(p: Props & { days: string[]; jobsFor: (d: string) => Job[]; h
               className={cn("min-h-28 border-b border-r border-border p-1.5", d.slice(0, 7) !== month && "bg-surface-2/40 text-muted-foreground", d === today && "bg-primary-soft/40")}
             >
               <div className="mb-1 flex items-center justify-between">
-                <Link href={`/calendar?view=day&date=${d}`} className="text-[12px] font-semibold hover:underline">
-                  {Number(d.slice(8))}
-                </Link>
+                <span className="flex items-center gap-1">
+                  <Link href={`/calendar?view=day&date=${d}`} className="text-[12px] font-semibold hover:underline">
+                    {Number(d.slice(8))}
+                  </Link>
+                  {p.weather?.days[d] && <WxBadge view={p.weather.days[d]} />}
+                </span>
                 {p.showMoney && total > 0 && <span className="text-[10.5px] tabular text-muted-foreground">{formatMoney(total, "CAD", { compact: true })}</span>}
               </div>
               {p.holidayMap.get(d) && <p className="truncate text-[10.5px] text-warning">{p.holidayMap.get(d)}</p>}

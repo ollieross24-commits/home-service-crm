@@ -5,6 +5,7 @@ import { requirePagePermission } from "@/server/auth/context";
 import { can } from "@/server/domain/_core/actor";
 import { calendarJobs } from "@/server/domain/jobs";
 import { getOrganization, listHolidays } from "@/server/domain/organizations";
+import { jobsWeather } from "@/server/domain/weather";
 import { schedulingOptions } from "../jobs/jobs-data";
 import { CalendarView } from "./calendar-view";
 
@@ -38,6 +39,8 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   weekFrom.setHours(0, 0, 0, 0);
   const [fetchFrom, fetchTo] = view === "day" ? [weekFrom, addDays(weekFrom, 7)] : [from, to];
   const [jobs, opts, holidays] = await Promise.all([calendarJobs(actor, new Date(fetchFrom.getTime()), new Date(fetchTo.getTime())), schedulingOptions(actor), listHolidays(actor)]);
+  // The forecast for the booked jobs on screen and the days ahead. It's extra: without it the calendar shows as before.
+  const wx = await jobsWeather(actor, jobs.scheduled).catch(() => null);
   const serialize = (j: (typeof jobs.scheduled)[number]) => ({
     id: j.id,
     number: j.number,
@@ -73,6 +76,11 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
       dayStartHour={Math.max(0, minOpen - 1)}
       dayEndHour={Math.min(24, maxClose + 1)}
       holidays={holidays.map((h) => ({ date: h.date, name: h.name }))}
+      weather={
+        wx?.located
+          ? { jobs: wx.jobs, days: Object.fromEntries(Object.entries(wx.days).flatMap(([d, v]) => (v.summary ? [[d, { summary: v.summary, verdict: v.verdict }]] : []))) }
+          : null
+      }
       canSchedule={can(actor, "calendar.schedule")}
       canCreate={can(actor, "jobs.create")}
       showMoney={can(actor, "jobs.view_prices") || can(actor, "jobs.view")}

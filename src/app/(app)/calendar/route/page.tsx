@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { TZDate } from "@date-fns/tz";
 import { addDays } from "date-fns";
-import { CalendarDays, ChevronLeft, ChevronRight, Route as RouteIcon, TrendingDown, UserRound } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, CloudSun, Route as RouteIcon, TrendingDown, UserRound } from "lucide-react";
 import { requirePagePermission } from "@/server/auth/context";
 import { routeJobs } from "@/server/domain/jobs";
 import { buttonVariants } from "@/components/ui/button";
@@ -56,6 +56,9 @@ export default async function RoutePlanPage({ searchParams }: { searchParams: Pr
             </div>
             <Link href={`/calendar?view=day&date=${date}`} className={buttonVariants({ variant: "secondary" })}>
               <CalendarDays /> Calendar
+            </Link>
+            <Link href="/calendar/weather" className={buttonVariants({ variant: "secondary" })}>
+              <CloudSun /> Weather
             </Link>
           </>
         }

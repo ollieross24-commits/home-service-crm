@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { Suspense } from "react";
 import { AlertTriangle, CalendarX, CheckCircle2, Clock, FileClock, ListTodo, UserX } from "lucide-react";
 import { and, count, eq, gt, isNotNull } from "drizzle-orm";
 import { TZDate } from "@date-fns/tz";
@@ -35,6 +36,7 @@ import { JobStatusBadge } from "@/components/crm/status";
 import { RevenuePanel } from "./revenue-panel";
 import { FirstWeek } from "./first-week";
 import { DemoPrompt } from "./demo-prompt";
+import { JobWeather, NextSevenDays, NextSevenDaysWithWeather, TodayWeather } from "./weather";
 import { listDemoBusinesses } from "@/server/domain/platform";
 import { systemDb } from "@/server/db/client";
 
@@ -125,6 +127,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       b.v += u.totalCents;
     }
   }
+  const week7 = days7.map((k) => ({ day: k, ...byDay.get(k)! }));
   const attention = [
     { n: d.attention.unscheduled, label: "jobs waiting to be scheduled", href: "/calendar", icon: CalendarX },
     { n: d.attention.lateJobs, label: "past jobs not marked done", href: "/jobs?status=", icon: Clock },
@@ -151,6 +154,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             {attention.length ? ` · ${plural(attention.reduce((s, a) => s + a.n, 0), "thing needs", "things need")} attention` : ""}
           </p>
         </div>
+        <Suspense fallback={null}>
+          <TodayWeather />
+        </Suspense>
       </div>
 
       {showDemo && <DemoPrompt hasDemo={hasDemo} />}
@@ -218,6 +224,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
                         <Avatar key={a.id} name={a.name} size={22} className="ring-2 ring-surface" />
                       ))}
                     </div>
+                    <Suspense fallback={null}>
+                      <JobWeather id={j.id} />
+                    </Suspense>
                     <JobStatusBadge status={j.status} />
                     {d.showMoney && <span className="hidden w-20 text-right text-[13px] tabular md:block">{formatMoney(j.totalCents)}</span>}
                   </Link>
@@ -246,25 +255,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       </div>
 
       <div className="grid gap-5 xl:grid-cols-3">
-        <Card>
-          <CardHeader title="Next 7 days" />
-          <ul className="divide-y divide-border">
-            {days7.map((k, i) => {
-              const b = byDay.get(k)!;
-              return (
-                <li key={k}>
-                  <Link href={`/calendar?view=day&date=${k}`} className="flex items-center justify-between px-5 py-2 text-[13.5px] hover:bg-surface-2/60">
-                    <span className={cn(i === 0 && "font-semibold")}>{i === 0 ? "Today" : fmtTz(`${k}T12:00:00Z`, "UTC", "EEE, MMM d")}</span>
-                    <span className="text-muted-foreground">
-                      {b.n} job{b.n === 1 ? "" : "s"}
-                      {d.showMoney && b.v > 0 && <span className="ml-2 tabular">{formatMoney(b.v, "CAD", { showCents: false })}</span>}
-                    </span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </Card>
+        <Suspense fallback={<NextSevenDays rows={week7} week={null} showMoney={d.showMoney} canReview={false} />}>
+          <NextSevenDaysWithWeather rows={week7} showMoney={d.showMoney} />
+        </Suspense>
 
         <Card>
           <CardHeader title="Crew today" />

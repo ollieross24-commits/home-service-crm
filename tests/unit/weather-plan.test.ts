@@ -96,6 +96,21 @@ describe("planMoves", () => {
     expect(hhmm(moves.get("king2")![0].start)).toBe("11:00");
   });
 
+  it("doesn't route a job past one that's about to move off a wet morning", () => {
+    // The 16th is wet until noon. Queen Street's 9:00 job there is waiting to move too, so it's no route to join.
+    const wetMorning = (_j: PlanJob, s: number): SlotWeather => (s < at("2026-12-16", "12:00") ? "bad" : "ok");
+    const jobs = [job("king", "2026-12-15", "09:00", KING), job("queen", "2026-12-16", "09:00", QUEEN)];
+    const moves = plan(jobs, ["king", "queen"], { days: [{ day: "2026-12-16", open: 480, close: 1020 }], weather: wetMorning });
+    const king = moves.get("king")![0];
+    expect(hhmm(king.start)).toBe("12:00");
+    expect(king.near).toBeNull();
+    expect(king.booked).toBe(0);
+    // Once King Street has its new time, Queen Street can follow it.
+    const queen = moves.get("queen")![0];
+    expect(hhmm(queen.start)).toBe("13:00");
+    expect(queen.near?.id).toBe("king");
+  });
+
   it("only counts the same people's jobs as clashes", () => {
     const jobs = [job("other-crew", "2026-12-16", "09:00", QUEEN, ["u2"]), job("king", "2026-12-15", "09:00", KING, ["u1"])];
     const best = plan(jobs, ["king"]).get("king")![0];

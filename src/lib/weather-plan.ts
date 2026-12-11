@@ -116,7 +116,8 @@ const pinned = (j: PlanJob): j is PlanJob & LatLng => j.lat != null && j.lng != 
 /**
  * New times for `move` (job ids, handled in order), best first. Each job takes its best choice before the next
  * is planned, so two moved jobs never land in the same slot and a second job can follow the first to the same
- * street. A job can stay on its own day at a drier time.
+ * street. A job can stay on its own day at a drier time. Jobs still waiting for a new time keep their slot, so
+ * nothing is planned on top of them, but they aren't a route to join: they're probably leaving it.
  */
 export function planMoves(o: {
   tz: string;
@@ -132,6 +133,7 @@ export function planMoves(o: {
   keep?: number;
 }): Map<string, MoveChoice[]> {
   const placed = new Map(o.jobs.map((j) => [j.id, j]));
+  const waiting = new Set(o.move);
   const out = new Map<string, MoveChoice[]>();
   for (const id of o.move) {
     const job = placed.get(id);
@@ -145,6 +147,7 @@ export function planMoves(o: {
       const dayStart = localMs(d.day, 0, o.tz);
       const dayEnd = localMs(d.day, 24 * 60, o.tz);
       const sameDay = [...placed.values()].filter((j) => mine(j) && j.startsAt < dayEnd && j.endsAt > dayStart).sort((a, b) => a.startsAt - b.startsAt);
+      const staying = sameDay.filter((j) => !waiting.has(j.id));
       const base = {
         day: d.day,
         tz: o.tz,
@@ -168,7 +171,7 @@ export function planMoves(o: {
       if (start == null) continue;
       // Staying on the same day only makes sense at a different time.
       if (d.day === fromDay && start === job.startsAt) continue;
-      const route = sameDay.filter(pinned);
+      const route = staying.filter(pinned);
       const detourKm = pinned(job) ? insertionKm(route, job) : null;
       let near: MoveChoice["near"] = null;
       if (pinned(job)) {
@@ -177,7 +180,7 @@ export function planMoves(o: {
           if (!near || km < near.km) near = { id: r.id, km };
         }
       }
-      const choice = { day: d.day, start, weather, detourKm, near, booked: sameDay.length };
+      const choice = { day: d.day, start, weather, detourKm, near, booked: staying.length };
       choices.push({ choice, cost: choiceCost(choice, fromDay) });
     }
     choices.sort((a, b) => a.cost - b.cost || a.choice.start - b.choice.start);
@@ -186,7 +189,10 @@ export function planMoves(o: {
       id,
       choices.slice(0, o.keep ?? 3).map((c) => c.choice),
     );
-    if (best) placed.set(id, { ...job, startsAt: best.start, endsAt: best.start + duration * 60_000 });
+    if (best) {
+      placed.set(id, { ...job, startsAt: best.start, endsAt: best.start + duration * 60_000 });
+      waiting.delete(id);
+    }
   }
   return out;
 }

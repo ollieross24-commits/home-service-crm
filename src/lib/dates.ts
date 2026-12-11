@@ -31,3 +31,9 @@ export function shiftIsoDay(day: string, n: number) {
   const [y, m, d] = day.split("-").map(Number);
   return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
 }
+
+/** "9:00 – 11:30 AM", or "11:00 AM – 1:00 PM" across noon, on the clock of a time zone. */
+export function timeRangeInTz(start: Date | string | number, end: Date | string | number, tz: string) {
+  const same = formatInTz(start, tz, "a") === formatInTz(end, tz, "a");
+  return `${formatInTz(start, tz, same ? "h:mm" : "h:mm a")} – ${formatInTz(end, tz, "h:mm a")}`;
+}

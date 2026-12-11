@@ -310,6 +310,8 @@ export function wxRules(industries: readonly string[] | undefined, saved: WxSett
 
 export type WxLevel = "ok" | "watch" | "bad";
 export type WxVerdict = { level: WxLevel; reasons: string[] };
+/** The weather over a stretch of time and whether work should go ahead in it. */
+export type WxView = { summary: WxSummary; verdict: WxVerdict };
 
 const OK: WxVerdict = { level: "ok", reasons: [] };
 

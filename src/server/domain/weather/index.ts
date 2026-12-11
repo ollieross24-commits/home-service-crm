@@ -1,10 +1,10 @@
 import "server-only";
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { Tx } from "@/server/db/client";
-import { addresses, organizations, type BusinessHours } from "@/server/db/schema";
+import { addresses, customers, organizations, type BusinessHours } from "@/server/db/schema";
 import { forecasts } from "@/server/integrations/weather";
 import { haversineKm } from "@/lib/route-plan";
-import { shiftIsoDay, todayIso } from "@/lib/dates";
+import { formatInTz, shiftIsoDay, todayIso } from "@/lib/dates";
 import {
   forecastDays,
   judge,
@@ -16,9 +16,10 @@ import {
   type WxDay,
   type WxPoint,
   type WxRules,
-  type WxSummary,
-  type WxVerdict,
+  type WxView,
 } from "@/lib/weather";
+
+export type { WxView };
 import { planMoves, type MoveChoice, type PlanDay, type PlanJob, type SlotWeather } from "@/lib/weather-plan";
 import { query } from "../_core/command";
 import { can, type Actor } from "../_core/actor";
@@ -40,13 +41,12 @@ const toMin = (hhmm: string) => {
   return h * 60 + (m || 0);
 };
 
-/** The weather over a stretch of time and whether work should go ahead in it. */
-export type WxView = { summary: WxSummary; verdict: WxVerdict };
 type Spot = { lat: number | null; lng: number | null };
 type Booked = Spot & { startsAt: Date | string | null; endsAt: Date | string | null };
 
 type WxContext = {
   tz: string;
+  business: string;
   hours: BusinessHours;
   holidays: Map<string, string>;
   rules: WxRules | null;
@@ -81,9 +81,10 @@ export async function orgArea(tx: Tx, organizationId: string): Promise<WxCell | 
 
 async function loadContext(tx: Tx, organizationId: string): Promise<WxContext> {
   const sched = await loadSchedulingRules(tx, organizationId);
-  const [org] = await tx.select({ industries: organizations.industries }).from(organizations).where(eq(organizations.id, organizationId));
+  const [org] = await tx.select({ industries: organizations.industries, name: organizations.name }).from(organizations).where(eq(organizations.id, organizationId));
   return {
     tz: sched.timezone,
+    business: org?.name ?? "",
     hours: sched.businessHours,
     holidays: sched.holidays,
     rules: wxRules(org?.industries, sched.settings?.weather),
@@ -209,6 +210,74 @@ type RouteRow = Awaited<ReturnType<typeof routeJobs>>[number];
 const planJob = (r: RouteRow): PlanJob | null =>
   r.startsAt && r.endsAt ? { id: r.id, startsAt: r.startsAt.getTime(), endsAt: r.endsAt.getTime(), lat: r.lat, lng: r.lng, assigneeIds: r.assignees.map((a) => a.id) } : null;
 
+export type WxWeekDay = WxDay & { jobs: number; bad: number; watch: number };
+export type WxWeek = {
+  /** False when there's no forecast to show (nothing on the map yet, or MET unreachable with nothing stored). */
+  located: boolean;
+  rules: WxRules | null;
+  /** The next hour in the business's area. */
+  next: WxView | null;
+  /** Today and the six days after it, over working hours, with the booked jobs the weather puts at risk. */
+  days: WxWeekDay[];
+  /** Weather for each booked job this week, by job id. */
+  jobs: Record<string, WxView>;
+  /** Booked jobs this week the weather will probably stop. */
+  flagged: number;
+};
+
+/** The week ahead in the business's area, and how the weather lines up with what's booked. */
+export async function weekWeather(actor: Actor): Promise<WxWeek> {
+  const tz = actor.timezone;
+  const today = todayIso(tz);
+  const from = new Date(localMs(today, 0, tz));
+  const to = new Date(localMs(shiftIsoDay(today, WX_DAYS), 0, tz));
+  const [ctx, rows] = await Promise.all([
+    query(actor, null, (tx) => loadContext(tx, actor.organizationId)),
+    can(actor, "calendar.view") ? routeJobs(actor, from, to) : Promise.resolve([] as RouteRow[]),
+  ]);
+  const kit = await kitFor(ctx, rows);
+  const jobs: Record<string, WxView> = {};
+  for (const r of rows) {
+    const view = kit.job(r);
+    if (view) jobs[r.id] = view;
+  }
+  const days = countDays(kit, rows, jobs);
+  const flagged = days.reduce((n, d) => n + d.bad, 0);
+  return { located: kit.ready, rules: ctx.rules, next: kit.slot(null, kit.now, kit.now + HOUR), days, jobs, flagged };
+}
+
+/** The week's days in the area, each with how many booked jobs fall on it and how many of those the weather puts at risk. */
+function countDays(kit: WeatherKit, rows: readonly RouteRow[], views: Record<string, WxView>): WxWeekDay[] {
+  const days: WxWeekDay[] = kit.days(WX_DAYS).map((d) => ({ ...d, jobs: 0, bad: 0, watch: 0 }));
+  const byDay = new Map(days.map((d) => [d.day, d]));
+  for (const r of rows) {
+    if (!r.startsAt) continue;
+    const d = byDay.get(formatInTz(r.startsAt, kit.tz, "yyyy-MM-dd"));
+    if (!d) continue;
+    d.jobs++;
+    const level = views[r.id]?.verdict.level;
+    if (level === "bad") d.bad++;
+    else if (level === "watch") d.watch++;
+  }
+  return days;
+}
+
+/** Weather for a list of jobs (a calendar range, a job list), by job id, plus the area's days over the same span. */
+export async function jobsWeather(
+  actor: Actor,
+  list: readonly (Booked & { id: string })[],
+): Promise<{ located: boolean; jobs: Record<string, WxView>; days: Record<string, WxDay> }> {
+  const kit = await weatherKit(actor, list);
+  const jobs: Record<string, WxView> = {};
+  for (const j of list) {
+    const v = kit.job(j);
+    if (v) jobs[j.id] = v;
+  }
+  const days: Record<string, WxDay> = {};
+  for (const d of kit.days(WX_DAYS)) if (d.summary) days[d.day] = d;
+  return { located: kit.ready, jobs, days };
+}
+
 /** A suggested new time, ready for the page. */
 export type WxMove = {
   day: string;
@@ -243,6 +312,8 @@ export type WxBoardJob = {
   title: string | null;
   status: string;
   customerName: string;
+  /** For "Hi Ann" in a text; null for a business with no contact name. */
+  firstName: string | null;
   customerPhone: string | null;
   address: string | null;
   startsAt: string;
@@ -256,9 +327,11 @@ export type WxBoardJob = {
 
 export type WxBoard = {
   tz: string;
+  /** The business's name, for the text that proposes a new time. */
+  business: string;
   rules: WxRules | null;
   located: boolean;
-  days: WxDay[];
+  days: WxWeekDay[];
   bad: WxBoardJob[];
   watch: WxBoardJob[];
   canMove: boolean;
@@ -299,6 +372,15 @@ export async function weatherBoard(actor: Actor): Promise<WxBoard> {
         })
       : new Map<string, MoveChoice[]>();
 
+  const firstNames = new Map<string, string | null>();
+  const ids = [...new Set(bad.map((x) => x.r.customerId).filter((id): id is string => Boolean(id)))];
+  if (ids.length) {
+    const found = await query(actor, null, (tx) =>
+      tx.select({ id: customers.id, firstName: customers.firstName }).from(customers).where(and(eq(customers.organizationId, actor.organizationId), inArray(customers.id, ids))),
+    );
+    for (const c of found) firstNames.set(c.id, c.firstName?.trim() || null);
+  }
+
   const card = ({ r, view }: { r: RouteRow; view: WxView }): WxBoardJob => {
     const duration = Math.round((r.endsAt!.getTime() - r.startsAt!.getTime()) / 60_000);
     return {
@@ -307,6 +389,7 @@ export async function weatherBoard(actor: Actor): Promise<WxBoard> {
       title: r.title,
       status: r.status,
       customerName: r.customerName,
+      firstName: (r.customerId && firstNames.get(r.customerId)) || null,
       customerPhone: r.customerPhone,
       address: r.address,
       startsAt: r.startsAt!.toISOString(),
@@ -317,11 +400,14 @@ export async function weatherBoard(actor: Actor): Promise<WxBoard> {
       moves: (plans.get(r.id) ?? []).map((c) => toMove(c, duration, r, kit, rows)),
     };
   };
+  const views: Record<string, WxView> = {};
+  for (const x of looked) views[x.r.id] = x.view;
   return {
     tz: ctx.tz,
+    business: ctx.business,
     rules: ctx.rules,
     located: kit.ready,
-    days: kit.days(WX_DAYS),
+    days: countDays(kit, rows, views),
     bad: bad.map(card),
     watch: watch.map(card),
     canMove,
