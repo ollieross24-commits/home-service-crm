@@ -9,7 +9,7 @@ import { formatPhone } from "@/lib/phone";
 import { cn } from "@/lib/utils";
 import { submitQuoteAction } from "./actions";
 
-export function QuoteForm({ slug, org, services, src, embed, tracking }: { slug: string; org: { name: string; phone: string | null; email: string | null; logoUrl: string | null }; services: string[]; src: "qr" | "website"; embed: boolean; tracking?: string | null }) {
+export function QuoteForm({ slug, org, services, src, embed, tracking, referral }: { slug: string; org: { name: string; phone: string | null; email: string | null; logoUrl: string | null }; services: string[]; src: "qr" | "website"; embed: boolean; tracking?: string | null; referral?: string | null }) {
   const [done, setDone] = useState(false);
   return (
     <div className={cn("mx-auto w-full max-w-xl", embed && "max-w-none")}>
@@ -19,6 +19,7 @@ export function QuoteForm({ slug, org, services, src, embed, tracking }: { slug:
           {org.logoUrl && <img src={org.logoUrl} alt="" className="mx-auto mb-3 h-14 w-auto" />}
           <h1 className="text-2xl font-semibold">{org.name}</h1>
           <p className="text-muted-foreground">Request a free quote</p>
+          {referral && <p className="mx-auto mt-2 w-fit rounded-full bg-primary/10 px-3 py-1 text-[13px] font-medium text-primary">A neighbour sent you here</p>}
         </header>
       )}
       <Card>
@@ -40,6 +41,7 @@ export function QuoteForm({ slug, org, services, src, embed, tracking }: { slug:
               <input type="hidden" name="slug" value={slug} />
               <input type="hidden" name="src" value={src} />
               {tracking && <input type="hidden" name="t" value={tracking} />}
+              {referral && <input type="hidden" name="ref" value={referral} />}
               <div aria-hidden className="absolute -left-[9999px] h-0 overflow-hidden">
                 <label>
                   Leave this empty <input type="text" name="website" tabIndex={-1} autoComplete="off" />

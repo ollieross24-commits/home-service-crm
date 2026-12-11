@@ -237,11 +237,15 @@ export const convertLead = defineCommand({
         email: lead.email,
         phone: lead.phone,
         leadSourceId: lead.sourceId,
+        referredByCustomerId: lead.referredByCustomerId,
         address: lead.addressLine1 ? { line1: lead.addressLine1, city: lead.city, province: lead.province, postalCode: lead.postalCode, lat: lead.lat, lng: lead.lng } : null,
       });
       customerId = created.id;
       addressId = created.addressId;
     }
+    // An existing customer who came through someone's link is credited to that person, but never over a referrer already on file.
+    if (input.existingCustomerId && lead.referredByCustomerId && lead.referredByCustomerId !== customerId)
+      await tx.update(customers).set({ referredByCustomerId: lead.referredByCustomerId }).where(and(eq(customers.id, customerId!), eq(customers.organizationId, actor.organizationId), isNull(customers.referredByCustomerId)));
     if (lead.marketingConsentAt)
       await tx.update(customers).set({ marketingConsentAt: lead.marketingConsentAt, marketingConsentSource: lead.marketingConsentSource }).where(and(eq(customers.id, customerId!), isNull(customers.marketingConsentAt)));
     const [won] = await tx.select({ id: leadStages.id }).from(leadStages).where(and(eq(leadStages.organizationId, actor.organizationId), eq(leadStages.kind, "won"))).orderBy(asc(leadStages.sortOrder)).limit(1);

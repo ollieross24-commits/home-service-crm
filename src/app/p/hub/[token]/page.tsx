@@ -6,6 +6,7 @@ import { getCustomerHub } from "@/server/domain/customers/hub";
 import { formatMoney } from "@/lib/money";
 import { formatInTz } from "@/lib/dates";
 import { cn } from "@/lib/utils";
+import { ReferCard } from "./refer-card";
 
 export const metadata: Metadata = { title: "Your account" };
 
@@ -87,6 +88,8 @@ export default async function CustomerHubPage({ params }: { params: Promise<{ to
           ))}
         </Section>
       )}
+
+      {d.referral && <ReferCard url={d.referral.url} reward={d.referral.reward} company={d.org.name} />}
 
       <section className="rounded-xl border border-border bg-surface p-4">
         <p className="text-[15px] font-semibold">Need something else done?</p>

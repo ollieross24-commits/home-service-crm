@@ -8,6 +8,7 @@ import { optEmail, optText } from "../_core/schemas";
 import { createLead } from "../leads";
 import { rateLimit } from "@/server/security/rate-limit";
 import { trackingLinkFor } from "../marketing/tracking";
+import { isSelfReferral, REFERRAL_CODE_RE, referralsOn, resolveReferrer } from "../referrals";
 import type { Result } from "../_core/errors";
 import { appUrl } from "@/lib/app-url";
 
@@ -38,6 +39,8 @@ const input = z
     src: z.enum(["qr", "website"]).optional().catch(undefined),
     /** Tracked QR code the visitor came through. */
     t: z.string().max(16).optional().catch(undefined),
+    /** A customer's "refer a neighbour" code. Anything that isn't a well-formed code is dropped. */
+    ref: z.string().regex(REFERRAL_CODE_RE).optional().catch(undefined),
   })
   .refine((v) => v.phone || v.email, { message: "Enter a phone number or email so we can reach you", path: ["phone"] });
 
@@ -56,7 +59,14 @@ export async function submitQuoteRequest(slug: string, raw: unknown, meta: { ip:
   const [org] = await db.select().from(organizations).where(and(eq(organizations.slug, slug), isNull(organizations.deletedAt)));
   if (!org) return { ok: false, error: { code: "NOT_FOUND", message: "This form isn't available." } };
   const link = await trackingLinkFor(org.id, v.t);
-  const [source] = await db.select({ id: leadSources.id }).from(leadSources).where(and(eq(leadSources.organizationId, org.id), eq(leadSources.key, v.src === "qr" || link ? "qr" : "website")));
+  // A referral counts only inside this business, only while referrals are on, and never for the referrer themselves.
+  const referrer = referralsOn(org.settings) ? await resolveReferrer(org.id, v.ref) : null;
+  const credited = referrer && !isSelfReferral(referrer, v) ? referrer : null;
+  const [source] = await db
+    .select({ id: leadSources.id })
+    .from(leadSources)
+    .where(and(eq(leadSources.organizationId, org.id), eq(leadSources.key, credited ? "referral" : v.src === "qr" || link ? "qr" : "website")));
+  const [fallbackSource] = credited && !source ? await db.select({ id: leadSources.id }).from(leadSources).where(and(eq(leadSources.organizationId, org.id), eq(leadSources.key, "website"))) : [];
   const [first, ...rest] = v.name.split(/\s+/);
   const actor = systemActor(org);
   const r = await createLead(actor, {
@@ -68,14 +78,15 @@ export async function submitQuoteRequest(slug: string, raw: unknown, meta: { ip:
     city: v.city,
     province: v.address ? (org.province ?? null) : null,
     servicesInterested: v.services,
-    message: link ? [link.offer ? `Came from "${link.name}" (offer: ${link.offer})` : `Came from "${link.name}"`, v.message].filter(Boolean).join("\n\n") : v.message,
-    sourceId: source?.id ?? null,
+    message: [credited ? `Referred by ${credited.name}` : null, link ? (link.offer ? `Came from "${link.name}" (offer: ${link.offer})` : `Came from "${link.name}"`) : null, v.message].filter(Boolean).join("\n\n") || null,
+    sourceId: source?.id ?? fallbackSource?.id ?? null,
     utmSource: v.src ?? "website",
     utmCampaign: link?.name ?? null,
     allowDuplicate: true,
   } as never);
   if (!r.ok) return r;
   if (link) await db.update(leads).set({ trackingLinkId: link.id }).where(eq(leads.id, r.data.id));
+  if (credited) await db.update(leads).set({ referredByCustomerId: credited.id }).where(eq(leads.id, r.data.id));
   if (v.marketingConsent) await db.update(leads).set({ marketingConsentAt: new Date(), marketingConsentSource: `Quote form (${v.src ?? "website"})` }).where(eq(leads.id, r.data.id));
   return { ok: true, data: { ok: true } };
 }

@@ -8,6 +8,7 @@ import { generateToken } from "@/server/auth/tokens";
 import { defineCommand } from "../_core/command";
 import { notFound } from "../_core/errors";
 import { appUrl } from "@/lib/app-url";
+import { referralCardFor } from "../referrals";
 
 /**
  * The client hub: one private link per customer showing their quotes, invoices, plans and upcoming visits, each
@@ -42,7 +43,7 @@ export async function getCustomerHub(token: string) {
   const [c] = await db.select().from(customers).where(and(eq(customers.portalToken, token), isNull(customers.deletedAt)));
   if (!c) return null;
   const [org] = await db
-    .select({ name: organizations.name, slug: organizations.slug, phone: organizations.phone, email: organizations.email, logoUrl: organizations.logoUrl, timezone: organizations.timezone })
+    .select({ name: organizations.name, slug: organizations.slug, phone: organizations.phone, email: organizations.email, logoUrl: organizations.logoUrl, timezone: organizations.timezone, settings: organizations.settings })
     .from(organizations)
     .where(eq(organizations.id, c.organizationId));
   const mine = (orgCol: AnyPgColumn, custCol: AnyPgColumn) => and(eq(orgCol, c.organizationId), eq(custCol, c.id));
@@ -71,5 +72,6 @@ export async function getCustomerHub(token: string) {
       .orderBy(asc(jobs.startsAt))
       .limit(10),
   ]);
-  return { org, customer: { name: c.displayName, firstName: c.firstName ?? c.displayName.split(" ")[0] }, quotes, bills, plans, visits };
+  const referral = org ? await referralCardFor(c.id, org.settings) : null;
+  return { org, referral, customer: { name: c.displayName, firstName: c.firstName ?? c.displayName.split(" ")[0] }, quotes, bills, plans, visits };
 }

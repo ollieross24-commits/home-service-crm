@@ -305,6 +305,9 @@ export const mergeCustomers = defineCommand({
     for (const ref of CUSTOMER_REFERENCES) {
       await tx.execute(sql`update ${sql.identifier(ref.table)} set ${sql.identifier(ref.column)} = ${target.id} where ${sql.identifier(ref.column)} = ${source.id} and organization_id = ${actor.organizationId}`);
     }
+    // Referrals follow the merge: people the removed customer referred now point at the one that stays.
+    await tx.execute(sql`update customers set referred_by_customer_id = ${target.id} where referred_by_customer_id = ${source.id} and id <> ${target.id} and organization_id = ${actor.organizationId}`);
+    await tx.execute(sql`update leads set referred_by_customer_id = ${target.id} where referred_by_customer_id = ${source.id} and organization_id = ${actor.organizationId}`);
     await tx.execute(sql`update notes set entity_id = ${target.id} where entity_type = 'customer' and entity_id = ${source.id} and organization_id = ${actor.organizationId}`);
     await tx.execute(sql`update tasks set entity_id = ${target.id} where entity_type = 'customer' and entity_id = ${source.id} and organization_id = ${actor.organizationId}`);
     await tx
@@ -318,6 +321,8 @@ export const mergeCustomers = defineCommand({
         leadSourceId: target.leadSourceId ?? source.leadSourceId,
         customFields: { ...(source.customFields as object), ...(target.customFields as object) },
         cardOnFile: target.cardOnFile || source.cardOnFile,
+        referredByCustomerId: (target.referredByCustomerId ?? source.referredByCustomerId) === target.id ? null : (target.referredByCustomerId ?? source.referredByCustomerId),
+        referralRewardedAt: target.referralRewardedAt ?? source.referralRewardedAt,
       })
       .where(eq(customers.id, target.id));
     await tx.update(customers).set({ mergedIntoId: target.id, archivedAt: new Date(), deletedAt: new Date() }).where(eq(customers.id, source.id));

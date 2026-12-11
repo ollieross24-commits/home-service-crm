@@ -52,6 +52,8 @@ export type OrgSettings = {
   rebookDays?: number;
   /** Weather warnings: the rain, wind and cold that stop work outside. Missing fields use the trade's defaults. */
   weather?: import("@/lib/weather").WxSettings;
+  /** "Refer a neighbour": on lets customers share a personal link from their hub; reward is the thank-you text they see. */
+  referrals?: { enabled: boolean; reward?: string };
   /** Monthly completed-revenue goal shown on the dashboard. */
   monthlyRevenueGoalCents?: number;
   /** A made-up business for looking around: never sends texts or emails, can't take card payments. */

@@ -140,6 +140,10 @@ export const customers = pgTable(
     tags: text("tags").array().notNull().default(sql`'{}'::text[]`),
     leadSourceId: uuid("lead_source_id").references(() => leadSources.id, { onDelete: "set null" }),
     referredByCustomerId: uuid("referred_by_customer_id"),
+    /** The code in this customer's "refer a neighbour" link. Made the first time the link is shown. */
+    referralCode: text("referral_code"),
+    /** The owner marked the thank-you for referring this customer as given. */
+    referralRewardedAt: tstz("referral_rewarded_at"),
     customFields: jsonb("custom_fields").$type<Record<string, unknown>>().notNull().default({}),
     smsOptIn: boolean("sms_opt_in").notNull().default(true),
     emailOptIn: boolean("email_opt_in").notNull().default(true),
@@ -159,6 +163,7 @@ export const customers = pgTable(
     index("customers_org_phone_idx").on(t.organizationId, t.phoneNormalized),
     index("customers_org_email_idx").on(t.organizationId, t.email),
     index("customers_org_created_idx").on(t.organizationId, t.createdAt),
+    uniqueIndex("customers_referral_code_uq").on(t.referralCode),
   ],
 );
 
@@ -283,6 +288,8 @@ export const leads = pgTable(
     utmMedium: text("utm_medium"),
     utmCampaign: text("utm_campaign"),
     trackingLinkId: uuid("tracking_link_id").references(() => trackingLinks.id, { onDelete: "set null" }),
+    /** The customer whose "refer a neighbour" link this person came through. */
+    referredByCustomerId: uuid("referred_by_customer_id"),
     customFields: jsonb("custom_fields").$type<Record<string, unknown>>().notNull().default({}),
     customerId: uuid("customer_id").references(() => customers.id, { onDelete: "set null" }),
     convertedAt: tstz("converted_at"),
