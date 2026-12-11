@@ -8,6 +8,7 @@ export function CustomerLinkButton({ url }: { url: string }) {
   return (
     <Button
       variant="secondary"
+      size="lg"
       onClick={async () => {
         try {
           if (navigator.share && matchMedia("(pointer: coarse)").matches) {

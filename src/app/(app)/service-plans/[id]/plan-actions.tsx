@@ -7,6 +7,7 @@ import {
   Copy,
   FileSignature,
   MoreHorizontal,
+  Plus,
   Repeat,
   Pencil,
   Send,
@@ -102,6 +103,14 @@ export function PlanActions({
         <TextDocButton kind="plan" id={plan.id} label="Text to sign" />
       )}
       {perms.edit && unsigned && <EmailDocButton kind="plan" id={plan.id} label="Email to sign" />}
+      {perms.create && !unsigned && (
+        <Link
+          href={`/service-plans/new?customer=${plan.customerId}`}
+          className={buttonVariants({ variant: "secondary" })}
+        >
+          <Plus /> New plan for this customer
+        </Link>
+      )}
       <Dropdown>
         <DropdownTrigger asChild>
           <Button variant="secondary" size="icon" aria-label="More actions">
@@ -165,14 +174,6 @@ export function PlanActions({
             )}
         </DropdownContent>
       </Dropdown>
-      {perms.create && !unsigned && (
-        <Link
-          href={`/service-plans/new?customer=${plan.customerId}`}
-          className={buttonVariants({ variant: "ghost" })}
-        >
-          New plan for this customer
-        </Link>
-      )}
       {msg && (
         <Alert tone="warning" className="w-full">
           {msg.text}{" "}
@@ -241,10 +242,13 @@ export function SkipVisitButton({
   const router = useRouter();
   const [pending, start] = useTransition();
   return (
+    // The visits table only has room for the icon on a phone. While it works, the spinner takes the icon's place.
     <Button
       variant="ghost"
       size="sm"
       loading={pending}
+      aria-label="Skip visit"
+      className="max-sm:w-8 max-sm:px-0"
       onClick={() =>
         confirm("Skip this visit? No job will be created for it.") &&
         start(async () => {
@@ -254,7 +258,7 @@ export function SkipVisitButton({
         })
       }
     >
-      <SkipForward /> Skip
+      {!pending && <SkipForward />} <span className="max-sm:hidden">Skip</span>
     </Button>
   );
 }

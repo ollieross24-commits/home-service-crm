@@ -146,7 +146,7 @@ export default async function JobPage({
           {can(actor, "jobs.create") && (job.status === "completed" || job.status === "cancelled") && (
             <Link
               href={`/jobs/new?customer=${job.customerId}&again=${job.id}`}
-              className={buttonVariants({ variant: "secondary" })}
+              className={buttonVariants({ variant: "secondary", size: "lg" })}
             >
               <CalendarPlus /> Book again
             </Link>

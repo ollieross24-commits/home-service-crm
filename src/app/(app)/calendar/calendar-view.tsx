@@ -493,7 +493,7 @@ function WeekGrid(
                   {p.holidayMap.get(d) ? <span className="text-warning">{p.holidayMap.get(d)}</span> : `${dj.length} job${dj.length === 1 ? "" : "s"}`}
                   {p.showMoney && total > 0 && <span className="tabular">· {formatMoney(total, "CAD", { showCents: false })}</span>}
                   {route && (
-                    <a href={route} target="_blank" rel="noreferrer" aria-label={`Route for ${d}`} className="ml-auto text-primary">
+                    <a href={route} target="_blank" rel="noreferrer" aria-label={`Open ${format(new Date(`${d}T12:00:00Z`), "EEE, MMM d")} route in Google Maps`} className="ml-auto text-primary">
                       <MapIcon className="size-3.5" />
                     </a>
                   )}
@@ -581,8 +581,8 @@ function PhoneDay(p: Props & { week: string[]; jobsFor: (d: string) => Job[]; ho
             </Link>
           )}
           {p.routeUrl && (
-            <a href={p.routeUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-medium text-primary">
-              <MapIcon className="size-4" aria-hidden /> Route
+            <a href={p.routeUrl} target="_blank" rel="noreferrer" title="Open the day's stops in Google Maps" className="inline-flex items-center gap-1 font-medium text-primary">
+              <MapIcon className="size-4" aria-hidden /> Maps
             </a>
           )}
         </span>

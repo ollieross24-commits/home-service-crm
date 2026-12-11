@@ -199,24 +199,31 @@ export default async function CustomerPage({ params, searchParams }: { params: P
               <Table>
                 <THead>
                   <TR>
-                    <TH>#</TH>
-                    <TH>Job</TH>
-                    <TH>When</TH>
-                    <TH>Status</TH>
+                    <TH className="hidden sm:table-cell">#</TH>
+                    <TH className="pl-5 sm:pl-3">Job</TH>
+                    <TH className="hidden sm:table-cell">When</TH>
+                    <TH className="hidden sm:table-cell">Status</TH>
                     <TH className="text-right">Total</TH>
                   </TR>
                 </THead>
                 <TBody>
                   {[...upcoming, ...data.jobs.filter((j) => !upcoming.includes(j))].slice(0, 25).map((j) => (
                     <TR key={j.id}>
-                      <TD className="tabular text-muted-foreground">{j.number}</TD>
-                      <TD>
+                      <TD className="hidden tabular text-muted-foreground sm:table-cell">{j.number}</TD>
+                      <TD className="pl-5 sm:pl-3">
                         <Link href={`/jobs/${j.id}`} className="font-medium hover:text-primary hover:underline">
                           {j.title ?? "Job"}
                         </Link>
+                        {/* On a phone the number, time and status sit under the title instead of in columns. */}
+                        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-muted-foreground sm:hidden">
+                          <span className="tabular">#{j.number}</span>
+                          <span className="whitespace-nowrap">{j.startsAt ? fmtTz(j.startsAt, tz, "EEE MMM d, h:mm a") : "Not scheduled"}</span>
+                          <JobStatusBadge status={j.status} />
+                          {j.status === "completed" && <PaymentBadge status={j.paymentStatus} />}
+                        </div>
                       </TD>
-                      <TD className="whitespace-nowrap text-muted-foreground">{j.startsAt ? fmtTz(j.startsAt, tz, "EEE MMM d, h:mm a") : "Not scheduled"}</TD>
-                      <TD>
+                      <TD className="hidden whitespace-nowrap text-muted-foreground sm:table-cell">{j.startsAt ? fmtTz(j.startsAt, tz, "EEE MMM d, h:mm a") : "Not scheduled"}</TD>
+                      <TD className="hidden sm:table-cell">
                         <div className="flex gap-1">
                           <JobStatusBadge status={j.status} />
                           {j.status === "completed" && <PaymentBadge status={j.paymentStatus} />}
@@ -248,14 +255,19 @@ export default async function CustomerPage({ params, searchParams }: { params: P
                 <TBody>
                   {data.estimates.map((e) => (
                     <TR key={e.id}>
-                      <TD className="tabular text-muted-foreground">#{e.number}</TD>
-                      <TD>
+                      <TD className="hidden tabular text-muted-foreground sm:table-cell">#{e.number}</TD>
+                      <TD className="pl-5 sm:pl-3">
                         <Link href={`/estimates/${e.id}`} className="font-medium hover:text-primary hover:underline">
                           {e.title ?? "Estimate"}
                         </Link>
+                        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-muted-foreground sm:hidden">
+                          <span className="tabular">#{e.number}</span>
+                          <span className="whitespace-nowrap">{fmtTz(e.createdAt, tz, "MMM d, yyyy")}</span>
+                          <EstimateStatusBadge status={e.status} />
+                        </div>
                       </TD>
-                      <TD className="text-muted-foreground">{fmtTz(e.createdAt, tz, "MMM d, yyyy")}</TD>
-                      <TD>
+                      <TD className="hidden whitespace-nowrap text-muted-foreground sm:table-cell">{fmtTz(e.createdAt, tz, "MMM d, yyyy")}</TD>
+                      <TD className="hidden sm:table-cell">
                         <EstimateStatusBadge status={e.status} />
                       </TD>
                       <TD className="text-right tabular">{formatMoney(e.totalCents)}</TD>

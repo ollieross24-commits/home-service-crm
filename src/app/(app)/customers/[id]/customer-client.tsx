@@ -69,8 +69,9 @@ export function CustomerActions({
         </Link>
       )}
       {perms.edit && (
-        <Button variant="secondary" onClick={() => setEditOpen(true)}>
-          <Pencil /> Edit
+        // On a phone the pencil alone keeps all four actions on one line.
+        <Button variant="secondary" onClick={() => setEditOpen(true)} aria-label="Edit" className="max-sm:w-9 max-sm:px-0">
+          <Pencil /> <span className="max-sm:hidden">Edit</span>
         </Button>
       )}
       {(perms.archive || perms.merge) && (

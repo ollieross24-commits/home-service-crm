@@ -80,9 +80,13 @@ export default async function PlanPage({
     (v) => v.visit.status === "upcoming" || v.visit.status === "job_created",
   );
   return (
+    // On a wide screen the customer sits in a column beside the plan. On a phone the plan's title and actions come
+    // first, then the customer's contact card, then the rest of the plan. The page scrolls inside the app shell, below
+    // its header, so the sticky offset matches the page's top padding and the column lines up with the title.
     <div className="grid gap-5 lg:grid-cols-[300px_minmax(0,1fr)]">
-      <aside className="space-y-4 lg:sticky lg:top-20 lg:self-start">
-        <Card className="p-5 text-center">
+      <aside className="space-y-4 lg:sticky lg:top-7 lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:self-start">
+        {/* The header above already names the customer on a phone. */}
+        <Card className="p-5 text-center max-lg:hidden">
           <Avatar name={d.customer.displayName} size={64} className="mx-auto" />
           <Link
             href={`/customers/${d.customer.id}`}
@@ -188,7 +192,7 @@ export default async function PlanPage({
           </Link>
         </Card>
       </aside>
-      <div className="min-w-0 space-y-5">
+      <div className="min-w-0 space-y-5 max-lg:order-first lg:col-start-2 lg:row-start-1">
         {sp.sent === "1" && (
           <Alert tone="success">
             Agreement sent. Once they sign, the visits go on the schedule and
@@ -239,6 +243,8 @@ export default async function PlanPage({
             }}
           />
         </div>
+      </div>
+      <div className="min-w-0 space-y-5 lg:col-start-2 lg:row-start-2">
         {p.status === "pending_signature" && (
           <Alert tone="info">
             Waiting for {d.customer.displayName} to sign. Visits and jobs are
@@ -324,27 +330,39 @@ export default async function PlanPage({
                 <Table>
                   <THead>
                     <TR>
-                      <TH>#</TH>
-                      <TH>Due</TH>
+                      <TH className="hidden sm:table-cell">#</TH>
+                      <TH className="pl-5 sm:pl-3">Due</TH>
                       <TH>Status</TH>
-                      <TH>Job</TH>
-                      <TH className="w-20" />
+                      <TH className="hidden sm:table-cell">Job</TH>
+                      <TH className="w-16 sm:w-20" />
                     </TR>
                   </THead>
                   <TBody>
                     {d.visits.map(
                       ({ visit: v, jobStatus, jobNumber, jobStartsAt }) => (
                         <TR key={v.id}>
-                          <TD className="tabular text-muted-foreground">
+                          <TD className="hidden tabular text-muted-foreground sm:table-cell">
                             {v.visitNumber}
                           </TD>
-                          <TD className="whitespace-nowrap">{v.dueOn}</TD>
+                          <TD className="whitespace-nowrap pl-5 sm:pl-3">
+                            {v.dueOn}
+                            {/* On a phone the job sits under its due date instead of in a column of its own. */}
+                            {v.jobId && (
+                              <Link
+                                href={`/jobs/${v.jobId}`}
+                                className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[12.5px] text-primary hover:underline sm:hidden"
+                              >
+                                Job #{jobNumber}
+                                {jobStatus && <JobStatusBadge status={jobStatus} />}
+                              </Link>
+                            )}
+                          </TD>
                           <TD>
                             <Badge tone={VISIT[v.status].tone}>
                               {VISIT[v.status].label}
                             </Badge>
                           </TD>
-                          <TD>
+                          <TD className="hidden sm:table-cell">
                             {v.jobId ? (
                               <Link
                                 href={`/jobs/${v.jobId}`}

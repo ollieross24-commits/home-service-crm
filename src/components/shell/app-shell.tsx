@@ -36,7 +36,9 @@ export function AppShell(props: {
           </p>
         )}
         <Topbar user={props.user} orgName={props.orgName} roleName={props.roleName} groups={props.groups} quickActions={props.quickActions} unread={props.unread} switcher={props.switcher} />
-        <main className="min-h-0 flex-1 overflow-y-auto">
+        {/* relative: absolutely positioned content (screen-reader text, chart tables) scrolls with the page instead of
+            stretching the document behind the shell, which let the header and tabs scroll away on phones. */}
+        <main className="relative min-h-0 flex-1 overflow-y-auto">
           <div className="mx-auto w-full max-w-[1440px] px-4 pb-28 pt-5 sm:px-6 lg:px-8 lg:py-7">{props.children}</div>
         </main>
         <BottomTabs groups={props.groups} switcher={props.switcher} />

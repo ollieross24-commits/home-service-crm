@@ -116,8 +116,10 @@ export function FieldDay({
         </p>
       </div>
       <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
+        {/* The page scrolls inside the app shell, below its header, so the sticky offset matches the page's top
+            padding: higher, and the column would sit lower than the jobs beside it before anything scrolls. */}
         <aside
-          className="space-y-4 lg:sticky lg:top-20 lg:order-2"
+          className="space-y-4 lg:sticky lg:top-7 lg:order-2"
           aria-label="Your pay and time"
         >
           {week && (

@@ -261,7 +261,9 @@ export function HiddenList({ rows, canEdit }: { rows: { id: string; name: string
   const [open, setOpen] = useState(false);
   return (
     <Card className="mt-5">
+      {/* The header's rule separates it from the list; closed, it would sit on the card's own bottom edge. */}
       <CardHeader
+        className={open ? undefined : "border-b-0"}
         title={`Hidden from this list · ${rows.length}`}
         description="Snoozed customers come back on their own. Anyone marked not coming back stays hidden until you show them again."
         actions={
@@ -271,7 +273,7 @@ export function HiddenList({ rows, canEdit }: { rows: { id: string; name: string
         }
       />
       {open && (
-        <ul className="divide-y divide-border border-t border-border">
+        <ul className="divide-y divide-border">
           {rows.map((r) => (
             <li key={r.id} className="flex items-center gap-3 px-4 py-2.5 sm:px-5">
               <Link href={`/customers/${r.id}`} className="min-w-0 flex-1 truncate text-[13.5px] font-medium hover:text-primary hover:underline">
