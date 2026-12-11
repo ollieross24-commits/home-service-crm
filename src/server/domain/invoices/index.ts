@@ -1,4 +1,5 @@
 import "server-only";
+import { BA_KEYS } from "@/lib/before-after";
 import { z } from "zod";
 import { q } from "@/server/db/qualified";
 import { addDays, format } from "date-fns";
@@ -199,6 +200,21 @@ export const issueInvoice = defineCommand({
   permission: ["invoices.send", "invoices.create"],
   input: z.object({ id: z.uuid() }),
   run: (ctx, input) => issueInTx(ctx, input.id),
+});
+
+/** Which before and after look this invoice shows: one from the picker, "none", or blank to follow the business's default. */
+export const setInvoiceBeforeAfter = defineCommand({
+  name: "invoices.setBeforeAfter",
+  permission: "invoices.edit",
+  input: z.object({ id: z.uuid(), layout: z.union([z.literal(""), z.literal("none"), z.enum(BA_KEYS)]) }),
+  run: async ({ tx, actor }, input) => {
+    const res = await tx
+      .update(invoices)
+      .set({ beforeAfterLayout: input.layout || null })
+      .where(and(eq(invoices.id, input.id), eq(invoices.organizationId, actor.organizationId)))
+      .returning({ id: invoices.id });
+    if (!res.length) throw notFound("Invoice");
+  },
 });
 
 export const voidInvoice = defineCommand({

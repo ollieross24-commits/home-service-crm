@@ -60,6 +60,11 @@ export function JobPhotos({
       {photos.length === 0 && (
         <p className="text-[13.5px] text-muted-foreground">No photos yet.</p>
       )}
+      {photos.some((p) => p.kind === "photo_before" || p.kind === "photo_after") && (
+        <p className="text-[12.5px] text-muted-foreground">
+          Your customer sees the first before photo with the first after photo, and so on, on their job page and invoice.
+        </p>
+      )}
       {groups.map((g) => {
         const list = photos.filter((p) => p.kind === g.key);
         if (!list.length) return null;

@@ -4,7 +4,8 @@ import { addDays, addMinutes, format } from "date-fns";
 import { and, eq, gt, gte, inArray, isNull, lt, lte, ne, sql } from "drizzle-orm";
 import type { Tx } from "@/server/db/client";
 import { DEFAULT_MAX_PER_DAY, DEFAULT_WINDOW_MINUTES, MAX_PER_DAY_LIMIT, pickWindows, type OnlineDay } from "@/lib/booking-windows";
-import { bookingBlocks, crews, holidays, jobAssignments, jobs, memberships, organizations, roles, user, type BusinessHours, type OrgSettings } from "@/server/db/schema";
+import { haversineKm, type LatLng } from "@/lib/route-plan";
+import { addresses, bookingBlocks, crews, holidays, jobAssignments, jobs, memberships, organizations, roles, user, type BusinessHours, type OrgSettings } from "@/server/db/schema";
 
 export type BookingProblem = { code: "HOLIDAY" | "CLOSED_DAY" | "OUTSIDE_HOURS" | "TOO_SHORT" | "MISALIGNED" | "IN_PAST" | "TOO_SOON"; message: string };
 
@@ -129,7 +130,10 @@ function isBlocked(blocks: readonly Block[], date: string, from: number, to: num
  * for an answer both use up capacity. Days the business is closed aren't listed. A day with windows but none open, because
  * it's booked up or the business blocked it, comes back with no open ones: the customer only ever sees "fully booked".
  */
-async function openWindows(tx: Tx, organizationId: string, opts: { from: Date; days: number; durationMinutes: number; minNoticeHours?: number | null; now?: Date }) {
+/** A booked job this close (straight line, km) counts as "we're in your area" for the customer booking. */
+const NEARBY_KM = 4;
+
+async function openWindows(tx: Tx, organizationId: string, opts: { from: Date; days: number; durationMinutes: number; minNoticeHours?: number | null; now?: Date; near?: LatLng | null }) {
   const now = opts.now ?? new Date();
   const to = addDays(opts.from, opts.days + 1);
   const rules = await loadSchedulingRules(tx, organizationId, opts.from, to);
@@ -139,8 +143,9 @@ async function openWindows(tx: Tx, organizationId: string, opts: { from: Date; d
   const toDay = format(addDays(opts.from, opts.days + 1), "yyyy-MM-dd");
   const [booked, waiting, blocks] = await Promise.all([
     tx
-      .select({ s: jobs.startsAt, e: jobs.endsAt })
+      .select({ s: jobs.startsAt, e: jobs.endsAt, lat: addresses.lat, lng: addresses.lng })
       .from(jobs)
+      .leftJoin(addresses, eq(addresses.id, jobs.addressId))
       .where(and(eq(jobs.organizationId, organizationId), isNull(jobs.deletedAt), inArray(jobs.status, ["scheduled", "rescheduled", "en_route", "started"]), lt(jobs.startsAt, to), gt(jobs.endsAt, opts.from))),
     tx
       .select({ s: jobs.requestedStart, e: jobs.requestedEnd })
@@ -153,7 +158,17 @@ async function openWindows(tx: Tx, organizationId: string, opts: { from: Date; d
   ]);
   const busy = [...booked, ...waiting].filter((b): b is { s: Date; e: Date } => !!b.s && !!b.e);
   const buffer = rules.settings.defaultTravelBufferMinutes ?? 0;
-  const out: { date: string; open: number[]; offered: number }[] = [];
+  // When the jobs close to this customer are, per day, so the windows beside them can be offered first.
+  const nearBy = new Map<string, number[]>();
+  const near = opts.near;
+  if (near) {
+    for (const b of booked) {
+      if (!b.s || b.lat == null || b.lng == null || haversineKm(near, { lat: b.lat, lng: b.lng }) > NEARBY_KM) continue;
+      const k = format(new TZDate(b.s.getTime(), rules.timezone), "yyyy-MM-dd");
+      nearBy.set(k, [...(nearBy.get(k) ?? []), b.s.getTime()]);
+    }
+  }
+  const out: { date: string; open: number[]; offered: number; nearTimes: number[] }[] = [];
   for (let d = 0; d < opts.days; d++) {
     const dayStart = new TZDate(opts.from.getTime(), rules.timezone);
     dayStart.setDate(dayStart.getDate() + d);
@@ -178,7 +193,7 @@ async function openWindows(tx: Tx, organizationId: string, opts: { from: Date; d
       if (overlapping < capacity) open.push(s.getTime());
     }
     // Days that can't be booked at all by the rules (too soon, already past) are left off rather than shown as full.
-    if (offered || open.length) out.push({ date, open, offered });
+    if (offered || open.length) out.push({ date, open, offered, nearTimes: nearBy.get(date) ?? [] });
   }
   return { windowMinutes, maxPerDay: onlineBookingRules(rules.settings).maxPerDay, days: out };
 }
@@ -187,13 +202,13 @@ async function openWindows(tx: Tx, organizationId: string, opts: { from: Date; d
  * What a customer sees when picking a time: for each bookable day, at most the business's cap of arrival windows, or
  * "fully booked". The cap is for display. Every open window can still be booked, but it's never listed.
  */
-export async function onlineBookingDays(tx: Tx, organizationId: string, opts: { from: Date; days: number; durationMinutes: number; minNoticeHours?: number | null; now?: Date }): Promise<{ windowMinutes: number; days: OnlineDay[] }> {
+export async function onlineBookingDays(tx: Tx, organizationId: string, opts: { from: Date; days: number; durationMinutes: number; minNoticeHours?: number | null; now?: Date; near?: LatLng | null }): Promise<{ windowMinutes: number; days: OnlineDay[] }> {
   const r = await openWindows(tx, organizationId, opts);
   return {
     windowMinutes: r.windowMinutes,
     days: r.days.map((d) => {
-      const slots = pickWindows(d.open, r.maxPerDay, r.windowMinutes * 60_000).map((ms) => new Date(ms).toISOString());
-      return { date: d.date, state: slots.length ? "open" : "full", slots };
+      const slots = pickWindows(d.open, r.maxPerDay, r.windowMinutes * 60_000, d.nearTimes).map((ms) => new Date(ms).toISOString());
+      return { date: d.date, state: slots.length ? "open" : "full", slots, ...(slots.length && d.nearTimes.length ? { nearby: true } : {}) };
     }),
   };
 }

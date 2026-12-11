@@ -1,0 +1,1 @@
+ALTER TABLE "invoices" ADD COLUMN "before_after_layout" text;

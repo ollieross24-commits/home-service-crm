@@ -13,6 +13,7 @@ import { slugify } from "@/lib/utils";
 import { INDUSTRY_KEYS, SERVICE_TRADES, type Industry } from "@/lib/industries";
 import { publicSignupOpen } from "@/server/auth/auth";
 import { statutoryHolidays } from "@/lib/holidays";
+import { BA_KEYS } from "@/lib/before-after";
 import { tradeWxRules, type WxRules, type WxSettings } from "@/lib/weather";
 import { DEFAULT_MAX_PER_DAY, DEFAULT_WINDOW_MINUTES, MAX_PER_DAY_LIMIT, ONLINE_WINDOW_CHOICES } from "@/lib/booking-windows";
 import { seedOrgDefaults, seedServiceIndicators, seedTrade, seedVendingServices, tradesFor } from "./seed";
@@ -348,6 +349,8 @@ export const setDocumentStyle = defineCommand({
     showUnitPrice: z.boolean().default(true),
     showQuantity: z.boolean().default(true),
     showTaxNumber: z.boolean().default(true),
+    beforeAfter: z.union([z.literal("").transform(() => null), z.enum(BA_KEYS)]).optional(),
+    photosOnInvoices: z.boolean().default(false),
     thankYou: opt(200),
     footer: opt(1000),
     invoiceTerms: opt(10_000),

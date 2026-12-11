@@ -19,6 +19,10 @@ export type DocStyle = {
   thankYou?: string | null;
   /** Small print at the very bottom, e.g. licence and insurance numbers. */
   footer?: string | null;
+  /** Which before and after look the customer sees, on their job page and (when switched on) on invoices. */
+  beforeAfter?: import("@/lib/before-after").BaLayout | null;
+  /** Put the job's before and after photos on every invoice unless an invoice says otherwise. */
+  photosOnInvoices?: boolean;
   /** Default terms for new documents (the business's general terms are used when blank). */
   invoiceTerms?: string | null;
   estimateTerms?: string | null;

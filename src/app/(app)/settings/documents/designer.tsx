@@ -9,6 +9,8 @@ import { Checkbox } from "@/components/ui/switch";
 import { EstimateDocument } from "@/components/crm/estimate-document";
 import { InvoiceDocument } from "@/components/crm/invoice-document";
 import type { DocOrg } from "@/components/crm/doc-parts";
+import { BeforeAfter } from "@/components/crm/before-after";
+import { BA_LAYOUTS, DEFAULT_BA_LAYOUT, SAMPLE_BA } from "@/lib/before-after";
 import { DEFAULT_ACCENT, DOC_LAYOUTS, resolveDocStyle, type DocStyle } from "@/lib/doc-style";
 import { cn } from "@/lib/utils";
 import { saveDocumentStyleAction } from "./actions";
@@ -57,6 +59,8 @@ export function DocumentDesigner({
         showUnitPrice: s.showUnitPrice,
         showQuantity: s.showQuantity,
         showTaxNumber: s.showTaxNumber,
+        beforeAfter: d.beforeAfter ?? "",
+        photosOnInvoices: d.photosOnInvoices ?? false,
         thankYou: d.thankYou ?? "",
         footer: d.footer ?? "",
         invoiceTerms: d.invoiceTerms ?? "",
@@ -156,6 +160,34 @@ export function DocumentDesigner({
         </Card>
 
         <Card>
+          <CardHeader title="Before & after photos" description="How a job's before and after photos look to your customer. Add the photos on the job." />
+          <CardBody className="space-y-4">
+            <div className="grid grid-cols-2 gap-2">
+              {BA_LAYOUTS.map((l) => {
+                const on = (d.beforeAfter ?? DEFAULT_BA_LAYOUT) === l.key;
+                return (
+                  <button
+                    key={l.key}
+                    type="button"
+                    disabled={!canEdit}
+                    aria-pressed={on}
+                    onClick={() => set({ beforeAfter: l.key })}
+                    className={cn("rounded-lg border p-2 text-left transition-colors", on ? "border-primary bg-primary-soft/40" : "border-border hover:bg-surface-2")}
+                  >
+                    <span className="pointer-events-none block origin-top-left">
+                      <BeforeAfter layout={l.key} pairs={[SAMPLE_BA]} />
+                    </span>
+                    <span className="mt-1.5 block text-[13px] font-medium">{l.name}</span>
+                    <span className="block text-[11.5px] text-muted-foreground">{l.about}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <Toggle label="Put them on every invoice (you can change it on each one)" checked={d.photosOnInvoices ?? false} onChange={(v) => set({ photosOnInvoices: v })} disabled={!canEdit} />
+          </CardBody>
+        </Card>
+
+        <Card>
           <CardHeader title="Wording" />
           <CardBody className="space-y-3">
             <div className="grid grid-cols-2 gap-3">
@@ -211,6 +243,7 @@ export function DocumentDesigner({
             notes={null}
             terms={d.invoiceTerms || generalTerms || null}
             paymentInstructions={paymentInstructions}
+            beforeAfter={d.photosOnInvoices ? { layout: d.beforeAfter ?? DEFAULT_BA_LAYOUT, pairs: [SAMPLE_BA] } : null}
             style={s}
           />
         ) : (

@@ -2,7 +2,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { addDays, format } from "date-fns";
-import { and, asc, desc, eq, ilike, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
 import { systemDb, type Tx } from "@/server/db/client";
 import { addresses, customers, estimateItems, estimates, jobs, leads, organizations, signatures, user } from "@/server/db/schema";
 import { generateToken } from "@/server/auth/tokens";
@@ -445,7 +445,20 @@ export async function publicAvailableSlots(token: string, days = 14) {
   const db = systemDb();
   const items = await db.select().from(estimateItems).where(eq(estimateItems.estimateId, ctx.estimate.id));
   const duration = ctx.estimate.estimatedDurationMinutes ?? items.reduce((s, i) => s + (i.durationMinutes ?? 0), 0) ?? 60;
-  return db.transaction((tx) => onlineBookingDays(tx, ctx.org.id, { from: new Date(), days, durationMinutes: duration || 60, minNoticeHours: ctx.estimate.minNoticeHours }));
+  // Where the work is, to offer the days (and the windows in them) when the crew is already close by.
+  const where = ctx.estimate.addressId
+    ? await db.select({ lat: addresses.lat, lng: addresses.lng }).from(addresses).where(and(eq(addresses.id, ctx.estimate.addressId), isNull(addresses.deletedAt))).then((r) => r[0])
+    : ctx.estimate.customerId
+      ? await db
+          .select({ lat: addresses.lat, lng: addresses.lng })
+          .from(addresses)
+          .where(and(eq(addresses.customerId, ctx.estimate.customerId), isNull(addresses.deletedAt), isNotNull(addresses.lat), isNotNull(addresses.lng)))
+          .orderBy(desc(addresses.isPrimary), asc(addresses.createdAt))
+          .limit(1)
+          .then((r) => r[0])
+      : undefined;
+  const near = where?.lat != null && where.lng != null ? { lat: where.lat, lng: where.lng } : null;
+  return db.transaction((tx) => onlineBookingDays(tx, ctx.org.id, { from: new Date(), days, durationMinutes: duration || 60, minNoticeHours: ctx.estimate.minNoticeHours, near }));
 }
 
 export const publicAcceptInput = z.object({

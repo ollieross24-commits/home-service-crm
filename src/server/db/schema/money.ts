@@ -41,6 +41,8 @@ export const invoices = pgTable(
     tipCents: money("tip_cents"),
     notes: text("notes"),
     terms: text("terms"),
+    /** Before and after photos from the job: a look from the picker, "none", or null to follow the business's default. */
+    beforeAfterLayout: text("before_after_layout"),
     publicToken: text("public_token").notNull().unique(),
     sentAt: tstz("sent_at"),
     viewedAt: tstz("viewed_at"),

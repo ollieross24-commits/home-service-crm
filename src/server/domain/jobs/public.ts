@@ -48,7 +48,7 @@ export async function getPublicJob(token: string) {
   const crewPeople = (await Promise.all(crew.map((c) => person(j.organizationId, c.userId)))).filter((p): p is PublicPerson => Boolean(p));
   const bookedBy = await person(j.organizationId, j.salespersonId ?? j.createdBy);
   return {
-    org: { name: org.name, phone: org.phone, email: org.email, logoUrl: org.logoUrl, timezone: org.timezone, demo: Boolean(org.settings.demo) },
+    org: { name: org.name, phone: org.phone, email: org.email, logoUrl: org.logoUrl, timezone: org.timezone, demo: Boolean(org.settings.demo), beforeAfter: org.settings.documents?.beforeAfter ?? null },
     customer: cust ?? null,
     job: {
       number: j.number,

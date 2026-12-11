@@ -4,6 +4,18 @@ import { bookingMessage, dayAvailability, pickWindows, windowLabel, windowSenten
 const H = 3600_000;
 const at = (h: number) => Date.UTC(2026, 11, 15, h);
 
+describe("pickWindows near booked jobs", () => {
+  it("offers the windows closest in time to the nearby job, never overlapping", () => {
+    const W = 2 * H;
+    // The job at 12 has its own window taken, so those beside it come first.
+    const starts = [8, 10, 14, 16].map((h) => at(h));
+    expect(pickWindows(starts, 2, W, [at(12)])).toEqual([at(10), at(14)]);
+    expect(pickWindows(starts, 1, W, [at(16)])).toEqual([at(16)]);
+    // Same answer each time, whatever order the times came in.
+    expect(pickWindows([...starts].reverse(), 2, W, [at(12)])).toEqual([at(10), at(14)]);
+  });
+});
+
 describe("pickWindows", () => {
   const W = 2 * H;
   it("shows at most the cap, spread across the day", () => {

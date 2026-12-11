@@ -6,6 +6,9 @@ import { getPublicJob, type PublicPerson } from "@/server/domain/jobs/public";
 import { formatMoney } from "@/lib/money";
 import { formatInTz } from "@/lib/dates";
 import { windowLabel, windowSentence } from "@/lib/booking-windows";
+import { BeforeAfter } from "@/components/crm/before-after";
+import { publicJobPairs } from "@/server/domain/files/pairs";
+import { DEFAULT_BA_LAYOUT, isBaLayout } from "@/lib/before-after";
 import { ConfirmBooking } from "./confirm-button";
 
 export const metadata: Metadata = { title: "Your booking" };
@@ -26,6 +29,8 @@ export default async function PublicJobPage({ params }: { params: Promise<{ toke
   if (!d) notFound();
   const tz = d.org.timezone;
   const j = d.job;
+  const pairs = await publicJobPairs(token);
+  const baLayout = isBaLayout(d.org.beforeAfter) ? d.org.beforeAfter : DEFAULT_BA_LAYOUT;
   const canConfirm = j.status === "scheduled" && !j.confirmedAt;
   // A time the customer asked for online isn't booked until the business confirms it.
   const waiting = j.onlineRequestStatus === "pending" && j.status === "unscheduled" && !!j.requestedStart && !!j.arrivalWindowMinutes;
@@ -133,6 +138,19 @@ export default async function PublicJobPage({ params }: { params: Promise<{ toke
           </div>
         )}
       </section>
+
+      {pairs.length > 0 && (
+        <section aria-labelledby="before-after" className="rounded-2xl border border-border bg-surface px-5 py-4">
+          <h2 id="before-after" className="text-[15px] font-semibold">
+            {pairs.length === 1 ? "Before and after" : "Before and after photos"}
+          </h2>
+          <BeforeAfter
+            className="mt-3"
+            layout={baLayout}
+            pairs={pairs.map((p) => ({ before: `/p/job/${token}/photo/${p.before}`, after: `/p/job/${token}/photo/${p.after}` }))}
+          />
+        </section>
+      )}
 
       {d.terms && (
         <section aria-labelledby="terms" className="rounded-2xl border border-border bg-surface px-5 py-4">

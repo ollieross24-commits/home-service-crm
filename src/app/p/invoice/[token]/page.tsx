@@ -7,6 +7,8 @@ import { Alert } from "@/components/ui/misc";
 import { formatInTz } from "@/lib/dates";
 import { PayPanel } from "./pay-panel";
 import { resolveDocStyle } from "@/lib/doc-style";
+import { publicInvoicePairs } from "@/server/domain/files/pairs";
+import { invoiceBaLayout } from "@/lib/before-after";
 import { PrintDocButton } from "@/components/crm/print-doc-button";
 
 export const metadata: Metadata = { title: "Invoice" };
@@ -19,6 +21,9 @@ export default async function PublicInvoicePage({ params, searchParams }: { para
   const i = d.invoice;
   const tz = d.org.timezone;
   const card = !!cardAccountFor(d.org);
+  const docs = d.org.settings.documents;
+  const baLayout = invoiceBaLayout(i.beforeAfterLayout, { layout: docs?.beforeAfter, onInvoices: docs?.photosOnInvoices });
+  const pairs = baLayout ? await publicInvoicePairs(token) : [];
   return (
     <div className="mx-auto max-w-3xl space-y-5 [&>*:not(article)]:print:hidden">
       {sp.checkout === "success" && i.status !== "paid" && (
@@ -44,6 +49,7 @@ export default async function PublicInvoicePage({ params, searchParams }: { para
         notes={i.notes}
         terms={i.terms}
         paymentInstructions={d.org.settings.paymentInstructions}
+        beforeAfter={baLayout && pairs.length ? { layout: baLayout, pairs: pairs.map((p) => ({ before: `/p/invoice/${token}/photo/${p.before}`, after: `/p/invoice/${token}/photo/${p.after}` })) } : null}
         style={resolveDocStyle(d.org.settings.documents, d.org.branding?.primaryColor)}
       />
     </div>

@@ -2,7 +2,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireActor } from "@/server/auth/context";
-import { createInvoice, createInvoiceFromJob, invoiceJobsInBatch, issueInvoice, markInvoiceSent, sendInvoiceEmail, voidInvoice } from "@/server/domain/invoices";
+import { createInvoice, createInvoiceFromJob, invoiceJobsInBatch, issueInvoice, markInvoiceSent, sendInvoiceEmail, setInvoiceBeforeAfter, voidInvoice } from "@/server/domain/invoices";
 import { recordPayment, refundPayment } from "@/server/domain/payments";
 import { formObject, fromResult, safeAction } from "@/server/actions/run";
 import type { ActionState } from "@/lib/action-state";
@@ -67,4 +67,9 @@ export async function batchInvoiceAction(_: ActionState, fd: FormData): Promise<
     const msg = `${r.created} ${r.created === 1 ? "invoice" : "invoices"} created${fd.get("email") === "on" ? `, ${r.emailed} emailed` : ""}.`;
     return { ok: r.created > 0, message: r.problems.length ? `${msg} ${r.problems.length} need a look: ${r.problems.slice(0, 3).join("; ")}` : msg, at: Date.now() };
   });
+}
+
+/** Which before and after look this invoice shows. Nothing is sent: customers see it the next time they open the invoice. */
+export async function setInvoiceBeforeAfterAction(id: string, layout: string) {
+  return fromResult(await setInvoiceBeforeAfter(await requireActor(), { id, layout } as never), "Photos updated", `/invoices/${id}`);
 }

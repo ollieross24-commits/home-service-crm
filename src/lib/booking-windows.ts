@@ -16,6 +16,8 @@ export type OnlineDay = {
   date: string;
   /** "full" days show as fully booked, whether they're really full or the business blocked them. */
   state: "open" | "full";
+  /** True when the business already has a job booked close to this customer that day. Only a yes or no: nothing about whose. */
+  nearby?: boolean;
   /** Start times (ISO) of the windows on offer, earliest first. */
   slots: string[];
 };
@@ -25,10 +27,21 @@ export type OnlineDay = {
  * wide-open calendar doesn't read as empty. The same open times always give the same picks, so refreshing the page
  * can't be used to see how many are really free. Picks never overlap.
  */
-export function pickWindows(starts: readonly number[], max: number, windowMs: number): number[] {
+export function pickWindows(starts: readonly number[], max: number, windowMs: number, prefer: readonly number[] = []): number[] {
   const open = [...new Set(starts)].sort((a, b) => a - b);
   const cap = Math.max(0, Math.floor(max));
   if (!cap || !open.length) return [];
+  if (prefer.length) {
+    // Jobs already booked nearby: offer the windows closest in time to them, so the day stays one tidy run.
+    const gap = (s: number) => Math.min(...prefer.map((p) => Math.abs(s - p)));
+    const ranked = [...open].sort((a, b) => gap(a) - gap(b) || a - b);
+    const chosen: number[] = [];
+    for (const s of ranked) {
+      if (chosen.length >= cap) break;
+      if (chosen.every((c) => Math.abs(c - s) >= windowMs)) chosen.push(s);
+    }
+    return chosen.sort((a, b) => a - b);
+  }
   const picked: number[] = [];
   for (let i = 0; i < cap; i++) {
     const target = cap === 1 ? 0 : Math.round((i * (open.length - 1)) / (cap - 1));

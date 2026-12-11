@@ -252,6 +252,7 @@ function AcceptPanel({ token, tz, company, allowBooking, defaultName, defaultEma
           </p>
           <p className="text-[13px] text-muted-foreground">
             Choose the stretch of the day you&apos;ll be around. We arrive sometime in that window, not on the dot, and {company} will reach out to confirm.
+            {times.days.some((d) => d.nearby) && " Days marked “We’re nearby” are when we’re already working close to you."}
           </p>
           <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1" role="group" aria-label="Days">
             {times.days.map((d) => {
@@ -274,6 +275,7 @@ function AcceptPanel({ token, tz, company, allowBooking, defaultName, defaultEma
                   <span className="block font-semibold">{fmtDay(d.date, "EEE")}</span>
                   {fmtDay(d.date, "MMM d")}
                   <span className="mt-0.5 block text-[11px] font-normal">{dayAvailability(d)}</span>
+                  {d.nearby && <span className="mt-0.5 block text-[10.5px] font-medium text-primary">We&apos;re nearby</span>}
                 </button>
               );
             })}

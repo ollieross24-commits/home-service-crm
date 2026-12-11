@@ -1,5 +1,7 @@
 import { formatMoney } from "@/lib/money";
 import { resolveDocStyle, type ResolvedDocStyle } from "@/lib/doc-style";
+import { BeforeAfter, type BaUrls } from "./before-after";
+import type { BaLayout } from "@/lib/before-after";
 import { DocBody, DocFooter, DocFrame, DocHeader, DocItems, DocLabel, DocSection, DocTotals, type DocLine, type DocOrg } from "./doc-parts";
 
 export function InvoiceDocument({
@@ -15,6 +17,7 @@ export function InvoiceDocument({
   notes,
   terms,
   paymentInstructions,
+  beforeAfter,
   style,
 }: {
   org: DocOrg;
@@ -29,6 +32,8 @@ export function InvoiceDocument({
   notes: string | null;
   terms: string | null;
   paymentInstructions?: string | null;
+  /** The job's before and after photos, in the look chosen for this invoice. */
+  beforeAfter?: { layout: BaLayout; pairs: BaUrls[] } | null;
   style?: ResolvedDocStyle;
 }) {
   const s = style ?? resolveDocStyle(null);
@@ -87,6 +92,12 @@ export function InvoiceDocument({
           </div>
         )}
         {notes && <p className="mt-6 whitespace-pre-wrap text-[13.5px]">{notes}</p>}
+        {beforeAfter && beforeAfter.pairs.length > 0 && (
+          <section className="mt-6 border-t border-[#e5e7eb] pt-4">
+            <DocLabel s={s}>Before &amp; after</DocLabel>
+            <BeforeAfter pairs={beforeAfter.pairs} layout={beforeAfter.layout} className="mt-2" />
+          </section>
+        )}
         {paymentInstructions && balance > 0 && status !== "void" && (
           <DocSection s={s} title="How to pay" boxed>
             {paymentInstructions}

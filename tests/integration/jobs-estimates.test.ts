@@ -3,7 +3,7 @@ import { addDays, addMinutes } from "date-fns";
 import { eq } from "drizzle-orm";
 import { TZDate } from "@date-fns/tz";
 import { systemDb, withTenant } from "@/server/db/client";
-import { bookingBlocks, domainEvents, jobAssignments, organizations } from "@/server/db/schema";
+import { addresses, bookingBlocks, domainEvents, jobAssignments, organizations } from "@/server/db/schema";
 import { createCustomer } from "@/server/domain/customers";
 import { listServices } from "@/server/domain/pricebook";
 import { calendarJobs, confirmBookingRequest, createJob, declineBookingRequest, getJob, listBookingRequests, scheduleJob, toggleChecklistItem, transitionJobStatus, unscheduleJob } from "@/server/domain/jobs";
@@ -331,6 +331,26 @@ describe("online booking requests", () => {
     expect((await listBookingBlocks(actor, day)).map((b) => b.note)).toEqual(["Away"]);
     expect((await removeBookingBlock(actor, { id: added.data.id })).ok).toBe(true);
     expect((await publicAvailableSlots(token, 14)).days.find((d) => d.date === day)!.state).toBe("open");
+  });
+
+  it("days the crew is already working near the customer are marked, and offer the windows beside that job", async () => {
+    const { actor, customerId } = await setup();
+    const token = await newEstimate(actor, customerId);
+    const before = await publicAvailableSlots(token, 14);
+    expect(before.days.some((d) => d.nearby)).toBe(false);
+
+    // Jane's house gets a map point, and she has a job booked one day: the crew is in her area that day.
+    await systemDb().update(addresses).set({ lat: 46.2382, lng: -63.1311 }).where(eq(addresses.organizationId, actor.organizationId));
+    const booked = businessSlot();
+    const made = await createJob(actor, { customerId, items: [item()], startsAt: booked.toISOString() });
+    if (!made.ok) throw new Error(made.error.message);
+    const after = await publicAvailableSlots(token, 14);
+    const marked = after.days.filter((d) => d.nearby);
+    expect(marked.length).toBe(1);
+    expect(marked[0].slots.length).toBeGreaterThan(0);
+    // The first window on offer sits right beside the booked one, not out at an end of the day.
+    const gaps = marked[0].slots.map((s) => Math.abs(new Date(s).getTime() - booked.getTime()));
+    expect(Math.min(...gaps)).toBeLessThanOrEqual(4 * 3600_000); // the windows touching the job itself are taken
   });
 
   it("blocking some hours of a day only takes out the windows that touch them", async () => {

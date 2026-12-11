@@ -16,6 +16,9 @@ import { resolveDocStyle } from "@/lib/doc-style";
 import { formatMoney } from "@/lib/money";
 import { fmtTz } from "@/lib/tz-input";
 import { InvoiceActions, PaymentRow } from "./invoice-actions";
+import { InvoicePhotos } from "./invoice-photos";
+import { listEntityFiles } from "@/server/domain/files";
+import { BA_LAYOUTS, invoiceBaLayout, pairPhotos } from "@/lib/before-after";
 
 export const metadata: Metadata = { title: "Invoice" };
 
@@ -31,6 +34,11 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
   const org = await getOrganization(actor);
   const i = d.invoice;
   const tz = actor.timezone;
+  // The job's before and after photos, matched up, and the look this invoice gives them.
+  const pairs = i.jobId ? pairPhotos(await listEntityFiles(actor, "job", i.jobId)) : [];
+  const docs = org.settings.documents;
+  const baLayout = invoiceBaLayout(i.beforeAfterLayout, { layout: docs?.beforeAfter, onInvoices: docs?.photosOnInvoices });
+  const defaultLabel = invoiceBaLayout(null, { layout: docs?.beforeAfter, onInvoices: docs?.photosOnInvoices }) ? (BA_LAYOUTS.find((l) => l.key === invoiceBaLayout(null, { layout: docs?.beforeAfter, onInvoices: true }))?.name ?? "on") : "no photos";
   const overdue = !!i.dueDate && i.dueDate < fmtTz(new Date(), tz, "yyyy-MM-dd") && ["open", "partially_paid"].includes(i.status);
   return (
     <div className="space-y-5">
@@ -81,9 +89,11 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
           notes={i.notes}
           terms={i.terms}
           paymentInstructions={org.settings.paymentInstructions}
+          beforeAfter={baLayout && pairs.length ? { layout: baLayout, pairs: pairs.map((p) => ({ before: `/api/files/${p.before}`, after: `/api/files/${p.after}` })) } : null}
           style={resolveDocStyle(org.settings.documents, org.branding?.primaryColor)}
         />
         <div className="space-y-5">
+          <InvoicePhotos invoiceId={id} jobId={i.jobId} pairCount={pairs.length} own={i.beforeAfterLayout} defaultLabel={defaultLabel} canEdit={can(actor, "invoices.edit")} />
           <Card>
             <CardHeader title="Payments" />
             {d.payments.length === 0 ? (
