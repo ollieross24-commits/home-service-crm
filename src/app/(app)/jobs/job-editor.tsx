@@ -538,6 +538,7 @@ export function NewJobEditor({
               members={members}
               crews={crews}
               interval={interval}
+              weather={newMode || needsAddress ? { pin: newAddr } : { addressId }}
             />
           )}
           <Button

@@ -878,7 +878,7 @@ function MoveDialog({ job, members, crews, tz, interval, onClose }: Props & { jo
             </Alert>
           )}
           <JobStatusBadge status={job.status} />
-          <ScheduleFields value={v} onChange={setV} members={members} crews={crews} interval={interval} />
+          <ScheduleFields value={v} onChange={setV} members={members} crews={crews} interval={interval} weather={{ jobId: job.id }} />
         </DialogBody>
         <DialogFooter>
           <Button variant="ghost" onClick={onClose}>

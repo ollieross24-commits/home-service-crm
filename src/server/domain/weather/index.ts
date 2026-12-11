@@ -1,7 +1,7 @@
 import "server-only";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { Tx } from "@/server/db/client";
-import { addresses, customers, organizations, type BusinessHours } from "@/server/db/schema";
+import { addresses, customers, jobs, organizations, type BusinessHours } from "@/server/db/schema";
 import { forecasts } from "@/server/integrations/weather";
 import { haversineKm } from "@/lib/route-plan";
 import { formatInTz, shiftIsoDay, todayIso } from "@/lib/dates";
@@ -431,22 +431,41 @@ export type WxBookingHelp = {
  */
 export async function bookingHelp(
   actor: Actor,
-  input: { addressId?: string | null; startsAt?: string | null; durationMinutes?: number | null; jobId?: string | null; assigneeIds?: readonly string[] },
+  input: {
+    addressId?: string | null;
+    /** A pin for an address that isn't saved yet (a new customer's), used when there's no addressId. */
+    lat?: number | null;
+    lng?: number | null;
+    startsAt?: string | null;
+    durationMinutes?: number | null;
+    /** The job being rescheduled, so it doesn't count against itself. Its address is used when none is given. */
+    jobId?: string | null;
+    assigneeIds?: readonly string[];
+  },
 ): Promise<WxBookingHelp> {
   const { today, from, to } = planRange(actor.timezone);
+  const pinOf = (): Promise<Spot | null> => {
+    if (!input.addressId && input.lat != null && input.lng != null) return Promise.resolve({ lat: input.lat, lng: input.lng });
+    if (!input.addressId && !input.jobId) return Promise.resolve(null);
+    return query(actor, null, async (tx) => {
+      const [a] = input.addressId
+        ? await tx
+            .select({ lat: addresses.lat, lng: addresses.lng })
+            .from(addresses)
+            .where(and(eq(addresses.id, input.addressId), eq(addresses.organizationId, actor.organizationId), isNull(addresses.deletedAt)))
+        : await tx
+            .select({ lat: addresses.lat, lng: addresses.lng })
+            .from(jobs)
+            .innerJoin(addresses, eq(addresses.id, jobs.addressId))
+            .where(and(eq(jobs.id, input.jobId!), eq(jobs.organizationId, actor.organizationId), isNull(jobs.deletedAt)));
+      return a ?? null;
+    });
+  };
   const [ctx, rows, capacity, pin] = await Promise.all([
     query(actor, "calendar.schedule", (tx) => loadContext(tx, actor.organizationId)),
     routeJobs(actor, from, to),
     query(actor, null, (tx) => concurrentCapacity(tx, actor.organizationId)),
-    input.addressId
-      ? query(actor, null, async (tx) => {
-          const [a] = await tx
-            .select({ lat: addresses.lat, lng: addresses.lng })
-            .from(addresses)
-            .where(and(eq(addresses.id, input.addressId!), eq(addresses.organizationId, actor.organizationId), isNull(addresses.deletedAt)));
-          return a ?? null;
-        })
-      : Promise.resolve(null),
+    pinOf(),
   ]);
   const spot: Spot = wxCell(pin?.lat, pin?.lng) ? { lat: pin!.lat, lng: pin!.lng } : { lat: null, lng: null };
   const kit = await kitFor(ctx, [spot, ...rows]);

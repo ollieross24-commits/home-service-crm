@@ -159,6 +159,34 @@ test("rain-day board: a rained-out job gets better times, moves without messagin
   await page.getByRole("link", { name: /booked jobs? (is|are) in bad weather this day/ }).click();
   await expect(page).toHaveURL(/\/calendar\/weather$/);
 
+  // Rebooking it from the job page warns before saving and offers drier times near other jobs.
+  await page.goto(`/jobs/${rainy.id}`);
+  await page.getByRole("button", { name: "Reschedule" }).click();
+  const dialog = page.getByRole("dialog", { name: "Reschedule job" });
+  const startField = dialog.getByLabel("Start");
+  await expect(startField).toHaveValue(`${wetDay}T10:00`);
+  const warning = dialog.getByRole("alert");
+  await expect(warning).toContainText("Probably not a good time to work outside");
+  await expect(warning).toContainText("Heavy rain, 9 mm");
+  // Picking a suggested time fills in the start, and that time's forecast is fine.
+  const suggestion = dialog.getByRole("region", { name: "Suggested times" }).getByRole("button").first();
+  await suggestion.click();
+  await expect(suggestion).toHaveAttribute("aria-pressed", "true");
+  const picked = await startField.inputValue();
+  expect(picked.slice(0, 10)).not.toBe(wetDay);
+  await expect(dialog.getByText("Forecast for that time")).toBeVisible();
+  await expect(warning).toHaveCount(0);
+  // Tapping a day in the week strip keeps the time and moves the day, so the wet day warns again.
+  const longDate = new Date(`${wetDay}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric", timeZone: "UTC" });
+  await dialog.getByRole("region", { name: "This week there" }).getByRole("button", { name: new RegExp(`^${longDate}\\.`) }).click();
+  await expect(startField).toHaveValue(`${wetDay}T${picked.slice(11, 16)}`);
+  await expect(warning).toContainText("Heavy rain");
+  // Closing without saving leaves the job where it was.
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toHaveCount(0);
+  const [kept] = await db`select starts_at from jobs where id = ${rainy.id}`;
+  expect((kept.starts_at as Date).toISOString()).toBe(rainy.startsAt.toISOString());
+
   // Nothing went to the customer at any point.
   expect(await sentCounts()).toEqual(before);
 });

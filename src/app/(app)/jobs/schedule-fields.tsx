@@ -3,6 +3,7 @@ import { Field } from "@/components/ui/field";
 import { Input, Select } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/switch";
 import { Avatar } from "@/components/ui/misc";
+import { BookingWeatherPanel } from "./booking-weather";
 
 export type Member = { userId: string; name: string; color: string | null };
 export type Crew = {
@@ -18,6 +19,7 @@ export function ScheduleFields({
   members,
   crews,
   interval,
+  weather,
 }: {
   value: {
     local: string;
@@ -34,7 +36,17 @@ export function ScheduleFields({
   members: Member[];
   crews: Crew[];
   interval: number;
+  /**
+   * Where the job is, to show the forecast and the best times around the jobs already booked. Leave it out to hide
+   * them.
+   */
+  weather?: {
+    addressId?: string | null;
+    pin?: { lat: number | null; lng: number | null } | null;
+    jobId?: string | null;
+  };
 }) {
+  const crew = crews.find((c) => c.id === value.crewId);
   return (
     <div className="space-y-3">
       <div className="grid gap-3 sm:grid-cols-2">
@@ -62,6 +74,17 @@ export function ScheduleFields({
           </Select>
         </Field>
       </div>
+      {weather && (
+        <BookingWeatherPanel
+          local={value.local}
+          duration={value.duration}
+          people={[...value.assigneeIds, ...(crew?.members.map((m) => m.userId) ?? [])]}
+          addressId={weather.addressId}
+          pin={weather.pin}
+          jobId={weather.jobId}
+          onPick={(local) => onChange({ ...value, local })}
+        />
+      )}
       {crews.length > 0 && (
         <Field label="Crew">
           <Select

@@ -12,6 +12,23 @@ export function badWeatherPhrase(v: WxView): string {
 }
 
 /**
+ * Why a suggested time is a good one, in a few words: "2.1 km from #1043 Ann Lee", "3 other jobs that day".
+ * `dodging` is the booked day and its weather, when the suggestion is there to get away from it.
+ */
+export function moveNote(
+  m: { day: string; near: { label: string; km: number } | null; booked: number },
+  dodging: { day: string; view: WxView } | null,
+): string {
+  if (dodging && m.day === dodging.day) {
+    const first = dodging.view.verdict.reasons[0] ?? "";
+    return `Same day, ${first.startsWith("Wind") ? "less wind" : first.startsWith("Only") ? "warmer hours" : "drier hours"}`;
+  }
+  if (m.near) return `${m.near.km < 1 ? "Under 1" : m.near.km.toFixed(m.near.km < 10 ? 1 : 0)} km from ${m.near.label}`;
+  if (m.booked) return `${m.booked} other ${m.booked === 1 ? "job" : "jobs"} that day`;
+  return "Nothing else booked that day";
+}
+
+/**
  * A local day in words for a customer text: "today", "tomorrow", or the long date ("Monday, Dec 14").
  * `long` is the day already formatted in the business's time zone.
  */

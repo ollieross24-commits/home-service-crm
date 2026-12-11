@@ -347,6 +347,7 @@ export function ScheduleCard({
               members={members}
               crews={crews}
               interval={interval}
+              weather={{ jobId: job.id }}
             />
           </DialogBody>
           <DialogFooter>

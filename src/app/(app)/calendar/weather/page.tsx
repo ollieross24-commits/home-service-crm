@@ -10,7 +10,7 @@ import { EmptyState, PageHeader } from "@/components/ui/misc";
 import { WxChip, WxCredit, WxIcon, wxWords } from "@/components/crm/weather";
 import { formatInTz, shiftIsoDay, timeRangeInTz, todayIso } from "@/lib/dates";
 import { degLabel, isWetKind, mmLabel, WET_MM } from "@/lib/weather";
-import { badWeatherPhrase, dayWords, rainCheckText } from "@/lib/weather-words";
+import { badWeatherPhrase, dayWords, moveNote, rainCheckText } from "@/lib/weather-words";
 import { toE164 } from "@/lib/phone";
 import { cn } from "@/lib/utils";
 import { RainDayJobs, type RainJob, type RainMove } from "./board";
@@ -43,19 +43,11 @@ export default async function WeatherPage() {
     const move = (m: WxMove): RainMove => {
       const time = formatInTz(m.start, tz, "h:mm a");
       const words = dayWords(m.day, today, formatInTz(m.start, tz, "EEEE, MMM d"));
-      const note =
-        m.day === day
-          ? "Same day, drier hours"
-          : m.near
-            ? `${m.near.km < 1 ? "Under 1" : m.near.km.toFixed(m.near.km < 10 ? 1 : 0)} km from ${m.near.label}`
-            : m.booked
-              ? `${m.booked} other ${m.booked === 1 ? "job" : "jobs"} that day`
-              : "Nothing else booked that day";
       return {
         start: m.start,
         day: dayName(m.day, true),
         time,
-        note,
+        note: moveNote(m, { day, view: j.view }),
         view: m.view,
         text: text(words === "today" ? `${time} today` : `${words} at ${time}`),
       };
