@@ -509,3 +509,29 @@ export async function bookingHelp(
     moves: choices.map((c) => toMove(c, duration, spot, kit, rows)),
   };
 }
+
+/**
+ * The booked stretch the gap filler plans around: open days from today, the jobs booked on them, the business's
+ * booking grid and capacity, and the forecast for each slot.
+ */
+export async function bookedStretch(actor: Actor) {
+  const { today, from, to } = planRange(actor.timezone);
+  const [ctx, rows, capacity] = await Promise.all([
+    query(actor, "calendar.view", (tx) => loadContext(tx, actor.organizationId)),
+    routeJobs(actor, from, to),
+    query(actor, null, (tx) => concurrentCapacity(tx, actor.organizationId)),
+  ]);
+  const kit = await kitFor(ctx, rows);
+  return {
+    tz: ctx.tz,
+    step: ctx.step,
+    buffer: ctx.buffer,
+    capacity,
+    days: planDays(ctx, today, PLAN_DAYS),
+    rows,
+    kit,
+    weather: slotLevel(kit),
+    /** Nothing is suggested sooner than this (UTC ms). */
+    notBefore: kit.now + HOUR,
+  };
+}

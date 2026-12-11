@@ -4,19 +4,22 @@ import { CalendarHeart } from "lucide-react";
 import { requirePagePermission } from "@/server/auth/context";
 import { can } from "@/server/domain/_core/actor";
 import { isNeverBack, listDueForService, listHiddenFromDue } from "@/server/domain/rebook";
+import { gapSuggestions } from "@/server/domain/rebook/gaps";
 import { Card } from "@/components/ui/card";
 import { EmptyState, PageHeader } from "@/components/ui/misc";
 import { formatMoney } from "@/lib/money";
 import { toE164 } from "@/lib/phone";
 import { fmtTz } from "@/lib/tz-input";
 import { DUE_BUCKETS, dueLabel, everyLabel, rebookMessage } from "@/lib/rebook";
-import { DefaultCadence, DueRow, HiddenList, type DueRowData } from "./due-list";
+import { DefaultCadence, DueRow, HiddenList, OnTheWay, type DueRowData } from "./due-list";
+import { gapRow } from "./gap-rows";
 
 export const metadata: Metadata = { title: "Due for service" };
 
 export default async function DueForServicePage() {
   const actor = await requirePagePermission("jobs.view");
-  const [data, hidden] = await Promise.all([listDueForService(actor), listHiddenFromDue(actor)]);
+  const due = listDueForService(actor);
+  const [data, hidden, gaps] = await Promise.all([due, listHiddenFromDue(actor), gapSuggestions(actor, { due })]);
   const tz = actor.timezone;
   const canEdit = can(actor, "customers.edit");
   const canBook = can(actor, "jobs.create");
@@ -79,6 +82,10 @@ export default async function DueForServicePage() {
               </a>
             ))}
           </nav>
+
+          {gaps.length > 0 && (
+            <OnTheWay rows={gaps.map((g) => gapRow(g, { tz, business: data.business, withDay: true, withPerson: true }))} canBook={canBook} />
+          )}
 
           {DUE_BUCKETS.map((b) =>
             data.groups[b.key].length === 0 ? null : (

@@ -17,7 +17,7 @@ export const metadata: Metadata = { title: "New job" };
 export default async function NewJobPage({
   searchParams,
 }: {
-  searchParams: Promise<{ customer?: string; start?: string; again?: string }>;
+  searchParams: Promise<{ customer?: string; start?: string; again?: string; minutes?: string; people?: string }>;
 }) {
   const actor = await requirePagePermission("jobs.create");
   const sp = await searchParams;
@@ -67,6 +67,12 @@ export default async function NewJobPage({
       };
     }
   }
+  // A suggested slot ("On the way") also says how long the visit is and whose route it joins.
+  const canSchedule = can(actor, "calendar.schedule");
+  const minutes = Number(sp.minutes);
+  const initialDuration = canSchedule && Number.isInteger(minutes) && minutes >= 30 && minutes <= 960 && minutes % 30 === 0 ? minutes : undefined;
+  const memberIds = new Set(opts.members.map((m) => m.userId));
+  const initialAssigneeIds = canSchedule ? [...new Set((sp.people ?? "").split(","))].filter((id) => memberIds.has(id)) : [];
   return (
     <>
       <PageHeader title="New job" description={copy ? `Starting from job #${copy.number}. Change anything before you save.` : undefined} />
@@ -80,9 +86,11 @@ export default async function NewJobPage({
         indicators={opts.indicators}
         tz={opts.tz}
         interval={opts.interval}
-        canSchedule={can(actor, "calendar.schedule")}
+        canSchedule={canSchedule}
         expenseCategories={categories?.map((c) => ({ id: c.id, name: c.name }))}
         initialStart={sp.start ? isoToLocalInput(sp.start, opts.tz) : ""}
+        initialDuration={initialDuration}
+        initialAssigneeIds={initialAssigneeIds}
       />
     </>
   );

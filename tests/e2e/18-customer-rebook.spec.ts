@@ -80,7 +80,8 @@ test("customer page: when they're next due, book them again, knock on the neighb
   await expect(page.getByText("5 weeks overdue", { exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Book again" })).toBeVisible();
   await page.goto("/customers/due");
-  await expect(page.getByRole("link", { name: "Hal Hidden" })).toBeVisible();
+  // In their group's list; they may also be offered a slot in "On the way", near a job booked downtown.
+  await expect(page.getByRole("region", { name: /^Overdue/ }).getByRole("link", { name: "Hal Hidden" })).toBeVisible();
 
   expect(await sent()).toBe(sentBefore);
 });

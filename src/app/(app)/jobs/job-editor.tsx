@@ -46,6 +46,8 @@ export function NewJobEditor({
   interval,
   canSchedule,
   initialStart,
+  initialDuration,
+  initialAssigneeIds,
   expenseCategories,
   initialCopy,
 }: {
@@ -59,6 +61,10 @@ export function NewJobEditor({
   interval: number;
   canSchedule: boolean;
   initialStart: string;
+  /** A suggested slot's length in minutes (whole half hours), kept even when services are added. */
+  initialDuration?: number;
+  /** People to put on the job from the start, such as whoever's route a suggested slot joins. */
+  initialAssigneeIds?: string[];
   /** Present when the user can add expenses: lets them log job costs (materials, dump fees) while creating the job. */
   expenseCategories?: { id: string; name: string }[];
   /** "Book again": a past job for this customer to start from. */
@@ -90,8 +96,8 @@ export function NewJobEditor({
   const [schedule, setSchedule] = useState(!!initialStart);
   const [sched, setSched] = useState({
     local: initialStart,
-    duration: Math.ceil((initialCopy?.items.reduce((m, i) => m + (i.durationMinutes ?? 0), 0) ?? 0) / 30) * 30 || 120,
-    assigneeIds: [] as string[],
+    duration: initialDuration ?? (Math.ceil((initialCopy?.items.reduce((m, i) => m + (i.durationMinutes ?? 0), 0) ?? 0) / 30) * 30 || 120),
+    assigneeIds: initialAssigneeIds ?? [],
     crewId: null as string | null,
   });
   const [errors, setErrors] = useState<Record<string, string[] | undefined>>(
@@ -116,7 +122,7 @@ export function NewJobEditor({
     };
   }, [customer, initialCopy, initialCustomer]);
 
-  const [durationTouched, setDurationTouched] = useState(false);
+  const [durationTouched, setDurationTouched] = useState(initialDuration != null);
   const onItems = (next: EditorItem[]) => {
     setItems(next);
     const mins = next.reduce((s, i) => s + (i.durationMinutes ?? 0), 0);

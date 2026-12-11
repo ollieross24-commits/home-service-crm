@@ -89,8 +89,9 @@ export function LineItemsEditor({
   }, [items, discount]);
 
   const update = (key: string, patch: Partial<EditorItem>) => onChange(items.map((i) => (i.key === key ? { ...i, ...patch } : i)));
-  // One tax switch for the whole document: every line gets 15% or nothing.
-  const [taxOn, setTaxOn] = useState(() => (items.length ? items.some((i) => i.taxRateBps !== null) : defaultTaxBps !== null));
+  // One tax switch for the whole document: every line gets 15% or nothing. Imported lines carry a 0% rate, which is
+  // no tax, so the switch starts off for them rather than claiming 15% it isn't adding.
+  const [taxOn, setTaxOn] = useState(() => (items.length ? items.some((i) => (i.taxRateBps ?? 0) > 0) : defaultTaxBps !== null));
   const lineTax = taxOn ? TAX_RATE_BPS : null;
   const setTax = (on: boolean) => {
     setTaxOn(on);

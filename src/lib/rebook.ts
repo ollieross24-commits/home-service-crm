@@ -143,3 +143,14 @@ export function rebookMessage(o: { firstName: string | null; business: string; l
   const what = o.lastService ? ` your ${o.lastService.toLowerCase()}` : o.monthsSince >= 2 ? " your last visit" : " your next visit";
   return `${hi}, it's ${o.business}. ${since}${what}. Want me to get you on the schedule?`;
 }
+
+/**
+ * The text for a customer due for service when a route already booked passes close by: "We'll be in your area on
+ * Thursday, Dec 17. Would 1:30 PM work for your next window cleaning?". `when` is "today", "tomorrow" or
+ * "on Thursday, Dec 17".
+ */
+export function nearbyMessage(o: { firstName: string | null; business: string; lastService: string | null; when: string; time: string }): string {
+  const hi = o.firstName ? `Hi ${o.firstName}` : "Hi";
+  const what = o.lastService ? `your next ${o.lastService.toLowerCase()}` : "your next visit";
+  return `${hi}, it's ${o.business}. We'll be in your area ${o.when}. Would ${o.time} work for ${what}?`;
+}

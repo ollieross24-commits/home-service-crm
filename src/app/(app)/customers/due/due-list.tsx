@@ -9,7 +9,9 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Dropdown, DropdownContent, DropdownItem, DropdownLabel, DropdownSeparator, DropdownTrigger } from "@/components/ui/dropdown";
 import { Select } from "@/components/ui/input";
+import { WxChip } from "@/components/crm/weather";
 import { REBOOK_CHOICES, type DueBucket } from "@/lib/rebook";
+import type { WxView } from "@/lib/weather";
 import type { ActionState } from "@/lib/action-state";
 import { hideFromDueAction, setRebookDefaultAction, showInDueAction } from "./actions";
 
@@ -131,6 +133,96 @@ export function DueRow({ c, canEdit, canBook }: { c: DueRowData; canEdit: boolea
         )}
       </div>
     </li>
+  );
+}
+
+/** A due customer with a free slot on a route that's already booked nearby. */
+export type GapRowData = {
+  id: string;
+  name: string;
+  due: string;
+  bucket: DueBucket;
+  /** "Thu, Dec 17 · 1:30 PM", or just the time on the route planner. */
+  when: string;
+  /** "with Alex Tech": whose route it joins. */
+  who: string | null;
+  /** "1.2 km from #1042 Ann Lee". */
+  near: string;
+  /** "adds about 2.1 km". */
+  adds: string;
+  view: WxView | null;
+  /** The booking form, filled in for that slot. */
+  book: string;
+  phone: string | null;
+  smsOk: boolean;
+  message: string;
+};
+
+export function GapRow({ c, canBook }: { c: GapRowData; canBook: boolean }) {
+  return (
+    <li className="px-4 py-3 sm:px-5">
+      <div className="flex items-start gap-3">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <Link href={`/customers/${c.id}`} className="font-medium hover:text-primary hover:underline">
+              {c.name}
+            </Link>
+            <Badge tone={TONE[c.bucket]}>{c.due}</Badge>
+          </div>
+          <p className="mt-0.5 text-[13px] font-medium tabular">
+            {c.when}
+            {c.who && <span className="font-normal text-muted-foreground"> · {c.who}</span>}
+          </p>
+          <p className="text-[12.5px] text-muted-foreground">
+            {c.near} · {c.adds}
+          </p>
+        </div>
+        {c.view && <WxChip view={c.view} small className="mt-0.5" />}
+      </div>
+      <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+        {canBook && (
+          <Link href={c.book} className={buttonVariants({ size: "sm" })}>
+            <CalendarPlus /> Book this time
+          </Link>
+        )}
+        {c.phone && c.smsOk && (
+          <a href={`sms:${c.phone}?&body=${encodeURIComponent(c.message)}`} className={buttonVariants({ variant: "secondary", size: "sm" })} title="Opens your phone's messages with a note you can change">
+            <MessageSquare /> Text
+          </a>
+        )}
+        {c.phone && (
+          <a href={`tel:${c.phone}`} className={buttonVariants({ variant: "secondary", size: "sm" })}>
+            <Phone /> Call
+          </a>
+        )}
+      </div>
+    </li>
+  );
+}
+
+/** The Due for service page's "On the way" card: the first few suggestions, the rest a tap away. */
+export function OnTheWay({ rows, canBook, limit = 4 }: { rows: GapRowData[]; canBook: boolean; limit?: number }) {
+  const [all, setAll] = useState(false);
+  const shown = all ? rows : rows.slice(0, limit);
+  return (
+    <Card id="on-the-way" role="region" aria-label="On the way" className="scroll-mt-20">
+      <CardHeader
+        title={`On the way · ${rows.length}`}
+        description="Due customers close to a route that's already booked, each with a free slot that day. Nothing is booked or sent until you do it."
+      />
+      <ul className="divide-y divide-border">
+        {shown.map((c) => (
+          <GapRow key={c.id} c={c} canBook={canBook} />
+        ))}
+      </ul>
+      {rows.length > limit && (
+        <div className="border-t border-border px-2 py-1.5 sm:px-3">
+          <Button variant="ghost" size="sm" onClick={() => setAll((a) => !a)} aria-expanded={all}>
+            {all ? "Show fewer" : `Show all ${rows.length}`}
+          </Button>
+        </div>
+      )}
+    </Card>
   );
 }
 

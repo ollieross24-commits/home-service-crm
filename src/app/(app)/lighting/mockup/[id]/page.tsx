@@ -14,8 +14,10 @@ export default async function MockupPage({ params }: { params: Promise<{ id: str
   return (
     <>
       <PageHeader title={m.label} description="Draw the lights on the photo, pick colours and patterns, and turn the photo to evening." />
+      {/* Keyed by the mockup, not its photo: the editor swaps photos itself, and remounting when the refresh after an
+          upload lands would throw away colours picked or strands drawn while it was on its way. */}
       <MockupEditor
-        key={m.photoFileId ?? "none"}
+        key={m.id}
         initial={{
           id: m.id,
           label: m.label,

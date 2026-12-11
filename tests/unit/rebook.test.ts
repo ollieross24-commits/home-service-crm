@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cadenceDays, defaultRebookDays, dueBucket, dueLabel, everyLabel, rebookMessage, rebookWords, type RebookState } from "@/lib/rebook";
+import { cadenceDays, defaultRebookDays, dueBucket, dueLabel, everyLabel, nearbyMessage, rebookMessage, rebookWords, type RebookState } from "@/lib/rebook";
 
 describe("rebook cadence", () => {
   it("uses the median gap and ignores visits split over a few days", () => {
@@ -48,6 +48,15 @@ describe("rebook cadence", () => {
       "Hi Sam, it's Ross' Washes. It's been about 6 months since your window cleaning. Want me to get you on the schedule?",
     );
     expect(rebookMessage({ firstName: null, business: "Shine Co", lastService: null, monthsSince: 1 })).toBe("Hi, it's Shine Co. It's almost time for your next visit. Want me to get you on the schedule?");
+  });
+
+  it("drafts a message offering a time when a booked route passes close by", () => {
+    expect(nearbyMessage({ firstName: "Ann", business: "Ross' Washes", lastService: "Window cleaning", when: "on Thursday, Dec 17", time: "1:30 PM" })).toBe(
+      "Hi Ann, it's Ross' Washes. We'll be in your area on Thursday, Dec 17. Would 1:30 PM work for your next window cleaning?",
+    );
+    expect(nearbyMessage({ firstName: null, business: "Shine Co", lastService: null, when: "tomorrow", time: "9:00 AM" })).toBe(
+      "Hi, it's Shine Co. We'll be in your area tomorrow. Would 9:00 AM work for your next visit?",
+    );
   });
 });
 
