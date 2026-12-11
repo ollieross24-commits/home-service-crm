@@ -1,6 +1,7 @@
 "use client";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { CreditCard, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -15,6 +16,18 @@ export type LiveSale = { id: string; at: string; cents: number; machineId: strin
 export function LiveSales(p: { todayCents: number; todayCount: number; recent: LiveSale[]; linkedReaders: number; feedUrl: string | null; canManage: boolean }) {
   const [setup, setSetup] = useState(false);
   const [pending, start] = useTransition();
+  const router = useRouter();
+  // Re-read the totals every 15 seconds while the tab is open and a reader is linked, so a tapped card appears without a reload.
+  useEffect(() => {
+    if (!p.linkedReaders) return;
+    const tick = () => document.visibilityState === "visible" && router.refresh();
+    const id = setInterval(tick, 15_000);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", tick);
+    };
+  }, [p.linkedReaders, router]);
   const rotate = () =>
     start(async () => {
       if (p.feedUrl && !confirm("Make a new feed URL? The old one stops working, so update it wherever you pasted it.")) return;
