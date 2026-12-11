@@ -43,7 +43,7 @@ export async function getCustomerHub(token: string) {
   const [c] = await db.select().from(customers).where(and(eq(customers.portalToken, token), isNull(customers.deletedAt)));
   if (!c) return null;
   const [org] = await db
-    .select({ name: organizations.name, slug: organizations.slug, phone: organizations.phone, email: organizations.email, logoUrl: organizations.logoUrl, timezone: organizations.timezone, settings: organizations.settings })
+    .select({ name: organizations.name, slug: organizations.slug, phone: organizations.phone, email: organizations.email, logoUrl: organizations.logoUrl, timezone: organizations.timezone })
     .from(organizations)
     .where(eq(organizations.id, c.organizationId));
   const mine = (orgCol: AnyPgColumn, custCol: AnyPgColumn) => and(eq(orgCol, c.organizationId), eq(custCol, c.id));
@@ -72,6 +72,8 @@ export async function getCustomerHub(token: string) {
       .orderBy(asc(jobs.startsAt))
       .limit(10),
   ]);
-  const referral = org ? await referralCardFor(c.id, org.settings) : null;
+  // Settings hold secrets, so they are read here and never returned with the page's data.
+  const [cfg] = await db.select({ settings: organizations.settings }).from(organizations).where(eq(organizations.id, c.organizationId));
+  const referral = org ? await referralCardFor(c.id, cfg?.settings) : null;
   return { org, referral, customer: { name: c.displayName, firstName: c.firstName ?? c.displayName.split(" ")[0] }, quotes, bills, plans, visits };
 }

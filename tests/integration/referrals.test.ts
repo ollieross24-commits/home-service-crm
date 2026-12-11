@@ -43,6 +43,11 @@ describe("refer a neighbour", () => {
     const a = (await getCustomerHub(token))!.referral!;
     const b = (await getCustomerHub(token))!.referral!;
     expect(a.url).toBe(b.url);
+    // Opening the page again doesn't touch the customer's record.
+    const stamp = async () => (await systemDb().execute<{ u: string; n: number }>(sql`select updated_at::text as u, (select count(*)::int from audit_logs where entity_id = ${c.id}) as n from customers where id = ${c.id}`))[0];
+    const before = await stamp();
+    await getCustomerHub(token);
+    expect(await stamp()).toEqual(before);
     expect(a.url).toMatch(/\/refer\/[A-HJKMNP-Z2-9]{10}$/);
     expect(a.reward).toBe("$25 off your next visit");
     // Two page loads at once end up with the same code.

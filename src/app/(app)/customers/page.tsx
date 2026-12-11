@@ -50,9 +50,11 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
                 <CalendarHeart /> Due for service
               </Link>
             )}
-            <Link href="/customers/referrals" className={buttonVariants({ variant: "secondary" })}>
-              <Gift /> Referrals
-            </Link>
+            {can(actor, "customers.view") && (
+              <Link href="/customers/referrals" className={buttonVariants({ variant: "secondary" })}>
+                <Gift /> Referrals
+              </Link>
+            )}
             {can(actor, "customers.export") && (
               <a href={`/api/export/customers?${new URLSearchParams({ q: sp.q ?? "", tag: sp.tag ?? "", status })}`} className={buttonVariants({ variant: "secondary" })}>
                 <Download /> Export CSV

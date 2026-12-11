@@ -43,11 +43,14 @@ export async function ensureReferralCode(customerId: string): Promise<string | n
   const db = systemDb();
   for (let i = 0; i < 5; i++) {
     try {
-      const [row] = await db
+      // Only a customer with no code is written to, so opening the page again never touches the row.
+      const made = await db
         .update(customers)
-        .set({ referralCode: sql`coalesce(${customers.referralCode}, ${makeCode()})` })
-        .where(and(eq(customers.id, customerId), isNull(customers.deletedAt)))
+        .set({ referralCode: makeCode() })
+        .where(and(eq(customers.id, customerId), isNull(customers.deletedAt), isNull(customers.referralCode)))
         .returning({ code: customers.referralCode });
+      if (made[0]?.code) return made[0].code;
+      const [row] = await db.select({ code: customers.referralCode }).from(customers).where(and(eq(customers.id, customerId), isNull(customers.deletedAt)));
       return row?.code ?? null;
     } catch (e) {
       if (i === 4 || !String((e as { message?: string; cause?: { message?: string } })?.cause?.message ?? (e as Error)?.message).includes("customers_referral_code_uq")) throw e;
