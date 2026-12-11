@@ -179,10 +179,13 @@ export const memberships = pgTable(
     photoType: text("photo_type"),
     photoUrl: text("photo_url"),
     deactivatedAt: tstz("deactivated_at"),
+    /** Secret in this person's calendar subscription link. Null means they have no link. */
+    calendarToken: text("calendar_token"),
     ...timestamps(),
   },
   (t) => [
     uniqueIndex("memberships_org_user_uq").on(t.organizationId, t.userId),
+    uniqueIndex("memberships_calendar_token_uq").on(t.calendarToken),
     index("memberships_user_idx").on(t.userId),
   ],
 );

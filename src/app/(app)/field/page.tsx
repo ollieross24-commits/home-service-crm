@@ -111,6 +111,8 @@ export default async function FieldPage() {
   });
   return (
     <FieldDay
+      company={actor.organizationName}
+      techName={actor.userName}
       heading={`${greeting(actor.timezone)}, ${actor.userName.split(" ")[0]}`}
       date={formatInTz(new Date(), actor.timezone, "EEEE, MMMM d")}
       tz={actor.timezone}

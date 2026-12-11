@@ -27,6 +27,7 @@ import { cn } from "@/lib/utils";
 import { transitionAction } from "../jobs/actions";
 import { TimeClock } from "@/components/crm/time-clock";
 import { RoutePlanCard } from "./route-card";
+import { OnMyWayText } from "./on-my-way";
 import { WxChip, WxCredit } from "@/components/crm/weather";
 import type { WxView } from "@/lib/weather";
 
@@ -73,7 +74,11 @@ export function FieldDay({
   finished,
   doors,
   weather,
+  company,
+  techName,
 }: {
+  company: string;
+  techName: string;
   heading: string;
   date: string;
   tz: string;
@@ -205,6 +210,8 @@ export function FieldDay({
                     tz={tz}
                     pay={pay?.byJob[j.id]}
                     currency={pay?.currency ?? "CAD"}
+                    company={company}
+                    techName={techName}
                   />
                 ))}
               </ol>
@@ -592,7 +599,11 @@ function FieldJob({
   tz,
   pay,
   currency,
+  company,
+  techName,
 }: {
+  company: string;
+  techName: string;
   job: J;
   weather?: WxView;
   tz: string;
@@ -697,6 +708,9 @@ function FieldJob({
             <span className="border-l border-border" />
           )}
         </div>
+        {e164 && ["scheduled", "rescheduled", "en_route"].includes(job.status) && (
+          <OnMyWayText phone={e164} customerName={job.customerName} techName={techName} company={company} address={job.address} lat={job.lat} lng={job.lng} />
+        )}
         {!done && (
           <div className="border-t border-border p-3">
             {["scheduled", "rescheduled"].includes(job.status) && (
