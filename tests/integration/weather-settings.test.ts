@@ -33,10 +33,9 @@ describe("weather warning settings", () => {
     const o = await createOrgWithOwner("Busy Washes");
     const before = (await getOrganization(o.actor)).settings;
     await setWeatherRules.orThrow(o.actor, { on: true, rainMm: 8, windKmh: 40, coldC: 0 });
-    const { weather, ...rest } = (await getOrganization(o.actor)).settings;
-    expect(weather).toEqual({ rainMm: 8 });
-    const { weather: _old, ...restBefore } = before;
-    expect(rest).toEqual(restBefore);
+    const after = (await getOrganization(o.actor)).settings;
+    expect(after.weather).toEqual({ rainMm: 8 });
+    expect({ ...after, weather: before.weather }).toEqual(before);
   });
 
   it("gives indoor trades no defaults, so any limit set is stored", async () => {
