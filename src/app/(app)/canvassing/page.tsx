@@ -5,6 +5,7 @@ import { requirePagePermission } from "@/server/auth/context";
 import { can } from "@/server/domain/_core/actor";
 import { canvassLeaderboard, canvassMap, mySession, recentSessions, sendRevisitReminders } from "@/server/domain/canvassing";
 import { assignableMembers } from "@/server/domain/jobs";
+import { focusPoint } from "@/lib/canvass";
 import { CanvassView } from "./canvass-view";
 
 export const metadata: Metadata = { title: "Canvassing" };
@@ -15,7 +16,7 @@ function periodStart(tz: string, period: "today" | "week" | "month") {
   return new Date(d.getTime());
 }
 
-export default async function CanvassingPage({ searchParams }: { searchParams: Promise<{ board?: string; door?: string; revisits?: string; territory?: string; view?: string }> }) {
+export default async function CanvassingPage({ searchParams }: { searchParams: Promise<{ board?: string; door?: string; revisits?: string; territory?: string; view?: string; lat?: string; lng?: string; z?: string }> }) {
   const actor = await requirePagePermission("canvassing.view");
   const sp = await searchParams;
   // Cheap, and means a reminder never waits for the overnight run.
@@ -40,6 +41,7 @@ export default async function CanvassingPage({ searchParams }: { searchParams: P
       members={members.map((m) => ({ userId: m.userId, name: m.name }))}
       focusDoor={sp.door ?? null}
       focusTerritory={sp.territory ?? null}
+      focusPoint={focusPoint(sp)}
       initialView={sp.view === "territories" ? "territories" : "map"}
       session={session}
       sessions={sessions}

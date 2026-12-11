@@ -15,6 +15,30 @@ import { CustomerPicker, type CustomerOption } from "@/components/crm/customer-p
 import { AddressField } from "@/components/crm/address-field";
 import { CustomerForm, type CustomFieldDef, type CustomerFormValues } from "../customer-form";
 import { archiveCustomerAction, mergeCustomerAction, removeAddressAction, saveAddressAction } from "../actions";
+import { showInDueAction } from "../due/actions";
+
+/** Puts a snoozed (or "not coming back") customer back on Due for service. */
+export function ShowInDueButton({ customerId }: { customerId: string }) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  return (
+    <button
+      type="button"
+      disabled={pending}
+      className="-my-1 py-1 font-medium text-primary hover:underline disabled:opacity-50"
+      onClick={() =>
+        start(async () => {
+          const r = await showInDueAction(customerId);
+          if (r.ok) toast.success(r.message ?? "Done");
+          else toast.error(r.message ?? "That didn't work. Try again.");
+          router.refresh();
+        })
+      }
+    >
+      Show in Due for service
+    </button>
+  );
+}
 
 export function CustomerActions({
   customer,

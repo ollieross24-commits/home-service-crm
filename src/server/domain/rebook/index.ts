@@ -5,7 +5,7 @@ import { customers, organizations } from "@/server/db/schema";
 import { defineCommand, query } from "../_core/command";
 import { can, type Actor } from "../_core/actor";
 import { forbidden, notFound } from "../_core/errors";
-import { LOST_AFTER_DAYS, MAX_CADENCE_DAYS, MIN_CADENCE_DAYS, cadenceDays, defaultRebookDays, dueBucket, type DueBucket } from "@/lib/rebook";
+import { LOST_AFTER_DAYS, MAX_CADENCE_DAYS, MIN_CADENCE_DAYS, cadenceDays, defaultRebookDays, dueBucket, type DueBucket, type RebookState } from "@/lib/rebook";
 
 /**
  * "Due for service": customers whose usual time to book has come round, with nothing booked and no service plan.
@@ -61,6 +61,21 @@ function assertCanSee(actor: Actor) {
   if (!can(actor, "jobs.view") || !can(actor, "customers.view")) throw forbidden();
 }
 
+/** Job statuses that mean the customer is already booked. */
+const UPCOMING = sql.raw(`('unscheduled','scheduled','en_route','started','rescheduled')`);
+/** Plan statuses that take care of the customer's visits (or will, once signed). */
+const LIVE_PLAN = sql.raw(`('active','pending_signature')`);
+
+/** Every finished visit, with the days since that customer's visit before it. */
+function doneVisits(organizationId: string, customerId?: string) {
+  return sql`
+    select j.customer_id, j.id, j.title, j.total_cents, j.completed_at,
+      (extract(epoch from j.completed_at - lag(j.completed_at) over (partition by j.customer_id order by j.completed_at)) / 86400.0)::float8 as gap
+    from jobs j
+    where j.organization_id = ${organizationId} and j.deleted_at is null and j.status = 'completed' and j.completed_at is not null
+      ${customerId ? sql`and j.customer_id = ${customerId}` : sql``}`;
+}
+
 async function orgDefaults(actor: Actor) {
   return query(actor, null, async (tx) => {
     const [o] = await tx
@@ -77,12 +92,7 @@ export async function listDueForService(actor: Actor, now = new Date()) {
   const { defaultDays, savedDays, business } = await orgDefaults(actor);
   const rows = await query(actor, "jobs.view", (tx) =>
     tx.execute<Row>(sql`
-      with done as (
-        select j.customer_id, j.id, j.title, j.total_cents, j.completed_at,
-          (extract(epoch from j.completed_at - lag(j.completed_at) over (partition by j.customer_id order by j.completed_at)) / 86400.0)::float8 as gap
-        from jobs j
-        where j.organization_id = ${actor.organizationId} and j.deleted_at is null and j.status = 'completed' and j.completed_at is not null
-      ),
+      with done as (${doneVisits(actor.organizationId)}),
       agg as (
         select customer_id, max(completed_at) as last_at, count(*)::int as visits,
           array_agg(gap) filter (where gap is not null) as gaps,
@@ -102,10 +112,8 @@ export async function listDueForService(actor: Actor, now = new Date()) {
       where c.organization_id = ${actor.organizationId} and c.deleted_at is null and c.merged_into_id is null and c.archived_at is null
         and (c.rebook_hidden_until is null or c.rebook_hidden_until <= ${now.toISOString()}::timestamptz)
         and a.last_at >= ${new Date(now.getTime() - LOST_AFTER_DAYS * DAY).toISOString()}::timestamptz
-        and not exists (select 1 from jobs u where u.customer_id = c.id and u.deleted_at is null
-          and u.status in ('unscheduled','scheduled','en_route','started','rescheduled'))
-        and not exists (select 1 from service_plans p where p.customer_id = c.id and p.deleted_at is null
-          and p.status in ('active','pending_signature'))
+        and not exists (select 1 from jobs u where u.customer_id = c.id and u.deleted_at is null and u.status in ${UPCOMING})
+        and not exists (select 1 from service_plans p where p.customer_id = c.id and p.deleted_at is null and p.status in ${LIVE_PLAN})
     `),
   );
   const list: DueCustomer[] = [];
@@ -162,6 +170,67 @@ export async function dueForServiceSummary(actor: Actor) {
   if (!can(actor, "jobs.view") || !can(actor, "customers.view")) return null;
   const d = await listDueForService(actor);
   return { count: d.count, waitingCents: d.waitingCents, soon: d.groups.soon.length };
+}
+
+type OneRow = {
+  hidden_until: string | Date | null;
+  visits: number;
+  last_at: string | Date | null;
+  gaps: number[] | null;
+  last_job_id: string | null;
+  next_job_id: string | null;
+  next_at: string | Date | null;
+  on_plan: boolean;
+};
+
+/**
+ * One customer's place in the rebooking cycle, for their page: booked, on a plan, hidden from the list, or when
+ * they're next due. Null when the person can't see jobs and customers, the customer is archived, or there's no
+ * finished visit to go on yet. Read-only.
+ */
+export async function customerRebook(actor: Actor, customerId: string, now = new Date()): Promise<RebookState | null> {
+  if (!can(actor, "jobs.view") || !can(actor, "customers.view")) return null;
+  if (!z.uuid().safeParse(customerId).success) return null;
+  const { defaultDays } = await orgDefaults(actor);
+  const rows = await query(actor, "jobs.view", (tx) =>
+    tx.execute<OneRow>(sql`
+      with done as (${doneVisits(actor.organizationId, customerId)})
+      select c.rebook_hidden_until as hidden_until, d.visits, d.last_at, d.gaps, l.id as last_job_id,
+        n.id as next_job_id, n.starts_at as next_at,
+        exists (select 1 from service_plans p where p.customer_id = c.id and p.deleted_at is null and p.status in ${LIVE_PLAN}) as on_plan
+      from customers c
+      cross join lateral (select count(*)::int as visits, max(completed_at) as last_at,
+        array_agg(gap) filter (where gap is not null) as gaps from done) d
+      left join lateral (select id from done order by completed_at desc limit 1) l on true
+      left join lateral (select u.id, u.starts_at from jobs u where u.customer_id = c.id and u.deleted_at is null and u.status in ${UPCOMING}
+        order by u.starts_at asc nulls last limit 1) n on true
+      where c.id = ${customerId} and c.organization_id = ${actor.organizationId}
+        and c.deleted_at is null and c.merged_into_id is null and c.archived_at is null
+    `),
+  );
+  const r = rows[0];
+  if (!r || !r.last_at || !r.last_job_id || Number(r.visits) === 0) return null;
+  const lastAt = new Date(r.last_at);
+  const { days, learned } = cadenceDays((r.gaps ?? []).map(Number), defaultDays);
+  const dueAt = new Date(lastAt.getTime() + days * DAY);
+  const daysPastDue = Math.floor((now.getTime() - dueAt.getTime()) / DAY);
+  const hidden = r.hidden_until ? new Date(r.hidden_until) : null;
+  const hiddenUntil = hidden && hidden > now ? hidden : null;
+  return {
+    visits: Number(r.visits),
+    lastAt,
+    lastJobId: r.last_job_id,
+    everyDays: days,
+    learned,
+    dueAt,
+    daysPastDue,
+    bucket: dueBucket(daysPastDue),
+    lost: lastAt.getTime() < now.getTime() - LOST_AFTER_DAYS * DAY,
+    next: r.next_job_id ? { jobId: r.next_job_id, at: r.next_at ? new Date(r.next_at) : null } : null,
+    onPlan: !!r.on_plan,
+    hiddenUntil,
+    neverBack: isNeverBack(hiddenUntil),
+  };
 }
 
 /** Customers hidden from the list (snoozed or not coming back), soonest back first. */

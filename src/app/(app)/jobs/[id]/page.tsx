@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CalendarPlus, MapPin, MessageSquare, Phone, Printer } from "lucide-react";
+import { CalendarPlus, DoorOpen, MapPin, MessageSquare, Phone, Printer } from "lucide-react";
 import { requirePagePermission } from "@/server/auth/context";
 import { can } from "@/server/domain/_core/actor";
 import { getJob } from "@/server/domain/jobs";
@@ -235,6 +235,20 @@ export default async function JobPage({
                       <MapPin /> Directions
                     </a>
                   )}
+                  {address?.lat != null &&
+                    address?.lng != null &&
+                    can(actor, "canvassing.view") && (
+                      <Link
+                        href={`/canvassing?lat=${address.lat}&lng=${address.lng}`}
+                        className={buttonVariants({
+                          variant: "secondary",
+                          size: "sm",
+                        })}
+                        title="Open the door map around this house"
+                      >
+                        <DoorOpen /> Knock nearby
+                      </Link>
+                    )}
                 </div>
               </div>
               {job.instructions && (

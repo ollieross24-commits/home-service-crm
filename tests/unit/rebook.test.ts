@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cadenceDays, defaultRebookDays, dueBucket, dueLabel, everyLabel, rebookMessage } from "@/lib/rebook";
+import { cadenceDays, defaultRebookDays, dueBucket, dueLabel, everyLabel, rebookMessage, rebookWords, type RebookState } from "@/lib/rebook";
 
 describe("rebook cadence", () => {
   it("uses the median gap and ignores visits split over a few days", () => {
@@ -48,5 +48,57 @@ describe("rebook cadence", () => {
       "Hi Sam, it's Ross' Washes. It's been about 6 months since your window cleaning. Want me to get you on the schedule?",
     );
     expect(rebookMessage({ firstName: null, business: "Shine Co", lastService: null, monthsSince: 1 })).toBe("Hi, it's Shine Co. It's almost time for your next visit. Want me to get you on the schedule?");
+  });
+});
+
+describe("the customer page's next service line", () => {
+  const tz = "America/Halifax";
+  const now = new Date("2026-12-11T15:00:00Z"); // 11 am in Halifax
+  const base: RebookState = {
+    visits: 2,
+    lastAt: new Date("2026-06-02T15:00:00Z"),
+    lastJobId: "job-1",
+    everyDays: 182,
+    learned: true,
+    dueAt: new Date("2026-12-01T15:00:00Z"),
+    daysPastDue: 10,
+    bucket: "due",
+    lost: false,
+    next: null,
+    onPlan: false,
+    hiddenUntil: null,
+    neverBack: false,
+  };
+  const words = (over: Partial<RebookState>) => rebookWords({ ...base, ...over }, { tz, now });
+
+  it("says how due they are, with how often they come back and when they last did", () => {
+    expect(words({})).toEqual({ label: "10 days overdue", tone: "warning", detail: "Usually every 6 months · Last visit Jun 2", action: "book" });
+    expect(words({ daysPastDue: 0 }).label).toBe("Due today");
+    expect(words({ daysPastDue: 95, bucket: "overdue" })).toMatchObject({ label: "3 months overdue", tone: "danger", action: "book" });
+    expect(words({ daysPastDue: -21, bucket: "soon" })).toMatchObject({ label: "Due in 3 weeks", tone: "primary", action: "book" });
+    expect(words({ daysPastDue: -83, bucket: null, dueAt: new Date("2027-03-04T15:00:00Z") })).toMatchObject({ label: "Next due Mar 4, 2027", tone: "neutral", action: "book" });
+    expect(words({ learned: false, everyDays: 365 }).detail).toBe("Every year by default · Last visit Jun 2");
+  });
+
+  it("puts a booked visit first, in the business's time zone", () => {
+    const booked = (at: string | null) => words({ next: { jobId: "job-2", at: at ? new Date(at) : null }, onPlan: true, hiddenUntil: new Date("2027-02-02T15:00:00Z") });
+    expect(booked("2027-01-05T14:00:00Z")).toMatchObject({ label: "Next visit Jan 5, 2027", tone: "success", action: null });
+    expect(booked("2026-12-15T14:00:00Z").label).toBe("Next visit Dec 15");
+    // 11 pm on the 11th in Halifax is still today, though it's the 12th in UTC.
+    expect(booked("2026-12-12T03:00:00Z").label).toBe("Next visit today");
+    expect(booked("2026-12-10T14:00:00Z")).toMatchObject({ label: "Visit on Dec 10 not marked done", tone: "warning", action: "open" });
+    expect(booked(null)).toMatchObject({ label: "Visit booked, no date yet", tone: "success", action: null });
+  });
+
+  it("then a plan, then being hidden from the list, then gone quiet", () => {
+    expect(words({ onPlan: true, hiddenUntil: new Date("2027-02-02T15:00:00Z") })).toMatchObject({ label: "On a service plan", tone: "primary", action: null });
+    expect(words({ hiddenUntil: new Date("2027-02-02T15:00:00Z") })).toMatchObject({ label: "Snoozed until Feb 2, 2027", tone: "neutral", action: "show" });
+    expect(words({ hiddenUntil: new Date("2126-12-11T15:00:00Z"), neverBack: true })).toMatchObject({ label: "Not coming back", action: "show" });
+    expect(words({ lost: true, bucket: "overdue", daysPastDue: 1100, lastAt: new Date("2023-06-02T15:00:00Z") })).toEqual({
+      label: "No visit in over 3 years",
+      tone: "neutral",
+      detail: "Usually every 6 months · Last visit Jun 2, 2023",
+      action: "book",
+    });
   });
 });

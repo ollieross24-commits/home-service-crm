@@ -320,6 +320,9 @@ select option:checked { background-color: var(--primary-soft); color: var(--fore
 .leaflet-tooltip.cv-terr { background: transparent; border: 0; box-shadow: none; padding: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; pointer-events: none; }
 .leaflet-tooltip.cv-terr::before { display: none; }
 .cv-far .cv-terr { display: none; }
+/* "Knock nearby": the job's house, ringed in teal with a pill like the team markers. */
+.leaflet-tooltip.cv-here { background: #0f766e; color: #fff; border: 0; border-radius: 999px; padding: 2px 8px; font: 600 11px system-ui, sans-serif; box-shadow: 0 1px 4px rgb(0 0 0 / 0.3); pointer-events: none; }
+.leaflet-tooltip-top.cv-here::before { border-top-color: #0f766e; }
 /* Zoom buttons sit under Start knocking on wide screens; phones pinch to zoom. */
 .cv-map .leaflet-top.leaflet-right { top: 48px; }
 .cv-drawing .leaflet-container { cursor: crosshair; touch-action: none; }

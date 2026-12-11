@@ -4,7 +4,7 @@ import { SIZE_LABEL, vehicleName, type VehicleSize } from "@/lib/detailing";
 import { HubLinkButton } from "./hub-link";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { Mail, MessageSquare, Phone } from "lucide-react";
+import { CalendarPlus, Mail, MessageSquare, Phone } from "lucide-react";
 import { requirePagePermission } from "@/server/auth/context";
 import { can } from "@/server/domain/_core/actor";
 import { getCustomerProfile } from "@/server/domain/customers";
@@ -12,6 +12,7 @@ import { listLeadSources } from "@/server/domain/leads";
 import { listCustomFields } from "@/server/domain/custom-fields";
 import { listNotes, listEntityTasks } from "@/server/domain/notes";
 import { assignableMembers } from "@/server/domain/jobs";
+import { customerRebook } from "@/server/domain/rebook";
 import { DomainError } from "@/server/domain/_core/errors";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -23,7 +24,8 @@ import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { formatMoney } from "@/lib/money";
 import { formatPhone, toE164 } from "@/lib/phone";
 import { fmtTz } from "@/lib/tz-input";
-import { CustomerActions, AddressList } from "./customer-client";
+import { rebookWords } from "@/lib/rebook";
+import { CustomerActions, AddressList, ShowInDueButton } from "./customer-client";
 
 export const metadata: Metadata = { title: "Customer" };
 
@@ -37,12 +39,13 @@ export default async function CustomerPage({ params, searchParams }: { params: P
   });
   if (result.mergedIntoId !== null) redirect(`/customers/${result.mergedIntoId}`);
   const data = result;
-  const [sources, fields, notes, tasks, members] = await Promise.all([
+  const [sources, fields, notes, tasks, members, rebook] = await Promise.all([
     listLeadSources(actor, true),
     listCustomFields(actor, "customer"),
     listNotes(actor, "customer", id),
     listEntityTasks(actor, "customer", id),
     assignableMembers(actor),
+    customerRebook(actor, id),
   ]);
   const c = data.customer;
   const tz = actor.timezone;
@@ -50,6 +53,7 @@ export default async function CustomerPage({ params, searchParams }: { params: P
   const path = `/customers/${id}`;
   const upcoming = data.jobs.filter((j) => ["scheduled", "rescheduled", "en_route", "started", "unscheduled"].includes(j.status));
   const e164 = toE164(c.phone);
+  const next = rebook ? rebookWords(rebook, { tz }) : null;
 
   return (
     <div className="space-y-5">
@@ -74,6 +78,23 @@ export default async function CustomerPage({ params, searchParams }: { params: P
             ))}
             {c.cardOnFile && <Badge tone="success">Card on file</Badge>}
           </div>
+          {rebook && next && (
+            <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px]">
+              <Badge tone={next.tone}>{next.label}</Badge>
+              <span className="text-muted-foreground">{next.detail}</span>
+              {next.action === "book" && can(actor, "jobs.create") && (
+                <Link href={`/jobs/new?customer=${c.id}&again=${rebook.lastJobId}`} className="-my-1 inline-flex items-center gap-1 py-1 font-medium text-primary hover:underline">
+                  <CalendarPlus className="size-3.5" /> Book again
+                </Link>
+              )}
+              {next.action === "open" && rebook.next && (
+                <Link href={`/jobs/${rebook.next.jobId}`} className="-my-1 py-1 font-medium text-primary hover:underline">
+                  Open the job
+                </Link>
+              )}
+              {next.action === "show" && can(actor, "customers.edit") && <ShowInDueButton customerId={c.id} />}
+            </div>
+          )}
           <div className="mt-3 flex flex-wrap gap-2">
             {e164 && (
               <>

@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { eq, sql } from "drizzle-orm";
+import { randomUUID } from "node:crypto";
+import { eq, inArray, sql } from "drizzle-orm";
 import { systemDb } from "@/server/db/client";
-import { jobs } from "@/server/db/schema";
+import { customers, jobs, servicePlans } from "@/server/db/schema";
 import { createCustomer } from "@/server/domain/customers";
 import { createJob } from "@/server/domain/jobs";
-import { hideFromDue, listDueForService, listHiddenFromDue, setRebookDefault, showInDue } from "@/server/domain/rebook";
+import { customerRebook, hideFromDue, listDueForService, listHiddenFromDue, setRebookDefault, showInDue } from "@/server/domain/rebook";
 import { DomainError } from "@/server/domain/_core/errors";
 import { addMember, businessSlot, createOrgWithOwner } from "../support/factories";
 
@@ -104,5 +105,75 @@ describe("due for service", () => {
     const theirs = await customer(other.actor, "Theirs");
     const r = await hideFromDue(actor, { customerId: theirs, months: 3 });
     expect(r.ok).toBe(false);
+  });
+});
+
+describe("a customer's next service", () => {
+  const item = [{ name: "Wash", quantity: 1, unitPriceCents: 100, taxRateBps: 0 }];
+
+  it("is nothing without a finished visit, for an archived customer, or for people who can't see every job", async () => {
+    const { actor } = await createOrgWithOwner("Next Service One");
+    const fresh = await customer(actor, "Fresh");
+    expect(await customerRebook(actor, fresh)).toBeNull();
+    await pastVisit(actor, fresh, 190);
+    expect(await customerRebook(actor, fresh)).not.toBeNull();
+    const tech = await addMember(actor, "technician", "Tina Tech");
+    expect(await customerRebook(tech.actor, fresh)).toBeNull();
+    expect(await customerRebook(actor, "not-a-customer")).toBeNull();
+    const other = await createOrgWithOwner("Next Service Elsewhere");
+    expect(await customerRebook(other.actor, fresh)).toBeNull();
+    await systemDb().update(customers).set({ archivedAt: new Date() }).where(eq(customers.id, fresh));
+    expect(await customerRebook(actor, fresh)).toBeNull();
+  });
+
+  it("says when they're due, booked, on a plan or hidden, and contacts nobody", async () => {
+    const { actor, organizationId } = await createOrgWithOwner("Next Service Two");
+    const id = await customer(actor, "Cycle");
+    await pastVisit(actor, id, 370, 30000);
+    const last = await pastVisit(actor, id, 190, 30000, "Spring wash");
+    const due = await customerRebook(actor, id);
+    expect(due).toMatchObject({ visits: 2, lastJobId: last, everyDays: 180, learned: true, daysPastDue: 10, bucket: "due", lost: false, next: null, onPlan: false, hiddenUntil: null, neverBack: false });
+
+    // A job with no date yet counts as booked; one on the calendar comes first.
+    const loose = await createJob(actor, { customerId: id, items: item });
+    if (!loose.ok) throw new Error(loose.error.message);
+    expect((await customerRebook(actor, id))?.next).toEqual({ jobId: loose.data.id, at: null });
+    const slot = businessSlot();
+    const booked = await createJob(actor, { customerId: id, items: item, startsAt: slot.toISOString() });
+    if (!booked.ok) throw new Error(booked.error.message);
+    const withDate = await customerRebook(actor, id);
+    expect(withDate?.next?.jobId).toBe(booked.data.id);
+    expect(withDate?.next?.at?.getTime()).toBe(slot.getTime());
+    await systemDb().update(jobs).set({ deletedAt: new Date() }).where(inArray(jobs.id, [loose.data.id, booked.data.id]));
+    expect((await customerRebook(actor, id))?.next).toBeNull();
+
+    // A live plan takes care of their visits; a cancelled one doesn't.
+    const [plan] = await systemDb()
+      .insert(servicePlans)
+      .values({ organizationId, number: 1, customerId: id, name: "Yearly wash", status: "active", frequency: "annually", startDate: "2026-01-01", endDate: "2027-01-01", publicToken: randomUUID() })
+      .returning({ id: servicePlans.id });
+    expect((await customerRebook(actor, id))?.onPlan).toBe(true);
+    await systemDb().update(servicePlans).set({ status: "cancelled" }).where(eq(servicePlans.id, plan.id));
+    expect((await customerRebook(actor, id))?.onPlan).toBe(false);
+
+    // Snoozed until a date, or not coming back, until someone puts them back.
+    expect((await hideFromDue(actor, { customerId: id, months: 3 })).ok).toBe(true);
+    const snoozed = await customerRebook(actor, id);
+    expect(snoozed?.hiddenUntil?.getTime()).toBeGreaterThan(Date.now() + 80 * DAY);
+    expect(snoozed?.neverBack).toBe(false);
+    expect((await hideFromDue(actor, { customerId: id, months: "never" })).ok).toBe(true);
+    expect((await customerRebook(actor, id))?.neverBack).toBe(true);
+    expect((await showInDue(actor, { customerId: id })).ok).toBe(true);
+    expect((await customerRebook(actor, id))?.hiddenUntil).toBeNull();
+
+    // One visit uses the business's default; over three years without one and they're gone quiet.
+    const once = await customer(actor, "Once");
+    await pastVisit(actor, once, 380);
+    expect(await customerRebook(actor, once)).toMatchObject({ visits: 1, everyDays: 365, learned: false, daysPastDue: 15, bucket: "due" });
+    const gone = await customer(actor, "Gone");
+    await pastVisit(actor, gone, 2000);
+    expect((await customerRebook(actor, gone))?.lost).toBe(true);
+
+    expect(await messagesSent(organizationId)).toBe(0);
   });
 });

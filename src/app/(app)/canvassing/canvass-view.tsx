@@ -35,6 +35,8 @@ type Props = {
   members: { userId: string; name: string }[];
   focusDoor: string | null;
   focusTerritory: string | null;
+  /** "Knock nearby" from a job: open on this spot and ring it. */
+  focusPoint: { lat: number; lng: number; zoom: number } | null;
   initialView: "map" | "territories";
   session: SessionStats | null;
   sessions: SessionStats[];
@@ -209,6 +211,16 @@ export function CanvassView(p: Props) {
       map.current.setView([focus.lat, focus.lng], 18);
       return;
     }
+    const spot = p.focusPoint;
+    if (spot) {
+      map.current.setView([spot.lat, spot.lng], spot.zoom);
+      // Taps go through the ring, so the house itself can still be logged.
+      L.current
+        .circleMarker([spot.lat, spot.lng], { radius: 16, color: "#0f766e", weight: 3, fillColor: "#0f766e", fillOpacity: 0.12, interactive: false })
+        .bindTooltip("This job", { permanent: true, direction: "top", offset: [0, -16], className: "cv-here" })
+        .addTo(map.current);
+      return;
+    }
     // A rep's map opens on their own territory (or the one a notification pointed at).
     const area = p.territories.find((t) => t.id === p.focusTerritory) ?? (!p.perms.manage ? p.territories : null);
     const shapes = Array.isArray(area) ? area : area ? [area] : [];
@@ -218,7 +230,7 @@ export function CanvassView(p: Props) {
     }
     const pts = onlyRevisits && revisits.length ? revisits : p.pins;
     if (pts.length) map.current.fitBounds(L.current.latLngBounds(pts.map((x) => [x.lat, x.lng])).pad(0.2), { maxZoom: 17 });
-  }, [ready, p.pins, p.focusDoor, p.focusTerritory, p.territories, p.perms.manage, onlyRevisits, revisits]);
+  }, [ready, p.pins, p.focusDoor, p.focusPoint, p.focusTerritory, p.territories, p.perms.manage, onlyRevisits, revisits]);
 
   const selectedId = current?.kind === "pin" ? current.pin.id : null;
 

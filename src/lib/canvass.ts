@@ -46,3 +46,16 @@ export function streetOf(address: string | null | undefined) {
   const first = (address ?? "").split(",")[0].trim();
   return first.replace(/^\d+[a-z]?\s+/i, "").trim() || null;
 }
+
+/**
+ * "Knock nearby": where to open the door map, from `?lat=&lng=&z=`. Null unless both are real coordinates.
+ * The zoom defaults to street level and stays within what the map can show.
+ */
+export function focusPoint(sp: { lat?: string | string[]; lng?: string | string[]; z?: string | string[] }): { lat: number; lng: number; zoom: number } | null {
+  const one = (v: string | string[] | undefined) => (typeof v === "string" && v.trim() !== "" ? Number(v) : NaN);
+  const lat = one(sp.lat);
+  const lng = one(sp.lng);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180 || (lat === 0 && lng === 0)) return null;
+  const z = Math.round(one(sp.z));
+  return { lat, lng, zoom: Number.isFinite(z) ? Math.min(19, Math.max(3, z)) : 18 };
+}

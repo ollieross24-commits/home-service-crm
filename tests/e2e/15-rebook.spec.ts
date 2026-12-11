@@ -68,7 +68,7 @@ test("due for service: book a customer again from their last visit, snooze anoth
   await expect(page.getByRole("listitem").filter({ has: page.getByRole("link", { name: "Sam Snooze" }) }).getByRole("link", { name: "Book again" })).toHaveCount(0);
   await page.getByRole("button", { name: "Show", exact: true }).click();
   await page.getByRole("listitem").filter({ hasText: "Sam Snooze" }).getByRole("button", { name: "Show again" }).click();
-  await expect(page.getByText("Sam Snooze is back on the list.")).toBeVisible();
+  await expect(page.getByText("Sam Snooze is back in Due for service.")).toBeVisible();
   await expect(page.getByRole("listitem").filter({ has: page.getByRole("link", { name: "Sam Snooze" }) }).getByRole("link", { name: "Book again" })).toBeVisible();
 
   const sentAfter = await db`select (select count(*) from outbound_emails) + (select count(*) from messages where direction = 'outbound') as n`;
