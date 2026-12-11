@@ -24,6 +24,8 @@ const cellOf = (lat: number, lng: number) => {
 
 let seededCells: string[] = [];
 const seededCustomers: string[] = [];
+/** The rained-out job from the first test, for the settings test after it. */
+let rainyId = "";
 
 /**
  * A made-up forecast for every cell the business works in (and any cell between): mild and dry, except heavy rain
@@ -106,6 +108,7 @@ test("rain-day board: a rained-out job gets better times, moves without messagin
   const wetDay = shiftDay(today, 1);
   // Downtown Charlottetown: one job on the wet day, and a neighbour two days out that the planner can route past.
   const rainy = await bookedJob(org, { name: "Rhoda Rainey", phone: "902-555-0141", line1: "12 Weymouth St", lat: 46.2335, lng: -63.1236, day: wetDay, time: "10:00" });
+  rainyId = rainy.id;
   await bookedJob(org, { name: "Dora Dryden", phone: null, line1: "30 Kent St", lat: 46.2341, lng: -63.1262, day: shiftDay(today, 2), time: "10:00" });
   await seedForecast(org, wetDay);
   const before = await sentCounts();
@@ -194,4 +197,69 @@ test("rain-day board: a rained-out job gets better times, moves without messagin
 
   // Nothing went to the customer at any point.
   expect(await sentCounts()).toEqual(before);
+});
+
+test("weather settings: the owner's limits decide what warns, and warnings can be turned off", async ({ page }) => {
+  const [org] = await db`select id, settings->'weather' as weather from organizations where name = 'Ross'' Washes'`;
+  const savedWeather = async () => (await db`select settings->'weather' as w from organizations where id = ${org.id}`)[0].w;
+  const rainAlert = () => page.getByRole("alert").filter({ hasText: "Probably not a good time to work outside" });
+  await signIn(page, OWNER.email, PW);
+  try {
+    // The board says what it warns at and links to the settings.
+    await page.goto("/calendar/weather");
+    await expect(page.getByText(/^Warns at 3 mm of rain, 35 km\/h wind, or below 0°\. Thunderstorms always warn\./)).toBeVisible();
+    await page.getByRole("link", { name: "Change the limits" }).click();
+    await expect(page).toHaveURL(/\/settings\/operations#weather$/);
+    const card = page.locator("#weather");
+    const rain = card.getByLabel("Rain or snow (mm)");
+    // Ross' Washes does exterior cleaning and lighting, so it starts at the stricter of each trade's limits.
+    await expect(rain).toHaveValue("3");
+    await expect(card.getByLabel("Steady wind (km/h)")).toHaveValue("35");
+    await expect(card.getByLabel("Colder than (°C)")).toHaveValue("0");
+    await expect(card.getByRole("button", { name: "Use the default" })).toHaveCount(0);
+
+    // Out-of-range limits are refused with the reason, and nothing is saved.
+    await rain.fill("0.1");
+    await card.getByRole("button", { name: "Save weather settings" }).click();
+    await expect(card.getByText("At least 0.5 mm")).toBeVisible();
+    expect(await savedWeather()).toEqual(org.weather);
+
+    // A blank rain limit means rain never warns, so the 9 mm job no longer does.
+    await rain.fill("");
+    await card.getByRole("button", { name: "Save weather settings" }).click();
+    await expect(page.getByText("Weather settings saved")).toBeVisible();
+    expect(await savedWeather()).toEqual({ rainMm: null });
+    await page.goto(`/jobs/${rainyId}`);
+    await expect(page.getByText(/^Forecast\s/)).toBeVisible();
+    await expect(rainAlert()).toHaveCount(0);
+    await page.goto("/calendar/weather");
+    await expect(page.getByText("Nothing rained out this week")).toBeVisible();
+
+    // "Use the default" puts the trade's limit back, and a limit that matches it isn't stored, so it follows the trade.
+    await page.goto("/settings/operations#weather");
+    await card.getByRole("button", { name: "Use the default" }).click();
+    await expect(rain).toHaveValue("3");
+    await card.getByRole("button", { name: "Save weather settings" }).click();
+    await expect(page.getByText("Weather settings saved")).toBeVisible();
+    expect(await savedWeather()).toEqual({});
+    await page.goto(`/jobs/${rainyId}`);
+    await expect(rainAlert()).toContainText("Heavy rain, 9 mm");
+
+    // Off: forecasts still show, but nothing warns, and the board says so.
+    await page.goto("/settings/operations#weather");
+    await card.getByRole("switch", { name: "Warn me about bad weather" }).click();
+    await expect(card.getByText("Warnings are off.")).toBeVisible();
+    await card.getByRole("button", { name: "Save weather settings" }).click();
+    await expect(page.getByText("Weather settings saved")).toBeVisible();
+    expect(await savedWeather()).toEqual({ off: true });
+    await page.goto(`/jobs/${rainyId}`);
+    await expect(page.getByText(/^Forecast\s/)).toBeVisible();
+    await expect(rainAlert()).toHaveCount(0);
+    await page.goto("/calendar/weather");
+    await expect(page.getByText("Weather warnings are off")).toBeVisible();
+  } finally {
+    // Put back whatever the business had, so later tests see the usual warnings.
+    if (org.weather == null) await db`update organizations set settings = settings - 'weather' where id = ${org.id}`;
+    else await db`update organizations set settings = jsonb_set(settings, '{weather}', ${db.json(org.weather)}) where id = ${org.id}`;
+  }
 });

@@ -10,7 +10,7 @@ import { EmptyState, PageHeader } from "@/components/ui/misc";
 import { WxChip, WxCredit, WxIcon, wxWords } from "@/components/crm/weather";
 import { formatInTz, shiftIsoDay, timeRangeInTz, todayIso } from "@/lib/dates";
 import { degLabel, isWetKind, mmLabel, WET_MM } from "@/lib/weather";
-import { badWeatherPhrase, dayWords, moveNote, rainCheckText } from "@/lib/weather-words";
+import { badWeatherPhrase, dayWords, moveNote, rainCheckText, rulesWords } from "@/lib/weather-words";
 import { toE164 } from "@/lib/phone";
 import { cn } from "@/lib/utils";
 import { RainDayJobs, type RainJob, type RainMove } from "./board";
@@ -120,6 +120,16 @@ export default async function WeatherPage() {
                 />
               ))}
             </ol>
+            {board.rules && (
+              <p className="mt-2 text-[12.5px] text-muted-foreground">
+                Warns at {rulesWords(board.rules)}. Thunderstorms always warn.{" "}
+                {can(actor, "settings.manage") && (
+                  <Link href="/settings/operations#weather" className="font-medium text-primary underline-offset-4 hover:underline">
+                    Change the limits
+                  </Link>
+                )}
+              </p>
+            )}
           </section>
 
           {off ? (

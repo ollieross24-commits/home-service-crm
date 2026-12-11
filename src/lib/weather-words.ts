@@ -1,5 +1,5 @@
 import { shiftIsoDay } from "./dates";
-import type { WxView } from "./weather";
+import type { WxRules, WxView } from "./weather";
 
 /** What the weather will do, in a few words that fit "the forecast calls for …": "heavy rain", "strong wind". */
 export function badWeatherPhrase(v: WxView): string {
@@ -55,4 +55,10 @@ export function rainCheckText(o: {
   const who = o.business ? `, it's ${o.business}` : "";
   const ask = o.newTime ? `Would ${o.newTime} work instead?` : "What day works best for you instead?";
   return `${hi}${who}. The forecast for ${o.bookedDay} calls for ${o.weather}, so we'd like to move your visit. ${ask}`;
+}
+
+/** A business's warning limits, to follow "Warns at": "3 mm of rain, 35 km/h wind, or below 0°". Empty when nothing warns. */
+export function rulesWords(r: WxRules): string {
+  const parts = [r.rainMm != null && `${r.rainMm} mm of rain`, r.windKmh != null && `${r.windKmh} km/h wind`, r.coldC != null && `below ${r.coldC}°`];
+  return new Intl.ListFormat("en", { type: "disjunction" }).format(parts.filter((p): p is string => Boolean(p)));
 }

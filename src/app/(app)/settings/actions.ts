@@ -8,6 +8,7 @@ import {
   updateBusinessHours,
   updateCompanyProfile,
   updateOperationalSettings,
+  setWeatherRules,
   setChargeTax,
   setLogo,
   updateIndustries,
@@ -51,6 +52,25 @@ export async function saveOperationsAction(_: ActionState, fd: FormData): Promis
   });
 }
 
+/** Settings → Weather warnings. Blank thresholds mean "never warn about this". */
+export async function saveWeatherAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return safeAction(async () => {
+    const num = (k: string) => {
+      const v = String(fd.get(k) ?? "").trim().replace(",", ".");
+      return v === "" ? null : Number(v);
+    };
+    return fromResult(
+      await setWeatherRules(await requireActor(), {
+        on: fd.get("on") === "on",
+        rainMm: num("rainMm"),
+        windKmh: num("windKmh"),
+        coldC: num("coldC"),
+      }),
+      "Weather settings saved",
+      "/settings/operations",
+    );
+  });
+}
 
 export async function addHolidayAction(_: ActionState, fd: FormData): Promise<ActionState> {
   return safeAction(async () => {

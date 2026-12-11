@@ -13,6 +13,7 @@ import { slugify } from "@/lib/utils";
 import { INDUSTRY_KEYS, SERVICE_TRADES, type Industry } from "@/lib/industries";
 import { publicSignupOpen } from "@/server/auth/auth";
 import { statutoryHolidays } from "@/lib/holidays";
+import { tradeWxRules, type WxRules, type WxSettings } from "@/lib/weather";
 import { seedOrgDefaults, seedServiceIndicators, seedTrade, seedVendingServices, tradesFor } from "./seed";
 import { ensureLedger } from "../ledger";
 import { appUrl } from "@/lib/app-url";
@@ -279,6 +280,42 @@ export const updateOperationalSettings = defineCommand({
     await tx
       .update(organizations)
       .set({ settings: { ...(cur?.settings ?? {}), ...input, googleReviewUrl: input.googleReviewUrl || undefined } })
+      .where(eq(organizations.id, actor.organizationId));
+  },
+});
+
+const limit = (unit: string, min: number, max: number) =>
+  z
+    .number({ error: "Enter a number, or leave it blank" })
+    .min(min, `At least ${min} ${unit}`)
+    .max(max, `At most ${max} ${unit}`)
+    .nullable();
+
+/**
+ * Settings → Weather warnings: the rain, wind and cold that should warn the office off booking outside work, or turn
+ * warnings off. Null means never warn about that. A value that matches the trade's default isn't saved, so it keeps
+ * following the trade if the business adds or drops one.
+ */
+export const setWeatherRules = defineCommand({
+  name: "organizations.setWeatherRules",
+  permission: "settings.manage",
+  input: z.object({
+    on: z.boolean(),
+    rainMm: limit("mm", 0.5, 100),
+    windKmh: limit("km/h", 10, 150),
+    coldC: limit("°C", -40, 20),
+  }),
+  run: async ({ tx, actor }, input) => {
+    const [cur] = await tx
+      .select({ settings: organizations.settings, industries: organizations.industries })
+      .from(organizations)
+      .where(eq(organizations.id, actor.organizationId));
+    const base = tradeWxRules(cur?.industries);
+    const own = <K extends keyof WxRules>(k: K) => (input[k] === (base?.[k] ?? null) ? undefined : input[k]);
+    const weather: WxSettings = { off: input.on ? undefined : true, rainMm: own("rainMm"), windKmh: own("windKmh"), coldC: own("coldC") };
+    await tx
+      .update(organizations)
+      .set({ settings: { ...(cur?.settings ?? {}), weather: JSON.parse(JSON.stringify(weather)) as WxSettings } })
       .where(eq(organizations.id, actor.organizationId));
   },
 });
