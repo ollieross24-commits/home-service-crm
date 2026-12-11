@@ -31,6 +31,14 @@ export type FormSettings = {
   /** "site" uses the website's own font. */
   font?: "site" | "system" | "serif";
   fieldStyle?: "outline" | "filled" | "underline";
+  /** "" follows the Look; "transparent" lets the website show through; a hex colour fills the card. */
+  background?: string;
+  /** Hex colour for questions and answers. Empty follows the Look. */
+  textColor?: string;
+  card?: "plain" | "outlined" | "shadow";
+  button?: "solid" | "outline" | "pill";
+  density?: "compact" | "comfortable" | "roomy";
+  textSize?: "small" | "medium" | "large";
 };
 
 /** A website form built in the app, embeddable on any site. Each submission becomes a lead. */

@@ -1,14 +1,14 @@
 "use client";
 import type { CSSProperties } from "react";
 import type { FormField, FormSettings } from "@/server/db/schema";
-import { FORM_CSS, designVars } from "@/lib/form-embed";
+import { FORM_CSS, designAttrs, designVars } from "@/lib/form-embed";
 
 /** What visitors see on your website: same styles as the embed script, drawn here with your unsaved changes. */
 export function FormPreview({ fields, settings, orgName, backdrop }: { fields: FormField[]; settings: FormSettings; orgName: string; backdrop: "light" | "dark" }) {
   return (
     <div className={backdrop === "dark" ? "rounded-xl bg-[#0c0f15] p-4 sm:p-6" : "rounded-xl bg-[#eef0f3] p-4 sm:p-6"}>
       <style>{FORM_CSS}</style>
-      <div className="sqf mx-auto max-w-xl shadow-sm" data-field={settings.fieldStyle ?? "outline"} style={designVars(settings) as CSSProperties} aria-label="Form preview">
+      <div className="sqf mx-auto max-w-xl" {...designAttrs(settings)} style={designVars(settings) as CSSProperties} aria-label="Form preview">
         <form onSubmit={(e) => e.preventDefault()} noValidate>
           {settings.title && <h3>{settings.title}</h3>}
           {settings.intro && <p className="sqf-intro">{settings.intro}</p>}

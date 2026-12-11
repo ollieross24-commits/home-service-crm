@@ -13,6 +13,7 @@ import { EmptyState } from "@/components/ui/misc";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import type { FormField, FormSettings } from "@/server/db/schema";
 import { deleteFormAction, saveFormAction } from "../actions";
+import { DesignEditor } from "./design-editor";
 import { FormPreview } from "./form-preview";
 
 const TYPES: [FormField["type"], string][] = [
@@ -160,36 +161,7 @@ export function FormBuilder({ canEdit, form, urls, sources, submissions, orgName
             <Field label="Or send people to this page after (optional)" htmlFor="fb-redirect">
               <Input id="fb-redirect" type="url" value={s.redirectUrl ?? ""} onChange={(e) => setS({ ...s, redirectUrl: e.target.value })} placeholder="https://yoursite.com/thank-you" disabled={!canEdit} />
             </Field>
-            <Field label="Button colour" htmlFor="fb-color">
-              <Input id="fb-color" type="color" value={s.accentColor || "#0f766e"} onChange={(e) => setS({ ...s, accentColor: e.target.value })} className="h-9 w-16 p-1" disabled={!canEdit} />
-            </Field>
-            <Field label="Look" htmlFor="fb-theme">
-              <Select id="fb-theme" value={s.theme ?? "light"} onChange={(e) => setS({ ...s, theme: e.target.value as "light" })} disabled={!canEdit}>
-                <option value="light">Light, for white or pale pages</option>
-                <option value="dark">Dark, for dark pages</option>
-              </Select>
-            </Field>
-            <Field label="Corners" htmlFor="fb-corners">
-              <Select id="fb-corners" value={s.corners ?? "soft"} onChange={(e) => setS({ ...s, corners: e.target.value as "soft" })} disabled={!canEdit}>
-                <option value="square">Square</option>
-                <option value="soft">Slightly rounded</option>
-                <option value="round">Round</option>
-              </Select>
-            </Field>
-            <Field label="Font" htmlFor="fb-font">
-              <Select id="fb-font" value={s.font ?? "site"} onChange={(e) => setS({ ...s, font: e.target.value as "site" })} disabled={!canEdit}>
-                <option value="site">Same as my website</option>
-                <option value="system">Clean sans-serif</option>
-                <option value="serif">Classic serif</option>
-              </Select>
-            </Field>
-            <Field label="Answer boxes" htmlFor="fb-fields">
-              <Select id="fb-fields" value={s.fieldStyle ?? "outline"} onChange={(e) => setS({ ...s, fieldStyle: e.target.value as "outline" })} disabled={!canEdit}>
-                <option value="outline">Outlined</option>
-                <option value="filled">Filled</option>
-                <option value="underline">Underlined</option>
-              </Select>
-            </Field>
+            <DesignEditor s={s} setS={setS} canEdit={canEdit} />
             <label className="flex items-center gap-2 self-end pb-2 text-[13.5px]">
               <Switch checked={!!s.askConsent} onCheckedChange={(v) => setS({ ...s, askConsent: v })} disabled={!canEdit} aria-label="Ask for marketing consent" /> Ask for marketing consent (CASL)
             </label>

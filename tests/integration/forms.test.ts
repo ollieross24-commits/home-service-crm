@@ -84,4 +84,16 @@ describe("website forms", () => {
     const other = await createOrgWithOwner("Other");
     await expect(getForm(other.actor, o.f.id)).rejects.toThrow(/not found/);
   });
+
+  it("design settings are saved, reach the public form, and bad values are refused", async () => {
+    const o = await setup();
+    const design = { theme: "dark" as const, background: "transparent", textColor: "#223344", card: "shadow" as const, button: "pill" as const, density: "roomy" as const, textSize: "large" as const };
+    const d = await getForm(o.actor, o.f.id);
+    await saveForm.orThrow(o.actor, { id: o.f.id, name: d.form.name, fields: d.form.fields, settings: { ...d.form.settings, ...design }, active: true });
+    const pub = await getPublicForm(o.f.publicId);
+    expect(pub?.settings).toMatchObject(design);
+    for (const bad of [{ background: "red" }, { textColor: "blue" }, { card: "neon" }, { button: "square" }, { density: "tiny" }, { textSize: "huge" }]) {
+      expect((await saveForm(o.actor, { id: o.f.id, name: d.form.name, fields: d.form.fields, settings: bad as never, active: true })).ok).toBe(false);
+    }
+  });
 });
