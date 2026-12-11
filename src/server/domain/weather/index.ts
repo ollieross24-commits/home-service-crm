@@ -262,6 +262,11 @@ function countDays(kit: WeatherKit, rows: readonly RouteRow[], views: Record<str
   return days;
 }
 
+/** The forecast over one booked job's hours. Null when it's over, more than a week out, or there's no forecast. */
+export async function jobWeather(actor: Actor, j: Booked): Promise<WxView | null> {
+  return (await weatherKit(actor, [j])).job(j);
+}
+
 /** Weather for a list of jobs (a calendar range, a job list), by job id, plus the area's days over the same span. */
 export async function jobsWeather(
   actor: Actor,

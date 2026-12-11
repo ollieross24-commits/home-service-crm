@@ -5,6 +5,7 @@ import { Briefcase, Plus } from "lucide-react";
 import { requirePagePermission } from "@/server/auth/context";
 import { can } from "@/server/domain/_core/actor";
 import { listJobs } from "@/server/domain/jobs";
+import { jobsWeather } from "@/server/domain/weather";
 import { Card } from "@/components/ui/card";
 import { Avatar, EmptyState, PageHeader } from "@/components/ui/misc";
 import { buttonVariants } from "@/components/ui/button";
@@ -12,10 +13,14 @@ import { Pagination } from "@/components/ui/pagination";
 import { UrlSearchInput, UrlSelect } from "@/components/ui/search-input";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { JobStatusBadge, PaymentBadge } from "@/components/crm/status";
+import { WxChip, WxCredit } from "@/components/crm/weather";
 import { formatMoney } from "@/lib/money";
 import { fmtTz } from "@/lib/tz-input";
 
 export const metadata: Metadata = { title: "Jobs" };
+
+/** Visits still to come, the ones a forecast can help with. */
+const BOOKED = new Set(["scheduled", "rescheduled", "en_route", "started"]);
 
 const STATUS_FILTERS: Record<string, string[]> = {
   upcoming: ["scheduled", "rescheduled", "en_route", "started"],
@@ -51,6 +56,11 @@ export default async function JobsPage({
     page: Number(sp.page) || 1,
   });
   const showPrices = can(actor, "jobs.view_prices") || can(actor, "jobs.view");
+  // Forecasts for the booked visits in the week ahead. It's extra: without it the list shows as before.
+  const booked = data.rows.filter((j) => BOOKED.has(j.status));
+  const weather = booked.length
+    ? ((await jobsWeather(actor, booked).catch(() => null))?.jobs ?? {})
+    : {};
   return (
     <>
       <PageHeader
@@ -89,20 +99,22 @@ export default async function JobsPage({
           <Table>
             <THead>
               <TR>
-                <TH>#</TH>
-                <TH>Customer</TH>
+                <TH className="hidden sm:table-cell">#</TH>
+                <TH className="pl-5 sm:pl-3">Customer</TH>
                 <TH className="hidden md:table-cell">Job</TH>
-                <TH>When</TH>
+                <TH className="hidden sm:table-cell">When</TH>
                 <TH className="hidden lg:table-cell">Crew</TH>
-                <TH>Status</TH>
+                <TH className="hidden sm:table-cell">Status</TH>
                 {showPrices && <TH className="text-right">Total</TH>}
               </TR>
             </THead>
             <TBody>
               {data.rows.map((j) => (
                 <TR key={j.id}>
-                  <TD className="tabular text-muted-foreground">{j.number}</TD>
-                  <TD>
+                  <TD className="hidden tabular text-muted-foreground sm:table-cell">
+                    {j.number}
+                  </TD>
+                  <TD className="pl-5 sm:pl-3">
                     <Link
                       href={`/jobs/${j.id}`}
                       className="font-medium hover:text-primary hover:underline"
@@ -112,6 +124,20 @@ export default async function JobsPage({
                     <p className="max-w-56 truncate text-[12.5px] text-muted-foreground">
                       {j.address}
                     </p>
+                    {/* On a phone the number, time, forecast and status sit under the name instead of in columns. */}
+                    <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-muted-foreground sm:hidden">
+                      <span className="tabular">#{j.number}</span>
+                      {j.startsAt && (
+                        <span className="whitespace-nowrap">
+                          {fmtTz(j.startsAt, actor.timezone, "EEE MMM d, h:mm a")}
+                        </span>
+                      )}
+                      {weather[j.id] && <WxChip view={weather[j.id]} small />}
+                      <JobStatusBadge status={j.status} />
+                      {j.status === "completed" && (
+                        <PaymentBadge status={j.paymentStatus} />
+                      )}
+                    </div>
                   </TD>
                   <TD className="hidden max-w-60 md:table-cell">
                     <span className="flex items-center gap-1.5">
@@ -124,10 +150,15 @@ export default async function JobsPage({
                       <span className="truncate">{j.title}</span>
                     </span>
                   </TD>
-                  <TD className="whitespace-nowrap text-muted-foreground">
-                    {j.startsAt
-                      ? fmtTz(j.startsAt, actor.timezone, "EEE MMM d, h:mm a")
-                      : "—"}
+                  <TD className="hidden whitespace-nowrap text-muted-foreground sm:table-cell">
+                    {j.startsAt ? (
+                      <span className="inline-flex items-center gap-1.5">
+                        {fmtTz(j.startsAt, actor.timezone, "EEE MMM d, h:mm a")}
+                        {weather[j.id] && <WxChip view={weather[j.id]} small />}
+                      </span>
+                    ) : (
+                      "—"
+                    )}
                   </TD>
                   <TD className="hidden lg:table-cell">
                     <div className="flex -space-x-1.5">
@@ -146,7 +177,7 @@ export default async function JobsPage({
                       )}
                     </div>
                   </TD>
-                  <TD>
+                  <TD className="hidden sm:table-cell">
                     <div className="flex flex-wrap gap-1">
                       <JobStatusBadge status={j.status} />
                       {j.status === "completed" && (
@@ -155,7 +186,7 @@ export default async function JobsPage({
                     </div>
                   </TD>
                   {showPrices && (
-                    <TD className="text-right tabular">
+                    <TD className="text-right align-top tabular sm:align-middle">
                       {formatMoney(j.totalCents)}
                     </TD>
                   )}
@@ -163,6 +194,11 @@ export default async function JobsPage({
               ))}
             </TBody>
           </Table>
+        )}
+        {Object.keys(weather).length > 0 && (
+          <p className="px-5 pt-2.5 text-right">
+            <WxCredit />
+          </p>
         )}
         <Pagination
           page={data.page}

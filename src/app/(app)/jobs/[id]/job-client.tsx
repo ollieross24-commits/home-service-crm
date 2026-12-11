@@ -55,6 +55,8 @@ import {
   updateJobAction,
 } from "../actions";
 import { ScheduleFields, type Crew, type Member } from "../schedule-fields";
+import { WxChip, WxCredit, WxWarning } from "@/components/crm/weather";
+import type { WxView } from "@/lib/weather";
 
 function useRun() {
   const router = useRouter();
@@ -227,6 +229,7 @@ export function ScheduleCard({
   tz,
   interval,
   canSchedule,
+  weather,
 }: {
   job: {
     id: string;
@@ -244,6 +247,8 @@ export function ScheduleCard({
   tz: string;
   interval: number;
   canSchedule: boolean;
+  /** The forecast over the booked hours, when the visit is within the week ahead. */
+  weather?: WxView | null;
 }) {
   const { run, pending } = useRun();
   const [open, setOpen] = useState(false);
@@ -306,6 +311,28 @@ export function ScheduleCard({
           <p className="text-muted-foreground">Not scheduled yet.</p>
         )}
         {crewName && <p className="text-muted-foreground">Crew: {crewName}</p>}
+        {weather &&
+          (weather.verdict.level === "ok" ? (
+            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground">
+              Forecast <WxChip view={weather} label />
+              <WxCredit className="ml-auto" />
+            </p>
+          ) : (
+            <>
+              <WxWarning view={weather}>
+                {canSchedule && movable && (
+                  <button
+                    type="button"
+                    onClick={() => setOpen(true)}
+                    className="mt-1 font-medium underline underline-offset-2 hover:no-underline"
+                  >
+                    Find a better time
+                  </button>
+                )}
+              </WxWarning>
+              <WxCredit className="block text-right" />
+            </>
+          ))}
         {canSchedule && job.startsAt && movable && (
           <Button
             variant="ghost"

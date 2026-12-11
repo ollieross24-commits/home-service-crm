@@ -5,6 +5,7 @@ import { CalendarPlus, MapPin, MessageSquare, Phone, Printer } from "lucide-reac
 import { requirePagePermission } from "@/server/auth/context";
 import { can } from "@/server/domain/_core/actor";
 import { getJob } from "@/server/domain/jobs";
+import { jobWeather } from "@/server/domain/weather";
 import { listNotes } from "@/server/domain/notes";
 import { listEntityFiles } from "@/server/domain/files";
 import { JobPhotos } from "./job-photos";
@@ -22,6 +23,7 @@ import {
   PaymentBadge,
 } from "@/components/crm/status";
 import { NotesPanel } from "@/components/crm/notes-tasks";
+import { WxChip } from "@/components/crm/weather";
 import { formatMoney, centsToInput } from "@/lib/money";
 import { formatPhone, toE164 } from "@/lib/phone";
 import { fmtTz, isoToLocalInput } from "@/lib/tz-input";
@@ -57,11 +59,23 @@ export default async function JobPage({
     if (e instanceof DomainError && e.code === "NOT_FOUND") notFound();
     throw e;
   });
-  const [notes, opts, editor, photos] = await Promise.all([
+  // The forecast over a booked visit that's still to come. It's extra: without it the page shows as before.
+  const booked =
+    data.job.startsAt &&
+    ["scheduled", "rescheduled", "en_route", "started"].includes(data.job.status);
+  const [notes, opts, editor, photos, weather] = await Promise.all([
     listNotes(actor, "job", id),
     schedulingOptions(actor),
     can(actor, "jobs.edit") ? editorServices(actor) : Promise.resolve(null),
     listEntityFiles(actor, "job", id),
+    booked
+      ? jobWeather(actor, {
+          lat: data.address?.lat ?? null,
+          lng: data.address?.lng ?? null,
+          startsAt: data.job.startsAt,
+          endsAt: data.job.endsAt,
+        }).catch(() => null)
+      : Promise.resolve(null),
   ]);
   const jobInvoice = can(actor, "invoices.view")
     ? await invoiceForJob(actor, id)
@@ -114,6 +128,7 @@ export default async function JobPage({
           </h1>
           <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
             <JobStatusBadge status={job.status} />
+            {weather && <WxChip view={weather} small />}
             {data.showPrices && job.status === "completed" && (
               <PaymentBadge status={job.paymentStatus} />
             )}
@@ -416,6 +431,7 @@ export default async function JobPage({
             tz={tz}
             interval={opts.interval}
             canSchedule={can(actor, "calendar.schedule")}
+            weather={weather}
           />
           {profit && (
             <JobProfitCard

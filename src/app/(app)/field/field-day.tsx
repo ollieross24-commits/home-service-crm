@@ -27,6 +27,8 @@ import { cn } from "@/lib/utils";
 import { transitionAction } from "../jobs/actions";
 import { TimeClock } from "@/components/crm/time-clock";
 import { RoutePlanCard } from "./route-card";
+import { WxChip, WxCredit } from "@/components/crm/weather";
+import type { WxView } from "@/lib/weather";
 
 type J = {
   id: string;
@@ -70,6 +72,7 @@ export function FieldDay({
   week,
   finished,
   doors,
+  weather,
 }: {
   heading: string;
   date: string;
@@ -89,15 +92,22 @@ export function FieldDay({
   week: Week | null;
   finished: Finished[];
   doors: { id: string; address: string | null; note: string | null; at: string; when: "late" | "today" | "later" }[];
+  /** Forecasts by job id for the visits in the week ahead, and today's working hours in the area. */
+  weather: { jobs: Record<string, WxView>; today: WxView | null } | null;
 }) {
   const done = today.filter((j) => j.status === "completed").length;
   const dollars = (c: number) => toMoney(c, pay?.currency ?? "CAD");
   const next = today.length === 0 ? upcoming[0] : undefined;
   const later = next ? upcoming.slice(1) : upcoming;
+  const wxFor = (id: string) => weather?.jobs[id];
+  const showsWx = Boolean(weather && (weather.today || Object.keys(weather.jobs).length));
   return (
     <div className="mx-auto max-w-5xl">
       <div>
-        <p className="text-[13px] text-muted-foreground">{date}</p>
+        <p className="flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">
+          {date}
+          {weather?.today && <WxChip view={weather.today} label small />}
+        </p>
         <h1 className="text-[22px] font-semibold tracking-tight">{heading}</h1>
         <p className="text-[13.5px] text-muted-foreground">
           {today.length === 0
@@ -189,6 +199,7 @@ export function FieldDay({
                   <FieldJob
                     key={j.id}
                     job={j}
+                    weather={wxFor(j.id)}
                     tz={tz}
                     pay={pay?.byJob[j.id]}
                     currency={pay?.currency ?? "CAD"}
@@ -219,8 +230,11 @@ export function FieldDay({
                     <p className="truncate text-[15px] font-semibold">
                       {next.customerName}
                     </p>
-                    {next.title && (
-                      <p className="truncate text-[13px]">{next.title}</p>
+                    {(next.title || wxFor(next.id)) && (
+                      <p className="flex min-w-0 items-center gap-2 text-[13px]">
+                        {next.title && <span className="truncate">{next.title}</span>}
+                        {wxFor(next.id) && <WxChip view={wxFor(next.id)!} small />}
+                      </p>
                     )}
                     {next.address && (
                       <p className="mt-0.5 flex items-center gap-1 truncate text-[12.5px] text-muted-foreground">
@@ -284,6 +298,7 @@ export function FieldDay({
                             {j.address}
                           </p>
                         </div>
+                        {wxFor(j.id) && <WxChip view={wxFor(j.id)!} small />}
                         {pay?.byJob[j.id] && (
                           <span className="earn-chip">
                             {dollars(pay.byJob[j.id].cents)}
@@ -297,6 +312,8 @@ export function FieldDay({
               </Card>
             </section>
           )}
+
+          {showsWx && <WxCredit className="block text-right" />}
 
           {doors.length > 0 && (
             <section aria-label="Doors to go back to">
@@ -569,11 +586,13 @@ function WeekCard({
 
 function FieldJob({
   job,
+  weather,
   tz,
   pay,
   currency,
 }: {
   job: J;
+  weather?: WxView;
   tz: string;
   pay?: { cents: number; parts: string[] };
   currency: string;
@@ -620,8 +639,9 @@ function FieldJob({
               </Link>
               <JobStatusBadge status={job.status} />
             </div>
-            <p className="mt-0.5 text-[13.5px] text-muted-foreground">
+            <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13.5px] text-muted-foreground">
               {job.title}
+              {weather && !done && <WxChip view={weather} small />}
             </p>
             {pay && (
               <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-muted-foreground">

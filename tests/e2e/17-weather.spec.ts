@@ -159,9 +159,14 @@ test("rain-day board: a rained-out job gets better times, moves without messagin
   await page.getByRole("link", { name: /booked jobs? (is|are) in bad weather this day/ }).click();
   await expect(page).toHaveURL(/\/calendar\/weather$/);
 
-  // Rebooking it from the job page warns before saving and offers drier times near other jobs.
+  // The jobs list marks it too.
+  await page.goto("/jobs?q=Rhoda");
+  await expect(page.getByRole("row").filter({ hasText: "Rhoda Rainey" })).toContainText("Probably not a good time to work outside: Heavy rain, 9 mm");
+
+  // The job page warns, and rebooking from there warns before saving and offers drier times near other jobs.
   await page.goto(`/jobs/${rainy.id}`);
-  await page.getByRole("button", { name: "Reschedule" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Probably not a good time to work outside" })).toContainText("Heavy rain, 9 mm");
+  await page.getByRole("button", { name: "Find a better time" }).click();
   const dialog = page.getByRole("dialog", { name: "Reschedule job" });
   const startField = dialog.getByLabel("Start");
   await expect(startField).toHaveValue(`${wetDay}T10:00`);

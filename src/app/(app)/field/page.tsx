@@ -8,6 +8,7 @@ import { myPayForJobs } from "@/server/domain/payroll";
 import { myOnboarding } from "@/server/domain/team/hub";
 import { myPerformance } from "@/server/domain/jobs/profit";
 import { myRevisits, sendRevisitReminders } from "@/server/domain/canvassing";
+import { jobsWeather } from "@/server/domain/weather";
 import { startOfWeek } from "date-fns";
 import { can } from "@/server/domain/_core/actor";
 import { formatInTz, greeting } from "@/lib/dates";
@@ -46,7 +47,7 @@ export default async function FieldPage() {
   const weekStart = startOfWeek(startOfToday, { weekStartsOn: 1 });
   const tomorrow = new Date(addDays(startOfToday, 1).getTime());
   if (can(actor, "canvassing.view")) await sendRevisitReminders(actor.organizationId).catch(() => 0);
-  const [week, onboarding, perf, lastPerf, doors] = await Promise.all([
+  const [week, onboarding, perf, lastPerf, doors, wx] = await Promise.all([
     listJobs(actor, {
       assigneeId: actor.userId!,
       from: new Date(weekStart.getTime()),
@@ -58,7 +59,14 @@ export default async function FieldPage() {
     myPerformance(actor, new Date(weekStart.getTime()), tomorrow),
     myPerformance(actor, new Date(addDays(weekStart, -7).getTime()), new Date(weekStart.getTime())),
     myRevisits(actor),
+    // Forecasts for the visits still to come and for today in the area. It's extra: without it the page shows as before.
+    jobsWeather(
+      actor,
+      [...today.rows, ...upcoming.rows].filter((j) => j.status !== "completed"),
+    ).catch(() => null),
   ]);
+  const todayKey = formatInTz(startOfToday, actor.timezone, "yyyy-MM-dd");
+  const areaToday = wx?.days[todayKey];
   // Mon–Sun strip: commission per day this week.
   const days = Array.from({ length: 7 }, (_, i) => {
     const d = addDays(weekStart, i);
@@ -107,6 +115,16 @@ export default async function FieldPage() {
       date={formatInTz(new Date(), actor.timezone, "EEEE, MMMM d")}
       tz={actor.timezone}
       showPerformance={can(actor, "payroll.view_own")}
+      weather={
+        wx?.located
+          ? {
+              jobs: wx.jobs,
+              today: areaToday?.summary
+                ? { summary: areaToday.summary, verdict: areaToday.verdict }
+                : null,
+            }
+          : null
+      }
       today={today.rows.map(ser)}
       upcoming={upcoming.rows.map(ser)}
       pay={
