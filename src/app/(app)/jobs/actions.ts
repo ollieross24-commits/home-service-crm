@@ -4,7 +4,9 @@ import { revalidatePath } from "next/cache";
 import { requireActor } from "@/server/auth/context";
 import {
   addChecklistItem,
+  confirmBookingRequest,
   createJob,
+  declineBookingRequest,
   deleteJob,
   scheduleJob,
   toggleChecklistItem,
@@ -98,6 +100,18 @@ export async function scheduleJobAction(p: {
   });
   revalidatePath("/calendar");
   return fromResult(res, "Scheduled", `/jobs/${p.id}`);
+}
+
+/** Says yes to a time a customer asked for online: at that time, or at the one passed. Nothing is sent to the customer. */
+export async function confirmBookingRequestAction(p: { id: string; startsAt?: string; override?: boolean }): Promise<ActionState> {
+  // No revalidation on purpose. A server action that revalidates re-renders the page it was called from, and the page
+  // would drop the "text them the answer" card the moment the request is answered. Pages aren't cached between visits,
+  // and "Done" on that card refreshes the one that's open.
+  return fromResult(await confirmBookingRequest(await requireActor(), p), "Booked");
+}
+
+export async function declineBookingRequestAction(id: string): Promise<ActionState> {
+  return fromResult(await declineBookingRequest(await requireActor(), { id }), "Request declined");
 }
 
 export async function unscheduleJobAction(id: string) {

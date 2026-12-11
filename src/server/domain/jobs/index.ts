@@ -1,7 +1,7 @@
 import "server-only";
 import { q } from "@/server/db/qualified";
 import { z } from "zod";
-import { and, asc, desc, eq, gt, gte, ilike, inArray, isNull, lt, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, gte, ilike, inArray, isNull, lt, or, sql, type SQL } from "drizzle-orm";
 import { addMinutes } from "date-fns";
 import type { Tx } from "@/server/db/client";
 import {
@@ -364,6 +364,8 @@ export const scheduleJob = defineCommand({
     const newStatus = wasScheduled && timeChanged ? "rescheduled" : job.status === "rescheduled" ? "rescheduled" : "scheduled";
     await tx.update(jobs).set({ startsAt: input.startsAt, endsAt, crewId, status: newStatus, cancelledAt: null, cancelReason: null }).where(eq(jobs.id, job.id));
     if (job.status !== newStatus) await recordStatus(tx, actor, job.id, job.status, newStatus, wasScheduled ? `Moved from ${job.startsAt!.toISOString()}` : null);
+    // Putting a job on the calendar, from anywhere, answers the customer's online time request.
+    if (job.onlineRequestStatus === "pending") await tx.update(jobs).set({ onlineRequestStatus: "confirmed", onlineResolvedAt: new Date() }).where(eq(jobs.id, job.id));
     if (wasScheduled && timeChanged) {
       await emit({ type: "job.rescheduled", entityType: "job", entityId: job.id, payload: { from: job.startsAt!.toISOString(), to: input.startsAt.toISOString(), customerId: job.customerId } });
     } else if (!wasScheduled) {
@@ -390,6 +392,87 @@ export const unscheduleJob = defineCommand({
     await emit({ type: "job.unscheduled", entityType: "job", entityId: job.id });
   },
 });
+
+/**
+ * Says yes to a time a customer asked for online: the job goes on the calendar at the time they asked for, or at another
+ * time the business picks. Nothing is sent to the customer; the owner tells them.
+ */
+export const confirmBookingRequest = defineCommand({
+  name: "jobs.confirmBookingRequest",
+  permission: "calendar.schedule",
+  input: z.object({
+    id: z.uuid(),
+    /** Leave out to book the time the customer asked for. */
+    startsAt: z.iso.datetime({ offset: true }).transform((v) => new Date(v)).optional(),
+    override: boolish.default(false),
+  }),
+  run: async (ctx, input) => {
+    const { tx, actor } = ctx;
+    const [job] = await tx.select().from(jobs).where(and(eq(jobs.id, input.id), eq(jobs.organizationId, actor.organizationId), isNull(jobs.deletedAt)));
+    if (!job) throw notFound("Job");
+    if (job.onlineRequestStatus !== "pending" || job.status !== "unscheduled") throw precondition("This booking request has already been answered.");
+    const startsAt = input.startsAt ?? job.requestedStart;
+    if (!startsAt) throw precondition("This request has no time to confirm. Pick one.");
+    const minutes = job.requestedStart && job.requestedEnd ? Math.round((job.requestedEnd.getTime() - job.requestedStart.getTime()) / 60000) : null;
+    return scheduleJob.inTx(ctx, { id: job.id, startsAt: startsAt.toISOString(), durationMinutes: minutes, override: input.override });
+  },
+});
+
+/** Turns down a time a customer asked for online. The job stays, unscheduled, and the time is free for others again. */
+export const declineBookingRequest = defineCommand({
+  name: "jobs.declineBookingRequest",
+  permission: "calendar.schedule",
+  input: z.object({ id: z.uuid() }),
+  run: async ({ tx, actor, emit }, input) => {
+    const [job] = await tx.select().from(jobs).where(and(eq(jobs.id, input.id), eq(jobs.organizationId, actor.organizationId), isNull(jobs.deletedAt)));
+    if (!job) throw notFound("Job");
+    if (job.onlineRequestStatus !== "pending" || job.status !== "unscheduled") throw precondition("This booking request has already been answered.");
+    await tx.update(jobs).set({ onlineRequestStatus: "declined", onlineResolvedAt: new Date() }).where(eq(jobs.id, job.id));
+    await recordStatus(tx, actor, job.id, "unscheduled", "unscheduled", "Online time request declined");
+    await emit({ type: "job.booking_declined", entityType: "job", entityId: job.id, payload: { customerId: job.customerId } });
+  },
+});
+
+/** Times customers asked for online that the business hasn't answered yet, soonest first. */
+export async function listBookingRequests(actor: Actor) {
+  return query(actor, "calendar.schedule", (tx) =>
+    tx
+      .select({
+        id: jobs.id,
+        number: jobs.number,
+        title: jobs.title,
+        totalCents: jobs.totalCents,
+        requestedStart: jobs.requestedStart,
+        requestedEnd: jobs.requestedEnd,
+        windowMinutes: jobs.arrivalWindowMinutes,
+        requestedAt: jobs.onlineRequestedAt,
+        customerId: customers.id,
+        customerName: customers.displayName,
+        firstName: customers.firstName,
+        phone: customers.phone,
+        email: customers.email,
+        line1: addresses.line1,
+        city: addresses.city,
+      })
+      .from(jobs)
+      .innerJoin(customers, eq(customers.id, jobs.customerId))
+      .leftJoin(addresses, eq(addresses.id, jobs.addressId))
+      .where(and(eq(jobs.organizationId, actor.organizationId), isNull(jobs.deletedAt), eq(jobs.status, "unscheduled"), eq(jobs.onlineRequestStatus, "pending")))
+      .orderBy(asc(jobs.requestedStart)),
+  );
+}
+
+/** How many online booking requests are waiting for an answer. Zero (not an error) for people who can't answer them. */
+export async function countBookingRequests(actor: Actor): Promise<number> {
+  if (!can(actor, "calendar.schedule")) return 0;
+  return query(actor, "calendar.schedule", async (tx) => {
+    const [row] = await tx
+      .select({ n: count() })
+      .from(jobs)
+      .where(and(eq(jobs.organizationId, actor.organizationId), isNull(jobs.deletedAt), eq(jobs.status, "unscheduled"), eq(jobs.onlineRequestStatus, "pending")));
+    return row?.n ?? 0;
+  });
+}
 
 const TRANSITIONS: Record<string, string[]> = {
   unscheduled: ["cancelled"],

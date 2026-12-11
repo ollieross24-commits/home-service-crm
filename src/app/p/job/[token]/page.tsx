@@ -5,6 +5,7 @@ import { CalendarDays, CheckCircle2, Clock, MapPin, Phone, Mail } from "lucide-r
 import { getPublicJob, type PublicPerson } from "@/server/domain/jobs/public";
 import { formatMoney } from "@/lib/money";
 import { formatInTz } from "@/lib/dates";
+import { windowLabel, windowSentence } from "@/lib/booking-windows";
 import { ConfirmBooking } from "./confirm-button";
 
 export const metadata: Metadata = { title: "Your booking" };
@@ -26,6 +27,9 @@ export default async function PublicJobPage({ params }: { params: Promise<{ toke
   const tz = d.org.timezone;
   const j = d.job;
   const canConfirm = j.status === "scheduled" && !j.confirmedAt;
+  // A time the customer asked for online isn't booked until the business confirms it.
+  const waiting = j.onlineRequestStatus === "pending" && j.status === "unscheduled" && !!j.requestedStart && !!j.arrivalWindowMinutes;
+  const window = j.arrivalWindowMinutes && j.startsAt && ["scheduled", "rescheduled"].includes(j.status) && j.onlineRequestStatus === "confirmed" ? j.arrivalWindowMinutes : null;
   const addr = d.address ? [d.address.line1, d.address.line2, [d.address.city, d.address.province].filter(Boolean).join(", "), d.address.postalCode].filter(Boolean).join(", ") : null;
 
   return (
@@ -53,17 +57,29 @@ export default async function PublicJobPage({ params }: { params: Promise<{ toke
             <p className="text-[13px] text-muted-foreground">Job #{j.number}</p>
             <h2 className="mt-0.5 text-[18px] font-semibold leading-snug">{j.title ?? "Your service"}</h2>
           </div>
-          <span className="shrink-0 rounded-full bg-surface-2 px-2.5 py-1 text-[12.5px] font-medium">{j.confirmedAt && j.status === "scheduled" ? "Confirmed" : (STATUS[j.status] ?? j.status)}</span>
+          <span className="shrink-0 rounded-full bg-surface-2 px-2.5 py-1 text-[12.5px] font-medium">{waiting ? "Waiting for confirmation" : j.confirmedAt && j.status === "scheduled" ? "Confirmed" : (STATUS[j.status] ?? j.status)}</span>
         </div>
         <dl className="mt-4 space-y-2.5 text-[14.5px]">
-          <Fact icon={<CalendarDays />} label="When">
-            {j.startsAt ? formatInTz(j.startsAt, tz, "EEEE, MMMM d, yyyy") : "We'll be in touch to set a time"}
-          </Fact>
-          {j.startsAt && (
-            <Fact icon={<Clock />} label="Time">
-              {formatInTz(j.startsAt, tz, "h:mm a")}
-              {j.endsAt ? ` – ${formatInTz(j.endsAt, tz, "h:mm a")}` : ""}
+          {waiting ? (
+            <Fact icon={<CalendarDays />} label="You asked for">
+              {windowSentence(j.requestedStart!, j.arrivalWindowMinutes!, tz)}
             </Fact>
+          ) : (
+            <Fact icon={<CalendarDays />} label="When">
+              {j.startsAt ? formatInTz(j.startsAt, tz, "EEEE, MMMM d, yyyy") : "We'll be in touch to set a time"}
+            </Fact>
+          )}
+          {j.startsAt && window ? (
+            <Fact icon={<Clock />} label="Arriving">
+              Between {windowLabel(j.startsAt, window, tz).replace(" – ", " and ")}
+            </Fact>
+          ) : (
+            j.startsAt && (
+              <Fact icon={<Clock />} label="Time">
+                {formatInTz(j.startsAt, tz, "h:mm a")}
+                {j.endsAt ? ` – ${formatInTz(j.endsAt, tz, "h:mm a")}` : ""}
+              </Fact>
+            )
           )}
           {addr && (
             <Fact icon={<MapPin />} label="Where">
@@ -71,6 +87,7 @@ export default async function PublicJobPage({ params }: { params: Promise<{ toke
             </Fact>
           )}
         </dl>
+        {waiting && <p className="mt-4 rounded-lg bg-primary-soft px-3 py-2.5 text-[13.5px] text-primary-soft-foreground">{d.org.name} will reach out to confirm this time. It isn&apos;t booked until you hear from them.</p>}
         {j.instructions && <p className="mt-4 rounded-lg bg-surface-2 px-3 py-2.5 text-[13.5px]">{j.instructions}</p>}
       </section>
 

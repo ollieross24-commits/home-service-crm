@@ -3,10 +3,10 @@ import { addDays, addMinutes } from "date-fns";
 import { eq } from "drizzle-orm";
 import { TZDate } from "@date-fns/tz";
 import { systemDb, withTenant } from "@/server/db/client";
-import { domainEvents, jobAssignments, organizations } from "@/server/db/schema";
+import { bookingBlocks, domainEvents, jobAssignments, organizations } from "@/server/db/schema";
 import { createCustomer } from "@/server/domain/customers";
 import { listServices } from "@/server/domain/pricebook";
-import { calendarJobs, createJob, getJob, scheduleJob, toggleChecklistItem, transitionJobStatus, unscheduleJob } from "@/server/domain/jobs";
+import { calendarJobs, confirmBookingRequest, createJob, declineBookingRequest, getJob, listBookingRequests, scheduleJob, toggleChecklistItem, transitionJobStatus, unscheduleJob } from "@/server/domain/jobs";
 import {
   acceptEstimateByStaff,
   createEstimate,
@@ -18,7 +18,7 @@ import {
   publicDeclineEstimate,
 } from "@/server/domain/estimates";
 import { createLead, listLeads } from "@/server/domain/leads";
-import { addHoliday } from "@/server/domain/organizations";
+import { addBookingBlock, addHoliday, listBookingBlocks, removeBookingBlock, setOnlineBooking } from "@/server/domain/organizations";
 import { addMember, businessSlot, createOrgWithOwner, expectDbError } from "../support/factories";
 
 async function setup() {
@@ -28,6 +28,12 @@ async function setup() {
   const svcs = await listServices(o.actor);
   const windows = svcs.find((s) => s.name === "Window Cleaning")!;
   return { ...o, customerId: c.data.id, windows };
+}
+
+/** Lifts the per-day cap so a test can see every window that's open. */
+async function showEveryWindow(organizationId: string) {
+  const [o] = await systemDb().select({ settings: organizations.settings }).from(organizations).where(eq(organizations.id, organizationId));
+  await systemDb().update(organizations).set({ settings: { ...o.settings, onlineMaxPerDay: 8 } }).where(eq(organizations.id, organizationId));
 }
 
 const item = (over: Partial<{ name: string; unitPriceCents: number; serviceId: string | null; optional: boolean; selected: boolean; durationMinutes: number }> = {}) => ({
@@ -164,7 +170,7 @@ describe("jobs & scheduling", () => {
 });
 
 describe("estimates", () => {
-  it("public flow: sent → viewed → accept with optional item, signature and self-booked slot → scheduled job", async () => {
+  it("public flow: sent → viewed → accept with optional item, signature and a time request → job waiting for the business", async () => {
     const { actor, customerId } = await setup();
     const est = await createEstimate(actor, {
       customerId,
@@ -181,7 +187,7 @@ describe("estimates", () => {
     expect(e.estimate.status).toBe("viewed");
 
     const slots = await publicAvailableSlots(e.estimate.publicToken, 14);
-    const slot = slots.flatMap((d) => d.slots)[0];
+    const slot = slots.days.flatMap((d) => d.slots)[0];
     expect(slot).toBeTruthy();
     const gutter = e.items.find((i) => i.optional)!;
     const accepted = await publicAcceptEstimate(
@@ -195,8 +201,12 @@ describe("estimates", () => {
     expect(e.signature?.signerName).toBe("Jane Smith");
     expect(e.signature?.documentHash).toHaveLength(64);
     const job = await getJob(actor, accepted.jobId!);
-    expect(job.job.status).toBe("scheduled");
-    expect(job.job.startsAt!.toISOString()).toBe(slot);
+    // The customer's pick is a request: nothing goes on the calendar until the business says yes.
+    expect(job.job.status).toBe("unscheduled");
+    expect(job.job.startsAt).toBeNull();
+    expect(job.job.onlineRequestStatus).toBe("pending");
+    expect(job.job.requestedStart!.toISOString()).toBe(slot);
+    expect(job.job.arrivalWindowMinutes).toBe(120);
     expect(job.job.totalCents).toBe(46000);
     expect(job.items).toHaveLength(2);
     // accepting again is idempotent
@@ -212,10 +222,11 @@ describe("estimates", () => {
     if (!est.ok || !est2.ok) throw new Error();
     const e1 = await getEstimate(actor, est.data.id);
     const e2 = await getEstimate(actor, est2.data.id);
-    const slot = (await publicAvailableSlots(e1.estimate.publicToken)).flatMap((d) => d.slots)[0];
+    await showEveryWindow(actor.organizationId);
+    const slot = (await publicAvailableSlots(e1.estimate.publicToken)).days.flatMap((d) => d.slots)[0];
     await publicAcceptEstimate({ token: e1.estimate.publicToken, signerName: "Jane Smith", agree: true, slot }, { ip: null, userAgent: null });
     // capacity is 1 (no crews, no technicians) → same slot no longer offered and can't be taken
-    const remaining = (await publicAvailableSlots(e2.estimate.publicToken)).flatMap((d) => d.slots);
+    const remaining = (await publicAvailableSlots(e2.estimate.publicToken)).days.flatMap((d) => d.slots);
     expect(remaining).not.toContain(slot);
     await expect(publicAcceptEstimate({ token: e2.estimate.publicToken, signerName: "Jane Smith", agree: true, slot }, { ip: null, userAgent: null })).rejects.toThrow(/just taken/);
   });
@@ -254,5 +265,145 @@ describe("estimates", () => {
     const e = await getEstimate(actor, est.data.id);
     await expect(publicAcceptEstimate({ token: e.estimate.publicToken, signerName: "J", agree: true }, { ip: null, userAgent: null })).rejects.toThrow();
     await expect(publicAcceptEstimate({ token: e.estimate.publicToken, signerName: "Jane", agree: false as never }, { ip: null, userAgent: null })).rejects.toThrow();
+  });
+});
+
+describe("online booking requests", () => {
+  const meta = { ip: null, userAgent: null };
+  async function newEstimate(actor: Awaited<ReturnType<typeof setup>>["actor"], customerId: string) {
+    const est = await createEstimate(actor, { customerId, items: [item()] });
+    if (!est.ok) throw new Error(est.error.message);
+    return (await getEstimate(actor, est.data.id)).estimate.publicToken;
+  }
+
+  it("shows at most two windows a day (changeable), and blocked days read as fully booked", async () => {
+    const { actor, customerId } = await setup();
+    const token = await newEstimate(actor, customerId);
+    const wide = await publicAvailableSlots(token, 14);
+    expect(wide.windowMinutes).toBe(120);
+    expect(wide.days.length).toBeGreaterThan(0);
+    for (const d of wide.days) expect(d.slots.length).toBeLessThanOrEqual(2);
+    expect(wide.days.some((d) => d.slots.length === 2)).toBe(true);
+
+    // Same picks every time, so refreshing can't reveal how empty the calendar is.
+    expect((await publicAvailableSlots(token, 14)).days).toEqual(wide.days);
+
+    const [o] = await systemDb().select({ settings: organizations.settings }).from(organizations).where(eq(organizations.id, actor.organizationId));
+    await systemDb().update(organizations).set({ settings: { ...o.settings, onlineMaxPerDay: 1 } }).where(eq(organizations.id, actor.organizationId));
+    const narrow = await publicAvailableSlots(token, 14);
+    for (const d of narrow.days) expect(d.slots.length).toBeLessThanOrEqual(1);
+
+    // Switching a whole day off online shows it as fully booked, not closed.
+    const target = narrow.days.find((d) => d.slots.length)!.date;
+    await systemDb().insert(bookingBlocks).values({ organizationId: actor.organizationId, dateFrom: target, dateTo: target });
+    const blocked = (await publicAvailableSlots(token, 14)).days.find((d) => d.date === target)!;
+    expect(blocked.state).toBe("full");
+    expect(blocked.slots).toEqual([]);
+    // Nobody can book it by sending a time from an old page, either.
+    const stale = narrow.days.find((d) => d.date === target)!.slots[0];
+    await expect(publicAcceptEstimate({ token, signerName: "Jane Smith", agree: true, slot: stale }, meta)).rejects.toThrow(/just taken/);
+  });
+
+  it("the settings commands change what customers are shown, and reject nonsense", async () => {
+    const { actor, customerId } = await setup();
+    const token = await newEstimate(actor, customerId);
+
+    expect((await setOnlineBooking(actor, { windowMinutes: 90, maxPerDay: 1 })).ok).toBe(true);
+    const slim = await publicAvailableSlots(token, 14);
+    expect(slim.windowMinutes).toBe(90);
+    for (const d of slim.days) expect(d.slots.length).toBeLessThanOrEqual(1);
+    expect((await setOnlineBooking(actor, { windowMinutes: 45, maxPerDay: 2 })).ok).toBe(false);
+    expect((await setOnlineBooking(actor, { windowMinutes: 120, maxPerDay: 0 })).ok).toBe(false);
+    expect((await setOnlineBooking(actor, { windowMinutes: 120, maxPerDay: 99 })).ok).toBe(false);
+    // Back to the defaults leaves nothing stored.
+    expect((await setOnlineBooking(actor, { windowMinutes: 120, maxPerDay: 2 })).ok).toBe(true);
+    const [o] = await systemDb().select({ settings: organizations.settings }).from(organizations).where(eq(organizations.id, actor.organizationId));
+    expect(o.settings.onlineWindowMinutes).toBeUndefined();
+    expect(o.settings.onlineMaxPerDay).toBeUndefined();
+
+    const day = (await publicAvailableSlots(token, 14)).days.find((d) => d.slots.length)!.date;
+    expect((await addBookingBlock(actor, { dateFrom: day, allDay: false, startTime: "10:00", endTime: "09:00" })).ok).toBe(false);
+    expect((await addBookingBlock(actor, { dateFrom: day, allDay: false })).ok).toBe(false);
+    expect((await addBookingBlock(actor, { dateFrom: day, dateTo: "2000-01-01", allDay: true })).ok).toBe(false);
+    const added = await addBookingBlock(actor, { dateFrom: day, allDay: true, note: "Away" });
+    if (!added.ok) throw new Error(added.error.message);
+    expect((await publicAvailableSlots(token, 14)).days.find((d) => d.date === day)!.state).toBe("full");
+    expect((await listBookingBlocks(actor, day)).map((b) => b.note)).toEqual(["Away"]);
+    expect((await removeBookingBlock(actor, { id: added.data.id })).ok).toBe(true);
+    expect((await publicAvailableSlots(token, 14)).days.find((d) => d.date === day)!.state).toBe("open");
+  });
+
+  it("blocking some hours of a day only takes out the windows that touch them", async () => {
+    const { actor, customerId } = await setup();
+    const token = await newEstimate(actor, customerId);
+    await showEveryWindow(actor.organizationId);
+    const before = (await publicAvailableSlots(token, 14)).days.find((d) => d.slots.length > 2)!;
+    // 8:00 to 10:00 touches the first window of the day, whether the business opens at 8 or 9.
+    await systemDb().insert(bookingBlocks).values({ organizationId: actor.organizationId, dateFrom: before.date, dateTo: before.date, startMinute: 8 * 60, endMinute: 10 * 60 });
+    const after = (await publicAvailableSlots(token, 14)).days.find((d) => d.date === before.date)!;
+    expect(after.slots).toEqual(before.slots.slice(1));
+  });
+
+  it("a requested time holds its window until answered: confirming books it, declining frees it", async () => {
+    const { actor, customerId } = await setup();
+    const t1 = await newEstimate(actor, customerId);
+    const t2 = await newEstimate(actor, customerId);
+    const t3 = await newEstimate(actor, customerId);
+    await showEveryWindow(actor.organizationId);
+    const slot = (await publicAvailableSlots(t1, 14)).days.flatMap((d) => d.slots)[0];
+
+    const asked = await publicAcceptEstimate({ token: t1, signerName: "Jane Smith", agree: true, slot }, meta);
+    expect(asked.request).toEqual({ start: slot, windowMinutes: 120 });
+    const evts = await systemDb().select().from(domainEvents).where(eq(domainEvents.entityId, asked.jobId!));
+    expect(evts.map((e) => e.type)).toContain("job.booking_requested");
+    expect(evts.map((e) => e.type)).not.toContain("job.booked"); // nothing reaches the customer or the calendar yet
+    expect((await listBookingRequests(actor)).map((r) => r.id)).toContain(asked.jobId);
+
+    // Held: not offered again, and can't be taken.
+    expect((await publicAvailableSlots(t2, 14)).days.flatMap((d) => d.slots)).not.toContain(slot);
+    await expect(publicAcceptEstimate({ token: t2, signerName: "Jane Smith", agree: true, slot }, meta)).rejects.toThrow(/just taken/);
+
+    // Declined: released, still unscheduled, off the queue.
+    const no = await declineBookingRequest(actor, { id: asked.jobId! });
+    expect(no.ok).toBe(true);
+    const declined = await getJob(actor, asked.jobId!);
+    expect(declined.job.onlineRequestStatus).toBe("declined");
+    expect(declined.job.status).toBe("unscheduled");
+    expect((await listBookingRequests(actor)).map((r) => r.id)).not.toContain(asked.jobId);
+    expect((await publicAvailableSlots(t2, 14)).days.flatMap((d) => d.slots)).toContain(slot);
+    expect((await declineBookingRequest(actor, { id: asked.jobId! })).ok).toBe(false);
+
+    // Confirmed: on the calendar at the asked time, answered once.
+    const again = await publicAcceptEstimate({ token: t3, signerName: "Jane Smith", agree: true, slot }, meta);
+    const yes = await confirmBookingRequest(actor, { id: again.jobId! });
+    expect(yes.ok).toBe(true);
+    const booked = await getJob(actor, again.jobId!);
+    expect(booked.job.status).toBe("scheduled");
+    expect(booked.job.startsAt!.toISOString()).toBe(slot);
+    expect(booked.job.endsAt!.getTime() - booked.job.startsAt!.getTime()).toBe(120 * 60000);
+    expect(booked.job.onlineRequestStatus).toBe("confirmed");
+    const bookedEvents = (await systemDb().select().from(domainEvents).where(eq(domainEvents.entityId, again.jobId!))).map((e) => e.type);
+    expect(bookedEvents.filter((t) => t === "job.booked")).toHaveLength(1);
+    expect((await confirmBookingRequest(actor, { id: again.jobId! })).ok).toBe(false);
+  });
+
+  it("confirming at a different time books that time, and scheduling by hand answers the request too", async () => {
+    const { actor, customerId } = await setup();
+    const t1 = await newEstimate(actor, customerId);
+    const t2 = await newEstimate(actor, customerId);
+    await showEveryWindow(actor.organizationId);
+    const days = (await publicAvailableSlots(t1, 14)).days.flatMap((d) => d.slots);
+    const a = await publicAcceptEstimate({ token: t1, signerName: "Jane Smith", agree: true, slot: days[0] }, meta);
+    const other = businessSlot(10, 13).toISOString();
+    const moved = await confirmBookingRequest(actor, { id: a.jobId!, startsAt: other });
+    expect(moved.ok).toBe(true);
+    const job = await getJob(actor, a.jobId!);
+    expect(job.job.startsAt!.toISOString()).toBe(other);
+    expect(job.job.onlineRequestStatus).toBe("confirmed");
+
+    const b = await publicAcceptEstimate({ token: t2, signerName: "Jane Smith", agree: true, slot: days[1] }, meta);
+    const drag = await scheduleJob(actor, { id: b.jobId!, startsAt: days[1] });
+    expect(drag.ok).toBe(true);
+    expect((await getJob(actor, b.jobId!)).job.onlineRequestStatus).toBe("confirmed");
   });
 });

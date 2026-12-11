@@ -2,7 +2,8 @@ import "server-only";
 import { eq } from "drizzle-orm";
 import { registerConsumer, type DomainEventRow } from "@/server/events/registry";
 import { systemDb } from "@/server/db/client";
-import { customers, estimates, jobs, payStubs, servicePlans, timeOff, user } from "@/server/db/schema";
+import { customers, estimates, jobs, organizations, payStubs, servicePlans, timeOff, user } from "@/server/db/schema";
+import { windowSentence } from "@/lib/booking-windows";
 import { formatMoney } from "@/lib/money";
 import { notifyMembersWithPermission, notifyUser, notifyUsers } from "./index";
 
@@ -56,6 +57,20 @@ for (const [type, verb] of [["estimate.viewed", "opened"], ["estimate.accepted",
     } else if (!p(e).byStaff) await notifyMembersWithPermission(e.organizationId, "estimates.view", n, { excludeUserId: e.actorUserId });
   });
 }
+
+on("job.booking_requested", async (e) => {
+  const [j] = await systemDb()
+    .select({ number: jobs.number, customer: customers.displayName, tz: organizations.timezone })
+    .from(jobs)
+    .innerJoin(customers, eq(customers.id, jobs.customerId))
+    .innerJoin(organizations, eq(organizations.id, jobs.organizationId))
+    .where(eq(jobs.id, e.entityId!));
+  if (!j) return;
+  const start = String(p(e).start ?? "");
+  const minutes = Number(p(e).windowMinutes ?? 0);
+  const when = start && minutes ? windowSentence(start, minutes, j.tz) : "a time";
+  await notifyMembersWithPermission(e.organizationId, "calendar.schedule", { type: "job.booking_requested", title: `${j.customer} asked for ${when}`, body: "Confirm it, pick another time, or decline.", link: `/jobs/${e.entityId}` }, { excludeUserId: e.actorUserId });
+});
 
 on("job.assigned", async (e) => {
   const ids = (p(e).userIds as string[] | undefined) ?? [];

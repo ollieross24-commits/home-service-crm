@@ -14,6 +14,7 @@ export const NOTIFICATION_TYPES: NotificationType[] = [
   { key: "service_plan.signed", label: "A service plan is signed", group: "Sales", perm: ["service_plans.view"] },
   { key: "service_plan.renewal_due", label: "A service plan is due for renewal", group: "Sales", perm: ["service_plans.view"] },
   { key: "job.assigned", label: "I'm assigned to a job", group: "Jobs", perm: ["jobs.view", "jobs.view_assigned"] },
+  { key: "job.booking_requested", label: "A customer asks for a time online", group: "Jobs", perm: ["calendar.schedule"], defaultEmail: true },
   { key: "vending.report", label: "Someone reports a machine problem (QR code)", group: "Vending", perm: ["vending.service"] },
   { key: "payment.received", label: "A payment comes in", group: "Money", perm: ["payments.view"] },
   { key: "time_off.requested", label: "Someone requests time off", group: "Team", perm: ["team.manage"] },

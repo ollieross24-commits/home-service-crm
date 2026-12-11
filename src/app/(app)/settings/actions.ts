@@ -3,6 +3,9 @@ import { revalidatePath } from "next/cache";
 import { requireActor } from "@/server/auth/context";
 import {
   addHoliday,
+  addBookingBlock,
+  removeBookingBlock,
+  setOnlineBooking,
   addStatutoryHolidays,
   removeHoliday,
   updateBusinessHours,
@@ -102,4 +105,34 @@ export async function saveTradesAction(_: ActionState, fd: FormData): Promise<Ac
     const industries = fd.getAll("industries[]").map(String).filter(isIndustry);
     return fromResult(await updateIndustries(await requireActor(), { industries }), "Trades saved", "/settings");
   });
+}
+
+/** Settings → Online booking: the arrival window and how many times a day customers are shown. */
+export async function saveOnlineBookingAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return safeAction(async () => {
+    const o = formObject(fd) as Record<string, string>;
+    return fromResult(await setOnlineBooking(await requireActor(), { windowMinutes: o.windowMinutes, maxPerDay: o.maxPerDay } as never), "Online booking saved", "/settings/online-booking");
+  });
+}
+
+export async function addBookingBlockAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return safeAction(async () => {
+    const o = formObject(fd) as Record<string, string>;
+    return fromResult(
+      await addBookingBlock(await requireActor(), {
+        dateFrom: o.dateFrom,
+        dateTo: o.dateTo,
+        allDay: o.part !== "on",
+        startTime: o.startTime,
+        endTime: o.endTime,
+        note: o.note,
+      } as never),
+      "Blocked for online booking",
+      "/settings/online-booking",
+    );
+  });
+}
+
+export async function removeBookingBlockAction(id: string) {
+  return fromResult(await removeBookingBlock(await requireActor(), { id }), "Block removed", "/settings/online-booking");
 }

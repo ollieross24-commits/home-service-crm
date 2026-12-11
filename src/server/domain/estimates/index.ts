@@ -4,7 +4,7 @@ import { z } from "zod";
 import { addDays, format } from "date-fns";
 import { and, asc, desc, eq, ilike, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
 import { systemDb, type Tx } from "@/server/db/client";
-import { addresses, customers, estimateItems, estimates, leads, organizations, signatures, user } from "@/server/db/schema";
+import { addresses, customers, estimateItems, estimates, jobs, leads, organizations, signatures, user } from "@/server/db/schema";
 import { generateToken } from "@/server/auth/tokens";
 import { sendEmail } from "@/server/integrations/email";
 import { emailLayout } from "@/server/integrations/email/templates";
@@ -18,7 +18,7 @@ import { boolish, optText, uuidOrNull } from "../_core/schemas";
 import { createJobInTx, discountInput, lineItemInput, normalizeDiscount, totalsFor } from "../jobs";
 import { convertLead } from "../leads";
 import { addMinutes } from "date-fns";
-import { assertSlotHasCapacity, availableSlots } from "../scheduling";
+import { assertOnlineWindowOpen, loadSchedulingRules, onlineBookingDays, onlineBookingRules } from "../scheduling";
 import { appUrl } from "@/lib/app-url";
 
 const EDITABLE = ["draft", "sent", "viewed"] as const;
@@ -328,11 +328,15 @@ async function acceptInTx(
     signatureId = sig.id;
   }
 
+  // A customer's pick online is a request: the job waits, unscheduled, until the business confirms it.
+  let requested: { start: Date; end: Date; windowMinutes: number } | null = null;
   if (p.slot && !p.byStaff) {
     const duration = cur.estimatedDurationMinutes ?? (lineInputs.filter((i) => i.selected).reduce((s, i) => s + (i.durationMinutes ?? 0), 0) || 60);
-    if (!(await assertSlotHasCapacity(tx, actor.organizationId, p.slot, addMinutes(p.slot, duration)))) {
+    if (!(await assertOnlineWindowOpen(tx, actor.organizationId, p.slot, duration, cur.minNoticeHours))) {
       throw precondition("Sorry, that time was just taken. Please pick another.");
     }
+    const { windowMinutes } = onlineBookingRules((await loadSchedulingRules(tx, actor.organizationId)).settings);
+    requested = { start: p.slot, end: addMinutes(p.slot, duration), windowMinutes };
   }
 
   const job = await createJobInTx(
@@ -350,14 +354,21 @@ async function acceptInTx(
       customFields: undefined,
       estimateId: cur.id,
       servicePlanVisitId: null,
-      startsAt: p.slot,
+      startsAt: requested ? null : p.slot,
       durationMinutes: cur.estimatedDurationMinutes,
       assigneeIds: [],
       crewId: null,
       override: p.byStaff,
     },
-    { strict: !p.byStaff && !!p.slot, minNoticeHours: p.byStaff ? null : cur.minNoticeHours },
+    { strict: false, minNoticeHours: null },
   );
+  if (requested) {
+    await tx
+      .update(jobs)
+      .set({ onlineRequestStatus: "pending", onlineRequestedAt: new Date(), requestedStart: requested.start, requestedEnd: requested.end, arrivalWindowMinutes: requested.windowMinutes })
+      .where(eq(jobs.id, job.id));
+    await emit({ type: "job.booking_requested", entityType: "job", entityId: job.id, payload: { customerId, start: requested.start.toISOString(), windowMinutes: requested.windowMinutes } });
+  }
 
   await tx
     .update(estimates)
@@ -375,7 +386,7 @@ async function acceptInTx(
     })
     .where(eq(estimates.id, cur.id));
   await emit({ type: "estimate.accepted", entityType: "estimate", entityId: cur.id, payload: { jobId: job.id, customerId, totalCents: totals.totalCents, selfBooked: !!p.slot, byStaff: p.byStaff } });
-  return { jobId: job.id, alreadyAccepted: false };
+  return { jobId: job.id, alreadyAccepted: false, request: requested ? { start: requested.start.toISOString(), windowMinutes: requested.windowMinutes } : null };
 }
 
 // ---------- Public (customer-facing) ----------
@@ -412,7 +423,10 @@ export async function getPublicEstimate(token: string) {
     await markViewed.orThrow(sys, { id: e.id });
   }
   const expired = !!e.validUntil && e.validUntil < format(new Date(), "yyyy-MM-dd") && !["accepted", "converted", "declined"].includes(e.status);
-  return { estimate: e, org, items, recipient, address, expired };
+  // Where an online time request stands, for when the customer opens the link again.
+  const [bj] = e.jobId ? await db.select({ status: jobs.status, startsAt: jobs.startsAt, request: jobs.onlineRequestStatus, requestedStart: jobs.requestedStart, windowMinutes: jobs.arrivalWindowMinutes }).from(jobs).where(eq(jobs.id, e.jobId)) : [];
+  const booking = bj?.request ? { request: bj.request, start: (bj.request === "confirmed" ? bj.startsAt : bj.requestedStart)?.toISOString() ?? null, windowMinutes: bj.windowMinutes } : null;
+  return { estimate: e, org, items, recipient, address, expired, booking };
 }
 
 const markViewed = defineCommand({
@@ -427,11 +441,11 @@ const markViewed = defineCommand({
 
 export async function publicAvailableSlots(token: string, days = 14) {
   const ctx = await publicContext(token);
-  if (!ctx || !ctx.estimate.allowSelfBooking) return [];
+  if (!ctx || !ctx.estimate.allowSelfBooking) return { windowMinutes: 0, days: [] };
   const db = systemDb();
   const items = await db.select().from(estimateItems).where(eq(estimateItems.estimateId, ctx.estimate.id));
   const duration = ctx.estimate.estimatedDurationMinutes ?? items.reduce((s, i) => s + (i.durationMinutes ?? 0), 0) ?? 60;
-  return db.transaction((tx) => availableSlots(tx, ctx.org.id, { from: new Date(), days, durationMinutes: duration || 60, minNoticeHours: ctx.estimate.minNoticeHours }));
+  return db.transaction((tx) => onlineBookingDays(tx, ctx.org.id, { from: new Date(), days, durationMinutes: duration || 60, minNoticeHours: ctx.estimate.minNoticeHours }));
 }
 
 export const publicAcceptInput = z.object({

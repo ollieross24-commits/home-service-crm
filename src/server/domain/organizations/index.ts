@@ -2,9 +2,9 @@ import "server-only";
 import { SERVICE_CHOICES } from "@/lib/onboarding";
 import { sniffType } from "@/server/integrations/storage";
 import { z } from "zod";
-import { and, asc, count, eq, isNull, ne } from "drizzle-orm";
+import { and, asc, count, eq, gte, isNull, ne } from "drizzle-orm";
 import { systemDb, withSystemTenant, type Tx } from "@/server/db/client";
-import { holidays, memberships, organizations, platformStaff, roles, taxRates, type BusinessHours, type OrgSettings } from "@/server/db/schema";
+import { bookingBlocks, holidays, memberships, organizations, platformStaff, roles, taxRates, type BusinessHours, type OrgSettings } from "@/server/db/schema";
 import { SYSTEM_ROLES, type SystemRoleKey } from "@/server/auth/permissions";
 import { defineCommand, query } from "../_core/command";
 import type { Actor } from "../_core/actor";
@@ -14,6 +14,7 @@ import { INDUSTRY_KEYS, SERVICE_TRADES, type Industry } from "@/lib/industries";
 import { publicSignupOpen } from "@/server/auth/auth";
 import { statutoryHolidays } from "@/lib/holidays";
 import { tradeWxRules, type WxRules, type WxSettings } from "@/lib/weather";
+import { DEFAULT_MAX_PER_DAY, DEFAULT_WINDOW_MINUTES, MAX_PER_DAY_LIMIT, ONLINE_WINDOW_CHOICES } from "@/lib/booking-windows";
 import { seedOrgDefaults, seedServiceIndicators, seedTrade, seedVendingServices, tradesFor } from "./seed";
 import { ensureLedger } from "../ledger";
 import { appUrl } from "@/lib/app-url";
@@ -186,6 +187,17 @@ export async function listTaxRates(actor: Actor) {
 export async function listHolidays(actor: Actor) {
   return query(actor, null, (tx) =>
     tx.select().from(holidays).where(eq(holidays.organizationId, actor.organizationId)).orderBy(asc(holidays.date)),
+  );
+}
+
+/** Days and times the business has switched off for online booking, soonest first. Finished ones are left out. */
+export async function listBookingBlocks(actor: Actor, today: string) {
+  return query(actor, null, (tx) =>
+    tx
+      .select()
+      .from(bookingBlocks)
+      .where(and(eq(bookingBlocks.organizationId, actor.organizationId), gte(bookingBlocks.dateTo, today)))
+      .orderBy(asc(bookingBlocks.dateFrom), asc(bookingBlocks.startMinute)),
   );
 }
 
@@ -378,6 +390,78 @@ export const upsertTaxRate = defineCommand({
       await tx.update(taxRates).set({ isDefault: false }).where(and(eq(taxRates.organizationId, actor.organizationId), ne(taxRates.id, id!)));
     }
     return { id: id! };
+  },
+});
+
+const minuteOfDay = z
+  .string()
+  .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use a time like 13:00")
+  .transform((v) => Number(v.slice(0, 2)) * 60 + Number(v.slice(3)));
+
+/** How online booking looks to customers: how long an arrival window is and how many of them one day shows. */
+export const setOnlineBooking = defineCommand({
+  name: "organizations.setOnlineBooking",
+  permission: "settings.manage",
+  input: z.object({
+    windowMinutes: z.coerce.number().int().refine((n) => (ONLINE_WINDOW_CHOICES as readonly number[]).includes(n), "Pick one of the window lengths"),
+    maxPerDay: z.coerce.number().int().min(1, "Show at least 1 time a day").max(MAX_PER_DAY_LIMIT, `Show at most ${MAX_PER_DAY_LIMIT} times a day`),
+  }),
+  run: async ({ tx, actor }, input) => {
+    const [cur] = await tx.select({ settings: organizations.settings }).from(organizations).where(eq(organizations.id, actor.organizationId));
+    const settings: OrgSettings = { ...(cur?.settings ?? {}) };
+    // The defaults aren't stored, so they keep following any future change to them.
+    if (input.windowMinutes === DEFAULT_WINDOW_MINUTES) delete settings.onlineWindowMinutes;
+    else settings.onlineWindowMinutes = input.windowMinutes;
+    if (input.maxPerDay === DEFAULT_MAX_PER_DAY) delete settings.onlineMaxPerDay;
+    else settings.onlineMaxPerDay = input.maxPerDay;
+    await tx.update(organizations).set({ settings }).where(eq(organizations.id, actor.organizationId));
+  },
+});
+
+/** Switch off online booking for a day, a run of days, or part of each day. Jobs already booked are not touched. */
+export const addBookingBlock = defineCommand({
+  name: "organizations.addBookingBlock",
+  permission: "settings.manage",
+  input: z
+    .object({
+      dateFrom: z.iso.date(),
+      dateTo: z.union([z.literal(""), z.iso.date()]).optional(),
+      allDay: z.coerce.boolean().default(true),
+      startTime: z.union([z.literal(""), minuteOfDay]).optional(),
+      endTime: z.union([z.literal(""), minuteOfDay]).optional(),
+      note: z.string().trim().max(120).optional().transform((v) => (v ? v : null)),
+    })
+    .superRefine((v, ctx) => {
+      if (v.dateTo && v.dateTo < v.dateFrom) ctx.addIssue({ code: "custom", path: ["dateTo"], message: "The last day can't be before the first" });
+      if (!v.allDay) {
+        if (typeof v.startTime !== "number" || typeof v.endTime !== "number") ctx.addIssue({ code: "custom", path: ["startTime"], message: "Pick a start and an end time" });
+        else if (v.endTime <= v.startTime) ctx.addIssue({ code: "custom", path: ["endTime"], message: "The end time must be after the start" });
+      }
+    }),
+  run: async ({ tx, actor }, input) => {
+    const partial = !input.allDay;
+    const [row] = await tx
+      .insert(bookingBlocks)
+      .values({
+        organizationId: actor.organizationId,
+        dateFrom: input.dateFrom,
+        dateTo: input.dateTo || input.dateFrom,
+        startMinute: partial ? (input.startTime as number) : null,
+        endMinute: partial ? (input.endTime as number) : null,
+        note: input.note,
+        createdBy: actor.userId,
+      })
+      .returning({ id: bookingBlocks.id });
+    return row;
+  },
+});
+
+export const removeBookingBlock = defineCommand({
+  name: "organizations.removeBookingBlock",
+  permission: "settings.manage",
+  input: z.object({ id: z.uuid() }),
+  run: async ({ tx, actor }, input) => {
+    await tx.delete(bookingBlocks).where(and(eq(bookingBlocks.id, input.id), eq(bookingBlocks.organizationId, actor.organizationId)));
   },
 });
 

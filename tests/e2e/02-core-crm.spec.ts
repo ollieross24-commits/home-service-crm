@@ -97,15 +97,21 @@ test("lead → estimate → customer accepts online with signature and books a t
   await cust.mouse.move(box.x + 200, box.y + 30, { steps: 8 });
   await cust.mouse.up();
   await cust.getByText("I accept this estimate").click();
-  await cust.getByRole("button", { name: "Accept & book" }).click();
+  await cust.getByRole("button", { name: "Accept & request this time" }).click();
   await expect(cust.getByText("Thank you — this estimate is accepted.")).toBeVisible();
-  await expect(cust.getByText(/You're booked for/)).toBeVisible();
+  // Asking for a time isn't booking it: they're told the company will reach out.
+  await expect(cust.getByText(/will reach out to confirm that time/)).toBeVisible();
   await ctx.close();
 
-  // staff side: estimate accepted, job scheduled, lead converted
+  // staff side: estimate accepted, the time is a request waiting on the business, lead converted
   await page.reload();
   await expect(page.getByText(/Accepted and signed by Jane Smith/)).toBeVisible();
   await page.getByRole("link", { name: "Open the job" }).click();
+  await expect(page.getByText("Online booking request")).toBeVisible();
+  await page.getByRole("button", { name: "Confirm this time" }).click();
+  await expect(page.getByText("Nothing is sent for you.")).toBeVisible();
+  await page.getByRole("button", { name: "Done" }).click();
+  await expect(page.getByText("Online booking request")).toHaveCount(0);
   await expect(page.getByText("Scheduled").first()).toBeVisible();
   await expect(page.getByText("Gutter flush")).toBeVisible();
   await expect(page.getByText("$425.50")).toBeVisible();

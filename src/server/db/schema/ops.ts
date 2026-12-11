@@ -194,6 +194,18 @@ export const jobs = pgTable(
     customFields: jsonb("custom_fields").$type<Record<string, unknown>>().notNull().default({}),
     confirmationToken: text("confirmation_token").notNull().unique(),
     confirmedAt: tstz("confirmed_at"),
+    /**
+     * A time the customer asked for on the online estimate. The job stays unscheduled until the business confirms it, so
+     * nothing goes on the calendar (or to the customer) before then. While the request is pending, requested_start to
+     * requested_end holds that time against other online bookings.
+     */
+    onlineRequestStatus: text("online_request_status").$type<"pending" | "confirmed" | "declined">(),
+    onlineRequestedAt: tstz("online_requested_at"),
+    onlineResolvedAt: tstz("online_resolved_at"),
+    requestedStart: tstz("requested_start"),
+    requestedEnd: tstz("requested_end"),
+    /** How long the customer is told the arrival could be, counted from the start: "between 10:00 and 12:00". */
+    arrivalWindowMinutes: integer("arrival_window_minutes"),
     enRouteAt: tstz("en_route_at"),
     startedAt: tstz("started_at"),
     completedAt: tstz("completed_at"),
@@ -210,6 +222,7 @@ export const jobs = pgTable(
     index("jobs_org_status_idx").on(t.organizationId, t.status),
     index("jobs_customer_idx").on(t.organizationId, t.customerId),
     index("jobs_org_completed_idx").on(t.organizationId, t.completedAt),
+    index("jobs_online_request_idx").on(t.organizationId, t.onlineRequestStatus),
   ],
 );
 

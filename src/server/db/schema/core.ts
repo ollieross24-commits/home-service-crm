@@ -39,6 +39,9 @@ export type OrgSettings = {
   invoiceDueDays?: number;
   estimateValidDays?: number;
   minBookingNoticeHours?: number;
+  /** Online booking: how long the arrival window is that customers pick (minutes), and the most windows shown per day. */
+  onlineWindowMinutes?: number;
+  onlineMaxPerDay?: number;
   /** How invoices and estimates look, and their default terms. */
   documents?: import("@/lib/doc-style").DocStyle;
   /** Shown on invoices for non-card payments, e.g. e-Transfer address. */
@@ -287,6 +290,29 @@ export const taxRates = pgTable(
     ...timestamps(),
   },
   (t) => [index("tax_rates_org_idx").on(t.organizationId)],
+);
+
+/**
+ * Days, or hours within them, the business won't take online bookings. Staff can still book those times by hand, and
+ * customers see them as fully booked.
+ */
+export const bookingBlocks = pgTable(
+  "booking_blocks",
+  {
+    id: id(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    dateFrom: date("date_from").notNull(),
+    dateTo: date("date_to").notNull(),
+    /** Minutes after midnight each day; both null = the whole day. */
+    startMinute: integer("start_minute"),
+    endMinute: integer("end_minute"),
+    note: text("note"),
+    createdBy: uuid("created_by").references(() => user.id, { onDelete: "set null" }),
+    ...timestamps(),
+  },
+  (t) => [index("booking_blocks_org_idx").on(t.organizationId, t.dateFrom, t.dateTo)],
 );
 
 export const holidays = pgTable(

@@ -16,7 +16,7 @@ export default async function PublicEstimatePage({
   const { token } = await params;
   const data = await getPublicEstimate(token);
   if (!data) notFound();
-  const { estimate: e, org, items, recipient, address, expired } = data;
+  const { estimate: e, org, items, recipient, address, expired, booking } = data;
   const mockups = await publicMockupsFor(e.id);
   return (
     <>
@@ -64,6 +64,7 @@ export default async function PublicEstimatePage({
         recipient={recipient ? { name: recipient.name, email: recipient.email } : null}
         address={address ? [address.line1, address.city, address.province].filter(Boolean).join(", ") : null}
         items={items.map((i) => ({ id: i.id, name: i.name, description: i.description, quantity: Number(i.quantity), unitPriceCents: i.unitPriceCents, lineTotalCents: i.lineTotalCents, optional: i.optional, selected: i.selected, taxRateBps: i.taxRateBps }))}
+        booking={booking ? { request: booking.request, start: booking.start, windowMinutes: booking.windowMinutes } : null}
       />
     </>
   );

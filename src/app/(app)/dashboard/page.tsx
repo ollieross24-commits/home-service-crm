@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { AlertTriangle, CalendarX, CheckCircle2, Clock, FileClock, ListTodo, UserX } from "lucide-react";
+import { AlertTriangle, CalendarClock, CalendarX, CheckCircle2, Clock, FileClock, ListTodo, UserX } from "lucide-react";
 import { and, count, eq, gt, isNotNull } from "drizzle-orm";
 import { TZDate } from "@date-fns/tz";
 import { addDays, format } from "date-fns";
@@ -29,6 +29,7 @@ import { planAnalytics } from "@/server/domain/plans";
 import { homeFor } from "@/lib/industries";
 import { cn } from "@/lib/utils";
 import { dueForServiceSummary } from "@/server/domain/rebook";
+import { countBookingRequests } from "@/server/domain/jobs";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Avatar } from "@/components/ui/misc";
@@ -60,7 +61,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const sp = await searchParams;
   const period = (PERIODS.find((p) => p.key === sp.period)?.key ?? "month") as Period;
   const tz = actor.timezone;
-  const [d, setup, due] = await Promise.all([
+  const [d, setup, due, requests] = await Promise.all([
     dashboardData(actor, period),
     query(actor, null, async (tx) => {
       const [org] = await tx.select().from(organizations).where(eq(organizations.id, actor.organizationId));
@@ -77,6 +78,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       return { org, members, invites, svc, cust, jobN, invN, priced, sent, doors, trade };
     }),
     dueForServiceSummary(actor).catch(() => null),
+    countBookingRequests(actor).catch(() => 0),
   ]);
   const [panel, forecast] = d.showMoney ? await Promise.all([revenuePanel(actor, "month", 0, setup.org.settings.monthlyRevenueGoalCents ?? null), revenueForecast(actor)]) : [null, null];
   const ob = setup.org.settings.onboarding;
@@ -129,7 +131,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   }
   const week7 = days7.map((k) => ({ day: k, ...byDay.get(k)! }));
   const attention = [
-    { n: d.attention.unscheduled, label: "jobs waiting to be scheduled", href: "/calendar", icon: CalendarX },
+    { n: requests, label: requests === 1 ? "online booking request to answer" : "online booking requests to answer", href: "/jobs/requests", icon: CalendarClock },
+    // Online requests are also unscheduled jobs; they have their own line above.
+    { n: Math.max(0, d.attention.unscheduled - requests), label: "jobs waiting to be scheduled", href: "/calendar", icon: CalendarX },
     { n: d.attention.lateJobs, label: "past jobs not marked done", href: "/jobs?status=", icon: Clock },
     { n: d.attention.staleEstimates, label: "estimates unanswered for 3+ days", href: "/estimates?status=open", icon: FileClock },
     { n: d.attention.untouchedLeads, label: "new leads not contacted in 2+ days", href: "/leads?view=table", icon: UserX },

@@ -9,6 +9,8 @@ import { jobWeather } from "@/server/domain/weather";
 import { listNotes } from "@/server/domain/notes";
 import { listEntityFiles } from "@/server/domain/files";
 import { JobPhotos } from "./job-photos";
+import { BookingRequestActions } from "../booking-request";
+import { windowSentence } from "@/lib/booking-windows";
 import { invoiceForJob } from "@/server/domain/invoices";
 import { JobInvoiceButton } from "./invoice-button";
 import { CustomerLinkButton } from "./customer-link";
@@ -107,6 +109,15 @@ export default async function JobPage({
   );
   const canStatus =
     can(actor, "jobs.edit") || (can(actor, "jobs.update_status") && isMine);
+  // A time the customer asked for online, waiting for the business to answer.
+  const request =
+    job.onlineRequestStatus === "pending" &&
+    job.status === "unscheduled" &&
+    job.requestedStart &&
+    job.arrivalWindowMinutes &&
+    can(actor, "calendar.schedule")
+      ? { start: job.requestedStart, minutes: job.arrivalWindowMinutes }
+      : null;
   return (
     <div className="space-y-5">
       {sp.fromEstimate && (
@@ -168,6 +179,32 @@ export default async function JobPage({
           )}
         </div>
       </div>
+
+      {request && (
+        <Card className="border-primary/40">
+          <CardBody className="space-y-3">
+            <div>
+              <p className="text-[13px] font-medium text-primary">Online booking request</p>
+              <p className="mt-0.5 text-[16px] font-semibold">
+                {customer.firstName ?? customer.displayName} asked for {windowSentence(request.start, request.minutes, tz)}
+              </p>
+              <p className="mt-0.5 text-[13.5px] text-muted-foreground">
+                It&apos;s not on your calendar yet, and the time is held for them. They were told you&apos;ll reach out to confirm.
+              </p>
+            </div>
+            <BookingRequestActions
+              jobId={id}
+              tz={tz}
+              company={actor.organizationName}
+              first={customer.firstName ?? ""}
+              phone={e164}
+              email={customer.email}
+              requestedStart={request.start.toISOString()}
+              windowMinutes={request.minutes}
+            />
+          </CardBody>
+        </Card>
+      )}
 
       <div className="grid gap-5 xl:grid-cols-3">
         <div className="space-y-5 xl:col-span-2">

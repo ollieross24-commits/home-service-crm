@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { Briefcase, Plus } from "lucide-react";
+import { Briefcase, CalendarClock, Plus } from "lucide-react";
 import { requirePagePermission } from "@/server/auth/context";
 import { can } from "@/server/domain/_core/actor";
-import { listJobs } from "@/server/domain/jobs";
+import { countBookingRequests, listJobs } from "@/server/domain/jobs";
 import { jobsWeather } from "@/server/domain/weather";
 import { Card } from "@/components/ui/card";
 import { Avatar, EmptyState, PageHeader } from "@/components/ui/misc";
@@ -55,6 +55,7 @@ export default async function JobsPage({
         : "upcoming",
     page: Number(sp.page) || 1,
   });
+  const requests = await countBookingRequests(actor).catch(() => 0);
   const showPrices = can(actor, "jobs.view_prices") || can(actor, "jobs.view");
   // Forecasts for the booked visits in the week ahead. It's extra: without it the list shows as before.
   const booked = data.rows.filter((j) => BOOKED.has(j.status));
@@ -73,6 +74,21 @@ export default async function JobsPage({
           )
         }
       />
+      {requests > 0 && (
+        <Link
+          href="/jobs/requests"
+          className="mb-4 flex items-center gap-3 rounded-lg border border-primary/30 bg-primary/5 px-4 py-3 text-[14px] transition-colors hover:bg-primary/10"
+        >
+          <CalendarClock className="size-5 shrink-0 text-primary" aria-hidden />
+          <span className="min-w-0 flex-1">
+            <span className="font-medium">
+              {requests === 1 ? "1 online booking request" : `${requests} online booking requests`}
+            </span>{" "}
+            <span className="text-muted-foreground">waiting for you to confirm or change.</span>
+          </span>
+          <span className="shrink-0 font-medium text-primary">Review</span>
+        </Link>
+      )}
       <Card>
         <div className="flex flex-wrap gap-2 border-b border-border p-3">
           <Suspense>

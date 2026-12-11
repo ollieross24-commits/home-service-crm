@@ -11,6 +11,7 @@ import { Checkbox } from "@/components/ui/switch";
 import { Alert } from "@/components/ui/misc";
 import { computeTotals } from "@/lib/money";
 import { fmtTz } from "@/lib/tz-input";
+import { dayAvailability, windowLabel, windowSentence, type OnlineDay } from "@/lib/booking-windows";
 import { cn } from "@/lib/utils";
 import { acceptAction, declineAction, slotsAction } from "./actions";
 
@@ -24,12 +25,19 @@ type Props = {
   recipient: { name: string; email: string | null } | null;
   address: string | null;
   items: DocItem[];
+  /** Where an online time request stands, once the customer has asked for one. */
+  booking: { request: "pending" | "confirmed" | "declined"; start: string | null; windowMinutes: number | null } | null;
 };
+
+type Requested = { start: string; windowMinutes: number };
+
+/** A calendar day (yyyy-MM-dd) formatted without any time zone shifting it. */
+const fmtDay = (date: string, f: string) => fmtTz(`${date}T12:00:00Z`, "UTC", f);
 
 export function PublicEstimate(p: Props) {
   const [chosen, setChosen] = useState<Set<string>>(new Set(p.items.filter((i) => i.optional && i.selected).map((i) => i.id)));
   const [state, setState] = useState<"view" | "accepted" | "declined">(p.status === "accepted" || p.status === "converted" ? "accepted" : p.status === "declined" ? "declined" : "view");
-  const [bookedAt, setBookedAt] = useState<string | null>(null);
+  const [requested, setRequested] = useState<Requested | null>(null);
   const items = p.items.map((i) => ({ ...i, selected: i.optional ? chosen.has(i.id) : true }));
   const totals = useMemo(() => {
     const disc = p.estimate.discountType === "amount" ? { type: "amount" as const, cents: p.estimate.discountValue } : p.estimate.discountType === "percent" ? { type: "percent" as const, bps: p.estimate.discountValue } : null;
@@ -37,6 +45,17 @@ export function PublicEstimate(p: Props) {
     return t;
   }, [items, p.estimate.discountType, p.estimate.discountValue]);
   const open = state === "view" && ["sent", "viewed", "draft"].includes(p.status);
+  // What the customer is told about the time they asked for: it's a request until the business says yes.
+  const when = requested ? windowSentence(requested.start, requested.windowMinutes, p.tz) : p.booking?.start && p.booking.windowMinutes ? windowSentence(p.booking.start, p.booking.windowMinutes, p.tz) : null;
+  const bookingStatus = requested ? "pending" : (p.booking?.request ?? null);
+  const bookingLine =
+    bookingStatus === "pending" && when
+      ? `You asked for ${when}. ${p.org.name} will reach out to confirm that time, so it isn't booked until you hear from them. `
+      : bookingStatus === "confirmed" && when
+        ? `You're confirmed for ${when}. `
+        : bookingStatus === "declined"
+          ? `${p.org.name} couldn't do the time you asked for and will reach out to find another. `
+          : "";
 
   return (
     <div className="mx-auto max-w-3xl space-y-5 [&>*:not(article)]:print:hidden">
@@ -45,7 +64,7 @@ export function PublicEstimate(p: Props) {
       </div>
       {state === "accepted" && (
         <Alert tone="success" title="Thank you — this estimate is accepted.">
-          {bookedAt ? `You're booked for ${fmtTz(bookedAt, p.tz, "EEEE, MMMM d 'at' h:mm a")}. ` : ""}
+          {bookingLine}
           {p.org.name} will be in touch{p.org.phone ? ` — questions? Call ${p.org.phone}` : ""}.
         </Alert>
       )}
@@ -88,12 +107,13 @@ export function PublicEstimate(p: Props) {
         <AcceptPanel
           token={p.token}
           tz={p.tz}
+          company={p.org.name}
           allowBooking={p.estimate.allowSelfBooking}
           defaultName={p.recipient?.name ?? ""}
           defaultEmail={p.recipient?.email ?? ""}
           selected={[...chosen]}
-          onAccepted={(slot) => {
-            setBookedAt(slot);
+          onAccepted={(req) => {
+            setRequested(req);
             setState("accepted");
             window.scrollTo({ top: 0, behavior: "smooth" });
           }}
@@ -108,11 +128,11 @@ export function PublicEstimate(p: Props) {
   );
 }
 
-function AcceptPanel({ token, tz, allowBooking, defaultName, defaultEmail, selected, onAccepted, onDeclined }: { token: string; tz: string; allowBooking: boolean; defaultName: string; defaultEmail: string; selected: string[]; onAccepted: (slot: string | null) => void; onDeclined: () => void }) {
+function AcceptPanel({ token, tz, company, allowBooking, defaultName, defaultEmail, selected, onAccepted, onDeclined }: { token: string; tz: string; company: string; allowBooking: boolean; defaultName: string; defaultEmail: string; selected: string[]; onAccepted: (req: Requested | null) => void; onDeclined: () => void }) {
   const [name, setName] = useState(defaultName);
   const [email, setEmail] = useState(defaultEmail);
   const [agree, setAgree] = useState(false);
-  const [slots, setSlots] = useState<{ date: string; slots: string[] }[] | null>(null);
+  const [times, setTimes] = useState<{ windowMinutes: number; days: OnlineDay[] } | null>(null);
   const [day, setDay] = useState<string | null>(null);
   const [slot, setSlot] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -127,8 +147,8 @@ function AcceptPanel({ token, tz, allowBooking, defaultName, defaultEmail, selec
     let alive = true;
     slotsAction(token).then((s) => {
       if (!alive) return;
-      setSlots(s);
-      setDay(s.find((d) => d.slots.length)?.date ?? null);
+      setTimes(s);
+      setDay(s.days.find((d) => d.slots.length)?.date ?? null);
     });
     return () => {
       alive = false;
@@ -185,7 +205,8 @@ function AcceptPanel({ token, tz, allowBooking, defaultName, defaultEmail, selec
     drawn.current = false;
   };
 
-  const daySlots = slots?.find((d) => d.date === day)?.slots ?? [];
+  const daySlots = times?.days.find((d) => d.date === day)?.slots ?? [];
+  const everyDayFull = !!times && times.days.every((d) => !d.slots.length);
 
   if (declining) {
     return (
@@ -224,49 +245,64 @@ function AcceptPanel({ token, tz, allowBooking, defaultName, defaultEmail, selec
         <p className="text-[13.5px] text-muted-foreground">Choose any add-ons above, {allowBooking ? "pick a time, " : ""}then sign below.</p>
       </div>
 
-      {allowBooking && (
+      {allowBooking && times && times.days.length > 0 && (
         <div className="space-y-2">
           <p className="flex items-center gap-2 text-[14px] font-medium">
-            <CalendarCheck className="size-4 text-primary" /> Pick a start time <span className="font-normal text-muted-foreground">(optional)</span>
+            <CalendarCheck className="size-4 text-primary" /> Pick a time that suits you <span className="font-normal text-muted-foreground">(optional)</span>
           </p>
-          {!slots && <p className="text-[13px] text-muted-foreground">Loading open times…</p>}
-          {slots && slots.every((d) => !d.slots.length) && <p className="text-[13px] text-muted-foreground">No online times are open right now — accept and we&apos;ll call you to book.</p>}
-          {slots && slots.some((d) => d.slots.length) && (
-            <>
-              <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
-                {slots
-                  .filter((d) => d.slots.length)
-                  .map((d) => (
-                    <button
-                      key={d.date}
-                      type="button"
-                      onClick={() => {
-                        setDay(d.date);
-                        setSlot(null);
-                      }}
-                      className={cn("shrink-0 rounded-md border px-3 py-2 text-center text-[12.5px]", day === d.date ? "border-primary bg-primary-soft text-primary-soft-foreground" : "border-border hover:bg-surface-2")}
-                    >
-                      <span className="block font-semibold">{fmtTz(`${d.date}T12:00:00Z`, "UTC", "EEE")}</span>
-                      {fmtTz(`${d.date}T12:00:00Z`, "UTC", "MMM d")}
-                    </button>
-                  ))}
-              </div>
-              <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-5">
-                {daySlots.map((s) => (
-                  <button
-                    key={s}
-                    type="button"
-                    onClick={() => setSlot(slot === s ? null : s)}
-                    className={cn("rounded-md border py-2 text-[13px] tabular", slot === s ? "border-primary bg-primary text-primary-foreground" : "border-border hover:bg-surface-2")}
-                  >
-                    {fmtTz(s, tz, "h:mm a")}
-                  </button>
-                ))}
-              </div>
-            </>
+          <p className="text-[13px] text-muted-foreground">
+            Choose the stretch of the day you&apos;ll be around. We arrive sometime in that window, not on the dot, and {company} will reach out to confirm.
+          </p>
+          <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1" role="group" aria-label="Days">
+            {times.days.map((d) => {
+              const full = !d.slots.length;
+              return (
+                <button
+                  key={d.date}
+                  type="button"
+                  disabled={full}
+                  aria-pressed={day === d.date}
+                  onClick={() => {
+                    setDay(d.date);
+                    setSlot(null);
+                  }}
+                  className={cn(
+                    "shrink-0 rounded-md border px-3 py-2 text-center text-[12.5px]",
+                    full ? "border-border bg-surface-2 text-subtle-foreground" : day === d.date ? "border-primary bg-primary-soft text-primary-soft-foreground" : "border-border hover:bg-surface-2",
+                  )}
+                >
+                  <span className="block font-semibold">{fmtDay(d.date, "EEE")}</span>
+                  {fmtDay(d.date, "MMM d")}
+                  <span className="mt-0.5 block text-[11px] font-normal">{dayAvailability(d)}</span>
+                </button>
+              );
+            })}
+          </div>
+          {everyDayFull ? (
+            <p className="text-[13px] text-muted-foreground">Online times are fully booked right now. Accept and {company} will be in touch to find a time.</p>
+          ) : (
+            <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+              {daySlots.map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  aria-pressed={slot === s}
+                  onClick={() => setSlot(slot === s ? null : s)}
+                  className={cn("rounded-md border px-2 py-2 text-[13px] tabular", slot === s ? "border-primary bg-primary text-primary-foreground" : "border-border hover:bg-surface-2")}
+                >
+                  {windowLabel(s, times.windowMinutes, tz)}
+                </button>
+              ))}
+            </div>
+          )}
+          {slot && times && (
+            <p className="rounded-md bg-primary-soft px-3 py-2 text-[13px] text-primary-soft-foreground">
+              Asking for {windowSentence(slot, times.windowMinutes, tz)}. {company} will reach out to confirm it.
+            </p>
           )}
         </div>
       )}
+      {allowBooking && !times && <p className="text-[13px] text-muted-foreground">Loading open times…</p>}
 
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Your full name" required>
@@ -305,18 +341,18 @@ function AcceptPanel({ token, tz, allowBooking, defaultName, defaultEmail, selec
             const image = canvas.current!.toDataURL("image/png");
             start(async () => {
               const r = await acceptAction({ token, signerName: name, signerEmail: email, signatureImage: image, agree, selectedOptionalIds: selected, slot });
-              if (r.ok) onAccepted(slot);
+              if (r.ok) onAccepted(r.data.request ?? null);
               else {
                 setError(r.message);
                 if (/taken/.test(r.message)) {
                   setSlot(null);
-                  slotsAction(token).then(setSlots);
+                  slotsAction(token).then(setTimes);
                 }
               }
             });
           }}
         >
-          <CheckCircle2 /> {slot ? "Accept & book" : "Accept estimate"}
+          <CheckCircle2 /> {slot ? "Accept & request this time" : "Accept estimate"}
         </Button>
       </div>
     </div>

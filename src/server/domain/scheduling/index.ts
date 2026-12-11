@@ -1,9 +1,10 @@
 import "server-only";
 import { TZDate } from "@date-fns/tz";
 import { addDays, addMinutes, format } from "date-fns";
-import { and, eq, gt, inArray, isNull, lt, ne, sql } from "drizzle-orm";
+import { and, eq, gt, gte, inArray, isNull, lt, lte, ne, sql } from "drizzle-orm";
 import type { Tx } from "@/server/db/client";
-import { crews, holidays, jobAssignments, jobs, memberships, organizations, roles, user, type BusinessHours, type OrgSettings } from "@/server/db/schema";
+import { DEFAULT_MAX_PER_DAY, DEFAULT_WINDOW_MINUTES, MAX_PER_DAY_LIMIT, pickWindows, type OnlineDay } from "@/lib/booking-windows";
+import { bookingBlocks, crews, holidays, jobAssignments, jobs, memberships, organizations, roles, user, type BusinessHours, type OrgSettings } from "@/server/db/schema";
 
 export type BookingProblem = { code: "HOLIDAY" | "CLOSED_DAY" | "OUTSIDE_HOURS" | "TOO_SHORT" | "MISALIGNED" | "IN_PAST" | "TOO_SOON"; message: string };
 
@@ -101,77 +102,108 @@ export async function concurrentCapacity(tx: Tx, organizationId: string): Promis
   return Math.max(1, f);
 }
 
-/**
- * Bookable start times for customer self-booking between `from` and `to`, for a job of `durationMinutes`.
- * A slot is offered when it passes all business rules and fewer jobs overlap it than the business's capacity.
- */
-export async function availableSlots(tx: Tx, organizationId: string, opts: { from: Date; days: number; durationMinutes: number; minNoticeHours?: number | null; now?: Date }) {
-  const now = opts.now ?? new Date();
-  const to = addDays(opts.from, opts.days);
-  const rules = await loadSchedulingRules(tx, organizationId, opts.from, to);
-  const capacity = await concurrentCapacity(tx, organizationId);
-  const busy = await tx
-    .select({ s: jobs.startsAt, e: jobs.endsAt })
-    .from(jobs)
-    .where(
-      and(
-        eq(jobs.organizationId, organizationId),
-        isNull(jobs.deletedAt),
-        inArray(jobs.status, ["scheduled", "rescheduled", "en_route", "started"]),
-        lt(jobs.startsAt, to),
-        gt(jobs.endsAt, opts.from),
-      ),
-    );
-  const interval = rules.settings.bookingIntervalMinutes ?? 30;
-  const buffer = rules.settings.defaultTravelBufferMinutes ?? 0;
-  const out: { date: string; slots: string[] }[] = [];
-  for (let d = 0; d < opts.days; d++) {
-    const dayStart = new TZDate(opts.from.getTime(), rules.timezone);
-    dayStart.setDate(dayStart.getDate() + d);
-    dayStart.setHours(0, 0, 0, 0);
-    const dow = DAY_KEYS[dayStart.getDay()];
-    const hours = rules.businessHours[dow];
-    const dateStr = format(dayStart, "yyyy-MM-dd");
-    const slots: string[] = [];
-    if (hours && !rules.holidays.has(dateStr)) {
-      for (let m = toMin(hours.open); m + opts.durationMinutes <= toMin(hours.close); m += interval) {
-        const start = new TZDate(dayStart.getTime(), rules.timezone);
-        start.setHours(Math.floor(m / 60), m % 60, 0, 0);
-        const s = new Date(start.getTime());
-        const e = addMinutes(s, opts.durationMinutes);
-        if (checkBookingWindow(rules, s, e, { now, minNoticeHours: opts.minNoticeHours }).length) continue;
-        const overlapping = busy.filter((b) => b.s! < addMinutes(e, buffer) && b.e! > addMinutes(s, -buffer)).length;
-        if (overlapping < capacity) slots.push(s.toISOString());
-      }
-    }
-    out.push({ date: dateStr, slots });
-  }
-  return out;
-}
-
 /** Format a Postgres tstzrange literal. */
 export function rangeLiteral(start: Date, end: Date) {
   return `[${start.toISOString()},${end.toISOString()})`;
 }
 
-/** Re-check, inside the booking transaction, that a self-booked slot still has capacity. */
-export async function assertSlotHasCapacity(tx: Tx, organizationId: string, start: Date, end: Date) {
-  // serialize concurrent self-bookings for this org
-  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"selfbook:" + organizationId}))`);
-  const rules = await loadSchedulingRules(tx, organizationId, start, end);
-  const buffer = rules.settings.defaultTravelBufferMinutes ?? 0;
+// ---------- Online booking ----------
+
+/** How the business has set online booking up. Blank settings use the defaults. */
+export function onlineBookingRules(settings: OrgSettings) {
+  const windowMinutes = settings.onlineWindowMinutes && settings.onlineWindowMinutes >= 30 ? settings.onlineWindowMinutes : DEFAULT_WINDOW_MINUTES;
+  const maxPerDay = settings.onlineMaxPerDay && settings.onlineMaxPerDay >= 1 ? Math.min(MAX_PER_DAY_LIMIT, settings.onlineMaxPerDay) : DEFAULT_MAX_PER_DAY;
+  return { windowMinutes, maxPerDay };
+}
+
+type Block = { dateFrom: string; dateTo: string; startMinute: number | null; endMinute: number | null };
+
+/** True when online booking is switched off for any of the minutes from `from` to `to` (exclusive) on `date`. */
+function isBlocked(blocks: readonly Block[], date: string, from: number, to: number) {
+  return blocks.some((b) => b.dateFrom <= date && date <= b.dateTo && (b.startMinute == null || b.endMinute == null || (from < b.endMinute && to > b.startMinute)));
+}
+
+/**
+ * Every window a customer could book online, per day: the arrival windows laid end to end from opening time, that pass the
+ * business rules, haven't been switched off, and still have someone free. Jobs already on the calendar and requests waiting
+ * for an answer both use up capacity. Days the business is closed aren't listed. A day with windows but none open, because
+ * it's booked up or the business blocked it, comes back with no open ones: the customer only ever sees "fully booked".
+ */
+async function openWindows(tx: Tx, organizationId: string, opts: { from: Date; days: number; durationMinutes: number; minNoticeHours?: number | null; now?: Date }) {
+  const now = opts.now ?? new Date();
+  const to = addDays(opts.from, opts.days + 1);
+  const rules = await loadSchedulingRules(tx, organizationId, opts.from, to);
+  const { windowMinutes } = onlineBookingRules(rules.settings);
   const capacity = await concurrentCapacity(tx, organizationId);
-  const [{ n }] = await tx
-    .select({ n: sql<number>`count(*)::int` })
-    .from(jobs)
-    .where(
-      and(
-        eq(jobs.organizationId, organizationId),
-        isNull(jobs.deletedAt),
-        inArray(jobs.status, ["scheduled", "rescheduled", "en_route", "started"]),
-        lt(jobs.startsAt, addMinutes(end, buffer)),
-        gt(jobs.endsAt, addMinutes(start, -buffer)),
-      ),
-    );
-  return n < capacity;
+  const fromDay = format(addDays(opts.from, -1), "yyyy-MM-dd");
+  const toDay = format(addDays(opts.from, opts.days + 1), "yyyy-MM-dd");
+  const [booked, waiting, blocks] = await Promise.all([
+    tx
+      .select({ s: jobs.startsAt, e: jobs.endsAt })
+      .from(jobs)
+      .where(and(eq(jobs.organizationId, organizationId), isNull(jobs.deletedAt), inArray(jobs.status, ["scheduled", "rescheduled", "en_route", "started"]), lt(jobs.startsAt, to), gt(jobs.endsAt, opts.from))),
+    tx
+      .select({ s: jobs.requestedStart, e: jobs.requestedEnd })
+      .from(jobs)
+      .where(and(eq(jobs.organizationId, organizationId), isNull(jobs.deletedAt), eq(jobs.onlineRequestStatus, "pending"), eq(jobs.status, "unscheduled"), lt(jobs.requestedStart, to), gt(jobs.requestedEnd, opts.from))),
+    tx
+      .select({ dateFrom: bookingBlocks.dateFrom, dateTo: bookingBlocks.dateTo, startMinute: bookingBlocks.startMinute, endMinute: bookingBlocks.endMinute })
+      .from(bookingBlocks)
+      .where(and(eq(bookingBlocks.organizationId, organizationId), lte(bookingBlocks.dateFrom, toDay), gte(bookingBlocks.dateTo, fromDay))),
+  ]);
+  const busy = [...booked, ...waiting].filter((b): b is { s: Date; e: Date } => !!b.s && !!b.e);
+  const buffer = rules.settings.defaultTravelBufferMinutes ?? 0;
+  const out: { date: string; open: number[]; offered: number }[] = [];
+  for (let d = 0; d < opts.days; d++) {
+    const dayStart = new TZDate(opts.from.getTime(), rules.timezone);
+    dayStart.setDate(dayStart.getDate() + d);
+    dayStart.setHours(0, 0, 0, 0);
+    const date = format(dayStart, "yyyy-MM-dd");
+    const hours = rules.businessHours[DAY_KEYS[dayStart.getDay()]];
+    if (!hours || rules.holidays.has(date)) continue;
+    const open: number[] = [];
+    let offered = 0;
+    // A window has to fit the job and still end before closing.
+    const span = Math.max(windowMinutes, opts.durationMinutes);
+    for (let m = toMin(hours.open); m + span <= toMin(hours.close); m += windowMinutes) {
+      const start = new TZDate(dayStart.getTime(), rules.timezone);
+      start.setHours(Math.floor(m / 60), m % 60, 0, 0);
+      const s = new Date(start.getTime());
+      const e = addMinutes(s, opts.durationMinutes);
+      // Windows run end to end from opening time, so they needn't sit on the business's booking steps.
+      if (checkBookingWindow(rules, s, e, { now, minNoticeHours: opts.minNoticeHours }).some((p) => p.code !== "MISALIGNED")) continue;
+      offered++;
+      if (isBlocked(blocks, date, m, m + windowMinutes)) continue;
+      const overlapping = busy.filter((b) => b.s < addMinutes(e, buffer) && b.e > addMinutes(s, -buffer)).length;
+      if (overlapping < capacity) open.push(s.getTime());
+    }
+    // Days that can't be booked at all by the rules (too soon, already past) are left off rather than shown as full.
+    if (offered || open.length) out.push({ date, open, offered });
+  }
+  return { windowMinutes, maxPerDay: onlineBookingRules(rules.settings).maxPerDay, days: out };
+}
+
+/**
+ * What a customer sees when picking a time: for each bookable day, at most the business's cap of arrival windows, or
+ * "fully booked". The cap is for display. Every open window can still be booked, but it's never listed.
+ */
+export async function onlineBookingDays(tx: Tx, organizationId: string, opts: { from: Date; days: number; durationMinutes: number; minNoticeHours?: number | null; now?: Date }): Promise<{ windowMinutes: number; days: OnlineDay[] }> {
+  const r = await openWindows(tx, organizationId, opts);
+  return {
+    windowMinutes: r.windowMinutes,
+    days: r.days.map((d) => {
+      const slots = pickWindows(d.open, r.maxPerDay, r.windowMinutes * 60_000).map((ms) => new Date(ms).toISOString());
+      return { date: d.date, state: slots.length ? "open" : "full", slots };
+    }),
+  };
+}
+
+/**
+ * Re-checks, inside the request's transaction, that the window the customer picked is still bookable: a real window, not
+ * blocked, within the rules, and with nobody else holding it. Requests for the same business are handled one at a time.
+ */
+export async function assertOnlineWindowOpen(tx: Tx, organizationId: string, start: Date, durationMinutes: number, minNoticeHours?: number | null) {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"selfbook:" + organizationId}))`);
+  const r = await openWindows(tx, organizationId, { from: start, days: 1, durationMinutes, minNoticeHours });
+  return r.days.some((d) => d.open.includes(start.getTime()));
 }

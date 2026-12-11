@@ -9,7 +9,7 @@ async function guard(token: string) {
 }
 
 export async function slotsAction(token: string) {
-  if (!(await guard(token))) return [];
+  if (!(await guard(token))) return { windowMinutes: 0, days: [] };
   return publicAvailableSlots(token, 21);
 }
 
