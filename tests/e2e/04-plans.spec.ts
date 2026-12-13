@@ -28,8 +28,8 @@ test("build a plan, customer signs online, daily run creates the visit job", asy
   const ctx = await browser.newContext();
   const cust2 = await ctx.newPage();
   await cust2.goto(`/p/plan/${plan.public_token}`);
-  await expect(cust2.getByRole("heading", { name: "Maintenance Agreement" })).toBeVisible();
-  await expect(cust2.getByText("$225.00 per visit")).toBeVisible();
+  await expect(cust2.getByRole("heading", { name: "Exterior Window Cleaning Service Plan Agreement" })).toBeVisible();
+  await expect(cust2.getByText("$225.00 plus applicable tax").first()).toBeVisible();
   await cust2.getByLabel("Draw your signature").scrollIntoViewIfNeeded();
   const box = (await cust2.getByLabel("Draw your signature").boundingBox())!;
   await cust2.mouse.move(box.x + 20, box.y + 50);
