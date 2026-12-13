@@ -74,7 +74,8 @@ export async function disconnectGmail(organizationId: string) {
   await removeConnection(organizationId, "gmail");
 }
 
-export type GmailMessage = { from: string; to: string; subject: string; html: string; text?: string; replyTo?: string };
+export type GmailAttachment = { filename: string; content: Buffer; contentType: string };
+export type GmailMessage = { from: string; to: string; subject: string; html: string; text?: string; replyTo?: string; attachments?: GmailAttachment[] };
 
 /** Sends one email through the business's Gmail. Marks the connection for reconnecting if Google refuses the token. */
 export async function sendViaGmail(organizationId: string, refreshToken: string, email: string, m: GmailMessage) {
@@ -88,7 +89,7 @@ export async function sendViaGmail(organizationId: string, refreshToken: string,
     }
     throw e;
   }
-  const raw = await new MailComposer({ from: m.from, to: m.to, subject: m.subject, html: m.html, text: m.text, replyTo: m.replyTo }).compile().build();
+  const raw = await new MailComposer({ from: m.from, to: m.to, subject: m.subject, html: m.html, text: m.text, replyTo: m.replyTo, attachments: m.attachments }).compile().build();
   const res = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/messages/send", {
     method: "POST",
     headers: { authorization: `Bearer ${access}`, "content-type": "application/json" },

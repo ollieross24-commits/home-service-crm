@@ -10,6 +10,7 @@ import {
   createPlan,
   emailPlanForSignature,
   preparePlanForSignature,
+  signPlanInPerson,
   skipVisit,
   updatePlan,
 } from "@/server/domain/plans";
@@ -134,5 +135,16 @@ export async function skipVisitAction(planId: string, visitId: string) {
     await skipVisit(await requireActor(), { visitId }),
     "Visit skipped",
     `/service-plans/${planId}`,
+  );
+}
+
+export async function signPlanInPersonAction(
+  id: string,
+  input: { signerName: string; signatureImage: string; agree: boolean },
+): Promise<ActionState> {
+  return fromResult(
+    await signPlanInPerson(await requireActor(), { id, ...input } as never),
+    "Signed",
+    [`/service-plans/${id}`, "/service-plans"],
   );
 }

@@ -17,6 +17,8 @@ export type SendEmailInput = {
   entityType?: string;
   entityId?: string;
   replyTo?: string;
+  /** Files sent with the email (a signed agreement as a PDF). Not kept in the email log. */
+  attachments?: { filename: string; content: Buffer; contentType: string }[];
 };
 
 export type SendEmailResult = { id: string; status: "sent" | "failed" | "not_sent"; error?: string };
@@ -131,14 +133,14 @@ export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult>
     const replyTo = input.replyTo ?? sender.replyTo;
     let providerMessageId: string | null = null;
     if (sender.transport.kind === "resend") {
-      const res = await new Resend(sender.transport.apiKey).emails.send({ from: sender.from, to: input.to, subject: input.subject, html: input.html, text: input.text, replyTo });
+      const res = await new Resend(sender.transport.apiKey).emails.send({ from: sender.from, to: input.to, subject: input.subject, html: input.html, text: input.text, replyTo, attachments: input.attachments?.map((a) => ({ filename: a.filename, content: a.content })) });
       if (res.error) throw new Error(res.error.message);
       providerMessageId = res.data?.id ?? null;
     } else if (sender.transport.kind === "gmail_api") {
-      providerMessageId = await sendViaGmail(sender.transport.organizationId, sender.transport.refreshToken, sender.transport.email, { from: sender.from, to: input.to, subject: input.subject, html: input.html, text: input.text, replyTo });
+      providerMessageId = await sendViaGmail(sender.transport.organizationId, sender.transport.refreshToken, sender.transport.email, { from: sender.from, to: input.to, subject: input.subject, html: input.html, text: input.text, replyTo, attachments: input.attachments });
     } else {
       const mail = nodemailer.createTransport({ service: "gmail", auth: { user: sender.transport.user, pass: sender.transport.pass } });
-      const info = await mail.sendMail({ from: sender.from, to: input.to, subject: input.subject, html: input.html, text: input.text, replyTo });
+      const info = await mail.sendMail({ from: sender.from, to: input.to, subject: input.subject, html: input.html, text: input.text, replyTo, attachments: input.attachments });
       providerMessageId = info.messageId ?? null;
     }
     await db

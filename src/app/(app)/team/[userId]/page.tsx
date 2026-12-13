@@ -11,7 +11,12 @@ import {
 } from "@/server/domain/people";
 import { PageHeader } from "@/components/ui/misc";
 import { todayIso } from "@/lib/dates";
+import { listStaffAgreements, staffAgreementDefaults, staffAgreementUrl } from "@/server/domain/staff-agreements";
+import { listTemplates } from "@/server/domain/plans";
+import { getOrganization } from "@/server/domain/organizations";
+import { isStaffKind } from "@/server/domain/staff-agreements/library";
 import { PersonView } from "./person-view";
+import { AgreementsCard } from "./agreements-card";
 
 export const metadata: Metadata = { title: "Team member" };
 
@@ -48,6 +53,13 @@ export default async function PersonPage({
       : null,
   ]);
   const name = member?.name ?? actor.userName;
+  const canManageAgreements = can(actor, "team.manage");
+  const agreementOrg = canManageAgreements ? await getOrganization(actor) : null;
+  const [agreementRows, agreementTemplates, agreementDefaults] = await Promise.all([
+    listStaffAgreements(actor, userId),
+    canManageAgreements ? listTemplates(actor) : [],
+    canManageAgreements ? staffAgreementDefaults(actor, userId) : { startDate: null, likelyMinor: false },
+  ]);
   return (
     <>
       <PageHeader
@@ -112,6 +124,35 @@ export default async function PersonPage({
             status: t.status,
           }))}
       />
+      {(self || canManageAgreements) && (
+        <div className="mt-4">
+          <AgreementsCard
+            userId={userId}
+            canManage={canManageAgreements}
+            rows={agreementRows.map((a) => ({
+              id: a.id,
+              title: a.title,
+              status: a.status,
+              isMinor: a.isMinor,
+              signedVia: a.signedVia,
+              signedAt: a.signedAt?.toISOString() ?? null,
+              sentAt: a.sentAt?.toISOString() ?? null,
+              publicUrl: staffAgreementUrl(a.publicToken),
+            }))}
+            templates={agreementTemplates.filter((t) => isStaffKind(t.kind) && t.active).map((t) => ({ id: t.id, name: t.name, kind: t.kind! }))}
+            defaults={{
+              startDate: agreementDefaults.startDate ?? todayIso(actor.timezone),
+              supervisor: actor.userName,
+              likelyMinor: agreementDefaults.likelyMinor,
+            }}
+            warnNoCompete={
+              agreementOrg?.country === "CA" && agreementOrg.province === "ON"
+                ? "Ontario bans most non-compete agreements for employees. This one is likely void there. Check with a lawyer before using it."
+                : null
+            }
+          />
+        </div>
+      )}
     </>
   );
 }

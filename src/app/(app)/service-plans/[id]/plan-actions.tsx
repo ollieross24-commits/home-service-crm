@@ -100,6 +100,21 @@ export function PlanActions({
         </Button>
       )}
       {perms.edit && unsigned && (
+        <Button
+          variant="secondary"
+          loading={pending}
+          onClick={() =>
+            start(async () => {
+              const r = await prepareLinkAction(plan.id);
+              if (r.ok) router.push(`/service-plans/${plan.id}/sign`);
+              else toast.error(r.message);
+            })
+          }
+        >
+          <FileSignature /> Sign in person
+        </Button>
+      )}
+      {perms.edit && unsigned && (
         <TextDocButton kind="plan" id={plan.id} label="Text to sign" />
       )}
       {perms.edit && unsigned && <EmailDocButton kind="plan" id={plan.id} label="Email to sign" />}

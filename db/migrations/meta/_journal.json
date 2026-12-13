@@ -470,6 +470,13 @@
       "when": 1797175283193,
       "tag": "0066_agreement_template_kind",
       "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1797175592931,
+      "tag": "0067_staff_agreements",
+      "breakpoints": true
     }
   ]
 }

@@ -21,3 +21,23 @@ registerConsumer({
     return fileSignedAgreement(e.organizationId, e.entityId);
   },
 });
+
+registerConsumer({
+  name: "staff_agreements.send_signed_copy",
+  types: ["staff_agreement.signed"],
+  handle: async (e) => {
+    if (!e.entityId) return "skipped";
+    const { emailSignedStaffCopy } = await import("../staff-agreements");
+    return emailSignedStaffCopy(e.entityId);
+  },
+});
+
+registerConsumer({
+  name: "plans.send_signed_copy",
+  types: ["service_plan.signed"],
+  handle: async (e) => {
+    if (!e.entityId) return "skipped";
+    const { emailSignedPlanCopy } = await import("./agreement-pdf");
+    return emailSignedPlanCopy(e.organizationId, e.entityId);
+  },
+});

@@ -18,3 +18,4 @@ export * from "./lighting";
 export * from "./bins";
 export * from "./detailing";
 export * from "./snow";
+export * from "./staff-agreements";

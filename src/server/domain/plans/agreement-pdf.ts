@@ -7,11 +7,15 @@ import {
   customers,
   files,
   organizations,
+  outboundEmails,
   servicePlans,
   signatures,
 } from "@/server/db/schema";
 import { systemActor } from "../_core/actor";
 import { uploadFile } from "../files";
+import { sendEmail } from "@/server/integrations/email";
+import { emailLayout } from "@/server/integrations/email/templates";
+import { escapeHtml } from "@/lib/html";
 
 /** Standard PDF fonts only cover Latin-1; swap the usual typographic characters and drop anything else. */
 function latin(s: string) {
@@ -56,6 +60,10 @@ export type AgreementPdfInput = {
   documentHash: string;
   signaturePng: Uint8Array | null;
   offline: boolean;
+  /** How it was signed, when that isn't plain "electronically" (for example, in person on the owner's device). */
+  signedNote?: string;
+  /** A parent or guardian who co-signed for a minor. */
+  cosigner?: { label: string; name: string; png: Uint8Array | null; signedAt: Date };
 };
 
 /** A plain, printable copy of exactly what the customer signed, with the signature and an audit footer. */
@@ -121,12 +129,14 @@ export async function buildAgreementPdf(a: AgreementPdfInput) {
   write(
     a.offline
       ? "Signed on paper and recorded by the office"
-      : "Signed electronically",
+      : (a.signedNote ?? "Signed electronically"),
     bold,
     11,
   );
-  if (a.signaturePng) {
-    const img = await pdf.embedPng(a.signaturePng);
+  const embed = (bytes: Uint8Array | null) => (bytes ? pdf.embedPng(bytes).catch(() => null) : Promise.resolve(null));
+  const sigImg = await embed(a.signaturePng);
+  if (sigImg) {
+    const img = sigImg;
     const scale = Math.min(220 / img.width, 70 / img.height, 1);
     ensure(img.height * scale + 8);
     page.drawImage(img, {
@@ -143,63 +153,47 @@ export async function buildAgreementPdf(a: AgreementPdfInput) {
     timeStyle: "short",
   });
   write(`${a.signerName ?? a.customerName}, ${when}`, font, 10.5);
+  if (a.cosigner) {
+    y -= 10;
+    write(a.cosigner.label, bold, 11);
+    const coImg = await embed(a.cosigner.png);
+    if (coImg) {
+      const img = coImg;
+      const scale = Math.min(220 / img.width, 70 / img.height, 1);
+      ensure(img.height * scale + 8);
+      page.drawImage(img, { x: M, y: y - img.height * scale, width: img.width * scale, height: img.height * scale });
+      y -= img.height * scale + 8;
+    }
+    write(
+      `${a.cosigner.name}, ${a.cosigner.signedAt.toLocaleString("en-CA", { timeZone: a.timezone, dateStyle: "long", timeStyle: "short" })}`,
+      font,
+      10.5,
+    );
+  }
   y -= 8;
   write(`Document fingerprint (SHA-256): ${a.documentHash}`, font, 8, grey, 3);
   if (a.ip) write(`Signed from IP address ${a.ip}`, font, 8, grey, 3);
   return pdf.save();
 }
 
-/**
- * After a plan is signed, keep a PDF of the signed agreement in the customer's files. Safe to run twice: it does
- * nothing if the copy is already there.
- */
-export async function fileSignedAgreement(
-  organizationId: string,
-  planId: string,
-) {
+async function loadSignedPlanPdf(organizationId: string, planId: string) {
   const db = systemDb();
   const [row] = await db
     .select({ plan: servicePlans, org: organizations, customer: customers })
     .from(servicePlans)
     .innerJoin(organizations, eq(organizations.id, servicePlans.organizationId))
     .innerJoin(customers, eq(customers.id, servicePlans.customerId))
-    .where(
-      and(
-        eq(servicePlans.id, planId),
-        eq(servicePlans.organizationId, organizationId),
-      ),
-    );
-  if (!row) return "skipped" as const;
+    .where(and(eq(servicePlans.id, planId), eq(servicePlans.organizationId, organizationId)));
+  if (!row) return null;
   const [agr] = await db
     .select()
     .from(agreements)
     .where(and(eq(agreements.planId, planId), eq(agreements.status, "signed")))
     .orderBy(desc(agreements.signedAt))
     .limit(1);
-  if (!agr) return "skipped" as const;
-  const filename =
-    `Signed agreement - ${row.plan.name} #${row.plan.number}.pdf`.replace(
-      /[^\w.\- #]+/g,
-      "_",
-    );
-  const [existing] = await db
-    .select({ id: files.id })
-    .from(files)
-    .where(
-      and(
-        eq(files.organizationId, organizationId),
-        eq(files.entityType, "customer"),
-        eq(files.entityId, row.customer.id),
-        eq(files.filename, filename),
-      ),
-    );
-  if (existing) return "skipped" as const;
-  const [sig] = agr.signatureId
-    ? await db
-        .select()
-        .from(signatures)
-        .where(eq(signatures.id, agr.signatureId))
-    : [];
+  if (!agr) return null;
+  const filename = `Signed agreement - ${row.plan.name} #${row.plan.number}.pdf`.replace(/[^\w.\- #]+/g, "_");
+  const [sig] = agr.signatureId ? await db.select().from(signatures).where(eq(signatures.id, agr.signatureId)) : [];
   const png = sig?.imageData?.startsWith("data:image/png;base64,")
     ? Uint8Array.from(Buffer.from(sig.imageData.slice(22), "base64"))
     : null;
@@ -215,7 +209,32 @@ export async function fileSignedAgreement(
     documentHash: agr.bodyHash,
     signaturePng: png,
     offline: agr.signedOffline,
+    signedNote: sig?.userAgent === "in person" ? "Signed in person on the business's device" : undefined,
   });
+  return { bytes, filename, row, offline: agr.signedOffline, agreementId: agr.id };
+}
+
+/**
+ * After a plan is signed, keep a PDF of the signed agreement in the customer's files. Safe to run twice: it does
+ * nothing if the copy is already there.
+ */
+export async function fileSignedAgreement(organizationId: string, planId: string) {
+  const db = systemDb();
+  const pdf = await loadSignedPlanPdf(organizationId, planId);
+  if (!pdf) return "skipped" as const;
+  const { row, filename, bytes } = pdf;
+  const [existing] = await db
+    .select({ id: files.id })
+    .from(files)
+    .where(
+      and(
+        eq(files.organizationId, organizationId),
+        eq(files.entityType, "customer"),
+        eq(files.entityId, row.customer.id),
+        eq(files.filename, filename),
+      ),
+    );
+  if (existing) return "skipped" as const;
   await uploadFile(systemActor(row.org), {
     name: filename,
     bytes,
@@ -223,6 +242,39 @@ export async function fileSignedAgreement(
     entityType: "customer",
     entityId: row.customer.id,
     caption: `Signed ${row.plan.name} agreement`,
+  });
+  return undefined;
+}
+
+/** Emails the customer their signed copy as a PDF. Only for agreements they signed themselves; once per agreement. */
+export async function emailSignedPlanCopy(organizationId: string, planId: string) {
+  const pdf = await loadSignedPlanPdf(organizationId, planId);
+  if (!pdf || pdf.offline || !pdf.row.customer.email) return "skipped" as const;
+  const db = systemDb();
+  const [already] = await db
+    .select({ id: outboundEmails.id })
+    .from(outboundEmails)
+    .where(
+      and(
+        eq(outboundEmails.entityId, pdf.agreementId),
+        eq(outboundEmails.category, "service_plan.agreement_copy"),
+        eq(outboundEmails.status, "sent"),
+      ),
+    );
+  if (already) return "skipped" as const;
+  await sendEmail({
+    organizationId,
+    to: pdf.row.customer.email,
+    subject: `Your signed ${pdf.row.plan.name} agreement`,
+    category: "service_plan.agreement_copy",
+    entityType: "agreement",
+    entityId: pdf.agreementId,
+    html: emailLayout({
+      businessName: pdf.row.org.name,
+      heading: "Your signed agreement",
+      bodyHtml: `<p>Thanks for signing. Your copy of the <strong>${escapeHtml(pdf.row.plan.name)}</strong> agreement is attached as a PDF, with the days we'll visit and the price of each visit. Keep it for your records.</p>`,
+    }),
+    attachments: [{ filename: pdf.filename, content: Buffer.from(pdf.bytes), contentType: "application/pdf" }],
   });
   return undefined;
 }

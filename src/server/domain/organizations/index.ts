@@ -164,6 +164,7 @@ export async function setupOrganization(userId: string, raw: z.input<typeof setu
     }
     await seedOrgDefaults(tx, orgId, input.industries, input.services);
     await (await import("../plans")).ensureRegionalTemplates(tx, orgId);
+    await (await import("../staff-agreements")).ensureStaffTemplates(tx, orgId);
     await ensureLedger(tx, orgId);
   });
   if (payer) await syncExtraBusinesses(payer.id);

@@ -121,7 +121,7 @@ export async function ensureRegionalTemplates(tx: Tx, organizationId: string) {
     const [{ n }] = await tx
       .select({ n: sql<number>`count(*)::int` })
       .from(agreementTemplates)
-      .where(and(eq(agreementTemplates.organizationId, organizationId), sql`${agreementTemplates.kind} is not null`));
+      .where(and(eq(agreementTemplates.organizationId, organizationId), sql`${agreementTemplates.kind} like any (array['quarterly','triannual','biannual'])`));
     if (!n)
       await tx.insert(agreementTemplates).values(
         PLAN_AGREEMENT_KINDS.map((k) => ({
@@ -1001,6 +1001,46 @@ export async function signPlan(
   return cmd.orThrow(systemActor(pub.org), {});
 }
 
+/** The customer signs on the owner's phone or tablet, in person. Same agreement text and record as the emailed link. */
+export const signPlanInPerson = defineCommand({
+  name: "plans.signInPerson",
+  permission: "service_plans.edit",
+  input: signPlanInput.omit({ token: true }).extend({ id: z.uuid() }),
+  run: async (ctx, input) => {
+    const { tx, actor } = ctx;
+    const [p] = await tx
+      .select()
+      .from(servicePlans)
+      .where(and(eq(servicePlans.id, input.id), eq(servicePlans.organizationId, actor.organizationId), isNull(servicePlans.deletedAt)));
+    if (!p) throw notFound("Plan");
+    if (p.status === "active") return { alreadyActive: true };
+    const [agr] = await tx
+      .select()
+      .from(agreements)
+      .where(and(eq(agreements.planId, p.id), eq(agreements.status, "pending")))
+      .orderBy(desc(agreements.createdAt))
+      .limit(1);
+    if (p.status !== "pending_signature" || !agr)
+      throw precondition("Prepare the agreement first, then have the customer sign it.");
+    const [cust] = await tx.select({ email: customers.email }).from(customers).where(eq(customers.id, p.customerId));
+    const [s] = await tx
+      .insert(signatures)
+      .values({
+        organizationId: actor.organizationId,
+        entityType: "agreement",
+        entityId: agr.id,
+        signerName: input.signerName,
+        signerEmail: cust?.email ?? null,
+        imageData: input.signatureImage,
+        documentHash: agr.bodyHash,
+        ip: null,
+        userAgent: "in person",
+      })
+      .returning({ id: signatures.id });
+    return activateInTx(ctx, p.id, { signatureId: s.id, offline: false });
+  },
+});
+
 // ---------- Cancel ----------
 
 export const cancelPlan = defineCommand({
@@ -1770,6 +1810,7 @@ export async function listTemplates(actor: Actor) {
   return query(actor, null, async (tx) => {
     await ensureDefaultTemplate(tx, actor.organizationId);
     await ensureRegionalTemplates(tx, actor.organizationId);
+    await (await import("../staff-agreements")).ensureStaffTemplates(tx, actor.organizationId);
     return tx
       .select()
       .from(agreementTemplates)
