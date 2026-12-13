@@ -282,6 +282,7 @@ export const CUSTOMER_REFERENCES: { table: string; column: string }[] = [
   { table: "customer_vehicles", column: "customer_id" },
   { table: "light_mockups", column: "customer_id" },
   { table: "light_installs", column: "customer_id" },
+  { table: "snow_clients", column: "customer_id" },
 ];
 
 export const mergeCustomers = defineCommand({

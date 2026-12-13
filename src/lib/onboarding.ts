@@ -24,6 +24,7 @@ export const TRADE_SERVICES = {
   holiday_lighting: ["Christmas Lights", "Christmas Light Takedown", "Permanent Lighting Install", "Lighting Service Call"],
   bin_cleaning: ["Bin Cleaning", "Extra Bin", "Bin Pad Cleaning"],
   car_detailing: ["Full Detail", "Interior Detail", "Exterior Detail", "Maintenance Wash", "Ceramic Coating"],
+  snow_clearing: ["Walkway Snow Clearing", "Steps & Porch Clearing", "Salt / Ice Melt", "Seasonal Walkway Contract"],
 } as const satisfies Record<ServiceTrade, readonly string[]>;
 
 export const COMMON_SERVICES: Record<ServiceTrade, readonly string[]> = {
@@ -31,6 +32,7 @@ export const COMMON_SERVICES: Record<ServiceTrade, readonly string[]> = {
   holiday_lighting: ["Christmas Lights", "Christmas Light Takedown"],
   bin_cleaning: ["Bin Cleaning", "Extra Bin"],
   car_detailing: ["Full Detail", "Interior Detail", "Exterior Detail"],
+  snow_clearing: ["Walkway Snow Clearing", "Salt / Ice Melt"],
 };
 
 export const SERVICE_CHOICES = Object.values(TRADE_SERVICES).flat() as [(typeof TRADE_SERVICES)[ServiceTrade][number], ...(typeof TRADE_SERVICES)[ServiceTrade][number][]];

@@ -3,11 +3,11 @@
  * own screens and starting data. Vending works differently (no jobs or crews), so a vending-only business gets its own
  * home screen.
  */
-export const INDUSTRY_KEYS = ["exterior_cleaning", "holiday_lighting", "bin_cleaning", "car_detailing", "vending"] as const;
+export const INDUSTRY_KEYS = ["exterior_cleaning", "holiday_lighting", "bin_cleaning", "car_detailing", "snow_clearing", "vending"] as const;
 export type Industry = (typeof INDUSTRY_KEYS)[number];
 
 /** Trades that run on quotes, jobs, crews and scheduling. */
-export const SERVICE_TRADES = ["exterior_cleaning", "holiday_lighting", "bin_cleaning", "car_detailing"] as const satisfies readonly Industry[];
+export const SERVICE_TRADES = ["exterior_cleaning", "holiday_lighting", "bin_cleaning", "car_detailing", "snow_clearing"] as const satisfies readonly Industry[];
 export type ServiceTrade = (typeof SERVICE_TRADES)[number];
 
 export const INDUSTRIES: { key: Industry; label: string; description: string }[] = [
@@ -15,6 +15,7 @@ export const INDUSTRIES: { key: Industry; label: string; description: string }[]
   { key: "holiday_lighting", label: "Holiday & permanent lighting", description: "Christmas light installs and takedowns, and permanent roofline lights." },
   { key: "bin_cleaning", label: "Trash bin cleaning", description: "Bin washing routes planned around garbage day, on subscription." },
   { key: "car_detailing", label: "Car detailing", description: "Mobile or shop detailing, ceramic coatings and wash memberships." },
+  { key: "snow_clearing", label: "Snow clearing", description: "Walkways, steps and driveways cleared after every storm: a client list, storm runs, routes and invoices." },
   { key: "vending", label: "Vending & kiosks", description: "Snack and drink machines or rental kiosks: locations, hosts, restocking, routes and host payouts." },
 ];
 

@@ -28,7 +28,7 @@ export type NavGroup = {
 };
 
 // Which phases are live. Update as modules ship.
-export const LIVE_MODULES = new Set<string>(["dashboard", "team", "settings", "calendar", "leads", "customers", "estimates", "jobs", "field", "invoices", "payments", "expenses", "profit", "reports", "service-plans", "time", "availability", "team-chat", "payroll", "inbox", "automations", "marketing", "canvassing", "vending", "vending-machines", "vending-locations", "vending-products", "vending-routes", "vending-payouts", "vending-profit", "lighting", "lighting-installs", "bins", "detailing"]);
+export const LIVE_MODULES = new Set<string>(["dashboard", "team", "settings", "calendar", "leads", "customers", "estimates", "jobs", "field", "invoices", "payments", "expenses", "profit", "reports", "service-plans", "time", "availability", "team-chat", "payroll", "inbox", "automations", "marketing", "canvassing", "vending", "vending-machines", "vending-locations", "vending-products", "vending-routes", "vending-payouts", "vending-profit", "lighting", "lighting-installs", "bins", "detailing", "snow"]);
 
 export const NAV: NavGroup[] = [
   {
@@ -87,6 +87,13 @@ export const NAV: NavGroup[] = [
     label: "Bins",
     items: [
       { key: "bins", label: "Pickup schedule", href: "/bins/schedule", icon: "Trash2", anyOf: ["calendar.view"], phase: 11, industry: "bin_cleaning", description: "Garbage days for your areas and whose bins are due for a clean." },
+    ],
+  },
+  {
+    key: "snow",
+    label: "Snow",
+    items: [
+      { key: "snow", label: "Snow board", href: "/snow", icon: "Snowflake", anyOf: ["jobs.view"], phase: 11, industry: "snow_clearing", description: "Your walkway clients, one-tap storm runs in route order, cleared photos and invoices." },
     ],
   },
   {

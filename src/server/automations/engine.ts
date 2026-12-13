@@ -1,3 +1,4 @@
+import { SNOW_JOB_TITLE } from "@/lib/snow";
 import "server-only";
 import { and, asc, desc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import { addDays, addMinutes } from "date-fns";
@@ -70,6 +71,11 @@ export async function scheduleFromEvent(e: { organizationId: string; type: strin
   if (map.recipe === "new_lead_reply" && e.actorUserId) return "skipped" as const;
   const a = await enabled(e.organizationId, map.recipe);
   if (!a) return "skipped" as const;
+  // A storm run makes a job per property: no review request after every shovelled walk.
+  if (map.entityType === "job") {
+    const [j] = await systemDb().select({ title: jobs.title }).from(jobs).where(eq(jobs.id, e.entityId));
+    if (j?.title === SNOW_JOB_TITLE) return "skipped" as const;
+  }
   const at = new Date(e.occurredAt);
   if (Date.now() - at.getTime() > 2 * 86400_000) return "skipped" as const;
   await schedule(a, map.entityType, e.entityId, `${map.entityType}:${e.entityId}`, addMinutes(at, a.offsetMinutes));
@@ -85,7 +91,7 @@ export async function scheduleTimeBased(organizationId: string, now = new Date()
     const upcoming = await db
       .select({ id: jobs.id, startsAt: jobs.startsAt })
       .from(jobs)
-      .where(and(eq(jobs.organizationId, organizationId), inArray(jobs.status, ["scheduled", "rescheduled"]), isNull(jobs.deletedAt), gte(jobs.startsAt, addMinutes(now, 60)), lte(jobs.startsAt, addMinutes(now, lead + 24 * 60))));
+      .where(and(eq(jobs.organizationId, organizationId), inArray(jobs.status, ["scheduled", "rescheduled"]), isNull(jobs.deletedAt), sql`${jobs.title} is distinct from ${SNOW_JOB_TITLE}`, gte(jobs.startsAt, addMinutes(now, 60)), lte(jobs.startsAt, addMinutes(now, lead + 24 * 60))));
     for (const j of upcoming) {
       const due = addMinutes(j.startsAt!, -lead);
       if (await schedule(reminder, "job", j.id, `job:${j.id}:${j.startsAt!.toISOString()}`, due < now ? now : due)) planned++;

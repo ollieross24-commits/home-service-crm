@@ -357,7 +357,8 @@ describe("online booking requests", () => {
     const { actor, customerId } = await setup();
     const token = await newEstimate(actor, customerId);
     await showEveryWindow(actor.organizationId);
-    const before = (await publicAvailableSlots(token, 14)).days.find((d) => d.slots.length > 2)!;
+    // Not the first day on offer: depending on the time of day, notice hours trim its early windows.
+    const before = (await publicAvailableSlots(token, 14)).days.slice(1).find((d) => d.slots.length > 2)!;
     // 8:00 to 10:00 touches the first window of the day, whether the business opens at 8 or 9.
     await systemDb().insert(bookingBlocks).values({ organizationId: actor.organizationId, dateFrom: before.date, dateTo: before.date, startMinute: 8 * 60, endMinute: 10 * 60 });
     const after = (await publicAvailableSlots(token, 14)).days.find((d) => d.date === before.date)!;

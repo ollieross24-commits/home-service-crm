@@ -17,3 +17,4 @@ export * from "./platform";
 export * from "./lighting";
 export * from "./bins";
 export * from "./detailing";
+export * from "./snow";

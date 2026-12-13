@@ -275,6 +275,8 @@ export const TRADE_WX_RULES: Record<string, WxRules | null> = {
   holiday_lighting: { rainMm: 5, windKmh: 35, coldC: -15 },
   bin_cleaning: { rainMm: 10, windKmh: 60, coldC: -5 },
   car_detailing: { rainMm: 1, windKmh: 50, coldC: 2 },
+  // Snow is the job, not a reason to stop: only a blizzard's wind or extreme cold would.
+  snow_clearing: { rainMm: 100, windKmh: 90, coldC: -30 },
   vending: null,
 };
 

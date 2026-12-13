@@ -104,6 +104,7 @@ const TRADE_CATEGORY: Record<ServiceTrade, string> = {
   holiday_lighting: "Holiday lighting",
   bin_cleaning: "Bin cleaning",
   car_detailing: "Car detailing",
+  snow_clearing: "Snow clearing",
 };
 
 const TRADE_CHECKLISTS: Partial<Record<ServiceTrade, { name: string; service: string; items: string[] }[]>> = {
@@ -113,6 +114,7 @@ const TRADE_CHECKLISTS: Partial<Record<ServiceTrade, { name: string; service: st
     { name: "Light takedown", service: "Christmas Light Takedown", items: ["Unplug and remove timer", "Take down and coil each run", "Label bins with customer and run", "Note dead strands", "Offer next season's booking"] },
   ],
   bin_cleaning: [{ name: "Bin clean", service: "Bin Cleaning", items: ["Bins out? (photo if not)", "Wash and sanitize", "Deodorize", "Return bins to their spot", "After photo"] }],
+  snow_clearing: [{ name: "Walkway clear", service: "Walkway Snow Clearing", items: ["Before photo", "Clear walkway to the width asked for", "Clear steps and porch", "Salt or sand if needed", "After photo"] }],
   car_detailing: [{ name: "Vehicle check-in", service: "Full Detail", items: ["Walk-around photos", "Mark existing damage", "Remove personal items", "Customer signs check-in", "After photos"] }],
 };
 

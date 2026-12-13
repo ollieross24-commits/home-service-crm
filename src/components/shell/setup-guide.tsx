@@ -21,6 +21,7 @@ function stopsFor(industries: readonly string[]): Stop[] {
   const trade: Stop[] = [];
   if (industries.includes("holiday_lighting")) trade.push({ path: "/lighting/settings", target: "page-header", title: "Lighting prices", body: "Set a price per foot. When you trace a roofline on the map, the quote prices itself." });
   if (industries.includes("bin_cleaning")) trade.push({ path: "/bins/schedule", target: "page-header", title: "Pickup schedule", body: "Import your area's garbage days so cleans land the same day as pickup." });
+  if (industries.includes("snow_clearing")) trade.push({ path: "/snow", target: "page-header", title: "Snow board", body: "Add your walkway clients, then start a storm run: one job per property, in the shortest route." });
   if (industries.includes("car_detailing")) trade.push({ path: "/detailing/pricing", target: "page-header", title: "Vehicle prices", body: "Set a price for each vehicle size. Quotes fill in from these." });
   return [
     { path: "/dashboard", target: "first-week", title: "Your setup checklist", body: "These few steps get you ready to work. We'll walk through them now, and the list stays here until it's done." },

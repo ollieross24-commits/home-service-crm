@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowLeft, Building2, CalendarDays, Car, Check, FileText, Lightbulb, MapPin, SprayCan, Store, Trash2, User, Users, UsersRound, Wallet } from "lucide-react";
+import { ArrowLeft, Building2, CalendarDays, Car, Check, FileText, Lightbulb, MapPin, SprayCan, Snowflake, Store, Trash2, User, Users, UsersRound, Wallet } from "lucide-react";
 import { ActionForm, FormError, SubmitButton, useFormState } from "@/components/action-form";
 import { SelectField, TextField } from "@/components/form-fields";
 import { AddressFields } from "@/components/address-fields";
@@ -18,7 +18,7 @@ import { finishSignupAction } from "./actions";
 
 type Step = "kind" | "services" | "details" | "team" | "goal" | "name" | "address" | "plan" | "account";
 
-const TRADE_ICON: Record<Industry, typeof Wallet> = { exterior_cleaning: SprayCan, holiday_lighting: Lightbulb, bin_cleaning: Trash2, car_detailing: Car, vending: Store };
+const TRADE_ICON: Record<Industry, typeof Wallet> = { exterior_cleaning: SprayCan, holiday_lighting: Lightbulb, bin_cleaning: Trash2, car_detailing: Car, snow_clearing: Snowflake, vending: Store };
 const isTrade = (k: string): k is ServiceTrade => (SERVICE_TRADES as readonly string[]).includes(k);
 
 const GOAL_ICON: Record<Goal, typeof Wallet> = { paid: Wallet, schedule: CalendarDays, quotes: FileText, doors: MapPin };
