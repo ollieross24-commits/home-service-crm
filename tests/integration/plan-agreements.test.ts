@@ -93,3 +93,22 @@ describe("plan agreements by country", () => {
     expect((await getPublicPlan(again.data.url.split("/").pop()!))!.agreement!.renderedBody).toContain("$200.00 plus applicable tax");
   });
 });
+
+describe("signed-copy email consumer", () => {
+  it("never mails customers for old signed events", async () => {
+    const { listConsumers } = await import("@/server/events/registry");
+    await import("@/server/events/consumers");
+    const c = listConsumers().find((x) => x.name === "plans.send_signed_copy")!;
+    const res = await c.handle({
+      id: "00000000-0000-0000-0000-000000000001",
+      organizationId: "00000000-0000-0000-0000-000000000002",
+      type: "service_plan.signed",
+      entityType: "service_plan",
+      entityId: "00000000-0000-0000-0000-000000000003",
+      payload: {},
+      actorUserId: null,
+      occurredAt: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000),
+    } as never);
+    expect(res).toBe("skipped");
+  });
+});

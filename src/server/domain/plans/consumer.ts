@@ -37,6 +37,8 @@ registerConsumer({
   types: ["service_plan.signed"],
   handle: async (e) => {
     if (!e.entityId) return "skipped";
+    // A new consumer sees every historical event. Only mail customers who signed just now, never past signers.
+    if (Date.now() - new Date(e.occurredAt).getTime() > 6 * 60 * 60 * 1000) return "skipped";
     const { emailSignedPlanCopy } = await import("./agreement-pdf");
     return emailSignedPlanCopy(e.organizationId, e.entityId);
   },
