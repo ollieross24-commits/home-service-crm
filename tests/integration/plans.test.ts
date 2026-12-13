@@ -66,7 +66,7 @@ describe("service plans", () => {
     const pub = await getPublicPlan(token);
     expect(pub?.agreement?.status).toBe("signed");
     expect(pub?.agreement?.renderedBody).toContain("Plan Holder");
-    expect(pub?.agreement?.renderedBody).toContain("$270.00 per visit");
+    expect(pub?.agreement?.renderedBody).toContain("$270.00 plus applicable tax");
     expect(pub?.agreement?.renderedBody).not.toContain("{{");
     p = await getPlan(actor, planId);
     expect(p.plan.status).toBe("active");
@@ -79,19 +79,22 @@ describe("service plans", () => {
     await expectDbError(systemDb().update(agreements).set({ renderedBody: "changed" }).where(eq(agreements.id, agr.id)), /cannot be changed/);
   });
 
-  it("generates each visit's job exactly once, as visits come due", async () => {
+  it("books every visit's job before signing, and generating later adds none", async () => {
     const { actor, planId, organizationId } = await setup();
-    await signOnline(actor, planId);
-    const today = format(new Date(), "yyyy-MM-dd");
-    expect(await generateDueVisitJobs(organizationId, { today })).toBe(1); // first visit within 30 days
-    expect(await generateDueVisitJobs(organizationId, { today })).toBe(0);
-    await Promise.all([generateDueVisitJobs(organizationId, { today }), generateDueVisitJobs(organizationId, { today })]);
+    const prep = await preparePlanForSignature(actor, { id: planId, templateId: null });
+    if (!prep.ok) throw new Error(prep.error.message);
     let planJobs = await systemDb().select().from(jobs).where(sql`${jobs.servicePlanVisitId} is not null`);
-    expect(planJobs).toHaveLength(1);
-    expect(planJobs[0].status).toBe("unscheduled");
+    expect(planJobs).toHaveLength(2);
+    expect(planJobs.every((j) => j.status === "scheduled" && j.startsAt)).toBe(true);
     expect(planJobs[0].subtotalCents - planJobs[0].discountCents).toBe(27000);
-    // far in the future both visits are due, still only one job each
-    expect(await generateDueVisitJobs(organizationId, { today: format(addDays(new Date(), 400), "yyyy-MM-dd") })).toBe(1);
+    const body = (await getPublicPlan(prep.data.url.split("/").pop()!))!.agreement!.renderedBody;
+    expect(body).toContain("Visit 1 of 2");
+    expect(body).toContain("Visit 2 of 2");
+    expect(body.match(/\$270\.00 plus applicable tax/g)!.length).toBeGreaterThanOrEqual(3);
+    // preparing again, signing and generating all leave the same two jobs
+    await signOnline(actor, planId);
+    expect(await generateDueVisitJobs(organizationId, { today: format(new Date(), "yyyy-MM-dd") })).toBe(0);
+    expect(await generateDueVisitJobs(organizationId, { today: format(addDays(new Date(), 400), "yyyy-MM-dd") })).toBe(0);
     planJobs = await systemDb().select().from(jobs).where(sql`${jobs.servicePlanVisitId} is not null`);
     expect(planJobs).toHaveLength(2);
   });
@@ -100,7 +103,7 @@ describe("service plans", () => {
     const { actor, planId, organizationId } = await setup();
     await signOnline(actor, planId);
     await generateDueVisitJobs(organizationId, { today: format(new Date(), "yyyy-MM-dd") });
-    const [job] = await systemDb().select().from(jobs).where(sql`${jobs.servicePlanVisitId} is not null`);
+    const [job] = await systemDb().select().from(jobs).where(sql`${jobs.servicePlanVisitId} is not null`).orderBy(jobs.number);
     await systemDb().update(jobs).set({ status: "scheduled", startsAt: new Date(), endsAt: new Date(Date.now() + 3600_000) }).where(eq(jobs.id, job.id));
     await transitionJobStatus(actor, { id: job.id, to: "started" });
     await transitionJobStatus(actor, { id: job.id, to: "completed" });
@@ -120,9 +123,8 @@ describe("service plans", () => {
   it("cancelling stops future visits and cancels their unscheduled jobs", async () => {
     const { actor, planId, organizationId } = await setup();
     await signOnline(actor, planId);
-    await generateDueVisitJobs(organizationId, { today: format(new Date(), "yyyy-MM-dd") });
     const res = await cancelPlan(actor, { id: planId, reason: "Moving away" });
-    expect(res.ok && res.data.cancelledJobs).toBe(1);
+    expect(res.ok && res.data.cancelledJobs).toBe(2);
     const p = await getPlan(actor, planId);
     expect(p.plan.status).toBe("cancelled");
     expect(p.visits.every((v) => v.visit.status === "cancelled")).toBe(true);

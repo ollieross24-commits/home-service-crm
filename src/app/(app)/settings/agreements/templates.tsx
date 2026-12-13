@@ -10,16 +10,19 @@ import { Checkbox } from "@/components/ui/switch";
 import { AgreementText } from "@/components/crm/agreement-text";
 import { saveTemplateAction } from "../actions-agreements";
 
-const FIELDS = ["business_name", "customer_name", "address", "services", "frequency", "start_date", "term_months", "visits", "price_per_visit", "contract_value", "billing", "renewal"];
+const FIELDS = ["business_name", "company_legal_name", "company_contact", "company_address", "jurisdiction", "customer_name", "customer_contact", "address", "services", "frequency", "start_date", "term_months", "visits", "visits_list", "price_per_visit", "plan_savings", "savings_line", "contract_value", "billing", "payment_terms", "renewal", "renewal_notice_days", "discount_repayment", "in_person_fee"];
 
 type T = { id: string; name: string; body: string; version: number; isDefault: boolean };
 
-export function Templates({ templates, canEdit }: { templates: T[]; canEdit: boolean }) {
+export function Templates({ templates, canEdit, legalNote }: { templates: T[]; canEdit: boolean; legalNote: string }) {
   const [selected, setSelected] = useState<T | "new">(templates[0]);
   const t = selected === "new" ? null : selected;
   const [body, setBody] = useState(t?.body ?? "");
   return (
     <div className="space-y-4">
+      <p className="rounded-md border border-border bg-muted/40 p-3 text-[12.5px] text-muted-foreground">
+        <strong className="text-foreground">Before you use these:</strong> {legalNote} The visit days and the price of each visit fill in from the plan, and the agreement is booked on your calendar when you send it.
+      </p>
       <div className="flex flex-wrap gap-2">
         {templates.map((x) => (
           <Button

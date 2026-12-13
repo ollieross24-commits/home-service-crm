@@ -91,7 +91,7 @@ export async function scheduleTimeBased(organizationId: string, now = new Date()
     const upcoming = await db
       .select({ id: jobs.id, startsAt: jobs.startsAt })
       .from(jobs)
-      .where(and(eq(jobs.organizationId, organizationId), inArray(jobs.status, ["scheduled", "rescheduled"]), isNull(jobs.deletedAt), sql`${jobs.title} is distinct from ${SNOW_JOB_TITLE}`, gte(jobs.startsAt, addMinutes(now, 60)), lte(jobs.startsAt, addMinutes(now, lead + 24 * 60))));
+      .where(and(eq(jobs.organizationId, organizationId), inArray(jobs.status, ["scheduled", "rescheduled"]), isNull(jobs.deletedAt), sql`${jobs.title} is distinct from ${SNOW_JOB_TITLE}`, sql`not exists (select 1 from service_plan_visits spv join service_plans sp on sp.id = spv.plan_id where spv.id = ${jobs.servicePlanVisitId} and sp.status <> 'active')`, gte(jobs.startsAt, addMinutes(now, 60)), lte(jobs.startsAt, addMinutes(now, lead + 24 * 60))));
     for (const j of upcoming) {
       const due = addMinutes(j.startsAt!, -lead);
       if (await schedule(reminder, "job", j.id, `job:${j.id}:${j.startsAt!.toISOString()}`, due < now ? now : due)) planned++;

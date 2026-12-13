@@ -1,0 +1,1 @@
+ALTER TABLE "agreement_templates" ADD COLUMN "kind" text;

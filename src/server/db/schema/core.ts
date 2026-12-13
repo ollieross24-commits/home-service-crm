@@ -22,6 +22,8 @@ export type BusinessHours = Record<
 >;
 
 export type OrgSettings = {
+  /** Country the ready-made agreement templates were seeded for. Set once so a deleted template stays deleted. */
+  agreementsSeeded?: string;
   /** The Squall plan the owner picked. The team size can still push it up to a bigger plan. */
   plan?: string;
   /** Who signs staff agreements for the company. Signature is the typed name in a script font. */

@@ -20,6 +20,8 @@ export const agreementTemplates = pgTable("agreement_templates", {
   version: integer("version").notNull().default(1),
   isDefault: boolean("is_default").notNull().default(false),
   active: boolean("active").notNull().default(true),
+  /** Ready-made agreement this was seeded as (quarterly, triannual, biannual, employee kinds). Picks the right one for a plan. */
+  kind: text("kind"),
   ...timestamps(),
 });
 

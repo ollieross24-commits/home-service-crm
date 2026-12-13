@@ -163,6 +163,7 @@ export async function setupOrganization(userId: string, raw: z.input<typeof setu
       await tx.insert(holidays).values(hol.map((h) => ({ organizationId: orgId, date: h.date, name: h.name, closed: true }))).onConflictDoNothing();
     }
     await seedOrgDefaults(tx, orgId, input.industries, input.services);
+    await (await import("../plans")).ensureRegionalTemplates(tx, orgId);
     await ensureLedger(tx, orgId);
   });
   if (payer) await syncExtraBusinesses(payer.id);

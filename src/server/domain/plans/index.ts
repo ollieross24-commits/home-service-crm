@@ -40,10 +40,18 @@ import { invalid, notFound, precondition } from "../_core/errors";
 import { nextNumber } from "../_core/sequences";
 import { boolish, optText, uuidOrNull } from "../_core/schemas";
 import { createJobInTx, lineItemInput, totalsFor } from "../jobs";
-import { localParts } from "../scheduling";
+import { loadSchedulingRules, localParts } from "../scheduling";
 import { issueInTx } from "../invoices";
 import { notifyMembersWithPermission } from "../notifications";
 import { appUrl } from "@/lib/app-url";
+import { TZDate } from "@date-fns/tz";
+import { COUNTRIES, isCountry, type CountryCode } from "@/lib/regions";
+import {
+  PLAN_AGREEMENT_KINDS,
+  agreementKindFor,
+  buildPlanAgreement,
+  planAgreementName,
+} from "./agreement-library";
 
 export const DEFAULT_AGREEMENT = `# Maintenance Agreement
 
@@ -96,6 +104,38 @@ export async function ensureDefaultTemplate(tx: Tx, organizationId: string) {
     })
     .returning();
   return created;
+}
+
+/**
+ * Adds the ready-made window-cleaning plan agreements for the business's country, once. A flag on the business
+ * records that it happened, so a template the owner deletes does not come back. Only window-cleaning businesses get them.
+ */
+export async function ensureRegionalTemplates(tx: Tx, organizationId: string) {
+  const [org] = await tx
+    .select({ country: organizations.country, industries: organizations.industries, settings: organizations.settings })
+    .from(organizations)
+    .where(eq(organizations.id, organizationId));
+  if (!org || org.settings.agreementsSeeded) return;
+  const country: CountryCode = isCountry(org.country) ? org.country : "CA";
+  if (org.industries.includes("exterior_cleaning")) {
+    const [{ n }] = await tx
+      .select({ n: sql<number>`count(*)::int` })
+      .from(agreementTemplates)
+      .where(and(eq(agreementTemplates.organizationId, organizationId), sql`${agreementTemplates.kind} is not null`));
+    if (!n)
+      await tx.insert(agreementTemplates).values(
+        PLAN_AGREEMENT_KINDS.map((k) => ({
+          organizationId,
+          name: planAgreementName(k.kind, country),
+          body: buildPlanAgreement(k.kind, country),
+          kind: k.kind,
+        })),
+      );
+  }
+  await tx
+    .update(organizations)
+    .set({ settings: sql`${organizations.settings} || ${JSON.stringify({ agreementsSeeded: country })}::jsonb` })
+    .where(eq(organizations.id, organizationId));
 }
 
 // ---------- Pricing ----------
@@ -282,7 +322,8 @@ export const updatePlan = defineCommand({
   name: "plans.update",
   permission: "service_plans.edit",
   input: planInput.and(z.object({ id: z.uuid() })),
-  run: async ({ tx, actor }, input) => {
+  run: async (ctx, input) => {
+    const { tx, actor } = ctx;
     const [p] = await tx
       .select()
       .from(servicePlans)
@@ -326,6 +367,8 @@ export const updatePlan = defineCommand({
       })
       .where(eq(servicePlans.id, p.id));
     await writePlanItems(tx, actor.organizationId, p.id, input.items);
+    // The booked visit days and prices came from the old terms: take them back; the next agreement books them again.
+    await unbookPlanVisits(ctx, p.id, "Plan terms changed before signing");
     // any unsigned agreement no longer matches the terms
     await tx
       .update(agreements)
@@ -355,13 +398,48 @@ async function mergeFields(tx: Tx, plan: typeof servicePlans.$inferSelect) {
     .from(servicePlanItems)
     .where(eq(servicePlanItems.planId, plan.id))
     .orderBy(asc(servicePlanItems.sortOrder));
+  const booked = await tx
+    .select({ n: servicePlanVisits.visitNumber, dueOn: servicePlanVisits.dueOn, startsAt: jobs.startsAt })
+    .from(servicePlanVisits)
+    .leftJoin(jobs, eq(jobs.id, servicePlanVisits.jobId))
+    .where(and(eq(servicePlanVisits.planId, plan.id), inArray(servicePlanVisits.status, ["upcoming", "job_created"])))
+    .orderBy(asc(servicePlanVisits.visitNumber));
   const freq =
     plan.frequency === "custom"
       ? `Every ${plan.customEvery} ${plan.customUnit}`
       : FREQUENCY_LABEL[plan.frequency as Frequency];
+  const country: CountryCode = isCountry(org.country) ? org.country : "CA";
+  const regionName = COUNTRIES[country].regions.find((r) => r[0] === org.province)?.[1] ?? org.province;
+  const perVisit = formatMoney(plan.perVisitSubtotalCents);
+  // The plan discount, per visit and across a year of visits, worked back from the discounted price.
+  const discountPerVisit =
+    plan.discountPercent > 0 && plan.discountPercent < 100
+      ? Math.round((plan.perVisitSubtotalCents / (100 - plan.discountPercent)) * plan.discountPercent)
+      : 0;
+  const yearVisits = Math.max(1, Math.round(visitsPerYear(plan.frequency as Frequency, plan.customEvery, plan.customUnit as Unit | null)));
+  const savings = discountPerVisit * yearVisits;
+  const fee = 5000;
+  const dueDays = org.settings.invoiceDueDays ?? 14;
+  const contactBits = [cust.phone, cust.email].filter(Boolean);
+  const companyBits = [org.phone, org.email].filter(Boolean);
+  const visitsList = booked
+    .map((v) => {
+      const when = v.startsAt
+        ? format(new TZDate(v.startsAt.getTime(), org.timezone), "EEEE, MMMM d, yyyy 'at' h:mm a")
+        : format(parseISO(v.dueOn), "EEEE, MMMM d, yyyy");
+      return `- Visit ${v.n} of ${plan.visitsPerTerm}: ${when}, ${perVisit} plus applicable tax`;
+    })
+    .join("\n");
   return {
     business_name: org.name,
+    company_legal_name: org.legalName || org.name,
     customer_name: cust.displayName,
+    customer_contact: contactBits.length ? contactBits.join(" / ") : "the contact details on file",
+    company_contact: companyBits.length ? companyBits.join(" / ") : org.name,
+    company_address:
+      [org.addressLine1, org.addressLine2, org.city, org.province, org.postalCode].filter(Boolean).join(", ") ||
+      org.name,
+    jurisdiction: regionName,
     address: addr
       ? [addr.line1, addr.city, addr.province].filter(Boolean).join(", ")
       : "the service address on file",
@@ -375,8 +453,24 @@ async function mergeFields(tx: Tx, plan: typeof servicePlans.$inferSelect) {
     start_date: format(parseISO(plan.startDate), "MMMM d, yyyy"),
     term_months: String(plan.termMonths),
     visits: String(plan.visitsPerTerm),
-    price_per_visit: formatMoney(plan.perVisitSubtotalCents),
+    visits_list: visitsList || "- The visit dates will be confirmed with you.",
+    price_per_visit: perVisit,
     contract_value: formatMoney(plan.contractValueCents),
+    plan_savings: formatMoney(savings),
+    savings_line: savings > 0 ? `**Your plan savings:** ${formatMoney(savings)} a year compared with our standard price` : "",
+    discount_repayment:
+      savings > 0
+        ? `If Customer cancels, Customer owes a one-time repayment of the ${formatMoney(savings)} discount from the standard price that Customer received for enrolling in the plan. This repayment applies no matter when Customer cancels, whether after one visit, two years, four years or more, and it is charged once.`
+        : "No repayment of any plan discount applies, because this plan has no discount.",
+    in_person_fee:
+      savings > 0
+        ? `An additional ${formatMoney(fee)} fee applies, for a total of ${formatMoney(savings + fee)} with the repayment above.`
+        : `A ${formatMoney(fee)} fee applies.`,
+    renewal_notice_days: String(plan.renewalNoticeDays),
+    payment_terms:
+      plan.billing === "upfront"
+        ? "Payment for the whole term is due up front, before the first visit, by card, bank transfer, cash or cheque."
+        : `Payment for each visit is due within ${dueDays} days of the invoice, by card, bank transfer, cash or cheque.`,
     billing:
       plan.billing === "upfront"
         ? "up front for the whole term"
@@ -389,6 +483,112 @@ async function mergeFields(tx: Tx, plan: typeof servicePlans.$inferSelect) {
 
 export function planPublicUrl(token: string) {
   return `${appUrl()}/p/plan/${token}`;
+}
+
+/**
+ * Books every visit of the plan as a real job on the calendar, so the agreement can list the exact days.
+ * Each job lands at opening time on the visit's due day, or the next open day when the business is closed.
+ * Nothing is sent to the customer: reminders skip jobs whose plan isn't signed yet. Safe to run twice.
+ */
+async function bookPlanVisits(ctx: CommandContext, p: typeof servicePlans.$inferSelect) {
+  const { tx } = ctx;
+  await createVisits(tx, p);
+  const visits = await tx
+    .select()
+    .from(servicePlanVisits)
+    .where(and(eq(servicePlanVisits.planId, p.id), eq(servicePlanVisits.status, "upcoming"), isNull(servicePlanVisits.jobId)))
+    .orderBy(asc(servicePlanVisits.visitNumber));
+  if (!visits.length) return;
+  const items = await tx
+    .select()
+    .from(servicePlanItems)
+    .where(eq(servicePlanItems.planId, p.id))
+    .orderBy(asc(servicePlanItems.sortOrder));
+  const first = visits[0].dueOn;
+  const last = visits[visits.length - 1].dueOn;
+  const rules = await loadSchedulingRules(tx, p.organizationId, parseISO(first), addDays(parseISO(last), 21));
+  const DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const;
+  const slotFor = (dueOn: string) => {
+    for (let i = 0; i < 21; i++) {
+      const d = addDays(parseISO(dueOn), i);
+      const date = format(d, "yyyy-MM-dd");
+      const hours = rules.businessHours[DAYS[d.getDay()]];
+      if (!hours || rules.holidays.has(date)) continue;
+      const [h, m] = hours.open.split(":").map(Number);
+      return new TZDate(d.getFullYear(), d.getMonth(), d.getDate(), h, m, 0, rules.timezone);
+    }
+    const [y, mo, da] = dueOn.split("-").map(Number);
+    return new TZDate(y, mo - 1, da, 9, 0, 0, rules.timezone);
+  };
+  for (const visit of visits) {
+    const startsAt = new Date(slotFor(visit.dueOn).getTime());
+    const job = await createJobInTx(ctx, {
+      customerId: p.customerId,
+      addressId: p.addressId,
+      title: `${p.name} — visit ${visit.visitNumber} of ${p.visitsPerTerm} (due ${format(parseISO(visit.dueOn), "MMM d")})`,
+      items: items.map((i) => ({
+        serviceId: i.serviceId,
+        name: i.name,
+        description: i.description,
+        quantity: Number(i.quantity),
+        unitPriceCents: i.unitPriceCents,
+        taxRateBps: i.taxRateBps,
+        durationMinutes: i.durationMinutes,
+        optional: false,
+        selected: true,
+      })),
+      discount:
+        p.discountPercent > 0
+          ? { type: "percent", value: p.discountPercent }
+          : { type: "none", value: 0 },
+      salespersonId: p.salespersonId,
+      instructions: p.notes,
+      internalNotes: null,
+      indicators: [],
+      customFields: undefined,
+      estimateId: null,
+      servicePlanVisitId: visit.id,
+      startsAt,
+      durationMinutes: p.visitDurationMinutes,
+      assigneeIds: [],
+      crewId: p.preferredCrewId,
+      override: true,
+    });
+    await tx
+      .update(servicePlanVisits)
+      .set({ status: "job_created", jobId: job.id })
+      .where(eq(servicePlanVisits.id, visit.id));
+  }
+}
+
+/** Takes back the booked visits of a plan that has not started: cancels their jobs and clears the visits. No cancel event fires. */
+async function unbookPlanVisits(ctx: CommandContext, planId: string, note: string) {
+  const { tx, actor } = ctx;
+  const rows = await tx
+    .select({ visitId: servicePlanVisits.id, jobId: servicePlanVisits.jobId, jobStatus: jobs.status })
+    .from(servicePlanVisits)
+    .leftJoin(jobs, eq(jobs.id, servicePlanVisits.jobId))
+    .where(eq(servicePlanVisits.planId, planId));
+  for (const r of rows) {
+    if (r.jobId && r.jobStatus && !["cancelled", "completed"].includes(r.jobStatus)) {
+      await tx
+        .update(jobs)
+        .set({ status: "cancelled", cancelledAt: new Date(), cancelReason: note, servicePlanVisitId: null })
+        .where(eq(jobs.id, r.jobId));
+      await tx.update(jobAssignments).set({ active: false }).where(eq(jobAssignments.jobId, r.jobId));
+      await tx.insert(jobStatusHistory).values({
+        organizationId: actor.organizationId,
+        jobId: r.jobId,
+        fromStatus: r.jobStatus as never,
+        toStatus: "cancelled",
+        note,
+        changedBy: actor.userId,
+      });
+    } else if (r.jobId) {
+      await tx.update(jobs).set({ servicePlanVisitId: null }).where(eq(jobs.id, r.jobId));
+    }
+  }
+  if (rows.length) await tx.delete(servicePlanVisits).where(eq(servicePlanVisits.planId, planId));
 }
 
 /** Freezes the agreement text and marks the plan as waiting for the customer's signature. */
@@ -418,6 +618,23 @@ export const preparePlanForSignature = defineCommand({
       );
     if (existing)
       return { agreementId: existing.id, url: planPublicUrl(p.publicToken) };
+    await ensureRegionalTemplates(tx, actor.organizationId);
+    const kind = agreementKindFor(p.frequency);
+    const byCadence = kind
+      ? (
+          await tx
+            .select()
+            .from(agreementTemplates)
+            .where(
+              and(
+                eq(agreementTemplates.organizationId, actor.organizationId),
+                eq(agreementTemplates.kind, kind),
+                eq(agreementTemplates.active, true),
+              ),
+            )
+            .limit(1)
+        )[0]
+      : undefined;
     const template = input.templateId
       ? (
           await tx
@@ -430,9 +647,16 @@ export const preparePlanForSignature = defineCommand({
               ),
             )
         )[0]
-      : await ensureDefaultTemplate(tx, actor.organizationId);
+      : (byCadence ?? (await ensureDefaultTemplate(tx, actor.organizationId)));
     if (!template) throw notFound("Agreement template");
+    // The days and prices in the agreement are real bookings, made now and taken back if the terms change.
+    await bookPlanVisits({ tx, actor, emit } as CommandContext, p);
     const body = renderAgreement(template.body, await mergeFields(tx, p));
+    const left = /\{\{\s*[a-z_]+\s*\}\}|\[[A-Z][A-Z /$-]{2,}\]/.exec(body);
+    if (left)
+      throw precondition(
+        `This agreement still has a blank (${left[0]}). Edit the template so every blank is a merge field, then try again.`,
+      );
     const [a] = await tx
       .insert(agreements)
       .values({
@@ -1545,6 +1769,7 @@ export async function planAnalytics(actor: Actor, today: string) {
 export async function listTemplates(actor: Actor) {
   return query(actor, null, async (tx) => {
     await ensureDefaultTemplate(tx, actor.organizationId);
+    await ensureRegionalTemplates(tx, actor.organizationId);
     return tx
       .select()
       .from(agreementTemplates)
