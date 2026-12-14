@@ -11,6 +11,7 @@ import {
   emailPlanForSignature,
   preparePlanForSignature,
   signPlanInPerson,
+  setPlanAgreementOptions,
   skipVisit,
   updatePlan,
 } from "@/server/domain/plans";
@@ -33,6 +34,9 @@ export type PlanPayload = {
   termMonths: number;
   items: unknown[];
   discountPercent: number;
+  discountType?: "percent" | "amount";
+  discountAmountCents?: number;
+  visitPrices?: Record<string, number>;
   billing: "per_visit" | "upfront";
   autoRenew: boolean;
   renewalNoticeDays: number;
@@ -146,5 +150,13 @@ export async function signPlanInPersonAction(
     await signPlanInPerson(await requireActor(), { id, ...input } as never),
     "Signed",
     [`/service-plans/${id}`, "/service-plans"],
+  );
+}
+
+export async function saveAgreementOptionsAction(id: string, options: Record<string, boolean>) {
+  return fromResult(
+    await setPlanAgreementOptions(await requireActor(), { id, options }),
+    "Agreement updated",
+    `/service-plans/${id}`,
   );
 }

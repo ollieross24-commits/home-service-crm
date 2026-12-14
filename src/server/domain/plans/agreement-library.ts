@@ -45,7 +45,6 @@ If you sign this Agreement at your home or anywhere other than our place of busi
 export function buildPlanAgreement(kind: PlanAgreementKind, country: CountryCode): string {
   const k = PLAN_AGREEMENT_KINDS.find((x) => x.kind === kind)!;
   const n = WORDS[k.visits];
-  const touchUps = kind === "quarterly";
   const us = country === "US";
   let c = 0;
   const next = () => ++c;
@@ -60,7 +59,7 @@ export function buildPlanAgreement(kind: PlanAgreementKind, country: CountryCode
   terms.push(
     t(
       "Payment",
-      `{{payment_terms}}${touchUps ? " Touch-ups under the Unlimited Touch-Ups clause carry no additional charge." : ""}`,
+      `{{payment_terms}}{{touchups_payment}}`,
     ),
   );
   terms.push(
@@ -72,29 +71,17 @@ export function buildPlanAgreement(kind: PlanAgreementKind, country: CountryCode
   terms.push(
     t(
       "Property Access",
-      `Customer gives the Company permission to enter the property on each scheduled service date${touchUps ? ", and on each touch-up date," : ""} to access exterior windows, screens and tracks. Customer will unlock gates, secure pets and clear obstacles. Customer confirms they own the property or are authorized to approve this work.`,
+      `Customer gives the Company permission to enter the property on each scheduled service date{{touchups_access}} to access {{scope_access}}. Customer will unlock gates, secure pets and clear obstacles. Customer confirms they own the property or are authorized to approve this work.`,
     ),
   );
-  if (touchUps) {
-    terms.push(
-      t(
-        "Unlimited Touch-Ups",
-        `Between scheduled visits, if exterior glass the Company cleaned has spots, streaks or missed areas, Customer may request a touch-up at no extra charge, as many times as needed. Customer will contact the Company at {{company_contact}}, and the Company will schedule the touch-up within 7 business days, weather permitting. Touch-ups cover the exterior glass cleaned on the most recent scheduled visit and restore the finish of that cleaning. They do not cover new damage, stains or etching that normal cleaning cannot remove, construction dust or debris, or windows that were not part of the plan. Touch-ups are for normal, reasonable use. The Company may decline requests that are clearly excessive. Touch-ups do not change the schedule of regular visits.`,
-      ),
-    );
-  }
+  terms.push("{{touchups_clause}}");
   terms.push(
     t(
       "Cancellation and Repayment of Plan Discount",
       `Customer may cancel at any time by notifying the Company in writing (text or email counts). {{discount_repayment}}`,
     ),
   );
-  terms.push(
-    t(
-      "Additional In-Person Cancellation Fee",
-      `{{in_person_fee}} This applies only if all of the following happen: (a) the Company contacted Customer at least 24 hours before the visit; (b) Customer did not respond; (c) the Company arrived at the property for the scheduled visit; and (d) Customer cancelled in person at that time. The fee covers the Company's reserved time and trip to the property.`,
-    ),
-  );
+  terms.push("{{inperson_clause}}");
   terms.push(
     t("When No Fee Applies", `No cancellation fee or repayment applies if the Company ends this Agreement.`),
   );
@@ -104,11 +91,11 @@ export function buildPlanAgreement(kind: PlanAgreementKind, country: CountryCode
       `The Company may reschedule a visit at any time due to rain, other weather or other outside factors. The new date will be within 7 business days of the originally scheduled date, and the Company will tell Customer the new date.`,
     ),
   );
-  terms.push(t("Insurance", `The Company's exterior cleaning services are insured.`));
+  terms.push(t("Insurance", `{{insurance_clause}}`));
   terms.push(
     t(
       "Our Quality Commitment",
-      `The Company is committed to providing 100% quality service on every visit. We treat your home with care and respect, and pay close attention to your windows, frames, tracks and screens.`,
+      `The Company is committed to providing 100% quality service on every visit. We treat your home with care and respect, and pay close attention to your {{scope_attention}}.`,
     ),
   );
   terms.push(
@@ -139,15 +126,12 @@ Your visits are already booked. We will be at your property on these days, at th
 {{visits_list}}
 
 ## Your ${k.label} Plan Pricing
-You receive ${n} professional visits every year at a preferred plan rate${touchUps ? ", plus unlimited touch-ups between visits" : ""}.
+You receive ${n} professional visits every year at a preferred plan rate{{touchups_pricing}}.
 **Your price per visit:** {{price_per_visit}} plus applicable tax
 {{savings_line}}
 
 ## What's Included in Every Visit
-- Professional exterior window cleaning: detailed cleaning of exterior glass for a clear, bright finish.${touchUps ? " Includes unlimited touch-ups between visits." : ""}
-- Professional frame cleaning: removal of dirt, dust and cobwebs from exterior window frames.
-- Professional track cleaning: clearing built-up debris and grime from window tracks.
-- Professional screen cleaning: careful cleaning of window screens so your clean glass shows through.
+{{scope_list}}
 ${k.visits === 4 ? "Four visits a year keeps your home looking its best all year long, with no need to remember to book." : `${k.visits === 3 ? "Three" : "Two"} visits a year keeps your home looking its best, with no need to remember to book.`}
 
 ## Terms and Conditions

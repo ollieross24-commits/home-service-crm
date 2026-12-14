@@ -10,7 +10,7 @@ import { Checkbox } from "@/components/ui/switch";
 import { AgreementText } from "@/components/crm/agreement-text";
 import { saveTemplateAction } from "../actions-agreements";
 
-const FIELDS = ["business_name", "company_legal_name", "company_contact", "company_address", "jurisdiction", "customer_name", "customer_contact", "address", "services", "frequency", "start_date", "term_months", "visits", "visits_list", "price_per_visit", "plan_savings", "savings_line", "contract_value", "billing", "payment_terms", "renewal", "renewal_notice_days", "discount_repayment", "in_person_fee"];
+const FIELDS = ["business_name", "company_legal_name", "company_contact", "company_address", "jurisdiction", "customer_name", "customer_contact", "address", "services", "frequency", "start_date", "term_months", "visits", "visits_list", "price_per_visit", "plan_savings", "savings_line", "contract_value", "billing", "payment_terms", "renewal", "renewal_notice_days", "discount_repayment", "in_person_fee", "scope_list", "scope_access", "scope_attention", "insurance_clause", "touchups_clause", "touchups_pricing", "touchups_payment", "touchups_access", "inperson_clause"];
 
 type T = { id: string; name: string; body: string; version: number; isDefault: boolean; kind: string | null };
 

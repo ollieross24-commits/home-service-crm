@@ -477,6 +477,13 @@
       "when": 1797175592931,
       "tag": "0067_staff_agreements",
       "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1797259178070,
+      "tag": "0068_plan_discount_amount_visit_prices_options",
+      "breakpoints": true
     }
   ]
 }

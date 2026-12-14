@@ -52,6 +52,13 @@ export const servicePlans = pgTable(
     perVisitSubtotalCents: money("per_visit_subtotal_cents"),
     perVisitTaxCents: money("per_visit_tax_cents"),
     discountPercent: numeric("discount_percent", { precision: 5, scale: 2, mode: "number" }).notNull().default(0),
+    /** "percent" uses discountPercent, "amount" takes discountAmountCents off every visit. */
+    discountType: text("discount_type").$type<"percent" | "amount">().notNull().default("percent"),
+    discountAmountCents: money("discount_amount_cents"),
+    /** Pre-tax price for single visits that differ from the standard one, keyed by visit number: {"1": 9900}. Kept here, not on the visit rows, because editing a plan rebuilds the visits. */
+    visitPrices: jsonb("visit_prices").$type<Record<string, number>>().notNull().default({}),
+    /** Agreement clauses switched on or off for this plan, keyed by option (insured, tracks, ...). Missing keys use the default. */
+    agreementOptions: jsonb("agreement_options").$type<Record<string, boolean>>().notNull().default({}),
     visitsPerTerm: integer("visits_per_term").notNull().default(0),
     /** Pre-tax value of the whole term. */
     contractValueCents: money("contract_value_cents"),

@@ -15,6 +15,10 @@ import { formatMoney } from "@/lib/money";
 import { fmtTz } from "@/lib/tz-input";
 import { FREQUENCY_LABEL, type Frequency } from "@/lib/plan-schedule";
 import { PlanActions, SkipVisitButton } from "./plan-actions";
+import { AgreementOptions } from "./agreement-options";
+import { resolveOptions } from "@/server/domain/plans/agreement-options";
+import { agreementKindFor } from "@/server/domain/plans/agreement-library";
+import { overrideFor } from "@/lib/plan-pricing";
 import { isPlatformOwner } from "@/server/domain/platform";
 import { listEntityFiles } from "@/server/domain/files";
 import { Avatar } from "@/components/ui/misc";
@@ -317,6 +321,14 @@ export default async function PlanPage({
         </div>
         <div className="grid gap-5 xl:grid-cols-3">
           <div className="space-y-5 xl:col-span-2">
+            {["draft", "pending_signature"].includes(p.status) && (
+              <AgreementOptions
+                planId={id}
+                initial={resolveOptions(agreementKindFor(p.frequency), p.agreementOptions)}
+                editable={can(actor, "service_plans.edit")}
+                hasSentAgreement={p.status === "pending_signature"}
+              />
+            )}
             <Card>
               <CardHeader
                 title={`Visits · ${done} of ${d.visits.length || p.visitsPerTerm} done`}
@@ -332,6 +344,7 @@ export default async function PlanPage({
                     <TR>
                       <TH className="hidden sm:table-cell">#</TH>
                       <TH className="pl-5 sm:pl-3">Due</TH>
+                      <TH className="text-right">Price</TH>
                       <TH>Status</TH>
                       <TH className="hidden sm:table-cell">Job</TH>
                       <TH className="w-16 sm:w-20" />
@@ -355,6 +368,12 @@ export default async function PlanPage({
                                 Job #{jobNumber}
                                 {jobStatus && <JobStatusBadge status={jobStatus} />}
                               </Link>
+                            )}
+                          </TD>
+                          <TD className="whitespace-nowrap text-right tabular">
+                            {formatMoney(overrideFor(p.visitPrices, v.visitNumber) ?? p.perVisitSubtotalCents)}
+                            {overrideFor(p.visitPrices, v.visitNumber) != null && (
+                              <span className="block text-[11.5px] text-subtle-foreground">own price</span>
                             )}
                           </TD>
                           <TD>
@@ -466,9 +485,9 @@ export default async function PlanPage({
                   </span>
                 </div>
               ))}
-              {p.discountPercent > 0 && (
+              {(p.discountPercent > 0 || p.discountAmountCents > 0) && (
                 <p className="text-muted-foreground">
-                  Plan discount: {p.discountPercent}%
+                  Plan discount: {p.discountType === "amount" ? `${formatMoney(p.discountAmountCents)} off each visit` : `${p.discountPercent}%`}
                 </p>
               )}
               {p.notes && (

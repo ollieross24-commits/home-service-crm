@@ -25,6 +25,8 @@ import { sendEmail } from "@/server/integrations/email";
 import { emailLayout } from "@/server/integrations/email/templates";
 import { escapeHtml } from "@/lib/html";
 import { formatMoney } from "@/lib/money";
+import { AGREEMENT_OPTIONS, optionFields, resolveOptions, tidyTerms, upgradeAgreementBody } from "./agreement-options";
+import { cleanVisitPrices, overrideFor, shapeVisit, termPricing, ADJUSTMENT_NAME, type PlanDiscount } from "@/lib/plan-pricing";
 import {
   FREQUENCY_LABEL,
   termEnd,
@@ -115,9 +117,9 @@ export async function ensureRegionalTemplates(tx: Tx, organizationId: string) {
     .select({ country: organizations.country, industries: organizations.industries, settings: organizations.settings })
     .from(organizations)
     .where(eq(organizations.id, organizationId));
-  if (!org || org.settings.agreementsSeeded) return;
+  if (!org || (org.settings.agreementsSeeded && (org.settings.agreementsVersion ?? 0) >= 2)) return;
   const country: CountryCode = isCountry(org.country) ? org.country : "CA";
-  if (org.industries.includes("exterior_cleaning")) {
+  if (!org.settings.agreementsSeeded && org.industries.includes("exterior_cleaning")) {
     const [{ n }] = await tx
       .select({ n: sql<number>`count(*)::int` })
       .from(agreementTemplates)
@@ -131,32 +133,66 @@ export async function ensureRegionalTemplates(tx: Tx, organizationId: string) {
           kind: k.kind,
         })),
       );
+  } else if (org.settings.agreementsSeeded) {
+    // Templates seeded before the agreement switches existed: swap their old wording for the switchable fields.
+    const old = await tx
+      .select({ id: agreementTemplates.id, body: agreementTemplates.body })
+      .from(agreementTemplates)
+      .where(and(eq(agreementTemplates.organizationId, organizationId), sql`${agreementTemplates.kind} like any (array['quarterly','triannual','biannual'])`));
+    for (const t of old) {
+      const body = upgradeAgreementBody(t.body);
+      if (body !== t.body) await tx.update(agreementTemplates).set({ body }).where(eq(agreementTemplates.id, t.id));
+    }
   }
   await tx
     .update(organizations)
-    .set({ settings: sql`${organizations.settings} || ${JSON.stringify({ agreementsSeeded: country })}::jsonb` })
+    .set({ settings: sql`${organizations.settings} || ${JSON.stringify({ agreementsSeeded: org.settings.agreementsSeeded ?? country, agreementsVersion: 2 })}::jsonb` })
     .where(eq(organizations.id, organizationId));
 }
 
 // ---------- Pricing ----------
 
+/** The plan's standard discount, whichever way the owner entered it. */
+export function planDiscountOf(p: { discountType: string; discountPercent: number; discountAmountCents: number }): PlanDiscount {
+  if (p.discountType === "amount" && p.discountAmountCents > 0) return { type: "amount", cents: p.discountAmountCents };
+  if (p.discountPercent > 0) return { type: "percent", percent: p.discountPercent };
+  return { type: "none" };
+}
+
 function planPricing(
   items: z.output<typeof lineItemInput>[],
-  discountPercent: number,
+  discount: PlanDiscount,
   visits: number,
+  visitPrices: Record<string, number>,
 ) {
-  const t = totalsFor(
-    items,
-    discountPercent > 0
-      ? { type: "percent", bps: Math.round(discountPercent * 100) }
-      : null,
-  );
-  const perVisitSubtotal = t.subtotalCents - t.discountCents;
+  const t = termPricing(items, discount, visitPrices, visits);
   return {
-    perVisitSubtotalCents: perVisitSubtotal,
-    perVisitTaxCents: t.taxCents,
-    contractValueCents: perVisitSubtotal * visits,
-    lineTotals: t.lineTotals,
+    perVisitSubtotalCents: t.standard.priceCents,
+    perVisitTaxCents: t.standard.taxCents,
+    contractValueCents: t.contractCents,
+    visitPrices: cleanVisitPrices(visitPrices, visits, t.standard.priceCents),
+  };
+}
+
+/**
+ * The job lines and discount for one visit of a plan: the plan's services and standard discount, unless the owner set
+ * this visit's own price. Used for the booked jobs, so what the customer is billed is what the agreement showed.
+ */
+export function visitJob(
+  items: { serviceId: string | null; name: string; description: string | null; quantity: number | string; unitPriceCents: number; taxRateBps: number | null; durationMinutes: number | null }[],
+  plan: { discountType: string; discountPercent: number; discountAmountCents: number; visitPrices: Record<string, number> },
+  visitNumber: number,
+) {
+  const lines = items.map((i) => ({ ...i, quantity: Number(i.quantity) }));
+  const shape = shapeVisit(lines, planDiscountOf(plan), overrideFor(plan.visitPrices, visitNumber));
+  return {
+    shape,
+    items: shape.lines.map((l) =>
+      "adjustment" in l
+        ? { serviceId: null, name: ADJUSTMENT_NAME, description: null, quantity: 1, unitPriceCents: l.unitPriceCents, taxRateBps: l.taxRateBps, durationMinutes: null, optional: false, selected: true }
+        : { serviceId: l.serviceId, name: l.name, description: l.description, quantity: l.quantity, unitPriceCents: l.unitPriceCents, taxRateBps: l.taxRateBps, durationMinutes: l.durationMinutes, optional: false, selected: true },
+    ),
+    discount: shape.discount,
   };
 }
 
@@ -182,6 +218,13 @@ const planInput = z
     termMonths: z.coerce.number().int().min(1).max(60).default(12),
     items: z.array(lineItemInput).min(1, "Add at least one service").max(50),
     discountPercent: z.coerce.number().min(0).max(100).default(0),
+    discountType: z.enum(["percent", "amount"]).default("percent"),
+    /** Dollars off every visit, in cents, when discountType is "amount". */
+    discountAmountCents: z.coerce.number().int().min(0).max(100_000_000).default(0),
+    /** Pre-tax price in cents for single visits that differ from the standard one, keyed by visit number. */
+    visitPrices: z.record(z.string(), z.coerce.number().int().min(0).max(100_000_000)).default({}),
+    /** Agreement clauses switched on or off: {insured: true, tracks: false}. */
+    agreementOptions: z.record(z.string(), z.boolean()).optional(),
     billing: z.enum(["per_visit", "upfront"]).default("per_visit"),
     autoRenew: boolish.default(true),
     renewalNoticeDays: z.coerce.number().int().min(0).max(180).default(30),
@@ -238,7 +281,12 @@ function derive(input: z.output<typeof planInput>) {
     throw invalid("This schedule has no visits in the term.", {
       termMonths: ["Make the term longer"],
     });
-  const price = planPricing(input.items, input.discountPercent, dates.length);
+  const standardDiscount = planDiscountOf({
+    discountType: input.discountType,
+    discountPercent: input.discountPercent,
+    discountAmountCents: input.discountAmountCents,
+  });
+  const price = planPricing(input.items, standardDiscount, dates.length, input.visitPrices);
   const duration =
     input.visitDurationMinutes ??
     (input.items.reduce((s, i) => s + (i.durationMinutes ?? 0), 0) || 120);
@@ -290,7 +338,11 @@ export const createPlan = defineCommand({
         endDate: d.endDate,
         perVisitSubtotalCents: d.price.perVisitSubtotalCents,
         perVisitTaxCents: d.price.perVisitTaxCents,
-        discountPercent: input.discountPercent,
+        discountPercent: input.discountType === "percent" ? input.discountPercent : 0,
+        discountType: input.discountType,
+        discountAmountCents: input.discountType === "amount" ? input.discountAmountCents : 0,
+        visitPrices: d.price.visitPrices,
+        agreementOptions: input.agreementOptions ?? {},
         visitsPerTerm: d.dates.length,
         contractValueCents: d.price.contractValueCents,
         visitDurationMinutes: d.duration,
@@ -354,7 +406,11 @@ export const updatePlan = defineCommand({
         endDate: d.endDate,
         perVisitSubtotalCents: d.price.perVisitSubtotalCents,
         perVisitTaxCents: d.price.perVisitTaxCents,
-        discountPercent: input.discountPercent,
+        discountPercent: input.discountType === "percent" ? input.discountPercent : 0,
+        discountType: input.discountType,
+        discountAmountCents: input.discountType === "amount" ? input.discountAmountCents : 0,
+        visitPrices: d.price.visitPrices,
+        ...(input.agreementOptions ? { agreementOptions: input.agreementOptions } : {}),
         visitsPerTerm: d.dates.length,
         contractValueCents: d.price.contractValueCents,
         visitDurationMinutes: d.duration,
@@ -376,6 +432,28 @@ export const updatePlan = defineCommand({
       .where(
         and(eq(agreements.planId, p.id), eq(agreements.status, "pending")),
       );
+  },
+});
+
+/** Turns agreement clauses on or off (insured, tracks included, ...). The agreement is written again the next time it is sent. */
+export const setPlanAgreementOptions = defineCommand({
+  name: "plans.setAgreementOptions",
+  permission: "service_plans.edit",
+  input: z.object({ id: z.uuid(), options: z.record(z.string(), z.boolean()) }),
+  run: async (ctx, input) => {
+    const { tx, actor } = ctx;
+    const [p] = await tx
+      .select()
+      .from(servicePlans)
+      .where(and(eq(servicePlans.id, input.id), eq(servicePlans.organizationId, actor.organizationId), isNull(servicePlans.deletedAt)));
+    if (!p) throw notFound("Plan");
+    if (!["draft", "pending_signature"].includes(p.status))
+      throw precondition("This plan is already active, so its agreement can't change.");
+    const known = new Set(AGREEMENT_OPTIONS.map((o) => o.key));
+    const options = Object.fromEntries(Object.entries(input.options).filter(([k]) => known.has(k)));
+    await tx.update(servicePlans).set({ agreementOptions: options, status: "draft" }).where(eq(servicePlans.id, p.id));
+    // an agreement already written no longer matches
+    await tx.update(agreements).set({ status: "void" }).where(and(eq(agreements.planId, p.id), eq(agreements.status, "pending")));
   },
 });
 
@@ -411,23 +489,32 @@ async function mergeFields(tx: Tx, plan: typeof servicePlans.$inferSelect) {
   const country: CountryCode = isCountry(org.country) ? org.country : "CA";
   const regionName = COUNTRIES[country].regions.find((r) => r[0] === org.province)?.[1] ?? org.province;
   const perVisit = formatMoney(plan.perVisitSubtotalCents);
-  // The plan discount, per visit and across a year of visits, worked back from the discounted price.
-  const discountPerVisit =
-    plan.discountPercent > 0 && plan.discountPercent < 100
-      ? Math.round((plan.perVisitSubtotalCents / (100 - plan.discountPercent)) * plan.discountPercent)
-      : 0;
-  const yearVisits = Math.max(1, Math.round(visitsPerYear(plan.frequency as Frequency, plan.customEvery, plan.customUnit as Unit | null)));
-  const savings = discountPerVisit * yearVisits;
+  // What each visit costs, and what it would cost without the plan: the savings are the gap, never below zero.
+  const tp = termPricing(
+    items.map((i) => ({ quantity: Number(i.quantity), unitPriceCents: i.unitPriceCents, taxRateBps: i.taxRateBps })),
+    planDiscountOf(plan),
+    plan.visitPrices,
+    plan.visitsPerTerm,
+  );
+  const listCents = tp.standard.listCents;
+  const termSavings = tp.each.reduce((s, v) => s + Math.max(0, listCents - v.priceCents), 0);
+  const savings = Math.round((termSavings * 12) / Math.max(1, plan.termMonths));
   const fee = 5000;
+  const kind = agreementKindFor(plan.frequency);
+  const options = resolveOptions(kind, plan.agreementOptions);
+  const repays = savings > 0 && options.repayment;
   const dueDays = org.settings.invoiceDueDays ?? 14;
   const contactBits = [cust.phone, cust.email].filter(Boolean);
   const companyBits = [org.phone, org.email].filter(Boolean);
   const visitsList = booked
     .map((v) => {
+      const shape = tp.each[v.n - 1];
+      const price = shape ? formatMoney(shape.priceCents) : perVisit;
+      const saved = shape && shape.priceCents < listCents ? `, regular price ${formatMoney(listCents)}, you save ${formatMoney(listCents - shape.priceCents)}` : "";
       const when = v.startsAt
         ? format(new TZDate(v.startsAt.getTime(), org.timezone), "EEEE, MMMM d, yyyy 'at' h:mm a")
         : format(parseISO(v.dueOn), "EEEE, MMMM d, yyyy");
-      return `- Visit ${v.n} of ${plan.visitsPerTerm}: ${when}, ${perVisit} plus applicable tax`;
+      return `- Visit ${v.n} of ${plan.visitsPerTerm}: ${when}, ${price} plus applicable tax${saved ? ` (${saved.slice(2)})` : ""}`;
     })
     .join("\n");
   return {
@@ -458,12 +545,15 @@ async function mergeFields(tx: Tx, plan: typeof servicePlans.$inferSelect) {
     contract_value: formatMoney(plan.contractValueCents),
     plan_savings: formatMoney(savings),
     savings_line: savings > 0 ? `**Your plan savings:** ${formatMoney(savings)} a year compared with our standard price` : "",
+    ...optionFields(options, { fee: formatMoney(fee), withFee: formatMoney(savings + fee), hasSavings: repays }),
     discount_repayment:
-      savings > 0
+      repays
         ? `If Customer cancels, Customer owes a one-time repayment of the ${formatMoney(savings)} discount from the standard price that Customer received for enrolling in the plan. This repayment applies no matter when Customer cancels, whether after one visit, two years, four years or more, and it is charged once.`
-        : "No repayment of any plan discount applies, because this plan has no discount.",
+        : savings > 0
+          ? "No repayment of any plan discount applies when Customer cancels."
+          : "No repayment of any plan discount applies, because this plan has no discount.",
     in_person_fee:
-      savings > 0
+      repays
         ? `An additional ${formatMoney(fee)} fee applies, for a total of ${formatMoney(savings + fee)} with the repayment above.`
         : `A ${formatMoney(fee)} fee applies.`,
     renewal_notice_days: String(plan.renewalNoticeDays),
@@ -522,25 +612,13 @@ async function bookPlanVisits(ctx: CommandContext, p: typeof servicePlans.$infer
   };
   for (const visit of visits) {
     const startsAt = new Date(slotFor(visit.dueOn).getTime());
+    const vj = visitJob(items, p, visit.visitNumber);
     const job = await createJobInTx(ctx, {
       customerId: p.customerId,
       addressId: p.addressId,
       title: `${p.name} — visit ${visit.visitNumber} of ${p.visitsPerTerm} (due ${format(parseISO(visit.dueOn), "MMM d")})`,
-      items: items.map((i) => ({
-        serviceId: i.serviceId,
-        name: i.name,
-        description: i.description,
-        quantity: Number(i.quantity),
-        unitPriceCents: i.unitPriceCents,
-        taxRateBps: i.taxRateBps,
-        durationMinutes: i.durationMinutes,
-        optional: false,
-        selected: true,
-      })),
-      discount:
-        p.discountPercent > 0
-          ? { type: "percent", value: p.discountPercent }
-          : { type: "none", value: 0 },
+      items: vj.items,
+      discount: vj.discount,
       salespersonId: p.salespersonId,
       instructions: p.notes,
       internalNotes: null,
@@ -651,7 +729,9 @@ export const preparePlanForSignature = defineCommand({
     if (!template) throw notFound("Agreement template");
     // The days and prices in the agreement are real bookings, made now and taken back if the terms change.
     await bookPlanVisits({ tx, actor, emit } as CommandContext, p);
-    const body = renderAgreement(template.body, await mergeFields(tx, p));
+    // Rendered twice: a switched-on clause can carry a merge field of its own (the touch-up clause names the company contact).
+    const fields = await mergeFields(tx, p);
+    const body = tidyTerms(renderAgreement(renderAgreement(template.body, fields), fields));
     const left = /\{\{\s*[a-z_]+\s*\}\}|\[[A-Z][A-Z /$-]{2,}\]/.exec(body);
     if (left)
       throw precondition(
@@ -817,23 +897,20 @@ async function createUpfrontInvoice(
     .from(servicePlanItems)
     .where(eq(servicePlanItems.planId, p.id))
     .orderBy(asc(servicePlanItems.sortOrder));
-  const lines = items.map((i) => ({
-    serviceId: i.serviceId,
-    name: i.name,
-    description: i.description,
-    quantity: Number(i.quantity) * p.visitsPerTerm,
-    unitPriceCents: i.unitPriceCents,
-    taxRateBps: i.taxRateBps,
-    durationMinutes: null,
-    optional: false,
-    selected: true,
-  }));
-  const t = totalsFor(
-    lines,
-    p.discountPercent > 0
-      ? { type: "percent", bps: Math.round(p.discountPercent * 100) }
-      : null,
+  // The whole term at once: the services times the visits, brought to the sum of every visit's price,
+  // so a cheaper first clean or a pricier one is in the invoice exactly as it was in the agreement.
+  const shape = shapeVisit(
+    items.map((i) => ({ ...i, quantity: Number(i.quantity) * p.visitsPerTerm })),
+    { type: "none" },
+    p.contractValueCents,
   );
+  const lines = shape.lines.map((l) =>
+    "adjustment" in l
+      ? { serviceId: null, name: ADJUSTMENT_NAME, description: null, quantity: 1, unitPriceCents: l.unitPriceCents, taxRateBps: l.taxRateBps, durationMinutes: null, optional: false, selected: true }
+      : { serviceId: l.serviceId, name: l.name, description: l.description, quantity: l.quantity, unitPriceCents: l.unitPriceCents, taxRateBps: l.taxRateBps, durationMinutes: null, optional: false, selected: true },
+  );
+  const termDiscount = shape.discountCents > 0 ? ({ type: "amount", cents: shape.discountCents } as const) : null;
+  const t = totalsFor(lines, termDiscount);
   const number = await nextNumber(tx, actor.organizationId, "invoice");
   const [inv] = await tx
     .insert(invoices)
@@ -844,8 +921,8 @@ async function createUpfrontInvoice(
       addressId: p.addressId,
       status: "draft",
       dueDate: format(addDays(new Date(), 14), "yyyy-MM-dd"),
-      discountType: p.discountPercent > 0 ? "percent" : "none",
-      discountValue: Math.round(p.discountPercent * 100),
+      discountType: termDiscount ? "amount" : "none",
+      discountValue: termDiscount ? termDiscount.cents : 0,
       subtotalCents: t.subtotalCents,
       discountCents: t.discountCents,
       taxCents: t.taxCents,
@@ -1232,25 +1309,13 @@ export async function generateDueVisitJobs(
           .from(servicePlanItems)
           .where(eq(servicePlanItems.planId, p.id))
           .orderBy(asc(servicePlanItems.sortOrder));
+        const vj = visitJob(items, p, visit.visitNumber);
         const job = await createJobInTx(ctx, {
           customerId: p.customerId,
           addressId: p.addressId,
           title: `${p.name} — visit ${visit.visitNumber} of ${p.visitsPerTerm} (due ${format(parseISO(visit.dueOn), "MMM d")})`,
-          items: items.map((i) => ({
-            serviceId: i.serviceId,
-            name: i.name,
-            description: i.description,
-            quantity: Number(i.quantity),
-            unitPriceCents: i.unitPriceCents,
-            taxRateBps: i.taxRateBps,
-            durationMinutes: i.durationMinutes,
-            optional: false,
-            selected: true,
-          })),
-          discount:
-            p.discountPercent > 0
-              ? { type: "percent", value: p.discountPercent }
-              : { type: "none", value: 0 },
+          items: vj.items,
+          discount: vj.discount,
           salespersonId: p.salespersonId,
           instructions: p.notes,
           internalNotes: null,
@@ -1462,6 +1527,8 @@ export async function processRenewals(
               endDate,
               visitsPerTerm: dates.length,
               contractValueCents: p.perVisitSubtotalCents * dates.length,
+              // one-off visit prices belong to the term they were agreed for
+              visitPrices: {},
               publicToken: generateToken(24),
               renewedFromId: p.id,
               renewedToId: null,

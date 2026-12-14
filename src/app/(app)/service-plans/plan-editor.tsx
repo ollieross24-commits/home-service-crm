@@ -18,7 +18,8 @@ import {
   type EditorService,
 } from "@/components/crm/line-items-editor";
 import { customerAddressesAction } from "@/app/(app)/crm-actions";
-import { computeTotals, formatMoney, parseMoneyToCents } from "@/lib/money";
+import { formatMoney, parseMoneyToCents } from "@/lib/money";
+import { termPricing, type PlanDiscount } from "@/lib/plan-pricing";
 import {
   FREQUENCY_LABEL,
   termEnd,
@@ -42,6 +43,11 @@ export type PlanEditorInitial = {
   termMonths: number;
   items: EditorItem[];
   discountPercent: string;
+  /** "percent" takes discountPercent off every visit, "amount" takes discountAmount dollars off. */
+  discountType?: "percent" | "amount";
+  discountAmount?: string;
+  /** Dollar price for single visits that differ from the standard one, keyed by visit number. */
+  visitPrices?: Record<string, string>;
   billing: "per_visit" | "upfront";
   autoRenew: boolean;
   renewalNoticeDays: number;
@@ -134,24 +140,28 @@ export function PlanEditor({
         v.customEvery,
         v.customUnit,
       );
-      const pct = Number(v.discountPercent) || 0;
-      const t = computeTotals(
-        v.items.map((i) => ({
-          quantity: Number(i.quantity) || 0,
-          unitPriceCents: parseMoneyToCents(i.price) ?? 0,
-          taxRateBps: i.taxRateBps,
-          included: true,
-        })),
-        pct > 0 ? { type: "percent", bps: Math.round(pct * 100) } : null,
-      );
-      const perVisit = t.subtotalCents - t.discountCents;
+      const lines = v.items.map((i) => ({
+        quantity: Number(i.quantity) || 0,
+        unitPriceCents: parseMoneyToCents(i.price) ?? 0,
+        taxRateBps: i.taxRateBps,
+      }));
+      const prices: Record<string, number> = {};
+      for (const [k, val] of Object.entries(v.visitPrices ?? {})) {
+        const c = val.trim() === "" ? null : parseMoneyToCents(val);
+        if (c != null) prices[k] = c;
+      }
+      const t = termPricing(lines, discountOf(v), prices, dates.length);
+      const perVisit = t.standard.priceCents;
+      const perYear = visitsPerYear(v.frequency, v.customEvery, v.customUnit);
       return {
         dates,
         perVisit,
-        tax: t.taxCents,
-        contract: perVisit * dates.length,
-        annual:
-          perVisit * visitsPerYear(v.frequency, v.customEvery, v.customUnit),
+        list: t.standard.listCents,
+        each: t.each.map((e) => e.priceCents),
+        tax: t.standard.taxCents,
+        contract: t.contractCents,
+        // a year of visits at the average price, so a cheaper first clean pulls the figure down
+        annual: dates.length ? (t.contractCents / dates.length) * perYear : 0,
         end,
         error: null as string | null,
       };
@@ -159,6 +169,8 @@ export function PlanEditor({
       return {
         dates: [] as string[],
         perVisit: 0,
+        list: 0,
+        each: [] as number[],
         tax: 0,
         contract: 0,
         annual: 0,
@@ -214,7 +226,15 @@ export function PlanEditor({
           optional: false,
           selected: true,
         })),
-        discountPercent: Number(v.discountPercent) || 0,
+        discountPercent: v.discountType === "amount" ? 0 : Number(v.discountPercent) || 0,
+        discountType: v.discountType ?? "percent",
+        discountAmountCents: v.discountType === "amount" ? (parseMoneyToCents(v.discountAmount ?? "") ?? 0) : 0,
+        visitPrices: Object.fromEntries(
+          Object.entries(v.visitPrices ?? {}).flatMap(([k, val]) => {
+            const c = val.trim() === "" ? null : parseMoneyToCents(val);
+            return c == null ? [] : [[k, c]];
+          }),
+        ),
         billing: v.billing,
         autoRenew: v.autoRenew,
         renewalNoticeDays: v.renewalNoticeDays,
@@ -401,17 +421,33 @@ export function PlanEditor({
               allowOptional={false}
               errors={errors}
             />
-            <Field
-              label="Plan discount (%)"
-              hint="Applied to every visit, e.g. a member discount."
-              className="max-w-48"
-            >
-              <Input
-                inputMode="decimal"
-                value={v.discountPercent}
-                onChange={(e) => set("discountPercent", e.target.value)}
-              />
-            </Field>
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-end gap-3">
+                <Field label="Plan discount" hint="Taken off every visit, e.g. a member discount." className="w-40">
+                  <Input
+                    inputMode="decimal"
+                    placeholder={v.discountType === "amount" ? "$0.00" : "0"}
+                    value={v.discountType === "amount" ? (v.discountAmount ?? "") : v.discountPercent}
+                    onChange={(e) => set(v.discountType === "amount" ? "discountAmount" : "discountPercent", e.target.value)}
+                  />
+                </Field>
+                {!isTemplate && (
+                  <div role="group" aria-label="Discount type" className="mb-5 inline-flex rounded-lg border border-border p-0.5 text-[13px]">
+                    {(["percent", "amount"] as const).map((t) => (
+                      <button
+                        key={t}
+                        type="button"
+                        aria-pressed={(v.discountType ?? "percent") === t}
+                        onClick={() => set("discountType", t)}
+                        className="rounded-md px-3 py-1.5 font-medium text-muted-foreground aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+                      >
+                        {t === "percent" ? "%" : "$ per visit"}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
           </CardBody>
         </Card>
         <Card>
@@ -488,20 +524,40 @@ export function PlanEditor({
               />
               <div>
                 <p className="mb-1 text-[12px] font-medium text-muted-foreground">
-                  Visit dates
+                  {isTemplate ? "Visit dates" : "Visits and their price"}
                 </p>
-                <ol className="max-h-48 space-y-0.5 overflow-y-auto text-muted-foreground">
-                  {preview.dates.map((d, i) => (
-                    <li key={d} className="tabular">
-                      {i + 1}.{" "}
-                      {new Date(`${d}T12:00:00Z`).toLocaleDateString("en-CA", {
-                        weekday: "short",
-                        month: "short",
-                        day: "numeric",
-                        year: "numeric",
-                      })}
-                    </li>
-                  ))}
+                {!isTemplate && (
+                  <p className="mb-2 text-[12px] text-subtle-foreground">
+                    Change a visit's price for a cheaper first clean, or a pricier one. Blank uses {formatMoney(preview.perVisit)}.
+                  </p>
+                )}
+                <ol className="max-h-72 space-y-1 overflow-y-auto">
+                  {preview.dates.map((d, i) => {
+                    const custom = (v.visitPrices?.[String(i + 1)] ?? "").trim() !== "";
+                    return (
+                      <li key={d} className="flex items-center justify-between gap-2">
+                        <span className="tabular text-muted-foreground">
+                          {i + 1}.{" "}
+                          {new Date(`${d}T12:00:00Z`).toLocaleDateString("en-CA", { month: "short", day: "numeric", year: "numeric" })}
+                        </span>
+                        {isTemplate ? null : (
+                          <span className="flex items-center gap-1.5">
+                            {preview.list > (preview.each[i] ?? 0) && (
+                              <span className="tabular text-[11.5px] text-subtle-foreground line-through">{formatMoney(preview.list)}</span>
+                            )}
+                            <Input
+                              aria-label={`Price of visit ${i + 1}`}
+                              inputMode="decimal"
+                              className={`h-8 w-24 text-right tabular ${custom ? "border-primary" : ""}`}
+                              placeholder={formatMoney(preview.perVisit)}
+                              value={v.visitPrices?.[String(i + 1)] ?? ""}
+                              onChange={(e) => set("visitPrices", { ...(v.visitPrices ?? {}), [String(i + 1)]: e.target.value })}
+                            />
+                          </span>
+                        )}
+                      </li>
+                    );
+                  })}
                 </ol>
               </div>
             </>
@@ -557,6 +613,15 @@ export function PlanEditor({
       </Card>
     </div>
   );
+}
+
+function discountOf(v: PlanEditorInitial): PlanDiscount {
+  if (v.discountType === "amount") {
+    const c = parseMoneyToCents(v.discountAmount ?? "") ?? 0;
+    return c > 0 ? { type: "amount", cents: c } : { type: "none" };
+  }
+  const pct = Number(v.discountPercent) || 0;
+  return pct > 0 ? { type: "percent", percent: pct } : { type: "none" };
 }
 
 function Line({ l, v, strong }: { l: string; v: string; strong?: boolean }) {

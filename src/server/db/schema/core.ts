@@ -24,6 +24,8 @@ export type BusinessHours = Record<
 export type OrgSettings = {
   /** Country the ready-made agreement templates were seeded for. Set once so a deleted template stays deleted. */
   agreementsSeeded?: string;
+  /** 2: ready-made plan agreements carry the on/off switches (insured, tracks, ...). */
+  agreementsVersion?: number;
   /** Same, for the employee agreements. */
   staffAgreementsSeeded?: string;
   /** The Squall plan the owner picked. The team size can still push it up to a bigger plan. */
