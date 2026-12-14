@@ -164,7 +164,7 @@ export function planForGoal(i: GoalInputs): GoalPlan {
     { label: i.kind === "arr" ? "ARR goal" : i.period === "year" ? "Revenue goal for the year" : "Monthly revenue goal", value: money(i.goalCents), note: i.kind === "revenue" && i.period === "month" ? `${openMonths} open months, so ${money(goalYear)} for the year` : undefined },
     { label: "Plans you have now", value: money(i.planArrCents) + " a year", note: `${Math.round(i.planVisitsPerYear)} visits a year` },
     { label: `Kept after renewals (${pct(retention)})`, value: money(retainedArr), note: "Plans that don't renew drop out" },
-    { label: "Still to find", value: money(Math.max(0, goalYear - base)), note: i.kind === "arr" ? "ARR from new plans" : "Revenue from new customers" },
+    { label: "Still to find", value: money(Math.max(0, goalYear - base)), note: i.kind === "arr" ? "ARR from new plans" : "Revenue from new customers. One-time jobs are won fresh each year, so only plans you keep count as already earned" },
     { label: "One new customer is worth", value: money(perCustomer), note: i.kind === "arr" ? `ARR: the mix averages ${r1(newVisitsPerPlanYear)} plan visits a year at ${money(avg)}` : `In the year they sign: the mix averages ${r1(firstYearVisits)} visits at ${money(avg)}` },
     { label: "New customers needed", value: reachable ? String(Math.ceil(customers)) : "none can reach it", note: reachable ? `${Math.ceil(customers / openMonths)} a month over ${openMonths} open months` : "Add plans to the mix: one-time jobs don't count toward ARR" },
     { label: `Quotes at a ${pct(win)} close rate`, value: reachable ? String(Math.ceil(customers / win)) : "0", note: `${Math.ceil(quotesPerWeek)} a week` },
