@@ -152,34 +152,59 @@ describe("plain-number changes and service plan growth", () => {
 });
 
 describe("planForGoal", () => {
-  const base = { goalCents: 1_000_000, period: "month" as const, avgJobCents: 25_000, workDaysPerWeek: 5, winRate: 0.3, jobsPerTechDay: 3, closedMonths: [], planMonthlyCents: 0, avgPlanMonthlyCents: 0, planWinRate: 0.3, currentMonthlyCents: 600_000, techs: 1 };
+  const oneTime = { quarterly: 0, triannual: 0, biannual: 0, oneTime: 1 };
+  const typical = { quarterly: 0.08, triannual: 0.07, biannual: 0.15, oneTime: 0.7 };
+  const base = { goalCents: 1_000_000, kind: "revenue" as const, period: "month" as const, avgJobCents: 25_000, workDaysPerWeek: 5, winRate: 0.3, jobsPerTechDay: 3, closedMonths: [], mix: oneTime, retention: 0.85, planArrCents: 0, planVisitsPerYear: 0, currentMonthlyCents: 600_000, techs: 1 };
 
-  it("$10k a month at $250 a house is about 2 houses a day, 5 days a week", () => {
+  it("$10k a month of one-time $250 jobs is 40 customers a month, about 2 houses a day", () => {
     const p = planForGoal(base);
-    expect(p.jobsPerMonth).toBe(40);
-    expect(p.jobsPerDay).toBeCloseTo(40 / (52 / 12) / 5, 5);
-    expect(p.quotesPerWeek).toBeCloseTo(p.jobsPerWeek / 0.3, 5);
+    // 12 open months: $120,000 a year at $250 a visit is 480 visits and customers.
+    expect(p.customersPerYear).toBeCloseTo(480, 5);
+    expect(p.customersPerMonth).toBeCloseTo(40, 5);
+    expect(p.visitsPerYear).toBeCloseTo(480, 5);
+    expect(p.jobsPerDay).toBeCloseTo(480 / 52 / 5, 5);
+    expect(p.quotesPerWeek).toBeCloseTo(480 / 0.3 / 52, 5);
     expect(p.techsNeeded).toBe(1);
-    expect(p.steps[0]).toContain("houses a day");
+    expect(p.yearlyCents).toBeCloseTo(12_000_000, 0);
+    expect(p.arrCents).toBe(0);
     expect(p.walls.find((w) => w.status === "now")?.cents).toBe(1_000_000);
   });
 
-  it("a yearly goal is spread over the open months; service plans take some of the load", () => {
-    const year = planForGoal({ ...base, goalCents: 10_000_000, period: "year", closedMonths: [1, 2] });
-    expect(year.openMonths).toBe(10);
-    expect(year.monthlyCents).toBe(1_000_000);
-    const withPlans = planForGoal({ ...base, planMonthlyCents: 200_000, avgPlanMonthlyCents: 10_000 });
-    // $8k left after running plans; each house is worth $250 plus 30% × $100 × 6.5 months of plan billing.
-    expect(withPlans.jobsPerMonth).toBeCloseTo(800_000 / (25_000 + 0.3 * 10_000 * 6.5), 5);
-    expect(withPlans.newPlansPerMonth).toBeCloseTo(withPlans.jobsPerMonth * 0.3, 5);
-    expect(withPlans.fromPlansCents + withPlans.fromJobsCents).toBeCloseTo(1_000_000, 0);
-    expect(withPlans.jobsPerMonth).toBeLessThan(40);
+  it("an ARR goal counts only plan visits: $60k of ARR on the typical mix", () => {
+    const p = planForGoal({ ...base, goalCents: 6_000_000, kind: "arr", mix: typical });
+    // 0.08 x 4 + 0.07 x 3 + 0.15 x 2 = 0.83 plan visits a year per new customer, at $250: $207.50 of ARR each.
+    expect(p.customersPerYear).toBeCloseTo(6_000_000 / 20_750, 5);
+    expect(p.arrCents).toBeCloseTo(6_000_000, 0);
+    expect(p.newPlansPerYear).toBeCloseTo(p.customersPerYear * 0.3, 5);
+    // the year's revenue is bigger than the ARR it leaves, because one-time jobs and first-year visits count too
+    expect(p.yearlyCents).toBeGreaterThan(0);
   });
 
-  it("a higher service plan win rate means fewer houses to book", () => {
-    const at = (planWinRate: number) => planForGoal({ ...base, avgPlanMonthlyCents: 8_000, planWinRate }).jobsPerMonth;
-    expect(at(0.5)).toBeLessThan(at(0.3));
-    expect(at(0)).toBe(40);
+  it("plans you already run, after renewals, count toward the goal", () => {
+    const p = planForGoal({ ...base, goalCents: 12_000_000, period: "year", mix: typical, planArrCents: 1_200_000, planVisitsPerYear: 60, retention: 0.8 });
+    expect(p.retainedArrCents).toBeCloseTo(960_000, 5);
+    // first-year visits per new customer: 0.08 x 2.5 + 0.07 x 2 + 0.15 x 1.5 + 0.7 = 1.265, at $250
+    expect(p.customersPerYear).toBeCloseTo((12_000_000 - 960_000) / (25_000 * 1.265), 5);
+    expect(p.yearlyCents).toBeCloseTo(12_000_000, 0);
+    expect(p.visitsPerYear).toBeCloseTo(48 + p.customersPerYear * 1.265, 5);
+    // the plans' share of the year's revenue and one-time jobs add back to all of it
+    expect(p.fromPlansCents + p.fromJobsCents).toBeCloseTo(p.yearlyCents, 0);
+  });
+
+  it("ARR can't be reached when nobody takes a plan, and plans already running can cover a goal", () => {
+    const none = planForGoal({ ...base, goalCents: 6_000_000, kind: "arr", mix: oneTime });
+    expect(none.reachable).toBe(false);
+    expect(none.customersPerYear).toBe(0);
+    const covered = planForGoal({ ...base, goalCents: 500_000, kind: "arr", mix: typical, planArrCents: 1_000_000, retention: 1 });
+    expect(covered.customersPerYear).toBe(0);
+  });
+
+  it("a higher plan share means fewer customers for the same revenue; closed months shrink the year's weeks", () => {
+    const at = (mix: typeof typical) => planForGoal({ ...base, mix }).customersPerYear;
+    expect(at({ quarterly: 0.3, triannual: 0.1, biannual: 0.1, oneTime: 0.5 })).toBeLessThan(at(oneTime));
+    const closed = planForGoal({ ...base, goalCents: 10_000_000, period: "year", closedMonths: [1, 2] });
+    expect(closed.openMonths).toBe(10);
+    expect(closed.monthlyCents).toBeCloseTo(1_000_000, 0);
   });
 
   it("a lower win rate means more quotes; a bigger goal needs more techs", () => {

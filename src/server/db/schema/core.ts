@@ -72,7 +72,26 @@ export type OrgSettings = {
    * The owner's revenue goal and the numbers the goal planner works from. Blank numbers fall back to the
    * business's own history (win rate starts at 30%).
    */
-  goalPlan?: { goalCents?: number | null; period?: "month" | "year"; winRate?: number | null; workDaysPerWeek?: number | null; jobsPerTechDay?: number | null; avgJobCents?: number | null; plansPerMonth?: number | null; planWinRate?: number | null; planPriceCents?: number | null };
+  goalPlan?: {
+    goalCents?: number | null;
+    /** What the goal measures: the year's revenue, or ARR (the yearly value of running service plans). */
+    kind?: "revenue" | "arr";
+    period?: "month" | "year";
+    winRate?: number | null;
+    workDaysPerWeek?: number | null;
+    jobsPerTechDay?: number | null;
+    avgJobCents?: number | null;
+    plansPerMonth?: number | null;
+    /** Older saves: share of one-off customers who sign a plan. The mix below replaces it. */
+    planWinRate?: number | null;
+    planPriceCents?: number | null;
+    /** What new customers choose, as shares that add to 1. */
+    mix?: { quarterly: number; triannual: number; biannual: number; oneTime: number } | null;
+    /** Share of plan customers who renew each year. */
+    retention?: number | null;
+    /** Answers to the bottleneck questions, by question key. */
+    answers?: Record<string, string>;
+  };
   /** Sign-up answers: what they want first and how big the team is. Orders the first-week checklist. */
   onboarding?: { goal?: "paid" | "schedule" | "quotes" | "doors"; teamSize?: "solo" | "small" | "medium" | "large"; hidden?: boolean };
   /** Holiday lighting: price per foot by run type, extras and minimum. */

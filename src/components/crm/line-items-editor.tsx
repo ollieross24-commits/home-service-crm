@@ -69,6 +69,7 @@ export function LineItemsEditor({
   onDiscountChange,
   defaultTaxBps,
   allowOptional = true,
+  showDiscount = true,
   errors,
 }: {
   items: EditorItem[];
@@ -78,6 +79,8 @@ export function LineItemsEditor({
   onDiscountChange: (d: EditorDiscount) => void;
   defaultTaxBps: number | null;
   allowOptional?: boolean;
+  /** Off where the discount is set somewhere else, so there is only one place to set it. */
+  showDiscount?: boolean;
   errors?: Record<string, string[] | undefined>;
 }) {
   const totals = useMemo(() => {
@@ -187,18 +190,20 @@ export function LineItemsEditor({
 
       <div className="ml-auto w-full max-w-xs space-y-1.5 border-t border-border pt-3 text-[13.5px]">
         <Row label="Subtotal" value={formatMoney(totals.subtotalCents)} />
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5">
-            <span className="text-muted-foreground">Discount</span>
-            <Select value={discount.type} onChange={(e) => onDiscountChange({ ...discount, type: e.target.value as EditorDiscount["type"] })} className="h-7 w-20 text-[12.5px]" aria-label="Discount type">
-              <option value="none">None</option>
-              <option value="amount">$</option>
-              <option value="percent">%</option>
-            </Select>
-            {discount.type !== "none" && <Input inputMode="decimal" value={discount.value} onChange={(e) => onDiscountChange({ ...discount, value: e.target.value })} className="h-7 w-20 text-[12.5px]" aria-label="Discount value" />}
+        {showDiscount && (
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5">
+              <span className="text-muted-foreground">Discount</span>
+              <Select value={discount.type} onChange={(e) => onDiscountChange({ ...discount, type: e.target.value as EditorDiscount["type"] })} className="h-7 w-20 text-[12.5px]" aria-label="Discount type">
+                <option value="none">None</option>
+                <option value="amount">$</option>
+                <option value="percent">%</option>
+              </Select>
+              {discount.type !== "none" && <Input inputMode="decimal" value={discount.value} onChange={(e) => onDiscountChange({ ...discount, value: e.target.value })} className="h-7 w-20 text-[12.5px]" aria-label="Discount value" />}
+            </div>
+            <span className="tabular">{totals.discountCents ? `−${formatMoney(totals.discountCents)}` : formatMoney(0)}</span>
           </div>
-          <span className="tabular">{totals.discountCents ? `−${formatMoney(totals.discountCents)}` : formatMoney(0)}</span>
-        </div>
+        )}
         <label className="flex items-center justify-between gap-2">
           <span className="flex items-center gap-2 text-muted-foreground">
             <Checkbox checked={taxOn} onCheckedChange={(v) => setTax(v === true)} aria-label="Add 15% tax" /> Add 15% tax

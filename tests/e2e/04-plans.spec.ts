@@ -15,7 +15,7 @@ test("build a plan, customer signs online, daily run creates the visit job", asy
   const start = new Date(Date.now() + 10 * 86400_000).toISOString().slice(0, 10);
   await page.getByLabel("First visit").fill(start);
   await page.getByRole("combobox", { name: "Add a service from the price book" }).selectOption({ label: "Window Cleaning · $250.00" });
-  await page.getByLabel("Plan discount (%)").fill("10");
+  await page.getByLabel("Plan discount", { exact: true }).fill("10");
   await expect(page.getByText("$225.00").first()).toBeVisible(); // per visit
   await expect(page.getByText("$450.00").first()).toBeVisible(); // contract value
   await page.getByRole("button", { name: "Save as draft" }).click();

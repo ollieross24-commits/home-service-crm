@@ -419,6 +419,7 @@ export function PlanEditor({
               onDiscountChange={() => {}}
               defaultTaxBps={defaultTaxBps}
               allowOptional={false}
+              showDiscount={false}
               errors={errors}
             />
             <div className="space-y-2">

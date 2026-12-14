@@ -6,6 +6,7 @@ import { and, asc, eq, gte, inArray, isNull, lt, sql } from "drizzle-orm";
 import { customers, estimates, jobs, leads, memberships, roles, servicePlans, tasks, organizations, user } from "@/server/db/schema";
 import { visitsPerYear, type Frequency, type Unit } from "@/lib/plan-schedule";
 import { forecastRevenue, monthPace, resolveChanges, type BusinessFacts, type Forecast } from "@/lib/forecast";
+import { MIX_PRESETS, mixVisits, normalizeMix } from "@/lib/goal-plan";
 import { query } from "../_core/command";
 import { can, type Actor } from "../_core/actor";
 
@@ -381,10 +382,18 @@ export type GrowthFacts = BusinessFacts & {
   history: { avgJobCents: number | null; winRate: number | null; quotes: number; plansPerMonth: number; planWinRate: number | null; planPriceCents: number | null };
   jobsPerTechDay: number;
   planMonthlyCents: number;
-  /** What one service plan brings in each month: the owner's number, else the average running plan, else two visits a year. */
+  /** Yearly value of the plans running now, the visits they bring a year, and how many there are of each cadence. */
+  planArrCents: number;
+  planVisitsPerYear: number;
+  planCounts: { quarterly: number; triannual: number; biannual: number; other: number };
+  /** What one new service plan brings in each month, from the mix of plans new customers choose and the average job. */
   avgPlanMonthlyCents: number;
-  /** Share of one-off customers who sign a service plan. */
+  /** Share of new customers who take a service plan: everything in the mix except one-time. */
   planWinRate: number;
+  /** What new customers choose, as shares that add to 1. */
+  mix: { quarterly: number; triannual: number; biannual: number; oneTime: number };
+  /** Share of plan customers who renew each year. */
+  retention: number;
   /** New plans a month at that win rate and the current pace of jobs. */
   plansPerMonth: number;
   techs: number;
@@ -418,18 +427,32 @@ async function factsIn(tx: Tx, org: string, tz: string, g: GoalSettings): Promis
   );
   const arr = await planArr(tx, org, tz);
   const planMonthlyCents = Math.round(arr(new Date()) / 12);
-  const [activeRow] = list(
-    await tx.execute<{ n: number }>(sql`select count(*)::int as n from service_plans where organization_id = ${org} and deleted_at is null and status = 'active'`),
+  const activeRows = list(
+    await tx.execute<{ frequency: string; custom_every: number | null; custom_unit: string | null }>(
+      sql`select frequency, custom_every, custom_unit from service_plans where organization_id = ${org} and deleted_at is null and status = 'active'`,
+    ),
   );
-  const activePlans = Number(activeRow?.n ?? 0);
+  const activePlans = activeRows.length;
+  const planCounts = { quarterly: 0, triannual: 0, biannual: 0, other: 0 };
+  let planVisitsPerYear = 0;
+  for (const r of activeRows) {
+    if (r.frequency === "quarterly") planCounts.quarterly++;
+    else if (r.frequency === "three_per_year") planCounts.triannual++;
+    else if (r.frequency === "twice_per_year") planCounts.biannual++;
+    else planCounts.other++;
+    planVisitsPerYear += visitsPerYear(r.frequency as Frequency, r.custom_every, r.custom_unit as Unit | null);
+  }
   const histAvg = Number(jobRow?.n ?? 0) >= 3 && jobRow?.avg ? Number(jobRow.avg) : null;
   const histWin = Number(est?.decided ?? 0) >= 5 ? Number(est.won) / Number(est.decided) : null;
   const histPlans = Math.round((Number(planRow?.signed ?? 0) / 6) * 10) / 10;
   const histPlanWin = Number(planRow?.jobs ?? 0) >= 10 ? Math.min(1, Number(planRow.signed) / Number(planRow.jobs)) : null;
   const avgJobCents = g.avgJobCents ?? histAvg ?? 30_000;
   const histPlanPrice = activePlans > 0 ? Math.round(planMonthlyCents / activePlans) : null;
-  const avgPlanMonthlyCents = g.planPriceCents ?? histPlanPrice ?? Math.round((avgJobCents * 2) / 12);
-  const planWinRate = g.planWinRate ?? 0.3;
+  const mix = normalizeMix(g.mix ?? MIX_PRESETS[0].mix);
+  const { planShare, planVisitsPerYear: visitsPerNewCustomer } = mixVisits(mix);
+  // A new plan's monthly value: the average plan visits a year in the mix, at the average job, over twelve months.
+  const avgPlanMonthlyCents = planShare > 0 ? Math.round((avgJobCents * (visitsPerNewCustomer / planShare)) / 12) : 0;
+  const planWinRate = planShare;
   const monthlyCents = Math.round(Number(jobRow?.rev ?? 0) / 3);
   return {
     avgJobCents,
@@ -438,8 +461,13 @@ async function factsIn(tx: Tx, org: string, tz: string, g: GoalSettings): Promis
     monthlyCents,
     jobsPerTechDay: g.jobsPerTechDay ?? 3,
     planMonthlyCents,
+    planArrCents: arr(new Date()),
+    planVisitsPerYear,
+    planCounts,
     avgPlanMonthlyCents,
     planWinRate,
+    mix,
+    retention: g.retention ?? 0.85,
     plansPerMonth: Math.round((monthlyCents / Math.max(100, avgJobCents)) * planWinRate * 10) / 10,
     techs: Math.max(1, Number(techRow?.n ?? 0)),
     activePlans,

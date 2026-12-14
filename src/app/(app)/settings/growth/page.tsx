@@ -19,7 +19,7 @@ export default async function GrowthPlanPage() {
   const closedMonths = plan.closedMonths ?? [];
   return (
     <div className="space-y-5">
-      <GoalPlanner facts={facts} saved={{ goalCents: goal.goalCents ?? o?.settings.monthlyRevenueGoalCents ?? null, period: goal.period ?? "month" }} closedMonths={closedMonths} canEdit={canEdit} />
+      <GoalPlanner facts={facts} saved={{ goalCents: goal.goalCents ?? o?.settings.monthlyRevenueGoalCents ?? null, kind: goal.kind ?? "revenue", period: goal.period ?? "month", answers: goal.answers ?? {} }} closedMonths={closedMonths} canEdit={canEdit} currency={actor.currency} />
       <GrowthPlanEditor
         initial={{ closedMonths, changes: plan.changes ?? [] }}
         facts={{ avgJobCents: facts.avgJobCents, workDaysPerWeek: facts.workDaysPerWeek, winRate: facts.winRate, monthlyCents: facts.monthlyCents }}

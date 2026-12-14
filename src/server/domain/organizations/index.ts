@@ -600,6 +600,7 @@ export const setGoalPlan = defineCommand({
   permission: "settings.manage",
   input: z.object({
     goalCents: optNum(0, 10_000_000_000),
+    kind: z.enum(["revenue", "arr"]).default("revenue"),
     period: z.enum(["month", "year"]).default("month"),
     winRate: optNum(0.01, 1),
     workDaysPerWeek: optNum(1, 7),
@@ -607,15 +608,37 @@ export const setGoalPlan = defineCommand({
     avgJobCents: optNum(100, 100_000_000),
     planWinRate: optNum(0, 1),
     planPriceCents: optNum(100, 10_000_000),
+    mix: z
+      .object({ quarterly: z.coerce.number().min(0).max(1), triannual: z.coerce.number().min(0).max(1), biannual: z.coerce.number().min(0).max(1), oneTime: z.coerce.number().min(0).max(1) })
+      .refine((m) => m.quarterly + m.triannual + m.biannual + m.oneTime > 0, "Put at least one customer type in the mix")
+      .nullable()
+      .optional(),
+    retention: optNum(0, 1),
+    answers: z.record(z.string().max(40), z.string().max(40)).optional(),
   }),
   run: async ({ tx, actor }, input) => {
     const [org] = await tx.select({ settings: organizations.settings }).from(organizations).where(eq(organizations.id, actor.organizationId));
     const goalPlan = Object.fromEntries(Object.entries(input).map(([k, v]) => [k, v ?? null])) as NonNullable<OrgSettings["goalPlan"]>;
+    // Saving the goal alone must not wipe the answers saved earlier.
+    if (input.answers === undefined) goalPlan.answers = org?.settings.goalPlan?.answers;
     const settings: OrgSettings = { ...(org?.settings ?? {}), goalPlan };
-    // A monthly goal is also the dashboard's goal ring, so the two never disagree.
-    if (input.goalCents) settings.monthlyRevenueGoalCents = Math.round(input.period === "year" ? input.goalCents / Math.max(1, 12 - (org?.settings.forecastPlan?.closedMonths?.length ?? 0)) : input.goalCents);
+    // A monthly revenue goal is also the dashboard's goal ring, so the two never disagree. An ARR goal isn't a month's revenue, so it leaves the ring alone.
+    if (input.goalCents && input.kind === "revenue") settings.monthlyRevenueGoalCents = Math.round(input.period === "year" ? input.goalCents / Math.max(1, 12 - (org?.settings.forecastPlan?.closedMonths?.length ?? 0)) : input.goalCents);
     await tx.update(organizations).set({ settings }).where(eq(organizations.id, actor.organizationId));
     return goalPlan;
+  },
+});
+
+/** Saves the answers to the bottleneck questions without touching the goal. */
+export const setGrowthAnswers = defineCommand({
+  name: "organizations.setGrowthAnswers",
+  permission: "settings.manage",
+  input: z.object({ answers: z.record(z.string().max(40), z.string().max(40)) }),
+  run: async ({ tx, actor }, input) => {
+    const [org] = await tx.select({ settings: organizations.settings }).from(organizations).where(eq(organizations.id, actor.organizationId));
+    const settings: OrgSettings = { ...(org?.settings ?? {}), goalPlan: { ...(org?.settings.goalPlan ?? {}), answers: input.answers } };
+    await tx.update(organizations).set({ settings }).where(eq(organizations.id, actor.organizationId));
+    return input.answers;
   },
 });
 
