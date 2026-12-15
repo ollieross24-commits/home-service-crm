@@ -484,6 +484,13 @@
       "when": 1797259178070,
       "tag": "0068_plan_discount_amount_visit_prices_options",
       "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1797365465347,
+      "tag": "0069_org_map_position",
+      "breakpoints": true
     }
   ]
 }

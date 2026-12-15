@@ -3,6 +3,8 @@ import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { Tx } from "@/server/db/client";
 import { addresses, customers, jobs, organizations, type BusinessHours } from "@/server/db/schema";
 import { forecasts } from "@/server/integrations/weather";
+import { searchPlaces } from "@/server/integrations/geocoding";
+import { systemDb } from "@/server/db/client";
 import { haversineKm } from "@/lib/route-plan";
 import { formatInTz, shiftIsoDay, todayIso } from "@/lib/dates";
 import {
@@ -21,6 +23,7 @@ import {
 
 export type { WxView };
 import { planMoves, type MoveChoice, type PlanDay, type PlanJob, type SlotWeather } from "@/lib/weather-plan";
+import { pinUpcomingJobAddresses } from "./pins";
 import { query } from "../_core/command";
 import { can, type Actor } from "../_core/actor";
 import { concurrentCapacity, loadSchedulingRules } from "../scheduling";
@@ -47,6 +50,7 @@ type Booked = Spot & { startsAt: Date | string | null; endsAt: Date | string | n
 type WxContext = {
   tz: string;
   business: string;
+  city: string | null;
   hours: BusinessHours;
   holidays: Map<string, string>;
   rules: WxRules | null;
@@ -56,10 +60,38 @@ type WxContext = {
 };
 
 /**
- * Where the business works, as a forecast cell: the middle of its recent and upcoming job addresses, else of all
- * its addresses, else of its leads. Null for a business with nothing on the map yet.
+ * The business's own address on the map, found once from the address in its settings and then remembered. Null when it
+ * has no street address or the lookup finds nothing. Changing the address in settings clears it so it's found again.
+ */
+const lookedUpAt = new Map<string, number>();
+
+async function homeCell(tx: Tx, organizationId: string): Promise<WxCell | null> {
+  const [o] = await tx
+    .select({ lat: organizations.lat, lng: organizations.lng, line1: organizations.addressLine1, city: organizations.city, province: organizations.province, postal: organizations.postalCode, country: organizations.country })
+    .from(organizations)
+    .where(eq(organizations.id, organizationId));
+  if (!o) return null;
+  if (o.lat != null && o.lng != null) return wxCell(o.lat, o.lng);
+  if (!o.line1 && !o.postal && !o.city) return null;
+  // A lookup that found nothing isn't repeated on every page load.
+  if (Date.now() - (lookedUpAt.get(organizationId) ?? 0) < 10 * 60_000) return null;
+  lookedUpAt.set(organizationId, Date.now());
+  const q = [o.line1, o.city, o.province, o.postal, o.country === "US" ? "USA" : "Canada"].filter(Boolean).join(", ");
+  const hit = (await searchPlaces(q))[0];
+  if (!hit) return null;
+  // A separate connection, so a slow lookup never holds this read open and a failed save never breaks the page.
+  await systemDb().update(organizations).set({ lat: hit.lat, lng: hit.lng }).where(eq(organizations.id, organizationId)).catch(() => null);
+  return wxCell(hit.lat, hit.lng);
+}
+
+/**
+ * Where the business is, as a forecast cell: its own address first, else the middle of its recent and upcoming job
+ * addresses, all its addresses, or its leads. Null for a business with nothing on the map yet. Jobs don't use this
+ * unless they have no pin of their own: each job is forecast where it is.
  */
 export async function orgArea(tx: Tx, organizationId: string): Promise<WxCell | null> {
+  const home = await homeCell(tx, organizationId);
+  if (home) return home;
   const tries = [
     sql`select percentile_cont(0.5) within group (order by a.lat) as lat, percentile_cont(0.5) within group (order by a.lng) as lng
         from jobs j join addresses a on a.id = j.address_id
@@ -81,10 +113,11 @@ export async function orgArea(tx: Tx, organizationId: string): Promise<WxCell | 
 
 async function loadContext(tx: Tx, organizationId: string): Promise<WxContext> {
   const sched = await loadSchedulingRules(tx, organizationId);
-  const [org] = await tx.select({ industries: organizations.industries, name: organizations.name }).from(organizations).where(eq(organizations.id, organizationId));
+  const [org] = await tx.select({ industries: organizations.industries, name: organizations.name, city: organizations.city }).from(organizations).where(eq(organizations.id, organizationId));
   return {
     tz: sched.timezone,
     business: org?.name ?? "",
+    city: org?.city ?? null,
     hours: sched.businessHours,
     holidays: sched.holidays,
     rules: wxRules(org?.industries, sched.settings?.weather),
@@ -214,6 +247,8 @@ export type WxWeekDay = WxDay & { jobs: number; bad: number; watch: number };
 export type WxWeek = {
   /** False when there's no forecast to show (nothing on the map yet, or MET unreachable with nothing stored). */
   located: boolean;
+  /** The town the forecast is for: the business's own, as set in company settings. */
+  place: string | null;
   rules: WxRules | null;
   /** The next hour in the business's area. */
   next: WxView | null;
@@ -231,6 +266,7 @@ export async function weekWeather(actor: Actor): Promise<WxWeek> {
   const today = todayIso(tz);
   const from = new Date(localMs(today, 0, tz));
   const to = new Date(localMs(shiftIsoDay(today, WX_DAYS), 0, tz));
+  await pinUpcomingJobAddresses(actor.organizationId);
   const [ctx, rows] = await Promise.all([
     query(actor, null, (tx) => loadContext(tx, actor.organizationId)),
     can(actor, "calendar.view") ? routeJobs(actor, from, to) : Promise.resolve([] as RouteRow[]),
@@ -243,7 +279,7 @@ export async function weekWeather(actor: Actor): Promise<WxWeek> {
   }
   const days = countDays(kit, rows, jobs);
   const flagged = days.reduce((n, d) => n + d.bad, 0);
-  return { located: kit.ready, rules: ctx.rules, next: kit.slot(null, kit.now, kit.now + HOUR), days, jobs, flagged };
+  return { located: kit.ready, place: ctx.city, rules: ctx.rules, next: kit.slot(null, kit.now, kit.now + HOUR), days, jobs, flagged };
 }
 
 /** The week's days in the area, each with how many booked jobs fall on it and how many of those the weather puts at risk. */

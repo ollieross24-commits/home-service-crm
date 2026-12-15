@@ -37,3 +37,16 @@ registerConsumer({
     return (await syncLeadPin(e.organizationId, e.entityId)) === "skipped" ? "skipped" : undefined;
   },
 });
+
+/** Only jobs booked from now on: replaying every old job would look up every old address at once. */
+const PIN_JOBS_FROM = new Date("2026-12-15T00:00:00Z");
+
+registerConsumer({
+  name: "weather.pin_job_address",
+  types: ["job.created"],
+  handle: async (e) => {
+    if (!e.entityId || e.occurredAt < PIN_JOBS_FROM) return "skipped";
+    const { pinJobAddress } = await import("../weather/pins");
+    await pinJobAddress(e.organizationId, e.entityId);
+  },
+});

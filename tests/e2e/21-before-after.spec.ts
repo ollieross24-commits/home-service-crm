@@ -109,3 +109,16 @@ test("photos can be added right on the invoice, and a customer made from the pic
   await expect(page.getByRole("button", { name: /Zelda Newperson/ })).toBeVisible();
   await expect.poll(async () => Number((await db`select count(*) as n from customers where last_name = 'Newperson'`)[0].n)).toBe(1);
 });
+
+test("the dashboard to-do takes a task with one Enter and checks it off", async ({ page }) => {
+  await signIn(page, OWNER.email, PW);
+  await page.goto("/dashboard");
+  await page.getByLabel("New task").fill("Call the paint supplier");
+  await page.getByRole("button", { name: "Tomorrow" }).click();
+  await page.getByLabel("New task").press("Enter");
+  await expect(page.getByText("Call the paint supplier")).toBeVisible();
+  await expect(page.getByText(/^Due /).first()).toBeVisible();
+  await page.getByRole("button", { name: "Check off Call the paint supplier" }).click();
+  await expect(page.getByText("Call the paint supplier")).toBeHidden();
+  await expect.poll(async () => Number((await db`select count(*) as n from tasks where title = 'Call the paint supplier' and completed_at is not null`)[0].n)).toBe(1);
+});

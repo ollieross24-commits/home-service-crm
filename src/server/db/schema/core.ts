@@ -11,6 +11,7 @@ import {
   uuid,
   primaryKey,
   char,
+  doublePrecision,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { id, softDelete, timestamps, tstz } from "./_helpers";
@@ -120,6 +121,9 @@ export const organizations = pgTable("organizations", {
   province: char("province", { length: 2 }).notNull().default("PE"),
   postalCode: text("postal_code"),
   country: char("country", { length: 2 }).notNull().default("CA"),
+  /** Where the business address is on the map. Looked up from the address the first time the weather needs it, and cleared when the address changes. */
+  lat: doublePrecision("lat"),
+  lng: doublePrecision("lng"),
   timezone: text("timezone").notNull().default("America/Halifax"),
   currency: char("currency", { length: 3 }).notNull().default("CAD"),
   taxNumber: text("tax_number"),

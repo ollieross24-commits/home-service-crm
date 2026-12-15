@@ -35,6 +35,7 @@ import { Badge } from "@/components/ui/badge";
 import { Avatar } from "@/components/ui/misc";
 import { JobStatusBadge } from "@/components/crm/status";
 import { RevenuePanel } from "./revenue-panel";
+import { MyTasks } from "./my-tasks";
 import { FirstWeek } from "./first-week";
 import { DemoPrompt } from "./demo-prompt";
 import { JobWeather, NextSevenDays, NextSevenDaysWithWeather, TodayWeather } from "./weather";
@@ -282,26 +283,17 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           </ul>
         </Card>
 
-        <Card>
-          <CardHeader title="My tasks" />
-          {d.myTasks.length === 0 ? (
-            <CardBody className="text-[13.5px] text-muted-foreground">No open tasks.</CardBody>
-          ) : (
-            <ul className="divide-y divide-border">
-              {d.myTasks.map((t) => {
-                const href = t.entityType && t.entityId ? `/${t.entityType === "customer" ? "customers" : t.entityType === "lead" ? "leads" : t.entityType === "job" ? "jobs" : "estimates"}/${t.entityId}` : null;
-                const overdue = t.dueAt && t.dueAt < new Date();
-                const body = (
-                  <div className="px-5 py-2 text-[13.5px]">
-                    <p>{t.title}</p>
-                    {t.dueAt && <p className={cn("text-[12px] text-muted-foreground", overdue && "text-danger")}>{overdue && <AlertTriangle className="mr-1 inline size-3" />}Due {fmtTz(t.dueAt, tz, "MMM d, h:mm a")}</p>}
-                  </div>
-                );
-                return <li key={t.id}>{href ? <Link href={href} className="block hover:bg-surface-2/60">{body}</Link> : body}</li>;
-              })}
-            </ul>
-          )}
-        </Card>
+        <MyTasks
+          tz={tz}
+          today={formatInTz(new Date(), tz, "yyyy-MM-dd")}
+          tomorrow={formatInTz(new Date(Date.now() + 86_400_000), tz, "yyyy-MM-dd")}
+          tasks={d.myTasks.map((t) => ({
+            id: t.id,
+            title: t.title,
+            dueAt: t.dueAt ? t.dueAt.toISOString() : null,
+            href: t.entityType && t.entityId ? `/${t.entityType === "customer" ? "customers" : t.entityType === "lead" ? "leads" : t.entityType === "job" ? "jobs" : "estimates"}/${t.entityId}` : null,
+          }))}
+        />
       </div>
 
       {d.showMoney && (

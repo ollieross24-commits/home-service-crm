@@ -232,7 +232,7 @@ export const updateCompanyProfile = defineCommand({
     const [cur] = await tx.select({ branding: organizations.branding }).from(organizations).where(eq(organizations.id, actor.organizationId));
     await tx
       .update(organizations)
-      .set({ ...rest, branding: { ...(cur?.branding ?? {}), ...(primaryColor ? { primaryColor } : {}) } })
+      .set({ ...rest, lat: null, lng: null, branding: { ...(cur?.branding ?? {}), ...(primaryColor ? { primaryColor } : {}) } })
       .where(eq(organizations.id, actor.organizationId));
     await emit({ type: "organization.updated", entityType: "organization", entityId: actor.organizationId });
   },

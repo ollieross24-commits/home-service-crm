@@ -45,7 +45,7 @@ export async function TodayWeather() {
       )}
       <span className="min-w-0 border-l border-border pl-3 leading-tight">
         <span className="block truncate text-[13.5px] font-medium">
-          {isToday ? "Today" : "Tomorrow"}: {s.sky.label}
+          {isToday ? "Today" : "Tomorrow"}{week.place ? ` in ${week.place}` : ""}: {s.sky.label}
         </span>
         <span className="block truncate text-[12.5px] text-muted-foreground tabular">
           {s.hi != null && `High ${degLabel(s.hi)}`}
