@@ -1,9 +1,10 @@
 import "server-only";
 import { and, eq } from "drizzle-orm";
 import { systemDb } from "@/server/db/client";
-import { messagingNumbers } from "@/server/db/schema";
+import { messagingNumbers, organizations } from "@/server/db/schema";
 import { toE164 } from "@/lib/phone";
 import { getConnection, removeConnection, saveConnection } from "../credentials";
+import { listMyBusinesses } from "@/server/domain/organizations";
 
 const API = "https://api.openphone.com/v1";
 
@@ -32,17 +33,22 @@ export async function connectQuo(organizationId: string, userId: string | null, 
   const nums = (list.data ?? []).map((n) => ({ id: n.id, e164: toE164(n.number ?? n.phoneNumber ?? n.formattedNumber ?? ""), name: n.name ?? null })).filter((n): n is { id: string; e164: string; name: string | null } => Boolean(n.e164));
   if (!nums.length) throw new Error("This Quo account has no phone numbers yet. Add one in Quo, then connect again.");
 
-  // A number belongs to one business; if another business already has it, stop rather than steal its texts.
+  // A number belongs to one business. One that was disconnected, or that sits in another business this same person
+  // owns, can move here (they've just proved control of it with the key). Anyone else's is left alone.
   const db = systemDb();
+  const owned = userId ? new Set((await listMyBusinesses(userId)).filter((b) => b.roleKey === "owner").map((b) => b.id)) : new Set<string>();
   for (const n of nums) {
-    const [taken] = await db.select({ org: messagingNumbers.organizationId }).from(messagingNumbers).where(and(eq(messagingNumbers.provider, "quo"), eq(messagingNumbers.e164, n.e164)));
-    if (taken && taken.org !== organizationId) throw new Error(`${n.e164} is already connected to another business in Squall.`);
+    const [taken] = await db.select({ org: messagingNumbers.organizationId, active: messagingNumbers.active }).from(messagingNumbers).where(and(eq(messagingNumbers.provider, "quo"), eq(messagingNumbers.e164, n.e164)));
+    if (taken && taken.org !== organizationId && taken.active && !owned.has(taken.org)) {
+      const [other] = await db.select({ name: organizations.name }).from(organizations).where(eq(organizations.id, taken.org));
+      throw new Error(`${n.e164} is already connected to ${other?.name ? `"${other.name}"` : "another business"} in Squall, and you don't own that business. Ask its owner to disconnect Quo there first.`);
+    }
   }
   for (const n of nums) {
     await db
       .insert(messagingNumbers)
       .values({ organizationId, provider: "quo", e164: n.e164, providerNumberId: n.id, label: n.name, active: true })
-      .onConflictDoUpdate({ target: [messagingNumbers.provider, messagingNumbers.e164], set: { providerNumberId: n.id, label: n.name, active: true } });
+      .onConflictDoUpdate({ target: [messagingNumbers.provider, messagingNumbers.e164], set: { organizationId, providerNumberId: n.id, label: n.name, active: true } });
   }
 
   // Replace an earlier Squall webhook (its secret can't be read back), then make a fresh one.
