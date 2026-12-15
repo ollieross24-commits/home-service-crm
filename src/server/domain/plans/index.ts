@@ -918,6 +918,7 @@ async function createUpfrontInvoice(
       organizationId: actor.organizationId,
       number,
       customerId: p.customerId,
+      servicePlanId: p.id,
       addressId: p.addressId,
       status: "draft",
       dueDate: format(addDays(new Date(), 14), "yyyy-MM-dd"),

@@ -18,6 +18,9 @@ import { fmtTz } from "@/lib/tz-input";
 import { RECIPE, RECIPES, renderTemplate, type RecipeKey } from "@/lib/automation-recipes";
 import { advance, legacyFlow, STEP_INFO, type Flow, type SendMessage, type Step, type StepConfig } from "@/lib/automation-flow";
 import { notifyUsers } from "@/server/domain/notifications";
+import { inAudience, isEveryone, normalizeAudience, tradeOfName, tradesOf, type AudienceFacts } from "@/lib/automation-audience";
+import { estimateItems, invoiceItems, jobItems, lightInstalls } from "@/server/db/schema";
+import { or } from "drizzle-orm";
 
 type Automation = typeof automations.$inferSelect;
 type Org = typeof organizations.$inferSelect;
@@ -51,7 +54,57 @@ async function enabled(organizationId: string, recipe: RecipeKey) {
   return a ?? null;
 }
 
+/** The trades and plan-or-not of a job, invoice or estimate, for the audience an automation is limited to. */
+async function audienceFacts(entityType: string, entityId: string, organizationId: string): Promise<AudienceFacts | null> {
+  const db = systemDb();
+  const [org] = await db.select({ industries: organizations.industries }).from(organizations).where(eq(organizations.id, organizationId));
+  const mine = tradesOf(org?.industries);
+  let names: string[] = [];
+  let isPlan = false;
+  let jobId: string | null = null;
+  let titleSnow = false;
+  if (entityType === "job") {
+    const [j] = await db.select({ id: jobs.id, title: jobs.title, visit: jobs.servicePlanVisitId }).from(jobs).where(eq(jobs.id, entityId));
+    if (!j) return null;
+    jobId = j.id;
+    isPlan = !!j.visit;
+    titleSnow = j.title === SNOW_JOB_TITLE;
+  } else if (entityType === "invoice") {
+    const [i] = await db.select({ jobId: invoices.jobId, plan: invoices.servicePlanId }).from(invoices).where(eq(invoices.id, entityId));
+    if (!i) return null;
+    isPlan = !!i.plan;
+    jobId = i.jobId;
+    if (jobId) {
+      const [j] = await db.select({ title: jobs.title, visit: jobs.servicePlanVisitId }).from(jobs).where(eq(jobs.id, jobId));
+      isPlan = isPlan || !!j?.visit;
+      titleSnow = j?.title === SNOW_JOB_TITLE;
+    }
+    names = (await db.select({ n: invoiceItems.name }).from(invoiceItems).where(eq(invoiceItems.invoiceId, entityId))).map((r) => r.n);
+  } else if (entityType === "estimate") {
+    names = (await db.select({ n: estimateItems.name }).from(estimateItems).where(eq(estimateItems.estimateId, entityId))).map((r) => r.n);
+  } else return null;
+  if (jobId && !names.length) names = (await db.select({ n: jobItems.name }).from(jobItems).where(eq(jobItems.jobId, jobId))).map((r) => r.n);
+  const found = new Set(names.map(tradeOfName).filter((t): t is NonNullable<ReturnType<typeof tradeOfName>> => !!t));
+  if (titleSnow) found.add("snow_clearing");
+  if (jobId) {
+    const [li] = await db.select({ id: lightInstalls.id }).from(lightInstalls).where(or(eq(lightInstalls.installJobId, jobId), eq(lightInstalls.takedownJobId, jobId))).limit(1);
+    if (li) found.add("holiday_lighting");
+  }
+  // A line with an unusual name in a one-trade business can only be that trade.
+  if (!found.size && mine.length === 1) found.add(mine[0]);
+  return { trades: [...found], isPlan };
+}
+
+/** Whether this automation is meant for this job, invoice or estimate. Leads and anything unrestricted always pass. */
+async function audienceOk(a: Automation, entityType: string, entityId: string): Promise<{ ok: boolean; why?: string }> {
+  const aud = normalizeAudience(a.audience);
+  if (isEveryone(aud) || !["job", "invoice", "estimate"].includes(entityType)) return { ok: true };
+  const facts = await audienceFacts(entityType, entityId, a.organizationId);
+  return facts ? inAudience(aud, facts) : { ok: true };
+}
+
 async function schedule(a: Automation, entityType: string, entityId: string, dedupeKey: string, dueAt: Date) {
+  if (!(await audienceOk(a, entityType, entityId)).ok) return false;
   const [r] = await systemDb().insert(automationRuns).values({ organizationId: a.organizationId, automationId: a.id, entityType, entityId, dedupeKey, dueAt, versionId: a.activeVersionId }).onConflictDoNothing().returning({ id: automationRuns.id });
   return !!r;
 }
@@ -336,6 +389,11 @@ export async function runDueAutomations(now = new Date(), limit = 50) {
         continue;
       }
       const recipe = row.a.recipe as RecipeKey;
+      const aud = await audienceOk(row.a, row.run.entityType, row.run.entityId);
+      if (!aud.ok) {
+        await finish("skipped", aud.why ?? "Not in this automation's audience");
+        continue;
+      }
       const ctx = await buildContext(recipe, row.run.entityId, row.org, row.run.dedupeKey.split(">")[0]);
       if (ctx.skip) {
         await finish("skipped", ctx.skip);

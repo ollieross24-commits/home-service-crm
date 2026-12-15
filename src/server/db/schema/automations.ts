@@ -28,6 +28,8 @@ export const automations = pgTable(
     smsTemplate: text("sms_template"),
     emailSubject: text("email_subject"),
     emailTemplate: text("email_template"),
+    /** Who it's for: certain trades only (none = all) and a service-plan filter. Null means everyone. See lib/automation-audience. */
+    audience: jsonb("audience").$type<{ trades: string[]; plan: "any" | "plan" | "one_time" }>(),
     /** The version new runs use. Older runs finish on the version they started on. */
     activeVersionId: uuid("active_version_id"),
     createdBy: uuid("created_by").references(() => user.id, { onDelete: "set null" }),

@@ -1,7 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { requireActor } from "@/server/auth/context";
-import { activateVersion, cancelRun, deleteVersion, saveAutomationFlow, sendTest, toggleAutomation, updateAutomation } from "@/server/domain/automations";
+import { activateVersion, cancelRun, deleteVersion, saveAutomationFlow, sendTest, setAutomationAudience, toggleAutomation, updateAutomation } from "@/server/domain/automations";
 import { formObject, fromResult, safeAction } from "@/server/actions/run";
 import type { ActionState } from "@/lib/action-state";
 import type { Flow, SendMessage } from "@/lib/automation-flow";
@@ -41,4 +41,10 @@ export async function deleteVersionAction(automationId: string, versionId: strin
 
 export async function sendTestAction(automationId: string, message: SendMessage) {
   return sendTest(await requireActor(), automationId, message);
+}
+
+export async function setAudienceAction(id: string, trades: string[], plan: "any" | "plan" | "one_time") {
+  const r = await setAutomationAudience(await requireActor(), { id, trades, plan } as never);
+  revalidatePath("/automations");
+  return fromResult(r, "Saved");
 }

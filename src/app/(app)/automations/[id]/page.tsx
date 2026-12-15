@@ -6,6 +6,8 @@ import { getAutomation } from "@/server/domain/automations";
 import { assignableMembers } from "@/server/domain/jobs";
 import { getOrganization } from "@/server/domain/organizations";
 import { RECIPE, type RecipeKey } from "@/lib/automation-recipes";
+import { tradesOf, normalizeAudience } from "@/lib/automation-audience";
+import { AudienceCard } from "./audience-card";
 import { Builder } from "./builder";
 
 export const metadata: Metadata = { title: "Automation" };
@@ -18,6 +20,8 @@ export default async function AutomationBuilderPage({ params }: { params: Promis
   if (!found || !RECIPE[found.a.recipe as RecipeKey]) notFound();
   const r = RECIPE[found.a.recipe as RecipeKey];
   return (
+    <>
+      {found.a.recipe !== "new_lead_reply" && <AudienceCard id={found.a.id} initial={normalizeAudience(found.a.audience)} trades={tradesOf(org.industries)} canManage={can(actor, "automations.manage")} />}
     <Builder
       automation={{
         id: found.a.id,
@@ -36,5 +40,6 @@ export default async function AutomationBuilderPage({ params }: { params: Promis
       canManage={can(actor, "automations.manage")}
       warning={found.a.recipe === "review_request" && !org.settings.googleReviewUrl ? "Add your Google review link under Settings → Operations first. Review requests are skipped without it." : null}
     />
+    </>
   );
 }

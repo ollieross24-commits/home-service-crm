@@ -25,6 +25,8 @@ export const invoices = pgTable(
       .notNull()
       .references(() => customers.id),
     jobId: uuid("job_id").references(() => jobs.id, { onDelete: "set null" }),
+    /** Set on the invoice for a whole plan term billed up front, so automations can tell it's a service-plan invoice. */
+    servicePlanId: uuid("service_plan_id"),
     addressId: uuid("address_id").references(() => addresses.id),
     status: invoiceStatus("status").notNull().default("draft"),
     issuedAt: tstz("issued_at"),

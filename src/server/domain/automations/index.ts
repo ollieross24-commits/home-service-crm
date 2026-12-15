@@ -4,6 +4,8 @@ import { and, asc, desc, eq, ne } from "drizzle-orm";
 import { automationRuns, automations, automationVersions, memberships, user } from "@/server/db/schema";
 import { ensureAutomations } from "@/server/automations/engine";
 import { RECIPE, renderTemplate, type RecipeKey } from "@/lib/automation-recipes";
+import { isEveryone, normalizeAudience } from "@/lib/automation-audience";
+import { SERVICE_TRADES } from "@/lib/industries";
 import { flowProblems, legacyFlow, SAMPLE_VALUES, STEP_TYPES, TEAM_GROUPS, type Flow, type SendMessage } from "@/lib/automation-flow";
 import { sendSms } from "../inbox";
 import { sendEmail } from "@/server/integrations/email";
@@ -266,5 +268,20 @@ export const cancelRun = defineCommand({
   input: z.object({ id: z.uuid() }),
   run: async ({ tx, actor }, input) => {
     await tx.update(automationRuns).set({ status: "cancelled", detail: `Cancelled by ${actor.userName}`, executedAt: new Date() }).where(and(eq(automationRuns.id, input.id), eq(automationRuns.organizationId, actor.organizationId), eq(automationRuns.status, "scheduled")));
+  },
+});
+
+/** Who an automation is for. Anything already waiting is checked again when it's due, so a change takes effect at once. */
+export const setAutomationAudience = defineCommand({
+  name: "automations.setAudience",
+  permission: "automations.manage",
+  input: z.object({ id: z.uuid(), trades: z.array(z.enum(SERVICE_TRADES)).max(SERVICE_TRADES.length), plan: z.enum(["any", "plan", "one_time"]) }),
+  run: async ({ tx, actor, emit }, input) => {
+    const [a] = await tx.select({ id: automations.id, recipe: automations.recipe }).from(automations).where(and(eq(automations.id, input.id), eq(automations.organizationId, actor.organizationId)));
+    if (!a) throw notFound("Automation");
+    if (a.recipe === "new_lead_reply") throw validation("This one answers new leads, which don't have a trade or a plan yet.");
+    const aud = normalizeAudience({ trades: input.trades, plan: input.plan });
+    await tx.update(automations).set({ audience: isEveryone(aud) ? null : aud }).where(eq(automations.id, a.id));
+    await emit({ type: "automation.audience_changed", entityType: "automation", entityId: a.id, payload: { recipe: a.recipe, trades: aud.trades, plan: aud.plan } });
   },
 });
