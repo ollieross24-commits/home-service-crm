@@ -28,7 +28,7 @@ export function SettingsNav({ platform = false }: { platform?: boolean }) {
   const path = usePathname();
   const items = platform ? [...ITEMS, { href: "/settings/platform", label: "Squall admin" }] : ITEMS;
   return (
-    <nav className="flex shrink-0 gap-1 overflow-x-auto md:w-52 md:flex-col" aria-label="Settings">
+    <nav className="flex shrink-0 gap-1 overflow-x-auto md:sticky md:top-20 md:max-h-[calc(100dvh-6rem)] md:w-52 md:flex-col md:self-start md:overflow-y-auto" aria-label="Settings">
       {items.map((i) => (
         <Link
           key={i.href}

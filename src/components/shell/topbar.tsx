@@ -91,6 +91,11 @@ export function Topbar({
             </DropdownContent>
           </Dropdown>
         )}
+        {groups.some((g) => g.items.some((i) => i.key === "settings")) && (
+          <Link href="/settings" aria-label="Settings" title="Settings" className="hidden size-9 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-surface-2 hover:text-foreground sm:grid">
+            <Settings className="size-[18px]" aria-hidden />
+          </Link>
+        )}
         <NotificationsBell initialUnread={unread} />
         <Dropdown>
           <DropdownTrigger asChild>
