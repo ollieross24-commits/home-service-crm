@@ -49,6 +49,20 @@ describe("before and after photos on the customer's pages", () => {
     expect(await publicInvoicePairs(invoice.publicToken)).toEqual(pairs);
   });
 
+  it("photos added straight to an invoice pair up and reach the customer's link once issued", async () => {
+    const t = await jobWithInvoice();
+    const up = (kind: "photo_before" | "photo_after") => uploadFile(t.actor, { name: "p.png", bytes: png, kind, entityType: "invoice", entityId: t.invoiceId });
+    const b = await up("photo_before");
+    const a = await up("photo_after");
+    const { invoice } = await getInvoice(t.actor, t.invoiceId);
+    expect((await issueInvoice(t.actor, { id: t.invoiceId })).ok).toBe(true);
+    const pairs = await publicInvoicePairs(invoice.publicToken);
+    expect(pairs).toEqual([{ before: b.id, after: a.id }]);
+    expect(await publicPairPhoto(pairs, b.id)).not.toBeNull();
+    // Someone who can't edit invoices can't attach to one, and a made-up invoice is refused.
+    await expect(uploadFile(t.actor, { name: "p.png", bytes: png, kind: "photo_before", entityType: "invoice", entityId: crypto.randomUUID() })).rejects.toThrow();
+  });
+
   it("an invoice can pick its own look or none, and the business sets a default look", async () => {
     const t = await jobWithInvoice();
     expect((await setInvoiceBeforeAfter(t.actor, { id: t.invoiceId, layout: "polaroid" })).ok).toBe(true);

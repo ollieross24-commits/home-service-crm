@@ -1,7 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { and, desc, eq, isNull } from "drizzle-orm";
-import { files, jobAssignments, jobs } from "@/server/db/schema";
+import { files, invoices, jobAssignments, jobs } from "@/server/db/schema";
 import { storage, sniffType } from "@/server/integrations/storage";
 import { defineCommand, query } from "../_core/command";
 import { can, assertCan, type Actor } from "../_core/actor";
@@ -23,6 +23,7 @@ async function assertCanAttach(actor: Actor, entityType: string | null, entityId
     if (!mine.length) throw forbidden("You're not assigned to this job.");
     return;
   }
+  if (entityType === "invoice" && entityId) return assertCan(actor, "invoices.edit");
   if (entityType === "expense" || entityType === null) return assertCan(actor, ["expenses.create", "jobs.edit", "customers.edit"]);
   assertCan(actor, ["customers.edit", "jobs.edit"]);
 }
@@ -38,6 +39,10 @@ export async function uploadFile(actor: Actor, f: { name: string; bytes: Uint8Ar
   if (f.entityType === "job" && f.entityId) {
     const [j] = await query(actor, null, (tx) => tx.select({ id: jobs.id }).from(jobs).where(and(eq(jobs.id, f.entityId!), eq(jobs.organizationId, actor.organizationId))));
     if (!j) throw notFound("Job");
+  }
+  if (f.entityType === "invoice" && f.entityId) {
+    const [inv] = await query(actor, null, (tx) => tx.select({ id: invoices.id }).from(invoices).where(and(eq(invoices.id, f.entityId!), eq(invoices.organizationId, actor.organizationId))));
+    if (!inv) throw notFound("Invoice");
   }
   const id = crypto.randomUUID();
   const key = `${actor.organizationId}/${new Date().toISOString().slice(0, 7)}/${id}.${EXT[type]}`;

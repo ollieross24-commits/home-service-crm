@@ -73,3 +73,8 @@ export async function batchInvoiceAction(_: ActionState, fd: FormData): Promise<
 export async function setInvoiceBeforeAfterAction(id: string, layout: string) {
   return fromResult(await setInvoiceBeforeAfter(await requireActor(), { id, layout } as never), "Photos updated", `/invoices/${id}`);
 }
+
+export async function deleteInvoicePhotoAction(invoiceId: string, fileId: string) {
+  const { deleteFile } = await import("@/server/domain/files");
+  return fromResult(await deleteFile(await requireActor(), { id: fileId }), "Photo removed", `/invoices/${invoiceId}`);
+}

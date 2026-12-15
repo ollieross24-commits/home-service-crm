@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, or } from "drizzle-orm";
 import { systemDb } from "@/server/db/client";
 import { files, invoices, jobs } from "@/server/db/schema";
 import { storage } from "@/server/integrations/storage";
@@ -12,11 +12,16 @@ import { pairPhotos, type PhotoPair } from "@/lib/before-after";
 
 const validToken = (t: string) => /^[A-Za-z0-9_-]{16,64}$/.test(t);
 
-async function pairsFor(organizationId: string, jobId: string): Promise<PhotoPair[]> {
+async function pairsFor(organizationId: string, jobId: string | null, invoiceId?: string): Promise<PhotoPair[]> {
+  const owners = [
+    ...(jobId ? [and(eq(files.entityType, "job"), eq(files.entityId, jobId))] : []),
+    ...(invoiceId ? [and(eq(files.entityType, "invoice"), eq(files.entityId, invoiceId))] : []),
+  ];
+  if (!owners.length) return [];
   const rows = await systemDb()
     .select({ id: files.id, kind: files.kind, createdAt: files.createdAt })
     .from(files)
-    .where(and(eq(files.organizationId, organizationId), eq(files.entityType, "job"), eq(files.entityId, jobId), inArray(files.kind, ["photo_before", "photo_after"]), isNull(files.deletedAt)))
+    .where(and(eq(files.organizationId, organizationId), or(...owners), inArray(files.kind, ["photo_before", "photo_after"]), isNull(files.deletedAt)))
     .orderBy(asc(files.createdAt));
   return pairPhotos(rows);
 }
@@ -32,10 +37,10 @@ export async function publicJobPairs(token: string): Promise<PhotoPair[]> {
 export async function publicInvoicePairs(token: string): Promise<PhotoPair[]> {
   if (!validToken(token)) return [];
   const [i] = await systemDb()
-    .select({ jobId: invoices.jobId, organizationId: invoices.organizationId, status: invoices.status })
+    .select({ id: invoices.id, jobId: invoices.jobId, organizationId: invoices.organizationId, status: invoices.status })
     .from(invoices)
     .where(eq(invoices.publicToken, token));
-  return i && i.jobId && i.status !== "draft" ? pairsFor(i.organizationId, i.jobId) : [];
+  return i && i.status !== "draft" ? pairsFor(i.organizationId, i.jobId, i.id) : [];
 }
 
 /** One photo from the pairs a link allows, or null. */

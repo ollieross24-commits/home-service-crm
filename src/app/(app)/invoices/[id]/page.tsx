@@ -35,7 +35,9 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
   const i = d.invoice;
   const tz = actor.timezone;
   // The job's before and after photos, matched up, and the look this invoice gives them.
-  const pairs = i.jobId ? pairPhotos(await listEntityFiles(actor, "job", i.jobId)) : [];
+  const jobFiles = i.jobId ? await listEntityFiles(actor, "job", i.jobId) : [];
+  const ownFiles = await listEntityFiles(actor, "invoice", id);
+  const pairs = pairPhotos([...jobFiles, ...ownFiles]);
   const docs = org.settings.documents;
   const baLayout = invoiceBaLayout(i.beforeAfterLayout, { layout: docs?.beforeAfter, onInvoices: docs?.photosOnInvoices });
   const defaultLabel = invoiceBaLayout(null, { layout: docs?.beforeAfter, onInvoices: docs?.photosOnInvoices }) ? (BA_LAYOUTS.find((l) => l.key === invoiceBaLayout(null, { layout: docs?.beforeAfter, onInvoices: true }))?.name ?? "on") : "no photos";
@@ -93,7 +95,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
           style={resolveDocStyle(org.settings.documents, org.branding?.primaryColor)}
         />
         <div className="space-y-5">
-          <InvoicePhotos invoiceId={id} jobId={i.jobId} pairCount={pairs.length} own={i.beforeAfterLayout} defaultLabel={defaultLabel} canEdit={can(actor, "invoices.edit")} />
+          <InvoicePhotos invoiceId={id} jobId={i.jobId} pairCount={pairs.length} ownPhotos={ownFiles.filter((f) => f.kind === "photo_before" || f.kind === "photo_after").map((f) => ({ id: f.id, kind: f.kind }))} own={i.beforeAfterLayout} shown={!!baLayout} defaultLabel={defaultLabel} canEdit={can(actor, "invoices.edit")} />
           <Card>
             <CardHeader title="Payments" />
             {d.payments.length === 0 ? (

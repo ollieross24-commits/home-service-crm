@@ -89,3 +89,23 @@ test("one invoice can use another look, or leave the photos off", async ({ page,
   await ctx.close();
 
 });
+
+test("photos can be added right on the invoice, and a customer made from the picker lands on the estimate", async ({ page }) => {
+  await signIn(page, OWNER.email, PW);
+  await page.goto(`/invoices/${t.invoiceId}`);
+  await page.locator(`input[type=file][aria-label="Before photos"]`).setInputFiles("tests/e2e/house.png");
+  await expect.poll(async () => Number((await db`select count(*) as n from files where entity_type = 'invoice' and entity_id = ${t.invoiceId} and kind = 'photo_before' and deleted_at is null`)[0].n)).toBe(1);
+  await page.locator(`input[type=file][aria-label="After photos"]`).setInputFiles("tests/e2e/receipt.png");
+  await expect.poll(async () => Number((await db`select count(*) as n from files where entity_type = 'invoice' and entity_id = ${t.invoiceId} and kind = 'photo_after' and deleted_at is null`)[0].n)).toBe(1);
+  await page.reload();
+  await expect(page.getByRole("img", { name: "Before photo" })).toBeVisible();
+
+  await page.goto("/estimates/new");
+  await page.getByRole("button", { name: "Choose a customer…" }).click();
+  await page.getByLabel("Search customers").fill("Zelda Newperson");
+  await page.getByRole("button", { name: 'Create customer "Zelda Newperson"' }).click();
+  await page.getByRole("dialog").getByLabel("Phone").fill("9025550987");
+  await page.getByRole("dialog").getByRole("button", { name: "Add customer" }).click();
+  await expect(page.getByRole("button", { name: /Zelda Newperson/ })).toBeVisible();
+  await expect.poll(async () => Number((await db`select count(*) as n from customers where last_name = 'Newperson'`)[0].n)).toBe(1);
+});

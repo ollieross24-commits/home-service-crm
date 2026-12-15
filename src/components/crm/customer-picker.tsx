@@ -1,9 +1,16 @@
 "use client";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { Check, ChevronsUpDown, Loader2, Search } from "lucide-react";
+import { Check, ChevronsUpDown, Loader2, Search, UserPlus } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/switch";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogBody, DialogContent, DialogFooter } from "@/components/ui/dialog";
+import { Field } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Alert } from "@/components/ui/misc";
+import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { searchCustomersAction } from "@/app/(app)/crm-actions";
+import { quickCreateCustomerAction, searchCustomersAction } from "@/app/(app)/crm-actions";
+import { AddressField, emptyAddress, type AddressValue } from "./address-field";
 
 export type CustomerOption = { id: string; name: string; email: string | null; phone: string | null; address: string | null };
 
@@ -13,6 +20,38 @@ export function CustomerPicker({ value, onChange, invalid }: { value: CustomerOp
   const [opts, setOpts] = useState<CustomerOption[]>([]);
   const [pending, start] = useTransition();
   const reqId = useRef(0);
+  const [making, setMaking] = useState(false);
+  const [draft, setDraft] = useState({ name: "", phone: "", email: "" });
+  const [addr, setAddr] = useState<AddressValue>(emptyAddress());
+  const [errs, setErrs] = useState<Record<string, string[]>>({});
+  const [dup, setDup] = useState<string | null>(null);
+  const [saving, startSave] = useTransition();
+
+  const openCreate = () => {
+    setDraft({ name: q.trim(), phone: "", email: "" });
+    setAddr(emptyAddress());
+    setErrs({});
+    setDup(null);
+    setOpen(false);
+    setMaking(true);
+  };
+  const create = () =>
+    startSave(async () => {
+      if (!draft.name.trim()) {
+        setErrs({ name: ["Enter their name"] });
+        return;
+      }
+      const c = await quickCreateCustomerAction({ name: draft.name, phone: draft.phone, email: draft.email, address: addr.line1.trim() ? addr : null, allowDuplicate: !!dup });
+      if (!c.ok) {
+        if (c.duplicate) setDup(c.message);
+        else toast.error(c.message);
+        setErrs(Object.fromEntries(Object.entries(c.fieldErrors ?? {}).map(([k, v]) => [k.replace(/^address\./, ""), v as string[]])));
+        return;
+      }
+      onChange(c.customer);
+      setMaking(false);
+      toast.success(`${c.customer.name} added`);
+    });
 
   useEffect(() => {
     if (!open) return;
@@ -25,6 +64,7 @@ export function CustomerPicker({ value, onChange, invalid }: { value: CustomerOp
   }, [q, open]);
 
   return (
+    <>
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <button
@@ -50,7 +90,7 @@ export function CustomerPicker({ value, onChange, invalid }: { value: CustomerOp
           {pending && <Loader2 className="size-4 animate-spin text-muted-foreground" />}
         </div>
         <ul className="max-h-72 overflow-y-auto p-1" role="listbox">
-          {opts.length === 0 && !pending && <li className="px-3 py-6 text-center text-[13px] text-muted-foreground">No customers found</li>}
+          {opts.length === 0 && !pending && <li className="px-3 pt-6 pb-2 text-center text-[13px] text-muted-foreground">No customers found</li>}
           {opts.map((o) => (
             <li key={o.id}>
               <button
@@ -72,7 +112,41 @@ export function CustomerPicker({ value, onChange, invalid }: { value: CustomerOp
             </li>
           ))}
         </ul>
+        <div className="border-t border-border p-1">
+          <button type="button" onClick={openCreate} className="flex w-full items-center gap-2 rounded px-2.5 py-2 text-left text-[13.5px] font-medium text-primary hover:bg-surface-2">
+            <UserPlus className="size-4" />
+            {q.trim() ? `Create customer "${q.trim()}"` : "Create a new customer"}
+          </button>
+        </div>
       </PopoverContent>
     </Popover>
+    <Dialog open={making} onOpenChange={setMaking}>
+      <DialogContent title="New customer" description="They're added to this document as soon as you save.">
+        <DialogBody>
+          <Field label="Name" htmlFor="cp-name" error={errs.name ?? errs.firstName} required>
+            <Input id="cp-name" autoFocus value={draft.name} onChange={(e) => setDraft((d) => ({ ...d, name: e.target.value }))} placeholder="First and last name" />
+          </Field>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Phone" htmlFor="cp-phone" error={errs.phone}>
+              <Input id="cp-phone" type="tel" value={draft.phone} onChange={(e) => setDraft((d) => ({ ...d, phone: e.target.value }))} />
+            </Field>
+            <Field label="Email" htmlFor="cp-email" error={errs.email}>
+              <Input id="cp-email" type="email" value={draft.email} onChange={(e) => setDraft((d) => ({ ...d, email: e.target.value }))} />
+            </Field>
+          </div>
+          <AddressField label="Address" value={addr} onChange={setAddr} error={errs.line1} />
+          {dup && <Alert tone="warning">{dup} Tap Add customer again to create them anyway.</Alert>}
+        </DialogBody>
+        <DialogFooter>
+          <Button type="button" variant="secondary" onClick={() => setMaking(false)}>
+            Cancel
+          </Button>
+          <Button type="button" disabled={saving} onClick={create}>
+            {saving ? <Loader2 className="animate-spin" /> : <UserPlus />} Add customer
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+    </>
   );
 }
