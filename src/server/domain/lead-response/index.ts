@@ -10,7 +10,7 @@ import { escapeHtml } from "@/lib/html";
 import { appUrl } from "@/lib/app-url";
 import { toE164 } from "@/lib/phone";
 import { renderTemplate } from "@/lib/automation-recipes";
-import { composeMissedText, DEFAULT_LEAD_RESPONSE, MISSED_DELAYS, MISSED_TEMPLATE_KEYS, SPEED_DELAYS, type LeadResponseSettings } from "@/lib/lead-response";
+import { DEFAULT_LEAD_RESPONSE, SPEED_DELAYS, type LeadResponseSettings } from "@/lib/lead-response";
 import { defineCommand, query } from "../_core/command";
 import { systemActor, type Actor } from "../_core/actor";
 import { invalid } from "../_core/errors";
@@ -22,7 +22,6 @@ type Org = typeof organizations.$inferSelect;
 export type ResolvedLeadResponse = {
   alert: { sms: boolean; email: boolean; phone: string; emailTo: string };
   speed: { enabled: boolean; delayMinutes: number; message: string };
-  missed: { enabled: boolean; delayMinutes: number; template: string; custom: string; useVoicemail: boolean; alsoAi: boolean };
 };
 
 const nearest = (n: number, options: readonly number[]) => options.reduce((a, b) => (Math.abs(b - n) < Math.abs(a - n) ? b : a));
@@ -32,7 +31,6 @@ export function resolveLeadResponse(s: LeadResponseSettings | undefined): Resolv
   return {
     alert: { sms: !!s?.alert?.sms, email: !!s?.alert?.email, phone: s?.alert?.phone ?? "", emailTo: s?.alert?.emailTo ?? "" },
     speed: { ...DEFAULT_LEAD_RESPONSE.speed, ...(s?.speed ?? {}) },
-    missed: { ...DEFAULT_LEAD_RESPONSE.missed, ...(s?.missed ?? {}) },
   };
 }
 
@@ -46,7 +44,6 @@ export async function getLeadResponse(actor: Actor) {
 const saveInput = z.object({
   alert: z.object({ sms: z.boolean(), email: z.boolean(), phone: z.string().trim().max(30), emailTo: z.string().trim().max(200) }),
   speed: z.object({ enabled: z.boolean(), delayMinutes: z.number().int().min(0).max(3), message: z.string().trim().max(600) }),
-  missed: z.object({ enabled: z.boolean(), delayMinutes: z.number().int().min(1).max(3), template: z.string().refine((t) => (MISSED_TEMPLATE_KEYS as readonly string[]).includes(t), "Unknown template"), custom: z.string().trim().max(600), useVoicemail: z.boolean(), alsoAi: z.boolean() }),
 });
 
 export const saveLeadResponse = defineCommand({
@@ -58,12 +55,10 @@ export const saveLeadResponse = defineCommand({
     if (input.alert.sms && !toE164(input.alert.phone)) errors["alert.phone"] = ["Enter the mobile number to text"];
     if (input.alert.email && !/^\S+@\S+\.\S+$/.test(input.alert.emailTo)) errors["alert.emailTo"] = ["Enter the email to send to"];
     if (input.speed.enabled && !input.speed.message) errors["speed.message"] = ["Write the text a new lead gets"];
-    if (input.missed.enabled && input.missed.template === "custom" && !input.missed.custom) errors["missed.custom"] = ["Write your own message, or pick a ready-made one"];
     if (Object.keys(errors).length) throw invalid("Check the highlighted fields", errors);
     const value: LeadResponseSettings = {
       alert: { sms: input.alert.sms, email: input.alert.email, phone: input.alert.phone, emailTo: input.alert.emailTo },
       speed: { enabled: input.speed.enabled, delayMinutes: nearest(input.speed.delayMinutes, SPEED_DELAYS), message: input.speed.message },
-      missed: { ...input.missed, delayMinutes: nearest(input.missed.delayMinutes, MISSED_DELAYS) },
     };
     const [cur] = await tx.select({ settings: organizations.settings }).from(organizations).where(eq(organizations.id, actor.organizationId));
     await tx.update(organizations).set({ settings: { ...(cur?.settings ?? {}), leadResponse: value } }).where(eq(organizations.id, actor.organizationId));
@@ -153,72 +148,6 @@ export async function onNewLead(e: { organizationId: string; entityId: string | 
   return undefined;
 }
 
-// ---------- Missed calls ----------
-
-/** A call nobody picked up. One job per call; a later transcript is attached before it is sent. */
-export async function recordMissedCall(orgId: string, c: { callId: string; from: string; to: string; at: Date; voicemail: string | null; ai?: boolean }) {
-  const org = await loadOrg(orgId);
-  if (!org || org.deletedAt) return "skipped";
-  const cfg = resolveLeadResponse(org.settings.leadResponse);
-  if (!cfg.missed.enabled) return "off";
-  if (c.ai && !cfg.missed.alsoAi) return "ai_answered";
-  if (Date.now() - c.at.getTime() > 3600_000) return "stale";
-  const from = toE164(c.from);
-  if (!from) return "bad_number";
-  const id = await claim(orgId, "missed_call", c.callId, new Date(Math.max(c.at.getTime(), Date.now() - 60_000) + cfg.missed.delayMinutes * 60_000), { from, to: toE164(c.to) ?? c.to, callId: c.callId, transcript: c.voicemail });
-  if (!id) return "duplicate";
-  // Someone who rings again and again gets one text, not one per call: only the earliest call's job stays live.
-  if (await earlierCallerJob(orgId, from, id)) {
-    await setJob(id, "skipped", "They already have a missed-call text for an earlier call");
-    return "repeat_caller";
-  }
-  return "queued";
-}
-
-/** An earlier missed-call job for the same caller in the last day that is waiting, being sent, or already sent. */
-async function earlierCallerJob(orgId: string, from: string, thisId: string) {
-  const db = systemDb();
-  const [me] = await db.select({ createdAt: leadResponseJobs.createdAt }).from(leadResponseJobs).where(eq(leadResponseJobs.id, thisId));
-  if (!me) return false;
-  const rows = await db
-    .select({ id: leadResponseJobs.id, createdAt: leadResponseJobs.createdAt })
-    .from(leadResponseJobs)
-    .where(
-      and(
-        eq(leadResponseJobs.organizationId, orgId),
-        eq(leadResponseJobs.kind, "missed_call"),
-        sql`${leadResponseJobs.payload}->>'from' = ${from}`,
-        gt(leadResponseJobs.createdAt, new Date(Date.now() - 86400_000)),
-        or(eq(leadResponseJobs.status, "pending"), eq(leadResponseJobs.status, "sent"), and(eq(leadResponseJobs.status, "skipped"), eq(leadResponseJobs.detail, "Working on it"))),
-      ),
-    );
-  return rows.some((r) => r.id !== thisId && (r.createdAt < me.createdAt || (r.createdAt.getTime() === me.createdAt.getTime() && r.id < thisId)));
-}
-
-/** The business called this number: a pending missed-call text is no longer needed. */
-export async function cancelMissedCallFor(orgId: string, phone: string) {
-  const p = toE164(phone);
-  if (!p) return 0;
-  const r = await systemDb()
-    .update(leadResponseJobs)
-    .set({ status: "skipped", detail: "You already called them back", executedAt: new Date() })
-    .where(and(eq(leadResponseJobs.organizationId, orgId), eq(leadResponseJobs.kind, "missed_call"), eq(leadResponseJobs.status, "pending"), sql`${leadResponseJobs.payload}->>'from' = ${p}`))
-    .returning({ id: leadResponseJobs.id });
-  return r.length;
-}
-
-/** The call's transcript or summary arrived. Kept on the pending job so the text can use it. */
-export async function attachCallText(callId: string, t: { transcript: string | null; summary: string | null }, onlyOrg?: string) {
-  const [job] = await systemDb()
-    .select()
-    .from(leadResponseJobs)
-    .where(and(eq(leadResponseJobs.kind, "missed_call"), eq(leadResponseJobs.dedupeKey, callId), onlyOrg ? eq(leadResponseJobs.organizationId, onlyOrg) : undefined));
-  if (!job) return "no_call";
-  const payload = { ...job.payload, ...(t.transcript ? { transcript: t.transcript } : {}), ...(t.summary ? { summary: t.summary } : {}) };
-  await systemDb().update(leadResponseJobs).set({ payload }).where(eq(leadResponseJobs.id, job.id));
-  return "attached";
-}
-
 // ---------- Sending ----------
 
 /** A "we got your form" text is only useful soon after. The daily sweep must never send these in the middle of the night. */
@@ -254,28 +183,6 @@ async function hasHumanReply(orgId: string, phone: string, since: Date) {
   return !!row;
 }
 
-async function runMissed(job: Job, org: Org): Promise<[("sent" | "skipped" | "failed"), string]> {
-  const cfg = resolveLeadResponse(org.settings.leadResponse);
-  if (!cfg.missed.enabled) return ["skipped", "Missed-call text was switched off"];
-  const db = systemDb();
-  const from = String(job.payload.from);
-  // Never text the business's own lines or the owner's alert number.
-  const own = await db.select({ e: messagingNumbers.e164 }).from(messagingNumbers).where(eq(messagingNumbers.organizationId, org.id));
-  if (own.some((n) => n.e === from) || from === toE164(cfg.alert.phone)) return ["skipped", "That is one of your own numbers"];
-  const [recent] = await db
-    .select({ id: leadResponseJobs.id })
-    .from(leadResponseJobs)
-    .where(and(eq(leadResponseJobs.organizationId, org.id), eq(leadResponseJobs.kind, "missed_call"), ne(leadResponseJobs.id, job.id), sql`${leadResponseJobs.payload}->>'from' = ${from}`, or(and(eq(leadResponseJobs.status, "sent"), gt(leadResponseJobs.executedAt, new Date(Date.now() - 86400_000))), and(eq(leadResponseJobs.status, "skipped"), eq(leadResponseJobs.detail, "Working on it"), lt(leadResponseJobs.createdAt, job.createdAt)))))
-    .limit(1);
-  if (recent) return ["skipped", "They already got a missed-call text today"];
-  if (await hasHumanReply(org.id, from, job.createdAt)) return ["skipped", "You already replied to them"];
-  const { text, template } = composeMissedText(cfg.missed, { company: org.name, transcript: (job.payload.transcript as string) ?? null, summary: (job.payload.summary as string) ?? null });
-  if (!text) return ["skipped", "Nothing to send"];
-  const r = await sendSms(systemActor(org), { phone: from, body: text, category: `missed_call.${template}` });
-  if (!r.ok) return ["skipped", r.error.message];
-  return r.data.status === "not_sent" || r.data.status === "failed" ? ["failed", r.data.error ?? "Not sent"] : ["sent", `Texted (${template})`];
-}
-
 /** Sends everything that has come due. Jobs more than 20 minutes late are dropped: a "we got your form" text a day later is worse than none. */
 export async function processDueLeadResponses(now = new Date(), limit = 50) {
   const db = systemDb();
@@ -291,7 +198,7 @@ export async function processDueLeadResponses(now = new Date(), limit = 50) {
       if (!org || org.deletedAt) res = ["skipped", "Business no longer active"];
       else if (now.getTime() - job.dueAt.getTime() > LATE_MS) res = ["skipped", "Too late to be useful"];
       else if (job.kind === "speed_to_lead") res = await runSpeed(job, org);
-      else if (job.kind === "missed_call") res = await runMissed(job, org);
+      else if (job.kind === "missed_call") res = ["skipped", "Missed-call texts were removed. Set this up in Quo instead."];
       else res = ["skipped", "Unknown job"];
       await setJob(job.id, res[0], res[1]);
       out[res[0]]++;

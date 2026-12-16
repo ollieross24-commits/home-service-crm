@@ -23,7 +23,6 @@ const rnd = () => String(Math.floor(1000000 + Math.random() * 8999999));
 const base = {
   alert: { sms: false, email: false, phone: "", emailTo: "" },
   speed: { enabled: false, delayMinutes: 1, message: "Hi {first_name}, {company} got your form and will reach out soon." },
-  missed: { enabled: false, delayMinutes: 2, template: "auto", custom: "", useVoicemail: true, alsoAi: true },
 };
 
 async function org() {
@@ -120,64 +119,27 @@ describe("speed to lead", () => {
   });
 });
 
-describe("missed-call text", () => {
-  const callEvent = (o: { line: string; from: string; id: string; status?: string }) => {
-    const payload = { id: `EV-${o.id}`, type: "call.completed", data: { object: { id: o.id, direction: "incoming", status: o.status ?? "missed", from: o.from, to: o.line, createdAt: new Date().toISOString() } } };
-    return handleSmsEvent("quo", { kind: "call", eventId: payload.id, callId: o.id, direction: "incoming", missed: (o.status ?? "missed") === "missed", from: o.from, to: o.line, at: new Date(), voicemail: null, ai: false }, payload);
-  };
-  const textEvent = (id: string, transcript: string) => handleSmsEvent("quo", { kind: "call_text", eventId: `T-${id}`, callId: id, transcript, summary: null }, {});
-
-  it("is off by default", async () => {
+describe("missed calls", () => {
+  it("are left to Quo: call events are ignored and nothing is queued or sent", async () => {
     const o = await org();
-    expect(await callEvent({ line: o.line, from: `+1902${rnd()}`, id: `AC${rnd()}` })).toBe("off");
-    expect(await jobs(o.actor.organizationId, "missed_call")).toHaveLength(0);
-  });
-  it("uses the voicemail transcript to pick the reply, and texts each caller once a day", async () => {
-    const o = await org();
-    await saveLeadResponse.orThrow(o.actor, { ...base, missed: { ...base.missed, enabled: true, delayMinutes: 1 } });
     const caller = `+1902${rnd()}`;
     const id = `AC${rnd()}`;
-    expect(await callEvent({ line: o.line, from: caller, id })).toBe("queued");
-    expect(await callEvent({ line: o.line, from: caller, id })).toBe("duplicate");
-    expect(await textEvent(id, "Hi, I'd like a quote for my windows, thanks")).toBe("attached");
-    expect(sent).toHaveLength(0);
-    expect((await processDueLeadResponses(addMinutes(new Date(), 2))).sent).toBe(1);
-    expect(sent[0]).toMatch(new RegExp(`^${caller.replace("+", "\\+")}\\|.*quote`, "i"));
-
-    // A second missed call from the same person the same day is not texted again.
-    const id2 = `AC${rnd()}`;
-    expect(await callEvent({ line: o.line, from: caller, id: id2 })).toBe("repeat_caller");
-    sent = [];
-    await processDueLeadResponses(addMinutes(new Date(), 5));
-    expect(sent).toHaveLength(0);
-    const rows = await jobs(o.actor.organizationId, "missed_call");
-    expect(rows.find((r) => r.dedupeKey === id2)?.detail).toMatch(/already have/i);
-  });
-  it("texts a caller who rings several times in a few minutes only once", async () => {
-    const o = await org();
-    await saveLeadResponse.orThrow(o.actor, { ...base, missed: { ...base.missed, enabled: true, delayMinutes: 1 } });
-    const caller = `+1902${rnd()}`;
-    const results = [];
-    for (let i = 0; i < 4; i++) results.push(await callEvent({ line: o.line, from: caller, id: `AC${rnd()}` }));
-    expect(results).toEqual(["queued", "repeat_caller", "repeat_caller", "repeat_caller"]);
-    sent = [];
-    expect((await processDueLeadResponses(addMinutes(new Date(), 3))).sent).toBe(1);
-    expect(sent).toHaveLength(1);
-  });
-  it("does not text when you called them back, or for your own number", async () => {
-    const o = await org();
-    await saveLeadResponse.orThrow(o.actor, { ...base, missed: { ...base.missed, enabled: true, delayMinutes: 1 } });
-    const caller = `+1902${rnd()}`;
-    await callEvent({ line: o.line, from: caller, id: `AC${rnd()}` });
-    const out = { id: `EVout-${rnd()}`, type: "call.completed", data: {} };
-    expect(await handleSmsEvent("quo", { kind: "call", eventId: out.id, callId: `AC${rnd()}`, direction: "outgoing", missed: false, from: o.line, to: caller, at: new Date(), voicemail: null, ai: false }, out)).toBe("callback");
+    const missed = { id: `EV-${id}`, type: "call.completed", data: {} };
+    expect(await handleSmsEvent("quo", { kind: "call", eventId: missed.id, callId: id, direction: "incoming", missed: true, from: caller, to: o.line, at: new Date(), voicemail: null, ai: false }, missed)).toBe("ignored");
+    expect(await handleSmsEvent("quo", { kind: "call_text", eventId: `T-${id}`, callId: id, transcript: "call me back", summary: null }, {})).toBe("ignored");
+    expect(await jobs(o.actor.organizationId, "missed_call")).toHaveLength(0);
     expect((await processDueLeadResponses(addMinutes(new Date(), 5))).sent).toBe(0);
+    expect(sent).toHaveLength(0);
+  });
+  it("skips a missed-call job queued before the feature was removed", async () => {
+    const o = await org();
+    await systemDb().insert(leadResponseJobs).values({ organizationId: o.actor.organizationId, kind: "missed_call", dedupeKey: `AC${rnd()}`, dueAt: new Date(), payload: { from: `+1902${rnd()}` } });
+    const r = await processDueLeadResponses(addMinutes(new Date(), 1));
+    expect(r.sent).toBe(0);
     expect(sent).toHaveLength(0);
   });
   it("reads settings back with defaults", async () => {
     const o = await org();
-    const cfg = await getLeadResponse(o.actor);
-    expect(cfg.speed.enabled).toBe(false);
-    expect(cfg.missed.template).toBe("auto");
+    expect((await getLeadResponse(o.actor)).speed.enabled).toBe(false);
   });
 });

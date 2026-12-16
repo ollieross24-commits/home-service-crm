@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState, useTransition } from "react";
-import { Bell, Phone, PhoneMissed, Zap } from "lucide-react";
+import { Bell, Zap } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardFooter, CardHeader } from "@/components/ui/card";
@@ -9,16 +9,15 @@ import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { MISSED_DELAYS, MISSED_TEMPLATES, SPEED_DELAYS, SPEED_TEMPLATES, composeMissedText } from "@/lib/lead-response";
+import { SPEED_DELAYS, SPEED_TEMPLATES } from "@/lib/lead-response";
 import type { ResolvedLeadResponse } from "@/server/domain/lead-response";
-import { enableCallEventsAction, saveLeadResponseAction } from "./actions";
+import { saveLeadResponseAction } from "./actions";
 
 type Recent = { id: string; kind: string; status: string; detail: string | null; who: string | null; at: string };
 type Unseen = { id: string; name: string; at: string };
 
 const delayLabel = (m: number) => (m === 0 ? "Right away" : m === 1 ? "After 1 minute" : `After ${m} minutes`);
-const KIND: Record<string, string> = { speed_to_lead: "Speed to lead", missed_call: "Missed call" };
-const SAMPLE_VOICEMAIL = "Hi, I'd like a quote for my place. Could someone call me back? Thanks.";
+const KIND: Record<string, string> = { speed_to_lead: "Speed to lead", missed_call: "Missed call (removed)" };
 
 function Row({ title, hint, on, onChange, disabled, children, icon }: { title: string; hint: string; on: boolean; onChange: (v: boolean) => void; disabled: boolean; children?: React.ReactNode; icon: React.ReactNode }) {
   return (
@@ -36,7 +35,7 @@ function Row({ title, hint, on, onChange, disabled, children, icon }: { title: s
   );
 }
 
-export function LeadResponseForm({ initial, canEdit, textingReady, receivingCalls, quoOwn, emailReady, recent, unseen }: { initial: ResolvedLeadResponse; canEdit: boolean; textingReady: boolean; receivingCalls: boolean; quoOwn: boolean; emailReady: boolean; recent: Recent[]; unseen: Unseen[] }) {
+export function LeadResponseForm({ initial, canEdit, textingReady, emailReady, recent, unseen }: { initial: ResolvedLeadResponse; canEdit: boolean; textingReady: boolean; emailReady: boolean; recent: Recent[]; unseen: Unseen[] }) {
   const [c, setC] = useState(initial);
   const [pending, start] = useTransition();
   const [err, setErr] = useState<string | null>(null);
@@ -52,16 +51,6 @@ export function LeadResponseForm({ initial, canEdit, textingReady, receivingCall
         toast.error(`Not saved: ${msg}`);
       }
     });
-  const enableCalls = () =>
-    start(async () => {
-      const r = await enableCallEventsAction();
-      if (r.ok) {
-        toast.success("Call events are on");
-        location.reload();
-      } else setErr(r.message ?? "Couldn't turn on call events");
-    });
-  const preview = composeMissedText({ ...c.missed }, { company: "Your business", transcript: SAMPLE_VOICEMAIL });
-
   return (
     <div className="space-y-5">
       <Card>
@@ -109,51 +98,6 @@ export function LeadResponseForm({ initial, canEdit, textingReady, receivingCall
             </label>
           </Row>
 
-          <hr className="border-border" />
-
-          <Row icon={<PhoneMissed className="size-4" />} title="Missed-call text" hint="When a call goes unanswered, text the caller back. If they left a voicemail, Squall reads Quo's transcript and uses it." on={c.missed.enabled} onChange={(v) => set("missed", { enabled: v })} disabled={!canEdit}>
-            {!receivingCalls && (
-              <div className="space-y-2 rounded-md bg-surface-2 px-3 py-2 text-[12.5px]">
-                <p>Squall hears about missed calls through Quo, and call events aren't on yet. Voicemail and Sona transcripts need a Quo Business or Scale plan.</p>
-                {quoOwn ? <Button type="button" size="sm" onClick={enableCalls} disabled={pending || !canEdit}>Turn on call events</Button> : <Link href="/settings/integrations" className="text-primary hover:underline">Connect your Quo account under Integrations</Link>}
-              </div>
-            )}
-            <div className="flex flex-wrap gap-2" role="group" aria-label="Ready-made replies">
-              <button type="button" disabled={!canEdit} onClick={() => set("missed", { template: "auto" })} className={cn("rounded-full border px-3 py-1 text-[13px] hover:bg-surface-2", c.missed.template === "auto" && "border-primary bg-primary/10 text-primary")}>Pick for me</button>
-              {MISSED_TEMPLATES.map((t) => (
-                <button key={t.key} type="button" disabled={!canEdit} onClick={() => set("missed", { template: t.key })} className={cn("rounded-full border px-3 py-1 text-[13px] hover:bg-surface-2", c.missed.template === t.key && "border-primary bg-primary/10 text-primary")}>{t.label}</button>
-              ))}
-              <button type="button" disabled={!canEdit} onClick={() => set("missed", { template: "custom" })} className={cn("rounded-full border px-3 py-1 text-[13px] hover:bg-surface-2", c.missed.template === "custom" && "border-primary bg-primary/10 text-primary")}>Write my own</button>
-            </div>
-            {c.missed.template === "auto" && <p className="text-[12.5px] text-muted-foreground">Looks for words like quote, cancel, urgent or invoice in the voicemail and picks the matching reply. No voicemail, or no match: the general reply.</p>}
-            {c.missed.template === "custom" && (
-              <>
-                <Textarea rows={3} value={c.missed.custom} onChange={(e) => set("missed", { custom: e.target.value })} disabled={!canEdit} aria-label="Your missed-call text" maxLength={600} placeholder="Hi, it's {company}. Sorry we missed you!" />
-                <p className="text-[12.5px] text-muted-foreground">Use {"{company}"}, {"{voicemail}"} (what they said) and {"{summary}"}.</p>
-              </>
-            )}
-            <label className="flex items-center justify-between gap-3 text-[13.5px]">
-              Use what they said in the voicemail
-              <Switch checked={c.missed.useVoicemail} onCheckedChange={(v) => set("missed", { useVoicemail: v })} disabled={!canEdit} aria-label="Use the voicemail" />
-            </label>
-            <label className="flex items-center justify-between gap-3 text-[13.5px]">
-              Also text callers Sona answered
-              <Switch checked={c.missed.alsoAi} onCheckedChange={(v) => set("missed", { alsoAi: v })} disabled={!canEdit} aria-label="Also text callers Sona answered" />
-            </label>
-            <label className="flex items-center justify-between gap-3 text-[13.5px]">
-              Send it
-              <Select value={String(c.missed.delayMinutes)} onChange={(e) => set("missed", { delayMinutes: Number(e.target.value) })} disabled={!canEdit} className="w-44" aria-label="When to send">
-                {MISSED_DELAYS.map((m) => (
-                  <option key={m} value={m}>{delayLabel(m)}</option>
-                ))}
-              </Select>
-            </label>
-            <div className="rounded-md bg-surface-2 px-3 py-2 text-[13px]">
-              <p className="mb-1 flex items-center gap-1.5 text-[12px] font-medium text-muted-foreground"><Phone className="size-3.5" /> Example, if they said "{SAMPLE_VOICEMAIL}"</p>
-              {preview.text}
-            </div>
-            <p className="text-[12.5px] text-muted-foreground">Each caller gets one text a day. Nothing is sent if you already texted or called them back, or if it's one of your own numbers.</p>
-          </Row>
         </CardBody>
         {canEdit && (
           <CardFooter className="flex-col items-stretch gap-2">
