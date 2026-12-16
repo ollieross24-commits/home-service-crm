@@ -3,7 +3,7 @@ import { q as qcol } from "@/server/db/qualified";
 import { z } from "zod";
 import { and, asc, desc, eq, ilike, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import type { Tx } from "@/server/db/client";
-import { addresses, customers, estimates, jobs, leadSources, leads, notes, servicePlans, tasks } from "@/server/db/schema";
+import { addresses, customers, estimates, invoices, jobs, leadSources, leads, notes, servicePlans, tasks } from "@/server/db/schema";
 import { normalizePhone } from "@/lib/phone";
 import { defineCommand, query, type CommandContext } from "../_core/command";
 import { can, type Actor } from "../_core/actor";
@@ -204,6 +204,31 @@ export const setCustomerArchived = defineCommand({
       .returning({ id: customers.id });
     if (!res.length) throw notFound("Customer");
     await emit({ type: input.archived ? "customer.archived" : "customer.unarchived", entityType: "customer", entityId: input.id });
+  },
+});
+
+/**
+ * Deletes a customer: they leave every list and search. Their jobs, invoices and messages are kept for the books,
+ * but only once nothing is still open, so a delete can't strand a booked visit, an unpaid invoice or a live plan.
+ */
+export const deleteCustomer = defineCommand({
+  name: "customers.delete",
+  permission: "customers.delete",
+  input: z.object({ id: z.uuid() }),
+  run: async ({ tx, actor, emit }, input) => {
+    const [cust] = await tx.select({ id: customers.id, name: customers.displayName }).from(customers).where(and(eq(customers.id, input.id), eq(customers.organizationId, actor.organizationId), isNull(customers.deletedAt)));
+    if (!cust) throw notFound("Customer");
+    const count = async (rows: Promise<{ n: number }[]>) => (await rows)[0]?.n ?? 0;
+    const openJobs = await count(tx.select({ n: sql<number>`count(*)::int` }).from(jobs).where(and(eq(jobs.customerId, cust.id), isNull(jobs.deletedAt), sql`${jobs.status} in ('scheduled','rescheduled','en_route','started')`)));
+    if (openJobs) throw precondition(`${cust.name} has ${openJobs} upcoming or in-progress job${openJobs === 1 ? "" : "s"}. Cancel or finish ${openJobs === 1 ? "it" : "them"} first.`);
+    const unpaid = await count(tx.select({ n: sql<number>`count(*)::int` }).from(invoices).where(and(eq(invoices.customerId, cust.id), sql`${invoices.status} in ('open','partially_paid')`)));
+    if (unpaid) throw precondition(`${cust.name} has ${unpaid} unpaid invoice${unpaid === 1 ? "" : "s"}. Collect or void ${unpaid === 1 ? "it" : "them"} first.`);
+    const plans = await count(tx.select({ n: sql<number>`count(*)::int` }).from(servicePlans).where(and(eq(servicePlans.customerId, cust.id), isNull(servicePlans.deletedAt), sql`${servicePlans.status} in ('active','pending_signature')`)));
+    if (plans) throw precondition(`${cust.name} has a live service plan. Cancel it first.`);
+    const now = new Date();
+    await tx.update(customers).set({ deletedAt: now, archivedAt: now }).where(eq(customers.id, cust.id));
+    await emit({ type: "customer.deleted", entityType: "customer", entityId: cust.id });
+    return { id: cust.id };
   },
 });
 

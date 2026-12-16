@@ -1,7 +1,7 @@
 "use server";
 import { redirect } from "next/navigation";
 import { requireActor } from "@/server/auth/context";
-import { addAddress, createCustomer, mergeCustomers, removeAddress, setCustomerArchived, updateAddress, updateCustomer } from "@/server/domain/customers";
+import { addAddress, createCustomer, deleteCustomer, mergeCustomers, removeAddress, setCustomerArchived, updateAddress, updateCustomer } from "@/server/domain/customers";
 import { customerHubLink } from "@/server/domain/customers/hub";
 import { formObject, fromResult, safeAction } from "@/server/actions/run";
 import type { ActionState } from "@/lib/action-state";
@@ -66,6 +66,12 @@ export async function removeAddressAction(id: string, customerId: string) {
 
 export async function archiveCustomerAction(id: string, archived: boolean) {
   return fromResult(await setCustomerArchived(await requireActor(), { id, archived }), archived ? "Customer archived" : "Customer restored", `/customers/${id}`);
+}
+
+export async function deleteCustomerAction(id: string) {
+  const res = await deleteCustomer(await requireActor(), { id });
+  if (res.ok) redirect("/customers?deleted=1");
+  return fromResult(res);
 }
 
 export async function mergeCustomerAction(sourceId: string, targetId: string) {

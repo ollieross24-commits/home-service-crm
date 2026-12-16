@@ -5,6 +5,7 @@ import {
   CUSTOMER_REFERENCES,
   addAddress,
   createCustomer,
+  deleteCustomer,
   getCustomerProfile,
   listCustomers,
   mergeCustomers,
@@ -107,6 +108,22 @@ describe("customers", () => {
     await setCustomerArchived(actor, { id: a.data.id, archived: true });
     expect((await listCustomers(actor)).total).toBe(0);
     expect((await listCustomers(actor, { status: "archived" })).total).toBe(1);
+  });
+
+  it("deletes a customer so they leave every list and search", async () => {
+    const { actor } = await createOrgWithOwner();
+    const a = await createCustomer(actor, { firstName: "Gone", lastName: "Soon", phone: "9025550177" });
+    if (!a.ok) throw new Error();
+    expect((await listCustomers(actor, { q: "5550177" })).total).toBe(1);
+    expect((await deleteCustomer(actor, { id: a.data.id })).ok).toBe(true);
+    expect((await listCustomers(actor, { q: "5550177" })).total).toBe(0);
+    expect((await listCustomers(actor, { status: "archived" })).total).toBe(0);
+    const again = await deleteCustomer(actor, { id: a.data.id });
+    expect(again.ok).toBe(false);
+    const tech = await addMember(actor, "technician", "Tech Del");
+    const b = await createCustomer(actor, { firstName: "Keep" });
+    if (!b.ok) throw new Error();
+    expect((await deleteCustomer(tech.actor, { id: b.data.id })).ok).toBe(false);
   });
 
   it("technicians can view but not create customers", async () => {

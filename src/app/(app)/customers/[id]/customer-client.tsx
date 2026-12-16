@@ -14,7 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { CustomerPicker, type CustomerOption } from "@/components/crm/customer-picker";
 import { AddressField } from "@/components/crm/address-field";
 import { CustomerForm, type CustomFieldDef, type CustomerFormValues } from "../customer-form";
-import { archiveCustomerAction, mergeCustomerAction, removeAddressAction, saveAddressAction } from "../actions";
+import { archiveCustomerAction, deleteCustomerAction, mergeCustomerAction, removeAddressAction, saveAddressAction } from "../actions";
 import { showInDueAction } from "../due/actions";
 
 /** Puts a snoozed (or "not coming back") customer back on Due for service. */
@@ -100,6 +100,17 @@ export function CustomerActions({
                   }
                 >
                   {customer.archived ? <ArchiveRestore /> : <Archive />} {customer.archived ? "Restore" : "Archive"}
+                </DropdownItem>
+                <DropdownItem
+                  onSelect={() => {
+                    if (!confirm(`Delete ${customer.displayName}? They disappear from your lists. Past jobs and invoices stay on file for your records.`)) return;
+                    start(async () => {
+                      const r = await deleteCustomerAction(customer.id);
+                      if (r && !r.ok) toast.error(r.message ?? "Couldn't delete this customer.");
+                    });
+                  }}
+                >
+                  <Trash2 /> Delete customer
                 </DropdownItem>
               </>
             )}
