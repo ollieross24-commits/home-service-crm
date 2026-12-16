@@ -146,12 +146,23 @@ describe("missed-call text", () => {
 
     // A second missed call from the same person the same day is not texted again.
     const id2 = `AC${rnd()}`;
-    await callEvent({ line: o.line, from: caller, id: id2 });
+    expect(await callEvent({ line: o.line, from: caller, id: id2 })).toBe("repeat_caller");
     sent = [];
     await processDueLeadResponses(addMinutes(new Date(), 5));
     expect(sent).toHaveLength(0);
     const rows = await jobs(o.actor.organizationId, "missed_call");
-    expect(rows.find((r) => r.dedupeKey === id2)?.detail).toMatch(/already got/i);
+    expect(rows.find((r) => r.dedupeKey === id2)?.detail).toMatch(/already have/i);
+  });
+  it("texts a caller who rings several times in a few minutes only once", async () => {
+    const o = await org();
+    await saveLeadResponse.orThrow(o.actor, { ...base, missed: { ...base.missed, enabled: true, delayMinutes: 1 } });
+    const caller = `+1902${rnd()}`;
+    const results = [];
+    for (let i = 0; i < 4; i++) results.push(await callEvent({ line: o.line, from: caller, id: `AC${rnd()}` }));
+    expect(results).toEqual(["queued", "repeat_caller", "repeat_caller", "repeat_caller"]);
+    sent = [];
+    expect((await processDueLeadResponses(addMinutes(new Date(), 3))).sent).toBe(1);
+    expect(sent).toHaveLength(1);
   });
   it("does not text when you called them back, or for your own number", async () => {
     const o = await org();

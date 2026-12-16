@@ -1,6 +1,6 @@
 import "server-only";
 import { z } from "zod";
-import { and, asc, desc, eq, gt, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, lt, lte, ne, or, sql } from "drizzle-orm";
 import { systemDb } from "@/server/db/client";
 import { automations, conversations, leadResponseJobs, leads, messages, messagingNumbers, organizations } from "@/server/db/schema";
 import { sendSms } from "../inbox";
@@ -166,7 +166,33 @@ export async function recordMissedCall(orgId: string, c: { callId: string; from:
   const from = toE164(c.from);
   if (!from) return "bad_number";
   const id = await claim(orgId, "missed_call", c.callId, new Date(Math.max(c.at.getTime(), Date.now() - 60_000) + cfg.missed.delayMinutes * 60_000), { from, to: toE164(c.to) ?? c.to, callId: c.callId, transcript: c.voicemail });
-  return id ? "queued" : "duplicate";
+  if (!id) return "duplicate";
+  // Someone who rings again and again gets one text, not one per call: only the earliest call's job stays live.
+  if (await earlierCallerJob(orgId, from, id)) {
+    await setJob(id, "skipped", "They already have a missed-call text for an earlier call");
+    return "repeat_caller";
+  }
+  return "queued";
+}
+
+/** An earlier missed-call job for the same caller in the last day that is waiting, being sent, or already sent. */
+async function earlierCallerJob(orgId: string, from: string, thisId: string) {
+  const db = systemDb();
+  const [me] = await db.select({ createdAt: leadResponseJobs.createdAt }).from(leadResponseJobs).where(eq(leadResponseJobs.id, thisId));
+  if (!me) return false;
+  const rows = await db
+    .select({ id: leadResponseJobs.id, createdAt: leadResponseJobs.createdAt })
+    .from(leadResponseJobs)
+    .where(
+      and(
+        eq(leadResponseJobs.organizationId, orgId),
+        eq(leadResponseJobs.kind, "missed_call"),
+        sql`${leadResponseJobs.payload}->>'from' = ${from}`,
+        gt(leadResponseJobs.createdAt, new Date(Date.now() - 86400_000)),
+        or(eq(leadResponseJobs.status, "pending"), eq(leadResponseJobs.status, "sent"), and(eq(leadResponseJobs.status, "skipped"), eq(leadResponseJobs.detail, "Working on it"))),
+      ),
+    );
+  return rows.some((r) => r.id !== thisId && (r.createdAt < me.createdAt || (r.createdAt.getTime() === me.createdAt.getTime() && r.id < thisId)));
 }
 
 /** The business called this number: a pending missed-call text is no longer needed. */
@@ -239,7 +265,7 @@ async function runMissed(job: Job, org: Org): Promise<[("sent" | "skipped" | "fa
   const [recent] = await db
     .select({ id: leadResponseJobs.id })
     .from(leadResponseJobs)
-    .where(and(eq(leadResponseJobs.organizationId, org.id), eq(leadResponseJobs.kind, "missed_call"), eq(leadResponseJobs.status, "sent"), sql`${leadResponseJobs.payload}->>'from' = ${from}`, gt(leadResponseJobs.executedAt, new Date(Date.now() - 86400_000))))
+    .where(and(eq(leadResponseJobs.organizationId, org.id), eq(leadResponseJobs.kind, "missed_call"), ne(leadResponseJobs.id, job.id), sql`${leadResponseJobs.payload}->>'from' = ${from}`, or(and(eq(leadResponseJobs.status, "sent"), gt(leadResponseJobs.executedAt, new Date(Date.now() - 86400_000))), and(eq(leadResponseJobs.status, "skipped"), eq(leadResponseJobs.detail, "Working on it"), lt(leadResponseJobs.createdAt, job.createdAt)))))
     .limit(1);
   if (recent) return ["skipped", "They already got a missed-call text today"];
   if (await hasHumanReply(org.id, from, job.createdAt)) return ["skipped", "You already replied to them"];
