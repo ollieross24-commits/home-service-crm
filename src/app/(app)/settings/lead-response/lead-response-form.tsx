@@ -13,7 +13,8 @@ import { MISSED_DELAYS, MISSED_TEMPLATES, SPEED_DELAYS, SPEED_TEMPLATES, compose
 import type { ResolvedLeadResponse } from "@/server/domain/lead-response";
 import { enableCallEventsAction, saveLeadResponseAction } from "./actions";
 
-type Recent = { id: string; kind: string; status: string; detail: string | null; at: string };
+type Recent = { id: string; kind: string; status: string; detail: string | null; who: string | null; at: string };
+type Unseen = { id: string; name: string; at: string };
 
 const delayLabel = (m: number) => (m === 0 ? "Right away" : m === 1 ? "After 1 minute" : `After ${m} minutes`);
 const KIND: Record<string, string> = { speed_to_lead: "Speed to lead", missed_call: "Missed call" };
@@ -35,7 +36,7 @@ function Row({ title, hint, on, onChange, disabled, children, icon }: { title: s
   );
 }
 
-export function LeadResponseForm({ initial, canEdit, textingReady, receivingCalls, quoOwn, emailReady, recent }: { initial: ResolvedLeadResponse; canEdit: boolean; textingReady: boolean; receivingCalls: boolean; quoOwn: boolean; emailReady: boolean; recent: Recent[] }) {
+export function LeadResponseForm({ initial, canEdit, textingReady, receivingCalls, quoOwn, emailReady, recent, unseen }: { initial: ResolvedLeadResponse; canEdit: boolean; textingReady: boolean; receivingCalls: boolean; quoOwn: boolean; emailReady: boolean; recent: Recent[]; unseen: Unseen[] }) {
   const [c, setC] = useState(initial);
   const [pending, start] = useTransition();
   const [err, setErr] = useState<string | null>(null);
@@ -45,7 +46,11 @@ export function LeadResponseForm({ initial, canEdit, textingReady, receivingCall
       setErr(null);
       const r = await saveLeadResponseAction(c);
       if (r.ok) toast.success("Saved");
-      else setErr(Object.values(r.fieldErrors ?? {}).flat()[0] ?? r.message ?? "Couldn't save");
+      else {
+        const msg = Object.values(r.fieldErrors ?? {}).flat()[0] ?? r.message ?? "Couldn't save";
+        setErr(msg);
+        toast.error(`Not saved: ${msg}`);
+      }
     });
   const enableCalls = () =>
     start(async () => {
@@ -67,7 +72,6 @@ export function LeadResponseForm({ initial, canEdit, textingReady, receivingCall
               Texts need Quo. <Link href="/settings/integrations" className="text-primary hover:underline">Connect it under Integrations</Link> first, or these will be saved as not sent.
             </p>
           )}
-          {err && <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-[13px] text-destructive">{err}</p>}
 
           <Row icon={<Bell className="size-4" />} title="Tell me about every new lead" hint="Text and email you the second someone fills in your form." on={c.alert.sms || c.alert.email} onChange={(v) => set("alert", { sms: v, email: v })} disabled={!canEdit}>
             <label className="flex items-center justify-between gap-3 text-[13.5px]">
@@ -152,11 +156,23 @@ export function LeadResponseForm({ initial, canEdit, textingReady, receivingCall
           </Row>
         </CardBody>
         {canEdit && (
-          <CardFooter>
+          <CardFooter className="flex-col items-stretch gap-2">
+            {err && <p role="alert" className="rounded-md bg-danger-soft px-3 py-2 text-[13px] text-danger">Not saved: {err}</p>}
             <Button onClick={save} disabled={pending}>{pending ? "Saving…" : "Save"}</Button>
           </CardFooter>
         )}
       </Card>
+
+      {unseen.length > 0 && (
+        <Card>
+          <CardHeader title="Leads with no record" description="These came in during the last 2 days and Squall has nothing logged for them. That is normal if they arrived before you turned this on. If not, tell us." />
+          <CardBody className="divide-y divide-border p-0">
+            {unseen.map((u) => (
+              <p key={u.id} className="px-4 py-2.5 text-[13.5px]">{u.name}</p>
+            ))}
+          </CardBody>
+        </Card>
+      )}
 
       {recent.length > 0 && (
         <Card>
@@ -165,7 +181,7 @@ export function LeadResponseForm({ initial, canEdit, textingReady, receivingCall
             {recent.map((r) => (
               <div key={r.id} className="flex items-center justify-between gap-3 px-4 py-2.5 text-[13.5px]">
                 <div className="min-w-0">
-                  <p className="font-medium">{KIND[r.kind] ?? "Lead alert"}</p>
+                  <p className="font-medium">{KIND[r.kind] ?? "Lead alert"}{r.who ? `: ${r.who}` : ""}</p>
                   <p className="truncate text-[12.5px] text-muted-foreground">{r.detail ?? (r.status === "pending" ? "Waiting to send" : "")}</p>
                 </div>
                 <Badge tone={r.status === "sent" ? "success" : r.status === "failed" ? "danger" : "neutral"}>{r.status}</Badge>

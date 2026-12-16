@@ -77,8 +77,9 @@ export const saveLeadResponse = defineCommand({
 export async function recentLeadResponses(actor: Actor, limit = 8) {
   return query(actor, "settings.manage", (tx) =>
     tx
-      .select({ id: leadResponseJobs.id, kind: leadResponseJobs.kind, status: leadResponseJobs.status, detail: leadResponseJobs.detail, dueAt: leadResponseJobs.dueAt, executedAt: leadResponseJobs.executedAt })
+      .select({ id: leadResponseJobs.id, kind: leadResponseJobs.kind, status: leadResponseJobs.status, detail: leadResponseJobs.detail, dueAt: leadResponseJobs.dueAt, executedAt: leadResponseJobs.executedAt, who: leads.displayName, caller: sql<string | null>`${leadResponseJobs.payload}->>'from'` })
       .from(leadResponseJobs)
+      .leftJoin(leads, sql`${leads.id}::text = ${leadResponseJobs.payload}->>'leadId'`)
       .where(eq(leadResponseJobs.organizationId, actor.organizationId))
       .orderBy(desc(leadResponseJobs.createdAt))
       .limit(limit),
@@ -95,6 +96,10 @@ async function claim(orgId: string, kind: string, key: string, dueAt: Date, payl
   return r?.id ?? null;
 }
 
+/** A lead that won't be texted still gets a line on the activity list saying why. */
+const note = (orgId: string, leadId: string, why: string) =>
+  systemDb().insert(leadResponseJobs).values({ organizationId: orgId, kind: "speed_to_lead", dedupeKey: leadId, dueAt: new Date(), status: "skipped", detail: why, executedAt: new Date(), payload: { leadId } }).onConflictDoNothing();
+
 const setJob = (id: string, status: "sent" | "skipped" | "failed", detail: string) => systemDb().update(leadResponseJobs).set({ status, detail: detail.slice(0, 300), executedAt: new Date() }).where(eq(leadResponseJobs.id, id));
 
 /** A website lead arrived: tell the owner right away and queue the "we got your form" text. */
@@ -102,11 +107,14 @@ export async function onNewLead(e: { organizationId: string; entityId: string | 
   if (!e.entityId) return "skipped";
   const at = new Date(e.occurredAt);
   if (Date.now() - at.getTime() > 86400_000) return "skipped";
-  // Leads staff typed in themselves, and imports, are not new inquiries.
-  if (e.actorUserId) return "skipped";
   const org = await loadOrg(e.organizationId);
   if (!org || org.deletedAt) return "skipped";
   const cfg = resolveLeadResponse(org.settings.leadResponse);
+  // Leads staff typed in themselves, and imports, are not new inquiries. Say so on the activity list instead of staying silent.
+  if (e.actorUserId) {
+    if (cfg.speed.enabled) await note(org.id, e.entityId, "Someone on your team added this lead, so it wasn't texted");
+    return "skipped";
+  }
   const db = systemDb();
   const [lead] = await db.select().from(leads).where(eq(leads.id, e.entityId));
   if (!lead) return "skipped";
@@ -138,7 +146,8 @@ export async function onNewLead(e: { organizationId: string; entityId: string | 
     }
   }
 
-  if (cfg.speed.enabled && cfg.speed.message.trim()) {
+  if (cfg.speed.enabled && !toE164(lead.phone)) await note(org.id, lead.id, "The lead gave no mobile number");
+  else if (cfg.speed.enabled && cfg.speed.message.trim()) {
     await claim(org.id, "speed_to_lead", lead.id, new Date(at.getTime() + cfg.speed.delayMinutes * 60_000), { leadId: lead.id });
   }
   return undefined;
@@ -297,3 +306,15 @@ export async function settleLeadResponses(opts: { maxWaitMs?: number; sleep?: (m
 }
 
 export const LEAD_RESPONSE_JOB_KINDS = ["speed_to_lead", "missed_call", "lead_alert"] as const;
+
+/** Leads from the last two days that never got a record, so the owner can see when Squall didn't process one at all. */
+export async function leadsWithoutRecord(actor: Actor) {
+  return query(actor, "settings.manage", async (tx) => {
+    const rows = await tx.execute<{ id: string; name: string; created_at: Date }>(sql`
+      select l.id, l.display_name as name, l.created_at from leads l
+      where l.organization_id = ${actor.organizationId} and l.deleted_at is null and l.created_at > now() - interval '2 days'
+        and not exists (select 1 from lead_response_jobs j where j.organization_id = l.organization_id and j.kind in ('speed_to_lead','lead_alert') and j.dedupe_key = l.id::text)
+      order by l.created_at desc limit 5`);
+    return [...rows];
+  });
+}
