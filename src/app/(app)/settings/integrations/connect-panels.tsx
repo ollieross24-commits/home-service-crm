@@ -10,12 +10,13 @@ import { Alert } from "@/components/ui/misc";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Dialog, DialogBody, DialogContent, DialogTrigger } from "@/components/ui/dialog";
-import { checkEmailDomainAction, connectQuoAction, metaPixelAction, disconnectQuoAction, emailDomainAction, quoSecretAction, removeEmailDomainAction, disconnectGmailAction, sendBusinessTestEmailAction } from "./actions";
+import type { QuoCarryOver } from "@/server/integrations/sms/quo-connect";
+import { carryOverQuoAction, checkEmailDomainAction, connectQuoAction, metaPixelAction, disconnectQuoAction, emailDomainAction, quoSecretAction, removeEmailDomainAction, disconnectGmailAction, sendBusinessTestEmailAction } from "./actions";
 
 type Quo = { connected: boolean; own: boolean; receiving: boolean; numbers: number; webhookUrl: string | null };
 
 /** Texting through the business's own Quo account: paste a key once; numbers and the webhook are set up for them. */
-export function QuoConnect({ quo, canManage }: { quo: Quo; canManage: boolean }) {
+export function QuoConnect({ quo, canManage, carry }: { quo: Quo; canManage: boolean; carry?: QuoCarryOver | null }) {
   const [open, setOpen] = useState(false);
   const status = quo.own ? (quo.receiving ? <Badge tone="success">Connected</Badge> : <Badge tone="warning">Incoming texts off</Badge>) : quo.connected ? <Badge tone="success">Shared line</Badge> : <Badge tone="warning">Not connected</Badge>;
   return (
@@ -44,6 +45,27 @@ export function QuoConnect({ quo, canManage }: { quo: Quo; canManage: boolean })
               <TextField name="secret" label="Signing secret" autoComplete="off" spellCheck={false} className="min-w-0 flex-1" required />
               <SubmitButton>Save</SubmitButton>
             </div>
+          </ActionForm>
+        )}
+
+        {canManage && carry && (
+          <ActionForm action={carryOverQuoAction} className="space-y-3 rounded-lg bg-surface-2 p-3">
+            <FormError />
+            <input type="hidden" name="fromId" value={carry.fromId} />
+            <p>
+              You already use Quo in <strong>{carry.fromName}</strong>. Use the same account here and pick this business&apos;s own number. Each number belongs to one business, so replies reach the right inbox.
+            </p>
+            <div className="space-y-1.5">
+              {carry.numbers.map((n) => (
+                <label key={n.id} className={`flex items-center gap-2 ${n.canTake ? "" : "opacity-50"}`}>
+                  <input type="checkbox" name="numberIds" value={n.id} defaultChecked={n.canTake && !n.heldBy} disabled={!n.canTake} />
+                  <span className="tabular">{n.e164}</span>
+                  {n.name && <span className="text-muted-foreground">{n.name}</span>}
+                  {n.heldBy && <span className="text-[12px] text-muted-foreground">{n.canTake ? `used by ${n.heldBy}, moves here if ticked` : `used by ${n.heldBy}`}</span>}
+                </label>
+              ))}
+            </div>
+            <SubmitButton>Use this Quo account here</SubmitButton>
           </ActionForm>
         )}
 

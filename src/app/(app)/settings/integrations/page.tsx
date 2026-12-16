@@ -7,7 +7,7 @@ import { outboundEmails } from "@/server/db/schema";
 import { platformEmail } from "@/server/integrations/email";
 import type { OrgEmailDomain } from "@/server/integrations/email";
 import { getConnection } from "@/server/integrations/credentials";
-import { quoStatus } from "@/server/integrations/sms/quo-connect";
+import { quoCarryOver, quoStatus } from "@/server/integrations/sms/quo-connect";
 import { paymentsStatus } from "@/server/integrations/payments";
 import { cardAccountFor } from "@/server/domain/payments";
 import { systemDb } from "@/server/db/client";
@@ -36,6 +36,7 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
   const actor = await requirePagePermission(["settings.view", "settings.integrations"]);
   const [shared, ownDomain, quo, gmail] = await Promise.all([platformEmail(), getConnection<OrgEmailDomain>(actor.organizationId, "email_domain").catch(() => null), quoStatus(actor.organizationId), gmailConnection(actor.organizationId)]);
   const manage = can(actor, "settings.integrations") || can(actor, "settings.manage");
+  const carry = manage && !quo.own ? await quoCarryOver(actor.organizationId, actor.userId).catch(() => null) : null;
   const [orgRow] = await systemDb().select().from(organizations).where(eq(organizations.id, actor.organizationId));
   const cards = cardAccountFor(orgRow);
   const numbers = await listNumbers(actor);
@@ -76,7 +77,7 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
   return (
     <div className="space-y-5">
       <GmailConnect configured={gmailOAuthConfigured()} canManage={manage} gmail={gmail ? { email: gmail.meta.email, status: gmail.meta.status } : null} notice={sp.gmail ?? null} why={sp.why ?? null} />
-      <QuoConnect canManage={manage} quo={{ connected: quo.connected, own: quo.own, receiving: quo.receiving, numbers: quo.meta?.numbers ?? numbers.filter((n) => n.active).length, webhookUrl: quo.meta?.webhookUrl ?? null }} />
+      <QuoConnect carry={carry} canManage={manage} quo={{ connected: quo.connected, own: quo.own, receiving: quo.receiving, numbers: quo.meta?.numbers ?? numbers.filter((n) => n.active).length, webhookUrl: quo.meta?.webhookUrl ?? null }} />
       <MetaAds canManage={manage} pixelId={orgRow.settings.metaPixelId ?? null} />
       <EmailDomain canManage={manage} sharedFrom={shared?.from ?? null} domain={ownDomain ? { domain: ownDomain.meta.domain, local: ownDomain.meta.local, status: ownDomain.meta.status, records: ownDomain.meta.records ?? [] } : null} />
       <Card>

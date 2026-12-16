@@ -6,7 +6,7 @@ import { setMetaPixel } from "@/server/domain/organizations";
 import { can } from "@/server/domain/_core/actor";
 import { forbidden } from "@/server/domain/_core/errors";
 import { formObject, fromResult, safeAction } from "@/server/actions/run";
-import { connectQuo, disconnectQuo, saveQuoWebhookSecret } from "@/server/integrations/sms/quo-connect";
+import { connectQuo, connectQuoFromSibling, disconnectQuo, saveQuoWebhookSecret } from "@/server/integrations/sms/quo-connect";
 import { checkOrgEmailDomain, removeOrgEmailDomain, setOrgEmailDomain } from "@/server/integrations/email/connect";
 import { disconnectGmail } from "@/server/integrations/email/gmail-oauth";
 import { sendEmail } from "@/server/integrations/email";
@@ -34,6 +34,16 @@ export async function connectQuoAction(_: ActionState, fd: FormData): Promise<Ac
     const a = await manager();
     const meta = await connectQuo(a.organizationId, a.userId, String(formObject(fd).apiKey ?? ""), `${appUrl()}/api/webhooks/quo/${a.organizationId}`);
     return done(meta.needsSecret ? "Quo connected. One more step for incoming texts." : `Quo connected with ${meta.numbers} number${meta.numbers === 1 ? "" : "s"}`, meta);
+  });
+}
+
+export async function carryOverQuoAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return safeAction(async () => {
+    const a = await manager();
+    const o = formObject(fd);
+    const ids = [o.numberIds ?? []].flat().map(String);
+    const meta = await connectQuoFromSibling(a.organizationId, a.userId!, String(o.fromId ?? ""), ids, `${appUrl()}/api/webhooks/quo/${a.organizationId}`);
+    return done(`Quo connected with ${meta.numbers} number${meta.numbers === 1 ? "" : "s"} for this business`, meta);
   });
 }
 

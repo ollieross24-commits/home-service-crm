@@ -33,12 +33,17 @@ async function quo<T>(apiKey: string, path: string, init?: RequestInit): Promise
 
 type QuoNumber = { id: string; number?: string; phoneNumber?: string; formattedNumber?: string; name?: string };
 
-export async function connectQuo(organizationId: string, userId: string | null, apiKey: string, webhookUrl: string) {
+export async function connectQuo(organizationId: string, userId: string | null, apiKey: string, webhookUrl: string, pick?: string[]) {
   const key = apiKey.trim();
   if (key.length < 16 || /\s/.test(key)) throw new Error("That doesn't look like a Quo API key.");
   const list = await quo<{ data?: QuoNumber[] }>(key, "/phone-numbers");
-  const nums = (list.data ?? []).map((n) => ({ id: n.id, e164: toE164(n.number ?? n.phoneNumber ?? n.formattedNumber ?? ""), name: n.name ?? null })).filter((n): n is { id: string; e164: string; name: string | null } => Boolean(n.e164));
+  let nums = (list.data ?? []).map((n) => ({ id: n.id, e164: toE164(n.number ?? n.phoneNumber ?? n.formattedNumber ?? ""), name: n.name ?? null })).filter((n): n is { id: string; e164: string; name: string | null } => Boolean(n.e164));
   if (!nums.length) throw new Error("This Quo account has no phone numbers yet. Add one in Quo, then connect again.");
+  // A business that borrows an account it shares with another business picks which of its numbers to use.
+  if (pick) {
+    nums = nums.filter((n) => pick.includes(n.id));
+    if (!nums.length) throw new Error("Choose at least one number for this business.");
+  }
 
   // A number belongs to one business. One that was disconnected, or that sits in another business this same person
   // owns, can move here (they've just proved control of it with the key). Anyone else's is left alone.
@@ -171,4 +176,42 @@ export async function ensureQuoNumbers(organizationId: string, userId?: string |
     added++;
   }
   return added;
+}
+
+export type QuoCarryOver = { fromId: string; fromName: string; numbers: { id: string; e164: string; name: string | null; heldBy: string | null; canTake: boolean }[] };
+
+/**
+ * A business with no Quo of its own, whose owner already connected Quo in another business: the key carries over so
+ * they only choose which number this business uses. Returns null when there is nothing to carry over.
+ */
+export async function quoCarryOver(organizationId: string, userId: string | null): Promise<QuoCarryOver | null> {
+  if (!userId) return null;
+  if (await getConnection<QuoMeta, QuoSecret>(organizationId, "quo").catch(() => null)) return null;
+  const mine = (await listMyBusinesses(userId)).filter((b) => b.roleKey === "owner" && b.id !== organizationId);
+  for (const b of mine) {
+    const c = await getConnection<QuoMeta, QuoSecret>(b.id, "quo").catch(() => null);
+    if (!c?.secret?.apiKey) continue;
+    const list = await quo<{ data?: QuoNumber[] }>(c.secret.apiKey, "/phone-numbers").catch(() => null);
+    if (!list) continue;
+    const owned = new Set(mine.map((m) => m.id));
+    const db = systemDb();
+    const numbers = [];
+    for (const n of list.data ?? []) {
+      const e164 = toE164(n.number ?? n.phoneNumber ?? n.formattedNumber ?? "");
+      if (!e164) continue;
+      const [held] = await db.select({ org: messagingNumbers.organizationId, name: organizations.name }).from(messagingNumbers).innerJoin(organizations, eq(organizations.id, messagingNumbers.organizationId)).where(and(eq(messagingNumbers.provider, "quo"), eq(messagingNumbers.e164, e164), eq(messagingNumbers.active, true)));
+      numbers.push({ id: n.id, e164, name: n.name ?? null, heldBy: held && held.org !== organizationId ? held.name : null, canTake: !held || held.org === organizationId || owned.has(held.org) });
+    }
+    return { fromId: b.id, fromName: b.name, numbers };
+  }
+  return null;
+}
+
+/** Connects this business using the key from another business the same person owns, with only the chosen numbers. */
+export async function connectQuoFromSibling(organizationId: string, userId: string, fromId: string, numberIds: string[], webhookUrl: string) {
+  const owned = (await listMyBusinesses(userId)).filter((b) => b.roleKey === "owner").map((b) => b.id);
+  if (!owned.includes(organizationId) || !owned.includes(fromId)) throw new Error("You can only borrow Quo from a business you own.");
+  const c = await getConnection<QuoMeta, QuoSecret>(fromId, "quo");
+  if (!c?.secret?.apiKey) throw new Error("That business no longer has Quo connected.");
+  return connectQuo(organizationId, userId, c.secret.apiKey, webhookUrl, numberIds);
 }
