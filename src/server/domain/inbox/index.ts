@@ -296,8 +296,8 @@ export async function handleSmsEvent(provider: string, ev: SmsEvent, payload: un
       await lr.cancelMissedCallFor(line.organizationId, callTo);
       return done("callback", line.organizationId);
     }
-    if (!ev.missed) return done("answered", line.organizationId);
-    return done(await lr.recordMissedCall(line.organizationId, { callId: ev.callId, from: callFrom, to: callTo, at: ev.at, voicemail: ev.voicemail }), line.organizationId);
+    if (!ev.missed && !ev.ai) return done("answered", line.organizationId);
+    return done(await lr.recordMissedCall(line.organizationId, { callId: ev.callId, from: callFrom, to: callTo, at: ev.at, voicemail: ev.voicemail, ai: ev.ai }), line.organizationId);
   }
 
   const to = toE164(ev.to);

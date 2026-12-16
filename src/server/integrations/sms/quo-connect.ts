@@ -117,7 +117,29 @@ export async function quoKeyFor(organizationId: string) {
 
 export async function quoStatus(organizationId: string) {
   const c = await getConnection<QuoMeta, QuoSecret>(organizationId, "quo").catch(() => null);
-  if (c) return { connected: true, own: true, receiving: Boolean(c.secret?.webhookKey), meta: c.meta };
+  if (c) return { connected: true, own: true, receiving: Boolean(c.secret?.webhookKey), calls: (c.meta.callHooks?.length ?? 0) > 0 && (c.secret?.extraKeys?.length ?? 0) > 0, meta: c.meta };
   const env = Boolean(process.env.QUO_API_KEY);
-  return { connected: env, own: false, receiving: env && Boolean(process.env.QUO_WEBHOOK_SECRET), meta: null };
+  return { connected: env, own: false, receiving: env && Boolean(process.env.QUO_WEBHOOK_SECRET), calls: false, meta: null };
+}
+
+/** Adds the call webhooks to a business that connected Quo before missed-call texts existed, using the key it already saved. */
+export async function enableQuoCallEvents(organizationId: string) {
+  const c = await getConnection<QuoMeta, QuoSecret>(organizationId, "quo");
+  if (!c?.secret?.apiKey) throw new Error("Connect Quo first.");
+  const key = c.secret.apiKey;
+  const callHooks: { id: string; path: string }[] = [];
+  const extraKeys: string[] = [];
+  for (const h of CALL_HOOKS) {
+    try {
+      const hook = await quo<{ data?: { id?: string; key?: string; signingKey?: string; secret?: string } }>(key, h.path, { method: "POST", body: JSON.stringify({ url: c.meta.webhookUrl, events: h.events, label: "Squall calls" }) });
+      const k = hook.data?.key ?? hook.data?.signingKey ?? hook.data?.secret;
+      if (hook.data?.id) callHooks.push({ id: hook.data.id, path: h.path });
+      if (k) extraKeys.push(k);
+    } catch {
+      // Not available on this plan or key.
+    }
+  }
+  if (!callHooks.length) throw new Error("Quo wouldn't create call webhooks for this key. Your Quo plan may not include them.");
+  await saveConnection(organizationId, "quo", { ...c.meta, callHooks: [...(c.meta.callHooks ?? []), ...callHooks] }, { ...c.secret, extraKeys: [...(c.secret.extraKeys ?? []), ...extraKeys] }, null);
+  return callHooks.length;
 }

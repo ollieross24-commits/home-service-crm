@@ -17,7 +17,8 @@ export default async function LeadResponsePage() {
       initial={cfg}
       canEdit={can(actor, "settings.manage")}
       textingReady={quo.connected}
-      receivingCalls={quo.own ? quo.receiving : quo.receiving}
+      receivingCalls={quo.calls}
+      quoOwn={quo.own}
       emailReady={email.connected}
       recent={recent.map((r) => ({ id: r.id, kind: r.kind, status: r.status, detail: r.detail, at: (r.executedAt ?? r.dueAt).toISOString() }))}
     />

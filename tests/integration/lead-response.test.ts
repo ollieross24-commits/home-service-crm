@@ -23,7 +23,7 @@ const rnd = () => String(Math.floor(1000000 + Math.random() * 8999999));
 const base = {
   alert: { sms: false, email: false, phone: "", emailTo: "" },
   speed: { enabled: false, delayMinutes: 1, message: "Hi {first_name}, {company} got your form and will reach out soon." },
-  missed: { enabled: false, delayMinutes: 2, template: "auto", custom: "", useVoicemail: true },
+  missed: { enabled: false, delayMinutes: 2, template: "auto", custom: "", useVoicemail: true, alsoAi: true },
 };
 
 async function org() {
@@ -87,6 +87,22 @@ describe("speed to lead", () => {
     expect(sent).toHaveLength(0);
     expect((await jobs(o.actor.organizationId, "speed_to_lead")).at(-1)?.detail).toMatch(/already replied/i);
   });
+  it("never sends a text that is more than 20 minutes late", async () => {
+    const o = await org();
+    await saveLeadResponse.orThrow(o.actor, { ...base, speed: { ...base.speed, enabled: true, delayMinutes: 1 } });
+    await submitQuoteRequest(o.slug, { name: "Late Lead", phone: `902${rnd()}` }, { ip: ip() });
+    await processEvents();
+    expect((await processDueLeadResponses(addMinutes(new Date(), 60))).sent).toBe(0);
+    expect((await jobs(o.actor.organizationId, "speed_to_lead"))[0].detail).toMatch(/too late/i);
+  });
+  it("turns the older instant-reply automation off when speed to lead is on", async () => {
+    const o = await org();
+    const { listAutomations, updateAutomation } = await import("@/server/domain/automations");
+    const a = (await listAutomations(o.actor)).find((x) => x.recipe === "new_lead_reply")!;
+    await updateAutomation.orThrow(o.actor, { id: a.id, enabled: true, hours: 0, channel: "sms", smsTemplate: a.smsTemplate! });
+    await saveLeadResponse.orThrow(o.actor, { ...base, speed: { ...base.speed, enabled: true } });
+    expect((await listAutomations(o.actor)).find((x) => x.recipe === "new_lead_reply")!.enabled).toBe(false);
+  });
   it("waits for a job due within the window, then sends it", async () => {
     const o = await org();
     await saveLeadResponse.orThrow(o.actor, { ...base, speed: { ...base.speed, enabled: true, delayMinutes: 1 } });
@@ -107,7 +123,7 @@ describe("speed to lead", () => {
 describe("missed-call text", () => {
   const callEvent = (o: { line: string; from: string; id: string; status?: string }) => {
     const payload = { id: `EV-${o.id}`, type: "call.completed", data: { object: { id: o.id, direction: "incoming", status: o.status ?? "missed", from: o.from, to: o.line, createdAt: new Date().toISOString() } } };
-    return handleSmsEvent("quo", { kind: "call", eventId: payload.id, callId: o.id, direction: "incoming", missed: (o.status ?? "missed") === "missed", from: o.from, to: o.line, at: new Date(), voicemail: null }, payload);
+    return handleSmsEvent("quo", { kind: "call", eventId: payload.id, callId: o.id, direction: "incoming", missed: (o.status ?? "missed") === "missed", from: o.from, to: o.line, at: new Date(), voicemail: null, ai: false }, payload);
   };
   const textEvent = (id: string, transcript: string) => handleSmsEvent("quo", { kind: "call_text", eventId: `T-${id}`, callId: id, transcript, summary: null }, {});
 
@@ -143,7 +159,7 @@ describe("missed-call text", () => {
     const caller = `+1902${rnd()}`;
     await callEvent({ line: o.line, from: caller, id: `AC${rnd()}` });
     const out = { id: `EVout-${rnd()}`, type: "call.completed", data: {} };
-    expect(await handleSmsEvent("quo", { kind: "call", eventId: out.id, callId: `AC${rnd()}`, direction: "outgoing", missed: false, from: o.line, to: caller, at: new Date(), voicemail: null }, out)).toBe("callback");
+    expect(await handleSmsEvent("quo", { kind: "call", eventId: out.id, callId: `AC${rnd()}`, direction: "outgoing", missed: false, from: o.line, to: caller, at: new Date(), voicemail: null, ai: false }, out)).toBe("callback");
     expect((await processDueLeadResponses(addMinutes(new Date(), 5))).sent).toBe(0);
     expect(sent).toHaveLength(0);
   });

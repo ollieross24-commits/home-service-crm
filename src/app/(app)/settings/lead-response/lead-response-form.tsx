@@ -11,7 +11,7 @@ import { Input, Select, Textarea } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { MISSED_DELAYS, MISSED_TEMPLATES, SPEED_DELAYS, SPEED_TEMPLATES, composeMissedText } from "@/lib/lead-response";
 import type { ResolvedLeadResponse } from "@/server/domain/lead-response";
-import { saveLeadResponseAction } from "./actions";
+import { enableCallEventsAction, saveLeadResponseAction } from "./actions";
 
 type Recent = { id: string; kind: string; status: string; detail: string | null; at: string };
 
@@ -35,7 +35,7 @@ function Row({ title, hint, on, onChange, disabled, children, icon }: { title: s
   );
 }
 
-export function LeadResponseForm({ initial, canEdit, textingReady, receivingCalls, emailReady, recent }: { initial: ResolvedLeadResponse; canEdit: boolean; textingReady: boolean; receivingCalls: boolean; emailReady: boolean; recent: Recent[] }) {
+export function LeadResponseForm({ initial, canEdit, textingReady, receivingCalls, quoOwn, emailReady, recent }: { initial: ResolvedLeadResponse; canEdit: boolean; textingReady: boolean; receivingCalls: boolean; quoOwn: boolean; emailReady: boolean; recent: Recent[] }) {
   const [c, setC] = useState(initial);
   const [pending, start] = useTransition();
   const [err, setErr] = useState<string | null>(null);
@@ -46,6 +46,14 @@ export function LeadResponseForm({ initial, canEdit, textingReady, receivingCall
       const r = await saveLeadResponseAction(c);
       if (r.ok) toast.success("Saved");
       else setErr(Object.values(r.fieldErrors ?? {}).flat()[0] ?? r.message ?? "Couldn't save");
+    });
+  const enableCalls = () =>
+    start(async () => {
+      const r = await enableCallEventsAction();
+      if (r.ok) {
+        toast.success("Call events are on");
+        location.reload();
+      } else setErr(r.message ?? "Couldn't turn on call events");
     });
   const preview = composeMissedText({ ...c.missed }, { company: "Your business", transcript: SAMPLE_VOICEMAIL });
 
@@ -100,7 +108,12 @@ export function LeadResponseForm({ initial, canEdit, textingReady, receivingCall
           <hr className="border-border" />
 
           <Row icon={<PhoneMissed className="size-4" />} title="Missed-call text" hint="When a call goes unanswered, text the caller back. If they left a voicemail, Squall reads Quo's transcript and uses it." on={c.missed.enabled} onChange={(v) => set("missed", { enabled: v })} disabled={!canEdit}>
-            {!receivingCalls && <p className="rounded-md bg-surface-2 px-3 py-2 text-[12.5px]">Squall hears about calls through Quo. Reconnect Quo under <Link href="/settings/integrations" className="text-primary hover:underline">Integrations</Link> to turn on call events. Voicemail transcripts need a Quo Business or Scale plan.</p>}
+            {!receivingCalls && (
+              <div className="space-y-2 rounded-md bg-surface-2 px-3 py-2 text-[12.5px]">
+                <p>Squall hears about missed calls through Quo, and call events aren't on yet. Voicemail and Sona transcripts need a Quo Business or Scale plan.</p>
+                {quoOwn ? <Button type="button" size="sm" onClick={enableCalls} disabled={pending || !canEdit}>Turn on call events</Button> : <Link href="/settings/integrations" className="text-primary hover:underline">Connect your Quo account under Integrations</Link>}
+              </div>
+            )}
             <div className="flex flex-wrap gap-2" role="group" aria-label="Ready-made replies">
               <button type="button" disabled={!canEdit} onClick={() => set("missed", { template: "auto" })} className={cn("rounded-full border px-3 py-1 text-[13px] hover:bg-surface-2", c.missed.template === "auto" && "border-primary bg-primary/10 text-primary")}>Pick for me</button>
               {MISSED_TEMPLATES.map((t) => (
@@ -118,6 +131,10 @@ export function LeadResponseForm({ initial, canEdit, textingReady, receivingCall
             <label className="flex items-center justify-between gap-3 text-[13.5px]">
               Use what they said in the voicemail
               <Switch checked={c.missed.useVoicemail} onCheckedChange={(v) => set("missed", { useVoicemail: v })} disabled={!canEdit} aria-label="Use the voicemail" />
+            </label>
+            <label className="flex items-center justify-between gap-3 text-[13.5px]">
+              Also text callers Sona answered
+              <Switch checked={c.missed.alsoAi} onCheckedChange={(v) => set("missed", { alsoAi: v })} disabled={!canEdit} aria-label="Also text callers Sona answered" />
             </label>
             <label className="flex items-center justify-between gap-3 text-[13.5px]">
               Send it

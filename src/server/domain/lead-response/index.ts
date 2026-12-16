@@ -22,7 +22,7 @@ type Org = typeof organizations.$inferSelect;
 export type ResolvedLeadResponse = {
   alert: { sms: boolean; email: boolean; phone: string; emailTo: string };
   speed: { enabled: boolean; delayMinutes: number; message: string };
-  missed: { enabled: boolean; delayMinutes: number; template: string; custom: string; useVoicemail: boolean };
+  missed: { enabled: boolean; delayMinutes: number; template: string; custom: string; useVoicemail: boolean; alsoAi: boolean };
 };
 
 const nearest = (n: number, options: readonly number[]) => options.reduce((a, b) => (Math.abs(b - n) < Math.abs(a - n) ? b : a));
@@ -46,7 +46,7 @@ export async function getLeadResponse(actor: Actor) {
 const saveInput = z.object({
   alert: z.object({ sms: z.boolean(), email: z.boolean(), phone: z.string().trim().max(30), emailTo: z.string().trim().max(200) }),
   speed: z.object({ enabled: z.boolean(), delayMinutes: z.number().int().min(0).max(3), message: z.string().trim().max(600) }),
-  missed: z.object({ enabled: z.boolean(), delayMinutes: z.number().int().min(1).max(3), template: z.string().refine((t) => (MISSED_TEMPLATE_KEYS as readonly string[]).includes(t), "Unknown template"), custom: z.string().trim().max(600), useVoicemail: z.boolean() }),
+  missed: z.object({ enabled: z.boolean(), delayMinutes: z.number().int().min(1).max(3), template: z.string().refine((t) => (MISSED_TEMPLATE_KEYS as readonly string[]).includes(t), "Unknown template"), custom: z.string().trim().max(600), useVoicemail: z.boolean(), alsoAi: z.boolean() }),
 });
 
 export const saveLeadResponse = defineCommand({
@@ -67,6 +67,8 @@ export const saveLeadResponse = defineCommand({
     };
     const [cur] = await tx.select({ settings: organizations.settings }).from(organizations).where(eq(organizations.id, actor.organizationId));
     await tx.update(organizations).set({ settings: { ...(cur?.settings ?? {}), leadResponse: value } }).where(eq(organizations.id, actor.organizationId));
+    // The older "instant reply" automation answers the same leads but only runs on the daily sweep: switch it off so one fast text goes out.
+    if (value.speed?.enabled) await tx.update(automations).set({ enabled: false }).where(and(eq(automations.organizationId, actor.organizationId), eq(automations.recipe, "new_lead_reply")));
     return { saved: true };
   },
 });
@@ -147,11 +149,12 @@ export async function onNewLead(e: { organizationId: string; entityId: string | 
 // ---------- Missed calls ----------
 
 /** A call nobody picked up. One job per call; a later transcript is attached before it is sent. */
-export async function recordMissedCall(orgId: string, c: { callId: string; from: string; to: string; at: Date; voicemail: string | null }) {
+export async function recordMissedCall(orgId: string, c: { callId: string; from: string; to: string; at: Date; voicemail: string | null; ai?: boolean }) {
   const org = await loadOrg(orgId);
   if (!org || org.deletedAt) return "skipped";
   const cfg = resolveLeadResponse(org.settings.leadResponse);
   if (!cfg.missed.enabled) return "off";
+  if (c.ai && !cfg.missed.alsoAi) return "ai_answered";
   if (Date.now() - c.at.getTime() > 3600_000) return "stale";
   const from = toE164(c.from);
   if (!from) return "bad_number";
@@ -184,6 +187,9 @@ export async function attachCallText(callId: string, t: { transcript: string | n
 }
 
 // ---------- Sending ----------
+
+/** A "we got your form" text is only useful soon after. The daily sweep must never send these in the middle of the night. */
+const LATE_MS = 20 * 60_000;
 
 type Job = typeof leadResponseJobs.$inferSelect;
 
@@ -236,7 +242,7 @@ async function runMissed(job: Job, org: Org): Promise<[("sent" | "skipped" | "fa
   return r.data.status === "not_sent" || r.data.status === "failed" ? ["failed", r.data.error ?? "Not sent"] : ["sent", `Texted (${template})`];
 }
 
-/** Sends everything that has come due. Jobs more than a day late are dropped: a "we got your form" text a day later is worse than none. */
+/** Sends everything that has come due. Jobs more than 20 minutes late are dropped: a "we got your form" text a day later is worse than none. */
 export async function processDueLeadResponses(now = new Date(), limit = 50) {
   const db = systemDb();
   const due = await db.select().from(leadResponseJobs).where(and(eq(leadResponseJobs.status, "pending"), lte(leadResponseJobs.dueAt, now))).orderBy(asc(leadResponseJobs.dueAt)).limit(limit);
@@ -249,7 +255,7 @@ export async function processDueLeadResponses(now = new Date(), limit = 50) {
       const org = await loadOrg(job.organizationId);
       let res: ["sent" | "skipped" | "failed", string];
       if (!org || org.deletedAt) res = ["skipped", "Business no longer active"];
-      else if (now.getTime() - job.dueAt.getTime() > 86400_000) res = ["skipped", "Too late to be useful"];
+      else if (now.getTime() - job.dueAt.getTime() > LATE_MS) res = ["skipped", "Too late to be useful"];
       else if (job.kind === "speed_to_lead") res = await runSpeed(job, org);
       else if (job.kind === "missed_call") res = await runMissed(job, org);
       else res = ["skipped", "Unknown job"];
@@ -280,7 +286,7 @@ export async function settleLeadResponses(opts: { maxWaitMs?: number; sleep?: (m
     const [next] = await systemDb()
       .select({ dueAt: leadResponseJobs.dueAt })
       .from(leadResponseJobs)
-      .where(and(eq(leadResponseJobs.status, "pending"), gt(leadResponseJobs.dueAt, new Date()), gt(leadResponseJobs.createdAt, new Date(Date.now() - 6 * 60_000))))
+      .where(and(eq(leadResponseJobs.status, "pending"), gt(leadResponseJobs.dueAt, new Date()), gt(leadResponseJobs.createdAt, new Date(Date.now() - 20_000))))
       .orderBy(asc(leadResponseJobs.dueAt))
       .limit(1);
     if (!next) break;

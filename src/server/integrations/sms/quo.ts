@@ -43,6 +43,10 @@ type QuoCall = {
   participants?: string[];
   createdAt?: string;
   answeredAt?: string | null;
+  /** Newer payloads: who was on the call, split into outside callers and the team. */
+  context?: { external?: unknown[]; workspace?: unknown[] } | null;
+  resolution?: string | null;
+  aiHandled?: string | boolean | null;
   voicemail?: { transcript?: string | null; url?: string } | string | null;
   /** Transcript: a list of spoken lines, or one block of text. */
   dialogue?: { content?: string; text?: string }[] | null;
@@ -78,14 +82,20 @@ function parseQuoCallEvent(payload: { id: string; type: string; data?: { object?
   if (t !== "call.completed" && t !== "call.missed" && t !== "call.voicemail.completed" && t !== "call.ringing") return { kind: "ignored", eventId: payload.id, type: t };
   if (t === "call.ringing") return { kind: "ignored", eventId: payload.id, type: t };
   const direction = o.direction === "outgoing" || o.direction === "outbound" ? "outgoing" : "incoming";
+  const num = (v: unknown): string | undefined => (typeof v === "string" ? v : v && typeof v === "object" ? ((v as { phoneNumber?: string; number?: string }).phoneNumber ?? (v as { number?: string }).number) : undefined);
   const to = Array.isArray(o.to) ? o.to[0] : o.to;
-  const from = o.from ?? o.participants?.[0];
-  const toNum = to ?? o.participants?.[1];
+  // Older payloads have from/to; newer ones list the outside caller and the team's number under context.
+  const incoming = direction === "incoming";
+  const ext = num(o.context?.external?.[0]);
+  const ws = num(o.context?.workspace?.[0]);
+  const from = o.from ?? o.participants?.[0] ?? (incoming ? ext : ws);
+  const toNum = to ?? o.participants?.[1] ?? (incoming ? ws : ext);
   if (!from || !toNum) return { kind: "ignored", eventId: payload.id, type: t };
   const vm = typeof o.voicemail === "string" ? o.voicemail : o.voicemail?.transcript ?? null;
-  const status = (o.status ?? "").toLowerCase();
+  const status = (o.status ?? o.resolution ?? "").toLowerCase();
+  const ai = incoming && (o.aiHandled === true || (typeof o.aiHandled === "string" && /ai|agent|sona/i.test(o.aiHandled)));
   const missed = direction === "incoming" && (t === "call.missed" || t === "call.voicemail.completed" || MISSED_STATUSES.has(status) || (t === "call.completed" && !o.answeredAt && Boolean(o.voicemail)));
-  return { kind: "call", eventId: payload.id, callId, direction, missed, from, to: toNum, at: o.createdAt ? new Date(o.createdAt) : new Date(), voicemail: vm ? vm.trim() || null : null };
+  return { kind: "call", eventId: payload.id, callId, direction, missed, from, to: toNum, at: o.createdAt ? new Date(o.createdAt) : new Date(), voicemail: vm ? vm.trim() || null : null, ai };
 }
 
 export function parseQuoEvent(payload: { id: string; type: string; data?: { object?: QuoMessage } }): SmsEvent {

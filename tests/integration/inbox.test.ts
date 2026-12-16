@@ -61,7 +61,7 @@ describe("Quo signature", () => {
     const r = parseQuoEvent({ id: "EV1", type: "message.received", data: { object: { id: "AC1", from: "+19025550100", to: ["+19025550199"], text: "Hi" } } });
     expect(r).toMatchObject({ kind: "inbound", providerMessageId: "AC1", to: "+19025550199", body: "Hi" });
     expect(parseQuoEvent({ id: "EV2", type: "message.delivered", data: { object: { id: "AC1", from: "x", to: "y" } } })).toMatchObject({ kind: "status", status: "delivered" });
-    expect(parseQuoEvent({ id: "EV3", type: "call.completed", data: { object: { id: "x", from: "x", to: "y" } } }).kind).toBe("ignored");
+    expect(parseQuoEvent({ id: "EV3", type: "call.recording.completed", data: { object: { id: "x", from: "x", to: "y" } } }).kind).toBe("ignored");
   });
 });
 

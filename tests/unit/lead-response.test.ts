@@ -53,6 +53,10 @@ describe("Quo call events", () => {
     expect(call("call.transcript.completed", { callId: "AC1", dialogue: [{ content: "Hi" }, { content: "need a quote" }] })).toMatchObject({ kind: "call_text", callId: "AC1", transcript: "Hi need a quote" });
     expect(call("call.summary.completed", { callId: "AC1", summary: ["Wants a quote", "Front windows"] })).toMatchObject({ kind: "call_text", summary: "Wants a quote Front windows" });
   });
+  it("reads the newer payload shape and AI-answered calls", () => {
+    const e = call("call.completed", { id: "AC9", direction: "incoming", resolution: "completed", aiHandled: "ai-agent", context: { external: [{ phoneNumber: "+19025550101" }], workspace: [{ phoneNumber: "+19025550999" }] } });
+    expect(e).toMatchObject({ kind: "call", from: "+19025550101", to: "+19025550999", ai: true, missed: false });
+  });
   it("ignores what it can't read instead of throwing", () => {
     expect(call("call.completed", { direction: "incoming" }).kind).toBe("ignored");
     expect(call("call.something.else", { id: "x" }).kind).toBe("ignored");

@@ -10,7 +10,7 @@ export type LeadResponseSettings = {
   /** Auto-text a new lead a few minutes after they fill in the form. */
   speed?: { enabled: boolean; delayMinutes: number; message: string };
   /** Auto-text a caller whose call nobody picked up. */
-  missed?: { enabled: boolean; delayMinutes: number; template: string; custom: string; useVoicemail: boolean };
+  missed?: { enabled: boolean; delayMinutes: number; template: string; custom: string; useVoicemail: boolean; /** Also text callers an AI agent (Sona) answered, using what it heard. */ alsoAi?: boolean };
 };
 
 /** The longest wait offered. Keeps the promise "within 5 minutes" with room to spare. */
@@ -40,7 +40,7 @@ export const MISSED_TEMPLATE_KEYS = ["auto", "custom", ...MISSED_TEMPLATES.map((
 
 export const DEFAULT_LEAD_RESPONSE = {
   speed: { enabled: false, delayMinutes: 1, message: SPEED_TEMPLATES[0].body },
-  missed: { enabled: false, delayMinutes: 2, template: "auto", custom: "", useVoicemail: true },
+  missed: { enabled: false, delayMinutes: 2, template: "auto", custom: "", useVoicemail: true, alsoAi: true },
 } as const;
 
 /** Picks the best canned reply for what the caller said, by plain keyword matching (no AI). */
