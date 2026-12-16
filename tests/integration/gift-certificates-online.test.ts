@@ -36,7 +36,9 @@ async function shop(opts: { enabled?: boolean; shipping?: boolean } = {}) {
 }
 
 const buyer = { buyerName: "Bea Buyer", buyerEmail: "bea@example.com", toName: "Sam", message: "Enjoy!", amount: "100" };
-const paid = (giftCertificateId: string, id = "evt_g1", pi = "pi_g1") => ({ kind: "payment.succeeded" as const, eventId: id, organizationId: null, invoiceId: null, giftCertificateId, checkoutRef: `cs_${giftCertificateId.slice(0, 8)}`, paymentRef: pi, amountCents: 0, tipCents: 0, feeCents: null, at: new Date() });
+const paid = (giftCertificateId: string, id = "evt_g1", pi = "pi_g1", amountCents = 10000, extra: { currency?: string | null; checkoutRef?: string } = {}) => ({ kind: "payment.succeeded" as const, eventId: id, organizationId: null, invoiceId: null, giftCertificateId, checkoutRef: extra.checkoutRef ?? `cs_${giftCertificateId.slice(0, 8)}`, paymentRef: pi, amountCents, currency: extra.currency, tipCents: 0, feeCents: null, at: new Date() });
+const refunded = (paymentRef: string, refundRef: string, amountCents: number, status: "pending" | "succeeded" | "failed" | "canceled" = "succeeded") => ({ kind: "refund.updated" as const, eventId: `evt_${refundRef}_${status}_${amountCents}`, paymentRef, refundRef, amountCents, status, at: new Date() });
+const disputed = (paymentRef: string, disputeRef: string, status: string, closed = false) => ({ kind: "dispute.updated" as const, eventId: `evt_${disputeRef}_${status}`, paymentRef, disputeRef, amountCents: 10000, status, reason: "fraudulent", evidenceDueBy: null, closed, at: new Date() });
 
 describe("gift certificates bought online", () => {
   afterEach(() => {
@@ -59,9 +61,9 @@ describe("gift certificates bought online", () => {
     const early = await redeemGiftCertificate(actor, { code: row.code, invoiceId: crypto.randomUUID() });
     expect(early.ok).toBe(false);
 
-    expect(await handleProviderEvent("stripe", "evt_g1", "checkout.session.completed", {}, paid(row.id))).toBe("processed");
+    expect(await handleProviderEvent("stripe", "evt_g1", "checkout.session.completed", {}, paid(row.id, "evt_g1", "pi_g1", 10300))).toBe("processed");
     // same payment again under another event id changes nothing
-    await handleProviderEvent("stripe", "evt_g2", "checkout.session.completed", {}, paid(row.id, "evt_g2"));
+    await handleProviderEvent("stripe", "evt_g2", "checkout.session.completed", {}, paid(row.id, "evt_g2", "pi_g1", 10300));
 
     const g = await getGiftCertificate(actor, row.id);
     expect(g.cert.status).toBe("active");
@@ -110,5 +112,81 @@ describe("gift certificates bought online", () => {
     await expect(startGiftPurchase(slug, buyer, { ip: "4.4.4.4" })).rejects.toThrow("stripe down");
     const rows = await systemDb().select().from(giftCertificates).where(eq(giftCertificates.organizationId, actor.organizationId));
     expect(rows).toHaveLength(0);
+  });
+});
+
+describe("gift certificate sales can't be cheated", () => {
+  afterEach(() => {
+    setPaymentProviderForTests(null);
+    seen.length = 0;
+  });
+
+  async function pending(ip: string, opts: { shipped?: boolean } = {}) {
+    setPaymentProviderForTests(fake);
+    const s = await shop();
+    await startGiftPurchase(s.slug, opts.shipped ? { ...buyer, delivery: "shipped", ship: { name: "Sam", line1: "1 Main St", line2: "", city: "Summerside", province: "PE", postalCode: "C1N 1A1", country: "" } } : buyer, { ip });
+    const [row] = await systemDb().select().from(giftCertificates).where(eq(giftCertificates.organizationId, s.actor.organizationId));
+    const status = async () => (await systemDb().select().from(giftCertificates).where(eq(giftCertificates.id, row.id)))[0];
+    const send = (ev: Parameters<typeof handleProviderEvent>[4]) => handleProviderEvent("stripe", (ev as { eventId: string }).eventId, "x", {}, ev);
+    return { ...s, row, status, send };
+  }
+
+  it("an underpaid, wrong-currency or wrong-checkout confirmation never activates it", async () => {
+    const { actor, row, status, send } = await pending("5.5.5.5");
+    await send(paid(row.id, "evt_low", "pi_low", 9999));
+    await send(paid(row.id, "evt_cur", "pi_cur", 10000, { currency: "usd" }));
+    await send(paid(row.id, "evt_cs", "pi_cs", 10000, { checkoutRef: "cs_somebody_elses" }));
+    expect((await status()).status).toBe("pending_payment");
+    expect((await status()).paymentRef).toBeNull();
+    expect((await trialBalance(actor)).debitCents).toBe(0);
+    const early = await redeemGiftCertificate(actor, { code: row.code, invoiceId: crypto.randomUUID() });
+    expect(early.ok).toBe(false);
+    // the full price, in the shop's currency, from its own checkout, does
+    await send(paid(row.id, "evt_ok", "pi_ok", 10000, { currency: "cad" }));
+    expect((await status()).status).toBe("active");
+  });
+
+  it("a full refund in Stripe takes the certificate out of use, once, and the books balance", async () => {
+    const { actor, row, status, send } = await pending("6.6.6.6", { shipped: true });
+    await send(paid(row.id, "evt_a", "pi_a", 10300));
+    await send(refunded("pi_a", "re_1", 10300, "pending"));
+    expect((await status()).status).toBe("active");
+    await send(refunded("pi_a", "re_1", 10300));
+    await send({ ...refunded("pi_a", "re_1", 10300), eventId: "evt_dup" });
+    const after = await status();
+    expect(after.status).toBe("void");
+    expect(after.valueCents).toBe(0);
+    const tb = await trialBalance(actor);
+    expect(tb.balanced).toBe(true);
+    const use = await redeemGiftCertificate(actor, { code: row.code, invoiceId: crypto.randomUUID() });
+    expect(use.ok).toBe(false);
+  });
+
+  it("a partial refund takes only that much off, and shipping is refunded first", async () => {
+    const { row, status, send } = await pending("7.7.7.7", { shipped: true });
+    await send(paid(row.id, "evt_b", "pi_b", 10300));
+    await send(refunded("pi_b", "re_ship", 300));
+    expect(await status()).toMatchObject({ status: "active", valueCents: 10000 });
+    await send(refunded("pi_b", "re_part", 2500));
+    expect(await status()).toMatchObject({ status: "active", valueCents: 7500 });
+  });
+
+  it("a dispute takes the certificate out of use, and winning it puts the value back", async () => {
+    const { actor, row, status, send } = await pending("8.8.8.8");
+    await send(paid(row.id, "evt_c", "pi_c", 10000));
+    await send(disputed("pi_c", "dp_1", "warning_needs_response"));
+    expect((await status()).status).toBe("active"); // an inquiry doesn't pull funds
+    await send(disputed("pi_c", "dp_1", "needs_response"));
+    expect(await status()).toMatchObject({ status: "void", valueCents: 0 });
+    await send(disputed("pi_c", "dp_1", "won", true));
+    expect(await status()).toMatchObject({ status: "active", valueCents: 10000 });
+    expect((await trialBalance(actor)).balanced).toBe(true);
+  });
+
+  it("a refund reported by a different Stripe account is ignored", async () => {
+    const { row, status, send } = await pending("9.9.9.9");
+    await send(paid(row.id, "evt_d", "pi_d", 10000));
+    await handleProviderEvent("stripe", "evt_other", "x", {}, refunded("pi_d", "re_other", 10000), "acct_someone_else");
+    expect((await status()).status).toBe("active");
   });
 });

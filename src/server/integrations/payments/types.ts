@@ -34,7 +34,7 @@ export type GiftCheckoutRequest = {
 export type CheckoutSession = { url: string; ref: string };
 
 export type ProviderEvent =
-  | { kind: "payment.succeeded"; eventId: string; organizationId: string | null; invoiceId: string | null; checkoutRef: string | null; paymentRef: string; amountCents: number; tipCents: number; feeCents: number | null; at: Date; card?: { brand: string; last4: string; expMonth: number; expYear: number } | null; providerCustomerId?: string | null; paymentMethodId?: string | null; giftCertificateId?: string | null }
+  | { kind: "payment.succeeded"; eventId: string; organizationId: string | null; invoiceId: string | null; checkoutRef: string | null; paymentRef: string; amountCents: number; tipCents: number; feeCents: number | null; at: Date; card?: { brand: string; last4: string; expMonth: number; expYear: number } | null; providerCustomerId?: string | null; paymentMethodId?: string | null; giftCertificateId?: string | null; currency?: string | null }
   | { kind: "payment.failed"; eventId: string; organizationId: string | null; invoiceId: string | null; checkoutRef: string | null; paymentRef: string; amountCents: number; reason: string; at: Date }
   | { kind: "refund.updated"; eventId: string; paymentRef: string; refundRef: string; amountCents: number; status: "pending" | "succeeded" | "failed" | "canceled"; at: Date }
   | { kind: "dispute.updated"; eventId: string; paymentRef: string; disputeRef: string; amountCents: number; status: string; reason: string | null; evidenceDueBy: Date | null; closed: boolean; at: Date }

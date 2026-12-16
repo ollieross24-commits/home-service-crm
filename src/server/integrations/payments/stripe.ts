@@ -105,6 +105,7 @@ function normalize(event: Stripe.Event): ProviderEvent {
         checkoutRef: s.id,
         paymentRef: pi,
         amountCents: (s.amount_total ?? 0) - tip,
+        currency: s.currency ?? null,
         tipCents: tip,
         feeCents: null,
         at,

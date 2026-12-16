@@ -20,6 +20,19 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-gift-payment-safety",
+    date: "2026-12-16",
+    title: "Gift certificates sold online are locked down",
+    summary: "An online gift certificate can only be used once the full price has really been paid.",
+    items: [
+      "It stays unusable until Stripe confirms the full amount in your currency. A short payment never turns it on.",
+      "If you refund the sale in Stripe, that much comes off the certificate's balance. A full refund cancels it.",
+      "If a bank dispute pulls the money back, the certificate is cancelled. If you win the dispute, the balance comes back.",
+      "The buyer's print link stops working for a cancelled certificate.",
+    ],
+    href: "/gift-certificates",
+  },
+  {
     id: "2026-12-whats-new",
     date: "2026-12-16",
     title: "A What's new page",

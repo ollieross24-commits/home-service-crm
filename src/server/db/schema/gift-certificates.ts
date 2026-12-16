@@ -47,6 +47,11 @@ export const giftCertificates = pgTable(
     paymentRef: text("payment_ref"),
     providerAccount: text("provider_account"),
     paidAt: tstz("paid_at"),
+    /**
+     * Money Stripe took back from an online sale (refunds and disputes), keyed by Stripe's refund or dispute id.
+     * `amount` is what was taken back; `taken` is how much of that came off the certificate's value.
+     */
+    reversals: jsonb("reversals").$type<Record<string, { amount: number; taken: number }>>().notNull().default({}),
     createdBy: uuid("created_by").references(() => user.id),
     ...timestamps(),
   },

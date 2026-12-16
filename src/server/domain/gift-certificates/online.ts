@@ -143,7 +143,7 @@ export async function startGiftPurchase(slug: string, raw: GiftPurchaseInput, me
  * Stripe says the payment went through: the certificate becomes usable, the sale is booked, and the buyer gets their copy.
  * Safe to call again for the same payment: only the first call does anything.
  */
-export async function completeGiftPurchase(ev: { giftCertificateId: string; account: string | null; paymentRef: string; checkoutRef: string | null; at: Date }): Promise<string | null> {
+export async function completeGiftPurchase(ev: { giftCertificateId: string; account: string | null; paymentRef: string; checkoutRef: string | null; amountCents: number; currency?: string | null; at: Date }): Promise<string | null> {
   const db = systemDb();
   const [found] = await db.select().from(giftCertificates).where(eq(giftCertificates.id, ev.giftCertificateId));
   if (!found) return null;
@@ -155,6 +155,15 @@ export async function completeGiftPurchase(ev: { giftCertificateId: string; acco
     if (!lock) return null;
     const [c] = await tx.select().from(giftCertificates).where(eq(giftCertificates.id, found.id));
     if (c.status !== "pending_payment") return null;
+    // Only this sale's own checkout may confirm it, and only if it really brought in the full price in the right currency.
+    const owed = (c.valueCents ?? 0) + c.shippingCents;
+    const wrongSession = !!(c.checkoutRef && ev.checkoutRef && c.checkoutRef !== ev.checkoutRef);
+    const wrongCurrency = !!(ev.currency && ev.currency.toLowerCase() !== c.currency.toLowerCase());
+    if (wrongSession || wrongCurrency || ev.amountCents < owed) {
+      console.error(`gift certificate ${c.code}: refused to activate (paid ${ev.amountCents} ${ev.currency ?? ""}, expected ${owed} ${c.currency})`);
+      await tx.execute(sql`insert into domain_events (organization_id, type, entity_type, entity_id, payload) values (${orgId}, 'gift_certificate.payment_mismatch', 'gift_certificate', ${c.id}, ${JSON.stringify({ code: c.code, expectedCents: owed, paidCents: ev.amountCents, currency: ev.currency ?? null, wrongSession })}::jsonb)`);
+      return null;
+    }
     const [o] = await tx.select({ tz: organizations.timezone }).from(organizations).where(eq(organizations.id, orgId));
     const date = localParts(ev.at, o.tz).date;
     const [updated] = await tx
@@ -181,6 +190,58 @@ export async function completeGiftPurchase(ev: { giftCertificateId: string; acco
   if (!done) return orgId;
   await deliverPurchase(done).catch((e) => console.error("gift certificate email failed", e));
   return orgId;
+}
+
+/**
+ * Stripe took money back from an online gift sale (a refund, or a dispute that pulled the funds).
+ * The certificate loses that much usable value so a buyer can't keep what they got their money back for.
+ * `key` names the refund or dispute; the same key can be reported again as it changes (a dispute won puts the value back).
+ * Returns null when no gift certificate was paid with this payment, so the caller can carry on as for an invoice.
+ */
+export async function reverseGiftPurchase(ev: { paymentRef: string; account: string | null; key: string; amountCents: number; at: Date }): Promise<{ orgId: string } | null> {
+  if (!ev.paymentRef) return null;
+  const db = systemDb();
+  const [found] = await db.select().from(giftCertificates).where(eq(giftCertificates.paymentRef, ev.paymentRef));
+  if (!found) return null;
+  if ((found.providerAccount ?? null) !== ev.account) return { orgId: found.organizationId };
+  const orgId = found.organizationId;
+  await withSystemTenant({ organizationId: orgId }, async (tx) => {
+    const [lock] = await tx.execute<{ id: string }>(sql`select id from gift_certificates where id = ${found.id} and organization_id = ${orgId} for update`);
+    if (!lock) return;
+    const [c] = await tx.select().from(giftCertificates).where(eq(giftCertificates.id, found.id));
+    if (c.status === "pending_payment" || c.status === "draft") return;
+    const entries = { ...(c.reversals ?? {}) };
+    const before = entries[ev.key] ?? { amount: 0, taken: 0 };
+    if (before.amount === ev.amountCents) return;
+    const sumBefore = Object.values(entries).reduce((n, e) => n + e.amount, 0);
+    const sumAfter = sumBefore - before.amount + ev.amountCents;
+    const takenBefore = Object.values(entries).reduce((n, e) => n + e.taken, 0);
+    // The first dollars handed back are the shipping; only what's beyond that comes off the certificate.
+    const originalValue = (c.valueCents ?? 0) + takenBefore;
+    const target = Math.min(originalValue - c.usedCents, Math.min(originalValue, Math.max(0, sumAfter - c.shippingCents)));
+    const delta = Math.max(0, target) - takenBefore;
+    entries[ev.key] = { amount: ev.amountCents, taken: before.taken + delta };
+    const newValue = (c.valueCents ?? 0) - delta;
+    const left = newValue - c.usedCents;
+    let status = c.status;
+    if (left <= 0) status = c.usedCents > 0 ? "used" : "void";
+    else if (delta < 0 && (c.status === "void" || c.status === "used")) status = "active";
+    await tx.update(giftCertificates).set({ reversals: entries, valueCents: newValue, status }).where(eq(giftCertificates.id, c.id));
+
+    const change = ev.amountCents - before.amount; // money out of (or back into) the Stripe balance
+    const [o] = await tx.select({ tz: organizations.timezone }).from(organizations).where(eq(organizations.id, orgId));
+    const signed = (account: string, debit: number) => (debit >= 0 ? { account, debit } : { account, credit: -debit });
+    await post(tx, orgId, {
+      date: localParts(ev.at, o.tz).date,
+      memo: `Gift certificate ${c.code}: ${ev.key.startsWith("dp:") ? "dispute" : "refund"} taken back from the sale`,
+      sourceType: "gift_certificate",
+      sourceId: c.id,
+      sourceEvent: `reversal:${ev.key}:${before.amount}>${ev.amountCents}`,
+      lines: [signed("stripe", -change), signed("gift_certificates", delta), signed("revenue", change - delta)],
+    });
+    await tx.execute(sql`insert into domain_events (organization_id, type, entity_type, entity_id, payload) values (${orgId}, 'gift_certificate.reversed', 'gift_certificate', ${c.id}, ${JSON.stringify({ code: c.code, key: ev.key, amountCents: ev.amountCents, takenCents: delta, status })}::jsonb)`);
+  });
+  return { orgId };
 }
 
 /** The buyer's receipt (with the printable certificate attached), a copy for the person it's for, and a heads-up to staff. */

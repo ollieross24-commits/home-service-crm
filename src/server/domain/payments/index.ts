@@ -270,7 +270,7 @@ async function applyEvent(ev: ProviderEvent, account: string | null): Promise<st
   if (ev.kind === "payment.succeeded" && ev.giftCertificateId) {
     // A gift certificate bought on the business's website, not tied to an invoice.
     const { completeGiftPurchase } = await import("../gift-certificates/online");
-    return completeGiftPurchase({ giftCertificateId: ev.giftCertificateId, account, paymentRef: ev.paymentRef, checkoutRef: ev.checkoutRef, at: ev.at });
+    return completeGiftPurchase({ giftCertificateId: ev.giftCertificateId, account, paymentRef: ev.paymentRef, checkoutRef: ev.checkoutRef, amountCents: ev.amountCents, currency: ev.currency, at: ev.at });
   }
 
   if (ev.kind === "payment.succeeded" || ev.kind === "payment.failed") {
@@ -325,6 +325,14 @@ async function applyEvent(ev: ProviderEvent, account: string | null): Promise<st
       }
     });
     return orgId;
+  }
+
+  if (ev.kind === "refund.updated" || ev.kind === "dispute.updated") {
+    // A gift certificate sold online isn't tied to an invoice payment: take the money back off the certificate itself.
+    const { reverseGiftPurchase } = await import("../gift-certificates/online");
+    const amountCents = ev.kind === "refund.updated" ? (ev.status === "succeeded" ? ev.amountCents : 0) : ["needs_response", "under_review", "lost"].includes(ev.status) ? ev.amountCents : 0;
+    const gift = await reverseGiftPurchase({ paymentRef: ev.paymentRef, account, key: ev.kind === "refund.updated" ? `re:${ev.refundRef}` : `dp:${ev.disputeRef}`, amountCents, at: ev.at });
+    if (gift) return gift.orgId;
   }
 
   if (ev.kind === "refund.updated") {
