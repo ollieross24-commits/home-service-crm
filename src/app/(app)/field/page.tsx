@@ -12,6 +12,7 @@ import { jobsWeather } from "@/server/domain/weather";
 import { startOfWeek } from "date-fns";
 import { can } from "@/server/domain/_core/actor";
 import { formatInTz, greeting } from "@/lib/dates";
+import { quoStatus } from "@/server/integrations/sms/quo-connect";
 import { FieldDay } from "./field-day";
 
 export const metadata: Metadata = { title: "My day" };
@@ -92,6 +93,8 @@ export default async function FieldPage() {
   const todo = onboarding.items.filter(
     (i) => i.required && !doneIds.has(i.id),
   ).length;
+  // Texting from the business number needs Quo connected and permission to send; otherwise the buttons open the phone's own messages.
+  const quo = can(actor, "inbox.send") && (await quoStatus(actor.organizationId)).connected;
   const entry = can(actor, "team.time_clock")
     ? await currentEntry(actor)
     : null;
@@ -113,6 +116,7 @@ export default async function FieldPage() {
     <FieldDay
       company={actor.organizationName}
       techName={actor.userName}
+      quo={quo}
       heading={`${greeting(actor.timezone)}, ${actor.userName.split(" ")[0]}`}
       date={formatInTz(new Date(), actor.timezone, "EEEE, MMMM d")}
       tz={actor.timezone}

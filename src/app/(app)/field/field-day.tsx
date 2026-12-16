@@ -76,9 +76,11 @@ export function FieldDay({
   weather,
   company,
   techName,
+  quo,
 }: {
   company: string;
   techName: string;
+  quo: boolean;
   heading: string;
   date: string;
   tz: string;
@@ -212,6 +214,7 @@ export function FieldDay({
                     currency={pay?.currency ?? "CAD"}
                     company={company}
                     techName={techName}
+                    quo={quo}
                   />
                 ))}
               </ol>
@@ -601,9 +604,11 @@ function FieldJob({
   currency,
   company,
   techName,
+  quo,
 }: {
   company: string;
   techName: string;
+  quo: boolean;
   job: J;
   weather?: WxView;
   tz: string;
@@ -709,7 +714,7 @@ function FieldJob({
           )}
         </div>
         {e164 && ["scheduled", "rescheduled", "en_route"].includes(job.status) && (
-          <OnMyWayText phone={e164} customerName={job.customerName} techName={techName} company={company} address={job.address} lat={job.lat} lng={job.lng} />
+          <OnMyWayText jobId={job.id} quo={quo} phone={e164} customerName={job.customerName} techName={techName} company={company} address={job.address} lat={job.lat} lng={job.lng} />
         )}
         {!done && (
           <div className="border-t border-border p-3">
