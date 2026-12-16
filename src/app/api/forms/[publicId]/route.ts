@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { getPublicForm, submitForm, type FormPhoto } from "@/server/domain/forms";
 
+// Speed-to-lead and missed-call texts wait out their delay inside this request (Next `after`), so the function must be allowed to live that long.
+export const maxDuration = 300;
+
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type" };
 
 /** The form's questions and look, for the embed script that draws it on the customer's own website. */

@@ -201,7 +201,8 @@ async function runSpeed(job: Job, org: Org): Promise<[("sent" | "skipped" | "fai
   if (!lead || lead.deletedAt) return ["skipped", "Lead no longer exists"];
   if (!toE164(lead.phone)) return ["skipped", "The lead gave no mobile number"];
   // Somebody already texted or called them while the timer ran: don't talk over a person.
-  if (await hasHumanReply(org.id, lead.phone!, job.createdAt)) return ["skipped", "You already replied to them"];
+  // Anyone on the team (or another automation) who texted them from 10 minutes before they filled in the form until now.
+  if (await hasHumanReply(org.id, lead.phone!, new Date(job.createdAt.getTime() - 10 * 60_000))) return ["skipped", "You already messaged them"];
   const body = renderTemplate(cfg.speed.message, { first_name: (lead.firstName ?? lead.displayName ?? "").split(" ")[0] || "there", company: org.name });
   const r = await sendSms(systemActor(org), { phone: lead.phone!, body, category: "speed_to_lead" });
   if (!r.ok) return ["skipped", r.error.message];

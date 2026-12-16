@@ -4,6 +4,9 @@ import { getConnection } from "@/server/integrations/credentials";
 import type { QuoMeta, QuoSecret } from "@/server/integrations/sms/quo-connect";
 import { handleSmsEvent } from "@/server/domain/inbox";
 
+// Speed-to-lead and missed-call texts wait out their delay inside this request (Next `after`), so the function must be allowed to live that long.
+export const maxDuration = 300;
+
 // Quo webhook for one business that connected its own Quo account. Signed with that business's own secret.
 export async function POST(req: Request, { params }: { params: Promise<{ org: string }> }) {
   const { org } = await params;

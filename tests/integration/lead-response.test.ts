@@ -85,7 +85,7 @@ describe("speed to lead", () => {
     const r = await processDueLeadResponses(addMinutes(new Date(), 2));
     expect(r.sent).toBe(0);
     expect(sent).toHaveLength(0);
-    expect((await jobs(o.actor.organizationId, "speed_to_lead")).at(-1)?.detail).toMatch(/already replied/i);
+    expect((await jobs(o.actor.organizationId, "speed_to_lead")).at(-1)?.detail).toMatch(/already messaged/i);
   });
   it("never sends a text that is more than 20 minutes late", async () => {
     const o = await org();

@@ -3,6 +3,9 @@ import { notFound } from "next/navigation";
 import { getQuoteForm } from "@/server/domain/quote-form";
 import { QuoteForm } from "./quote-form";
 
+// Speed-to-lead and missed-call texts wait out their delay inside this request (Next `after`), so the function must be allowed to live that long.
+export const maxDuration = 300;
+
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const f = await getQuoteForm((await params).slug);
   return { title: f ? `Request a quote · ${f.org.name}` : "Request a quote" };
