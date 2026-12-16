@@ -1,5 +1,5 @@
 import "server-only";
-import { quoKeyFor } from "@/server/integrations/sms/quo-connect";
+import { ensureQuoNumbers, quoKeyFor } from "@/server/integrations/sms/quo-connect";
 import { z } from "zod";
 import { and, asc, desc, eq, gt, ilike, inArray, isNull, or, sql } from "drizzle-orm";
 import { systemDb, withSystemTenant, type Tx } from "@/server/db/client";
@@ -203,17 +203,19 @@ const recordOutbound = defineCommand({
       const [cust] = await tx.select({ smsOptIn: customers.smsOptIn }).from(customers).where(eq(customers.id, conv.customerId));
       if (cust && !cust.smsOptIn) throw precondition("This customer has opted out of texts (replied STOP). They need to text START to opt back in.");
     }
-    const [num] = await tx
+    // The number this conversation already uses, when it's still active; otherwise the business's first active number
+    // (a conversation can point at a number that was later disconnected or re-added).
+    const activeNumbers = await tx
       .select()
       .from(messagingNumbers)
-      .where(and(eq(messagingNumbers.organizationId, actor.organizationId), eq(messagingNumbers.active, true), conv.numberId ? eq(messagingNumbers.id, conv.numberId) : undefined))
-      .orderBy(asc(messagingNumbers.createdAt))
-      .limit(1);
+      .where(and(eq(messagingNumbers.organizationId, actor.organizationId), eq(messagingNumbers.active, true)))
+      .orderBy(asc(messagingNumbers.createdAt));
+    const num = activeNumbers.find((n) => n.id === conv.numberId) ?? activeNumbers[0];
     const [m] = await tx
       .insert(messages)
       .values({ organizationId: actor.organizationId, conversationId: conv.id, direction: "outbound", body: input.body, status: "queued", provider: "quo", sentBy: actor.userId, category: input.category })
       .returning({ id: messages.id });
-    await tx.update(conversations).set({ lastMessageAt: new Date(), lastMessagePreview: preview(input.body), unreadCount: 0, numberId: conv.numberId ?? num?.id ?? null }).where(eq(conversations.id, conv.id));
+    await tx.update(conversations).set({ lastMessageAt: new Date(), lastMessagePreview: preview(input.body), unreadCount: 0, numberId: num?.id ?? null }).where(eq(conversations.id, conv.id));
     await emit({ type: "sms.queued", entityType: "message", entityId: m.id, payload: { conversationId: conv.id, category: input.category } });
     return { messageId: m.id, conversationId: conv.id, to: conv.contactPhone, from: num?.e164 ?? null, fromNumberId: num?.providerNumberId ?? null, body: input.body };
   },
@@ -226,6 +228,8 @@ export type SendSmsResult = { messageId: string; conversationId: string; status:
  * with status `not_sent` and the reason — it's never shown as sent.
  */
 export async function sendSms(actor: Actor, raw: z.input<typeof sendInput>): Promise<Result<SendSmsResult>> {
+  // Quo is connected but its numbers never reached this business (or were deactivated): pull them in before sending.
+  await ensureQuoNumbers(actor.organizationId).catch(() => null);
   const rec = await recordOutbound(actor, raw);
   if (!rec.ok) return rec;
   const { messageId, conversationId, to, from, fromNumberId, body } = rec.data;
