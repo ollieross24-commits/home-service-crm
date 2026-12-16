@@ -21,3 +21,4 @@ export * from "./snow";
 export * from "./staff-agreements";
 export * from "./outbound";
 export * from "./lead-response";
+export * from "./gift-certificates";

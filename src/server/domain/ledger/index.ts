@@ -18,6 +18,7 @@ export const DEFAULT_ACCOUNTS: { code: string; name: string; type: "asset" | "li
   { code: "2100", name: "GST/HST collected", type: "liability", key: "hst_payable" },
   { code: "2200", name: "Tips owed to crew", type: "liability", key: "tips_payable" },
   { code: "2300", name: "Payroll liabilities", type: "liability", key: "payroll_liabilities" },
+  { code: "2400", name: "Gift certificates owed", type: "liability", key: "gift_certificates" },
   { code: "3000", name: "Owner's equity", type: "equity", key: "equity" },
   { code: "3100", name: "Owner's draws", type: "equity", key: "draws" },
   { code: "4000", name: "Service revenue", type: "income", key: "revenue" },

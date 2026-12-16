@@ -63,6 +63,8 @@ export type OrgSettings = {
   referrals?: { enabled: boolean; reward?: string };
   /** Instant owner alert on a new lead, the speed-to-lead text and the missed-call text. */
   leadResponse?: import("@/lib/lead-response").LeadResponseSettings;
+  /** Printable gift certificates: design, and whether customers can buy them on the website. */
+  giftCertificates?: import("@/lib/gift-certificates").GiftCertSettings;
   /** Monthly completed-revenue goal shown on the dashboard. */
   monthlyRevenueGoalCents?: number;
   /** A made-up business for looking around: never sends texts or emails, can't take card payments. */

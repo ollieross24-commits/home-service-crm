@@ -512,6 +512,13 @@
       "when": 1797420303314,
       "tag": "0072_lead_response",
       "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1797448988891,
+      "tag": "0073_gift_certificates",
+      "breakpoints": true
     }
   ]
 }

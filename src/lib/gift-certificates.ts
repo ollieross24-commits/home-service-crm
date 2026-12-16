@@ -1,0 +1,111 @@
+import { randomInt } from "node:crypto";
+
+/** Design and online-sales settings for a business's gift certificates. Everything has a default, so nothing is required. */
+export type GiftCertSettings = {
+  /** Letters at the start of every number, like RW in RW-AB12-CD34. */
+  prefix?: string;
+  /** Main colour of the certificate, as #rrggbb. */
+  color?: string;
+  headline?: string;
+  /** The line under the amount. {company} becomes the business name. */
+  goodToward?: string;
+  /** Small line of services along the bottom of the front. */
+  services?: string;
+  /** Short line under the logo. */
+  tagline?: string;
+  terms?: string;
+  /** The first line of "how to use it". */
+  bookLine?: string;
+  /** Print an "Authorized by" signature line on the back. */
+  signatureLine?: boolean;
+  online?: {
+    enabled?: boolean;
+    /** Amounts offered as quick picks, in whole dollars. */
+    amounts?: number[];
+    allowCustom?: boolean;
+    minDollars?: number;
+    maxDollars?: number;
+    shippingEnabled?: boolean;
+    shippingDollars?: number;
+    intro?: string;
+  };
+};
+
+export const GIFT_COLORS: { name: string; hex: string }[] = [
+  { name: "Navy", hex: "#1f4373" },
+  { name: "Teal", hex: "#0f766e" },
+  { name: "Forest", hex: "#2f6b3a" },
+  { name: "Charcoal", hex: "#2e3440" },
+  { name: "Burgundy", hex: "#7a2336" },
+  { name: "Plum", hex: "#5b3a7e" },
+  { name: "Copper", hex: "#a0522d" },
+];
+
+export type ResolvedGiftSettings = Required<Omit<GiftCertSettings, "online">> & { online: Required<NonNullable<GiftCertSettings["online"]>> };
+
+/** Two or three capital letters from the business name: "Ross' Washes" gives RW. */
+export function defaultPrefix(name: string) {
+  const words = name.replace(/[^A-Za-z0-9 ]/g, " ").split(/\s+/).filter(Boolean);
+  const letters = (words.length > 1 ? words.slice(0, 3).map((w) => w[0]) : [...(words[0] ?? "GC")].slice(0, 2)).join("").toUpperCase();
+  return letters.length >= 2 ? letters : "GC";
+}
+
+export function resolveGiftSettings(raw: GiftCertSettings | undefined, orgName: string): ResolvedGiftSettings {
+  const o = raw?.online ?? {};
+  const hex = (v: string | undefined, d: string) => (v && /^#[0-9a-fA-F]{6}$/.test(v) ? v : d);
+  const amounts = (o.amounts ?? []).filter((n) => Number.isFinite(n) && n >= 1 && n <= 100000).map((n) => Math.round(n));
+  return {
+    prefix: (raw?.prefix ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4) || defaultPrefix(orgName),
+    color: hex(raw?.color, GIFT_COLORS[0].hex),
+    headline: raw?.headline?.trim() || "Gift certificate",
+    goodToward: raw?.goodToward?.trim() || "Good toward any {company} service",
+    services: raw?.services?.trim() ?? "",
+    tagline: raw?.tagline?.trim() ?? "",
+    terms: raw?.terms?.trim() || "No expiry date. Not redeemable for cash.",
+    bookLine: raw?.bookLine?.trim() || "Text to book:",
+    signatureLine: raw?.signatureLine ?? true,
+    online: {
+      enabled: o.enabled ?? false,
+      amounts: amounts.length ? [...new Set(amounts)].sort((a, b) => a - b).slice(0, 8) : [50, 100, 150, 250],
+      allowCustom: o.allowCustom ?? true,
+      minDollars: Math.max(1, Math.round(o.minDollars ?? 25)),
+      maxDollars: Math.min(100000, Math.max(Math.round(o.minDollars ?? 25), Math.round(o.maxDollars ?? 1000))),
+      shippingEnabled: o.shippingEnabled ?? false,
+      shippingDollars: Math.max(0, Math.min(500, o.shippingDollars ?? 3)),
+      intro: o.intro?.trim() ?? "",
+    },
+  };
+}
+
+/** No 0/O, 1/I/L, so a code is easy to read out over the phone. */
+const ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+
+export function makeCode(prefix: string) {
+  const raw = Array.from({ length: 8 }, () => ALPHABET[randomInt(ALPHABET.length)]).join("");
+  return `${prefix}-${raw.slice(0, 4)}-${raw.slice(4)}`;
+}
+
+/** Lets someone type a code loosely (lowercase, spaces, missing dashes) and still find it. */
+export function normalizeCode(input: string) {
+  const s = input.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  const m = /^([A-Z0-9]{2,4})([A-Z0-9]{4})([A-Z0-9]{4})$/.exec(s);
+  return m ? `${m[1]}-${m[2]}-${m[3]}` : input.trim().toUpperCase();
+}
+
+export type GiftStatus = "draft" | "pending_payment" | "active" | "used" | "void";
+
+export function remainingCents(c: { valueCents: number | null; usedCents: number }) {
+  return Math.max(0, (c.valueCents ?? 0) - c.usedCents);
+}
+
+/** Darkens (negative) or lightens (positive) a #rrggbb colour by a fraction, for the certificate's gradient. */
+export function shade(hex: string, amount: number) {
+  const n = parseInt(hex.slice(1), 16);
+  const ch = (v: number) => Math.max(0, Math.min(255, Math.round(amount < 0 ? v * (1 + amount) : v + (255 - v) * amount)));
+  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(ch);
+  return `#${[r, g, b].map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+}
+
+export function fillCompany(text: string, company: string) {
+  return text.replace(/\{company\}/gi, company);
+}
