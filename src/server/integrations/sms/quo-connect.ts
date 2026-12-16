@@ -149,19 +149,21 @@ export async function enableQuoCallEvents(organizationId: string) {
  * connect time, deactivated, or moved to a sibling business). Reads the numbers from Quo with the saved key and adds the
  * ones that aren't actively held by another business. Does nothing when a number is already active.
  */
-export async function ensureQuoNumbers(organizationId: string) {
+export async function ensureQuoNumbers(organizationId: string, userId?: string | null) {
   const db = systemDb();
   const [have] = await db.select({ id: messagingNumbers.id }).from(messagingNumbers).where(and(eq(messagingNumbers.organizationId, organizationId), eq(messagingNumbers.provider, "quo"), eq(messagingNumbers.active, true))).limit(1);
   if (have) return 0;
   const c = await getConnection<QuoMeta, QuoSecret>(organizationId, "quo").catch(() => null);
   if (!c?.secret?.apiKey) return 0;
   const list = await quo<{ data?: QuoNumber[] }>(c.secret.apiKey, "/phone-numbers");
+  // Same rule as connecting: a number held by another business moves here only when the sender owns that business too.
+  const owned = userId ? new Set((await listMyBusinesses(userId)).filter((b) => b.roleKey === "owner").map((b) => b.id)) : new Set<string>();
   let added = 0;
   for (const n of list.data ?? []) {
     const e164 = toE164(n.number ?? n.phoneNumber ?? n.formattedNumber ?? "");
     if (!e164) continue;
     const [taken] = await db.select({ org: messagingNumbers.organizationId, active: messagingNumbers.active }).from(messagingNumbers).where(and(eq(messagingNumbers.provider, "quo"), eq(messagingNumbers.e164, e164)));
-    if (taken && taken.org !== organizationId && taken.active) continue;
+    if (taken && taken.org !== organizationId && taken.active && !owned.has(taken.org)) continue;
     await db
       .insert(messagingNumbers)
       .values({ organizationId, provider: "quo", e164, providerNumberId: n.id, label: n.name ?? null, active: true })

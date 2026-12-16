@@ -229,7 +229,7 @@ export type SendSmsResult = { messageId: string; conversationId: string; status:
  */
 export async function sendSms(actor: Actor, raw: z.input<typeof sendInput>): Promise<Result<SendSmsResult>> {
   // Quo is connected but its numbers never reached this business (or were deactivated): pull them in before sending.
-  await ensureQuoNumbers(actor.organizationId).catch(() => null);
+  await ensureQuoNumbers(actor.organizationId, actor.userId).catch(() => null);
   const rec = await recordOutbound(actor, raw);
   if (!rec.ok) return rec;
   const { messageId, conversationId, to, from, fromNumberId, body } = rec.data;
