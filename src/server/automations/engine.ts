@@ -122,6 +122,11 @@ export async function scheduleFromEvent(e: { organizationId: string; type: strin
   if (!map || !e.entityId) return "skipped" as const;
   // Only leads that came in by themselves (website form), not ones staff typed in.
   if (map.recipe === "new_lead_reply" && e.actorUserId) return "skipped" as const;
+  // "Speed to lead" (Settings -> Lead response) answers the same leads within minutes; this older automation only runs on the daily sweep, so never both.
+  if (map.recipe === "new_lead_reply") {
+    const [o] = await systemDb().select({ settings: organizations.settings }).from(organizations).where(eq(organizations.id, e.organizationId));
+    if (o?.settings.leadResponse?.speed?.enabled) return "skipped" as const;
+  }
   const a = await enabled(e.organizationId, map.recipe);
   if (!a) return "skipped" as const;
   // A storm run makes a job per property: no review request after every shovelled walk.

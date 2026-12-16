@@ -139,9 +139,7 @@ export async function onNewLead(e: { organizationId: string; entityId: string | 
   }
 
   if (cfg.speed.enabled && cfg.speed.message.trim()) {
-    // The older "Instant reply to new website leads" automation answers the same leads; never send both.
-    const [dup] = await db.select({ id: automations.id }).from(automations).where(and(eq(automations.organizationId, org.id), eq(automations.recipe, "new_lead_reply"), eq(automations.enabled, true)));
-    if (!dup) await claim(org.id, "speed_to_lead", lead.id, new Date(at.getTime() + cfg.speed.delayMinutes * 60_000), { leadId: lead.id });
+    await claim(org.id, "speed_to_lead", lead.id, new Date(at.getTime() + cfg.speed.delayMinutes * 60_000), { leadId: lead.id });
   }
   return undefined;
 }
