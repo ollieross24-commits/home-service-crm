@@ -279,6 +279,27 @@ export async function handleSmsEvent(provider: string, ev: SmsEvent, payload: un
     return done(m ? "status_updated" : "unknown_message", m?.org);
   }
 
+  if (ev.kind === "call_text") {
+    const { attachCallText } = await import("../lead-response");
+    return done(await attachCallText(ev.callId, { transcript: ev.transcript, summary: ev.summary }, onlyOrg), onlyOrg);
+  }
+  if (ev.kind === "call") {
+    const callTo = toE164(ev.to);
+    const callFrom = toE164(ev.from);
+    if (!callTo || !callFrom) return done("bad_number");
+    // An incoming call lands on the business number; a call the business made goes out from it.
+    const ours = ev.direction === "incoming" ? callTo : callFrom;
+    const [line] = await db.select().from(messagingNumbers).where(and(eq(messagingNumbers.provider, provider), eq(messagingNumbers.e164, ours), eq(messagingNumbers.active, true), mine(messagingNumbers.organizationId)));
+    if (!line) return done("unknown_number");
+    const lr = await import("../lead-response");
+    if (ev.direction === "outgoing") {
+      await lr.cancelMissedCallFor(line.organizationId, callTo);
+      return done("callback", line.organizationId);
+    }
+    if (!ev.missed) return done("answered", line.organizationId);
+    return done(await lr.recordMissedCall(line.organizationId, { callId: ev.callId, from: callFrom, to: callTo, at: ev.at, voicemail: ev.voicemail }), line.organizationId);
+  }
+
   const to = toE164(ev.to);
   const from = toE164(ev.from);
   if (!to || !from) return done("bad_number");

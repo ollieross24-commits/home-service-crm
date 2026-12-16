@@ -12,6 +12,9 @@ export function scheduleEventProcessing() {
         after(async () => {
           const { processEvents } = await import("./processor");
           await processEvents({ limit: 100 });
+          // Texts that are due in the next few minutes (speed to lead) go out from here, so they don't wait for the daily cron.
+          const { settleLeadResponses } = await import("@/server/domain/lead-response");
+          await settleLeadResponses();
         });
       } catch {
         // Not inside a request (tests, scripts): the cron endpoint or caller processes events.

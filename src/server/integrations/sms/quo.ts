@@ -30,7 +30,73 @@ export function signQuoPayloadForTests(raw: string, secretB64: string, ts = Date
 
 type QuoMessage = { id: string; from: string; to: string | string[]; body?: string; text?: string; media?: { url: string; type?: string }[]; status?: string; createdAt?: string; direction?: string };
 
+/** Call statuses Quo uses for a call nobody on the team talked on. */
+const MISSED_STATUSES = new Set(["missed", "no-answer", "no_answer", "noanswer", "voicemail", "abandoned", "busy"]);
+
+type QuoCall = {
+  id?: string;
+  callId?: string;
+  direction?: string;
+  status?: string;
+  from?: string;
+  to?: string | string[];
+  participants?: string[];
+  createdAt?: string;
+  answeredAt?: string | null;
+  voicemail?: { transcript?: string | null; url?: string } | string | null;
+  /** Transcript: a list of spoken lines, or one block of text. */
+  dialogue?: { content?: string; text?: string }[] | null;
+  transcript?: string | { text?: string } | null;
+  /** Summary: a list of bullet strings, or one block of text. */
+  summary?: string | string[] | null;
+  nextSteps?: string[] | null;
+};
+
+const joinText = (v: unknown): string | null => {
+  if (typeof v === "string") return v.trim() || null;
+  if (Array.isArray(v)) return v.map((x) => (typeof x === "string" ? x : (x as { content?: string; text?: string })?.content ?? (x as { text?: string })?.text ?? "")).filter(Boolean).join(" ").trim() || null;
+  if (v && typeof v === "object") return joinText((v as { text?: string }).text);
+  return null;
+};
+
+/**
+ * Call events. Quo's call payloads aren't as well documented as its messages, so this reads them defensively:
+ * anything it can't make sense of is ignored instead of throwing, and a bad guess here can never send a text.
+ */
+function parseQuoCallEvent(payload: { id: string; type: string; data?: { object?: unknown } }): SmsEvent | null {
+  const t = payload.type;
+  const o = (payload.data?.object ?? null) as QuoCall | null;
+  if (!o || !t.startsWith("call.")) return null;
+  const callId = o.callId ?? o.id;
+  if (!callId) return { kind: "ignored", eventId: payload.id, type: t };
+  if (t === "call.transcript.completed" || t === "call.summary.completed") {
+    const transcript = t === "call.transcript.completed" ? joinText(o.dialogue) ?? joinText(o.transcript) : null;
+    const summary = t === "call.summary.completed" ? joinText(o.summary) : null;
+    if (!transcript && !summary) return { kind: "ignored", eventId: payload.id, type: t };
+    return { kind: "call_text", eventId: payload.id, callId, transcript, summary };
+  }
+  if (t !== "call.completed" && t !== "call.missed" && t !== "call.voicemail.completed" && t !== "call.ringing") return { kind: "ignored", eventId: payload.id, type: t };
+  if (t === "call.ringing") return { kind: "ignored", eventId: payload.id, type: t };
+  const direction = o.direction === "outgoing" || o.direction === "outbound" ? "outgoing" : "incoming";
+  const to = Array.isArray(o.to) ? o.to[0] : o.to;
+  const from = o.from ?? o.participants?.[0];
+  const toNum = to ?? o.participants?.[1];
+  if (!from || !toNum) return { kind: "ignored", eventId: payload.id, type: t };
+  const vm = typeof o.voicemail === "string" ? o.voicemail : o.voicemail?.transcript ?? null;
+  const status = (o.status ?? "").toLowerCase();
+  const missed = direction === "incoming" && (t === "call.missed" || t === "call.voicemail.completed" || MISSED_STATUSES.has(status) || (t === "call.completed" && !o.answeredAt && Boolean(o.voicemail)));
+  return { kind: "call", eventId: payload.id, callId, direction, missed, from, to: toNum, at: o.createdAt ? new Date(o.createdAt) : new Date(), voicemail: vm ? vm.trim() || null : null };
+}
+
 export function parseQuoEvent(payload: { id: string; type: string; data?: { object?: QuoMessage } }): SmsEvent {
+  if (payload.type.startsWith("call.")) {
+    try {
+      const c = parseQuoCallEvent(payload);
+      if (c) return c;
+    } catch {
+      return { kind: "ignored", eventId: payload.id, type: payload.type };
+    }
+  }
   const o = payload.data?.object;
   if (!o) return { kind: "ignored", eventId: payload.id, type: payload.type };
   const to = Array.isArray(o.to) ? o.to[0] : o.to;

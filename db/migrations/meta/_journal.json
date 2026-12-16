@@ -505,6 +505,13 @@
       "when": 1797383912647,
       "tag": "0071_outbound_agency",
       "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1797420303314,
+      "tag": "0072_lead_response",
+      "breakpoints": true
     }
   ]
 }

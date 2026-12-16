@@ -13,8 +13,15 @@ const API = "https://api.openphone.com/v1";
  * so the owner pastes a key once. From it we read their phone numbers and ask Quo to send texts to this
  * business's own webhook address. If Quo doesn't hand back a signing secret, the owner pastes that too.
  */
-export type QuoMeta = { numbers: number; webhookId: string | null; webhookUrl: string; needsSecret: boolean; at: string };
-export type QuoSecret = { apiKey: string; webhookKey?: string };
+export type QuoMeta = { numbers: number; webhookId: string | null; webhookUrl: string; needsSecret: boolean; at: string; /** Extra webhooks for calls, voicemail transcripts and summaries (missed-call texts). */ callHooks?: { id: string; path: string }[] };
+export type QuoSecret = { apiKey: string; webhookKey?: string; /** Signing keys of the call webhooks: each Quo webhook has its own. */ extraKeys?: string[] };
+
+/** Quo has separate webhook endpoints for calls, transcripts and summaries, each with its own signing key. */
+const CALL_HOOKS: { path: string; events: string[] }[] = [
+  { path: "/webhooks/calls", events: ["call.completed"] },
+  { path: "/webhooks/call-transcripts", events: ["call.transcript.completed"] },
+  { path: "/webhooks/call-summaries", events: ["call.summary.completed"] },
+];
 
 async function quo<T>(apiKey: string, path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${API}${path}`, { ...init, headers: { Authorization: apiKey, "Content-Type": "application/json", ...(init?.headers ?? {}) } });
@@ -54,6 +61,7 @@ export async function connectQuo(organizationId: string, userId: string | null, 
   // Replace an earlier Squall webhook (its secret can't be read back), then make a fresh one.
   const prev = await getConnection<QuoMeta, QuoSecret>(organizationId, "quo").catch(() => null);
   if (prev?.meta.webhookId && prev.secret?.apiKey) await quo(prev.secret.apiKey, `/webhooks/${prev.meta.webhookId}`, { method: "DELETE" }).catch(() => null);
+  for (const h of prev?.meta.callHooks ?? []) if (prev?.secret?.apiKey) await quo(prev.secret.apiKey, `${h.path}/${h.id}`, { method: "DELETE" }).catch(() => null);
   let webhookId: string | null = null;
   let webhookKey: string | undefined;
   try {
@@ -66,8 +74,21 @@ export async function connectQuo(organizationId: string, userId: string | null, 
   } catch {
     // Some Quo plans or keys can't create webhooks through the API; the owner adds it in Quo instead.
   }
-  const meta: QuoMeta = { numbers: nums.length, webhookId, webhookUrl, needsSecret: !webhookKey, at: new Date().toISOString() };
-  await saveConnection(organizationId, "quo", meta, { apiKey: key, webhookKey } satisfies QuoSecret, userId);
+  // Call events power the missed-call text. Each is optional: a plan or key that can't make them just never gets call events.
+  const callHooks: { id: string; path: string }[] = [];
+  const extraKeys: string[] = [];
+  for (const h of CALL_HOOKS) {
+    try {
+      const hook = await quo<{ data?: { id?: string; key?: string; signingKey?: string; secret?: string } }>(key, h.path, { method: "POST", body: JSON.stringify({ url: webhookUrl, events: h.events, label: "Squall calls" }) });
+      const k = hook.data?.key ?? hook.data?.signingKey ?? hook.data?.secret;
+      if (hook.data?.id) callHooks.push({ id: hook.data.id, path: h.path });
+      if (k) extraKeys.push(k);
+    } catch {
+      // Not available on this plan or key.
+    }
+  }
+  const meta: QuoMeta = { numbers: nums.length, webhookId, webhookUrl, needsSecret: !webhookKey, at: new Date().toISOString(), callHooks };
+  await saveConnection(organizationId, "quo", meta, { apiKey: key, webhookKey, extraKeys } satisfies QuoSecret, userId);
   return meta;
 }
 
@@ -83,6 +104,7 @@ export async function saveQuoWebhookSecret(organizationId: string, secret: strin
 export async function disconnectQuo(organizationId: string) {
   const c = await getConnection<QuoMeta, QuoSecret>(organizationId, "quo").catch(() => null);
   if (c?.meta.webhookId && c.secret?.apiKey) await quo(c.secret.apiKey, `/webhooks/${c.meta.webhookId}`, { method: "DELETE" }).catch(() => null);
+  for (const h of c?.meta.callHooks ?? []) if (c?.secret?.apiKey) await quo(c.secret.apiKey, `${h.path}/${h.id}`, { method: "DELETE" }).catch(() => null);
   await removeConnection(organizationId, "quo");
   await systemDb().update(messagingNumbers).set({ active: false }).where(and(eq(messagingNumbers.organizationId, organizationId), eq(messagingNumbers.provider, "quo")));
 }
