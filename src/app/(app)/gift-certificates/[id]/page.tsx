@@ -25,7 +25,7 @@ export default async function GiftCertificatePage({ params }: { params: Promise<
   const d = await getGiftCertificate(actor, id).catch(() => null);
   const org = await loadOrg(actor.organizationId);
   if (!d || !org) notFound();
-  const { cert, uses } = d;
+  const { cert, uses, customer } = d;
   const view = await certificateView(org, cert);
   const money = (c: number) => formatMoney(c, cert.currency);
   const left = remainingCents(cert);
@@ -72,7 +72,7 @@ export default async function GiftCertificatePage({ params }: { params: Promise<
           <p className="text-[12.5px] text-muted-foreground">Print on card stock, both sides. The number on it is the same one logged here, so anyone can check it.</p>
         </div>
         <div className="space-y-4">
-          {manage && <GiftControls cert={{ id: cert.id, status: cert.status, valueCents: cert.valueCents, toName: cert.toName ?? "", fromName: cert.fromName ?? "", showNames: cert.showNames, message: cert.message ?? "", notes: cert.notes ?? "", delivery: cert.delivery, shippedAt: cert.shippedAt ? cert.shippedAt.toISOString() : null, link: giftPublicUrl(cert.token), canLink: cert.source === "online" }} />}
+          {manage && <GiftControls cert={{ id: cert.id, status: cert.status, valueCents: cert.valueCents, toName: cert.toName ?? "", fromName: cert.fromName ?? "", showNames: cert.showNames, message: cert.message ?? "", notes: cert.notes ?? "", delivery: cert.delivery, shippedAt: cert.shippedAt ? cert.shippedAt.toISOString() : null, link: giftPublicUrl(cert.token), canLink: cert.source === "online", customer: customer ? { id: customer.id, name: customer.name, email: customer.email, phone: customer.phone, address: null } : null }} />}
           {(cert.purchaserName || cert.purchaserEmail) && (
             <Card className="p-4 text-[13.5px]">
               <h3 className="mb-1.5 text-[13px] font-semibold">Bought by</h3>

@@ -1,14 +1,16 @@
 import "server-only";
 import { z } from "zod";
-import { and, asc, desc, eq, gte, inArray, isNull, notInArray } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, notInArray, or, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { systemDb } from "@/server/db/client";
-import { customers, estimates, invoices, jobs, organizations, servicePlans } from "@/server/db/schema";
+import { customers, estimates, giftCertificateUses, giftCertificates, invoices, jobs, organizations, servicePlans } from "@/server/db/schema";
 import { generateToken } from "@/server/auth/tokens";
 import { defineCommand } from "../_core/command";
 import { notFound } from "../_core/errors";
 import { appUrl } from "@/lib/app-url";
 import { referralCardFor } from "../referrals";
+import { remainingCents } from "@/lib/gift-certificates";
+import { certificateView, loadOrg } from "../gift-certificates/view";
 
 /**
  * The client hub: one private link per customer showing their quotes, invoices, plans and upcoming visits, each
@@ -75,5 +77,44 @@ export async function getCustomerHub(token: string) {
   // Settings hold secrets, so they are read here and never returned with the page's data.
   const [cfg] = await db.select({ settings: organizations.settings }).from(organizations).where(eq(organizations.id, c.organizationId));
   const referral = org ? await referralCardFor(c.id, cfg?.settings) : null;
-  return { org, referral, customer: { name: c.displayName, firstName: c.firstName ?? c.displayName.split(" ")[0] }, quotes, bills, plans, visits };
+  const gifts = org ? await giftsFor(c) : [];
+  return { org, referral, gifts, customer: { name: c.displayName, firstName: c.firstName ?? c.displayName.split(" ")[0] }, quotes, bills, plans, visits };
+}
+
+/**
+ * The customer's gift certificates: ones linked to them, plus ones bought by or sent to their email. Each comes with
+ * the card artwork (showing the balance now) and what's been taken off it. Cancelled and unpaid ones are left out.
+ */
+async function giftsFor(c: typeof customers.$inferSelect) {
+  const db = systemDb();
+  const email = c.email?.trim().toLowerCase();
+  const mine = or(eq(giftCertificates.customerId, c.id), email ? sql`lower(${giftCertificates.purchaserEmail}) = ${email}` : undefined, email ? sql`lower(${giftCertificates.recipientEmail}) = ${email}` : undefined);
+  const rows = await db
+    .select()
+    .from(giftCertificates)
+    .where(and(eq(giftCertificates.organizationId, c.organizationId), inArray(giftCertificates.status, ["active", "used"]), mine))
+    .orderBy(desc(giftCertificates.createdAt))
+    .limit(10);
+  if (!rows.length) return [];
+  const org = await loadOrg(c.organizationId);
+  if (!org) return [];
+  const uses = await db
+    .select({ certificateId: giftCertificateUses.certificateId, amountCents: giftCertificateUses.amountCents, createdAt: giftCertificateUses.createdAt, invoiceNumber: invoices.number })
+    .from(giftCertificateUses)
+    .leftJoin(invoices, eq(invoices.id, giftCertificateUses.invoiceId))
+    .where(inArray(giftCertificateUses.certificateId, rows.map((r) => r.id)))
+    .orderBy(desc(giftCertificateUses.createdAt));
+  return Promise.all(
+    rows.map(async (r) => ({
+      id: r.id,
+      code: r.code,
+      token: r.token,
+      status: r.status,
+      currency: r.currency,
+      valueCents: r.valueCents ?? 0,
+      remainingCents: remainingCents(r),
+      uses: uses.filter((u) => u.certificateId === r.id).map((u) => ({ amountCents: u.amountCents, at: u.createdAt, invoiceNumber: u.invoiceNumber })),
+      view: await certificateView(org, r, { absoluteLogo: false }),
+    })),
+  );
 }

@@ -6,7 +6,8 @@ import { createCustomer } from "@/server/domain/customers";
 import { createJob, transitionJobStatus } from "@/server/domain/jobs";
 import { createInvoiceFromJob, getInvoice, issueInvoice } from "@/server/domain/invoices";
 import { saveNumber } from "@/server/domain/inbox";
-import { createGiftCertificate, previewGiftCode, redeemGiftCertificate, getGiftCertificate, saveGiftSettings } from "@/server/domain/gift-certificates";
+import { customerHubLink, getCustomerHub } from "@/server/domain/customers/hub";
+import { createGiftCertificate, updateGiftCertificate, voidGiftCertificate, previewGiftCode, redeemGiftCertificate, getGiftCertificate, saveGiftSettings } from "@/server/domain/gift-certificates";
 import { notifyGiftApplied } from "@/server/domain/gift-certificates/notify";
 import { certificateView, giftQrTarget, renderCertificatePdf } from "@/server/domain/gift-certificates/view";
 import { setSmsProviderForTests, type SmsProvider } from "@/server/integrations/sms";
@@ -124,5 +125,64 @@ describe("certificate design options", () => {
     if (!made.ok) throw new Error();
     const pdf = await renderCertificatePdf(org, (await getGiftCertificate(actor, made.data.id)).cert);
     expect(pdf.subarray(0, 4).toString()).toBe("%PDF");
+  });
+});
+
+describe("gift certificates in the client portal", () => {
+  const hubFor = async (actor: Awaited<ReturnType<typeof setup>>["actor"], customerId: string) => {
+    const link = await customerHubLink.orThrow(actor, { customerId });
+    return (await getCustomerHub(link.url.split("/").pop()!))!;
+  };
+
+  it("shows a customer their own certificate with the balance, and nobody else's", async () => {
+    const { actor, invoiceId } = await setup(20000);
+    const [inv] = [await getInvoice(actor, invoiceId)];
+    const customerId = inv.invoice.customerId;
+    const other = await createCustomer(actor, { firstName: "Sam", lastName: "Else", email: "sam@example.com", phone: "9025550143", address: { line1: "2 Main" } });
+    if (!other.ok) throw new Error();
+    expect((await hubFor(actor, customerId)).gifts).toHaveLength(0);
+
+    const mine = await createGiftCertificate(actor, { value: "300", customerId });
+    const reserved = await createGiftCertificate(actor, { customerId }); // no value yet: not shown
+    const theirs = await createGiftCertificate(actor, { value: "50", customerId: other.data.id });
+    if (!mine.ok || !reserved.ok || !theirs.ok) throw new Error();
+    let gifts = (await hubFor(actor, customerId)).gifts;
+    expect(gifts.map((g) => g.code)).toEqual([mine.data.code]);
+    expect(gifts[0]).toMatchObject({ valueCents: 30000, remainingCents: 30000 });
+    expect((await hubFor(actor, other.data.id)).gifts.map((g) => g.code)).toEqual([theirs.data.code]);
+
+    // using part of it updates what they see, with the bill it went on
+    const r = await redeemGiftCertificate(actor, { code: mine.data.code, invoiceId, amount: "75" });
+    if (!r.ok) throw new Error(r.error.message);
+    gifts = (await hubFor(actor, customerId)).gifts;
+    expect(gifts[0].remainingCents).toBe(22500);
+    expect(gifts[0].view.remainingCents).toBe(22500);
+    expect(gifts[0].uses).toMatchObject([{ amountCents: 7500 }]);
+
+    // a cancelled one disappears; unlinking hides it too
+    await voidGiftCertificate.orThrow(actor, { id: mine.data.id });
+    expect((await hubFor(actor, customerId)).gifts).toHaveLength(0);
+    await voidGiftCertificate.orThrow(actor, { id: mine.data.id, restore: true });
+    expect((await hubFor(actor, customerId)).gifts).toHaveLength(1);
+    await updateGiftCertificate.orThrow(actor, { id: mine.data.id, customerId: null });
+    expect((await hubFor(actor, customerId)).gifts).toHaveLength(0);
+  });
+
+  it("links a certificate to the customer whose bill it was used on, and matches online buyers by email", async () => {
+    const { actor, invoiceId } = await setup(20000);
+    const customerId = (await getInvoice(actor, invoiceId)).invoice.customerId;
+    const g = await createGiftCertificate(actor, { value: "100" });
+    if (!g.ok) throw new Error();
+    expect((await hubFor(actor, customerId)).gifts).toHaveLength(0);
+    await redeemGiftCertificate.orThrow(actor, { code: g.data.code, invoiceId, amount: "10" });
+    expect((await hubFor(actor, customerId)).gifts.map((x) => x.code)).toEqual([g.data.code]);
+
+    // bought online by someone with this email: also shown
+    const [org] = await systemDb().select().from(organizations).where(eq(organizations.id, actor.organizationId));
+    const bought = await createGiftCertificate(actor, { value: "25" });
+    if (!bought.ok) throw new Error();
+    await systemDb().update((await import("@/server/db/schema")).giftCertificates).set({ purchaserEmail: "PAT@example.com", source: "online" }).where(eq((await import("@/server/db/schema")).giftCertificates.id, bought.data.id));
+    expect((await hubFor(actor, customerId)).gifts).toHaveLength(2);
+    expect(org.id).toBe(actor.organizationId);
   });
 });

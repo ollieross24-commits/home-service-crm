@@ -1,5 +1,5 @@
 "use client";
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import { Ban, Copy, RotateCcw, Truck } from "lucide-react";
 import { toast } from "sonner";
 import { ActionForm, FormError, SubmitButton } from "@/components/action-form";
@@ -7,6 +7,8 @@ import { TextAreaField, TextField } from "@/components/form-fields";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/switch";
+import { CustomerPicker, type CustomerOption } from "@/components/crm/customer-picker";
+import { Field } from "@/components/ui/field";
 import { markShippedAction, updateGiftAction, voidGiftAction } from "../actions";
 
 type Cert = {
@@ -22,11 +24,13 @@ type Cert = {
   shippedAt: string | null;
   link: string;
   canLink: boolean;
+  customer: CustomerOption | null;
 };
 
 /** Edit the details, add the value to a reserved number, mark it shipped, or void it. */
 export function GiftControls({ cert }: { cert: Cert }) {
   const [pending, start] = useTransition();
+  const [customer, setCustomer] = useState<CustomerOption | null>(cert.customer);
   const isVoid = cert.status === "void";
   const run = (fn: () => Promise<{ ok: boolean | null; message?: string | null }>) =>
     start(async () => {
@@ -45,6 +49,10 @@ export function GiftControls({ cert }: { cert: Cert }) {
         ) : (
           <input type="hidden" name="value" value="" />
         )}
+        <Field label="Customer" hint="They see this certificate, and what's left on it, in their client portal.">
+          <CustomerPicker value={customer} onChange={setCustomer} />
+          <input type="hidden" name="customerId" value={customer?.id ?? ""} />
+        </Field>
         <div className="grid gap-3 sm:grid-cols-2">
           <TextField name="toName" label="For" defaultValue={cert.toName} />
           <TextField name="fromName" label="From" defaultValue={cert.fromName} />

@@ -19,6 +19,7 @@ export async function createGiftAction(_: ActionState, fd: FormData): Promise<Ac
       showNames: o.showNames === true,
       message: String(o.message ?? ""),
       notes: String(o.notes ?? ""),
+      customerId: String(o.customerId ?? "") || undefined,
     });
     return fromResult(res, res.ok ? `Made ${res.data.code}` : undefined, PATH);
   });
@@ -36,6 +37,7 @@ export async function updateGiftAction(_: ActionState, fd: FormData): Promise<Ac
       showNames: o.showNames === true,
       message: String(o.message ?? ""),
       notes: String(o.notes ?? ""),
+      customerId: String(o.customerId ?? "") || null,
     });
     return fromResult(res, "Saved", [PATH, `${PATH}/${id}`]);
   });

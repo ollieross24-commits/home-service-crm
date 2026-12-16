@@ -1,0 +1,3 @@
+ALTER TABLE "gift_certificates" ADD COLUMN "customer_id" uuid;--> statement-breakpoint
+ALTER TABLE "gift_certificates" ADD CONSTRAINT "gift_certificates_customer_id_customers_id_fk" FOREIGN KEY ("customer_id") REFERENCES "public"."customers"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "gift_certificates_customer_idx" ON "gift_certificates" USING btree ("customer_id");

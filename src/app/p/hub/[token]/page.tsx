@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CalendarDays, ChevronRight, FileText, Mail, Phone, Receipt, Repeat } from "lucide-react";
+import { CalendarDays, ChevronRight, Download, FileText, Gift, Mail, Phone, Receipt, Repeat } from "lucide-react";
 import { getCustomerHub } from "@/server/domain/customers/hub";
 import { formatMoney } from "@/lib/money";
 import { formatInTz } from "@/lib/dates";
 import { cn } from "@/lib/utils";
+import { CertificateSide } from "@/components/gift-certificates/certificate-art";
 import { ReferCard } from "./refer-card";
 
 export const metadata: Metadata = { title: "Your account" };
@@ -21,6 +22,9 @@ export default async function CustomerHubPage({ params }: { params: Promise<{ to
   const owing = d.bills.reduce((s, b) => s + Math.max(0, b.totalCents - b.paidCents), 0);
   const waitingQuotes = d.quotes.filter((q) => q.status === "sent" || q.status === "viewed");
   const toSign = d.plans.filter((p) => p.status === "pending_signature");
+  // One total only when everything is in the same currency; otherwise each certificate shows its own balance.
+  const giftCurrencies = new Set(d.gifts.map((g) => g.currency));
+  const giftLeft = d.gifts.reduce((s, g) => s + g.remainingCents, 0);
 
   return (
     <div className="mx-auto max-w-xl space-y-5 pb-8">
@@ -39,11 +43,12 @@ export default async function CustomerHubPage({ params }: { params: Promise<{ to
         </div>
       </header>
 
-      {(owing > 0 || waitingQuotes.length > 0 || toSign.length > 0) && (
+      {(owing > 0 || waitingQuotes.length > 0 || toSign.length > 0 || (giftLeft > 0 && giftCurrencies.size === 1)) && (
         <section aria-label="Waiting on you" className="grid gap-2 sm:grid-cols-3">
           {owing > 0 && <Stat label="Balance owing" value={formatMoney(owing)} tone="warn" />}
           {waitingQuotes.length > 0 && <Stat label={waitingQuotes.length === 1 ? "Quote to review" : "Quotes to review"} value={String(waitingQuotes.length)} />}
           {toSign.length > 0 && <Stat label="Plan to sign" value={String(toSign.length)} />}
+          {giftLeft > 0 && giftCurrencies.size === 1 && <Stat label="Gift certificate balance" value={formatMoney(giftLeft, d.gifts[0].currency)} tone="good" />}
         </section>
       )}
 
@@ -89,6 +94,55 @@ export default async function CustomerHubPage({ params }: { params: Promise<{ to
         </Section>
       )}
 
+      {d.gifts.length > 0 && (
+        <Section title={d.gifts.length === 1 ? "Gift certificate" : "Gift certificates"} icon={<Gift />}>
+          {d.gifts.map((g) => {
+            const usedPct = g.valueCents > 0 ? Math.min(100, Math.round(((g.valueCents - g.remainingCents) / g.valueCents) * 100)) : 0;
+            return (
+              <li key={g.id} className="space-y-3 px-4 py-3.5">
+                <div className="overflow-hidden rounded-xl border border-border">
+                  <CertificateSide side="front" c={g.view} />
+                </div>
+                <div className="flex items-end justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="font-mono text-[14px] font-semibold">{g.code}</p>
+                    <p className="text-[12.5px] text-muted-foreground">{g.remainingCents > 0 ? "Tell us this number when you book." : "Fully used."}</p>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-[20px] font-semibold leading-tight tabular">{formatMoney(g.remainingCents, g.currency)}</p>
+                    <p className="text-[12.5px] text-muted-foreground">left of {formatMoney(g.valueCents, g.currency)}</p>
+                  </div>
+                </div>
+                <div className="h-1.5 overflow-hidden rounded-full bg-surface-2" role="img" aria-label={`${usedPct}% used`}>
+                  <div className="h-full rounded-full bg-primary" style={{ width: `${100 - usedPct}%` }} />
+                </div>
+                {g.uses.length > 0 && (
+                  <ul className="space-y-1 text-[12.5px] text-muted-foreground">
+                    {g.uses.slice(0, 5).map((u, i) => (
+                      <li key={i} className="flex justify-between gap-3">
+                        <span>
+                          {formatInTz(u.at, tz, "MMM d, yyyy")}
+                          {u.invoiceNumber ? ` · Invoice #${u.invoiceNumber}` : ""}
+                        </span>
+                        <span className="tabular">-{formatMoney(u.amountCents, g.currency)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <div className="flex gap-2">
+                  <Link href={`/g/c/${g.token}`} className="inline-flex h-9 items-center rounded-lg border border-border px-3 text-[13.5px] font-medium hover:bg-surface-2">
+                    View and print
+                  </Link>
+                  <a href={`/g/c/${g.token}/pdf`} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border px-3 text-[13.5px] font-medium hover:bg-surface-2">
+                    <Download className="size-4" aria-hidden /> PDF
+                  </a>
+                </div>
+              </li>
+            );
+          })}
+        </Section>
+      )}
+
       {d.referral && <ReferCard url={d.referral.url} reward={d.referral.reward} company={d.org.name} />}
 
       <section className="rounded-xl border border-border bg-surface p-4">
@@ -115,9 +169,9 @@ export default async function CustomerHubPage({ params }: { params: Promise<{ to
   );
 }
 
-function Stat({ label, value, tone }: { label: string; value: string; tone?: "warn" }) {
+function Stat({ label, value, tone }: { label: string; value: string; tone?: "warn" | "good" }) {
   return (
-    <div className={cn("rounded-xl border border-border bg-surface p-3.5", tone === "warn" && "border-warning/40 bg-warning-soft")}>
+    <div className={cn("rounded-xl border border-border bg-surface p-3.5", tone === "warn" && "border-warning/40 bg-warning-soft", tone === "good" && "border-success/40 bg-success-soft")}>
       <p className="text-[22px] font-semibold leading-tight tabular">{value}</p>
       <p className="text-[12.5px] text-muted-foreground">{label}</p>
     </div>

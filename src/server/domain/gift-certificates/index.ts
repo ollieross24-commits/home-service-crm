@@ -2,7 +2,8 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { and, desc, eq, ilike, or, sql, type SQL } from "drizzle-orm";
-import { giftCertificateUses, giftCertificates, invoices, organizations, payments } from "@/server/db/schema";
+import { customers, giftCertificateUses, giftCertificates, invoices, organizations, payments } from "@/server/db/schema";
+import type { Tx } from "@/server/db/client";
 import { appUrl } from "@/lib/app-url";
 import { formatMoney } from "@/lib/money";
 import { makeCode, normalizeCode, remainingCents, resolveGiftSettings, type GiftCertSettings } from "@/lib/gift-certificates";
@@ -112,6 +113,12 @@ export async function uniqueCode(prefix: string) {
   throw new Error("Couldn't make a unique certificate number. Try again.");
 }
 
+async function assertCustomer(tx: Tx, organizationId: string, customerId: string | null | undefined) {
+  if (!customerId) return;
+  const [c] = await tx.select({ id: customers.id }).from(customers).where(and(eq(customers.id, customerId), eq(customers.organizationId, organizationId)));
+  if (!c) throw notFound("Customer");
+}
+
 export const createGiftCertificate = defineCommand({
   name: "giftCertificates.create",
   permission: "invoices.create",
@@ -123,8 +130,11 @@ export const createGiftCertificate = defineCommand({
     showNames: z.boolean().default(false),
     message: text(300),
     notes: text(500),
+    /** The customer it belongs to, so they see it in their portal. */
+    customerId: z.uuid().nullish(),
   }),
   run: async ({ tx, actor, emit }, input) => {
+    await assertCustomer(tx, actor.organizationId, input.customerId);
     const [o] = await tx.select({ settings: organizations.settings, name: organizations.name, currency: organizations.currency, tz: organizations.timezone }).from(organizations).where(eq(organizations.id, actor.organizationId));
     const cfg = resolveGiftSettings(o.settings.giftCertificates, o.name);
     if (input.value !== undefined && (input.value < 100 || input.value > 10_000_000)) throw invalid("Enter an amount between $1 and $100,000.", { value: ["Enter an amount between $1 and $100,000."] });
@@ -134,6 +144,7 @@ export const createGiftCertificate = defineCommand({
       .values({
         organizationId: actor.organizationId,
         code: await uniqueCode(cfg.prefix),
+        customerId: input.customerId ?? null,
         token: newToken(),
         status: withValue ? "active" : "draft",
         valueCents: input.value ?? null,
@@ -164,8 +175,11 @@ export const updateGiftCertificate = defineCommand({
     showNames: z.boolean().optional(),
     message: z.string().trim().max(300).optional(),
     notes: z.string().trim().max(500).optional(),
+    /** null takes the link off. */
+    customerId: z.uuid().nullish(),
   }),
   run: async ({ tx, actor, emit }, input) => {
+    if (input.customerId !== undefined) await assertCustomer(tx, actor.organizationId, input.customerId);
     const [cur] = await tx.select().from(giftCertificates).where(and(eq(giftCertificates.id, input.id), eq(giftCertificates.organizationId, actor.organizationId)));
     if (!cur) throw notFound("Gift certificate");
     const [o] = await tx.select({ tz: organizations.timezone }).from(organizations).where(eq(organizations.id, actor.organizationId));
@@ -182,6 +196,7 @@ export const updateGiftCertificate = defineCommand({
     }
     for (const k of ["toName", "fromName", "message", "notes"] as const) if (input[k] !== undefined) set[k] = input[k];
     if (input.showNames !== undefined) set.showNames = input.showNames;
+    if (input.customerId !== undefined) set.customerId = input.customerId;
     await tx.update(giftCertificates).set(set).where(eq(giftCertificates.id, cur.id));
     await emit({ type: "gift_certificate.updated", entityType: "gift_certificate", entityId: cur.id });
     return { id: cur.id };
@@ -267,7 +282,7 @@ export const redeemGiftCertificate = defineCommand({
       ],
     });
     const used = cert.usedCents + amount;
-    await tx.update(giftCertificates).set({ usedCents: used, lastUsedAt: new Date(), status: used >= (cert.valueCents ?? 0) ? "used" : "active" }).where(eq(giftCertificates.id, cert.id));
+    await tx.update(giftCertificates).set({ usedCents: used, lastUsedAt: new Date(), status: used >= (cert.valueCents ?? 0) ? "used" : "active", customerId: cert.customerId ?? inv.customerId }).where(eq(giftCertificates.id, cert.id));
     const [use] = await tx.insert(giftCertificateUses).values({ organizationId: actor.organizationId, certificateId: cert.id, amountCents: amount, invoiceId: inv.id, createdBy: actor.userId }).returning({ id: giftCertificateUses.id });
     await recomputeInvoice(tx, inv.id);
     const [after] = await tx.select({ total: invoices.totalCents, paid: invoices.amountPaidCents }).from(invoices).where(eq(invoices.id, inv.id));
@@ -337,5 +352,8 @@ export const getGiftCertificate = (actor: Parameters<typeof query>[0], id: strin
       .leftJoin(invoices, eq(invoices.id, giftCertificateUses.invoiceId))
       .where(eq(giftCertificateUses.certificateId, c.id))
       .orderBy(desc(giftCertificateUses.createdAt));
-    return { cert: c, uses: uses.map((r) => ({ ...r.u, invoiceNumber: r.invoiceNumber })) };
+    const [customer] = c.customerId
+      ? await tx.select({ id: customers.id, name: customers.displayName, email: customers.email, phone: customers.phone }).from(customers).where(eq(customers.id, c.customerId))
+      : [];
+    return { cert: c, customer: customer ?? null, uses: uses.map((r) => ({ ...r.u, invoiceNumber: r.invoiceNumber })) };
   });
