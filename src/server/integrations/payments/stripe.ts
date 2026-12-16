@@ -38,6 +38,28 @@ export const stripeProvider: PaymentProvider = {
     return { url: session.url, ref: session.id };
   },
 
+  async createGiftCheckout(req) {
+    const s = client();
+    const cur = req.currency.toLowerCase();
+    const metadata = { organization_id: req.organizationId, gift_certificate_id: req.giftCertificateId, tip_cents: "0" };
+    const lineItems: Stripe.Checkout.SessionCreateParams.LineItem[] = [{ quantity: 1, price_data: { currency: cur, unit_amount: req.valueCents, product_data: { name: req.description } } }];
+    if (req.shippingCents > 0) lineItems.push({ quantity: 1, price_data: { currency: cur, unit_amount: req.shippingCents, product_data: { name: req.shippingDescription } } });
+    const session = await s.checkout.sessions.create(
+      {
+        mode: "payment",
+        line_items: lineItems,
+        customer_email: req.buyerEmail,
+        payment_intent_data: { metadata, receipt_email: req.buyerEmail },
+        metadata,
+        success_url: req.successUrl,
+        cancel_url: req.cancelUrl,
+      },
+      req.stripeAccount ? { stripeAccount: req.stripeAccount } : undefined,
+    );
+    if (!session.url) throw new Error("Stripe didn't return a checkout link");
+    return { url: session.url, ref: session.id };
+  },
+
   async refund(paymentRef, amountCents, reason, stripeAccount) {
     const r = await client().refunds.create({ payment_intent: paymentRef, amount: amountCents, metadata: reason ? { reason } : undefined }, stripeAccount ? { stripeAccount } : undefined);
     return { ref: r.id, status: (r.status === "succeeded" ? "succeeded" : r.status === "failed" ? "failed" : r.status === "canceled" ? "canceled" : "pending") as "pending" };
@@ -79,6 +101,7 @@ function normalize(event: Stripe.Event): ProviderEvent {
         eventId: event.id,
         organizationId: md(s.metadata, "organization_id"),
         invoiceId: md(s.metadata, "invoice_id"),
+        giftCertificateId: md(s.metadata, "gift_certificate_id"),
         checkoutRef: s.id,
         paymentRef: pi,
         amountCents: (s.amount_total ?? 0) - tip,

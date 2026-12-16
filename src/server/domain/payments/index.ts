@@ -267,6 +267,12 @@ async function applyEvent(ev: ProviderEvent, account: string | null): Promise<st
     return orgId;
   }
 
+  if (ev.kind === "payment.succeeded" && ev.giftCertificateId) {
+    // A gift certificate bought on the business's website, not tied to an invoice.
+    const { completeGiftPurchase } = await import("../gift-certificates/online");
+    return completeGiftPurchase({ giftCertificateId: ev.giftCertificateId, account, paymentRef: ev.paymentRef, checkoutRef: ev.checkoutRef, at: ev.at });
+  }
+
   if (ev.kind === "payment.succeeded" || ev.kind === "payment.failed") {
     // Find the payment by checkout or payment reference; fall back to the invoice from metadata.
     const [existing] = await db

@@ -65,7 +65,7 @@ export const saveGiftSettings = defineCommand({
 
 // ---------- Creating and editing ----------
 
-async function uniqueCode(prefix: string) {
+export async function uniqueCode(prefix: string) {
   const { systemDb } = await import("@/server/db/client");
   const db = systemDb();
   for (let i = 0; i < 12; i++) {

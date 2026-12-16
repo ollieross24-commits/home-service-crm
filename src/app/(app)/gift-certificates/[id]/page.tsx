@@ -31,7 +31,7 @@ export default async function GiftCertificatePage({ params }: { params: Promise<
   const left = remainingCents(cert);
   const manage = can(actor, "invoices.create");
   const status = cert.status === "void" ? { l: "Void", t: "danger" as const } : cert.status === "used" ? { l: "Used", t: "neutral" as const } : cert.status === "draft" ? { l: "No value yet", t: "warning" as const } : { l: "Active", t: "success" as const };
-  const ship = cert.shipTo as { name?: string; line1?: string; line2?: string; city?: string; region?: string; postal?: string; country?: string } | null;
+  const ship = cert.shipTo as { name?: string; line1?: string; line2?: string; city?: string; province?: string; postalCode?: string; country?: string } | null;
   return (
     <>
       <Link href="/gift-certificates" className="mb-2 inline-flex items-center gap-1 text-[13px] text-muted-foreground hover:text-foreground">
@@ -87,7 +87,7 @@ export default async function GiftCertificatePage({ params }: { params: Promise<
               <p>{ship.name}</p>
               <p>{ship.line1}</p>
               {ship.line2 && <p>{ship.line2}</p>}
-              <p>{[ship.city, ship.region, ship.postal].filter(Boolean).join(", ")}</p>
+              <p>{[ship.city, ship.province, ship.postalCode].filter(Boolean).join(", ")}</p>
               {ship.country && <p>{ship.country}</p>}
             </Card>
           )}

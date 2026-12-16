@@ -17,6 +17,7 @@ export const NOTIFICATION_TYPES: NotificationType[] = [
   { key: "job.booking_requested", label: "A customer asks for a time online", group: "Jobs", perm: ["calendar.schedule"], defaultEmail: true },
   { key: "vending.report", label: "Someone reports a machine problem (QR code)", group: "Vending", perm: ["vending.service"] },
   { key: "payment.received", label: "A payment comes in", group: "Money", perm: ["payments.view"] },
+  { key: "gift_certificate.sold", label: "A gift certificate is bought online", group: "Money", perm: ["invoices.view"], defaultEmail: true },
   { key: "time_off.requested", label: "Someone requests time off", group: "Team", perm: ["team.manage"] },
   { key: "time_off.decided", label: "My time-off request is answered", group: "Team" },
   { key: "availability.added", label: "Someone adds days they can work", group: "Team", perm: ["team.manage"] },
