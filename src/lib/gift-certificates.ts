@@ -109,3 +109,13 @@ export function shade(hex: string, amount: number) {
 export function fillCompany(text: string, company: string) {
   return text.replace(/\{company\}/gi, company);
 }
+
+/** Splits an amount into the currency symbol and the number, so the symbol can be set small beside a big number: "$" + "550". */
+export function moneyParts(cents: number | null, currency: string) {
+  if (cents == null) return { symbol: "$", amount: "—" };
+  const whole = cents % 100 === 0;
+  const parts = new Intl.NumberFormat("en", { style: "currency", currency, currencyDisplay: "narrowSymbol", minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: whole ? 0 : 2 }).formatToParts(cents / 100);
+  const symbol = parts.find((p) => p.type === "currency")?.value ?? "$";
+  const amount = parts.filter((p) => p.type !== "currency").map((p) => p.value).join("");
+  return { symbol, amount };
+}
