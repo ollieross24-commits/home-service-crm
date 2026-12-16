@@ -7,17 +7,17 @@ import { useFieldError } from "@/components/action-form";
 import { addBusinessAction } from "../actions";
 import { AddressFields, type AddressDefaults } from "@/components/address-fields";
 import { Alert } from "@/components/ui/misc";
-import { INDUSTRIES } from "@/lib/industries";
+import { AGENCY_INDUSTRY, INDUSTRIES } from "@/lib/industries";
 
 export type ExtraCharge = { charged: false } | { charged: true; parentName: string; price: { amountCents: number; currency: string; interval: string } | null };
 
-function TradePicker() {
+function TradePicker({ agency }: { agency: boolean }) {
   const err = useFieldError("industries");
   return (
     <fieldset>
       <legend className="mb-2 text-[13.5px] font-medium">What does it do?</legend>
       <div className="space-y-2">
-        {INDUSTRIES.map((k) => (
+        {[...INDUSTRIES, ...(agency ? [AGENCY_INDUSTRY] : [])].map((k) => (
           <label key={k.key} className="flex cursor-pointer items-start gap-3 rounded-lg border border-border p-3 has-[:checked]:border-primary has-[:checked]:bg-primary-soft/40">
             <input type="checkbox" name="industries[]" value={k.key} className="mt-1 accent-[var(--primary)]" />
             <span className="text-[13.5px]">
@@ -38,7 +38,7 @@ const money = (cents: number, currency: string) => new Intl.NumberFormat("en-CA"
  * A separate brand with its own customers, books and team. Another trade under the same name belongs in
  * Settings → Services & trades instead, so the form says so before anyone pays for a second business.
  */
-export function AddBusinessForm({ address, charge }: { address?: AddressDefaults; charge: ExtraCharge }) {
+export function AddBusinessForm({ address, charge, agency = false }: { address?: AddressDefaults; charge: ExtraCharge; agency?: boolean }) {
   const [ok, setOk] = useState(!charge.charged);
   return (
     <Card>
@@ -47,7 +47,7 @@ export function AddBusinessForm({ address, charge }: { address?: AddressDefaults
           <FormError />
           <Alert tone="info">Just offering another service under the same name? Add it as a trade in Settings → Services &amp; trades instead. It&apos;s included in your plan.</Alert>
           <TextField name="name" label="Business name" placeholder="Island Snacks Vending" required autoFocus />
-          <TradePicker />
+          <TradePicker agency={agency} />
           <fieldset className="space-y-3">
             <legend className="mb-1 text-[13.5px] font-medium">Business address</legend>
             <AddressFields defaults={address} />

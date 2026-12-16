@@ -3,7 +3,8 @@ import { COMMON_SERVICES, DEFAULT_SERVICES, tradeOfService } from "@/lib/onboard
 import { INDUSTRY_KEYS, SERVICE_TRADES, isServiceBusiness, type ServiceTrade } from "@/lib/industries";
 import { and, eq } from "drizzle-orm";
 import type { Tx } from "@/server/db/client";
-import { checklistTemplates, jobIndicators, leadSources, leadStages, serviceCategories, services } from "@/server/db/schema";
+import { checklistTemplates, jobIndicators, leadSources, leadStages, outboundScripts, serviceCategories, services } from "@/server/db/schema";
+import { STARTER_SCRIPTS } from "@/lib/outbound";
 
 export const DEFAULT_LEAD_SOURCES = [
   ["door_knock", "Door Knock"],
@@ -46,6 +47,7 @@ export async function seedOrgDefaults(tx: Tx, organizationId: string, industries
   await tx.insert(leadSources).values(DEFAULT_LEAD_SOURCES.map(([key, name], i) => ({ organizationId, key, name, isSystem: true, sortOrder: i })));
   await tx.insert(leadStages).values((service ? DEFAULT_LEAD_STAGES : VENDING_LEAD_STAGES).map((s, i) => ({ organizationId, ...s, sortOrder: i })));
   if (vending) await seedVendingServices(tx, organizationId);
+  if (industries.includes("agency")) await tx.insert(outboundScripts).values(STARTER_SCRIPTS.map((x, i) => ({ organizationId, ...x, sortOrder: i })));
   if (!service) return;
   const picked = pickedServices ?? [];
   const trades = SERVICE_TRADES.filter((t) => tradesFor(industries, picked).includes(t));

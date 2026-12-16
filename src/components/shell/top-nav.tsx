@@ -10,7 +10,7 @@ import type { NavGroup, NavItem } from "./nav";
 import type { QuickAction } from "./topbar";
 
 function isActive(pathname: string, href: string) {
-  return href === "/dashboard" || href === "/vending"
+  return href === "/dashboard" || href === "/vending" || href === "/outbound"
     ? pathname === href
     : pathname === href || pathname.startsWith(href + "/");
 }

@@ -113,6 +113,8 @@ export async function setupOrganization(userId: string, raw: z.input<typeof setu
   // Squall staff owner adds. (Comped and demo businesses are free too, but don't make their owners staff.)
   const [staff] = await db.select({ role: platformStaff.role }).from(platformStaff).where(eq(platformStaff.userId, userId));
   const exempt = n === 0 || staff?.role === "owner";
+  // The outbound-agency business type is the platform owner's alone.
+  if (input.industries.includes("agency") && staff?.role !== "owner") throw forbidden("That business type isn't available.");
   if (n === 0) await db.insert(platformStaff).values({ userId, role: "owner" }).onConflictDoNothing();
   // Anyone else's extra business is a secondary plan on the business that pays the main subscription.
   const payer = opts.additional && !exempt ? await payingBusinessOf(userId) : null;
@@ -517,7 +519,12 @@ export const updateIndustries = defineCommand({
   name: "organizations.updateIndustries",
   permission: "settings.manage",
   input: z.object({ industries: z.array(z.enum(INDUSTRY_KEYS)).min(1, "Choose at least one") }),
-  run: async ({ tx, actor, emit }, input) => {
+  run: async ({ tx, actor, emit }, parsed) => {
+    // The outbound-agency type is the platform owner's: it can't be switched on here, and saving this form
+    // (which doesn't list it) must not switch it off.
+    const [cur] = await tx.select({ industries: organizations.industries }).from(organizations).where(eq(organizations.id, actor.organizationId));
+    if (parsed.industries.includes("agency") && !cur?.industries.includes("agency")) throw forbidden("That business type isn't available.");
+    const input = { industries: cur?.industries.includes("agency") && !parsed.industries.includes("agency") ? [...parsed.industries, "agency" as const] : parsed.industries };
     await tx.update(organizations).set({ industries: input.industries }).where(eq(organizations.id, actor.organizationId));
     // Switching a trade on seeds its price book once; switching it off only hides it (nothing is deleted).
     for (const t of SERVICE_TRADES) if (input.industries.includes(t)) await seedTrade(tx, actor.organizationId, t);

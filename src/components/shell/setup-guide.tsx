@@ -10,6 +10,7 @@ type Stop = { path: string; target?: string; title: string; body: string };
 const KEY = "squall-setup-guide";
 
 function stopsFor(industries: readonly string[]): Stop[] {
+  if (industries.length > 0 && industries.every((i) => i === "agency")) return [];
   const vendingOnly = industries.length > 0 && industries.every((i) => i === "vending");
   if (vendingOnly)
     return [

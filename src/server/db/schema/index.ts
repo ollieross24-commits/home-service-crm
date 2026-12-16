@@ -19,3 +19,4 @@ export * from "./bins";
 export * from "./detailing";
 export * from "./snow";
 export * from "./staff-agreements";
+export * from "./outbound";

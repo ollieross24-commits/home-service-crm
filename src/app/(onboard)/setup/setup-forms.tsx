@@ -18,7 +18,7 @@ import { finishSignupAction } from "./actions";
 
 type Step = "kind" | "services" | "details" | "team" | "goal" | "name" | "address" | "plan" | "account";
 
-const TRADE_ICON: Record<Industry, typeof Wallet> = { exterior_cleaning: SprayCan, holiday_lighting: Lightbulb, bin_cleaning: Trash2, car_detailing: Car, snow_clearing: Snowflake, vending: Store };
+const TRADE_ICON: Record<Industry, typeof Wallet> = { exterior_cleaning: SprayCan, holiday_lighting: Lightbulb, bin_cleaning: Trash2, car_detailing: Car, snow_clearing: Snowflake, vending: Store, agency: Store };
 const isTrade = (k: string): k is ServiceTrade => (SERVICE_TRADES as readonly string[]).includes(k);
 
 const GOAL_ICON: Record<Goal, typeof Wallet> = { paid: Wallet, schedule: CalendarDays, quotes: FileText, doors: MapPin };

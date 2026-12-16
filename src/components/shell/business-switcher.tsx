@@ -7,16 +7,16 @@ import { cn } from "@/lib/utils";
 import { Dropdown, DropdownContent, DropdownItem, DropdownLabel, DropdownSeparator, DropdownTrigger } from "@/components/ui/dropdown";
 import { switchBusinessAction } from "@/app/businesses/actions";
 
-export type Business = { id: string; name: string; kind: "vending" | "exterior_cleaning"; roleName: string };
+export type Business = { id: string; name: string; kind: "vending" | "exterior_cleaning" | "agency"; roleName: string };
 
-const KIND_TEXT = { vending: "Vending", exterior_cleaning: "Service business" } as const;
+const KIND_TEXT = { vending: "Vending", exterior_cleaning: "Service business", agency: "Outbound agency" } as const;
 
 /** The business's initial in its own colour: teal for service, amber for vending. */
 export function BusinessMark({ name, kind, size = 32 }: { name: string; kind: Business["kind"]; size?: number }) {
   return (
     <span
       aria-hidden
-      className={cn("flex shrink-0 items-center justify-center rounded-md font-bold text-white", kind === "vending" ? "bg-[oklch(0.58_0.14_58)]" : "bg-[oklch(0.47_0.09_205)]")}
+      className={cn("flex shrink-0 items-center justify-center rounded-md font-bold text-white", kind === "vending" ? "bg-[oklch(0.58_0.14_58)]" : kind === "agency" ? "bg-[oklch(0.48_0.15_285)]" : "bg-[oklch(0.47_0.09_205)]")}
       style={{ width: size, height: size, fontSize: size * 0.42 }}
     >
       {name.slice(0, 1).toUpperCase()}

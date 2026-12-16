@@ -6,6 +6,7 @@ import { getOrganization } from "@/server/domain/organizations";
 import { listMyBusinesses } from "@/server/domain/organizations";
 import { AddBusinessForm } from "./add-business-form";
 import { extraBusinessQuote } from "@/server/domain/billing";
+import { staffRole } from "@/server/domain/platform";
 
 export const metadata: Metadata = { title: "Add a business" };
 
@@ -24,7 +25,7 @@ export default async function AddBusinessPage() {
           <h1 className="text-[22px] font-semibold">Add a business</h1>
           <p className="mt-1 text-[14px] text-muted-foreground">A separate brand: it gets its own customers, money, team and settings. Switch between your businesses from the top of the menu.</p>
         </div>
-        <AddBusinessForm address={org ?? undefined} charge={await extraBusinessQuote(session.user.id)} />
+        <AddBusinessForm address={org ?? undefined} charge={await extraBusinessQuote(session.user.id)} agency={(await staffRole(session.user.id)) === "owner"} />
         <Link href="/dashboard" className="block text-center text-[13.5px] text-primary hover:underline">
           Cancel
         </Link>

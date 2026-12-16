@@ -1,0 +1,64 @@
+"use server";
+import { requireActor } from "@/server/auth/context";
+import { addProspect, archiveList, createList, deleteProspect, deleteScript, importProspects, logCall, saveScript, seedScriptsIfEmpty, setProspectDnc, setProspectStage, updateProspect } from "@/server/domain/outbound";
+import { fromResult, safeAction } from "@/server/actions/run";
+import type { ActionState } from "@/lib/action-state";
+import type { Outcome, Stage } from "@/lib/outbound";
+
+export type ProspectForm = { company: string; contactName: string; title: string; phone: string; email: string; website: string; city: string; region: string; timezone: string; niche: string; listId: string; notes: string };
+
+export async function addProspectAction(f: ProspectForm): Promise<ActionState> {
+  return safeAction(async () => fromResult(await addProspect(await requireActor(), { ...f, source: "Added by hand" }), "Prospect added", ["/outbound", "/outbound/prospects"]));
+}
+
+export async function updateProspectAction(id: string, f: ProspectForm): Promise<ActionState> {
+  return safeAction(async () => fromResult(await updateProspect(await requireActor(), { id, ...f }), "Saved", ["/outbound/prospects", `/outbound/prospects/${id}`]));
+}
+
+export async function deleteProspectAction(id: string): Promise<ActionState> {
+  return safeAction(async () => fromResult(await deleteProspect(await requireActor(), { id }), "Deleted", ["/outbound", "/outbound/prospects", "/outbound/pipeline"]));
+}
+
+export async function setStageAction(id: string, stage: Stage, deal?: { setupFee?: string; monthly?: string; lostReason?: string }): Promise<ActionState> {
+  return safeAction(async () => fromResult(await setProspectStage(await requireActor(), { id, stage, ...deal }), "Moved", ["/outbound", "/outbound/pipeline", `/outbound/prospects/${id}`]));
+}
+
+export async function setDncAction(id: string, dnc: boolean): Promise<ActionState> {
+  return safeAction(async () => fromResult(await setProspectDnc(await requireActor(), { id, dnc }), dnc ? "Marked do not call" : "Removed from do not call", ["/outbound", "/outbound/prospects", `/outbound/prospects/${id}`]));
+}
+
+export async function importAction(csv: string, listId: string): Promise<ActionState> {
+  return safeAction(async () => {
+    const res = await importProspects(await requireActor(), { csv, listId });
+    const st = fromResult(res, undefined, ["/outbound", "/outbound/prospects"]);
+    if (res.ok) {
+      const { added, duplicates, skipped } = res.data;
+      st.message = [`${added} added`, duplicates ? `${duplicates} already on your list` : null, skipped ? `${skipped} skipped (no business name)` : null].filter(Boolean).join(", ");
+    }
+    return st;
+  });
+}
+
+export async function logCallAction(prospectId: string, outcome: Outcome, note: string, callbackAt: string | null, deal?: { setupFee?: string; monthly?: string }): Promise<ActionState> {
+  return safeAction(async () => fromResult(await logCall(await requireActor(), { prospectId, outcome, note, callbackAt, ...deal }), "Logged", ["/outbound", "/outbound/prospects", `/outbound/prospects/${prospectId}`, "/outbound/pipeline", "/dashboard"]));
+}
+
+export async function createListAction(name: string, niche: string): Promise<ActionState> {
+  return safeAction(async () => fromResult(await createList(await requireActor(), { name, niche }), "List created", ["/outbound", "/outbound/prospects", "/outbound/dialer"]));
+}
+
+export async function archiveListAction(id: string): Promise<ActionState> {
+  return safeAction(async () => fromResult(await archiveList(await requireActor(), { id }), "List archived", ["/outbound", "/outbound/prospects", "/outbound/dialer"]));
+}
+
+export async function saveScriptAction(id: string | null, kind: "opener" | "voicemail" | "objection" | "email", title: string, body: string): Promise<ActionState> {
+  return safeAction(async () => fromResult(await saveScript(await requireActor(), { id: id ?? undefined, kind, title, body }), "Saved", ["/outbound/scripts", "/outbound/dialer"]));
+}
+
+export async function deleteScriptAction(id: string): Promise<ActionState> {
+  return safeAction(async () => fromResult(await deleteScript(await requireActor(), { id }), "Deleted", ["/outbound/scripts", "/outbound/dialer"]));
+}
+
+export async function seedScriptsAction(): Promise<ActionState> {
+  return safeAction(async () => fromResult(await seedScriptsIfEmpty(await requireActor(), {}), "Starter scripts added", ["/outbound/scripts", "/outbound/dialer"]));
+}

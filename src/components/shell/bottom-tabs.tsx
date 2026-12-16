@@ -11,12 +11,14 @@ import type { SwitcherProps } from "./sidebar";
 import { useSheetDrag } from "@/components/ui/use-sheet-drag";
 
 /** Short names for the bar; everything else keeps its menu name. */
-const TAB_LABEL: Record<string, string> = { dashboard: "Home", vending: "Home", field: "My day", calendar: "Schedule", canvassing: "Map", "vending-machines": "Machines", "vending-routes": "Routes" };
+const TAB_LABEL: Record<string, string> = { dashboard: "Home", vending: "Home", outbound: "Home", "outbound-dialer": "Dialer", "outbound-pipeline": "Pipeline", "outbound-prospects": "Prospects", field: "My day", calendar: "Schedule", canvassing: "Map", "vending-machines": "Machines", "vending-routes": "Routes" };
 /** What earns a spot on the bar, in order. The first home that's allowed wins; four tabs, then More. */
-const HOMES = ["dashboard", "vending", "field"];
-const PRIORITY = ["calendar", "inbox", "canvassing", "field", "jobs", "vending-routes", "vending-machines", "leads", "customers", "invoices", "time"];
+const HOMES = ["dashboard", "vending", "outbound", "field"];
+const PRIORITY = ["outbound-dialer", "outbound-prospects", "outbound-pipeline", "calendar", "inbox", "canvassing", "field", "jobs", "vending-routes", "vending-machines", "leads", "customers", "invoices", "time"];
 
-const isActive = (pathname: string, href: string) => pathname === href || pathname.startsWith(href + "/");
+// A section home (like /vending or /outbound) is active only on itself, not on its sub-pages, which have their own tab.
+const HOME_PATHS = new Set(["/vending", "/outbound"]);
+const isActive = (pathname: string, href: string) => pathname === href || (!HOME_PATHS.has(href) && pathname.startsWith(href + "/"));
 
 /**
  * Phones and tablets: a floating bar along the bottom with the four places people go most, and More for everything

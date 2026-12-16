@@ -28,7 +28,7 @@ export type NavGroup = {
 };
 
 // Which phases are live. Update as modules ship.
-export const LIVE_MODULES = new Set<string>(["dashboard", "team", "settings", "calendar", "leads", "customers", "estimates", "jobs", "field", "invoices", "payments", "expenses", "profit", "reports", "service-plans", "time", "availability", "team-chat", "payroll", "inbox", "automations", "marketing", "canvassing", "vending", "vending-machines", "vending-locations", "vending-products", "vending-routes", "vending-payouts", "vending-profit", "lighting", "lighting-installs", "bins", "detailing", "snow"]);
+export const LIVE_MODULES = new Set<string>(["dashboard", "team", "settings", "calendar", "leads", "customers", "estimates", "jobs", "field", "invoices", "payments", "expenses", "profit", "reports", "service-plans", "time", "availability", "team-chat", "payroll", "inbox", "automations", "marketing", "canvassing", "vending", "vending-machines", "vending-locations", "vending-products", "vending-routes", "vending-payouts", "vending-profit", "lighting", "lighting-installs", "bins", "detailing", "snow", "outbound", "outbound-dialer", "outbound-prospects", "outbound-pipeline", "outbound-scripts"]);
 
 export const NAV: NavGroup[] = [
   {
@@ -54,6 +54,17 @@ export const NAV: NavGroup[] = [
     setup: [
       { label: "Price book", href: "/settings/pricebook", anyOf: ["settings.manage"] },
       { label: "Customer agreements", href: "/settings/agreements", anyOf: ["settings.manage"] },
+    ],
+  },
+  {
+    key: "outbound",
+    label: "Outbound",
+    items: [
+      { key: "outbound", label: "Outbound home", href: "/outbound", icon: "PhoneCall", anyOf: ["leads.view"], phase: 12, industry: "agency", description: "Today's calls, callbacks due and what the pipeline is worth." },
+      { key: "outbound-dialer", label: "Dialer", href: "/outbound/dialer", icon: "PhoneForwarded", anyOf: ["leads.edit"], phase: 12, industry: "agency", description: "Power-dial your list: next prospect, script, outcome, repeat." },
+      { key: "outbound-prospects", label: "Prospects", href: "/outbound/prospects", icon: "ContactRound", anyOf: ["leads.view"], phase: 12, industry: "agency", description: "Every business you're calling, with CSV import and call lists." },
+      { key: "outbound-pipeline", label: "Pipeline", href: "/outbound/pipeline", icon: "KanbanSquare", anyOf: ["leads.view"], phase: 12, industry: "agency", description: "Deals from first call to signed, with setup fee and monthly value." },
+      { key: "outbound-scripts", label: "Scripts", href: "/outbound/scripts", icon: "ScrollText", anyOf: ["leads.view"], phase: 12, industry: "agency", description: "Call openers, voicemails and objection answers." },
     ],
   },
   {
