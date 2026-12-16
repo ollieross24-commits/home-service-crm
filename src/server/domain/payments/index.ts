@@ -135,6 +135,9 @@ export const refundPayment = defineCommand({
     if (!lock) throw notFound("Payment");
     const [p] = await tx.select().from(payments).where(eq(payments.id, input.paymentId));
     if (p.status !== "succeeded") throw precondition("Only completed payments can be refunded.");
+    if (p.provider === "manual" && p.reference?.startsWith("Gift certificate ")) {
+      throw precondition("This payment was made with a gift certificate. Void the invoice or adjust it instead; the certificate's value isn't paid back as money.");
+    }
     const [{ already }] = await tx
       .select({ already: sql<number>`coalesce(sum(amount_cents), 0)::bigint` })
       .from(refunds)

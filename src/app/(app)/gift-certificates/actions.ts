@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { requireActor } from "@/server/auth/context";
 import { createGiftCertificate, markGiftShipped, redeemGiftCertificate, saveGiftSettings, updateGiftCertificate, voidGiftCertificate } from "@/server/domain/gift-certificates";
 import { formObject, fromResult, safeAction } from "@/server/actions/run";
+import { formatMoney } from "@/lib/money";
 import type { ActionState } from "@/lib/action-state";
 
 const PATH = "/gift-certificates";
@@ -52,7 +53,7 @@ export async function redeemGiftAction(_: ActionState, fd: FormData): Promise<Ac
   return safeAction(async () => {
     const o = formObject(fd) as Record<string, string>;
     const res = await redeemGiftCertificate(await requireActor(), { code: o.code ?? "", invoiceId: o.invoiceId, amount: o.amount?.trim() ? o.amount : undefined });
-    const msg = res.ok ? `Took $${(res.data.amountCents / 100).toFixed(2)} off. $${(res.data.remainingCents / 100).toFixed(2)} left on ${res.data.code}` : undefined;
+    const msg = res.ok ? `Took ${formatMoney(res.data.amountCents, res.data.currency)} off. ${formatMoney(res.data.remainingCents, res.data.currency)} left on ${res.data.code}` : undefined;
     return fromResult(res, msg, [`/invoices/${o.invoiceId}`, PATH]);
   });
 }

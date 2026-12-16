@@ -4,6 +4,7 @@ import { z } from "zod";
 import { and, desc, eq, ilike, or, sql, type SQL } from "drizzle-orm";
 import { giftCertificateUses, giftCertificates, invoices, organizations, payments } from "@/server/db/schema";
 import { appUrl } from "@/lib/app-url";
+import { formatMoney } from "@/lib/money";
 import { makeCode, normalizeCode, remainingCents, resolveGiftSettings, type GiftCertSettings } from "@/lib/gift-certificates";
 import { defineCommand, query } from "../_core/command";
 import { invalid, notFound, precondition } from "../_core/errors";
@@ -211,7 +212,7 @@ export const redeemGiftCertificate = defineCommand({
     if (balance <= 0) throw precondition("This invoice is already paid.");
     const amount = Math.min(input.amount ?? left, left, balance);
     if (amount <= 0) throw invalid("Enter an amount", { amount: ["Enter an amount"] });
-    if (input.amount !== undefined && input.amount > Math.min(left, balance)) throw invalid(`The most you can take is $${(Math.min(left, balance) / 100).toFixed(2)}.`, { amount: ["Too much"] });
+    if (input.amount !== undefined && input.amount > Math.min(left, balance)) throw invalid(`The most you can take is ${formatMoney(Math.min(left, balance), cert.currency)}.`, { amount: ["Too much"] });
     const [o] = await tx.select({ tz: organizations.timezone }).from(organizations).where(eq(organizations.id, actor.organizationId));
     const [p] = await tx
       .insert(payments)
@@ -234,7 +235,7 @@ export const redeemGiftCertificate = defineCommand({
     await tx.insert(giftCertificateUses).values({ organizationId: actor.organizationId, certificateId: cert.id, amountCents: amount, invoiceId: inv.id, createdBy: actor.userId });
     await recomputeInvoice(tx, inv.id);
     await emit({ type: "payment.received", entityType: "payment", entityId: p.id, payload: { invoiceId: inv.id, customerId: inv.customerId, amountCents: amount, tipCents: 0, method: "gift_certificate" } });
-    return { remainingCents: (cert.valueCents ?? 0) - used, amountCents: amount, code: cert.code };
+    return { remainingCents: (cert.valueCents ?? 0) - used, amountCents: amount, code: cert.code, currency: cert.currency };
   },
 });
 
