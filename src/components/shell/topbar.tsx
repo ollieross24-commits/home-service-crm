@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { LogOut, Monitor, Moon, Plus, Search, Settings, Sun, UserRound, ShieldCheck } from "lucide-react";
+import { LogOut, Monitor, Moon, Plus, Search, Settings, Sparkles, Sun, UserRound, ShieldCheck } from "lucide-react";
 import { useTheme } from "next-themes";
 import { Button } from "@/components/ui/button";
 import { Dropdown, DropdownContent, DropdownItem, DropdownLabel, DropdownSeparator, DropdownTrigger } from "@/components/ui/dropdown";
@@ -13,6 +13,7 @@ import { NotificationsBell } from "./notifications";
 import type { SwitcherProps } from "./sidebar";
 import { TopNav } from "./top-nav";
 import { BusinessSwitcher } from "./business-switcher";
+import { NewDot, useHasNewUpdates } from "./whats-new-dot";
 import type { NavGroup } from "./nav";
 
 export type QuickAction = { label: string; href: string; module?: string };
@@ -37,6 +38,7 @@ export function Topbar({
   const router = useRouter();
   const { theme, setTheme } = useTheme();
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const hasNew = useHasNewUpdates();
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -99,8 +101,9 @@ export function Topbar({
         <NotificationsBell initialUnread={unread} />
         <Dropdown>
           <DropdownTrigger asChild>
-            <button type="button" className="ml-1 rounded-full" aria-label="Account menu">
+            <button type="button" className="relative ml-1 rounded-full" aria-label={hasNew ? "Account menu, there are new updates" : "Account menu"}>
               <Avatar name={user.name} size={30} />
+              {hasNew && <NewDot className="absolute -right-0.5 -top-0.5 ring-2 ring-background" />}
             </button>
           </DropdownTrigger>
           <DropdownContent className="w-60">
@@ -113,6 +116,11 @@ export function Topbar({
             <DropdownItem asChild>
               <Link href="/account">
                 <UserRound /> Account & security
+              </Link>
+            </DropdownItem>
+            <DropdownItem asChild>
+              <Link href="/whats-new">
+                <Sparkles /> What&apos;s new {hasNew && <NewDot className="ml-auto" />}
               </Link>
             </DropdownItem>
             {user.staff && (

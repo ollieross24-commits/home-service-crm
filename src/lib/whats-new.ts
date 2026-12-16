@@ -1,0 +1,110 @@
+/**
+ * The "What's new" list shown to every user under the account menu. Newest first.
+ *
+ * Add an entry whenever a change people can see or use ships. Write it for the business owner, in plain words:
+ * what they can now do, not how it works. Keep every entry's `id` unique and never reuse one: the "new" dot is
+ * shown until a person has opened the page since the newest id changed.
+ */
+export type WhatsNewEntry = {
+  id: string;
+  /** YYYY-MM-DD. Leave out for older updates that were rolled together. */
+  date?: string;
+  title: string;
+  /** One short sentence on what it is. */
+  summary: string;
+  /** What changed, one line each. */
+  items: string[];
+  /** Where to find it, e.g. "/gift-certificates". Shown as a link. */
+  href?: string;
+};
+
+export const WHATS_NEW: WhatsNewEntry[] = [
+  {
+    id: "2026-12-whats-new",
+    date: "2026-12-16",
+    title: "A What's new page",
+    summary: "Every change to Squall is listed here, newest first.",
+    items: ["Find it in your account menu, top right.", "A small dot shows when there is something you haven't seen."],
+  },
+  {
+    id: "2026-12-gift-signature",
+    date: "2026-12-16",
+    title: "Sign your gift certificates",
+    summary: "Add your signature to the Authorized by line.",
+    items: [
+      "Sign with your finger or mouse, or upload a photo of your signature. The paper fades away so only the ink shows.",
+      "Add your name after Authorized by, like Jane Ross, Owner.",
+      "It shows on the screen copy, the printed PDF and the copy customers get.",
+      "With a signature on, the Based in line is left off the back to make room.",
+    ],
+    href: "/settings/gift-certificates",
+  },
+  {
+    id: "2026-12-missed-call-quo",
+    date: "2026-12-16",
+    title: "Missed-call texts now live in Quo",
+    summary: "Squall's own missed-call text is gone, because Quo's auto-reply does this job better.",
+    items: [
+      "Set it up in Quo with four messages: during hours or after hours, with or without a voicemail.",
+      "New-lead alerts and the speed-to-lead text are unchanged.",
+    ],
+    href: "/settings/lead-response",
+  },
+  {
+    id: "2026-12-gift-portal",
+    date: "2026-12-16",
+    title: "Gift certificates in the client portal",
+    summary: "Customers can see their certificates and how much is left on each.",
+    items: [
+      "Each certificate shows its design, the balance left, and every time it was used.",
+      "They can view, print or download the PDF.",
+      "Link a certificate to a customer when you make it, or from its page. Using it on their invoice links it automatically.",
+      "Online buyers and gift recipients are matched by email.",
+    ],
+    href: "/gift-certificates",
+  },
+  {
+    id: "2026-12-gift-design-and-invoice",
+    date: "2026-12-16",
+    title: "Design your gift certificates and use them on invoices",
+    summary: "Make certificates look like your business, and take part of one off a bill.",
+    items: [
+      "Choose your colours, background, lettering, logo, slogan and the how-to-use steps, with a live preview.",
+      "The QR code is made automatically from your website. You can point it somewhere else or turn it off.",
+      "On an invoice, tap Use gift certificate, type the number and choose how much to apply.",
+      "What's left stays on the certificate, and the card shows the updated balance.",
+      "Tick email and/or text to send the customer the new balances and the updated certificate. Nothing is sent unless you tick it.",
+    ],
+    href: "/settings/gift-certificates",
+  },
+  {
+    id: "2026-12-gift-certificates",
+    date: "2026-12-16",
+    title: "Gift certificates",
+    summary: "Numbered, printable gift certificates, logged in Squall.",
+    items: [
+      "Make a certificate with its own number and print it on card stock, or download the PDF.",
+      "Sell them online from your website with Stripe. The buyer gets a receipt and a printable copy by email.",
+      "Add a shipping option if you mail a printed card.",
+      "The money owed on unused certificates is tracked as a liability, not counted as income until it's used.",
+    ],
+    href: "/gift-certificates",
+  },
+  {
+    id: "earlier",
+    title: "Earlier updates",
+    summary: "A few of the bigger things added before this page.",
+    items: [
+      "Quo texting and calls: a number for each business, on-my-way texts, and one text for a caller who rings several times.",
+      "Delete customers, and merge duplicates.",
+      "Online booking requests with arrival windows, plus rebook reminders and a day route planner.",
+      "Service plan agreements and employee agreements that customers and staff can sign online.",
+      "Weather forecasts on your jobs, snow-clearing runs, and before-and-after photos.",
+      "A client portal with each customer's quotes, invoices, plans and visits.",
+      "Reports, goals, payroll and commission tracking.",
+    ],
+  },
+];
+
+/** The newest entry's id: compared with what a person last opened to decide whether to show the dot. */
+export const LATEST_WHATS_NEW_ID = WHATS_NEW[0].id;
