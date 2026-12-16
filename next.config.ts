@@ -23,10 +23,11 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       // The app itself must never be shown inside another site (clickjacking).
-      { source: "/((?!f/|q/|embed\\.js).*)", headers: [{ key: "Content-Security-Policy", value: "frame-ancestors 'self'" }, { key: "X-Frame-Options", value: "SAMEORIGIN" }] },
+      { source: "/((?!f/|q/|g/|embed\\.js).*)", headers: [{ key: "Content-Security-Policy", value: "frame-ancestors 'self'" }, { key: "X-Frame-Options", value: "SAMEORIGIN" }] },
       // Public website forms are made to be embedded anywhere.
       { source: "/f/:path*", headers: [{ key: "Content-Security-Policy", value: "frame-ancestors *" }] },
       { source: "/q/:path*", headers: [{ key: "Content-Security-Policy", value: "frame-ancestors *" }] },
+      { source: "/g/:path*", headers: [{ key: "Content-Security-Policy", value: "frame-ancestors *" }] },
     ];
   },
   turbopack: {
