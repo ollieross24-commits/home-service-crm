@@ -71,6 +71,8 @@ export async function certificateView(org: Org, cert: Pick<Cert, "code" | "value
     terms: s.terms,
     bookLine: s.bookLine,
     signatureLine: s.signatureLine,
+    signerName: s.signerName,
+    signatureUrl: org.giftSignatureData ? `${opts.absoluteLogo ? appUrl() : ""}/api/gift-signature/${org.id}?v=${org.giftSignatureData.length.toString(36)}` : null,
     qrSvg: qr.url ? await qrSvgFor(qr.url) : null,
     qrUrl: qr.url,
     void: cert.status === "void",
@@ -88,5 +90,6 @@ export async function renderCertificatePdf(org: Org, cert: Cert) {
   const view = await certificateView(org, cert);
   const mode = resolveGiftSettings(org.settings.giftCertificates, org.name).logoMode;
   const logo = mode === "none" ? null : mode === "custom" && org.giftLogoData && org.giftLogoType ? { data: Buffer.from(org.giftLogoData, "base64"), type: org.giftLogoType } : org.logoData && org.logoType ? { data: Buffer.from(org.logoData, "base64"), type: org.logoType } : null;
-  return certificatePdf(view, { logo });
+  const signature = org.giftSignatureData && org.giftSignatureType ? { data: Buffer.from(org.giftSignatureData, "base64"), type: org.giftSignatureType } : null;
+  return certificatePdf(view, { logo, signature });
 }

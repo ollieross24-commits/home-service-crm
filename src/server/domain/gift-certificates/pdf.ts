@@ -15,7 +15,7 @@ const clean = (s: string) => s.replace(/[‘’]/g, "'").replace(/[“”]/g, '"
  * The same certificate as the on-screen design, as a two-page PDF (front, back) on landscape letter with crop marks.
  * Drawn directly, so it needs no browser. Lengths follow the artwork: 1 unit is 1% of the certificate's width.
  */
-export async function certificatePdf(c: CertificateView, opts: { logo?: { data: Buffer; type: string } | null } = {}): Promise<Buffer> {
+export async function certificatePdf(c: CertificateView, opts: { logo?: { data: Buffer; type: string } | null; signature?: { data: Buffer; type: string } | null } = {}): Promise<Buffer> {
   const pdf = await PDFDocument.create();
   const serif = c.font === "serif";
   const reg = await pdf.embedFont(serif ? StandardFonts.TimesRoman : StandardFonts.Helvetica);
@@ -27,6 +27,13 @@ export async function certificatePdf(c: CertificateView, opts: { logo?: { data: 
     else if (opts.logo?.type === "image/jpeg") logo = await pdf.embedJpg(opts.logo.data);
   } catch {
     logo = null;
+  }
+  let sig: PDFImage | null = null;
+  try {
+    if (opts.signature?.type === "image/png") sig = await pdf.embedPng(opts.signature.data);
+    else if (opts.signature?.type === "image/jpeg") sig = await pdf.embedJpg(opts.signature.data);
+  } catch {
+    sig = null;
   }
   const W = 576; // 8 inches
   const u = W / 100;
@@ -208,10 +215,22 @@ export async function certificatePdf(c: CertificateView, opts: { logo?: { data: 
       row("Value", moneyLine(c.valueCents, c.currency));
       if (c.valueCents != null && c.remainingCents != null && c.remainingCents < c.valueCents) row("Balance", moneyLine(c.remainingCents, c.currency));
       if (c.issued) row("Issued", c.issued);
-      if (c.location) row("Based in", c.location);
+      // A signature takes the room the "Based in" line would use.
+      if (c.location && !(c.signatureLine && sig)) row("Based in", c.location);
       if (c.signatureLine) {
-        rect(66, Hu * 0.91 - 3.4, 28.5, 0.25, ink);
-        text("AUTHORIZED BY", 66, Hu * 0.91 - 2.5, 1.1, reg, grey, { sp: 0.2 });
+        const lineY = Hu * 0.91 - 3.4;
+        if (sig) {
+          const maxW = 22;
+          const maxH = 4.1;
+          const k = Math.min(maxW / sig.width, maxH / sig.height);
+          const w = sig.width * k;
+          const h = sig.height * k;
+          page.drawImage(sig, { x: X(67), y: Y(lineY) + 0.5 * u, width: w * u, height: h * u });
+        }
+        rect(66, lineY, 28.5, 0.25, ink);
+        const authLabel = "AUTHORIZED BY";
+        text(authLabel, 66, Hu * 0.91 - 2.5, 1.1, reg, grey, { sp: 0.2 });
+        if (c.signerName) text(c.signerName, 66 + width(authLabel, 1.1, reg, 0.2) / u + 0.8, Hu * 0.91 - 2.5, 1.1, reg, grey);
       }
     }
     cropMarks(page, x0, y0, W, H);

@@ -533,6 +533,13 @@
       "when": 1797451268598,
       "tag": "0075_gift_certificate_customer",
       "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1797457893052,
+      "tag": "0076_gift_certificate_signature",
+      "breakpoints": true
     }
   ]
 }

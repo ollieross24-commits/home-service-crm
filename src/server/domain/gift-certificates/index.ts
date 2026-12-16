@@ -45,6 +45,7 @@ const settingsInput = z.object({
   terms: z.string().trim().max(160).optional(),
   bookLine: z.string().trim().max(60).optional(),
   signatureLine: z.boolean().optional(),
+  signerName: z.string().trim().max(60).optional(),
   online: z
     .object({
       enabled: z.boolean().optional(),
@@ -97,6 +98,27 @@ export const setGiftLogo = defineCommand({
     if (!type) throw invalid("That file isn't a PNG, JPG or WebP image.");
     await tx.update(organizations).set({ giftLogoData: m[2], giftLogoType: type }).where(eq(organizations.id, actor.organizationId));
     return { custom: true };
+  },
+});
+
+/** The owner's signature for the "Authorized by" line. Same rules as the logo, but smaller. */
+export const setGiftSignature = defineCommand({
+  name: "giftCertificates.setSignature",
+  permission: "settings.manage",
+  input: z.object({ dataUrl: z.string().max(700_000).nullable() }),
+  run: async ({ tx, actor }, input) => {
+    if (!input.dataUrl) {
+      await tx.update(organizations).set({ giftSignatureData: null, giftSignatureType: null }).where(eq(organizations.id, actor.organizationId));
+      return { signed: false };
+    }
+    const m = input.dataUrl.match(/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/);
+    if (!m) throw invalid("Use a PNG, JPG or WebP image.");
+    const bytes = Buffer.from(m[2], "base64");
+    if (bytes.byteLength > 500_000) throw invalid("That signature image is too big.");
+    const type = bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) ? "image/png" : bytes[0] === 0xff && bytes[1] === 0xd8 ? "image/jpeg" : bytes.subarray(0, 4).toString() === "RIFF" && bytes.subarray(8, 12).toString() === "WEBP" ? "image/webp" : null;
+    if (!type) throw invalid("That file isn't a PNG, JPG or WebP image.");
+    await tx.update(organizations).set({ giftSignatureData: m[2], giftSignatureType: type }).where(eq(organizations.id, actor.organizationId));
+    return { signed: true };
   },
 });
 

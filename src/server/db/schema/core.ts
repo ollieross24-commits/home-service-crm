@@ -138,6 +138,9 @@ export const organizations = pgTable("organizations", {
   /** A logo used only on gift certificates (base64), when the business wants a different one. Served at /api/gift-logo/<org id>. */
   giftLogoData: text("gift_logo_data"),
   giftLogoType: text("gift_logo_type"),
+  /** The owner's signature image for the "Authorized by" line on gift certificates. */
+  giftSignatureData: text("gift_signature_data"),
+  giftSignatureType: text("gift_signature_type"),
   branding: jsonb("branding").$type<Branding>().notNull().default({}),
   businessHours: jsonb("business_hours").$type<BusinessHours>().notNull(),
   settings: jsonb("settings").$type<OrgSettings>().notNull().default({}),

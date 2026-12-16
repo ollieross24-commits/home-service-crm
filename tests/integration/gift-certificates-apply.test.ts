@@ -7,7 +7,7 @@ import { createJob, transitionJobStatus } from "@/server/domain/jobs";
 import { createInvoiceFromJob, getInvoice, issueInvoice } from "@/server/domain/invoices";
 import { saveNumber } from "@/server/domain/inbox";
 import { customerHubLink, getCustomerHub } from "@/server/domain/customers/hub";
-import { createGiftCertificate, updateGiftCertificate, voidGiftCertificate, previewGiftCode, redeemGiftCertificate, getGiftCertificate, saveGiftSettings } from "@/server/domain/gift-certificates";
+import { setGiftSignature, createGiftCertificate, updateGiftCertificate, voidGiftCertificate, previewGiftCode, redeemGiftCertificate, getGiftCertificate, saveGiftSettings } from "@/server/domain/gift-certificates";
 import { notifyGiftApplied } from "@/server/domain/gift-certificates/notify";
 import { certificateView, giftQrTarget, renderCertificatePdf } from "@/server/domain/gift-certificates/view";
 import { setSmsProviderForTests, type SmsProvider } from "@/server/integrations/sms";
@@ -184,5 +184,34 @@ describe("gift certificates in the client portal", () => {
     await systemDb().update((await import("@/server/db/schema")).giftCertificates).set({ purchaserEmail: "PAT@example.com", source: "online" }).where(eq((await import("@/server/db/schema")).giftCertificates.id, bought.data.id));
     expect((await hubFor(actor, customerId)).gifts).toHaveLength(2);
     expect(org.id).toBe(actor.organizationId);
+  });
+});
+
+describe("owner signature on the certificate", () => {
+  const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+  it("saves a signature and shows it, with the signer's name, on the view and the PDF", async () => {
+    const { actor } = await setup();
+    const g = await createGiftCertificate(actor, { value: "100" });
+    if (!g.ok) throw new Error();
+    const load = async () => {
+      const [org] = await systemDb().select().from(organizations).where(eq(organizations.id, actor.organizationId));
+      return { org, cert: (await getGiftCertificate(actor, g.data.id)).cert };
+    };
+    let { org, cert } = await load();
+    expect((await certificateView(org, cert)).signatureUrl).toBeNull();
+
+    await saveGiftSettings.orThrow(actor, { signerName: "Jane Ross, Owner" });
+    expect((await setGiftSignature(actor, { dataUrl: "data:image/png;base64,AAAA" })).ok).toBe(false); // not a real image
+    expect((await setGiftSignature(actor, { dataUrl: "data:text/html;base64,PGI+" })).ok).toBe(false);
+    await setGiftSignature.orThrow(actor, { dataUrl: PNG });
+    ({ org, cert } = await load());
+    const v = await certificateView(org, cert, { absoluteLogo: true });
+    expect(v.signatureUrl).toMatch(new RegExp(`/api/gift-signature/${actor.organizationId}\\?v=`));
+    expect(v.signerName).toBe("Jane Ross, Owner");
+    expect((await renderCertificatePdf(org, cert)).subarray(0, 4).toString()).toBe("%PDF");
+
+    await setGiftSignature.orThrow(actor, { dataUrl: null });
+    ({ org, cert } = await load());
+    expect((await certificateView(org, cert)).signatureUrl).toBeNull();
   });
 });

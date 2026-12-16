@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 import { CopyField } from "../quote-form/copy-field";
 import { ColorField } from "./color-field";
 import { GiftLogoPicker } from "./logo-picker";
+import { SignaturePad } from "./signature-pad";
 import { saveGiftSettingsAction } from "../../gift-certificates/actions";
 
 /** Design the certificate with a live preview, and set up selling them from the business's website. */
@@ -26,9 +27,10 @@ const QR_SOURCE: Record<string, string> = {
   off: "nothing, the QR code is turned off",
 };
 
-export function GiftSettingsEditor({ settings, sample, buyUrl, currency, stripeReady, qr, logos }: { settings: ResolvedGiftSettings & { currency: string }; sample: CertificateView; buyUrl: string; currency: string; stripeReady: boolean; qr: { url: string | null; source: string }; logos: { business: string | null; custom: string | null } }) {
+export function GiftSettingsEditor({ settings, sample, buyUrl, currency, stripeReady, qr, logos, signature }: { settings: ResolvedGiftSettings & { currency: string }; sample: CertificateView; buyUrl: string; currency: string; stripeReady: boolean; qr: { url: string | null; source: string }; logos: { business: string | null; custom: string | null }; signature: string | null }) {
   const [s, setS] = useState(settings);
   const [customLogo, setCustomLogo] = useState(logos.custom);
+  const [sig, setSig] = useState(signature);
   const [amounts, setAmounts] = useState(settings.online.amounts.join(", "));
   const [pending, start] = useTransition();
   const [side, setSide] = useState<"front" | "back">("front");
@@ -57,6 +59,8 @@ export function GiftSettingsEditor({ settings, sample, buyUrl, currency, stripeR
     terms: s.terms || "No expiry date. Not redeemable for cash.",
     bookLine: s.bookLine || "Text to book:",
     signatureLine: s.signatureLine,
+    signerName: s.signerName,
+    signatureUrl: sig,
   };
   const save = () =>
     start(async () => {
@@ -70,6 +74,7 @@ export function GiftSettingsEditor({ settings, sample, buyUrl, currency, stripeR
         terms: s.terms,
         bookLine: s.bookLine,
         signatureLine: s.signatureLine,
+        signerName: s.signerName,
         color2: s.color2,
         accent: s.accent,
         background: s.background,
@@ -183,6 +188,15 @@ export function GiftSettingsEditor({ settings, sample, buyUrl, currency, stripeR
           <label className="flex items-center gap-2 text-[13.5px]">
             <Checkbox checked={s.signatureLine} onCheckedChange={(v) => set("signatureLine", v === true)} /> Print an &quot;Authorized by&quot; signature line on the back
           </label>
+          {s.signatureLine && (
+            <div className="space-y-3 rounded-lg border border-border p-3">
+              <p className="text-[13.5px] font-medium">Your signature</p>
+              <SignaturePad src={sig} onChange={setSig} />
+              <Field label="Name under it (optional)" htmlFor="gsn" hint="Printed after “Authorized by”, e.g. Jane Ross, Owner. With a signature, the “Based in” line is left off to make room.">
+                <Input id="gsn" value={s.signerName} maxLength={60} onChange={(e) => set("signerName", e.target.value)} />
+              </Field>
+            </div>
+          )}
           <div className="space-y-3 rounded-lg border border-border p-3">
             <label className="flex items-center gap-2 text-[13.5px] font-medium">
               <Checkbox checked={s.showQr} onCheckedChange={(v) => set("showQr", v === true)} /> QR code on the back

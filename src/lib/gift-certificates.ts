@@ -18,6 +18,8 @@ export type GiftCertSettings = {
   bookLine?: string;
   /** Print an "Authorized by" signature line on the back. */
   signatureLine?: boolean;
+  /** Printed under the signature, e.g. "Jane Ross, Owner". */
+  signerName?: string;
   /** Second colour of the front's gradient. Blank = a darker shade of the main colour. */
   color2?: string;
   /** Front: a gradient from the two colours, or one flat colour. */
@@ -97,6 +99,7 @@ export function resolveGiftSettings(raw: GiftCertSettings | undefined, orgName: 
     terms: raw?.terms?.trim() || "No expiry date. Not redeemable for cash.",
     bookLine: raw?.bookLine?.trim() || "Text to book:",
     signatureLine: raw?.signatureLine ?? true,
+    signerName: raw?.signerName?.trim() ?? "",
     online: {
       enabled: o.enabled ?? false,
       amounts: amounts.length ? [...new Set(amounts)].sort((a, b) => a - b).slice(0, 8) : [50, 100, 150, 250],

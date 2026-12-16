@@ -35,6 +35,10 @@ export type CertificateView = {
   terms: string;
   bookLine: string;
   signatureLine: boolean;
+  /** The owner's signature image, drawn above the line. */
+  signatureUrl?: string | null;
+  /** Printed after "Authorized by". */
+  signerName?: string;
   qrSvg: string | null;
   /** Where the QR code points (the PDF draws its own code from this). */
   qrUrl: string | null;
@@ -169,10 +173,18 @@ function Back({ c }: { c: CertificateView }) {
           {row("Value", moneyLine(c.valueCents, c.currency))}
           {c.valueCents != null && c.remainingCents != null && c.remainingCents < c.valueCents && row("Balance", moneyLine(c.remainingCents, c.currency))}
           {c.issued && row("Issued", c.issued)}
-          {c.location && row("Based in", c.location)}
+          {c.location && !(c.signatureLine && c.signatureUrl) && row("Based in", c.location)}
         </div>
         {c.signatureLine && (
-          <div style={{ marginTop: "auto", borderTop: ".25cqw solid " + ink, paddingTop: ".6cqw", fontSize: "1.1cqw", letterSpacing: ".18em", textTransform: "uppercase", color: "#5b6b7c" }}>Authorized by</div>
+          <div style={{ marginTop: "auto" }}>
+            {c.signatureUrl && (
+              <div style={{ position: "relative", height: "4.4cqw" }}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={c.signatureUrl} alt="Signature" style={{ position: "absolute", left: "1cqw", bottom: ".3cqw", maxWidth: "22cqw", maxHeight: "4.1cqw", objectFit: "contain", objectPosition: "left bottom" }} />
+              </div>
+            )}
+            <div style={{ borderTop: ".25cqw solid " + ink, paddingTop: ".6cqw", fontSize: "1.1cqw", letterSpacing: ".18em", textTransform: "uppercase", color: "#5b6b7c" }}>Authorized by{c.signerName ? <span style={{ letterSpacing: ".06em" }}> {c.signerName}</span> : null}</div>
+          </div>
         )}
       </div>
     </div>

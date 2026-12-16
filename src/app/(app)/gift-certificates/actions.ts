@@ -1,7 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { requireActor } from "@/server/auth/context";
-import { createGiftCertificate, markGiftShipped, previewGiftCode, redeemGiftCertificate, saveGiftSettings, setGiftLogo, updateGiftCertificate, voidGiftCertificate } from "@/server/domain/gift-certificates";
+import { createGiftCertificate, markGiftShipped, previewGiftCode, redeemGiftCertificate, saveGiftSettings, setGiftLogo, setGiftSignature, updateGiftCertificate, voidGiftCertificate } from "@/server/domain/gift-certificates";
 import { notifyGiftApplied, type NoticeResult } from "@/server/domain/gift-certificates/notify";
 import { formObject, fromResult, safeAction } from "@/server/actions/run";
 import { formatMoney } from "@/lib/money";
@@ -97,5 +97,13 @@ export async function setGiftLogoAction(dataUrl: string | null): Promise<ActionS
     const res = await setGiftLogo(await requireActor(), { dataUrl });
     revalidatePath("/settings/gift-certificates");
     return fromResult(res, dataUrl ? "Logo saved" : "Logo removed");
+  });
+}
+
+export async function setGiftSignatureAction(dataUrl: string | null): Promise<ActionState> {
+  return safeAction(async () => {
+    const res = await setGiftSignature(await requireActor(), { dataUrl });
+    revalidatePath("/settings/gift-certificates");
+    return fromResult(res, dataUrl ? "Signature saved" : "Signature removed");
   });
 }

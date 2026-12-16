@@ -23,5 +23,6 @@ export default async function GiftCertificateSettings() {
       stripeReady={cardAccountFor(org) !== null}
       qr={{ url: qr.url, source: qr.source }}
       logos={{ business: org.logoData ? `/api/logo/${org.id}` : org.logoUrl, custom: org.giftLogoData ? `/api/gift-logo/${org.id}?v=${org.giftLogoData.length.toString(36)}` : null }}
+      signature={org.giftSignatureData ? `/api/gift-signature/${org.id}?v=${org.giftSignatureData.length.toString(36)}` : null}
     />;
 }
