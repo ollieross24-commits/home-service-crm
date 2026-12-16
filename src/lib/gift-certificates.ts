@@ -18,6 +18,24 @@ export type GiftCertSettings = {
   bookLine?: string;
   /** Print an "Authorized by" signature line on the back. */
   signatureLine?: boolean;
+  /** Second colour of the front's gradient. Blank = a darker shade of the main colour. */
+  color2?: string;
+  /** Front: a gradient from the two colours, or one flat colour. */
+  background?: "gradient" | "solid";
+  /** Colour of the back's border, headings and numbers. Blank = a dark shade of the main colour. */
+  accent?: string;
+  font?: "sans" | "serif";
+  /** business = the logo from Settings → Company, custom = one uploaded just for certificates, none = the business name only. */
+  logoMode?: "business" | "custom" | "none";
+  showWebsite?: boolean;
+  /** Steps 2 and 3 on the back. */
+  step2?: string;
+  step3?: string;
+  /** The QR code on the back. `website` follows the business's website automatically. */
+  showQr?: boolean;
+  qrTarget?: "website" | "booking" | "custom";
+  qrUrl?: string;
+  qrCaption?: string;
   online?: {
     enabled?: boolean;
     /** Amounts offered as quick picks, in whole dollars. */
@@ -41,6 +59,9 @@ export const GIFT_COLORS: { name: string; hex: string }[] = [
   { name: "Copper", hex: "#a0522d" },
 ];
 
+const HEX = /^#[0-9a-fA-F]{6}$/;
+const pickHex = (v: string | undefined) => (v && HEX.test(v) ? v.toLowerCase() : "");
+
 export type ResolvedGiftSettings = Required<Omit<GiftCertSettings, "online">> & { online: Required<NonNullable<GiftCertSettings["online"]>> };
 
 /** Two or three capital letters from the business name: "Ross' Washes" gives RW. */
@@ -57,6 +78,18 @@ export function resolveGiftSettings(raw: GiftCertSettings | undefined, orgName: 
   return {
     prefix: (raw?.prefix ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4) || defaultPrefix(orgName),
     color: hex(raw?.color, GIFT_COLORS[0].hex),
+    color2: pickHex(raw?.color2),
+    background: raw?.background === "solid" ? "solid" : "gradient",
+    accent: pickHex(raw?.accent),
+    font: raw?.font === "serif" ? "serif" : "sans",
+    logoMode: raw?.logoMode === "custom" || raw?.logoMode === "none" ? raw.logoMode : "business",
+    showWebsite: raw?.showWebsite ?? true,
+    step2: raw?.step2?.trim() || "Tell us the **certificate number** when you book.",
+    step3: raw?.step3?.trim() || "Show this to your technician on the day. We take the value off your bill.",
+    showQr: raw?.showQr ?? true,
+    qrTarget: raw?.qrTarget === "booking" || raw?.qrTarget === "custom" ? raw.qrTarget : "website",
+    qrUrl: raw?.qrUrl?.trim() ?? "",
+    qrCaption: raw?.qrCaption?.trim() || "Scan to see our services and past work",
     headline: raw?.headline?.trim() || "Gift certificate",
     goodToward: raw?.goodToward?.trim() || "Good toward any {company} service",
     services: raw?.services?.trim() ?? "",
@@ -118,4 +151,51 @@ export function moneyParts(cents: number | null, currency: string) {
   const symbol = parts.find((p) => p.type === "currency")?.value ?? "$";
   const amount = parts.filter((p) => p.type !== "currency").map((p) => p.value).join("");
   return { symbol, amount };
+}
+
+/** "$550.00" style text for the rows on the back of the certificate. */
+export function moneyLine(cents: number | null, currency: string) {
+  const { symbol, amount } = moneyParts(cents, currency);
+  return `${symbol}${amount}${cents != null && cents % 100 === 0 ? ".00" : ""}`;
+}
+
+/** Colour of the back's border and headings. */
+export function backInk(c: { color: string; accent: string }) {
+  return c.accent || shade(c.color, -0.35);
+}
+
+/** True when white text on this colour would be hard to read. */
+export function isLightColor(hexColor: string) {
+  const n = parseInt(hexColor.slice(1), 16);
+  const lin = (v: number) => {
+    const c = v / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  };
+  const L = 0.2126 * lin((n >> 16) & 255) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255);
+  return L > 0.4;
+}
+
+/** The colours used on the front: text on the card, softer text, and the two ends of the background. */
+export function frontPalette(c: { color: string; color2: string; background: "gradient" | "solid" }) {
+  const end = c.color2 || shade(c.color, -0.45);
+  const light = isLightColor(c.color) && (c.background === "solid" || isLightColor(end));
+  return {
+    start: c.background === "solid" ? c.color : shade(c.color, 0.06),
+    mid: c.color,
+    end: c.background === "solid" ? c.color : end,
+    light,
+    ink: light ? "#14202b" : "#ffffff",
+    soft: light ? shade(c.color, -0.55) : shade(c.color, 0.62),
+    rule: light ? "rgba(20,32,43,.28)" : "rgba(255,255,255,.28)",
+    chip: light ? "rgba(20,32,43,.08)" : "rgba(255,255,255,.12)",
+    chipBorder: light ? "rgba(20,32,43,.35)" : "rgba(255,255,255,.4)",
+  };
+}
+
+/** `**certificate number**` in step text becomes bold. Returns plain parts so HTML and PDF draw it the same way. */
+export function stepParts(text: string): { t: string; bold: boolean }[] {
+  return text
+    .split("**")
+    .map((t, i) => ({ t, bold: i % 2 === 1 }))
+    .filter((p) => p.t);
 }

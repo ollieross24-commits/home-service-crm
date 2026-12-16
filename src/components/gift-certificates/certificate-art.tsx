@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { fillCompany, moneyParts, shade } from "@/lib/gift-certificates";
+import { backInk, fillCompany, frontPalette, moneyLine, moneyParts, shade, stepParts } from "@/lib/gift-certificates";
 
 /** Everything a certificate shows. Built on the server from the business's settings and the certificate row. */
 export type CertificateView = {
@@ -19,6 +19,16 @@ export type CertificateView = {
   showNames: boolean;
   message: string;
   color: string;
+  color2: string;
+  background: "gradient" | "solid";
+  accent: string;
+  font: "sans" | "serif";
+  /** Show the business name only, with no logo or initial. */
+  hideLogo: boolean;
+  showWebsite: boolean;
+  step2: string;
+  step3: string;
+  qrCaption: string;
   headline: string;
   goodToward: string;
   services: string;
@@ -26,6 +36,8 @@ export type CertificateView = {
   bookLine: string;
   signatureLine: boolean;
   qrSvg: string | null;
+  /** Where the QR code points (the PDF draws its own code from this). */
+  qrUrl: string | null;
   void?: boolean;
 };
 
@@ -34,7 +46,7 @@ export type CertificateView = {
  * so it looks the same in the editor, on a phone, in an email page and on paper.
  */
 export function CertificateSide({ side, c, className }: { side: "front" | "back"; c: CertificateView; className?: string }) {
-  const box: CSSProperties = { containerType: "inline-size", aspectRatio: "2.2 / 1", width: "100%", position: "relative", overflow: "hidden", fontFamily: "ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" };
+  const box: CSSProperties = { containerType: "inline-size", aspectRatio: "2.2 / 1", width: "100%", position: "relative", overflow: "hidden", fontFamily: c.font === "serif" ? "Georgia, 'Times New Roman', Times, serif" : "ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" };
   return (
     <div className={className} style={box} data-side={side}>
       {side === "front" ? <Front c={c} /> : <Back c={c} />}
@@ -47,13 +59,14 @@ export function CertificateSide({ side, c, className }: { side: "front" | "back"
   );
 }
 
-function Logo({ c, size, onDark }: { c: CertificateView; size: string; onDark: boolean }) {
+function Logo({ c, size, onDark, ink }: { c: CertificateView; size: string; onDark: boolean; ink?: string }) {
+  if (c.hideLogo) return null;
   if (c.logoUrl) {
     // eslint-disable-next-line @next/next/no-img-element
     return <img src={c.logoUrl} alt="" style={{ width: size, height: size, objectFit: "contain", display: "block" }} />;
   }
   return (
-    <div style={{ width: size, height: size, borderRadius: "50%", display: "grid", placeItems: "center", background: onDark ? "rgba(255,255,255,.14)" : c.color, color: "#fff", fontWeight: 800, fontSize: `calc(${size} * .45)` }}>
+    <div style={{ width: size, height: size, borderRadius: "50%", display: "grid", placeItems: "center", background: onDark ? (ink === "#ffffff" ? "rgba(255,255,255,.14)" : "rgba(20,32,43,.1)") : c.color, color: onDark ? (ink ?? "#fff") : "#fff", fontWeight: 800, fontSize: `calc(${size} * .45)` }}>
       {(c.company.trim()[0] ?? "G").toUpperCase()}
     </div>
   );
@@ -61,16 +74,18 @@ function Logo({ c, size, onDark }: { c: CertificateView; size: string; onDark: b
 
 function Front({ c }: { c: CertificateView }) {
   const { symbol, amount } = moneyParts(c.valueCents, c.currency);
-  const light = shade(c.color, 0.62);
+  const P = frontPalette(c);
+  const light = P.soft;
+  const left = c.valueCents != null && c.remainingCents != null && c.remainingCents < c.valueCents ? c.remainingCents : null;
   return (
-    <div style={{ position: "absolute", inset: 0, color: "#fff", background: `linear-gradient(135deg, ${shade(c.color, 0.06)} 0%, ${c.color} 45%, ${shade(c.color, -0.45)} 100%)` }}>
-      <div style={{ position: "absolute", inset: 0, background: "linear-gradient(105deg, transparent 58%, rgba(255,255,255,.07) 64%, transparent 72%)" }} />
+    <div style={{ position: "absolute", inset: 0, color: P.ink, background: c.background === "solid" ? c.color : `linear-gradient(135deg, ${P.start} 0%, ${P.mid} 45%, ${P.end} 100%)` }}>
+      {c.background !== "solid" && !P.light && <div style={{ position: "absolute", inset: 0, background: "linear-gradient(105deg, transparent 58%, rgba(255,255,255,.07) 64%, transparent 72%)" }} />}
       <div style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: "40%", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: "1.6cqw", padding: "0 3cqw" }}>
-        <Logo c={c} size="21cqw" onDark />
+        <Logo c={c} size="21cqw" onDark ink={P.ink} />
         <div style={{ fontWeight: 800, fontSize: "2.5cqw", letterSpacing: ".16em", textTransform: "uppercase", textAlign: "center", lineHeight: 1.15 }}>{c.company}</div>
         {c.tagline && <div style={{ fontSize: "1.45cqw", letterSpacing: ".08em", textTransform: "uppercase", textAlign: "center", color: light, lineHeight: 1.35, maxWidth: "26cqw" }}>{c.tagline}</div>}
       </div>
-      <div style={{ position: "absolute", left: "40%", top: "8%", bottom: "8%", width: ".15cqw", background: "rgba(255,255,255,.28)" }} />
+      <div style={{ position: "absolute", left: "40%", top: "8%", bottom: "8%", width: ".15cqw", background: P.rule }} />
       <div style={{ position: "absolute", left: "44%", right: "4.5%", top: "8%", bottom: "8%", display: "flex", flexDirection: "column" }}>
         <div style={{ fontSize: "2.5cqw", letterSpacing: ".3em", textTransform: "uppercase", fontWeight: 600, color: light }}>{c.headline}</div>
         <div style={{ display: "flex", alignItems: "flex-start", lineHeight: 1, marginTop: "1.2cqw" }}>
@@ -78,6 +93,7 @@ function Front({ c }: { c: CertificateView }) {
           <span style={{ fontSize: amount.length > 5 ? "12cqw" : "15cqw", fontWeight: 800, letterSpacing: "-.02em" }}>{amount}</span>
         </div>
         <div style={{ fontSize: "2.3cqw", marginTop: "1.3cqw" }}>{fillCompany(c.goodToward, c.company)}</div>
+        {left != null && <div style={{ fontSize: "2cqw", marginTop: ".8cqw", fontWeight: 700 }}>Balance now {moneyLine(left, c.currency)}</div>}
         {c.showNames && (c.toName || c.fromName) && (
           <div style={{ fontSize: "1.9cqw", marginTop: ".8cqw", color: light }}>
             {c.toName && <>For {c.toName}</>}
@@ -87,10 +103,10 @@ function Front({ c }: { c: CertificateView }) {
         )}
         {c.message && <div style={{ fontSize: "1.8cqw", fontStyle: "italic", marginTop: ".7cqw", color: light, overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis" }}>“{c.message}”</div>}
         <div style={{ marginTop: "auto" }}>
-          {c.services && <div style={{ fontSize: "1.55cqw", letterSpacing: ".16em", textTransform: "uppercase", fontWeight: 600, color: light, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", paddingBottom: "1.2cqw", borderBottom: ".15cqw solid rgba(255,255,255,.3)" }}>{c.services}</div>}
+          {c.services && <div style={{ fontSize: "1.55cqw", letterSpacing: ".16em", textTransform: "uppercase", fontWeight: 600, color: light, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", paddingBottom: "1.2cqw", borderBottom: `.15cqw solid ${P.rule}` }}>{c.services}</div>}
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: "1.3cqw" }}>
-            <div style={{ fontWeight: 700, fontSize: "2.4cqw" }}>{c.website ?? ""}</div>
-            <div style={{ display: "flex", alignItems: "center", gap: ".8cqw", padding: ".7cqw 1.5cqw", borderRadius: "1cqw", border: ".15cqw solid rgba(255,255,255,.4)", background: "rgba(255,255,255,.12)" }}>
+            <div style={{ fontWeight: 700, fontSize: "2.4cqw" }}>{c.showWebsite ? (c.website ?? "") : ""}</div>
+            <div style={{ display: "flex", alignItems: "center", gap: ".8cqw", padding: ".7cqw 1.5cqw", borderRadius: "1cqw", border: `.15cqw solid ${P.chipBorder}`, background: P.chip }}>
               <span style={{ fontSize: "1.1cqw", letterSpacing: ".18em", color: light }}>NO.</span>
               <span style={{ fontSize: "1.9cqw", fontWeight: 700, letterSpacing: ".08em", fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" }}>{c.code}</span>
             </div>
@@ -102,8 +118,7 @@ function Front({ c }: { c: CertificateView }) {
 }
 
 function Back({ c }: { c: CertificateView }) {
-  const { symbol, amount } = moneyParts(c.valueCents, c.currency);
-  const ink = shade(c.color, -0.35);
+  const ink = backInk(c);
   const row = (k: string, v: string, mono = false) => (
     <div style={{ display: "flex", justifyContent: "space-between", gap: "1cqw", padding: ".85cqw 0", borderBottom: ".15cqw solid #d6e0ea", fontSize: "1.55cqw" }}>
       <span style={{ color: "#5b6b7c" }}>{k}</span>
@@ -127,19 +142,17 @@ function Back({ c }: { c: CertificateView }) {
         </div>
         <div style={{ display: "flex", gap: "1.3cqw", marginTop: "1.5cqw", alignItems: "center", fontSize: "1.9cqw" }}>
           {step(2)}
-          <span>
-            Tell us the <b>certificate number</b> when you book.
-          </span>
+          <span>{stepParts(c.step2).map((p, i) => (p.bold ? <b key={i}>{p.t}</b> : <span key={i}>{p.t}</span>))}</span>
         </div>
         <div style={{ display: "flex", gap: "1.3cqw", marginTop: "1.5cqw", alignItems: "flex-start", fontSize: "1.9cqw", lineHeight: 1.3 }}>
           {step(3)}
-          <span>Show this to your technician on the day. We take the value off your bill.</span>
+          <span>{stepParts(c.step3).map((p, i) => (p.bold ? <b key={i}>{p.t}</b> : <span key={i}>{p.t}</span>))}</span>
         </div>
         <div style={{ marginTop: "auto", display: "flex", alignItems: "center", gap: "1.6cqw" }}>
           {c.qrSvg && <div style={{ width: "11cqw", height: "11cqw", flex: "none" }} dangerouslySetInnerHTML={{ __html: c.qrSvg }} />}
           <div>
-            {c.website && <div style={{ fontWeight: 800, fontSize: "2.3cqw", color: ink }}>{c.website}</div>}
-            {c.qrSvg && <div style={{ fontSize: "1.4cqw", color: "#5b6b7c", marginTop: ".3cqw" }}>Scan to see our services and past work</div>}
+            {c.website && c.showWebsite && <div style={{ fontWeight: 800, fontSize: "2.3cqw", color: ink }}>{c.website}</div>}
+            {c.qrSvg && <div style={{ fontSize: "1.4cqw", color: "#5b6b7c", marginTop: ".3cqw" }}>{c.qrCaption}</div>}
           </div>
         </div>
         <div style={{ fontSize: "1.3cqw", color: "#5b6b7c", marginTop: "1.2cqw" }}>{c.terms}</div>
@@ -153,7 +166,8 @@ function Back({ c }: { c: CertificateView }) {
         </div>
         <div style={{ marginTop: "1.4cqw" }}>
           {row("Certificate no.", c.code, true)}
-          {row("Value", `${symbol}${amount}${c.valueCents != null && c.valueCents % 100 === 0 ? ".00" : ""}`)}
+          {row("Value", moneyLine(c.valueCents, c.currency))}
+          {c.valueCents != null && c.remainingCents != null && c.remainingCents < c.valueCents && row("Balance", moneyLine(c.remainingCents, c.currency))}
           {c.issued && row("Issued", c.issued)}
           {c.location && row("Based in", c.location)}
         </div>

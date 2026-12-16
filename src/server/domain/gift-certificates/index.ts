@@ -20,9 +20,23 @@ const text = (max: number) => z.string().trim().max(max).default("");
 
 // ---------- Settings ----------
 
+const hexColour = z.union([z.literal(""), z.string().regex(/^#[0-9a-fA-F]{6}$/, "Pick a colour")]);
+
 const settingsInput = z.object({
   prefix: z.string().trim().max(4).optional(),
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/, "Pick a colour").optional(),
+  color2: hexColour.optional(),
+  accent: hexColour.optional(),
+  background: z.enum(["gradient", "solid"]).optional(),
+  font: z.enum(["sans", "serif"]).optional(),
+  logoMode: z.enum(["business", "custom", "none"]).optional(),
+  showWebsite: z.boolean().optional(),
+  step2: z.string().trim().max(120).optional(),
+  step3: z.string().trim().max(160).optional(),
+  showQr: z.boolean().optional(),
+  qrTarget: z.enum(["website", "booking", "custom"]).optional(),
+  qrUrl: z.union([z.literal(""), z.string().trim().url("Enter a full web address, starting with https://").max(300)]).optional(),
+  qrCaption: z.string().trim().max(80).optional(),
   headline: z.string().trim().max(40).optional(),
   goodToward: z.string().trim().max(90).optional(),
   services: z.string().trim().max(120).optional(),
@@ -60,6 +74,28 @@ export const saveGiftSettings = defineCommand({
     const r = resolveGiftSettings(next, o.name);
     if (r.online.maxDollars < r.online.minDollars) throw invalid("The most can't be less than the least.", { online: ["The most can't be less than the least."] });
     await tx.update(organizations).set({ settings: { ...o.settings, giftCertificates: next } }).where(eq(organizations.id, actor.organizationId));
+  },
+});
+
+/** Saves (or removes, when null) a logo used only on gift certificates. Takes a data: URL from the browser, resized there first. */
+export const setGiftLogo = defineCommand({
+  name: "giftCertificates.setLogo",
+  permission: "settings.manage",
+  input: z.object({ dataUrl: z.string().max(1_500_000).nullable() }),
+  run: async ({ tx, actor }, input) => {
+    if (!input.dataUrl) {
+      await tx.update(organizations).set({ giftLogoData: null, giftLogoType: null }).where(eq(organizations.id, actor.organizationId));
+      return { custom: false };
+    }
+    const m = input.dataUrl.match(/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/);
+    if (!m) throw invalid("Choose a PNG, JPG or WebP image.");
+    const bytes = Buffer.from(m[2], "base64");
+    if (bytes.byteLength > 1_000_000) throw invalid("That logo is too big. Try a smaller image.");
+    // The file must really be the image type it claims.
+    const type = bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) ? "image/png" : bytes[0] === 0xff && bytes[1] === 0xd8 ? "image/jpeg" : bytes.subarray(0, 4).toString() === "RIFF" && bytes.subarray(8, 12).toString() === "WEBP" ? "image/webp" : null;
+    if (!type) throw invalid("That file isn't a PNG, JPG or WebP image.");
+    await tx.update(organizations).set({ giftLogoData: m[2], giftLogoType: type }).where(eq(organizations.id, actor.organizationId));
+    return { custom: true };
   },
 });
 
@@ -232,12 +268,30 @@ export const redeemGiftCertificate = defineCommand({
     });
     const used = cert.usedCents + amount;
     await tx.update(giftCertificates).set({ usedCents: used, lastUsedAt: new Date(), status: used >= (cert.valueCents ?? 0) ? "used" : "active" }).where(eq(giftCertificates.id, cert.id));
-    await tx.insert(giftCertificateUses).values({ organizationId: actor.organizationId, certificateId: cert.id, amountCents: amount, invoiceId: inv.id, createdBy: actor.userId });
+    const [use] = await tx.insert(giftCertificateUses).values({ organizationId: actor.organizationId, certificateId: cert.id, amountCents: amount, invoiceId: inv.id, createdBy: actor.userId }).returning({ id: giftCertificateUses.id });
     await recomputeInvoice(tx, inv.id);
+    const [after] = await tx.select({ total: invoices.totalCents, paid: invoices.amountPaidCents }).from(invoices).where(eq(invoices.id, inv.id));
     await emit({ type: "payment.received", entityType: "payment", entityId: p.id, payload: { invoiceId: inv.id, customerId: inv.customerId, amountCents: amount, tipCents: 0, method: "gift_certificate" } });
-    return { remainingCents: (cert.valueCents ?? 0) - used, amountCents: amount, code: cert.code, currency: cert.currency };
+    return { useId: use.id, remainingCents: (cert.valueCents ?? 0) - used, amountCents: amount, code: cert.code, currency: cert.currency, invoiceNumber: inv.number, invoiceBalanceCents: after.total - after.paid };
   },
 });
+
+/**
+ * What would happen if this code were used on this invoice: the certificate's balance, the bill's balance and the most that can be applied.
+ * Changes nothing. Used by the "apply a gift certificate" box while the code is typed.
+ */
+export const previewGiftCode = (actor: Parameters<typeof query>[0], input: { code: string; invoiceId: string }) =>
+  query(actor, ["invoices.view", "payments.collect"], async (tx) => {
+    const code = normalizeCode(input.code);
+    const [inv] = await tx.select({ total: invoices.totalCents, paid: invoices.amountPaidCents, status: invoices.status, number: invoices.number }).from(invoices).where(and(eq(invoices.id, input.invoiceId), eq(invoices.organizationId, actor.organizationId)));
+    if (!inv) throw notFound("Invoice");
+    const balanceCents = inv.total - inv.paid;
+    const [c] = await tx.select().from(giftCertificates).where(and(eq(giftCertificates.code, code), eq(giftCertificates.organizationId, actor.organizationId)));
+    if (!c) return { found: false as const, code };
+    const left = c.status === "active" ? remainingCents(c) : 0;
+    const reason = c.status === "void" ? "This certificate has been voided." : c.status === "draft" ? "This number has no value yet." : c.status === "pending_payment" ? "This one hasn't been paid for yet." : left <= 0 ? "This certificate has already been fully used." : balanceCents <= 0 ? "This invoice is already paid." : null;
+    return { found: true as const, code: c.code, currency: c.currency, valueCents: c.valueCents ?? 0, remainingCents: left, toName: c.toName, invoiceBalanceCents: balanceCents, maxCents: reason ? 0 : Math.min(left, balanceCents), reason };
+  });
 
 /** Look a certificate up by the number someone reads out, to see its balance before using it. */
 export const lookupGiftCertificate = (actor: Parameters<typeof query>[0], rawCode: string) =>

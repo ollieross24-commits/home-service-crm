@@ -135,6 +135,9 @@ export const organizations = pgTable("organizations", {
   /** Uploaded logo (base64), served publicly at /api/logo/<org id>. Kept small: resized in the browser first. */
   logoData: text("logo_data"),
   logoType: text("logo_type"),
+  /** A logo used only on gift certificates (base64), when the business wants a different one. Served at /api/gift-logo/<org id>. */
+  giftLogoData: text("gift_logo_data"),
+  giftLogoType: text("gift_logo_type"),
   branding: jsonb("branding").$type<Branding>().notNull().default({}),
   businessHours: jsonb("business_hours").$type<BusinessHours>().notNull(),
   settings: jsonb("settings").$type<OrgSettings>().notNull().default({}),

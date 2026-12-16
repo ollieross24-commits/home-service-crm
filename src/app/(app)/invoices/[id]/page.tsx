@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { requirePagePermission } from "@/server/auth/context";
 import { can } from "@/server/domain/_core/actor";
 import { emailStatus } from "@/server/integrations/email";
+import { quoStatus } from "@/server/integrations/sms/quo-connect";
 import { getInvoice } from "@/server/domain/invoices";
 import { getOrganization } from "@/server/domain/organizations";
 import { DomainError } from "@/server/domain/_core/errors";
@@ -71,6 +72,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
         </div>
         <InvoiceActions
           emailConnected={(await emailStatus(actor.organizationId)).connected}
+          gift={{ currency: actor.currency, customer: { name: d.customer.displayName, email: d.customer.email, phone: d.customer.phone }, canText: can(actor, "inbox.send") && (await quoStatus(actor.organizationId)).connected }}
           invoice={{ id, status: i.status, balanceCents: d.balanceCents, publicUrl: d.publicUrl, email: d.customer.email }}
           perms={{ send: can(actor, "invoices.send"), collect: can(actor, "payments.collect"), void: can(actor, "invoices.void") }}
         />
@@ -109,7 +111,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
                     <li key={p.id} className="px-5 py-3 text-[13.5px]">
                       <div className="flex items-center justify-between">
                         <span className="font-medium tabular">{formatMoney(p.amountCents)}</span>
-                        <Badge tone={p.status === "succeeded" ? "success" : p.status === "failed" ? "danger" : "neutral"}>{p.status === "succeeded" ? METHOD[p.method] : p.status}</Badge>
+                        <Badge tone={p.status === "succeeded" ? "success" : p.status === "failed" ? "danger" : "neutral"}>{p.status === "succeeded" ? (p.reference?.startsWith("Gift certificate ") ? "Gift certificate" : METHOD[p.method]) : p.status}</Badge>
                       </div>
                       <p className="text-[12.5px] text-muted-foreground">
                         {p.receivedAt ? fmtTz(p.receivedAt, tz, "MMM d, yyyy") : fmtTz(p.createdAt, tz, "MMM d, yyyy")}

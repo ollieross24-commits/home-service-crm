@@ -1,7 +1,7 @@
 "use client";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Ban, BellRing, Copy, DollarSign, ExternalLink, FileCheck2, Gift, MoreHorizontal, RotateCcw, Send } from "lucide-react";
+import { Ban, BellRing, Copy, DollarSign, ExternalLink, FileCheck2, MoreHorizontal, RotateCcw, Send } from "lucide-react";
 import { toast } from "sonner";
 import { ActionForm, FormError, SubmitButton } from "@/components/action-form";
 import { SelectField, TextField } from "@/components/form-fields";
@@ -15,24 +15,26 @@ import { Input, Textarea } from "@/components/ui/input";
 import { Field } from "@/components/ui/field";
 import { centsToInput } from "@/lib/money";
 import type { ActionState } from "@/lib/action-state";
-import { redeemGiftAction } from "../../gift-certificates/actions";
+import { ApplyGiftButton } from "./apply-gift";
 import { issueAction, markSentAction, recordPaymentAction, refundAction, sendAction, voidAction } from "../actions";
 
 export function InvoiceActions({
   invoice,
   perms,
   emailConnected = false,
+  gift,
 }: {
   invoice: { id: string; status: string; balanceCents: number; publicUrl: string; email: string | null };
   perms: { send: boolean; collect: boolean; void: boolean };
   /** The business's own email domain is verified, so Squall can send it for them. */
   emailConnected?: boolean;
+  /** For applying a gift certificate: the customer to tell, and whether texting is set up. */
+  gift: { currency: string; customer: { name: string; email: string | null; phone: string | null }; canText: boolean };
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [payOpen, setPayOpen] = useState(false);
   const [voidOpen, setVoidOpen] = useState(false);
-  const [giftOpen, setGiftOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [sendMsg, setSendMsg] = useState<string | null>(null);
   const open = ["open", "partially_paid"].includes(invoice.status);
@@ -53,9 +55,7 @@ export function InvoiceActions({
         </Button>
       )}
       {perms.collect && open && invoice.balanceCents > 0 && (
-        <Button variant="secondary" onClick={() => setGiftOpen(true)}>
-          <Gift /> Use gift certificate
-        </Button>
+        <ApplyGiftButton invoiceId={invoice.id} currency={gift.currency} customer={gift.customer} canEmail={emailConnected} canText={gift.canText} />
       )}
       {perms.send && invoice.status !== "void" && invoice.status !== "paid" && emailConnected && (
         <Button
@@ -158,27 +158,6 @@ export function InvoiceActions({
                 Cancel
               </Button>
               <SubmitButton>Record payment</SubmitButton>
-            </DialogFooter>
-          </ActionForm>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={giftOpen} onOpenChange={setGiftOpen}>
-        <DialogContent title="Use a gift certificate" description="Type the number printed on the certificate. Its value comes off this bill, up to the balance.">
-          <ActionForm action={redeemGiftAction} onSuccess={() => setGiftOpen(false)}>
-            <DialogBody>
-              <FormError />
-              <input type="hidden" name="invoiceId" value={invoice.id} />
-              <div className="grid gap-3 sm:grid-cols-2">
-                <TextField name="code" label="Certificate number" placeholder="RW-AB12-CD34" required autoCapitalize="characters" autoComplete="off" className="sm:col-span-2" />
-                <TextField name="amount" label="Amount to use (optional)" inputMode="decimal" placeholder="All it can cover" hint="Leave blank to use as much as the bill needs." className="sm:col-span-2" />
-              </div>
-            </DialogBody>
-            <DialogFooter>
-              <Button type="button" variant="ghost" onClick={() => setGiftOpen(false)}>
-                Cancel
-              </Button>
-              <SubmitButton>Take it off the bill</SubmitButton>
             </DialogFooter>
           </ActionForm>
         </DialogContent>

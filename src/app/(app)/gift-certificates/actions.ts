@@ -1,7 +1,8 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { requireActor } from "@/server/auth/context";
-import { createGiftCertificate, markGiftShipped, redeemGiftCertificate, saveGiftSettings, updateGiftCertificate, voidGiftCertificate } from "@/server/domain/gift-certificates";
+import { createGiftCertificate, markGiftShipped, previewGiftCode, redeemGiftCertificate, saveGiftSettings, setGiftLogo, updateGiftCertificate, voidGiftCertificate } from "@/server/domain/gift-certificates";
+import { notifyGiftApplied, type NoticeResult } from "@/server/domain/gift-certificates/notify";
 import { formObject, fromResult, safeAction } from "@/server/actions/run";
 import { formatMoney } from "@/lib/money";
 import type { ActionState } from "@/lib/action-state";
@@ -48,13 +49,36 @@ export async function markShippedAction(id: string, shipped: boolean) {
   return fromResult(await markGiftShipped(await requireActor(), { id, shipped }), shipped ? "Marked as shipped" : "Marked as not shipped", [PATH, `${PATH}/${id}`]);
 }
 
-/** Takes a certificate's value off an invoice. Called from the invoice page. */
+/** What using a code on an invoice would do, for the box on the invoice page. Changes nothing. */
+export async function previewGiftCodeAction(code: string, invoiceId: string) {
+  if (code.trim().length < 6) return null;
+  try {
+    return await previewGiftCode(await requireActor(), { code, invoiceId });
+  } catch {
+    return null;
+  }
+}
+
+/** Takes a certificate's value off an invoice, then (only if asked) tells the customer by email and/or text. Called from the invoice page. */
 export async function redeemGiftAction(_: ActionState, fd: FormData): Promise<ActionState> {
   return safeAction(async () => {
-    const o = formObject(fd) as Record<string, string>;
-    const res = await redeemGiftCertificate(await requireActor(), { code: o.code ?? "", invoiceId: o.invoiceId, amount: o.amount?.trim() ? o.amount : undefined });
-    const msg = res.ok ? `Took ${formatMoney(res.data.amountCents, res.data.currency)} off. ${formatMoney(res.data.remainingCents, res.data.currency)} left on ${res.data.code}` : undefined;
-    return fromResult(res, msg, [`/invoices/${o.invoiceId}`, PATH]);
+    const o = formObject(fd) as Record<string, string | boolean>;
+    const actor = await requireActor();
+    const res = await redeemGiftCertificate(actor, { code: String(o.code ?? ""), invoiceId: String(o.invoiceId), amount: String(o.amount ?? "").trim() ? String(o.amount) : undefined });
+    if (!res.ok) return fromResult(res);
+    const d = res.data;
+    let msg = `Took ${formatMoney(d.amountCents, d.currency)} off. ${formatMoney(d.remainingCents, d.currency)} left on ${d.code}`;
+    if (o.notifyEmail === true || o.notifySms === true) {
+      const failed = (e: unknown): NoticeResult => ({ status: "not_sent", detail: e instanceof Error ? e.message : "Couldn't send" });
+      const n = await notifyGiftApplied(actor, { useId: d.useId, email: o.notifyEmail === true, sms: o.notifySms === true }).catch((e: unknown) => ({ email: failed(e), sms: failed(e) }));
+      const told = [o.notifyEmail === true && n.email.status === "sent" && "emailed", o.notifySms === true && n.sms.status === "sent" && "texted"].filter(Boolean).join(" and ");
+      const problems = [o.notifyEmail === true && n.email.status !== "sent" ? `Email: ${n.email.detail ?? "not sent."}` : "", o.notifySms === true && n.sms.status !== "sent" ? `Text: ${n.sms.detail ?? "not sent."}` : ""].filter(Boolean);
+      if (told) msg += `. Customer ${told}.`;
+      if (problems.length) msg += ` ${problems.join(" ")}`;
+    }
+    revalidatePath(`/invoices/${String(o.invoiceId)}`);
+    revalidatePath(PATH);
+    return { ok: true, message: msg, at: Date.now(), data: d };
   });
 }
 
@@ -63,5 +87,13 @@ export async function saveGiftSettingsAction(input: unknown): Promise<ActionStat
     const res = await saveGiftSettings(await requireActor(), input as never);
     revalidatePath("/settings/gift-certificates");
     return fromResult(res, "Saved");
+  });
+}
+
+export async function setGiftLogoAction(dataUrl: string | null): Promise<ActionState> {
+  return safeAction(async () => {
+    const res = await setGiftLogo(await requireActor(), { dataUrl });
+    revalidatePath("/settings/gift-certificates");
+    return fromResult(res, dataUrl ? "Logo saved" : "Logo removed");
   });
 }
