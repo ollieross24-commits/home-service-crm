@@ -68,7 +68,7 @@ export default async function GiftCertificatesPage({ searchParams }: { searchPar
       <Card>
         <div className="flex flex-wrap gap-2 border-b border-border p-3">
           <Suspense>
-            <UrlSearchInput placeholder="Search number, name or email" className="min-w-0 flex-1" />
+            <UrlSearchInput placeholder="Search number or name" className="min-w-0 flex-1" />
             <UrlSelect param="status" label="Status" options={[{ value: "", label: "Any status" }, { value: "active", label: "Active" }, { value: "used", label: "Used" }, { value: "draft", label: "No value yet" }, { value: "void", label: "Void" }]} />
           </Suspense>
         </div>

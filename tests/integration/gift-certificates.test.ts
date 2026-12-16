@@ -2,6 +2,10 @@ import { describe, expect, it } from "vitest";
 import { createCustomer } from "@/server/domain/customers";
 import { createJob, transitionJobStatus } from "@/server/domain/jobs";
 import { createInvoiceFromJob, getInvoice, issueInvoice } from "@/server/domain/invoices";
+import { refundPayment } from "@/server/domain/payments";
+import { systemDb } from "@/server/db/client";
+import { payments } from "@/server/db/schema";
+import { eq } from "drizzle-orm";
 import { trialBalance } from "@/server/domain/accounting";
 import { createGiftCertificate, getGiftCertificate, listGiftCertificates, lookupGiftCertificate, redeemGiftCertificate, updateGiftCertificate, voidGiftCertificate } from "@/server/domain/gift-certificates";
 import { businessSlot, createOrgWithOwner, addMember } from "../support/factories";
@@ -92,5 +96,16 @@ describe("gift certificates", () => {
     expect(await lookupGiftCertificate(other.actor, g.data.code)).toBeNull();
     const tech = await addMember(a.actor, "technician", "Tech Gift");
     expect((await createGiftCertificate(tech.actor, { value: "10" })).ok).toBe(false);
+  });
+
+  it("a payment made with a gift certificate can't be refunded as money", async () => {
+    const { actor, invoiceId } = await openInvoice(10000);
+    const g = await createGiftCertificate(actor, { value: "100" });
+    if (!g.ok) throw new Error();
+    await redeemGiftCertificate(actor, { code: g.data.code, invoiceId });
+    const [p] = await systemDb().select().from(payments).where(eq(payments.invoiceId, invoiceId));
+    const r = await refundPayment(actor, { paymentId: p.id, amount: "50", reason: "test" });
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error.message).toMatch(/gift certificate/i);
   });
 });
