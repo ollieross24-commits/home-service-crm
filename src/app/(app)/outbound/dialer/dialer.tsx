@@ -185,7 +185,7 @@ export function Dialer({ items, lists, listId, scripts, tz, me, company }: { ite
         <Card>
           <CardHeader title="How did it go?" />
           <CardBody>
-            <LogPanel key={cur.id} prospectId={cur.id} tz={tz} onLogged={advance} />
+            <LogPanel key={cur.id} prospectId={cur.id} tz={cur.timezone ?? tz} onLogged={advance} />
           </CardBody>
         </Card>
       </div>

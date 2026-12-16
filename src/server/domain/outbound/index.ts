@@ -147,7 +147,7 @@ export const setProspectDnc = defineCommand({
 export const importProspects = defineCommand({
   name: "outbound.import",
   permission: "leads.create",
-  input: z.object({ csv: z.string().min(1, "Paste or choose a CSV").max(2_000_000), listId: z.union([z.uuid(), z.literal(""), z.null()]).optional().transform((v) => v || null) }),
+  input: z.object({ csv: z.string().min(1, "Paste or choose a CSV").max(3_000_000), listId: z.union([z.uuid(), z.literal(""), z.null()]).optional().transform((v) => v || null) }),
   run: async ({ tx, actor }, v) => {
     await assertAgency(tx, actor);
     const { rows, skipped, missing } = readProspectRows(parseCsv(v.csv));

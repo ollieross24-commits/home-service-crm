@@ -9,6 +9,7 @@ import { Dialog, DialogBody, DialogContent, DialogFooter } from "@/components/ui
 import { Field } from "@/components/ui/field";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { TIMEZONE_OPTIONS } from "@/lib/timezones";
+import { parseCsv } from "@/lib/csv";
 import { addProspectAction, createListAction, importAction, type ProspectForm } from "../actions";
 
 type List = { id: string; name: string };
@@ -106,16 +107,35 @@ export function ProspectTools({ lists, canCreate }: { lists: List[]; canCreate: 
         setMsg(r.message ?? null);
       }
     });
+  // Big lists go up in batches so no single request is too large; each batch carries the header row.
   const doImport = () =>
     start(async () => {
-      const r = await importAction(csv, listId);
-      if (r.ok) {
-        toast.success(r.message ?? "Imported");
-        setImporting(false);
-        setCsv("");
-        setMsg(null);
-        router.refresh();
-      } else setMsg(r.message ?? "Couldn't import that.");
+      const table = parseCsv(csv).filter((r) => r.some((c) => c.trim()));
+      if (table.length < 2) {
+        setMsg("Add a header row and at least one prospect.");
+        return;
+      }
+      const quote = (c: string) => `"${c.replace(/"/g, '""')}"`;
+      const [head, ...body] = table;
+      const total = { added: 0, duplicates: 0, skipped: 0 };
+      for (let i = 0; i < body.length; i += 1500) {
+        const text = [head, ...body.slice(i, i + 1500)].map((r) => r.map(quote).join(",")).join("\n");
+        const r = await importAction(text, listId);
+        if (!r.ok) {
+          setMsg(`${r.message ?? "Couldn't import that."}${total.added ? ` (${total.added} were added before it stopped.)` : ""}`);
+          if (total.added) router.refresh();
+          return;
+        }
+        const d = r.data as typeof total;
+        total.added += d.added;
+        total.duplicates += d.duplicates;
+        total.skipped += d.skipped;
+      }
+      toast.success([`${total.added} added`, total.duplicates ? `${total.duplicates} already on your list` : null, total.skipped ? `${total.skipped} skipped (no business name)` : null].filter(Boolean).join(", "));
+      setImporting(false);
+      setCsv("");
+      setMsg(null);
+      router.refresh();
     });
   const makeList = () =>
     start(async () => {
@@ -183,7 +203,9 @@ export function ProspectTools({ lists, canCreate }: { lists: List[]; canCreate: 
               aria-label="Choose a CSV file"
               onChange={async (e) => {
                 const f = e.target.files?.[0];
-                if (f) setCsv(await f.text());
+                if (!f) return;
+                if (f.size > 20_000_000) setMsg("That file is over 20 MB. Split it into smaller files.");
+                else setCsv(await f.text());
               }}
             />
             <Button type="button" variant="secondary" onClick={() => file.current?.click()}>

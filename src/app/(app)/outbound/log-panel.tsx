@@ -33,7 +33,7 @@ export function LogPanel({ prospectId, tz, disabled, onLogged }: { prospectId: s
 
   const at = (days: number, hour = 10) => localInputToIso(`${shiftIsoDay(todayIso(tz), days)}T${String(hour).padStart(2, "0")}:00`, tz);
   const chips: { label: string; iso: string | null }[] = [
-    { label: "Tomorrow 10 AM", iso: at(1) },
+    { label: "Tomorrow 10 AM their time", iso: at(1) },
     { label: "In 3 days", iso: at(3) },
     { label: "Next week", iso: at(7) },
   ];
@@ -81,7 +81,7 @@ export function LogPanel({ prospectId, tz, disabled, onLogged }: { prospectId: s
       </Field>
       {pick === "callback" && (
         <div className="space-y-2 rounded-lg border border-border bg-surface-2/50 p-3">
-          <p className="text-[13px] font-medium">Call back when?</p>
+          <p className="text-[13px] font-medium">Call back when? (their local time)</p>
           <div className="flex flex-wrap gap-2">
             {chips.map((c) => (
               <Button key={c.label} type="button" size="sm" variant={when === c.iso ? "primary" : "secondary"} onClick={() => { setWhen(c.iso); setCustom(""); }}>

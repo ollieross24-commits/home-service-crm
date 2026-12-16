@@ -152,7 +152,7 @@ export function ProspectView({ p, calls, lists, tz, currency, canEdit }: { p: P;
         <Card className="h-fit">
           <CardHeader title="Log a call" description="Tap Call, then record how it went." />
           <CardBody>
-            <LogPanel prospectId={p.id} tz={tz} onLogged={() => router.refresh()} />
+            <LogPanel prospectId={p.id} tz={p.timezone || tz} onLogged={() => router.refresh()} />
           </CardBody>
         </Card>
       )}
