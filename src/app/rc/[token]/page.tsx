@@ -60,6 +60,13 @@ export default async function ReferralCardPage({ params }: { params: Promise<{ t
               <li>{amount} comes off your first bill. One use per card, for new customers.</li>
             </ol>
           </section>
+          <p className="text-center text-[12.5px] text-muted-foreground">
+            By using this card you agree to its{" "}
+            <Link href={`/rc/${token}/terms`} className="underline underline-offset-2">
+              terms and privacy notice
+            </Link>
+            .
+          </p>
           <div className="flex flex-wrap justify-center gap-2">
             {link && (
               <Link href={link} className={buttonVariants({})}>
@@ -71,6 +78,13 @@ export default async function ReferralCardPage({ params }: { params: Promise<{ t
             </a>
           </div>
         </>
+      )}
+      {card.status !== "active" && (
+        <p className="text-center text-[12.5px] text-muted-foreground">
+          <Link href={`/rc/${token}/terms`} className="underline underline-offset-2">
+            Terms and privacy notice
+          </Link>
+        </p>
       )}
     </div>
   );

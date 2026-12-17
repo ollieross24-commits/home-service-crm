@@ -152,15 +152,20 @@ export default async function CustomerHubPage({ params }: { params: Promise<{ to
               {d.referralCards.progress.ownUsed
                 ? "You've used yours. Thank you for spreading the word!"
                 : d.referralCards.progress.unlocked
-                  ? "Both friends have used theirs, so you can use your own card on your next visit. Just tell us you'd like to."
-                  : `When ${d.referralCards.progress.left === 1 ? "one more friend uses" : `${d.referralCards.progress.left} more friends use`} their card, you get the same amount off your next visit.`}
+                  ? "Enough friends have used theirs and paid, so you can use your own card on your next visit. Just tell us you'd like to."
+                  : `When ${d.referralCards.progress.left === 1 ? "one more friend uses their card and pays their bill" : `${d.referralCards.progress.left} more friends use their card and pay their bill`}, you get the same amount off your next visit.`}
             </p>
             <div className="h-1.5 overflow-hidden rounded-full bg-surface-2" role="img" aria-label={`${d.referralCards.progress.used} of ${d.referralCards.progress.needed} used by friends`}>
               <div className="h-full rounded-full bg-primary" style={{ width: `${Math.min(100, (d.referralCards.progress.used / Math.max(1, d.referralCards.progress.needed)) * 100)}%` }} />
             </div>
+            <p className="text-[12.5px] text-muted-foreground">
+              <Link href={`/rc/${d.referralCards.cards[0].token}/terms`} className="underline underline-offset-2">
+                Card terms and privacy
+              </Link>
+            </p>
             {!d.referralCards.progress.ownUsed && !d.referralCards.progress.unlocked && (
               <p className="flex items-center gap-1.5 text-[12.5px] text-muted-foreground">
-                <Lock className="size-3.5" aria-hidden /> Your own card unlocks after {d.referralCards.progress.needed} {d.referralCards.progress.needed === 1 ? "friend uses" : "friends use"} theirs ({d.referralCards.progress.used} so far).
+                <Lock className="size-3.5" aria-hidden /> Your own card unlocks after {d.referralCards.progress.needed} {d.referralCards.progress.needed === 1 ? "friend uses" : "friends use"} theirs and pay their bill ({d.referralCards.progress.used} so far{d.referralCards.progress.pending > 0 ? `, ${d.referralCards.progress.pending} waiting on a bill` : ""}).
               </p>
             )}
           </li>
@@ -171,7 +176,7 @@ export default async function CustomerHubPage({ params }: { params: Promise<{ to
               </div>
               <div className="min-w-0 flex-1">
                 <p className="font-mono text-[13.5px] font-semibold">{c.code}</p>
-                <p className="text-[12.5px] text-muted-foreground">{c.status === "used" ? (c.usedAs === "owner" ? "You used this one" : "Used by a friend") : "Ready to give away"}</p>
+                <p className="text-[12.5px] text-muted-foreground">{c.status === "used" ? (c.usedAs === "owner" ? "You used this one" : c.counted ? "Used by a friend" : "Used by a friend, bill not paid yet") : "Ready to give away"}</p>
               </div>
               {c.status === "active" && (
                 <Link href={`/rc/${c.token}`} className="inline-flex h-9 shrink-0 items-center rounded-lg border border-border px-3 text-[13.5px] font-medium hover:bg-surface-2">

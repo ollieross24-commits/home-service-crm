@@ -13,6 +13,7 @@ import { Pagination } from "@/components/ui/pagination";
 import { UrlSearchInput, UrlSelect } from "@/components/ui/search-input";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { formatMoney } from "@/lib/money";
+import { referralCardTerms } from "@/lib/referral-card-terms";
 import { fmtTz } from "@/lib/tz-input";
 import { CardSettingsForm } from "./settings-form";
 
@@ -30,6 +31,7 @@ export default async function ReferralCardsPage({ searchParams }: { searchParams
     p.set("page", String(page));
     return `/customers/referral-cards?${p.toString()}`;
   };
+  const tp = referralCardTerms({ business: actor.organizationName, amount: formatMoney(d.cfg.amountCents, actor.currency, { showCents: d.cfg.amountCents % 100 !== 0 }), perHouse: d.cfg.perHouse, neededBeforeOwn: d.cfg.neededBeforeOwn, extraTerms: d.cfg.extraTerms, contact: { email: null, phone: null, website: null } });
   const symbol = (0).toLocaleString("en-CA", { style: "currency", currency: actor.currency, currencyDisplay: "narrowSymbol", minimumFractionDigits: 0 }).replace(/[0-9.,\s]/g, "");
   return (
     <>
@@ -43,7 +45,7 @@ export default async function ReferralCardsPage({ searchParams }: { searchParams
         }
       />
       <div className="space-y-5">
-        <CardSettingsForm cfg={d.cfg} currencySymbol={symbol || "$"} canSettings={can(actor, "settings.manage")} canIssue={can(actor, "customers.edit")} />
+        <CardSettingsForm cfg={d.cfg} terms={tp.terms} privacy={tp.privacy} currencySymbol={symbol || "$"} canSettings={can(actor, "settings.manage")} canIssue={can(actor, "customers.edit")} />
         {d.cfg.enabled && (
           <>
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -100,7 +102,7 @@ export default async function ReferralCardsPage({ searchParams }: { searchParams
                           <TD className="hidden text-muted-foreground md:table-cell">
                             {r.card.status === "used" ? (
                               <>
-                                {r.card.usedAs === "owner" ? "The house itself" : r.usedByName}
+                                {r.card.usedAs === "owner" ? "The house itself" : r.usedByName}{r.card.usedAs === "new" && !r.counted && <span className="block text-[12px] text-warning">bill not paid yet</span>}
                                 {r.invoiceNumber != null && <span className="block text-[12px]">invoice #{r.invoiceNumber}{r.card.usedAt ? ` · ${fmtTz(r.card.usedAt, actor.timezone, "MMM d, yyyy")}` : ""}</span>}
                               </>
                             ) : (

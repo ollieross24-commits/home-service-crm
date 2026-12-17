@@ -326,7 +326,7 @@ export default async function CustomerPage({ params, searchParams }: { params: P
               canEdit={can(actor, "customers.edit")}
               canUndo={can(actor, "payments.refund")}
               progress={cards.progress}
-              cards={cards.rows.map((r) => ({ id: r.id, slot: r.slot, code: r.code, status: r.status, usedAs: r.usedAs, usedAt: r.usedAt ? r.usedAt.toISOString() : null, usedByName: r.usedByName, invoiceId: r.usedInvoiceId, invoiceNumber: r.invoiceNumber, givenTo: r.givenTo, amountCents: r.amountCents, currency: r.currency }))}
+              cards={cards.rows.map((r) => ({ id: r.id, slot: r.slot, code: r.code, status: r.status, usedAs: r.usedAs, usedAt: r.usedAt ? r.usedAt.toISOString() : null, usedByName: r.usedByName, invoiceId: r.usedInvoiceId, invoiceNumber: r.invoiceNumber, givenTo: r.givenTo, amountCents: r.amountCents, currency: r.currency, counted: r.counted }))}
             />
           )}
           <Card>

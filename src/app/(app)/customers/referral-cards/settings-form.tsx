@@ -11,7 +11,7 @@ import { Switch } from "@/components/ui/switch";
 import { issueAllCardsAction, saveCardSettingsAction } from "./actions";
 
 /** Turn referral cards on, set what each card is worth and how many each house gets, and hand them out. */
-export function CardSettingsForm({ cfg, currencySymbol, canSettings, canIssue }: { cfg: { enabled: boolean; amountCents: number; perHouse: number; neededBeforeOwn: number; autoIssue: boolean }; currencySymbol: string; canSettings: boolean; canIssue: boolean }) {
+export function CardSettingsForm({ cfg, currencySymbol, canSettings, canIssue, terms, privacy }: { cfg: { enabled: boolean; amountCents: number; perHouse: number; neededBeforeOwn: number; autoIssue: boolean; extraTerms: string }; currencySymbol: string; canSettings: boolean; canIssue: boolean; terms: { title: string; body: string[] }[]; privacy: { title: string; body: string[] }[] }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [on, setOn] = useState(cfg.enabled);
@@ -19,9 +19,10 @@ export function CardSettingsForm({ cfg, currencySymbol, canSettings, canIssue }:
   const [perHouse, setPerHouse] = useState(String(cfg.perHouse));
   const [needed, setNeeded] = useState(String(cfg.neededBeforeOwn));
   const [auto, setAuto] = useState(cfg.autoIssue);
+  const [extra, setExtra] = useState(cfg.extraTerms);
   const save = (nextOn = on) =>
     start(async () => {
-      const r = await saveCardSettingsAction({ enabled: nextOn, amount, perHouse, neededBeforeOwn: needed, autoIssue: auto });
+      const r = await saveCardSettingsAction({ enabled: nextOn, amount, perHouse, neededBeforeOwn: needed, autoIssue: auto, extraTerms: extra });
       if (r.ok) toast.success(r.message ?? "Saved");
       else toast.error(r.message ?? "Couldn't save");
       router.refresh();
@@ -72,6 +73,27 @@ export function CardSettingsForm({ cfg, currencySymbol, canSettings, canIssue }:
             <span className="block text-muted-foreground">Cards are only made. Nothing is texted or emailed to anyone.</span>
           </span>
         </label>
+        <Field label="Extra terms (optional)" htmlFor="rc-extra" hint="Added to the end of the terms customers see, for example an expiry date or the area you serve. Up to 1,000 characters.">
+          <textarea id="rc-extra" value={extra} onChange={(e) => setExtra(e.target.value)} disabled={!canSettings} maxLength={1000} rows={3} className="w-full rounded-md border border-border bg-surface px-3 py-2 text-[14px] disabled:opacity-60" />
+        </Field>
+        <details className="rounded-lg border border-border bg-surface-2/50 px-3 py-2 text-[13.5px]">
+          <summary className="cursor-pointer font-medium">Terms and privacy customers will see</summary>
+          <div className="mt-3 space-y-3 text-muted-foreground">
+            {[...terms, ...privacy].map((s) => (
+              <div key={s.title}>
+                <p className="font-medium text-foreground">{s.title}</p>
+                {s.body.map((p, i) => (
+                  <p key={i} className="mt-1">
+                    {p}
+                  </p>
+                ))}
+              </div>
+            ))}
+            <p className="rounded-md bg-surface-2 p-2 text-[12.5px]">
+              This is general starter wording written from your settings. It isn&apos;t legal advice, so have it checked for where you work. Customers reach it from the link on each card, and it is printed on the cards.
+            </p>
+          </div>
+        </details>
         <div className="flex flex-wrap gap-2">
           {canSettings && (
             <Button onClick={() => save()} loading={pending} variant="secondary">

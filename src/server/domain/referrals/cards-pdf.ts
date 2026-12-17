@@ -11,7 +11,7 @@ const hex = (h: string) => {
 // Standard PDF fonts only know Latin-1; anything else is swapped so a name never breaks the file.
 const clean = (s: string) => s.replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, "-").replace(/[^\x20-\x7E\u00A0-\u00FF]/g, "?");
 
-export type PrintCard = { code: string; amountCents: number; currency: string; slot: number; of: number };
+export type PrintCard = { code: string; amountCents: number; currency: string; slot: number; of: number; /** Where the full terms and privacy notice for this card are, printed small on the card. */ termsUrl?: string };
 
 /** "$50" for a whole amount, "$12.50" otherwise. */
 export const cardAmount = (cents: number, currency: string) => formatMoney(cents, currency, { showCents: cents % 100 !== 0 });
@@ -51,9 +51,10 @@ export async function referralCardsPdf(opts: { businessName: string; color: stri
       text(cardAmount(c.amountCents, c.currency), 14, CH - 72, 40, bold);
       text("OFF", 14 + bold.widthOfTextAtSize(cardAmount(c.amountCents, c.currency), 40) + 6, CH - 72, 16, bold, white, 0.92);
       text("your first visit", 14, CH - 90, 11, reg, white, 0.95);
-      text("Card ID", 14, 36, 7, reg, white, 0.8);
+      text(`Card ID  -  ${c.slot} of ${c.of}`, 14, 36, 7, reg, white, 0.8);
       text(c.code, 14, 22, 12.5, mono);
-      text(`Card ${c.slot} of ${c.of} - new customers, one use per card`, 14, 8, 6, reg, white, 0.75);
+      text("New customers only. One use per card. No cash value.", 14, 14, 5.5, reg, white, 0.8);
+      if (c.termsUrl) text(`Terms and privacy: ${c.termsUrl.replace(/^https?:\/\//, "")}`, 14, 6, 5, reg, white, 0.8);
       // QR on a white tile
       const tile = 64;
       const tx = CW - tile - 12;

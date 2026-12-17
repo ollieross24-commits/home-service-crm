@@ -6,12 +6,14 @@ import { normalizePhone } from "@/lib/phone";
 import { createCustomer } from "@/server/domain/customers";
 import { createJob, transitionJobStatus } from "@/server/domain/jobs";
 import { createInvoiceFromJob, getInvoice, issueInvoice } from "@/server/domain/invoices";
-import { refundPayment } from "@/server/domain/payments";
+import { recordPayment, refundPayment } from "@/server/domain/payments";
 import { trialBalance } from "@/server/domain/accounting";
 import { issueReferralCards, issueReferralCardsToPaidCustomers, previewReferralCode, redeemReferralCard, setReferralCardSettings, undoReferralCardUse, voidReferralCard, cardsForPortal, customerReferralCards } from "@/server/domain/referrals/cards";
 import "@/server/domain/referrals/consumer";
 import { listConsumers } from "@/server/events/registry";
 import { referralCardsPdf } from "@/server/domain/referrals/cards-pdf";
+import { cardCounts } from "@/lib/referral-cards";
+import { referralCardTerms } from "@/lib/referral-card-terms";
 import { getCardByToken } from "@/server/domain/referrals/cards";
 import { setSmsProviderForTests, type SmsProvider } from "@/server/integrations/sms";
 import { businessSlot, createOrgWithOwner } from "../support/factories";
@@ -65,6 +67,14 @@ async function houseWithCards(o: Org, over: Parameters<typeof person>[1] = {}) {
 
 const use = (o: Org, code: string, invoiceId: string) => redeemReferralCard(o.actor, { code, invoiceId });
 
+/** The customer pays whatever is left on the bill, in full. */
+async function payInFull(o: Org, invoiceId: string) {
+  const bal = (await getInvoice(o.actor, invoiceId)).balanceCents;
+  const r = await recordPayment(o.actor, { invoiceId, amount: (bal / 100).toFixed(2) as unknown as number, method: "cash" });
+  if (!r.ok) throw new Error(r.error.message);
+  return r.data.id;
+}
+
 describe("referral cards", () => {
   it("gives a house its set once, each card with its own ID, and only when switched on", async () => {
     const o = await createOrgWithOwner("Off Washes");
@@ -99,13 +109,21 @@ describe("referral cards", () => {
     const r1 = await use(o, c1.code.toLowerCase(), n1.invoiceId);
     expect(r1.ok && r1.data).toMatchObject({ as: "new", amountCents: 5000 });
     expect((await getInvoice(o.actor, n1.invoiceId)).balanceCents).toBe(15000);
+    // used, but the bill isn't paid yet, so it doesn't count
+    const waiting = await use(o, c3.code, house.invoiceId);
+    expect(waiting.ok).toBe(false);
+    expect(waiting.ok ? "" : waiting.error.message).toMatch(/2 more/);
+    expect((await customerReferralCards(o.actor, house.customerId)).progress).toMatchObject({ used: 0, pending: 1, left: 2, unlocked: false });
+    await payInFull(o, n1.invoiceId);
     const one = await use(o, c3.code, house.invoiceId);
     expect(one.ok).toBe(false);
     expect(one.ok ? "" : one.error.message).toMatch(/One more/);
     expect((await customerReferralCards(o.actor, house.customerId)).progress).toMatchObject({ used: 1, left: 1, unlocked: false });
 
     expect((await use(o, c2.code, n2.invoiceId)).ok).toBe(true);
-    expect((await customerReferralCards(o.actor, house.customerId)).progress).toMatchObject({ used: 2, left: 0, unlocked: true });
+    expect((await customerReferralCards(o.actor, house.customerId)).progress).toMatchObject({ used: 1, pending: 1, unlocked: false });
+    await payInFull(o, n2.invoiceId);
+    expect((await customerReferralCards(o.actor, house.customerId)).progress).toMatchObject({ used: 2, left: 0, pending: 0, unlocked: true });
     const own = await use(o, c3.code, house.invoiceId);
     expect(own.ok && own.data).toMatchObject({ as: "owner", amountCents: 5000 });
     expect((await getInvoice(o.actor, house.invoiceId)).balanceCents).toBe(15000);
@@ -195,6 +213,8 @@ describe("referral cards", () => {
     expect(refund.ok).toBe(false);
 
     expect((await use(o, c2.code, n2.invoiceId)).ok).toBe(true);
+    await payInFull(o, n1.invoiceId);
+    await payInFull(o, n2.invoiceId);
     expect((await use(o, c3.code, house.invoiceId)).ok).toBe(true);
     // the house's own use rests on the two new customers
     const blocked = await undoReferralCardUse(o.actor, { id: c1.id });
@@ -202,7 +222,7 @@ describe("referral cards", () => {
     expect((await undoReferralCardUse(o.actor, { id: c3.id })).ok).toBe(true);
     expect((await getInvoice(o.actor, house.invoiceId)).balanceCents).toBe(20000);
     expect((await undoReferralCardUse(o.actor, { id: c1.id })).ok).toBe(true);
-    expect((await getInvoice(o.actor, n1.invoiceId)).balanceCents).toBe(20000);
+    expect((await getInvoice(o.actor, n1.invoiceId)).balanceCents).toBe(5000);
     const [back] = await systemDb().select().from(referralCards).where(eq(referralCards.id, c1.id));
     expect(back).toMatchObject({ status: "active", usedByCustomerId: null, usedInvoiceId: null });
     expect((await trialBalance(o.actor)).balanced).toBe(true);
@@ -218,6 +238,7 @@ describe("referral cards", () => {
     const house = await houseWithCards(o);
     const n1 = await person(o);
     await use(o, house.cards[0].code, n1.invoiceId);
+    await payInFull(o, n1.invoiceId);
     const view = await cardsForPortal(house.customerId);
     expect(view?.cards).toHaveLength(3);
     expect(view?.progress).toMatchObject({ used: 1, left: 1 });
@@ -266,5 +287,69 @@ describe("referral cards", () => {
     const b = await person(o);
     expect(await consumer.handle(ev(b.invoiceId, b.customerId))).toBe("skipped");
     expect(sent).toHaveLength(0);
+  });
+
+  it("a card only counts once the new customer's bill is paid in full, and stops counting if it's refunded", async () => {
+    const o = await shop();
+    const house = await houseWithCards(o);
+    const n1 = await person(o);
+    expect((await use(o, house.cards[0].code, n1.invoiceId)).ok).toBe(true);
+    const progress = async () => (await customerReferralCards(o.actor, house.customerId)).progress;
+    expect(await progress()).toMatchObject({ used: 0, pending: 1 });
+    // part-paid still doesn't count
+    const part = await recordPayment(o.actor, { invoiceId: n1.invoiceId, amount: "100" as unknown as number, method: "cash" });
+    expect(part.ok).toBe(true);
+    expect(await progress()).toMatchObject({ used: 0, pending: 1 });
+    const payId = await payInFull(o, n1.invoiceId);
+    expect(await progress()).toMatchObject({ used: 1, pending: 0 });
+    // a refund that leaves the bill short takes it back off the count
+    const refund = await refundPayment(o.actor, { paymentId: payId, amount: "10", reason: "goodwill" });
+    expect(refund.ok).toBe(true);
+    expect(await progress()).toMatchObject({ used: 0, pending: 1 });
+    // the rows say which card is waiting
+    const view = await customerReferralCards(o.actor, house.customerId);
+    expect(view.rows.find((r) => r.status === "used")?.counted).toBe(false);
+    expect(sent).toHaveLength(0);
+  });
+
+  it("a bill covered only by the card isn't a paid bill, and earns no cards of its own", async () => {
+    const o = await shop();
+    const house = await houseWithCards(o);
+    const small = await person(o, { price: 4000 });
+    const used = await use(o, house.cards[0].code, small.invoiceId);
+    expect(used.ok && used.data.amountCents).toBe(4000);
+    expect((await getInvoice(o.actor, small.invoiceId)).invoice.status).toBe("paid");
+    expect((await customerReferralCards(o.actor, house.customerId)).progress).toMatchObject({ used: 0, pending: 1 });
+    expect(cardCounts({ status: "paid", totalCents: 4000, amountPaidCents: 4000, amountRefundedCents: 0 }, 4000)).toBe(false);
+    expect(cardCounts({ status: "paid", totalCents: 20000, amountPaidCents: 20000, amountRefundedCents: 0 }, 5000)).toBe(true);
+    expect(cardCounts({ status: "partially_paid", totalCents: 20000, amountPaidCents: 15000, amountRefundedCents: 0 }, 5000)).toBe(false);
+    const consumer = listConsumers().find((c) => c.name === "referral_cards.auto_issue")!;
+    const ev = { id: crypto.randomUUID(), organizationId: o.actor.organizationId, type: "payment.received", entityType: "payment", entityId: crypto.randomUUID(), payload: { invoiceId: small.invoiceId, customerId: small.customerId, method: "referral_card" }, actorUserId: null, occurredAt: new Date() };
+    expect(await consumer.handle(ev)).toBe("skipped");
+    expect(await systemDb().select().from(referralCards).where(eq(referralCards.ownerCustomerId, small.customerId))).toHaveLength(0);
+    // even without the method flag, a card-only bill doesn't earn cards
+    expect(await consumer.handle({ ...ev, payload: { invoiceId: small.invoiceId, customerId: small.customerId } })).toBe("skipped");
+    expect(await systemDb().select().from(referralCards).where(eq(referralCards.ownerCustomerId, small.customerId))).toHaveLength(0);
+  });
+
+  it("writes terms and a data policy from the settings, with the business's own extra lines", async () => {
+    const o = await shop();
+    const saved = await setReferralCardSettings(o.actor, { enabled: true, amount: 50, perHouse: 3, neededBeforeOwn: 2, autoIssue: true, extraTerms: "Cards expire 12 months after they are made." });
+    expect(saved.ok).toBe(true);
+    const house = await houseWithCards(o);
+    const g = await getCardByToken(house.cards[0].token);
+    expect(g?.cfg.extraTerms).toMatch(/expire/);
+    const t = referralCardTerms({ business: "Ross' Washes", amount: "$50", perHouse: 3, neededBeforeOwn: 2, extraTerms: g!.cfg.extraTerms, contact: { email: "hi@ross.test", phone: null, website: null } });
+    const text = JSON.stringify([t.terms, t.privacy]);
+    expect(text).toMatch(/\$50 off one bill/);
+    expect(text).toMatch(/paid in full/);
+    expect(text).toMatch(/Cards expire 12 months/);
+    expect(text).toMatch(/hi@ross\.test/);
+    expect(text).not.toMatch(/undefined|null/);
+    // the printed card carries a short line and the link to the full terms
+    const pdf = await referralCardsPdf({ businessName: "Ross' Washes", color: "#0f766e", qrUrl: "https://example.com/refer/ABC", cards: [{ code: house.cards[0].code, amountCents: 5000, currency: "CAD", slot: 1, of: 3, termsUrl: "https://example.com/rc/abc/terms" }] });
+    expect(pdf.subarray(0, 4).toString()).toBe("%PDF");
+    const bad = await setReferralCardSettings(o.actor, { enabled: true, amount: 50, perHouse: 3, neededBeforeOwn: 2, autoIssue: true, extraTerms: "x".repeat(1001) });
+    expect(bad.ok).toBe(false);
   });
 });

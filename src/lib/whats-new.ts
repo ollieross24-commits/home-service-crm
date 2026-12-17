@@ -27,7 +27,8 @@ export const WHATS_NEW: WhatsNewEntry[] = [
     items: [
       "Each card has its own ID. You can print a sheet of small cards, or the customer can share a card from their private page.",
       "A new customer uses a card on their first bill. Type its ID into Use referral card on the invoice.",
-      "The customer can use their own card after enough friends have used theirs. You set the amount, the number of cards, and how many must be used first.",
+      "The customer can use their own card after enough friends have used theirs and paid their bills in full. A card on a bill that isn't paid yet shows as waiting, and stops counting if the bill is refunded. You set the amount, the number of cards, and how many must be used first.",
+      "Every card links to plain-words terms and a privacy notice, and a short line is printed on the card. You can add your own extra terms on the Referral cards page.",
       "Cards are made automatically when a customer's first bill is paid, or from their page. Nothing is texted or emailed.",
       "See who has each card, who used it and on which invoice, on the Referral cards page.",
     ],

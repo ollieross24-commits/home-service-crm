@@ -1,5 +1,5 @@
 import { resolveGiftSettings } from "@/lib/gift-certificates";
-import { getCardByToken } from "@/server/domain/referrals/cards";
+import { cardPublicUrl, getCardByToken } from "@/server/domain/referrals/cards";
 import { referralCardsPdf } from "@/server/domain/referrals/cards-pdf";
 import { ensureReferralCode, referralUrl } from "@/server/domain/referrals";
 
@@ -13,7 +13,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ token: 
     businessName: g.org.name,
     color: resolveGiftSettings(g.org.settings.giftCertificates, g.org.name).color,
     qrUrl: code ? referralUrl(code) : "https://example.com",
-    cards: [{ code: g.card.code, amountCents: g.card.amountCents, currency: g.card.currency, slot: g.card.slot, of: g.cfg.perHouse }],
+    cards: [{ code: g.card.code, amountCents: g.card.amountCents, currency: g.card.currency, slot: g.card.slot, of: g.cfg.perHouse, termsUrl: `${cardPublicUrl(token)}/terms` }],
   });
   return new Response(new Uint8Array(pdf), { headers: { "content-type": "application/pdf", "content-disposition": `inline; filename="referral-card-${g.card.code}.pdf"`, "cache-control": "private, no-store", "x-robots-tag": "noindex" } });
 }

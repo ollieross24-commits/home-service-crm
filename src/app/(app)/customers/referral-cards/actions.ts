@@ -8,7 +8,7 @@ import type { ActionState } from "@/lib/action-state";
 
 const PATH = "/customers/referral-cards";
 
-export async function saveCardSettingsAction(input: { enabled: boolean; amount: string; perHouse: string; neededBeforeOwn: string; autoIssue: boolean }): Promise<ActionState> {
+export async function saveCardSettingsAction(input: { enabled: boolean; amount: string; perHouse: string; neededBeforeOwn: string; autoIssue: boolean; extraTerms: string }): Promise<ActionState> {
   return safeAction(async () => fromResult(await setReferralCardSettings(await requireActor(), input), "Saved", PATH));
 }
 

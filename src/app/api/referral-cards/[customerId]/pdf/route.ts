@@ -4,7 +4,7 @@ import { organizations } from "@/server/db/schema";
 import { requireActor } from "@/server/auth/context";
 import { can } from "@/server/domain/_core/actor";
 import { resolveGiftSettings } from "@/lib/gift-certificates";
-import { cardsForCustomer } from "@/server/domain/referrals/cards";
+import { cardPublicUrl, cardsForCustomer } from "@/server/domain/referrals/cards";
 import { referralCardsPdf } from "@/server/domain/referrals/cards-pdf";
 import { ensureReferralCode, referralUrl } from "@/server/domain/referrals";
 import { query } from "@/server/domain/_core/command";
@@ -24,7 +24,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ custome
     businessName: org.name,
     color: resolveGiftSettings(org.settings.giftCertificates, org.name).color,
     qrUrl: code ? referralUrl(code) : `${process.env.NEXT_PUBLIC_APP_URL ?? ""}/`,
-    cards: cards.map((c) => ({ code: c.code, amountCents: c.amountCents, currency: c.currency, slot: c.slot, of: data.rows.length })),
+    cards: cards.map((c) => ({ code: c.code, amountCents: c.amountCents, currency: c.currency, slot: c.slot, of: data.rows.length, termsUrl: `${cardPublicUrl(c.token)}/terms` })),
   });
   return new Response(new Uint8Array(pdf), { headers: { "content-type": "application/pdf", "content-disposition": `inline; filename="referral-cards.pdf"`, "cache-control": "private, no-store" } });
 }

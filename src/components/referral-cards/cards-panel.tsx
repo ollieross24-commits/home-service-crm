@@ -24,8 +24,10 @@ export type PanelCard = {
   givenTo: string;
   amountCents: number;
   currency: string;
+  /** Used by a new customer whose bill is paid in full, so it counts toward the house's own card. */
+  counted: boolean;
 };
-export type PanelProgress = { used: number; needed: number; left: number; unlocked: boolean; ownUsed: boolean };
+export type PanelProgress = { used: number; needed: number; left: number; unlocked: boolean; ownUsed: boolean; pending: number };
 
 const when = (iso: string | null) => (iso ? new Intl.DateTimeFormat("en", { dateStyle: "medium" }).format(new Date(iso)) : "");
 
@@ -57,7 +59,7 @@ export function ReferralCardsPanel({ customerId, cards, progress, canEdit, canUn
       </Card>
     );
   }
-  const status = progress.ownUsed ? "Their own card is used" : progress.unlocked ? "Their own card is unlocked" : `${progress.used} of ${progress.needed} used by new customers`;
+  const status = progress.ownUsed ? "Their own card is used" : progress.unlocked ? "Their own card is unlocked" : `${progress.used} of ${progress.needed} counted (used by new customers, bill paid)`;
   return (
     <Card>
       <CardHeader
@@ -70,7 +72,7 @@ export function ReferralCardsPanel({ customerId, cards, progress, canEdit, canUn
         }
       />
       <CardBody className="space-y-2">
-        <div className="h-1.5 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-valuemin={0} aria-valuemax={progress.needed} aria-valuenow={Math.min(progress.used, progress.needed)} aria-label="Cards used by new customers">
+        <div className="h-1.5 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-valuemin={0} aria-valuemax={progress.needed} aria-valuenow={Math.min(progress.used, progress.needed)} aria-label="Cards used by new customers with a paid bill">
           <div className="h-full rounded-full bg-primary" style={{ width: `${Math.min(100, (progress.used / Math.max(1, progress.needed)) * 100)}%` }} />
         </div>
         <ul className="divide-y divide-border">
@@ -78,7 +80,7 @@ export function ReferralCardsPanel({ customerId, cards, progress, canEdit, canUn
             <li key={c.id} className="space-y-1 py-2.5 text-[13.5px]">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-mono text-[13px] font-medium">{c.code}</span>
-                <Badge tone={c.status === "used" ? "success" : c.status === "void" ? "neutral" : "info"}>{c.status === "used" ? "Used" : c.status === "void" ? "Cancelled" : "Available"}</Badge>
+                <Badge tone={c.status === "used" ? (c.usedAs === "new" && !c.counted ? "warning" : "success") : c.status === "void" ? "neutral" : "info"}>{c.status === "used" ? (c.usedAs === "new" && !c.counted ? "Used, bill not paid" : "Used") : c.status === "void" ? "Cancelled" : "Available"}</Badge>
                 <span className="ml-auto tabular text-muted-foreground">{formatMoney(c.amountCents, c.currency)}</span>
               </div>
               {c.status === "used" && (
@@ -138,7 +140,7 @@ export function ReferralCardsPanel({ customerId, cards, progress, canEdit, canUn
         </ul>
         {!progress.ownUsed && !progress.unlocked && (
           <p className="flex items-start gap-1.5 text-[13px] text-muted-foreground">
-            <Lock className="mt-0.5 size-3.5 shrink-0" aria-hidden /> Their own card unlocks once {progress.left === 1 ? "one more" : `${progress.left} more`} of these is used by a new customer.
+            <Lock className="mt-0.5 size-3.5 shrink-0" aria-hidden /> Their own card unlocks once {progress.left === 1 ? "one more" : `${progress.left} more`} of these is used by a new customer and that bill is paid in full.{progress.pending > 0 && ` ${progress.pending} used, waiting for the bill to be paid.`}
           </p>
         )}
       </CardBody>

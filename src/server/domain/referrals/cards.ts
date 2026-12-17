@@ -5,7 +5,7 @@ import { addresses, customers, invoices, organizations, payments, referralCards,
 import { systemDb, type Tx } from "@/server/db/client";
 import { appUrl } from "@/lib/app-url";
 import { makeCode, normalizeCode, resolveGiftSettings } from "@/lib/gift-certificates";
-import { houseProgress, resolveCardSettings, type ResolvedCardSettings } from "@/lib/referral-cards";
+import { cardCounts, houseProgress, resolveCardSettings, type ResolvedCardSettings } from "@/lib/referral-cards";
 import { defineCommand, query } from "../_core/command";
 import { invalid, notFound, precondition } from "../_core/errors";
 import { post, reverse } from "../ledger";
@@ -55,9 +55,8 @@ async function evaluate(tx: Tx, organizationId: string, card: Card, set: Card[],
   if (inv.customerId === card.ownerCustomerId) {
     const ownUsed = set.some((c) => c.status === "used" && c.usedAs === "owner");
     if (ownUsed) return no("This house has already used one of its own cards.");
-    const used = set.filter((c) => c.status === "used" && c.usedAs === "new").length;
-    const p = houseProgress(cfg, used, false);
-    if (p.left > 0) return no(`Not yet. ${p.left === 1 ? "One more of this house's cards" : `${p.left} more of this house's cards`} must be used by new customers first (${used} of ${p.needed} so far).`);
+    const { progress: p } = await houseCounts(tx, cfg, set);
+    if (p.left > 0) return no(`Not yet. ${p.left === 1 ? "One more of this house's cards" : `${p.left} more of this house's cards`} must be used by new customers, and their bills paid in full, first (${p.used} of ${p.needed} so far${p.pending ? `, ${p.pending} used but not paid yet` : ""}).`);
     return { as: "owner", reason: null };
   }
 
@@ -77,6 +76,26 @@ async function evaluate(tx: Tx, organizationId: string, card: Card, set: Card[],
   return { as: "new", reason: null };
 }
 
+/** Which of these cards were used by a new customer whose bill is now paid in full. Only those count toward the house's own card. */
+async function countedIds(db: Tx | ReturnType<typeof systemDb>, cards: Card[]): Promise<Set<string>> {
+  const used = cards.filter((c) => c.status === "used" && c.usedAs === "new" && c.usedInvoiceId);
+  if (!used.length) return new Set();
+  const rows = await (db as Tx)
+    .select({ id: invoices.id, status: invoices.status, totalCents: invoices.totalCents, amountPaidCents: invoices.amountPaidCents, amountRefundedCents: invoices.amountRefundedCents })
+    .from(invoices)
+    .where(inArray(invoices.id, used.map((c) => c.usedInvoiceId!)));
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  return new Set(used.filter((c) => { const inv = byId.get(c.usedInvoiceId!); return inv ? cardCounts(inv, c.usedAmountCents ?? 0) : false; }).map((c) => c.id));
+}
+
+/** Counts for one house: cards that count, cards used but waiting on their bill, and whether the house has used its own. */
+async function houseCounts(db: Tx | ReturnType<typeof systemDb>, cfg: { neededBeforeOwn: number }, set: Card[]) {
+  const counted = await countedIds(db, set);
+  const usedNew = set.filter((c) => c.status === "used" && c.usedAs === "new").length;
+  const ownUsed = set.some((c) => c.status === "used" && c.usedAs === "owner");
+  return { counted, progress: houseProgress(cfg, counted.size, ownUsed, usedNew - counted.size) };
+}
+
 async function loadSet(tx: Tx, organizationId: string, ownerCustomerId: string, lock: boolean) {
   const base = tx.select().from(referralCards).where(and(eq(referralCards.organizationId, organizationId), eq(referralCards.ownerCustomerId, ownerCustomerId))).orderBy(asc(referralCards.slot));
   return lock ? base.for("update") : base;
@@ -93,12 +112,13 @@ export const setReferralCardSettings = defineCommand({
     perHouse: z.coerce.number().int().min(2).max(10).default(3),
     neededBeforeOwn: z.coerce.number().int().min(1).max(9).default(2),
     autoIssue: z.boolean().default(true),
+    extraTerms: z.string().trim().max(1000, "Keep the extra terms under 1,000 characters").default(""),
   }),
   run: async ({ tx, actor, emit }, v) => {
     if (v.neededBeforeOwn >= v.perHouse) throw invalid("The house's own card needs at least one card left over, so the number to be used by others must be less than the cards per house.", { neededBeforeOwn: ["Too many"] });
     const [cur] = await tx.select({ settings: organizations.settings }).from(organizations).where(eq(organizations.id, actor.organizationId));
     const settings: OrgSettings = { ...(cur?.settings ?? {}) };
-    settings.referrals = { enabled: settings.referrals?.enabled ?? false, ...(settings.referrals?.reward ? { reward: settings.referrals.reward } : {}), cards: { enabled: v.enabled, amountCents: Math.round(v.amount * 100), perHouse: v.perHouse, neededBeforeOwn: v.neededBeforeOwn, autoIssue: v.autoIssue } };
+    settings.referrals = { enabled: settings.referrals?.enabled ?? false, ...(settings.referrals?.reward ? { reward: settings.referrals.reward } : {}), cards: { enabled: v.enabled, amountCents: Math.round(v.amount * 100), perHouse: v.perHouse, neededBeforeOwn: v.neededBeforeOwn, autoIssue: v.autoIssue, ...(v.extraTerms ? { extraTerms: v.extraTerms } : {}) } };
     await tx.update(organizations).set({ settings }).where(eq(organizations.id, actor.organizationId));
     await emit({ type: "referral_cards.settings_changed", entityType: "organization", entityId: actor.organizationId, payload: { enabled: v.enabled } });
     return {};
@@ -162,7 +182,7 @@ export const issueReferralCardsToPaidCustomers = defineCommand({
     const rows = await tx.execute<{ id: string }>(sql`
       select c.id from customers c
       where c.organization_id = ${actor.organizationId} and c.deleted_at is null
-        and exists (select 1 from invoices i where i.customer_id = c.id and i.status in ('paid', 'partially_paid') and i.amount_paid_cents > 0)
+        and exists (select 1 from invoices i where i.customer_id = c.id and i.status in ('paid', 'partially_paid') and i.amount_paid_cents > coalesce((select sum(r2.used_amount_cents) from referral_cards r2 where r2.used_invoice_id = i.id), 0))
         and not exists (select 1 from referral_cards r where r.owner_customer_id = c.id)
       order by c.created_at limit 500`);
     let houses = 0;
@@ -268,8 +288,8 @@ export const undoReferralCardUse = defineCommand({
     const cfg = cardSettingsFor(org.settings);
     // The house's own use rests on the others being used, so that comes off first.
     if (card.usedAs === "new" && set.some((c) => c.status === "used" && c.usedAs === "owner")) {
-      const usedNew = set.filter((c) => c.status === "used" && c.usedAs === "new").length;
-      if (usedNew - 1 < cfg.neededBeforeOwn) throw precondition("The house has already used one of its own cards. Undo that one first.");
+      const counted = await countedIds(tx, set);
+      if (counted.has(card.id) && counted.size - 1 < cfg.neededBeforeOwn) throw precondition("The house has already used one of its own cards. Undo that one first.");
     }
     await tx.execute(sql`select id from invoices where id = ${card.usedInvoiceId} for update`);
     const [p] = await tx.select().from(payments).where(eq(payments.id, card.usedPaymentId));
@@ -315,10 +335,8 @@ export async function cardsForCustomer(tx: Tx, organizationId: string, customerI
     .from(referralCards)
     .where(and(eq(referralCards.organizationId, organizationId), eq(referralCards.ownerCustomerId, customerId)))
     .orderBy(asc(referralCards.slot));
-  const used = rows.filter((r) => r.card.status === "used" && r.card.usedAs === "new").length;
-  const ownUsed = rows.some((r) => r.card.status === "used" && r.card.usedAs === "owner");
-  const progress = houseProgress(cfg, used, ownUsed);
-  return { enabled: cfg.enabled, cfg, rows: rows.map((r) => ({ ...r.card, usedByName: r.usedByName, invoiceNumber: r.invoiceNumber })), progress };
+  const { counted, progress } = await houseCounts(tx, cfg, rows.map((r) => r.card));
+  return { enabled: cfg.enabled, cfg, rows: rows.map((r) => ({ ...r.card, usedByName: r.usedByName, invoiceNumber: r.invoiceNumber, counted: counted.has(r.card.id) })), progress };
 }
 
 export const customerReferralCards = (actor: Parameters<typeof query>[0], customerId: string) => query(actor, "customers.view", (tx) => cardsForCustomer(tx, actor.organizationId, customerId));
@@ -358,7 +376,8 @@ export const listReferralCards = (actor: Parameters<typeof query>[0], f: { q?: s
       .from(referralCards)
       .where(eq(referralCards.organizationId, actor.organizationId));
     const [org] = await tx.select({ settings: organizations.settings }).from(organizations).where(eq(organizations.id, actor.organizationId));
-    return { rows, total, page, per, stats: { ...s, givenCents: Number(s.givenCents) }, cfg: cardSettingsFor(org?.settings) };
+    const counted = await countedIds(tx, rows.map((r) => r.card));
+    return { rows: rows.map((r) => ({ ...r, counted: counted.has(r.card.id) })), total, page, per, stats: { ...s, givenCents: Number(s.givenCents) }, cfg: cardSettingsFor(org?.settings) };
   });
 
 // ---------- Customer-facing (no staff session) ----------
@@ -384,9 +403,8 @@ export async function cardsForPortal(customerId: string) {
   if (!cfg.enabled) return null;
   const rows = await db.select().from(referralCards).where(and(eq(referralCards.organizationId, c.organizationId), eq(referralCards.ownerCustomerId, customerId), inArray(referralCards.status, ["active", "used"]))).orderBy(asc(referralCards.slot));
   if (!rows.length) return null;
-  const used = rows.filter((r) => r.status === "used" && r.usedAs === "new").length;
-  const ownUsed = rows.some((r) => r.status === "used" && r.usedAs === "owner");
-  return { cfg, color: resolveGiftSettings(org.settings?.giftCertificates, org.name).color, cards: rows.map((r) => ({ id: r.id, code: r.code, token: r.token, amountCents: r.amountCents, currency: r.currency, status: r.status as "active" | "used", usedAs: r.usedAs, usedAt: r.usedAt })), progress: houseProgress(cfg, used, ownUsed) };
+  const { counted, progress } = await houseCounts(db, cfg, rows);
+  return { cfg, color: resolveGiftSettings(org.settings?.giftCertificates, org.name).color, cards: rows.map((r) => ({ id: r.id, code: r.code, token: r.token, amountCents: r.amountCents, currency: r.currency, status: r.status as "active" | "used", usedAs: r.usedAs, usedAt: r.usedAt, counted: counted.has(r.id) })), progress };
 }
 
 /** Whether this business has referral cards switched on. For showing or hiding buttons. */
