@@ -5,7 +5,7 @@ import { q } from "@/server/db/qualified";
 import { addDays, format } from "date-fns";
 import { and, asc, desc, eq, ilike, inArray, isNull, lt, ne, or, sql, type SQL } from "drizzle-orm";
 import { systemDb, type Tx } from "@/server/db/client";
-import { addresses, customers, invoiceItems, invoices, jobItems, jobs, organizations, payments, refunds, user } from "@/server/db/schema";
+import { addresses, customers, invoiceItems, invoices, jobItems, jobs, organizations, payments, referralCards, refunds, user } from "@/server/db/schema";
 import { generateToken } from "@/server/auth/tokens";
 import { sendEmail } from "@/server/integrations/email";
 import { emailLayout } from "@/server/integrations/email/templates";
@@ -225,7 +225,10 @@ export const voidInvoice = defineCommand({
     const [inv] = await tx.select().from(invoices).where(and(eq(invoices.id, input.id), eq(invoices.organizationId, actor.organizationId)));
     if (!inv) throw notFound("Invoice");
     if (inv.status === "void") return;
-    if (inv.amountPaidCents - inv.amountRefundedCents > 0) throw precondition("This invoice has payments. Refund them before voiding.");
+    if (inv.amountPaidCents - inv.amountRefundedCents > 0) {
+      const [card] = await tx.select({ id: referralCards.id }).from(referralCards).where(and(eq(referralCards.usedInvoiceId, inv.id), eq(referralCards.status, "used"))).limit(1);
+      throw precondition(card ? "A referral card is on this invoice. Undo the card first, then refund any other payments before voiding." : "This invoice has payments. Refund them before voiding.");
+    }
     const o = await orgInfo(tx, actor.organizationId);
     await tx.update(invoices).set({ status: "void", voidedAt: new Date(), voidReason: input.reason }).where(eq(invoices.id, inv.id));
     if (inv.issuedAt) {

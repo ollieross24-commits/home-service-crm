@@ -16,6 +16,7 @@ import { Field } from "@/components/ui/field";
 import { centsToInput } from "@/lib/money";
 import type { ActionState } from "@/lib/action-state";
 import { ApplyGiftButton } from "./apply-gift";
+import { ApplyCardButton } from "./apply-card";
 import { issueAction, markSentAction, recordPaymentAction, refundAction, sendAction, voidAction } from "../actions";
 
 export function InvoiceActions({
@@ -23,6 +24,7 @@ export function InvoiceActions({
   perms,
   emailConnected = false,
   gift,
+  cardsOn = false,
 }: {
   invoice: { id: string; status: string; balanceCents: number; publicUrl: string; email: string | null };
   perms: { send: boolean; collect: boolean; void: boolean };
@@ -30,6 +32,8 @@ export function InvoiceActions({
   emailConnected?: boolean;
   /** For applying a gift certificate: the customer to tell, and whether texting is set up. */
   gift: { currency: string; customer: { name: string; email: string | null; phone: string | null }; canText: boolean };
+  /** Referral cards are switched on for this business. */
+  cardsOn?: boolean;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -57,6 +61,7 @@ export function InvoiceActions({
       {perms.collect && open && invoice.balanceCents > 0 && (
         <ApplyGiftButton invoiceId={invoice.id} currency={gift.currency} customer={gift.customer} canEmail={emailConnected} canText={gift.canText} />
       )}
+      {perms.collect && cardsOn && open && invoice.balanceCents > 0 && <ApplyCardButton invoiceId={invoice.id} currency={gift.currency} />}
       {perms.send && invoice.status !== "void" && invoice.status !== "paid" && emailConnected && (
         <Button
           variant="secondary"

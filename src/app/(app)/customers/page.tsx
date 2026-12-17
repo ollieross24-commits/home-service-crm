@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { CalendarHeart, Download, Gift, Upload, Users } from "lucide-react";
+import { CalendarHeart, Ticket, Download, Gift, Upload, Users } from "lucide-react";
 import { requirePagePermission } from "@/server/auth/context";
 import { can } from "@/server/domain/_core/actor";
 import { listCustomerTags, listCustomers } from "@/server/domain/customers";
@@ -53,6 +53,11 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
             {can(actor, "customers.view") && (
               <Link href="/customers/referrals" className={buttonVariants({ variant: "secondary" })}>
                 <Gift /> Referrals
+              </Link>
+            )}
+            {can(actor, "customers.view") && (
+              <Link href="/customers/referral-cards" className={buttonVariants({ variant: "secondary" })}>
+                <Ticket /> Referral cards
               </Link>
             )}
             {can(actor, "customers.export") && (

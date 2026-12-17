@@ -20,6 +20,7 @@ import { InvoiceActions, PaymentRow } from "./invoice-actions";
 import { InvoicePhotos } from "./invoice-photos";
 import { listEntityFiles } from "@/server/domain/files";
 import { BA_LAYOUTS, invoiceBaLayout, pairPhotos } from "@/lib/before-after";
+import { referralCardsOn } from "@/server/domain/referrals/cards";
 
 export const metadata: Metadata = { title: "Invoice" };
 
@@ -72,6 +73,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
         </div>
         <InvoiceActions
           emailConnected={(await emailStatus(actor.organizationId)).connected}
+          cardsOn={await referralCardsOn(actor.organizationId)}
           gift={{ currency: actor.currency, customer: { name: d.customer.displayName, email: d.customer.email, phone: d.customer.phone }, canText: can(actor, "inbox.send") && (await quoStatus(actor.organizationId)).connected }}
           invoice={{ id, status: i.status, balanceCents: d.balanceCents, publicUrl: d.publicUrl, email: d.customer.email }}
           perms={{ send: can(actor, "invoices.send"), collect: can(actor, "payments.collect"), void: can(actor, "invoices.void") }}

@@ -138,6 +138,9 @@ export const refundPayment = defineCommand({
     if (p.provider === "manual" && p.reference?.startsWith("Gift certificate ")) {
       throw precondition("This payment was made with a gift certificate. Void the invoice or adjust it instead; the certificate's value isn't paid back as money.");
     }
+    if (p.provider === "manual" && p.reference?.startsWith("Referral card ")) {
+      throw precondition("This payment is a referral card discount, not money received. Use \"Undo referral card\" on the invoice instead.");
+    }
     const [{ already }] = await tx
       .select({ already: sql<number>`coalesce(sum(amount_cents), 0)::bigint` })
       .from(refunds)

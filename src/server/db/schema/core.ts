@@ -60,7 +60,7 @@ export type OrgSettings = {
   /** Weather warnings: the rain, wind and cold that stop work outside. Missing fields use the trade's defaults. */
   weather?: import("@/lib/weather").WxSettings;
   /** "Refer a neighbour": on lets customers share a personal link from their hub; reward is the thank-you text they see. */
-  referrals?: { enabled: boolean; reward?: string };
+  referrals?: { enabled: boolean; reward?: string; cards?: import("@/lib/referral-cards").ReferralCardSettings };
   /** Instant owner alert on a new lead, the speed-to-lead text and the missed-call text. */
   leadResponse?: import("@/lib/lead-response").LeadResponseSettings;
   /** Printable gift certificates: design, and whether customers can buy them on the website. */

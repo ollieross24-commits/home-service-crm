@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CalendarDays, ChevronRight, Download, FileText, Gift, Mail, Phone, Receipt, Repeat } from "lucide-react";
+import { CalendarDays, ChevronRight, Download, FileText, Gift, Lock, Mail, Phone, Receipt, Repeat, Ticket } from "lucide-react";
 import { getCustomerHub } from "@/server/domain/customers/hub";
 import { formatMoney } from "@/lib/money";
 import { formatInTz } from "@/lib/dates";
@@ -140,6 +140,45 @@ export default async function CustomerHubPage({ params }: { params: Promise<{ to
               </li>
             );
           })}
+        </Section>
+      )}
+
+      {d.referralCards && (
+        <Section title="Your referral cards" icon={<Ticket />}>
+          <li className="space-y-3 px-4 py-3.5">
+            <p className="text-[13.5px] text-muted-foreground">
+              Give these to friends who haven&apos;t used {d.org.name} yet. Each one takes {formatMoney(d.referralCards.cards[0].amountCents, d.referralCards.cards[0].currency).replace(/\.00$/, "")} off their first visit.{" "}
+              {d.referralCards.progress.ownUsed
+                ? "You've used yours. Thank you for spreading the word!"
+                : d.referralCards.progress.unlocked
+                  ? "Both friends have used theirs, so you can use your own card on your next visit. Just tell us you'd like to."
+                  : `When ${d.referralCards.progress.left === 1 ? "one more friend uses" : `${d.referralCards.progress.left} more friends use`} their card, you get the same amount off your next visit.`}
+            </p>
+            <div className="h-1.5 overflow-hidden rounded-full bg-surface-2" role="img" aria-label={`${d.referralCards.progress.used} of ${d.referralCards.progress.needed} used by friends`}>
+              <div className="h-full rounded-full bg-primary" style={{ width: `${Math.min(100, (d.referralCards.progress.used / Math.max(1, d.referralCards.progress.needed)) * 100)}%` }} />
+            </div>
+            {!d.referralCards.progress.ownUsed && !d.referralCards.progress.unlocked && (
+              <p className="flex items-center gap-1.5 text-[12.5px] text-muted-foreground">
+                <Lock className="size-3.5" aria-hidden /> Your own card unlocks after {d.referralCards.progress.needed} {d.referralCards.progress.needed === 1 ? "friend uses" : "friends use"} theirs ({d.referralCards.progress.used} so far).
+              </p>
+            )}
+          </li>
+          {d.referralCards.cards.map((c) => (
+            <li key={c.id} className="flex items-center gap-3 px-4 py-3">
+              <div className="grid h-12 w-20 shrink-0 place-items-center rounded-md text-[15px] font-bold text-white" style={{ background: d.referralCards!.color, opacity: c.status === "used" ? 0.45 : 1 }}>
+                {formatMoney(c.amountCents, c.currency).replace(/\.00$/, "")}
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="font-mono text-[13.5px] font-semibold">{c.code}</p>
+                <p className="text-[12.5px] text-muted-foreground">{c.status === "used" ? (c.usedAs === "owner" ? "You used this one" : "Used by a friend") : "Ready to give away"}</p>
+              </div>
+              {c.status === "active" && (
+                <Link href={`/rc/${c.token}`} className="inline-flex h-9 shrink-0 items-center rounded-lg border border-border px-3 text-[13.5px] font-medium hover:bg-surface-2">
+                  Share
+                </Link>
+              )}
+            </li>
+          ))}
         </Section>
       )}
 

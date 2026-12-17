@@ -26,6 +26,8 @@ import { formatPhone, toE164 } from "@/lib/phone";
 import { fmtTz } from "@/lib/tz-input";
 import { rebookWords } from "@/lib/rebook";
 import { CustomerActions, AddressList, ShowInDueButton } from "./customer-client";
+import { ReferralCardsPanel } from "@/components/referral-cards/cards-panel";
+import { customerReferralCards } from "@/server/domain/referrals/cards";
 
 export const metadata: Metadata = { title: "Customer" };
 
@@ -47,6 +49,7 @@ export default async function CustomerPage({ params, searchParams }: { params: P
     assignableMembers(actor),
     customerRebook(actor, id),
   ]);
+  const cards = can(actor, "customers.view") ? await customerReferralCards(actor, id) : null;
   const c = data.customer;
   const tz = actor.timezone;
   const vehicles = actor.industries?.includes("car_detailing") ? await listVehicles(actor, { customerId: id }) : null;
@@ -317,6 +320,15 @@ export default async function CustomerPage({ params, searchParams }: { params: P
               ))}
             </CardBody>
           </Card>
+          {cards?.enabled && (
+            <ReferralCardsPanel
+              customerId={id}
+              canEdit={can(actor, "customers.edit")}
+              canUndo={can(actor, "payments.refund")}
+              progress={cards.progress}
+              cards={cards.rows.map((r) => ({ id: r.id, slot: r.slot, code: r.code, status: r.status, usedAs: r.usedAs, usedAt: r.usedAt ? r.usedAt.toISOString() : null, usedByName: r.usedByName, invoiceId: r.usedInvoiceId, invoiceNumber: r.invoiceNumber, givenTo: r.givenTo, amountCents: r.amountCents, currency: r.currency }))}
+            />
+          )}
           <Card>
             <CardHeader title="Addresses" />
             <CardBody>

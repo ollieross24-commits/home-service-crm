@@ -309,6 +309,8 @@ export const CUSTOMER_REFERENCES: { table: string; column: string }[] = [
   { table: "light_installs", column: "customer_id" },
   { table: "snow_clients", column: "customer_id" },
   { table: "gift_certificates", column: "customer_id" },
+  { table: "referral_cards", column: "owner_customer_id" },
+  { table: "referral_cards", column: "used_by_customer_id" },
 ];
 
 export const mergeCustomers = defineCommand({
@@ -329,6 +331,10 @@ export const mergeCustomers = defineCommand({
     await tx.execute(sql`delete from customer_payment_profiles s where s.customer_id = ${source.id} and exists (select 1 from customer_payment_profiles t where t.customer_id = ${target.id} and t.provider = s.provider)`);
     // One recipient row per campaign: if both were sent the same campaign, keep the target's.
     await tx.execute(sql`delete from campaign_recipients s where s.customer_id = ${source.id} and exists (select 1 from campaign_recipients t where t.customer_id = ${target.id} and t.campaign_id = s.campaign_id)`);
+    // Referral cards: two houses that merge keep every card. The set numbers are shifted so they don't clash, and a card
+    // used by both people in the same role is kept as history (a person can't have used the same role twice).
+    await tx.execute(sql`update referral_cards s set slot = s.slot + coalesce((select max(t.slot) from referral_cards t where t.owner_customer_id = ${target.id}), 0) where s.owner_customer_id = ${source.id} and s.organization_id = ${actor.organizationId} and exists (select 1 from referral_cards t where t.owner_customer_id = ${target.id})`);
+    await tx.execute(sql`update referral_cards s set used_as = 'merged' where s.used_by_customer_id = ${source.id} and s.organization_id = ${actor.organizationId} and s.status = 'used' and exists (select 1 from referral_cards t where t.used_by_customer_id = ${target.id} and t.used_as = s.used_as and t.status = 'used')`);
     for (const ref of CUSTOMER_REFERENCES) {
       await tx.execute(sql`update ${sql.identifier(ref.table)} set ${sql.identifier(ref.column)} = ${target.id} where ${sql.identifier(ref.column)} = ${source.id} and organization_id = ${actor.organizationId}`);
     }

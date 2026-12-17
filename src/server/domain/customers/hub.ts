@@ -9,6 +9,7 @@ import { defineCommand } from "../_core/command";
 import { notFound } from "../_core/errors";
 import { appUrl } from "@/lib/app-url";
 import { referralCardFor } from "../referrals";
+import { cardsForPortal } from "../referrals/cards";
 import { remainingCents } from "@/lib/gift-certificates";
 import { certificateView, loadOrg } from "../gift-certificates/view";
 
@@ -78,7 +79,8 @@ export async function getCustomerHub(token: string) {
   const [cfg] = await db.select({ settings: organizations.settings }).from(organizations).where(eq(organizations.id, c.organizationId));
   const referral = org ? await referralCardFor(c.id, cfg?.settings) : null;
   const gifts = org ? await giftsFor(c) : [];
-  return { org, referral, gifts, customer: { name: c.displayName, firstName: c.firstName ?? c.displayName.split(" ")[0] }, quotes, bills, plans, visits };
+  const referralCards = org ? await cardsForPortal(c.id) : null;
+  return { org, referral, referralCards, gifts, customer: { name: c.displayName, firstName: c.firstName ?? c.displayName.split(" ")[0] }, quotes, bills, plans, visits };
 }
 
 /**

@@ -547,6 +547,13 @@
       "when": 1797459254251,
       "tag": "0077_gift_certificate_reversals",
       "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1797517676694,
+      "tag": "0078_referral_cards",
+      "breakpoints": true
     }
   ]
 }

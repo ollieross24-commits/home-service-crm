@@ -20,6 +20,20 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-referral-cards",
+    date: "2026-12-17",
+    title: "Referral cards",
+    summary: "Every customer gets a set of numbered cards to hand to friends, each worth money off a new customer's first visit.",
+    items: [
+      "Each card has its own ID. You can print a sheet of small cards, or the customer can share a card from their private page.",
+      "A new customer uses a card on their first bill. Type its ID into Use referral card on the invoice.",
+      "The customer can use their own card after enough friends have used theirs. You set the amount, the number of cards, and how many must be used first.",
+      "Cards are made automatically when a customer's first bill is paid, or from their page. Nothing is texted or emailed.",
+      "See who has each card, who used it and on which invoice, on the Referral cards page.",
+    ],
+    href: "/customers/referral-cards",
+  },
+  {
     id: "2026-12-gift-payment-safety",
     date: "2026-12-16",
     title: "Gift certificates sold online are locked down",

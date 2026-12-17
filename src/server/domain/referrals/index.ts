@@ -115,7 +115,7 @@ export const setReferralSettings = defineCommand({
   run: async ({ tx, actor }, v) => {
     const [cur] = await tx.select({ settings: organizations.settings }).from(organizations).where(eq(organizations.id, actor.organizationId));
     const settings: OrgSettings = { ...(cur?.settings ?? {}) };
-    settings.referrals = { enabled: v.enabled, ...(v.reward ? { reward: v.reward } : {}) };
+    settings.referrals = { enabled: v.enabled, ...(v.reward ? { reward: v.reward } : {}), ...(settings.referrals?.cards ? { cards: settings.referrals.cards } : {}) };
     await tx.update(organizations).set({ settings }).where(eq(organizations.id, actor.organizationId));
   },
 });
