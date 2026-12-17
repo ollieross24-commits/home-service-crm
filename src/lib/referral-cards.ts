@@ -31,3 +31,14 @@ export function houseProgress(cfg: { neededBeforeOwn: number }, used: number, ow
   const left = Math.max(0, cfg.neededBeforeOwn - used);
   return { used, needed: cfg.neededBeforeOwn, left, unlocked: left === 0 && !ownUsed, ownUsed };
 }
+
+/** Text colour that stays readable on a business's brand colour: white on dark colours, near-black on light ones. */
+export function inkOn(hex: string): "#ffffff" | "#16191d" {
+  const n = parseInt(hex.slice(1), 16);
+  const lin = (v: number) => {
+    const c = v / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  };
+  const l = 0.2126 * lin((n >> 16) & 255) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255);
+  return l > 0.35 ? "#16191d" : "#ffffff";
+}

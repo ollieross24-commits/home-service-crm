@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import QRCode from "qrcode";
 import { Download } from "lucide-react";
 import { resolveGiftSettings } from "@/lib/gift-certificates";
+import { inkOn } from "@/lib/referral-cards";
 import { buttonVariants } from "@/components/ui/button";
 import { Alert } from "@/components/ui/misc";
 import { getCardByToken } from "@/server/domain/referrals/cards";
@@ -34,7 +35,7 @@ export default async function ReferralCardPage({ params }: { params: Promise<{ t
         </Alert>
       ) : (
         <>
-          <div className="relative overflow-hidden rounded-2xl p-5 text-white shadow-md" style={{ background: color }}>
+          <div className="relative overflow-hidden rounded-2xl p-5 shadow-md" style={{ background: color, color: inkOn(color) }}>
             <p className="text-[13px] font-semibold opacity-90">{org.name}</p>
             <p className="mt-3 text-[56px] font-extrabold leading-none tracking-tight">
               {amount} <span className="text-[24px] font-bold opacity-90">OFF</span>

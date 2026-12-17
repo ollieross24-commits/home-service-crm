@@ -2,6 +2,7 @@ import "server-only";
 import QRCode from "qrcode";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { formatMoney } from "@/lib/money";
+import { inkOn } from "@/lib/referral-cards";
 
 const hex = (h: string) => {
   const n = parseInt(h.slice(1), 16);
@@ -25,7 +26,8 @@ export async function referralCardsPdf(opts: { businessName: string; color: stri
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
   const mono = await pdf.embedFont(StandardFonts.CourierBold);
   const brand = hex(opts.color);
-  const white = rgb(1, 1, 1);
+  const white = hex(inkOn(opts.color));
+  const tileInk = rgb(0.08, 0.1, 0.12);
   const qr = QRCode.create(opts.qrUrl, { errorCorrectionLevel: "M" }).modules;
   const CW = 252;
   const CH = 144;
@@ -56,7 +58,7 @@ export async function referralCardsPdf(opts: { businessName: string; color: stri
       const tile = 64;
       const tx = CW - tile - 12;
       const ty = 30;
-      page.drawRectangle({ x: x + tx, y: y + ty, width: tile, height: tile, color: white });
+      page.drawRectangle({ x: x + tx, y: y + ty, width: tile, height: tile, color: rgb(1, 1, 1) });
       const n = qr.size;
       const cell = (tile - 8) / n;
       for (let r = 0; r < n; r++) for (let q = 0; q < n; q++) if (qr.get(r, q)) page.drawRectangle({ x: x + tx + 4 + q * cell, y: y + ty + tile - 4 - (r + 1) * cell, width: cell + 0.1, height: cell + 0.1, color: rgb(0.08, 0.1, 0.12) });

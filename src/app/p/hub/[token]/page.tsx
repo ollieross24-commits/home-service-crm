@@ -6,6 +6,7 @@ import { getCustomerHub } from "@/server/domain/customers/hub";
 import { formatMoney } from "@/lib/money";
 import { formatInTz } from "@/lib/dates";
 import { cn } from "@/lib/utils";
+import { inkOn } from "@/lib/referral-cards";
 import { CertificateSide } from "@/components/gift-certificates/certificate-art";
 import { ReferCard } from "./refer-card";
 
@@ -165,7 +166,7 @@ export default async function CustomerHubPage({ params }: { params: Promise<{ to
           </li>
           {d.referralCards.cards.map((c) => (
             <li key={c.id} className="flex items-center gap-3 px-4 py-3">
-              <div className="grid h-12 w-20 shrink-0 place-items-center rounded-md text-[15px] font-bold text-white" style={{ background: d.referralCards!.color, opacity: c.status === "used" ? 0.45 : 1 }}>
+              <div className="grid h-12 w-20 shrink-0 place-items-center rounded-md text-[15px] font-bold" style={{ background: d.referralCards!.color, color: inkOn(d.referralCards!.color), opacity: c.status === "used" ? 0.45 : 1 }}>
                 {formatMoney(c.amountCents, c.currency).replace(/\.00$/, "")}
               </div>
               <div className="min-w-0 flex-1">
