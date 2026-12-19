@@ -10,7 +10,11 @@ import {
   prepareStaffAgreement,
   signStaffAgreement,
   signStaffInPerson,
+  uploadStaffAgreement,
+  readStaffAgreementFile,
+  getPublicStaffPacket,
 } from "@/server/domain/staff-agreements";
+import { PDFDocument } from "pdf-lib";
 import { createCustomer } from "@/server/domain/customers";
 import { createPlan, getPlan, preparePlanForSignature, signPlanInPerson } from "@/server/domain/plans";
 import { processEvents } from "@/server/events/processor";
@@ -135,5 +139,50 @@ describe("employee agreements", () => {
     await processEvents();
     const mails = await systemDb().select().from(outboundEmails).where(eq(outboundEmails.organizationId, o.organizationId));
     expect(mails.filter((m) => m.category === "service_plan.agreement_copy")).toHaveLength(1);
+  });
+
+  it("one person signs several waiting agreements in one go, and a PDF the business uploaded is signed too", async () => {
+    const o = await org("US");
+    const a = await prepareStaffAgreement(o.actor, form(o.pick("staff_technician").id, o.actor.userId!) as never);
+    const b = await prepareStaffAgreement(o.actor, form(o.pick("staff_noncompete").id, o.actor.userId!) as never);
+    if (!a.ok || !b.ok) throw new Error("prepare failed");
+    const doc = await PDFDocument.create();
+    doc.addPage([612, 792]).drawText("Onboarding form");
+    doc.addPage([612, 792]);
+    const up = await uploadStaffAgreement(o.actor, { userId: o.actor.userId!, title: "Onboarding form", fileName: "onboarding form.pdf", bytes: await doc.save() });
+    if (!up.ok) throw new Error(up.error.message);
+    const notPdf = await uploadStaffAgreement(o.actor, { userId: o.actor.userId!, title: "Nope", fileName: "x.pdf", bytes: new TextEncoder().encode("hello") }).catch((e) => e);
+    expect(notPdf).toBeInstanceOf(Error);
+
+    const token = a.data.url.split("/").pop()!;
+    const packet = await getPublicStaffPacket(token);
+    expect(packet!.waiting.map((w) => w.title)).toContain("Onboarding form");
+    expect(packet!.waiting).toHaveLength(3);
+    expect((await readStaffAgreementFile(up.data.id))?.bytes.byteLength).toBeGreaterThan(100);
+    expect(await readStaffAgreementFile(a.data.id)).toBeNull();
+
+    // printing the name once signs all three, from the first agreement's link
+    const r = await signStaffAgreement({ token, signerName: "Owner Person", signatureImage: SIG, agree: true }, meta);
+    expect(r.signed).toBe(3);
+    const rows = await systemDb().select().from(staffAgreements).where(eq(staffAgreements.userId, o.actor.userId!));
+    expect(rows.filter((x) => x.status === "signed")).toHaveLength(3);
+    // the uploaded PDF comes first, with the signature page after it
+    const pdf = await buildStaffAgreementPdf(up.data.id);
+    const out = await PDFDocument.load(pdf!.bytes);
+    expect(out.getPageCount()).toBeGreaterThanOrEqual(3);
+    // nothing left waiting
+    const again = await signStaffAgreement({ token, signerName: "Owner Person", signatureImage: SIG, agree: true }, meta);
+    expect(again.alreadySigned).toBe(true);
+  });
+
+  it("signs in person together, and accepts a typed name when no drawing is sent", async () => {
+    const o = await org("CA");
+    const a = await prepareStaffAgreement(o.actor, form(o.pick("staff_technician").id, o.actor.userId!) as never);
+    const b = await prepareStaffAgreement(o.actor, form(o.pick("staff_sales").id, o.actor.userId!) as never);
+    if (!a.ok || !b.ok) throw new Error("prepare failed");
+    const s = await signStaffInPerson(o.actor, { id: a.data.id, ids: [a.data.id, b.data.id], signerName: "Rep Person", agree: true } as never);
+    expect(s.ok && s.data.signed).toBe(2);
+    const pdf = await buildStaffAgreementPdf(b.data.id);
+    expect(Buffer.from(pdf!.bytes).subarray(0, 4).toString()).toBe("%PDF");
   });
 });

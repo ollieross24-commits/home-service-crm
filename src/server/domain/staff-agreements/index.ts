@@ -2,7 +2,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { format, parseISO } from "date-fns";
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { systemDb, type Tx } from "@/server/db/client";
 import {
   agreementTemplates,
@@ -14,7 +14,9 @@ import {
   staffAgreements,
   user,
 } from "@/server/db/schema";
+import { PDFDocument } from "pdf-lib";
 import { generateToken } from "@/server/auth/tokens";
+import { sniffType, storage } from "@/server/integrations/storage";
 import { sendEmail } from "@/server/integrations/email";
 import { emailLayout } from "@/server/integrations/email/templates";
 import { escapeHtml } from "@/lib/html";
@@ -22,7 +24,8 @@ import { appUrl } from "@/lib/app-url";
 import { COUNTRIES, isCountry, type CountryCode } from "@/lib/regions";
 import { defineCommand, query, type CommandContext } from "../_core/command";
 import { systemActor, type Actor } from "../_core/actor";
-import { notFound, precondition } from "../_core/errors";
+import { invalid, notFound, precondition } from "../_core/errors";
+import { MAX_UPLOAD_BYTES } from "../files";
 import { renderAgreement } from "../plans";
 import { buildAgreementPdf } from "../plans/agreement-pdf";
 import {
@@ -300,12 +303,17 @@ const png = z
   .max(200_000)
   .regex(/^data:image\/png;base64,[A-Za-z0-9+/=]+$/, "Draw your signature");
 
+/**
+ * Staff sign by typing their full name, which is kept as their signature along with when, where from and the document's
+ * fingerprint. A drawn signature is still accepted. `ids` signs several of the person's waiting agreements in one go.
+ */
 export const signStaffInput = z.object({
   token: z.string().min(10),
   signerName: z.string().trim().min(2, "Type your full name").max(120),
-  signatureImage: png,
+  signatureImage: png.optional(),
   guardianName: z.string().trim().max(120).optional(),
   guardianSignature: png.optional(),
+  ids: z.array(z.uuid()).max(30).optional(),
   agree: z.literal(true, { error: "Please agree to the terms" }),
 });
 
@@ -326,19 +334,19 @@ async function completeSigning(
   const [a] = await tx.select().from(staffAgreements).where(eq(staffAgreements.id, agreementId));
   if (a.status === "signed") return { alreadySigned: true };
   if (a.status !== "pending") throw precondition("This agreement can no longer be signed. Please contact your employer.");
-  if (a.isMinor && (!input.guardianSignature || (input.guardianName ?? "").trim().length < 2))
-    throw precondition("A parent or guardian must sign too: type their name and have them sign.");
+  if (a.isMinor && (input.guardianName ?? "").trim().length < 2)
+    throw precondition("A parent or guardian must sign too: type their full name.");
   const [emp] = await tx.select({ email: user.email }).from(user).where(eq(user.id, a.userId));
   const base = { organizationId: a.organizationId, entityType: "staff_agreement", entityId: a.id, documentHash: a.bodyHash, ip: meta.ip, userAgent: via === "in_person" ? "in person" : meta.userAgent };
   const [s] = await tx
     .insert(signatures)
-    .values({ ...base, signerName: input.signerName, signerEmail: emp?.email ?? null, imageData: input.signatureImage })
+    .values({ ...base, signerName: input.signerName, signerEmail: emp?.email ?? null, imageData: input.signatureImage ?? null })
     .returning({ id: signatures.id });
   let gid: string | null = null;
-  if (a.isMinor && input.guardianSignature) {
+  if (a.isMinor) {
     const [g] = await tx
       .insert(signatures)
-      .values({ ...base, signerName: input.guardianName!.trim(), signerEmail: a.guardianEmail, imageData: input.guardianSignature })
+      .values({ ...base, signerName: input.guardianName!.trim(), signerEmail: a.guardianEmail, imageData: input.guardianSignature ?? null })
       .returning({ id: signatures.id });
     gid = g.id;
   }
@@ -363,11 +371,21 @@ export async function signStaffAgreement(
   const input = signStaffInput.parse(raw);
   const pub = await getPublicStaffAgreement(input.token);
   if (!pub) throw notFound("Agreement");
+  // Everything still waiting for this same person is signed together, so one person can sign several agreements in one go.
+  const waiting = await pendingFor(pub.agreement.organizationId, pub.agreement.userId);
+  const want = input.ids ? waiting.filter((w) => input.ids!.includes(w.id)) : waiting;
+  if (pub.agreement.status === "void") throw precondition("This agreement can no longer be signed. Please contact your employer.");
+  const order = want;
+  if (!order.length) return { alreadySigned: true, signed: 0 };
   const cmd = defineCommand({
     name: "staff_agreements.signPublic",
     permission: null,
     input: z.object({}),
-    run: (ctx) => completeSigning(ctx, pub.agreement.id, input, "link", meta),
+    run: async (ctx) => {
+      let signed = 0;
+      for (const w of order) if (!(await completeSigning(ctx, w.id, input, "link", meta)).alreadySigned) signed++;
+      return { alreadySigned: signed === 0, signed };
+    },
   });
   return cmd.orThrow(systemActor(pub.org), {});
 }
@@ -379,11 +397,23 @@ export const signStaffInPerson = defineCommand({
   input: signStaffInput.omit({ token: true }).extend({ id: z.uuid() }),
   run: async (ctx, input) => {
     const [a] = await ctx.tx
-      .select({ token: staffAgreements.publicToken })
+      .select({ token: staffAgreements.publicToken, userId: staffAgreements.userId })
       .from(staffAgreements)
       .where(and(eq(staffAgreements.id, input.id), eq(staffAgreements.organizationId, ctx.actor.organizationId)));
     if (!a) throw notFound("Agreement");
-    return completeSigning(ctx, input.id, { ...input, token: a.token }, "in_person", { ip: null, userAgent: null });
+    const extra = (input.ids ?? []).filter((x) => x !== input.id);
+    const ok = extra.length
+      ? await ctx.tx
+          .select({ id: staffAgreements.id })
+          .from(staffAgreements)
+          .where(and(eq(staffAgreements.organizationId, ctx.actor.organizationId), eq(staffAgreements.userId, a.userId), eq(staffAgreements.status, "pending"), inArray(staffAgreements.id, extra)))
+      : [];
+    let signed = 0;
+    for (const id of [input.id, ...ok.map((x) => x.id)]) {
+      const r = await completeSigning(ctx, id, { ...input, token: a.token }, "in_person", { ip: null, userAgent: null });
+      if (!r.alreadySigned) signed++;
+    }
+    return { alreadySigned: signed === 0, signed };
   },
 });
 
@@ -416,14 +446,28 @@ export async function buildStaffAgreementPdf(agreementId: string) {
     ip: s?.ip ?? null,
     documentHash: r.a.bodyHash,
     signaturePng: toPng(s?.imageData),
+    typedSignature: !toPng(s?.imageData),
     offline: false,
     signedNote: r.a.signedVia === "in_person" ? "Signed in person on the employer's device" : "Signed electronically",
     cosigner: g
-      ? { label: "Parent or guardian co-signer", name: g.signerName, png: toPng(g.imageData), signedAt: g.signedAt }
+      ? { label: "Parent or guardian co-signer", name: g.signerName, png: toPng(g.imageData), signedAt: g.signedAt, typed: !toPng(g.imageData) }
       : undefined,
   });
+  let out: Uint8Array = bytes;
+  if (r.a.source === "upload" && r.a.fileKey) {
+    // The business's own PDF comes first, untouched, then the signature page.
+    const original = await storage().get(r.a.fileKey);
+    if (original) {
+      const merged = await PDFDocument.create();
+      for (const src of [await PDFDocument.load(original, { ignoreEncryption: true }), await PDFDocument.load(bytes)]) {
+        for (const page of await merged.copyPages(src, src.getPageIndices())) merged.addPage(page);
+      }
+      merged.setTitle(r.a.title);
+      out = await merged.save();
+    }
+  }
   const filename = `${r.a.title} - ${r.employee.name}.pdf`.replace(/[^\w.\- ]+/g, "_");
-  return { bytes, filename, organizationId: r.a.organizationId, userId: r.a.userId };
+  return { bytes: out, filename, organizationId: r.a.organizationId, userId: r.a.userId };
 }
 
 /** After signing: email the signer (and the guardian, if they gave an email) their PDF copy. Safe to retry. */
@@ -467,4 +511,125 @@ export async function emailSignedStaffCopy(agreementId: string) {
     });
   }
   return undefined;
+}
+
+// ---------- Other documents waiting, and the business's own PDFs ----------
+
+/** Agreements still waiting for a signature from this person, oldest first. */
+async function pendingFor(organizationId: string, userId: string) {
+  return systemDb()
+    .select({ id: staffAgreements.id, title: staffAgreements.title })
+    .from(staffAgreements)
+    .where(and(eq(staffAgreements.organizationId, organizationId), eq(staffAgreements.userId, userId), eq(staffAgreements.status, "pending")))
+    .orderBy(staffAgreements.createdAt);
+}
+
+/** What the signer's page shows: this agreement and every other one waiting for the same person. */
+export async function getPublicStaffPacket(token: string) {
+  const d = await getPublicStaffAgreement(token);
+  if (!d) return null;
+  const rows = await systemDb()
+    .select({ id: staffAgreements.id, title: staffAgreements.title, body: staffAgreements.renderedBody, source: staffAgreements.source, isMinor: staffAgreements.isMinor, guardianName: staffAgreements.guardianName, publicToken: staffAgreements.publicToken })
+    .from(staffAgreements)
+    .where(and(eq(staffAgreements.organizationId, d.agreement.organizationId), eq(staffAgreements.userId, d.agreement.userId), eq(staffAgreements.status, "pending")))
+    .orderBy(staffAgreements.createdAt);
+  return { ...d, waiting: rows };
+}
+
+/** Everything waiting for the person an agreement belongs to, for signing in person. */
+export async function waitingForPerson(actor: Actor, userId: string) {
+  return query(actor, null, (tx) =>
+    tx
+      .select({ id: staffAgreements.id, title: staffAgreements.title, body: staffAgreements.renderedBody, source: staffAgreements.source, isMinor: staffAgreements.isMinor, guardianName: staffAgreements.guardianName })
+      .from(staffAgreements)
+      .where(and(eq(staffAgreements.organizationId, actor.organizationId), eq(staffAgreements.userId, userId), eq(staffAgreements.status, "pending")))
+      .orderBy(staffAgreements.createdAt),
+  );
+}
+
+const recordUpload = defineCommand({
+  name: "staff_agreements.upload",
+  permission: "team.manage",
+  input: z.object({
+    userId: z.uuid(),
+    title: z.string().trim().min(2, "Give the document a name").max(120),
+    fileKey: z.string().min(5).max(300),
+    fileName: z.string().max(200),
+    hash: z.string().length(64),
+    isMinor: z.boolean().default(false),
+    guardianName: z.string().trim().max(120).default(""),
+    guardianEmail: z.union([z.email(), z.literal("")]).default(""),
+  }),
+  run: async ({ tx, actor, emit }, input) => {
+    const [m] = await tx
+      .select({ id: memberships.id })
+      .from(memberships)
+      .where(and(eq(memberships.organizationId, actor.organizationId), eq(memberships.userId, input.userId)));
+    if (!m) throw notFound("Team member");
+    if (input.isMinor && input.guardianName.length < 2) throw precondition("Enter the parent or guardian's name for a minor.");
+    const body = `${input.title}\n\nThis is the business's own document, uploaded as a PDF (${input.fileName}). The signature page is added to the end of that PDF.`;
+    const [a] = await tx
+      .insert(staffAgreements)
+      .values({
+        organizationId: actor.organizationId,
+        userId: input.userId,
+        title: input.title,
+        renderedBody: body,
+        bodyHash: input.hash,
+        publicToken: generateToken(24),
+        source: "upload",
+        fileKey: input.fileKey,
+        fileName: input.fileName,
+        isMinor: input.isMinor,
+        guardianName: input.isMinor ? input.guardianName : null,
+        guardianEmail: input.isMinor && input.guardianEmail ? input.guardianEmail : null,
+        createdBy: actor.userId,
+      })
+      .returning({ id: staffAgreements.id, token: staffAgreements.publicToken });
+    await emit({ type: "staff_agreement.prepared", entityType: "staff_agreement", entityId: a.id, payload: { userId: input.userId, upload: true } });
+    return { id: a.id, url: staffAgreementUrl(a.token) };
+  },
+});
+
+/** Prepares the business's own PDF (a contract, an onboarding form) for the employee to sign. The PDF is kept as uploaded. */
+export async function uploadStaffAgreement(
+  actor: Actor,
+  f: { userId: string; title: string; fileName: string; bytes: Uint8Array; isMinor?: boolean; guardianName?: string; guardianEmail?: string },
+) {
+  if (f.bytes.byteLength === 0) throw invalid("Choose a PDF to upload.");
+  if (f.bytes.byteLength > MAX_UPLOAD_BYTES) throw invalid("PDFs can be up to 10 MB.");
+  if (sniffType(f.bytes) !== "application/pdf") throw invalid("That file isn't a PDF.");
+  try {
+    const doc = await PDFDocument.load(f.bytes, { ignoreEncryption: true });
+    if (doc.getPageCount() > 300) throw invalid("That PDF has too many pages.");
+  } catch (e) {
+    if (e instanceof Error && e.name === "ValidationError") throw e;
+    throw invalid("Couldn't read that PDF. Save it again as a PDF and retry.");
+  }
+  const key = `${actor.organizationId}/staff-agreements/${crypto.randomUUID()}.pdf`;
+  await storage().put(key, f.bytes, "application/pdf");
+  const hash = createHash("sha256").update(f.bytes).digest("hex");
+  const res = await recordUpload(actor, {
+    userId: f.userId,
+    title: f.title,
+    fileKey: key,
+    fileName: f.fileName.replace(/[^\w.\- ]+/g, "_").slice(0, 120) || "document.pdf",
+    hash,
+    isMinor: f.isMinor ?? false,
+    guardianName: f.guardianName ?? "",
+    guardianEmail: f.guardianEmail ?? "",
+  });
+  if (!res.ok) await storage().remove(key);
+  return res;
+}
+
+/** The uploaded PDF for an agreement, as it was uploaded (before signing). */
+export async function readStaffAgreementFile(agreementId: string) {
+  const [a] = await systemDb()
+    .select({ fileKey: staffAgreements.fileKey, fileName: staffAgreements.fileName, status: staffAgreements.status })
+    .from(staffAgreements)
+    .where(eq(staffAgreements.id, agreementId));
+  if (!a?.fileKey || a.status === "void") return null;
+  const bytes = await storage().get(a.fileKey);
+  return bytes ? { bytes, name: a.fileName ?? "document.pdf" } : null;
 }

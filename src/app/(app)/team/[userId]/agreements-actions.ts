@@ -30,7 +30,7 @@ export async function voidStaffAgreementAction(userId: string, id: string): Prom
 
 export async function signStaffInPersonAction(
   userId: string,
-  input: { id: string; signerName: string; signatureImage: string; guardianName?: string; guardianSignature?: string; agree: boolean },
+  input: { id: string; ids?: string[]; signerName: string; signatureImage?: string; guardianName?: string; guardianSignature?: string; agree: boolean },
 ): Promise<ActionState> {
   return safeAction(async () =>
     fromResult(await signStaffInPerson(await requireActor(), input as never), "Signed", path(userId)),

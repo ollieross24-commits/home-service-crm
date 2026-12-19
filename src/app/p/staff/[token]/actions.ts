@@ -9,6 +9,7 @@ export async function signStaffAction(input: {
   signatureImage: string;
   guardianName?: string;
   guardianSignature?: string;
+  ids?: string[];
   agree: boolean;
 }) {
   const ip = (await clientIp()) ?? "unknown";

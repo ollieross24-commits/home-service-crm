@@ -4,6 +4,18 @@ import { OWNER, db, signIn } from "./support";
 test.describe.configure({ mode: "serial" });
 const PW = "brand-new-password-1";
 
+/** Tick only this one agreement in the "Agreements to send" list. */
+async function pickOnly(page: Page, name: string) {
+  const labels = page.locator("label:has(button[role=checkbox])").filter({ hasText: /agreement/i });
+  const n = await labels.count();
+  for (let i = 0; i < n; i++) {
+    const l = labels.nth(i);
+    const box = l.locator("button[role=checkbox]");
+    const want = (await l.innerText()).includes(name);
+    if (((await box.getAttribute("aria-checked")) === "true") !== want) await box.click();
+  }
+}
+
 async function draw(page: Page, label: string, nth = 0) {
   const pad = page.getByLabel(label).nth(nth);
   await pad.scrollIntoViewIfNeeded();
@@ -21,7 +33,7 @@ test("prepare a technician agreement, sign it in person, PDF saved on the profil
   const techRows = page.locator("li").filter({ hasText: "Technician agreement" });
   const before = await techRows.count();
   await page.getByRole("button", { name: "New agreement" }).click();
-  await page.getByLabel("Agreement").selectOption({ label: "Technician agreement (Canada)" });
+  await pickOnly(page, "Technician agreement (Canada)");
   await page.getByLabel("Reports to").fill("Pat Owner, Owner");
   await page.getByPlaceholder("$18.00 per hour").fill("$19.00 per hour");
   await page.getByRole("button", { name: "Prepare agreement" }).click();
@@ -32,9 +44,9 @@ test("prepare a technician agreement, sign it in person, PDF saved on the profil
   await page.waitForURL(/\/sign$/);
   await expect(page.getByRole("heading", { name: "Technician Employment Agreement" })).toBeVisible();
   await expect(page.getByText("$19.00 per hour").first()).toBeVisible();
-  await draw(page, "Draw your signature");
+  await draw(page, "Print your name here");
   await page.getByText("I have read and agree").click();
-  await page.getByRole("button", { name: "Sign agreement" }).click();
+  await page.getByRole("button", { name: "Sign", exact: true }).click();
   await page.waitForURL(new RegExp(`/team/${me.id}$`));
   await expect(page.getByText(/Signed .* in person/).first()).toBeVisible();
   const [row] = await db`select id from staff_agreements where status = 'signed' order by signed_at desc limit 1`;
@@ -49,7 +61,7 @@ test("a minor's agreement needs a co-signer, signing by link", async ({ page, br
   await page.goto(`/team/${me.id}`);
   const [{ n: before }] = await db`select count(*)::int n from staff_agreements where title like 'Sales%'`;
   await page.getByRole("button", { name: "New agreement" }).click();
-  await page.getByLabel("Agreement").selectOption({ label: "Sales rep agreement (Canada)" });
+  await pickOnly(page, "Sales rep agreement (Canada)");
   await page.getByLabel("Reports to").fill("Pat Owner, Owner");
   await page.getByPlaceholder("$18.00 per hour").fill("$16.00 per hour");
   await page.getByLabel("Commission, one-time job").fill("15% of the job price");
@@ -64,11 +76,11 @@ test("a minor's agreement needs a co-signer, signing by link", async ({ page, br
   await p.goto(`/p/staff/${row.public_token}`);
   await expect(p.getByText("Parent or Guardian Consent")).toBeVisible();
   await p.getByText("have read and agree").click();
-  await p.getByRole("button", { name: "Sign agreement" }).click();
-  await expect(p.getByText("The parent or guardian needs to sign")).toBeVisible();
-  await draw(p, "Draw your signature", 0);
-  await draw(p, "Draw your signature", 1);
-  await p.getByRole("button", { name: "Sign agreement" }).click();
+  await p.getByRole("button", { name: "Sign", exact: true }).click();
+  await expect(p.getByText("The parent or guardian needs to print their name")).toBeVisible();
+  await draw(p, "Print your name here", 0);
+  await draw(p, "Print your name here", 1);
+  await p.getByRole("button", { name: "Sign", exact: true }).click();
   await expect(p.getByText("Signed. Thank you.")).toBeVisible();
   const dl = await p.request.get(`/api/staff-agreements/${row.public_token}/pdf`);
   expect(dl.status()).toBe(200);

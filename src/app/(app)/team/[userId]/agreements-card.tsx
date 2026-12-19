@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Copy, Download, FilePlus2, FileSignature, Mail, PenLine, X } from "lucide-react";
+import { Copy, Download, FilePlus2, FileSignature, FileUp, Mail, PenLine, X } from "lucide-react";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -36,6 +36,10 @@ export function AgreementsCard({
   const router = useRouter();
   const [pending, start] = useTransition();
   const [open, setOpen] = useState(false);
+  const [mode, setMode] = useState<"template" | "pdf">(templates.length ? "template" : "pdf");
+  const [picked, setPicked] = useState<string[]>(templates[0] ? [templates[0].id] : []);
+  const [pdfTitle, setPdfTitle] = useState("");
+  const [pdfFile, setPdfFile] = useState<File | null>(null);
   const [f, setF] = useState({
     templateId: templates[0]?.id ?? "",
     startDate: defaults.startDate,
@@ -56,16 +60,18 @@ export function AgreementsCard({
     guardianEmail: "",
   });
   const set = (k: keyof typeof f, v: string | boolean) => setF((s) => ({ ...s, [k]: v }));
-  const tpl = templates.find((t) => t.id === f.templateId);
-  const isSales = tpl?.kind === "staff_sales" || tpl?.kind === "staff_noncompete";
+  const chosen = templates.filter((t) => picked.includes(t.id));
+  const hasSales = chosen.some((t) => t.kind === "staff_sales");
+  const hasNoCompete = chosen.some((t) => t.kind === "staff_noncompete");
+  const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
   const [err, setErr] = useState<string | null>(null);
   return (
     <Card>
       <CardHeader
         title="Agreements"
-        description="Signed agreements are saved here with a PDF copy. The employee gets their copy by email."
+        description="Add several agreements or your own PDFs, and the employee signs everything waiting in one go by printing their name. Signed copies are saved here and emailed."
         actions={
-          canManage && templates.length > 0 ? (
+          canManage ? (
             <Button variant="secondary" size="sm" onClick={() => setOpen((o) => !o)}>
               {open ? <X /> : <FilePlus2 />} {open ? "Close" : "New agreement"}
             </Button>
@@ -75,15 +81,35 @@ export function AgreementsCard({
       <CardBody className="space-y-4">
         {open && canManage && (
           <div className="space-y-4 rounded-md border border-border bg-muted/30 p-4">
+            <div className="flex gap-2">
+              <Button type="button" size="sm" variant={mode === "template" ? "primary" : "secondary"} onClick={() => setMode("template")} disabled={!templates.length}>
+                <FileSignature /> From a template
+              </Button>
+              <Button type="button" size="sm" variant={mode === "pdf" ? "primary" : "secondary"} onClick={() => setMode("pdf")}>
+                <FileUp /> Upload a PDF
+              </Button>
+            </div>
+            {mode === "pdf" && (
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label="Document name" required hint="Like Onboarding form or Safety acknowledgement">
+                  <Input value={pdfTitle} onChange={(e) => setPdfTitle(e.target.value)} placeholder="Onboarding form" />
+                </Field>
+                <Field label="PDF file" required hint="Up to 4 MB. It is kept exactly as uploaded, with a signature page added.">
+                  <input type="file" accept="application/pdf,.pdf" onChange={(e) => setPdfFile(e.target.files?.[0] ?? null)} className="block w-full text-[14px] file:mr-3 file:rounded-md file:border file:border-border file:bg-surface file:px-3 file:py-2 file:text-[13.5px]" />
+                </Field>
+              </div>
+            )}
+            {mode === "template" && (
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Agreement" required>
-                <Select value={f.templateId} onChange={(e) => set("templateId", e.target.value)}>
+              <Field label="Agreements to send" required hint="Tick more than one to send them together">
+                <div className="space-y-1.5">
                   {templates.map((t) => (
-                    <option key={t.id} value={t.id}>
+                    <label key={t.id} className="flex items-center gap-2 text-[14px]">
+                      <Checkbox checked={picked.includes(t.id)} onCheckedChange={() => toggle(t.id)} />
                       {t.name}
-                    </option>
+                    </label>
                   ))}
-                </Select>
+                </div>
               </Field>
               <Field label="Start date" required>
                 <Input type="date" value={f.startDate} onChange={(e) => set("startDate", e.target.value)} />
@@ -123,7 +149,7 @@ export function AgreementsCard({
                   </Select>
                 </div>
               </Field>
-              {isSales && tpl?.kind === "staff_sales" && (
+              {hasSales && (
                 <>
                   <Field label="Commission, one-time job" hint="Like 15% of the job price">
                     <Input value={f.commissionOneTime} onChange={(e) => set("commissionOneTime", e.target.value)} />
@@ -137,7 +163,8 @@ export function AgreementsCard({
                 </>
               )}
             </div>
-            {tpl?.kind === "staff_noncompete" && warnNoCompete && <Alert tone="warning">{warnNoCompete}</Alert>}
+            )}
+            {mode === "template" && hasNoCompete && warnNoCompete && <Alert tone="warning">{warnNoCompete}</Alert>}
             <label className="flex items-start gap-2 text-[13.5px]">
               <Checkbox checked={f.isMinor} onCheckedChange={(v) => set("isMinor", v === true)} className="mt-0.5" />
               <span>
@@ -160,15 +187,35 @@ export function AgreementsCard({
               onClick={() =>
                 start(async () => {
                   setErr(null);
-                  const r = await prepareStaffAgreementAction({ userId, ...f });
-                  if (!r.ok) return setErr(r.message ?? "Couldn't prepare the agreement.");
-                  toast.success("Agreement ready. Send it, copy the link, or sign in person.");
+                  if (mode === "pdf") {
+                    if (!pdfFile) return setErr("Choose a PDF to upload.");
+                    if (pdfTitle.trim().length < 2) return setErr("Give the document a name.");
+                    const fd = new FormData();
+                    fd.set("file", pdfFile);
+                    fd.set("userId", userId);
+                    fd.set("title", pdfTitle);
+                    fd.set("isMinor", String(f.isMinor));
+                    fd.set("guardianName", f.guardianName);
+                    fd.set("guardianEmail", f.guardianEmail);
+                    const res = await fetch("/api/staff-agreements/upload", { method: "POST", body: fd });
+                    const j = (await res.json().catch(() => ({}))) as { error?: string };
+                    if (!res.ok) return setErr(j.error ?? "Couldn't upload that PDF.");
+                    setPdfFile(null);
+                    setPdfTitle("");
+                  } else {
+                    if (!picked.length) return setErr("Tick at least one agreement.");
+                    for (const templateId of picked) {
+                      const r = await prepareStaffAgreementAction({ userId, ...f, templateId });
+                      if (!r.ok) return setErr(`${templates.find((t) => t.id === templateId)?.name ?? "Agreement"}: ${r.message ?? "couldn't be prepared."}`);
+                    }
+                  }
+                  toast.success("Ready. Email it, copy the link, or sign in person. Everything waiting is signed together.");
                   setOpen(false);
                   router.refresh();
                 })
               }
             >
-              <FileSignature /> Prepare agreement
+              <FileSignature /> {mode === "pdf" ? "Upload and prepare" : picked.length > 1 ? `Prepare ${picked.length} agreements` : "Prepare agreement"}
             </Button>
           </div>
         )}

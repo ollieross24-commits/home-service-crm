@@ -36,6 +36,11 @@ export const staffAgreements = pgTable(
     guardianEmail: text("guardian_email"),
     signatureId: uuid("signature_id").references(() => signatures.id),
     guardianSignatureId: uuid("guardian_signature_id").references(() => signatures.id),
+    /** template (text made from a template) | upload (the business's own PDF) */
+    source: text("source").notNull().default("template"),
+    /** Where an uploaded PDF is kept, and what it was called. */
+    fileKey: text("file_key"),
+    fileName: text("file_name"),
     /** link | in_person */
     signedVia: text("signed_via"),
     sentAt: tstz("sent_at"),

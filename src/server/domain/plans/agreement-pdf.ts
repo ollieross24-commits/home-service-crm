@@ -59,11 +59,13 @@ export type AgreementPdfInput = {
   ip: string | null;
   documentHash: string;
   signaturePng: Uint8Array | null;
+  /** The signer typed their name as their signature instead of drawing one: it is set in a signature face. */
+  typedSignature?: boolean;
   offline: boolean;
   /** How it was signed, when that isn't plain "electronically" (for example, in person on the owner's device). */
   signedNote?: string;
   /** A parent or guardian who co-signed for a minor. */
-  cosigner?: { label: string; name: string; png: Uint8Array | null; signedAt: Date };
+  cosigner?: { label: string; name: string; png: Uint8Array | null; signedAt: Date; typed?: boolean };
 };
 
 /** A plain, printable copy of exactly what the customer signed, with the signature and an audit footer. */
@@ -74,6 +76,7 @@ export async function buildAgreementPdf(a: AgreementPdfInput) {
   pdf.setSubject(`Signed by ${latin(a.signerName ?? a.customerName)}`);
   const font = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
+  const script = await pdf.embedFont(StandardFonts.TimesRomanItalic);
   const W = 612;
   const H = 792;
   const M = 56;
@@ -147,6 +150,11 @@ export async function buildAgreementPdf(a: AgreementPdfInput) {
     });
     y -= img.height * scale + 8;
   }
+  if (!sigImg && a.typedSignature && a.signerName) {
+    ensure(34);
+    page.drawText(latin(a.signerName), { x: M, y: y - 22, size: 22, font: script, color: rgb(0.08, 0.1, 0.3) });
+    y -= 32;
+  }
   const when = a.signedAt.toLocaleString("en-CA", {
     timeZone: a.timezone,
     dateStyle: "long",
@@ -157,6 +165,11 @@ export async function buildAgreementPdf(a: AgreementPdfInput) {
     y -= 10;
     write(a.cosigner.label, bold, 11);
     const coImg = await embed(a.cosigner.png);
+    if (!coImg && a.cosigner.typed) {
+      ensure(34);
+      page.drawText(latin(a.cosigner.name), { x: M, y: y - 22, size: 22, font: script, color: rgb(0.08, 0.1, 0.3) });
+      y -= 32;
+    }
     if (coImg) {
       const img = coImg;
       const scale = Math.min(220 / img.width, 70 / img.height, 1);

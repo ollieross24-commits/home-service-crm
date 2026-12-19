@@ -26,6 +26,7 @@ export function SignForm({
   minor,
   guardianName: guardianDefault,
   agreeText,
+  printName = false,
   submit,
   onDone,
 }: {
@@ -34,6 +35,8 @@ export function SignForm({
   minor?: boolean;
   guardianName?: string;
   agreeText: string;
+  /** Staff print their name by hand in a tall box instead of making a flowing signature. */
+  printName?: boolean;
   submit: (v: SignValues) => Promise<{ ok: boolean | null; message?: string }>;
   onDone: () => void;
 }) {
@@ -45,8 +48,8 @@ export function SignForm({
   const [err, setErr] = useState<string | null>(null);
   const [pending, start] = useTransition();
   return (
-    <div className="space-y-5 rounded-lg border border-border bg-surface p-5 sm:p-6">
-      <h2 className="text-[17px] font-semibold">Sign the agreement</h2>
+    <div className="space-y-5 rounded-lg border border-border bg-surface p-4 sm:p-6">
+      <h2 className="text-[17px] font-semibold">{printName ? "Print your name to sign" : "Sign the agreement"}</h2>
       {minor && (
         <div className="space-y-3 rounded-md border border-border bg-muted/40 p-4">
           <div>
@@ -56,15 +59,15 @@ export function SignForm({
           <Field label="Parent or guardian's full name" required>
             <Input value={gname} onChange={(e) => setGname(e.target.value)} autoComplete="off" />
           </Field>
-          <SignaturePad ref={gpad} />
+          <SignaturePad ref={gpad} printName={printName} label={printName ? "Parent or guardian prints their name" : undefined} />
         </div>
       )}
       <div className="space-y-3">
         {minor && <p className="text-[14px] font-medium">Step 2: {signerLabel}</p>}
         <Field label={minor ? "Employee's full name" : "Your full name"} required>
-          <Input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
+          <Input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" className="h-11 text-[16px]" />
         </Field>
-        <SignaturePad ref={pad} />
+        <SignaturePad ref={pad} printName={printName} label={printName ? "Print your name" : undefined} />
       </div>
       <label className="flex items-start gap-2 text-[13.5px]">
         <Checkbox checked={agree} onCheckedChange={(v) => setAgree(v === true)} className="mt-0.5" />
@@ -73,15 +76,15 @@ export function SignForm({
       {err && <Alert tone="danger">{err}</Alert>}
       <Button
         size="lg"
-        className="w-full"
+        className="h-12 w-full text-[16px]"
         loading={pending}
         onClick={() => {
           if (minor) {
             if (gname.trim().length < 2) return setErr("Type the parent or guardian's full name.");
-            if (gpad.current?.isEmpty()) return setErr("The parent or guardian needs to sign in their box.");
+            if (gpad.current?.isEmpty()) return setErr(printName ? "The parent or guardian needs to print their name in their box." : "The parent or guardian needs to sign in their box.");
           }
           if (name.trim().length < 2) return setErr("Type the full name.");
-          if (pad.current?.isEmpty()) return setErr("Please sign in the box.");
+          if (pad.current?.isEmpty()) return setErr(printName ? "Please print your name in the box." : "Please sign in the box.");
           if (!agree) return setErr("Please tick the box to agree.");
           setErr(null);
           start(async () => {
@@ -97,7 +100,7 @@ export function SignForm({
           });
         }}
       >
-        <CheckCircle2 /> Sign agreement
+        <CheckCircle2 /> {printName ? "Sign" : "Sign agreement"}
       </Button>
     </div>
   );
