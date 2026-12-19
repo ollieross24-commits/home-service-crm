@@ -20,6 +20,18 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-onboarding-who-signs",
+    date: "2026-12-19",
+    title: "Pick who signs each agreement",
+    summary: "When you add or edit an onboarding agreement, choose everyone or only certain people.",
+    items: [
+      "In Add agreement, pick Everyone or Only certain people and tick the names.",
+      "People only see, and are only asked to sign, the agreements meant for them. Their progress counts just those.",
+      "Changed your mind? Edit the agreement and change who it's for.",
+    ],
+    href: "/team",
+  },
+  {
     id: "2026-12-onboarding-agreement-pdfs",
     date: "2026-12-19",
     title: "Onboarding agreements: add your own PDF, sign them all with one printed name",

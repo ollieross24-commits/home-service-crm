@@ -54,6 +54,8 @@ export type OnboardingItem = {
   required: boolean;
   /** The business's own PDF, when the agreement is one. */
   fileName: string | null;
+  /** Null means everyone. */
+  assignedUserIds: string[] | null;
 };
 export type OnboardingData = {
   items: OnboardingItem[];
@@ -97,7 +99,7 @@ export function OnboardingPanel({
       m.set(d.userId, (m.get(d.userId) ?? new Set()).add(d.itemId));
     return m;
   }, [data.done]);
-  const required = data.items.filter((i) => i.required);
+  const forPerson = (i: OnboardingItem, userId: string) => !i.assignedUserIds || i.assignedUserIds.includes(userId);
 
   const remove = (id: string) =>
     start(async () => {
@@ -142,6 +144,8 @@ export function OnboardingPanel({
               <ul className="divide-y divide-border">
                 {data.people.map((p) => {
                   const mine = doneBy.get(p.userId) ?? new Set<string>();
+                  const theirs = data.items.filter((i) => forPerson(i, p.userId));
+                  const required = theirs.filter((i) => i.required);
                   const n = required.filter((i) => mine.has(i.id)).length;
                   const pct = required.length
                     ? Math.round((n / required.length) * 100)
@@ -177,7 +181,7 @@ export function OnboardingPanel({
                         </div>
                       </div>
                       <div className="flex flex-wrap gap-1.5">
-                        {data.items.map((i) => {
+                        {theirs.map((i) => {
                           const Icon = KIND[i.kind].icon;
                           const ok = mine.has(i.id);
                           return (
@@ -254,6 +258,7 @@ export function OnboardingPanel({
                       const signed = data.done.filter(
                         (d) => d.itemId === i.id,
                       ).length;
+                      const audience = data.people.filter((p) => forPerson(i, p.userId));
                       return (
                         <li
                           key={i.id}
@@ -273,8 +278,9 @@ export function OnboardingPanel({
                             </p>
                             <p className="text-[12.5px] text-muted-foreground">
                               {k === "agreement"
-                                ? `Signed by ${signed} of ${data.people.length}`
-                                : `Done by ${signed} of ${data.people.length}`}
+                                ? `Signed by ${signed} of ${audience.length}`
+                                : `Done by ${signed} of ${audience.length}`}
+                              {i.assignedUserIds && ` · Only ${audience.map((p) => p.name).join(", ") || "nobody"}`}
                               {i.fileName && (
                                 <>
                                   {" · "}
@@ -369,10 +375,11 @@ export function OnboardingPanel({
           {editing && editing.kind === "agreement" && (
             <AgreementForm
               key={"id" in editing ? editing.id : "new"}
+              people={data.people}
               draft={
                 "id" in editing
-                  ? { id: editing.id, title: editing.title, body: editing.body, required: editing.required, fileName: editing.fileName }
-                  : { title: "", body: null, required: true, fileName: null }
+                  ? { id: editing.id, title: editing.title, body: editing.body, required: editing.required, fileName: editing.fileName, assignedUserIds: editing.assignedUserIds }
+                  : { title: "", body: null, required: true, fileName: null, assignedUserIds: null }
               }
               onDone={() => setEditing(null)}
             />

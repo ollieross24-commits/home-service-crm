@@ -76,4 +76,24 @@ describe("onboarding agreements", () => {
     expect(row.signatureImage).toBeNull();
     expect(row.signedName).toBe("Pat Owner");
   });
+
+  it("an agreement can be for only certain people: others don't see it and can't sign it", async () => {
+    const o = await createOrgWithOwner();
+    const a = await addMember(o.actor, "technician", "Picked Hire");
+    const b = await addMember(o.actor, "technician", "Other Hire");
+    const everyone = await saveOnboardingAgreement(o.actor, { title: "Code of conduct", body: "Be kind.", required: true });
+    const mineOnly = await saveOnboardingAgreement(o.actor, { title: "Sales rep terms", body: "Commission terms.", required: true, assignedUserIds: [a.actor.userId!] });
+    if (!everyone.ok || !mineOnly.ok) throw new Error("save failed");
+
+    expect((await myOnboarding(a.actor)).items.map((i) => i.title).sort()).toEqual(["Code of conduct", "Sales rep terms"]);
+    expect((await myOnboarding(b.actor)).items.map((i) => i.title)).toEqual(["Code of conduct"]);
+    expect((await signOnboardingAgreements(b.actor, { itemIds: [mineOnly.data.id], signedName: "Other Hire", signatureImage: SIG })).ok).toBe(false);
+    expect((await signOnboardingAgreements(a.actor, { itemIds: [mineOnly.data.id, everyone.data.id], signedName: "Picked Hire", signatureImage: SIG })).ok).toBe(true);
+
+    // editing without a list keeps it; choosing everyone clears it
+    await saveOnboardingAgreement(o.actor, { id: mineOnly.data.id, title: "Sales rep terms", body: "Commission terms v2.", required: true });
+    expect((await myOnboarding(b.actor)).items).toHaveLength(1);
+    await saveOnboardingAgreement(o.actor, { id: mineOnly.data.id, title: "Sales rep terms", body: "Commission terms v2.", required: true, assignedUserIds: null });
+    expect((await myOnboarding(b.actor)).items).toHaveLength(2);
+  });
 });

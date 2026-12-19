@@ -320,6 +320,8 @@ export const onboardingItems = pgTable(
     fileName: text("file_name"),
     /** SHA-256 of the PDF bytes, kept with each signature as proof of what was signed. */
     fileHash: text("file_hash"),
+    /** Who has to do it. Null means everyone; otherwise only these people see it and it only counts for them. */
+    assignedUserIds: uuid("assigned_user_ids").array(),
     sort: integer("sort").notNull().default(0),
     archivedAt: tstz("archived_at"),
     ...timestamps(),

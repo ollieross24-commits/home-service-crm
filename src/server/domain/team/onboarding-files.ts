@@ -47,6 +47,7 @@ export async function saveOnboardingAgreement(
     required: boolean;
     file?: { name: string; bytes: Uint8Array } | null;
     removeFile?: boolean;
+    assignedUserIds?: string[] | null;
   },
 ) {
   let fileKey: string | undefined;
@@ -72,6 +73,7 @@ export async function saveOnboardingAgreement(
       fileName,
       fileHash,
       removeFile: f.removeFile,
+      assignedUserIds: f.assignedUserIds,
     });
     if (!res.ok) {
       if (fileKey) await storage().remove(fileKey);

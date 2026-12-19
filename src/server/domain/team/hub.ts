@@ -15,6 +15,10 @@ import { invalid, notFound } from "../_core/errors";
 
 // ---------- Onboarding ----------
 
+/** An item with no list of people is for everyone. */
+export const isFor = (item: { assignedUserIds: string[] | null }, userId: string | null | undefined) =>
+  !item.assignedUserIds || (userId != null && item.assignedUserIds.includes(userId));
+
 const kind = z.enum(["agreement", "video", "task"]);
 
 async function orgSettings(
@@ -102,7 +106,7 @@ export async function myOnboarding(actor: Actor) {
       : [];
     const o = await orgSettings(tx, actor.organizationId);
     return {
-      items,
+      items: items.filter((i) => isFor(i, actor.userId)),
       done,
       signer: o?.settings.onboardingSigner ?? null,
       companyName: o?.name ?? actor.organizationName,
@@ -135,6 +139,8 @@ export const saveOnboardingItem = defineCommand({
     fileName: z.string().max(160).optional(),
     fileHash: z.string().max(80).optional(),
     removeFile: z.boolean().optional(),
+    /** Leave out to keep as is; null means everyone; a list means only those people. */
+    assignedUserIds: z.array(z.string().uuid()).max(500).nullable().optional(),
   }),
   run: async ({ tx, actor }, v) => {
     if (v.kind === "video" && !v.url)
@@ -169,6 +175,9 @@ export const saveOnboardingItem = defineCommand({
       url: v.url ?? null,
       required: v.required,
       ...file,
+      ...(v.assignedUserIds !== undefined
+        ? { assignedUserIds: v.assignedUserIds && v.assignedUserIds.length ? v.assignedUserIds : null }
+        : {}),
     };
     if (v.id) {
       const [row] = await tx
@@ -258,6 +267,7 @@ async function recordCompletion(
   v: { signedName?: string; signatureImage?: string; ip?: string },
 ) {
   if (!actor.userId) throw invalid("Sign in first.");
+  if (!isFor(item, actor.userId)) throw invalid("That isn't assigned to you.");
   const agreement = item.kind === "agreement";
   if (agreement && (!v.signedName || v.signedName.length < 3))
     throw invalid("Type your full name to sign.", {

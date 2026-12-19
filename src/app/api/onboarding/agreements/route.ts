@@ -23,6 +23,7 @@ export async function POST(req: Request) {
       required: form.get("required") === "true",
       file: hasFile ? { name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) } : null,
       removeFile: form.get("removeFile") === "true",
+      assignedUserIds: form.get("assigned") ? (JSON.parse(String(form.get("assigned"))) as string[]) : null,
     });
     if (!res.ok) return NextResponse.json({ error: res.error.message }, { status: res.error.code === "FORBIDDEN" ? 403 : 400 });
     revalidatePath("/team");

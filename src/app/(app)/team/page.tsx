@@ -83,6 +83,7 @@ export default async function TeamPage({
             url: i.url,
             required: i.required,
             fileName: i.fileName,
+            assignedUserIds: i.assignedUserIds,
           })),
           done: onboarding.done.map((d) => ({
             ...d,
