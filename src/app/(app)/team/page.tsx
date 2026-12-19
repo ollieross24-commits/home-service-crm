@@ -82,6 +82,7 @@ export default async function TeamPage({
             body: i.body,
             url: i.url,
             required: i.required,
+            fileName: i.fileName,
           })),
           done: onboarding.done.map((d) => ({
             ...d,

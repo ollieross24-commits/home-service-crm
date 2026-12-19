@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ChevronLeft, CircleCheck, FileSignature, ListChecks, PlayCircle } from "lucide-react";
+import { ChevronLeft, CircleCheck, Download, ExternalLink, FileSignature, ListChecks, PlayCircle } from "lucide-react";
 import { requireActor } from "@/server/auth/context";
 import { myOnboarding } from "@/server/domain/team/hub";
 import { Card } from "@/components/ui/card";
@@ -8,6 +8,7 @@ import { EmptyState } from "@/components/ui/misc";
 import { formatInTz } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import { CompleteItem } from "./complete-item";
+import { SignAgreements } from "./sign-agreements";
 
 export const metadata: Metadata = { title: "Getting started" };
 
@@ -47,6 +48,7 @@ export default async function OnboardingPage() {
   const requiredDone = required.filter((i) => doneById.has(i.id)).length;
   const pct = required.length ? Math.round((requiredDone / required.length) * 100) : 100;
   const firstOpen = items.find((i) => !doneById.has(i.id))?.id;
+  const toSign = items.filter((i) => i.kind === "agreement" && !doneById.has(i.id));
 
   return (
     <div className="mx-auto max-w-2xl space-y-5">
@@ -112,19 +114,36 @@ export default async function OnboardingPage() {
                         </a>
                       ) : null}
                       {item.kind === "agreement" ? (
-                        <div className="max-h-80 overflow-y-auto whitespace-pre-wrap rounded-lg border border-border bg-surface-2/50 p-4 text-[14px] leading-relaxed">
-                          {d?.signedBody ?? item.body}
+                        <div className="space-y-3">
+                          {item.fileKey && (
+                            <>
+                              <a href={`/api/onboarding/${item.id}/file`} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center gap-2 text-[14px] font-medium text-primary underline-offset-4 hover:underline">
+                                <ExternalLink className="size-4" aria-hidden /> Open the PDF to read it
+                              </a>
+                              <iframe src={`/api/onboarding/${item.id}/file`} title={item.title} className="hidden h-[32rem] w-full rounded-lg border border-border sm:block" loading="lazy" />
+                            </>
+                          )}
+                          {(d?.signedBody ?? item.body) && !(item.fileKey && d) && (
+                            <div className="max-h-80 overflow-y-auto whitespace-pre-wrap rounded-lg border border-border bg-surface-2/50 p-4 text-[14px] leading-relaxed">
+                              {d?.signedBody ?? item.body}
+                            </div>
+                          )}
                           {signer && (
-                            <p className="mt-4 text-[13px] text-muted-foreground">
+                            <p className="text-[13px] text-muted-foreground">
                               For {companyName}: {signer.name}
                               {signer.title ? `, ${signer.title}` : ""}
                             </p>
+                          )}
+                          {d && (
+                            <a href={`/api/onboarding/${item.id}/signed/${d.userId}`} className="inline-flex min-h-10 items-center gap-2 text-[14px] font-medium text-primary underline-offset-4 hover:underline">
+                              <Download className="size-4" aria-hidden /> Download your signed copy (PDF)
+                            </a>
                           )}
                         </div>
                       ) : (
                         item.body && <p className="whitespace-pre-wrap text-[14px] leading-relaxed text-muted-foreground">{item.body}</p>
                       )}
-                      {!d && <CompleteItem itemId={item.id} kind={item.kind} />}
+                      {!d && item.kind !== "agreement" && <CompleteItem itemId={item.id} kind={item.kind} />}
                     </div>
                   </details>
                 </Card>
@@ -133,6 +152,7 @@ export default async function OnboardingPage() {
           })}
         </ol>
       )}
+      {toSign.length > 0 && <SignAgreements items={toSign.map((i) => ({ id: i.id, title: i.title }))} name={actor.userName} />}
     </div>
   );
 }

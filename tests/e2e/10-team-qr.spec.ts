@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+import { PDFDocument } from "pdf-lib";
 import { db, OWNER, signIn, signOut } from "./support";
 
 test.describe.configure({ mode: "serial" });
@@ -37,6 +38,16 @@ test("a tracked QR code counts scans and tags the lead with its offer", async ({
   await expect(row.getByText("Leads").locator("..")).toContainText("1");
 });
 
+async function printName(page: Page) {
+  const pad = page.getByLabel("Print your name here");
+  await pad.scrollIntoViewIfNeeded();
+  const box = (await pad.boundingBox())!;
+  await page.mouse.move(box.x + 20, box.y + 60);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 160, box.y + 110, { steps: 8 });
+  await page.mouse.up();
+}
+
 test("a new hire signs the agreement and ticks off training from their phone", async ({ page }) => {
   await signIn(page, OWNER.email, PW);
   await page.goto("/team");
@@ -44,9 +55,18 @@ test("a new hire signs the agreement and ticks off training from their phone", a
   await page.getByRole("tab", { name: "Agreements" }).click();
   await page.getByRole("button", { name: "Add agreement" }).first().click();
   await page.getByRole("dialog").getByLabel("Title").fill("Contractor agreement");
-  await page.getByRole("dialog").getByLabel("Agreement text").fill("I agree to wear safety gear on every ladder job.");
+  await page.getByRole("dialog").getByLabel("Or paste the agreement text").fill("I agree to wear safety gear on every ladder job.");
   await page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
+  // a second agreement is the business's own PDF
+  const doc = await PDFDocument.create();
+  doc.addPage([612, 792]).drawText("Ladder safety policy");
+  await page.getByRole("button", { name: "Add agreement" }).first().click();
+  await page.getByRole("dialog").getByLabel("Title").fill("Safety policy");
+  await page.getByRole("dialog").getByLabel("Upload agreement PDF").setInputFiles({ name: "safety-policy.pdf", mimeType: "application/pdf", buffer: Buffer.from(await doc.save()) });
+  await page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /PDF: safety-policy\.pdf/ })).toBeVisible();
   await signOut(page);
 
   await page.setViewportSize({ width: 390, height: 844 });
@@ -59,12 +79,17 @@ test("a new hire signs the agreement and ticks off training from their phone", a
   await page.getByRole("link", { name: /to finish before you start/i }).click();
   await page.waitForURL(/\/onboarding$/);
   await expect(page.getByText("I agree to wear safety gear")).toBeVisible();
-  await page.getByLabel("Type your full name to sign").fill("Keegan Woikin");
-  await page.getByRole("button", { name: "Sign" }).click();
-  await expect(page.getByText(/Signed as Keegan Woikin/)).toBeVisible();
-  const [c] = await db`select signed_name, signed_body from onboarding_completions order by completed_at desc limit 1`;
-  expect(c.signed_name).toBe("Keegan Woikin");
-  expect(c.signed_body).toContain("safety gear");
+  await expect(page.getByText("Sign these 2 agreements together")).toBeVisible();
+  await page.getByLabel("Your full name").fill("Keegan Woikin");
+  await printName(page);
+  await page.getByText(/I have read and agree to all 2/).click();
+  await page.getByRole("button", { name: "Sign", exact: true }).click();
+  await expect(page.getByText(/Signed as Keegan Woikin/).first()).toBeVisible();
+  const rows = await db`select signed_name, signed_body, signature_image from onboarding_completions order by completed_at desc limit 2`;
+  expect(rows).toHaveLength(2);
+  expect(rows.every((c) => c.signed_name === "Keegan Woikin" && String(c.signature_image).startsWith("data:image/png"))).toBe(true);
+  expect(rows.map((c) => c.signed_body).join(" ")).toContain("safety gear");
+  expect(rows.map((c) => c.signed_body).join(" ")).toContain("PDF document: safety-policy.pdf");
 });
 
 test("invoice every finished job in one go, then share the customer's hub", async ({ page, browser }) => {

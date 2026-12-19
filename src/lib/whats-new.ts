@@ -20,6 +20,19 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-onboarding-agreement-pdfs",
+    date: "2026-12-19",
+    title: "Onboarding agreements: add your own PDF, sign them all with one printed name",
+    summary: "In Team, Onboarding, Agreements you can now upload your own PDF, and new people sign everything waiting on their phone in one go.",
+    items: [
+      "Add agreement now has a Choose a PDF button (up to 4 MB). Or paste the text like before.",
+      "New people read each agreement, tick the ones they're signing, and print their name once with a finger on a big pad made for phones.",
+      "Every signed agreement is saved as a PDF: your original pages plus a signature page. Download it from the Agreements list under Signed copies, or the person can download their own.",
+      "One person can sign as many agreements as you add. A PDF someone has signed can't be swapped, so add a new agreement instead.",
+    ],
+    href: "/team",
+  },
+  {
     id: "2026-12-staff-onboarding-agreements",
     date: "2026-12-19",
     title: "Onboarding agreements: upload a PDF, sign several at once",

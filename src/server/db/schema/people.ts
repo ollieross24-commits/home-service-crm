@@ -315,6 +315,11 @@ export const onboardingItems = pgTable(
     /** Video link (YouTube, Vimeo, Loom, Google Drive…). */
     url: text("url"),
     required: boolean("required").notNull().default(true),
+    /** An agreement can be the business's own PDF instead of pasted text. Stored in object storage, kept exactly as uploaded. */
+    fileKey: text("file_key"),
+    fileName: text("file_name"),
+    /** SHA-256 of the PDF bytes, kept with each signature as proof of what was signed. */
+    fileHash: text("file_hash"),
     sort: integer("sort").notNull().default(0),
     archivedAt: tstz("archived_at"),
     ...timestamps(),
@@ -335,6 +340,8 @@ export const onboardingCompletions = pgTable(
     signedName: text("signed_name"),
     /** Copy of the agreement text as it was when signed. */
     signedBody: text("signed_body"),
+    /** The name they printed by hand on the pad (PNG data URL). */
+    signatureImage: text("signature_image"),
     ip: text("ip"),
     completedAt: tstz("completed_at").notNull().defaultNow(),
   },

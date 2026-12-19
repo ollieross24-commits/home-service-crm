@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import {
   CheckCircle2,
   ClipboardList,
+  Download,
   FileSignature,
   Pencil,
   PlayCircle,
@@ -34,6 +35,7 @@ import {
 } from "@/components/ui/switch";
 import { Select } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import { AgreementForm } from "./agreement-form";
 import {
   archiveOnboardingItemAction,
   saveOnboardingItemAction,
@@ -50,6 +52,8 @@ export type OnboardingItem = {
   body: string | null;
   url: string | null;
   required: boolean;
+  /** The business's own PDF, when the agreement is one. */
+  fileName: string | null;
 };
 export type OnboardingData = {
   items: OnboardingItem[];
@@ -228,7 +232,7 @@ export function OnboardingPanel({
                   }
                   description={
                     k === "agreement"
-                      ? "Paste in your contractor or employment agreement, safety policy or code of conduct. New people sign by typing their name."
+                      ? "Upload your contractor or employment agreement, safety policy or code of conduct as a PDF, or paste the text. New people print their name on their phone to sign, and one signature covers every agreement waiting for them."
                       : k === "video"
                         ? "Link videos from YouTube, Vimeo, Loom or Google Drive: how you wash a house, ladder safety, talking to customers."
                         : "First-week jobs: get a uniform, ride along with a lead, learn the truck."
@@ -271,6 +275,19 @@ export function OnboardingPanel({
                               {k === "agreement"
                                 ? `Signed by ${signed} of ${data.people.length}`
                                 : `Done by ${signed} of ${data.people.length}`}
+                              {i.fileName && (
+                                <>
+                                  {" · "}
+                                  <a
+                                    href={`/api/onboarding/${i.id}/file`}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="text-primary hover:underline"
+                                  >
+                                    PDF: {i.fileName}
+                                  </a>
+                                </>
+                              )}
                               {i.url && (
                                 <>
                                   {" · "}
@@ -285,6 +302,28 @@ export function OnboardingPanel({
                                 </>
                               )}
                             </p>
+                            {k === "agreement" && signed > 0 && (
+                              <details className="mt-1.5 text-[12.5px]">
+                                <summary className="cursor-pointer text-primary hover:underline">Signed copies</summary>
+                                <ul className="mt-1 space-y-0.5">
+                                  {data.done
+                                    .filter((d) => d.itemId === i.id)
+                                    .map((d) => (
+                                      <li key={d.userId} className="flex flex-wrap items-center gap-2">
+                                        <span>
+                                          {data.people.find((p) => p.userId === d.userId)?.name ?? d.signedName}
+                                        </span>
+                                        <a
+                                          href={`/api/onboarding/${i.id}/signed/${d.userId}`}
+                                          className="inline-flex items-center gap-1 text-primary hover:underline"
+                                        >
+                                          <Download className="size-3" aria-hidden /> PDF
+                                        </a>
+                                      </li>
+                                    ))}
+                                </ul>
+                              </details>
+                            )}
                           </div>
                           {canManage && (
                             <div className="flex gap-1">
@@ -327,7 +366,18 @@ export function OnboardingPanel({
                 : ""
           }
         >
-          {editing && (
+          {editing && editing.kind === "agreement" && (
+            <AgreementForm
+              key={"id" in editing ? editing.id : "new"}
+              draft={
+                "id" in editing
+                  ? { id: editing.id, title: editing.title, body: editing.body, required: editing.required, fileName: editing.fileName }
+                  : { title: "", body: null, required: true, fileName: null }
+              }
+              onDone={() => setEditing(null)}
+            />
+          )}
+          {editing && editing.kind !== "agreement" && (
             <ActionForm
               action={saveOnboardingItemAction}
               onSuccess={() => setEditing(null)}
@@ -345,11 +395,9 @@ export function OnboardingPanel({
                   required
                   defaultValue={"id" in editing ? editing.title : ""}
                   placeholder={
-                    editing.kind === "agreement"
-                      ? "Contractor agreement"
-                      : editing.kind === "video"
-                        ? "How we soft wash a house"
-                        : "Ride along with a crew lead"
+                    editing.kind === "video"
+                      ? "How we soft wash a house"
+                      : "Ride along with a crew lead"
                   }
                 />
                 {editing.kind === "video" && (
@@ -364,17 +412,9 @@ export function OnboardingPanel({
                 )}
                 <TextAreaField
                   name="body"
-                  label={
-                    editing.kind === "agreement" ? "Agreement text" : "Notes"
-                  }
-                  required={editing.kind === "agreement"}
-                  rows={editing.kind === "agreement" ? 12 : 4}
+                  label="Notes"
+                  rows={4}
                   defaultValue={"id" in editing ? (editing.body ?? "") : ""}
-                  hint={
-                    editing.kind === "agreement"
-                      ? "People read this in full and sign by typing their name. A copy of exactly what they signed is kept."
-                      : undefined
-                  }
                 />
                 <label className="flex items-center gap-2 text-[13.5px]">
                   <Checkbox

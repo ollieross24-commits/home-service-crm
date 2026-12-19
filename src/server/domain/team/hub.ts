@@ -1,6 +1,6 @@
 import "server-only";
 import { z } from "zod";
-import { and, asc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import {
   memberships,
   onboardingCompletions,
@@ -130,20 +130,45 @@ export const saveOnboardingItem = defineCommand({
       .optional()
       .or(z.literal("").transform(() => undefined)),
     required: z.boolean().default(true),
+    /** An uploaded PDF (already in storage). Set by the upload route, never by a form. */
+    fileKey: z.string().max(300).optional(),
+    fileName: z.string().max(160).optional(),
+    fileHash: z.string().max(80).optional(),
+    removeFile: z.boolean().optional(),
   }),
   run: async ({ tx, actor }, v) => {
     if (v.kind === "video" && !v.url)
       throw invalid("Add the video link.", { url: ["Add the video link"] });
-    if (v.kind === "agreement" && !v.body)
-      throw invalid("Paste the agreement text.", {
-        body: ["Paste the agreement text"],
+    let existing: typeof onboardingItems.$inferSelect | undefined;
+    if (v.id) {
+      [existing] = await tx
+        .select()
+        .from(onboardingItems)
+        .where(
+          and(
+            eq(onboardingItems.id, v.id),
+            eq(onboardingItems.organizationId, actor.organizationId),
+          ),
+        );
+      if (!existing) throw notFound("Onboarding item");
+    }
+    const keepsFile = !v.removeFile && Boolean(v.fileKey || existing?.fileKey);
+    if (v.kind === "agreement" && !v.body && !keepsFile)
+      throw invalid("Paste the agreement text or upload a PDF.", {
+        body: ["Paste the agreement text or upload a PDF"],
       });
+    const file = v.fileKey
+      ? { fileKey: v.fileKey, fileName: v.fileName ?? "agreement.pdf", fileHash: v.fileHash ?? null }
+      : v.removeFile
+        ? { fileKey: null, fileName: null, fileHash: null }
+        : {};
     const values = {
       kind: v.kind,
       title: v.title,
       body: v.body || null,
       url: v.url ?? null,
       required: v.required,
+      ...file,
     };
     if (v.id) {
       const [row] = await tx
@@ -157,7 +182,9 @@ export const saveOnboardingItem = defineCommand({
         )
         .returning({ id: onboardingItems.id });
       if (!row) throw notFound("Onboarding item");
-      return row;
+      /** A replaced or removed PDF is no longer needed once nobody has signed it. */
+      const replaced = "fileKey" in file && existing?.fileKey && existing.fileKey !== file.fileKey ? existing.fileKey : null;
+      return { ...row, replacedFileKey: replaced };
     }
     const [{ next }] = await tx
       .select({
@@ -173,7 +200,7 @@ export const saveOnboardingItem = defineCommand({
         sort: Number(next),
       })
       .returning({ id: onboardingItems.id });
-    return row;
+    return { ...row, replacedFileKey: null as string | null };
   },
 });
 
@@ -215,6 +242,43 @@ export const setOnboardingSigner = defineCommand({
   },
 });
 
+const signatureImageSchema = z
+  .string()
+  .max(400_000)
+  .regex(/^data:image\/png;base64,[A-Za-z0-9+/=]+$/, "That signature isn't a valid drawing")
+  .optional();
+
+type Item = typeof onboardingItems.$inferSelect;
+
+/** Records one person's completion of one item. Agreements keep their name, a copy of what they signed and the name they printed. */
+async function recordCompletion(
+  tx: Parameters<Parameters<typeof query>[2]>[0],
+  actor: Actor,
+  item: Item,
+  v: { signedName?: string; signatureImage?: string; ip?: string },
+) {
+  if (!actor.userId) throw invalid("Sign in first.");
+  const agreement = item.kind === "agreement";
+  if (agreement && (!v.signedName || v.signedName.length < 3))
+    throw invalid("Type your full name to sign.", {
+      signedName: ["Type your full name to sign"],
+    });
+  await tx
+    .insert(onboardingCompletions)
+    .values({
+      organizationId: actor.organizationId,
+      itemId: item.id,
+      userId: actor.userId,
+      signedName: agreement ? v.signedName! : null,
+      signedBody: agreement
+        ? (item.body ?? `PDF document: ${item.fileName ?? item.title}${item.fileHash ? ` (SHA-256 ${item.fileHash})` : ""}`)
+        : null,
+      signatureImage: agreement ? (v.signatureImage ?? null) : null,
+      ip: v.ip ?? null,
+    })
+    .onConflictDoNothing();
+}
+
 /** The signed-in person marks an item done. Agreements need their typed full name, which is kept with a copy of the text. */
 export const completeOnboardingItem = defineCommand({
   name: "team.completeOnboardingItem",
@@ -222,10 +286,10 @@ export const completeOnboardingItem = defineCommand({
   input: z.object({
     itemId: z.string().uuid(),
     signedName: z.string().trim().max(120).optional(),
+    signatureImage: signatureImageSchema,
     ip: z.string().max(80).optional(),
   }),
   run: async ({ tx, actor }, v) => {
-    if (!actor.userId) throw invalid("Sign in first.");
     const [item] = await tx
       .select()
       .from(onboardingItems)
@@ -237,21 +301,36 @@ export const completeOnboardingItem = defineCommand({
         ),
       );
     if (!item) throw notFound("Onboarding item");
-    if (item.kind === "agreement" && (!v.signedName || v.signedName.length < 3))
-      throw invalid("Type your full name to sign.", {
-        signedName: ["Type your full name to sign"],
-      });
-    await tx
-      .insert(onboardingCompletions)
-      .values({
-        organizationId: actor.organizationId,
-        itemId: item.id,
-        userId: actor.userId,
-        signedName: item.kind === "agreement" ? v.signedName! : null,
-        signedBody: item.kind === "agreement" ? item.body : null,
-        ip: v.ip ?? null,
-      })
-      .onConflictDoNothing();
+    await recordCompletion(tx, actor, item, v);
+  },
+});
+
+/** One printed name signs several agreements at once. Anything already signed is left alone. */
+export const signOnboardingAgreements = defineCommand({
+  name: "team.signOnboardingAgreements",
+  permission: null,
+  input: z.object({
+    itemIds: z.array(z.string().uuid()).min(1, "Pick at least one agreement to sign").max(40),
+    signedName: z.string().trim().min(3, "Type your full name to sign").max(120),
+    signatureImage: signatureImageSchema,
+    ip: z.string().max(80).optional(),
+  }),
+  run: async ({ tx, actor }, v) => {
+    const items = await tx
+      .select()
+      .from(onboardingItems)
+      .where(
+        and(
+          inArray(onboardingItems.id, v.itemIds),
+          eq(onboardingItems.organizationId, actor.organizationId),
+          eq(onboardingItems.kind, "agreement"),
+          isNull(onboardingItems.archivedAt),
+        ),
+      );
+    if (items.length !== new Set(v.itemIds).size)
+      throw invalid("One of those agreements was removed. Refresh and try again.");
+    for (const item of items) await recordCompletion(tx, actor, item, v);
+    return { signed: items.length };
   },
 });
 
