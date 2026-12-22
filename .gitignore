@@ -61,3 +61,5 @@ next-env.d.ts
 /brag-output/films/*/raw.mp4
 /brag-output/films/*/.hyperframes/
 /brag-output/films/*/renders/
+/brag-output/films/*/work-*/
+/brag-output/films/*/.raw.*/
