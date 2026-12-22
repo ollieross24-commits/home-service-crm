@@ -1,0 +1,26 @@
+@font-face { font-family: Geist; font-weight: 400; src: url(fonts/Geist-Regular.woff2) format("woff2"); }
+@font-face { font-family: Geist; font-weight: 500; src: url(fonts/Geist-Medium.woff2) format("woff2"); }
+@font-face { font-family: Geist; font-weight: 600; src: url(fonts/Geist-SemiBold.woff2) format("woff2"); }
+@font-face { font-family: Geist; font-weight: 700; src: url(fonts/Geist-Bold.woff2) format("woff2"); }
+:root { --teal: #0e7490; --ink: #15181e; --muted: #5b626e; --line: #e2e5ea; --paper: #ffffff; --page: #f8f9fb; --green: #15803d; }
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { overflow: hidden; }
+#root { position: relative; overflow: hidden; font-family: Geist, sans-serif; -webkit-font-smoothing: antialiased; color: #fff; }
+.full { position: absolute; inset: 0; }
+.say { position: absolute; left: 72px; right: 60px; top: 262px; font-weight: 600; font-size: 118px; line-height: 1.04; letter-spacing: -.042em; }
+.say span { display: block; white-space: nowrap; }
+.tab { font-variant-numeric: tabular-nums; }
+.row { display: flex; justify-content: space-between; align-items: center; }
+.panel { position: absolute; left: 72px; width: 936px; background: var(--paper); color: var(--ink); border-radius: 36px; padding: 44px; box-shadow: 0 30px 60px rgb(10 20 30 / .28); font-size: 36px; }
+.panel h3 { font-size: 44px; font-weight: 600; letter-spacing: -.02em; }
+.panel .m { color: var(--muted); }
+.phone { position: absolute; background: #0c1116; box-shadow: 0 40px 80px rgb(10 20 30 / .38); overflow: hidden; }
+.phone img { position: absolute; display: block; }
+.touch { position: absolute; width: 130px; height: 130px; margin: -65px 0 0 -65px; border-radius: 999px; background: rgb(12 17 22 / .28); border: 4px solid rgb(255 255 255 / .9); }
+.end { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; background: var(--teal); }
+.end img { height: 170px; }
+.end h2 { font-size: 66px; font-weight: 600; letter-spacing: -.03em; line-height: 1.12; margin-top: 72px; }
+.end p { font-size: 42px; font-weight: 500; color: #d5f1f7; margin-top: 32px; }
+.check { width: 56px; height: 56px; border-radius: 999px; border: 3px solid #cfd4db; position: relative; flex: none; }
+.check i { position: absolute; inset: -3px; border-radius: 999px; background: var(--green); display: grid; place-items: center; }
+.check svg { width: 34px; height: 34px; }

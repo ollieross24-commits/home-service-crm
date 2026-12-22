@@ -52,3 +52,12 @@ next-env.d.ts
 /brag-output/*.jpg
 /brag-output/composition/.hyperframes/
 /brag-output/composition/renders/
+# Squall films: built folders and rendered video. Sources are in films/src and films/shared.
+/brag-output/films/*.mp4
+/brag-output/films/*.jpg
+/brag-output/films/*/index.html
+/brag-output/films/*/hyperframes.json
+/brag-output/films/*/assets/
+/brag-output/films/*/raw.mp4
+/brag-output/films/*/.hyperframes/
+/brag-output/films/*/renders/

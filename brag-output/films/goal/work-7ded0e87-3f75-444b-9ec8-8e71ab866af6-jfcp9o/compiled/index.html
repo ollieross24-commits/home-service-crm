@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en"><head><script data-hf-after-fonts-fallback="">document.addEventListener("DOMContentLoaded", function () {
+  if (window.__hfAfterFontsClaimed) return;
+  var T = "text/hf-after-fonts";
+  var all = [].slice.call(document.querySelectorAll('script[type="text/hf-after-fonts"], script[type="text/hf-after-fonts+module"]'));
+  if (!all.length) return;
+  console.warn("[hyperframes] the runtime has no web-font gate; composition scripts run without waiting for fonts");
+  var late = function (el) { return el.type !== T || el.matches('[defer][src], [defer][data-hf-inlined-src]'); };
+  var queue = all.filter(function (el) { return !late(el); }).concat(all.filter(late));
+  (function next() {
+    var el = queue.shift();
+    if (!el) return;
+    var s = document.createElement("script");
+    for (var i = 0; i < el.attributes.length; i++) s.setAttribute(el.attributes[i].name, el.attributes[i].value);
+    if (el.type === T) s.removeAttribute("type"); else s.type = "module";
+    s.async = el.hasAttribute("async");
+    s.text = el.text;
+    var waits = s.type !== "module" && s.hasAttribute("src") && !s.async && !s.noModule;
+    if (waits) { s.addEventListener("load", next); s.addEventListener("error", next); }
+    el.replaceWith(s);
+    if (!waits) next();
+  })();
+});
+//# sourceURL=hyperframes://after-fonts-fallback</script><style data-hyperframes-text-rendering="true">html,body,*{text-rendering:geometricPrecision}</style><meta charset="UTF-8"><meta name="viewport" content="width=1080, height=1920"><title>Squall: goal</title>
+<script src="assets/gsap.min.js"></script><script src="assets/kit.js"></script><link rel="stylesheet" href="assets/kit.css">
+<style>html, body, #root { width: 1080px; height: 1920px; background: #f4f5f7; }</style></head><body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="16.4" data-width="1080" data-height="1920" data-fps="30">
+<div class="say" id="h1" style="top:700px;font-size:150px;color:#15181e"><span>You want</span><span class="tab">$30,000</span><span>a month.</span></div>
+<div class="say" id="h2" style="top:760px;color:#15181e"><span>So how many</span><span>houses is that?</span></div>
+<svg id="art" class="full" viewBox="0 0 1080 1920" aria-hidden="true"></svg>
+<div class="big tab" id="n1"><b>55</b><span>new customers a month</span></div>
+<div class="big tab" id="n2"><b>42</b><span>quotes a week</span></div>
+<div class="big tab" id="n3"><b>3.3</b><span>houses a day</span></div>
+<div class="panel" id="know" style="top:1330px;background:#fff;box-shadow:none;border:2px solid #dfe3e8"><div class="row"><span class="m">Goal</span><span class="tab">$30,000 a month</span></div><div class="row" style="margin-top:22px"><span class="m">Average job</span><span class="tab">$413</span></div><div class="row" style="margin-top:22px"><span class="m">Working days</span><span class="tab">5 a week</span></div></div>
+<div class="end"><img data-hf-render-id="hf-media-0" src="assets/squall-logo-white.svg" alt="Squall"><h2>Goals that turn<br>into a day's work</h2><p>Free for 14 days</p></div>
+<style>.big { position: absolute; left: 72px; top: 250px; color: #15181e; } .big b { display: block; font-weight: 600; font-size: 330px; line-height: .92; letter-spacing: -.06em; } .big span { display: block; font-size: 72px; font-weight: 500; letter-spacing: -.03em; color: #5b626e; margin-top: 20px; }</style>
+
+<audio data-hf-render-id="music" id="music" src="assets/music.mp3" data-start="0" data-duration="16.4" data-track-index="10" data-volume="0.42" data-fade-out="1.6" data-end="16.4"></audio>
+<audio data-hf-render-id="fx0" id="fx0" src="assets/sfx/impactSoft_medium_001.ogg" data-start="0.100" data-duration="0.18" data-track-index="11" data-volume="0.6" data-end="0.28"></audio>
+<audio data-hf-render-id="fx1" id="fx1" src="assets/sfx/card-slide-1.ogg" data-start="2.521" data-duration="0.6" data-track-index="12" data-volume="0.4" data-end="3.121"></audio>
+<audio data-hf-render-id="fx2" id="fx2" src="assets/sfx/card-place-1.ogg" data-start="5.017" data-duration="0.68" data-track-index="13" data-volume="0.5" data-end="5.697"></audio>
+<audio data-hf-render-id="fx3" id="fx3" src="assets/sfx/card-place-2.ogg" data-start="7.513" data-duration="0.45" data-track-index="14" data-volume="0.5" data-end="7.963"></audio>
+<audio data-hf-render-id="fx4" id="fx4" src="assets/sfx/impactWood_medium_000.ogg" data-start="10.009" data-duration="0.33" data-track-index="15" data-volume="0.6" data-end="10.339"></audio>
+<audio data-hf-render-id="fx5" id="fx5" src="assets/sfx/impactSoft_medium_004.ogg" data-start="13.504" data-duration="0.14" data-track-index="16" data-volume="0.6" data-end="13.644"></audio>
+</div>
+<script type="text/hf-after-fonts">
+(() => {
+const W = 1080, H = 1920, DUR = 16.4, B = (n) => 0.025 + n * 60 / 120.19;
+const tl = gsap.timeline({ paused: true }); const $ = (s) => document.querySelector(s);
+const { say, show, cut, tap, steps, end } = KIT.helpers(tl);
+/*{"w":1080,"h":1920,"dur":16.4,"vol":1,"bpm":120.19,"off":0.025,"mv":0.42,"bg":"#f4f5f7","fx":[["impactSoft_medium_001",0.1,0.6],["card-slide-1","b5",0.4],["card-place-1","b10",0.5],["card-place-2","b15",0.5],["impactWood_medium_000","b20",0.6],["impactSoft_medium_004","b27",0.6]]}*/
+say("#h1", .1, B(5)); say("#h2", B(5), B(10)); show("#know", B(6), B(10), { y: 200 });
+// Every figure is drawn as exactly that many things
+const home = (x, y, s, c) => `<path d="M${x} ${y + s * .46}L${x + s / 2} ${y}L${x + s} ${y + s * .46}V${y + s}H${x}Z" fill="${c}"/>`;
+let a = ""; for (let i = 0; i < 55; i++) a += `<g class="c1">${home(76 + (i % 8) * 118, 830 + Math.floor(i / 8) * 128, 84, "#0e7490")}</g>`;
+let b = ""; for (let i = 0; i < 42; i++) { const x = 76 + (i % 7) * 134, y = 830 + Math.floor(i / 7) * 146; b += `<g class="c2"><rect x="${x}" y="${y}" width="96" height="118" rx="10" fill="#0e7490"/><path d="M${x + 20} ${y + 34}h56M${x + 20} ${y + 58}h56M${x + 20} ${y + 82}h30" stroke="#fff" stroke-width="8" stroke-linecap="round"/></g>`; }
+const day = [0, 1, 2, 3].map((i) => { const x = i % 2 ? 562 : 72, y = i > 1 ? 1290 : 850, s = .46; const g = (k) => `<g transform="translate(${x} ${y}) scale(${s})">${KIT.house(k)}</g>`; return i < 3 ? `<g class="c3">${g("sun")}</g>` : `<g class="c3"><g opacity=".16">${g("sun")}</g><clipPath id="third"><rect x="${x + 34}" y="${y}" width="${394 * .3}" height="360"/></clipPath><g clip-path="url(#third)">${g("sun")}</g></g>`; }).join("");
+$("#art").innerHTML = `<g id="a1">${a}</g><g id="a2">${b}</g><g id="a3">${day}</g>`;
+const part = (n, t, out, total) => { gsap.set([`#a${n}`, `#n${n}`], { autoAlpha: 0 }); tl.set([`#a${n}`, `#n${n}`], { autoAlpha: 1 }, t); tl.fromTo(`#n${n} > *`, { opacity: 0, y: 60 }, { opacity: 1, y: 0, duration: .5, ease: "expo.out", stagger: .08 }, t); tl.fromTo(`.c${n}`, { opacity: 0, y: 36 }, { opacity: 1, y: 0, duration: .35, ease: "power3.out", stagger: { amount: total } }, t + .1); if (out) tl.to([`#a${n}`, `#n${n}`], { autoAlpha: 0, duration: .2 }, out - .2); };
+part(1, B(10), B(15), 1.2); part(2, B(15), B(20), 1); part(3, B(20), 0, .75);
+end(B(27) - .1);
+
+window.__timelines = window.__timelines || {}; window.__timelines["main"] = tl;
+})();
+
+//# sourceURL=hyperframes-composition://body</script></body></html>
