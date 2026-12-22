@@ -202,7 +202,7 @@ export async function certificatePdf(c: CertificateView, opts: { logo?: { data: 
       const cx = 80.25;
       logoAt(cx, Hu * 0.09 + 4, 8, false);
       text(c.company.toUpperCase(), cx, Hu * 0.09 + 8.7, 2, bold, ink, { sp: 0.28, align: "center" });
-      let ty = Hu * 0.09 + 11.8;
+      const ty = Hu * 0.09 + 11.8;
       if (c.tagline) lines(`"${c.tagline.toUpperCase()}"`, 1.1, reg, 26, 0.05).forEach((l, i) => text(l, cx, ty + i * 1.5, 1.1, reg, ink, { align: "center", sp: 0.05 }));
       let ry = ty + 5.4;
       const row = (k: string, v: string, m = false) => {

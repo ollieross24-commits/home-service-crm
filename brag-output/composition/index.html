@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1920, height=1080" />
+<title>Squall</title>
+<script src="assets/gsap.min.js"></script>
+<style>
+@font-face { font-family: Geist; font-weight: 400; src: url(assets/fonts/Geist-Regular.woff2) format("woff2"); }
+@font-face { font-family: Geist; font-weight: 500; src: url(assets/fonts/Geist-Medium.woff2) format("woff2"); }
+@font-face { font-family: Geist; font-weight: 600; src: url(assets/fonts/Geist-SemiBold.woff2) format("woff2"); }
+@font-face { font-family: Geist; font-weight: 700; src: url(assets/fonts/Geist-Bold.woff2) format("woff2"); }
+@font-face { font-family: "Geist Mono"; font-weight: 700; src: url(assets/fonts/GeistMono-Bold.woff2) format("woff2"); }
+:root {
+  --teal: #0e7490;
+  --background: oklch(0.985 0.002 247); --surface: oklch(1 0 0); --surface-2: oklch(0.97 0.003 247);
+  --foreground: oklch(0.22 0.015 255); --muted: oklch(0.5 0.015 255);
+  --border: oklch(0.91 0.005 255); --border-strong: oklch(0.85 0.008 255);
+  --primary: oklch(0.47 0.09 205); --primary-soft: oklch(0.95 0.025 200); --primary-soft-fg: oklch(0.38 0.08 205);
+  --success: oklch(0.55 0.13 155); --success-soft: oklch(0.95 0.04 155);
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--teal); }
+#root { position: relative; width: 1920px; height: 1080px; overflow: hidden; background: var(--teal); font-family: Geist, sans-serif; -webkit-font-smoothing: antialiased; }
+.cam { position: absolute; left: 0; top: 0; width: 4400px; height: 3000px; transform-origin: 0 0; }
+#map { position: absolute; inset: 0; width: 4400px; height: 3000px; }
+#scrim { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(14,116,144,.97) 0%, rgba(14,116,144,.94) 44%, rgba(14,116,144,0) 72%); }
+
+/* Pins: same marks as the door map */
+.pin { position: absolute; width: 64px; height: 64px; margin: -32px 0 0 -32px; border-radius: 999px; display: grid; place-items: center; color: #fff; background: var(--c); box-shadow: 0 0 0 5px #fff, 0 8px 18px rgb(4 40 52 / .45); }
+.pin svg { width: 62%; height: 62%; }
+.pin b { position: absolute; left: 82px; top: 50%; transform: translateY(-50%); white-space: nowrap; font-size: 30px; font-weight: 600; color: #fff; background: rgb(8 38 48 / .92); padding: 7px 16px; border-radius: 12px; }
+.wave { width: 46px; height: 46px; margin: -23px 0 0 -23px; box-shadow: 0 0 0 4px #fff, 0 5px 12px rgb(4 40 52 / .4); }
+
+/* Headlines */
+.say { position: absolute; left: 120px; top: 0; height: 1080px; width: 980px; display: flex; flex-direction: column; justify-content: center; color: #fff; font-weight: 700; font-size: 146px; line-height: 1.04; letter-spacing: -.048em; }
+.say span { display: block; white-space: nowrap; }
+
+#t9 { font-size: 124px; }
+
+/* Phone */
+#phone { position: absolute; left: 1192px; top: 96px; width: 590px; height: 1240px; border-radius: 82px; background: #0b1b22; padding: 14px; box-shadow: 0 50px 100px rgb(3 34 44 / .5); }
+#glass { position: relative; width: 562px; height: 1212px; border-radius: 68px; overflow: hidden; background: var(--background); }
+.screen { position: absolute; left: 0; top: 0; width: 390px; height: 842px; transform-origin: 0 0; zoom: 1.441; background: var(--background); color: var(--foreground); padding: 26px 16px 0; font-size: 14px; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
+.row { display: flex; justify-content: space-between; align-items: center; }
+.muted { color: var(--muted); }
+.lbl { color: var(--teal); font-size: 12.5px; font-weight: 600; }
+.tab { font-variant-numeric: tabular-nums; }
+.btn { display: flex; align-items: center; justify-content: center; gap: 8px; height: 48px; border-radius: 10px; background: var(--primary); color: #fff; font-weight: 600; font-size: 16px; }
+.btn svg { width: 18px; height: 18px; }
+.swap { position: relative; display: inline-block; text-align: right; }
+.swap i { font-style: normal; display: block; }
+.swap i + i { position: absolute; right: 0; top: 0; }
+.ok { display: flex; gap: 10px; align-items: center; background: var(--success-soft); border: 1px solid oklch(0.8 0.09 155); border-radius: 12px; padding: 14px 16px; font-weight: 600; font-size: 15px; color: oklch(0.32 0.08 155); }
+.ok svg { width: 20px; height: 20px; flex: none; color: var(--success); }
+.tick { width: 22px; height: 22px; border-radius: 6px; border: 1.5px solid var(--border-strong); background: #fff; display: grid; place-items: center; position: relative; flex: none; }
+.tick span { position: absolute; inset: -1.5px; border-radius: 6px; background: var(--primary); display: grid; place-items: center; color: #fff; }
+.tick svg { width: 15px; height: 15px; }
+.touch { position: absolute; width: 96px; height: 96px; margin: -48px 0 0 -48px; border-radius: 999px; background: rgb(11 27 34 / .28); border: 3px solid rgb(255 255 255 / .85); }
+.pill { border-radius: 999px; padding: 5px 12px; font-size: 13px; font-weight: 600; background: var(--surface-2); white-space: nowrap; }
+.tag { position: absolute; top: 10px; border-radius: 999px; background: rgb(0 0 0 / .65); color: #fff; font-size: 11.5px; font-weight: 600; padding: 3px 10px; }
+
+/* Referral cards */
+.rc { position: absolute; left: 1090px; top: 300px; width: 690px; height: 470px; border-radius: 34px; background: #f5d565; color: #16181d; padding: 42px 46px; box-shadow: 0 34px 70px rgb(3 34 44 / .42); }
+.rc .biz { font-weight: 600; font-size: 30px; }
+.rc .amt { font-weight: 700; font-size: 150px; line-height: 1; letter-spacing: -.05em; margin-top: 12px; }
+.rc .amt small { font-size: 54px; letter-spacing: -.02em; margin-left: 16px; }
+.rc .fv { font-size: 34px; margin-top: 6px; }
+.rc .id { position: absolute; left: 46px; bottom: 40px; font-family: "Geist Mono", monospace; font-weight: 700; font-size: 38px; }
+.rc .qr { position: absolute; right: 42px; bottom: 38px; width: 160px; height: 160px; background: #fff; border-radius: 18px; padding: 15px; }
+.rc .qr svg { display: block; width: 100%; height: 100%; }
+
+#ink { position: absolute; inset: 0; background: rgba(12,100,125,.95); }
+#outro { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #fff; text-align: center; }
+#outro img { height: 190px; width: auto; }
+#outro h2 { margin-top: 62px; font-size: 76px; font-weight: 600; letter-spacing: -.035em; }
+#outro p { margin-top: 26px; font-size: 42px; font-weight: 500; color: #d5f1f7; }
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="24.8" data-width="1920" data-height="1080" data-fps="30">
+  <div id="cam" class="cam" data-layout-allow-overflow><svg id="map" viewBox="0 0 4400 3000" aria-hidden="true"></svg></div>
+  <div id="scrim"></div>
+  <div id="pins" class="cam" data-layout-allow-overflow></div>
+
+  <div class="say" id="t1"><span>Knock</span><span>knock.</span></div>
+  <div class="say" id="t2"><span>One door</span><span>says yes.</span></div>
+  <div class="say" id="t3"><span>Quote it</span><span>on the</span><span>doorstep.</span></div>
+  <div class="say" id="t4"><span>They sign</span><span>with a</span><span>finger.</span></div>
+  <div class="say" id="t5"><span>Do the</span><span>work.</span></div>
+  <div class="say" id="t6"><span>Show the</span><span>difference.</span></div>
+  <div class="say" id="t7"><span>Get paid.</span></div>
+  <div class="say" id="t8"><span>Right from</span><span>the invoice.</span></div>
+  <div class="say" id="t9"><span>They tell</span><span>the neighbours.</span></div>
+  <div class="say" id="t10"><span>Next door.</span></div>
+
+  <div id="phone" data-layout-allow-overflow><div id="glass" data-layout-allow-overflow>
+    <!-- Estimate, as the customer sees it -->
+    <div class="screen" id="s1">
+      <div class="card">
+        <div style="color:var(--teal);font-weight:700;font-size:20px">Harbour Home Services</div>
+        <div style="font-weight:700;font-size:23px;margin-top:18px;letter-spacing:-.02em">Estimate</div>
+        <div class="muted" style="margin-top:3px">No. 1042</div>
+        <div class="lbl" style="margin-top:18px">Prepared for</div>
+        <div style="font-weight:600;font-size:15px;margin-top:2px">Sam Sample</div>
+        <div class="muted">12 Example St</div>
+        <div class="row" style="margin-top:20px;font-weight:600;font-size:12.5px;padding-bottom:8px;border-bottom:2px solid var(--teal)"><span>Service</span><span>Amount</span></div>
+        <div class="row tab" style="padding:13px 0;border-bottom:1px solid var(--border);font-weight:500;font-size:15px"><span>Window cleaning</span><span>$250.00</span></div>
+        <div class="lbl" style="margin-top:18px">Optional add-ons</div>
+        <div class="row tab" id="addon" style="margin-top:8px;border:1.5px solid var(--border-strong);border-radius:12px;padding:14px;font-size:15px;font-weight:500">
+          <span style="display:flex;gap:11px;align-items:center"><span class="tick"><span id="tick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span></span>Gutter flush</span><span>$120.00</span>
+        </div>
+        <div class="row tab muted" style="margin-top:18px"><span>Subtotal</span><span class="swap"><i class="a">$250.00</i><i class="b">$370.00</i></span></div>
+        <div class="row tab muted" style="margin-top:5px"><span>Tax</span><span class="swap"><i class="a">$37.50</i><i class="b">$55.50</i></span></div>
+        <div class="row tab" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border);font-weight:700;font-size:22px;letter-spacing:-.02em"><span>Total</span><span class="swap"><i class="a">$287.50</i><i class="b">$425.50</i></span></div>
+      </div>
+    </div>
+    <div class="screen" id="s2">
+      <div class="ok" id="accepted" style="position:absolute;left:16px;right:16px;top:30px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M8 12.4l2.8 2.8L16.2 9.6"/></svg><span>Thank you. This estimate is accepted.</span></div>
+      <div class="card" style="margin-top:78px">
+        <div style="font-size:20px;font-weight:600;letter-spacing:-.01em">Accept this estimate</div>
+        <div class="muted" style="margin-top:4px">Choose any add-ons above, then sign below.</div>
+        <div style="font-weight:500;margin-top:20px">Your name</div>
+        <div style="margin-top:7px;border:1px solid var(--border-strong);border-radius:10px;padding:12px 13px;font-size:16px">Sam Sample</div>
+        <div style="font-weight:500;margin-top:18px">Signature</div>
+        <div style="margin-top:7px;border:1px solid var(--border-strong);border-radius:10px;height:150px;background:#fff">
+          <svg viewBox="0 0 316 150" width="316" height="148" fill="none" stroke="#111827" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path id="sig" d="M66 52C54 34 28 44 36 62C43 78 68 76 64 96C60 114 32 110 28 98M74 98C76 80 98 74 98 88C98 104 80 108 80 96C80 84 98 82 100 80C99 92 102 104 110 98C115 92 116 82 117 80C116 90 116 98 116 102C120 86 132 74 133 86L132 102C137 86 149 74 150 88C151 98 152 104 162 96M218 48C206 36 184 48 194 64C202 76 220 76 216 94C212 110 188 108 184 98M226 98C228 80 246 76 246 90C246 104 230 106 232 94C234 84 246 82 248 80C247 94 252 106 264 92C270 84 276 76 292 88"/></svg>
+        </div>
+        <div class="btn" id="acceptBtn" style="margin-top:20px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M8 12.4l2.8 2.8L16.2 9.6"/></svg>Accept estimate</div>
+      </div>
+    </div>
+    <!-- The customer's job page -->
+    <div class="screen" id="s3">
+      <div style="display:flex;gap:12px;align-items:center;padding:6px 2px 16px"><span style="width:46px;height:46px;border-radius:11px;background:var(--primary);color:#fff;display:grid;place-items:center;font-weight:600;font-size:19px">H</span><span><span class="muted" style="font-size:13.5px;display:block">Harbour Home Services</span><b style="font-size:20px;font-weight:600;letter-spacing:-.02em">Sam, here's your booking</b></span></div>
+      <div class="card">
+        <div class="row" style="align-items:flex-start"><span><span class="muted" style="display:block;font-size:13.5px">Job #88</span><b style="font-weight:600;font-size:19px;letter-spacing:-.01em">Window cleaning</b></span><span class="swap" style="width:92px;height:28px"><i class="pill" id="st1" style="position:absolute;right:0;top:0">Underway</i><i class="pill" id="st2" style="background:var(--success-soft);color:oklch(0.35 0.1 155)">Done</i></span></div>
+        <div style="font-weight:600;margin-top:22px;font-size:15px">Before and after</div>
+        <div id="ba" style="position:relative;margin-top:10px;height:400px;width:316px;border-radius:12px;overflow:hidden">
+          <svg id="clean" viewBox="0 0 316 400" width="316" height="400" style="position:absolute;inset:0"></svg>
+          <div id="dirtyWrap" style="position:absolute;inset:0"><svg id="dirty" viewBox="0 0 316 400" width="316" height="400" style="position:absolute;inset:0"></svg><span class="tag" style="left:10px">Before</span></div>
+          <span class="tag" id="afterTag" style="right:10px">After</span>
+          <div id="bar" style="position:absolute;top:0;left:-2px;width:4px;height:400px;background:#fff;box-shadow:0 0 10px rgb(0 0 0/.35)"><span style="position:absolute;left:-19px;top:206px;width:42px;height:42px;border-radius:99px;background:#fff;box-shadow:0 3px 10px rgb(0 0 0/.35);display:grid;place-items:center;color:#334155"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7l-5 5 5 5M15 7l5 5-5 5"/></svg></span></div>
+        </div>
+      </div>
+    </div>
+    <!-- Invoice -->
+    <div class="screen" id="s4">
+      <div class="card" style="height:178px;position:relative">
+        <div id="due"><div class="row"><span style="font-weight:600;font-size:16px">Amount due</span><b class="tab" style="font-size:30px;letter-spacing:-.03em">$425.50</b></div>
+        <div class="btn" id="payBtn" style="margin-top:18px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19"/></svg>Pay $425.50 by card</div>
+        <div class="muted" style="text-align:center;font-size:12px;margin-top:12px">Secure checkout by Stripe</div></div>
+        <div id="paid" style="position:absolute;inset:0;border-radius:11px;background:var(--success);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px"><svg width="58" height="58" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M7.6 12.4l3 3 5.8-6"/></svg><b style="font-size:20px;font-weight:600">Paid in full — thank you!</b></div>
+      </div>
+      <div class="card" style="margin-top:16px">
+        <div class="row"><span style="color:var(--teal);font-weight:700;font-size:18px">Harbour Home Services</span></div>
+        <div class="row" style="margin-top:14px"><b style="font-size:21px;letter-spacing:-.02em">Invoice</b><span class="muted">No. 1042</span></div>
+        <div class="row" style="margin-top:18px;font-weight:600;font-size:12.5px;padding-bottom:8px;border-bottom:2px solid var(--teal)"><span>Description</span><span>Amount</span></div>
+        <div class="row tab" style="padding:13px 0;border-bottom:1px solid var(--border);font-weight:500;font-size:15px"><span>Window cleaning</span><span>$250.00</span></div>
+        <div class="row tab" style="padding:13px 0;border-bottom:1px solid var(--border);font-weight:500;font-size:15px"><span>Gutter flush</span><span>$120.00</span></div>
+        <div class="row tab muted" style="margin-top:14px"><span>Tax</span><span>$55.50</span></div>
+        <div class="row tab" style="margin-top:10px;font-weight:700;font-size:18px"><span>Total</span><span>$425.50</span></div>
+        <div class="row tab" style="margin-top:12px;background:var(--teal);color:#fff;border-radius:9px;padding:11px 12px;font-weight:600;font-size:16px"><span>Balance due</span><span class="swap"><i id="b1">$425.50</i><i id="b2">$0.00</i></span></div>
+      </div>
+    </div>
+    <div class="touch" id="tap1" style="left:72px;top:604px"></div>
+    <div class="touch" id="tap2" style="left:281px;top:733px"></div>
+    <div class="touch" id="tap3" style="left:281px;top:165px"></div>
+  </div></div>
+
+  <div class="rc" data-layout-allow-overflow id="c3"></div>
+  <div class="rc" data-layout-allow-overflow id="c2"></div>
+  <div class="rc" data-layout-allow-overflow id="c1"><div class="biz">Harbour Home Services</div><div class="amt">$50<small>OFF</small></div><div class="fv">your first visit</div><div class="id">RC-DEMO</div><div class="qr"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 29 29" shape-rendering="crispEdges"><path fill="#ffffff" d="M0 0h29v29H0z"/><path stroke="#000000" d="M0 0.5h7m1 0h8m2 0h1m3 0h7M0 1.5h1m5 0h1m1 0h1m4 0h3m3 0h1m2 0h1m5 0h1M0 2.5h1m1 0h3m1 0h1m1 0h2m1 0h1m1 0h2m4 0h2m1 0h1m1 0h3m1 0h1M0 3.5h1m1 0h3m1 0h1m3 0h1m3 0h2m1 0h1m2 0h1m1 0h1m1 0h3m1 0h1M0 4.5h1m1 0h3m1 0h1m1 0h4m1 0h1m1 0h1m2 0h2m2 0h1m1 0h3m1 0h1M0 5.5h1m5 0h1m3 0h1m1 0h3m7 0h1m5 0h1M0 6.5h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7M10 7.5h3m1 0h1m4 0h1M0 8.5h1m2 0h9m1 0h7m1 0h1m2 0h1m1 0h3M0 9.5h2m2 0h2m1 0h2m5 0h1m2 0h3m1 0h1m1 0h2m1 0h2M0 10.5h1m1 0h1m3 0h1m2 0h4m1 0h1m2 0h1m3 0h1m2 0h1m1 0h1M0 11.5h2m2 0h2m1 0h3m1 0h2m1 0h2m1 0h1m1 0h2m1 0h1m2 0h1m2 0h1M0 12.5h3m2 0h3m2 0h2m1 0h2m5 0h1m1 0h2m4 0h1M0 13.5h1m1 0h4m2 0h1m2 0h1m6 0h1m1 0h1m1 0h7M2 14.5h5m4 0h1m2 0h2m1 0h4m2 0h2m1 0h1m1 0h1M2 15.5h1m4 0h2m1 0h1m1 0h3m1 0h1m5 0h1m1 0h1m1 0h1m1 0h1M0 16.5h2m1 0h1m1 0h4m1 0h1m4 0h1m3 0h2m2 0h1m1 0h1M0 17.5h3m2 0h1m1 0h3m7 0h4m3 0h1m1 0h2M0 18.5h3m2 0h2m2 0h3m1 0h2m1 0h4m2 0h4m2 0h1M0 19.5h2m1 0h3m2 0h2m3 0h1m1 0h2m4 0h1m3 0h2M0 20.5h3m3 0h1m1 0h2m2 0h2m3 0h1m2 0h8M8 21.5h1m4 0h1m2 0h1m3 0h1m3 0h2M0 22.5h7m1 0h3m1 0h2m1 0h2m1 0h3m1 0h1m1 0h2M0 23.5h1m5 0h1m1 0h2m3 0h1m2 0h5m3 0h1m2 0h2M0 24.5h1m1 0h3m1 0h1m1 0h6m1 0h2m2 0h7M0 25.5h1m1 0h3m1 0h1m1 0h2m1 0h4m1 0h1m1 0h1m4 0h1m3 0h1M0 26.5h1m1 0h3m1 0h1m2 0h1m1 0h1m2 0h1m1 0h1m2 0h1m1 0h1m1 0h2m1 0h3M0 27.5h1m5 0h1m4 0h2m2 0h1m2 0h1m2 0h1m1 0h4m1 0h1M0 28.5h7m1 0h2m1 0h4m2 0h6m1 0h1"/></svg></div></div>
+
+  <div id="ink"></div>
+  <div id="outro"><img src="assets/squall-logo-white.svg" alt="Squall" /><h2>Run the whole business from your phone.</h2><p>Free for 14 days</p></div>
+
+  <audio id="music" src="assets/music.mp3" data-start="0" data-duration="24.8" data-track-index="10" data-volume="0.5" data-fade-out="1.6"></audio>
+  <audio id="fx0" src="assets/sfx/impactWood_medium_000.ogg" data-start="0.16" data-duration="0.33" data-track-index="11" data-volume="0.9"></audio>
+  <audio id="fx1" src="assets/sfx/impactWood_medium_001.ogg" data-start="0.42" data-duration="0.33" data-track-index="12" data-volume="0.9"></audio>
+  <audio id="fx2" src="assets/sfx/drop_001.ogg" data-start="0.72" data-duration="0.1" data-track-index="13" data-volume="0.5"></audio>
+  <audio id="fx3" src="assets/sfx/drop_002.ogg" data-start="1.36" data-duration="0.19" data-track-index="14" data-volume="0.5"></audio>
+  <audio id="fx4" src="assets/sfx/impactSoft_medium_001.ogg" data-start="2.12" data-duration="0.18" data-track-index="15" data-volume="0.8"></audio>
+  <audio id="fx5" src="assets/sfx/card-slide-1.ogg" data-start="4.1" data-duration="0.6" data-track-index="16" data-volume="0.4"></audio>
+  <audio id="fx6" src="assets/sfx/click2.ogg" data-start="5.28" data-duration="0.05" data-track-index="11" data-volume="0.6"></audio>
+  <audio id="fx7" src="assets/sfx/chip-lay-1.ogg" data-start="5.42" data-duration="0.17" data-track-index="12" data-volume="0.45"></audio>
+  <audio id="fx8" src="assets/sfx/card-slide-3.ogg" data-start="6.2" data-duration="0.59" data-track-index="13" data-volume="0.35"></audio>
+  <audio id="fx9" src="assets/sfx/click2.ogg" data-start="7.86" data-duration="0.05" data-track-index="14" data-volume="0.6"></audio>
+  <audio id="fx10" src="assets/sfx/impactSoft_medium_004.ogg" data-start="7.96" data-duration="0.14" data-track-index="15" data-volume="0.55"></audio>
+  <audio id="fx11" src="assets/sfx/card-slide-1.ogg" data-start="8.34" data-duration="0.6" data-track-index="16" data-volume="0.35"></audio>
+  <audio id="fx12" src="assets/sfx/drop_002.ogg" data-start="11.2" data-duration="0.19" data-track-index="11" data-volume="0.45"></audio>
+  <audio id="fx13" src="assets/sfx/card-slide-3.ogg" data-start="12.5" data-duration="0.59" data-track-index="12" data-volume="0.35"></audio>
+  <audio id="fx14" src="assets/sfx/click2.ogg" data-start="14.22" data-duration="0.05" data-track-index="13" data-volume="0.6"></audio>
+  <audio id="fx15" src="assets/sfx/impactBell_heavy_000.ogg" data-start="14.72" data-duration="1.48" data-track-index="14" data-volume="0.42"></audio>
+  <audio id="fx16" src="assets/sfx/card-place-1.ogg" data-start="16.95" data-duration="0.68" data-track-index="15" data-volume="0.6"></audio>
+  <audio id="fx17" src="assets/sfx/card-place-2.ogg" data-start="17.46" data-duration="0.45" data-track-index="16" data-volume="0.6"></audio>
+  <audio id="fx18" src="assets/sfx/card-place-3.ogg" data-start="18.0" data-duration="0.88" data-track-index="11" data-volume="0.6"></audio>
+  <audio id="fx19" src="assets/sfx/drop_001.ogg" data-start="19.81" data-duration="0.1" data-track-index="12" data-volume="0.5"></audio>
+  <audio id="fx20" src="assets/sfx/drop_002.ogg" data-start="19.93" data-duration="0.19" data-track-index="13" data-volume="0.5"></audio>
+  <audio id="fx21" src="assets/sfx/drop_001.ogg" data-start="20.05" data-duration="0.1" data-track-index="14" data-volume="0.5"></audio>
+  <audio id="fx22" src="assets/sfx/impactSoft_medium_001.ogg" data-start="21.95" data-duration="0.18" data-track-index="15" data-volume="0.7"></audio>
+  <audio id="fx23" src="assets/sfx/impactWood_medium_000.ogg" data-start="23.4" data-duration="0.33" data-track-index="16" data-volume="0.8"></audio>
+  <audio id="fx24" src="assets/sfx/impactWood_medium_001.ogg" data-start="23.66" data-duration="0.33" data-track-index="11" data-volume="0.8"></audio>
+</div>
+<script>
+(() => {
+  const W = 4400, H = 3000, CX = 2200, CY = 1500, ANG = -13 * Math.PI / 180;
+  const rot = (x, y) => { const dx = x - CX, dy = y - CY; return [CX + dx * Math.cos(ANG) - dy * Math.sin(ANG), CY + dx * Math.sin(ANG) + dy * Math.cos(ANG)]; };
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  // Street map: blocks of two rows of houses, drawn in the brand teal
+  const LOT = 150, ROWH = 410, AV = 1050; const houses = []; let g = "";
+  for (let r = -5; r <= 5; r++) { const y = CY + 205 + r * ROWH; g += `<rect x="-900" y="${y - 38}" width="6200" height="76" fill="#0a5b73"/><path d="M-900 ${y}H5300" stroke="#2a8ea8" stroke-width="3" stroke-dasharray="26 26"/>`; }
+  for (let a = -3; a <= 3; a++) { const x = CX + 525 + a * AV; g += `<rect x="${x - 38}" y="-900" width="76" height="4800" fill="#0a5b73"/>`; }
+  for (let r = -5; r <= 5; r++) for (let a = -3; a <= 3; a++) for (let i = 0; i < 6; i++) for (const side of [-1, 1]) {
+    const x = CX + a * AV + (i - 2.5) * LOT, y = CY + r * ROWH + side * 78, w = 92 + rnd() * 20, h = 74 + rnd() * 14;
+    houses.push([x, y]);
+    g += `<rect x="${x - w / 2}" y="${y - h / 2}" width="${w}" height="${h}" rx="5" fill="#2f93ad"/><rect x="${x - w / 2}" y="${side < 0 ? y - h / 2 : y}" width="${w}" height="${h / 2}" rx="5" fill="#46a6be"/><rect x="${x - 9}" y="${side < 0 ? y - h / 2 - 34 : y + h / 2}" width="18" height="34" fill="#0c667f"/>`;
+    if (rnd() > .4) g += `<circle cx="${x + LOT / 2}" cy="${y - side * 36}" r="${12 + rnd() * 9}" fill="#0f8a86"/>`;
+  }
+  document.getElementById("map").innerHTML = `<g transform="rotate(-13 ${CX} ${CY})">${g}</g>`;
+
+  const G = { sold: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', no: '<path d="M7 7l10 10M17 7L7 17"/>', plus: '<path d="M12 6v12M6 12h12"/>', dot: '<circle cx="12" cy="12" r="3" fill="currentColor" stroke="none"/>' };
+  const cam = document.getElementById("cam"), pins = document.getElementById("pins");
+  const pin = (id, x, y, c, k, label, cls = "") => { const [px, py] = rot(x, y); const d = document.createElement("div"); d.className = "pin " + cls; d.id = id; d.style.cssText = `left:${px}px;top:${py}px;--c:${c}`; d.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">${G[k]}</svg>${label ? `<b>${label}</b>` : ""}`; (cls ? cam : pins).appendChild(d); };
+  // The street: home is the door that says yes
+  const hy = CY + 78, home = [CX - 0.5 * LOT, hy];
+  pin("pA", CX - 1.5 * LOT, CY - 78, "#94a3b8", "dot", "Not home");
+  pin("pB", CX + 0.5 * LOT, CY - 78, "#ef4444", "no", "Not interested");
+  pin("pH", home[0], home[1], "#3b82f6", "plus", "Interested");
+  pin("pHs", home[0], home[1], "#16a34a", "sold");
+  const nb = [[CX + 1.5 * LOT, hy], [CX - 2.5 * LOT, hy], [CX + 1.5 * LOT, CY - 78]];
+  nb.forEach((n, i) => pin("pN" + i, n[0], n[1], "#16a34a", "sold"));
+  const taken = [[CX - 1.5 * LOT, CY - 78], [CX + .5 * LOT, CY - 78], home, ...nb];
+  const waves = [[], [], [], []];
+  houses.filter(([x, y]) => !taken.some(([a, b]) => Math.hypot(a - x, b - y) < 5)).forEach(([x, y]) => { const d = Math.hypot(x - home[0], y - home[1]); const w = d < 520 ? 0 : d < 860 ? 1 : d < 1250 ? 2 : d < 1700 ? 3 : -1; if (w >= 0 && rnd() > .45) { const id = "w" + w + "_" + waves[w].length; waves[w].push("#" + id); pin(id, x, y, "#16a34a", "sold", "", "wave"); } });
+
+  // The window, clean and dirty
+  const house = `<rect width="316" height="400" fill="#c9d3d6"/>${Array.from({ length: 17 }, (_, i) => `<path d="M0 ${i * 25}H316" stroke="#b3c0c4" stroke-width="2"/>`).join("")}<rect x="30" y="50" width="256" height="300" rx="5" fill="#fff"/><rect x="44" y="64" width="228" height="272" fill="#5db4de"/><path d="M44 250C90 215 120 238 160 226S240 200 272 222V336H44Z" fill="#3f9a72"/><path d="M44 285C110 262 170 290 272 262V336H44Z" fill="#2f8260"/><circle cx="222" cy="112" r="22" fill="#fff3c4"/><path d="M76 132c6-16 26-18 34-6 14-8 30 2 26 14H70c-8-2-4-10 6-8Z" fill="#fff" opacity=".9"/><rect x="152" y="64" width="12" height="272" fill="#fff"/><rect x="44" y="194" width="228" height="12" fill="#fff"/><rect x="20" y="346" width="276" height="18" rx="4" fill="#eef2f3"/>`;
+  document.getElementById("clean").innerHTML = house + `<path d="M60 180L118 76M78 182L140 72" stroke="#fff" stroke-width="7" opacity=".55" stroke-linecap="round"/><path d="M182 322L240 218M200 324L262 214" stroke="#fff" stroke-width="7" opacity=".5" stroke-linecap="round"/>`;
+  let grime = `<rect x="30" y="50" width="256" height="300" rx="5" fill="#75664a" opacity=".5"/><rect x="44" y="64" width="228" height="272" fill="#6d6048" opacity=".42"/>`;
+  for (let i = 0; i < 46; i++) grime += `<path d="M${48 + rnd() * 220} ${68 + rnd() * 120}v${40 + rnd() * 120}" stroke="#4d432f" stroke-width="${1.5 + rnd() * 4}" opacity="${.1 + rnd() * .2}" stroke-linecap="round"/>`;
+  for (let i = 0; i < 90; i++) grime += `<circle cx="${46 + rnd() * 224}" cy="${66 + rnd() * 268}" r="${1 + rnd() * 3.6}" fill="#40371f" opacity="${.18 + rnd() * .3}"/>`;
+  document.getElementById("dirty").innerHTML = house + grime;
+
+  const tl = gsap.timeline({ paused: true });
+  // Put a map point at a screen point
+  const [hx, hY] = rot(...home);
+  const view = (wx, wy, sx, sy, s) => ({ x: sx - wx * s, y: sy - wy * s, scale: s });
+  gsap.set(".cam", view(hx, hY, 1160, 640, 1.75));
+  gsap.set([".say", "#outro"], { autoAlpha: 0 });
+  gsap.set(".pin", { scale: 0 });
+  gsap.set("#phone", { y: 1120 });
+  gsap.set(["#s2", "#s3", "#s4"], { xPercent: 101 });
+  gsap.set([".b", "#b2", "#st2", "#paid", "#accepted", ".touch", "#ink"], { autoAlpha: 0 });
+  gsap.set("#tick", { scale: 0 });
+  gsap.set("#accepted", { y: -20 });
+  gsap.set(".rc", { y: 1000, rotation: 14 });
+  const sig = document.getElementById("sig"), L = Math.ceil(sig.getTotalLength()) + 2;
+  gsap.set(sig, { strokeDasharray: L, strokeDashoffset: L });
+
+  const say = (id, a, b, hold) => { tl.set(id, { autoAlpha: 1 }, a); tl.fromTo(id + " span", { y: 70, opacity: 0 }, { y: 0, opacity: 1, duration: .38, ease: "power4.out", stagger: .07 }, a); if (!hold) tl.to(id, { autoAlpha: 0, x: -50, duration: .18, ease: "power2.in" }, b - .18); };
+  const drop = (id, t) => tl.fromTo(id, { scale: 0, y: -70 }, { scale: 1, y: 0, duration: .34, ease: "back.out(1.9)" }, t);
+  const tap = (id, t) => { tl.fromTo(id, { autoAlpha: 0, scale: 1.5 }, { autoAlpha: 1, scale: 1, duration: .16, ease: "power2.out" }, t - .16); tl.to(id, { autoAlpha: 0, scale: .75, duration: .22 }, t + .08); };
+  const press = (id, t) => { tl.to(id, { scale: .96, duration: .08 }, t); tl.to(id, { scale: 1, duration: .18, ease: "power2.out" }, t + .08); };
+  const slide = (from, to, t) => { tl.to(from, { xPercent: -101, duration: .5, ease: "power3.inOut" }, t - .1); tl.to(to, { xPercent: 0, duration: .5, ease: "power3.inOut" }, t - .1); };
+
+  // 1. Knock
+  tl.set("#t1", { autoAlpha: 1 }, .1);
+  tl.fromTo("#t1 span:nth-child(1)", { y: 70, opacity: 0 }, { y: 0, opacity: 1, duration: .28, ease: "power4.out" }, .16);
+  tl.fromTo("#t1 span:nth-child(2)", { y: 70, opacity: 0 }, { y: 0, opacity: 1, duration: .28, ease: "power4.out" }, .42);
+  tl.to("#t1", { autoAlpha: 0, x: -50, duration: .18, ease: "power2.in" }, 1.94);
+  tl.to(".cam", { ...view(hx, hY, 1140, 620, 1.85), duration: 4.0, ease: "none" }, 0);
+  drop("#pA", .72); drop("#pB", 1.36); drop("#pH", 2.12);
+  say("#t2", 2.12, 4.23);
+
+  // 2. Quote
+  tl.to(".cam", { ...view(hx, hY, 1480, 560, 3.1), duration: .75, ease: "power3.inOut" }, 4.0);
+  tl.to(["#pA", "#pB", "#pH b"], { opacity: 0, duration: .2 }, 4.0);
+  tl.to("#phone", { y: 0, duration: .7, ease: "power4.out" }, 4.2);
+  tl.to(".cam", { ...view(hx, hY, 1400, 500, 3.3), duration: 12, ease: "none" }, 4.8);
+  say("#t3", 4.23, 6.34);
+  tap("#tap1", 5.28);
+  tl.to("#tick", { scale: 1, duration: .2, ease: "back.out(2)" }, 5.3);
+  tl.to("#addon", { backgroundColor: "#e9f4f6", borderColor: "#0e7490", duration: .2 }, 5.3);
+  tl.to(".a", { autoAlpha: 0, y: -14, duration: .2 }, 5.36); tl.fromTo(".b", { autoAlpha: 0, y: 14 }, { autoAlpha: 1, y: 0, duration: .26, ease: "power3.out" }, 5.46);
+  slide("#s1", "#s2", 6.34);
+  say("#t4", 6.34, 8.44);
+  tl.to(sig, { strokeDashoffset: 0, duration: .95, ease: "power1.inOut" }, 6.75);
+  tap("#tap2", 7.86); press("#acceptBtn", 7.86);
+  tl.to("#accepted", { autoAlpha: 1, y: 0, duration: .22, ease: "power3.out" }, 7.94);
+
+  // 3. Work
+  slide("#s2", "#s3", 8.5);
+  say("#t5", 8.44, 10.1);
+  tl.fromTo("#dirtyWrap", { clipPath: "inset(0px 0px 0px 0px)" }, { clipPath: "inset(0px 0px 0px 316px)", duration: 1.75, ease: "power2.inOut" }, 9.3);
+  tl.fromTo("#bar", { x: 0 }, { x: 316, duration: 1.75, ease: "power2.inOut" }, 9.3);
+  tl.to("#bar", { opacity: 0, duration: .2 }, 10.95);
+  tl.fromTo("#afterTag", { opacity: 0 }, { opacity: 1, duration: .25 }, 10.5);
+  say("#t6", 10.1, 12.65);
+  tl.to("#st1", { autoAlpha: 0, duration: .15 }, 11.1); tl.fromTo("#st2", { autoAlpha: 0, scale: .7 }, { autoAlpha: 1, scale: 1, duration: .3, ease: "back.out(2)" }, 11.2);
+
+  // 4. Paid
+  slide("#s3", "#s4", 12.65);
+  say("#t7", 12.65, 14.76);
+  tap("#tap3", 14.22); press("#payBtn", 14.22);
+  tl.to("#due", { autoAlpha: 0, duration: .15 }, 14.62);
+  tl.fromTo("#paid", { autoAlpha: 0, scale: .9 }, { autoAlpha: 1, scale: 1, duration: .32, ease: "back.out(1.7)" }, 14.72);
+  tl.to("#b1", { autoAlpha: 0, duration: .15 }, 14.72); tl.to("#b2", { autoAlpha: 1, duration: .15 }, 14.82);
+  say("#t8", 14.76, 16.86);
+
+  // 5. Neighbours
+  tl.to("#phone", { y: 1120, duration: .5, ease: "power3.in" }, 16.5);
+  tl.set(["#pA", "#pB", "#pH"], { scale: 0 }, 16.8); tl.set("#pHs", { scale: 1 }, 16.8);
+  tl.to("#c3", { y: -46, x: 34, rotation: 9, duration: .5, ease: "power4.out" }, 16.86);
+  tl.to("#c2", { y: -16, x: 6, rotation: 2, duration: .5, ease: "power4.out" }, 17.38);
+  tl.to("#c1", { y: 24, x: -26, rotation: -5, duration: .5, ease: "power4.out" }, 17.91);
+  say("#t9", 16.86, 19.48);
+
+  // 6. Next door: each card flies to a house and becomes a pin
+  const V = view(hx, hY, 1330, 600, 1.55);
+  tl.to(".cam", { ...V, duration: .6, ease: "power3.inOut" }, 19.2);
+  ["#c1", "#c2", "#c3"].forEach((c, i) => { const [wx, wy] = rot(...nb[i]); const t = 19.36 + i * .12; tl.to(c, { x: V.x + wx * V.scale - 1435, y: V.y + wy * V.scale - 535, scale: .1, rotation: 0, duration: .46, ease: "power3.in" }, t); tl.set(c, { autoAlpha: 0 }, t + .46); tl.fromTo("#pN" + i, { scale: 0 }, { scale: 1, duration: .3, ease: "back.out(2)" }, t + .45); });
+  say("#t10", 19.6, 21.7);
+  tl.to(".cam", { ...view(hx, hY, 1240, 560, .62), duration: 2.1, ease: "power2.inOut" }, 20.0);
+  waves.forEach((w, i) => { if (w.length) tl.fromTo(w, { scale: 0 }, { scale: 1.25 + i * .12, duration: .32, ease: "back.out(2)", stagger: { amount: .3 } }, [20.02, 20.54, 21.06, 21.32][i]); });
+
+  // 7. Outro
+  tl.to("#ink", { autoAlpha: 1, duration: .45, ease: "power2.inOut" }, 21.6);
+  tl.set("#outro", { autoAlpha: 1 }, 21.9);
+  tl.fromTo("#outro img", { opacity: 0, scale: .86 }, { opacity: 1, scale: 1, duration: .45, ease: "power4.out" }, 22.0);
+  tl.fromTo("#outro h2", { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: .4, ease: "power4.out" }, 22.3);
+  tl.fromTo("#outro p", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: .4, ease: "power4.out" }, 22.64);
+  window.__timelines = window.__timelines || {};
+  window.__timelines["main"] = tl;
+})();
+</script>
+</body>
+</html>
