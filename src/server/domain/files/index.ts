@@ -6,6 +6,7 @@ import { storage, sniffType } from "@/server/integrations/storage";
 import { defineCommand, query } from "../_core/command";
 import { can, assertCan, type Actor } from "../_core/actor";
 import { forbidden, invalid, notFound } from "../_core/errors";
+import { visibilityFilter } from "../jobs";
 
 export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 const EXT: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/heic": "heic", "application/pdf": "pdf" };
@@ -72,11 +73,37 @@ export async function uploadFile(actor: Actor, f: { name: string; bytes: Uint8Ar
   return { id, contentType: type };
 }
 
+/** Whether someone may open a file, going by the record it's attached to. */
+async function canSeeFile(actor: Actor, f: typeof files.$inferSelect): Promise<boolean> {
+  if (actor.userId && f.uploadedBy === actor.userId) return true;
+  switch (f.entityType) {
+    case "job": {
+      // Invoices show their job's photos, so invoice people can open them as well.
+      if (can(actor, "jobs.view") || can(actor, "invoices.view")) return true;
+      const [j] = await query(actor, null, (tx) => tx.select({ id: jobs.id }).from(jobs).where(and(eq(jobs.id, f.entityId!), eq(jobs.organizationId, actor.organizationId), visibilityFilter(actor))));
+      return Boolean(j);
+    }
+    case "invoice":
+      return can(actor, "invoices.view");
+    case "expense":
+    case null: // a receipt that isn't on an expense yet
+      return can(actor, "expenses.view");
+    case "lead":
+      return can(actor, "leads.view");
+    case "customer":
+      return can(actor, "customers.view") || can(actor, "customers.view_assigned") || can(actor, "service_plans.view");
+    case "light_mockup":
+      return can(actor, "estimates.view") || can(actor, "jobs.view");
+    default:
+      return can(actor, "customers.view");
+  }
+}
+
 /** Returns the file only if it belongs to the actor's organization (row-level security) and they can see its parent. */
 export async function readFileForActor(actor: Actor, id: string) {
   const [row] = await query(actor, null, (tx) => tx.select().from(files).where(and(eq(files.id, id), eq(files.organizationId, actor.organizationId), isNull(files.deletedAt))));
   if (!row) return null;
-  if (row.entityType === "expense" && !can(actor, "expenses.view")) return null;
+  if (!(await canSeeFile(actor, row))) return null;
   const body = await storage().get(row.storageKey);
   return body ? { meta: row, body } : null;
 }

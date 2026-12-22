@@ -2,6 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { and, asc, desc, eq, isNull, lte, or, sql } from "drizzle-orm";
 import type { Permission } from "@/server/auth/permissions";
+import type { Tx } from "@/server/db/client";
 import { notes, tasks, user } from "@/server/db/schema";
 import { defineCommand, query } from "../_core/command";
 import { assertCan, type Actor } from "../_core/actor";
@@ -90,11 +91,20 @@ export const createTask = defineCommand({
   },
 });
 
+/** A task belongs to whoever it's for and whoever made it; people who can edit the record it's on can manage it too. */
+async function assertMyTask(tx: Tx, actor: Actor, id: string) {
+  const [t] = await tx.select().from(tasks).where(and(eq(tasks.id, id), eq(tasks.organizationId, actor.organizationId), isNull(tasks.deletedAt)));
+  if (!t) throw notFound("Task");
+  if (actor.type === "system" || (actor.userId && [t.assigneeId, t.createdBy].includes(actor.userId))) return;
+  assertCan(actor, [...((t.entityType && ENTITY_EDIT[t.entityType]) || []), "team.manage"]);
+}
+
 export const setTaskDone = defineCommand({
   name: "tasks.setDone",
   permission: null,
   input: z.object({ id: z.uuid(), done: z.boolean() }),
   run: async ({ tx, actor }, input) => {
+    await assertMyTask(tx, actor, input.id);
     const res = await tx
       .update(tasks)
       .set({ completedAt: input.done ? new Date() : null, completedBy: input.done ? actor.userId : null })
@@ -109,6 +119,7 @@ export const deleteTask = defineCommand({
   permission: null,
   input: z.object({ id: z.uuid() }),
   run: async ({ tx, actor }, input) => {
+    await assertMyTask(tx, actor, input.id);
     await tx.update(tasks).set({ deletedAt: new Date() }).where(and(eq(tasks.id, input.id), eq(tasks.organizationId, actor.organizationId)));
   },
 });

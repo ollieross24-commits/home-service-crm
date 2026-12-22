@@ -21,6 +21,7 @@ import { ensureLedger } from "../ledger";
 import { appUrl } from "@/lib/app-url";
 import { payingBusinessOf, syncExtraBusinesses } from "../billing";
 import { billingProvider, billingReady } from "@/server/integrations/billing";
+import { webUrl } from "../_core/schemas";
 
 export const DEFAULT_BUSINESS_HOURS: BusinessHours = {
   mon: { open: "08:00", close: "18:00" },
@@ -218,7 +219,7 @@ export const updateCompanyProfile = defineCommand({
     legalName: optionalText(),
     email: z.union([z.email(), z.literal("")]).optional().transform((v) => v || null),
     phone: optionalText(40),
-    website: z.union([z.url("Enter a full web address, like https://example.com"), z.literal("")]).optional().transform((v) => v || null),
+    website: z.union([webUrl("Enter a full web address, like https://example.com"), z.literal("")]).optional().transform((v) => v || null),
     addressLine1: optionalText(),
     addressLine2: optionalText(),
     city: optionalText(80),
@@ -288,7 +289,7 @@ export const updateOperationalSettings = defineCommand({
     invoiceDueDays: z.coerce.number().int().min(0).max(120),
     estimateValidDays: z.coerce.number().int().min(1).max(365),
     minBookingNoticeHours: z.coerce.number().int().min(0).max(24 * 30),
-    googleReviewUrl: z.union([z.url(), z.literal("")]).optional(),
+    googleReviewUrl: z.union([webUrl(), z.literal("")]).optional(),
     confirmationTerms: z.string().max(10_000).optional(),
     paymentInstructions: z.string().max(2000).optional(),
   }),

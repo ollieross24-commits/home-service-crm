@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { and, asc, count, eq, isNull } from "drizzle-orm";
 import { auth } from "./auth";
 import { systemDb } from "@/server/db/client";
-import { memberships, organizations, roles } from "@/server/db/schema";
+import { memberships, organizations, roles, user } from "@/server/db/schema";
 import type { Actor } from "@/server/domain/_core/actor";
 import { can } from "@/server/domain/_core/actor";
 import type { Permission } from "./permissions";
@@ -34,6 +34,8 @@ export async function loadActor(userId: string, preferredOrgId?: string | null):
     .from(memberships)
     .innerJoin(organizations, eq(organizations.id, memberships.organizationId))
     .innerJoin(roles, eq(roles.id, memberships.roleId))
+    // A banned person gets nothing, including through calendar and Claude/ChatGPT links, which don't use a session.
+    .innerJoin(user, and(eq(user.id, memberships.userId), isNull(user.bannedAt)))
     .where(and(eq(memberships.userId, userId), eq(memberships.status, "active"), isNull(organizations.deletedAt)))
     .orderBy(asc(memberships.createdAt));
   if (rows.length === 0) return null;

@@ -107,7 +107,7 @@ describe("jobs & scheduling", () => {
     const start = businessSlot();
     const res = await createJob(actor, { customerId, items: [item()], startsAt: start.toISOString() });
     if (!res.ok) throw new Error(res.error.message);
-    const moved = await scheduleJob(actor, { id: res.data.id, startsAt: addDays(start, 1).toISOString() });
+    const moved = await scheduleJob(actor, { id: res.data.id, startsAt: businessSlot(9).toISOString() });
     expect(moved.ok && moved.data.status).toBe("rescheduled");
     const un = await unscheduleJob(actor, { id: res.data.id });
     expect(un.ok).toBe(true);

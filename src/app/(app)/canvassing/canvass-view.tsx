@@ -21,6 +21,7 @@ import { AreaTextPanel, KnockPill, restLine, SessionChip, SessionDialog, Session
 import type { RevisitInput } from "./actions";
 import { deletePinAction, dropPinAction, historyAction, leadFromPinAction, logVisitAction, setRevisitAction, shareLocationAction, stopSharingAction, updatePinAction } from "./actions";
 import { placeAtAction } from "@/app/(app)/crm-actions";
+import { escapeHtml } from "@/lib/html";
 
 type Status = { id: string; key: string; label: string; color: string };
 type Pin = { id: string; lat: number; lng: number; address: string | null; statusId: string | null; note: string | null; visits: number; lastVisitedAt: string | null; lastVisitedBy: string | null; leadId: string | null; createdBy: string | null; revisitAt: string | null; revisitBy: string | null; revisitName: string | null; revisitRemind: string };
@@ -289,7 +290,7 @@ export function CanvassView(p: Props) {
         keyboard: true,
         title: `${pin.address ?? "Door"}: ${real?.label ?? "No status"}`,
       });
-      mk.bindTooltip(`${(pin.address ?? "Door").replace(/[<>&]/g, "")} · ${timing ? KNOCK_STATE[knockState(pin.lastVisitedAt)].label : (real?.label ?? "")}${pin.revisitAt ? ` · back ${whenLabel(pin.revisitAt, p.tz).label}` : ""}`, { direction: "top", offset: [0, -10] });
+      mk.bindTooltip(`${escapeHtml(pin.address ?? "Door")} · ${escapeHtml(timing ? KNOCK_STATE[knockState(pin.lastVisitedAt)].label : (real?.label ?? ""))}${pin.revisitAt ? ` · back ${whenLabel(pin.revisitAt, p.tz).label}` : ""}`, { direction: "top", offset: [0, -10] });
       mk.on("click", (e) => {
         L.current!.DomEvent.stopPropagation(e);
         setSel({ kind: "pin", pin });

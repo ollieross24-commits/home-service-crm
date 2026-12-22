@@ -69,6 +69,16 @@ export function isPermission(v: string): v is Permission {
   return (ALL_PERMISSIONS as string[]).includes(v);
 }
 
+/** Everyday field permissions anyone who can invite may hand out, even if they don't hold them all themselves. */
+const FIELD_PERMISSIONS = () => new Set([...SYSTEM_ROLES.technician.permissions, ...SYSTEM_ROLES.sales.permissions]);
+
+/** The permissions in `wanted` that someone holding `granted` isn't allowed to give out: ones above their own access. */
+export function beyondOwnAccess(granted: readonly string[], wanted: readonly string[]): string[] {
+  if (granted.includes("*")) return [];
+  const field = FIELD_PERMISSIONS();
+  return wanted.filter((p) => !granted.includes(p) && !field.has(p));
+}
+
 export function hasPermission(granted: readonly string[], perm: Permission): boolean {
   return granted.includes("*") || granted.includes(perm);
 }

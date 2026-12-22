@@ -9,7 +9,7 @@ import { formatMoney } from "@/lib/money";
 import { makeCode, normalizeCode, remainingCents, resolveGiftSettings, type GiftCertSettings } from "@/lib/gift-certificates";
 import { defineCommand, query } from "../_core/command";
 import { invalid, notFound, precondition } from "../_core/errors";
-import { moneyInput } from "../_core/schemas";
+import { moneyInput, webUrl } from "../_core/schemas";
 import { post } from "../ledger";
 import { localParts } from "../scheduling";
 import { recomputeInvoice } from "../invoices";
@@ -36,7 +36,7 @@ const settingsInput = z.object({
   step3: z.string().trim().max(160).optional(),
   showQr: z.boolean().optional(),
   qrTarget: z.enum(["website", "booking", "custom"]).optional(),
-  qrUrl: z.union([z.literal(""), z.string().trim().url("Enter a full web address, starting with https://").max(300)]).optional(),
+  qrUrl: z.union([z.literal(""), z.string().trim().max(300).pipe(webUrl())]).optional(),
   qrCaption: z.string().trim().max(80).optional(),
   headline: z.string().trim().max(40).optional(),
   goodToward: z.string().trim().max(90).optional(),

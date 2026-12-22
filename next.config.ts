@@ -22,12 +22,25 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ["postgres"],
   async headers() {
     return [
+      {
+        source: "/:path*",
+        headers: [
+          // Never guess a file's type, never pass on a private link's address, always use https.
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
+          // The app uses location (time clock, maps) and photos; nothing embedded in it gets those, or the microphone.
+          { key: "Permissions-Policy", value: "camera=(self), geolocation=(self), microphone=(), payment=(self), usb=()" },
+        ],
+      },
       // The app itself must never be shown inside another site (clickjacking).
-      { source: "/((?!f/|q/|g/|embed\\.js).*)", headers: [{ key: "Content-Security-Policy", value: "frame-ancestors 'self'" }, { key: "X-Frame-Options", value: "SAMEORIGIN" }] },
+      { source: "/((?!f/|q/|g/|embed\\.js).*)", headers: [{ key: "Content-Security-Policy", value: "frame-ancestors 'self'; base-uri 'self'; object-src 'self'" }, { key: "X-Frame-Options", value: "SAMEORIGIN" }] },
       // Public website forms are made to be embedded anywhere.
       { source: "/f/:path*", headers: [{ key: "Content-Security-Policy", value: "frame-ancestors *" }] },
       { source: "/q/:path*", headers: [{ key: "Content-Security-Policy", value: "frame-ancestors *" }] },
       { source: "/g/:path*", headers: [{ key: "Content-Security-Policy", value: "frame-ancestors *" }] },
+      // A bought certificate is private, unlike the page that sells them.
+      { source: "/g/c/:path*", headers: [{ key: "Content-Security-Policy", value: "frame-ancestors 'self'" }, { key: "X-Frame-Options", value: "SAMEORIGIN" }] },
     ];
   },
   turbopack: {

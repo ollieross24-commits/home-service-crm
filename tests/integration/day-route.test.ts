@@ -75,7 +75,7 @@ describe("route planner jobs", () => {
     const cancelled = await job(actor, east, new Date(at.getTime() + 7 * HOUR));
     await systemDb().update(jobs).set({ status: "completed", completedAt: new Date() }).where(eq(jobs.id, done));
     await systemDb().update(jobs).set({ status: "cancelled" }).where(eq(jobs.id, cancelled));
-    await job(actor, east, addDays(at, 1));
+    await job(actor, east, businessSlot(9)); // another working day, whatever holidays are near
     await job(actor, west, null);
 
     const before = await eventCount(organizationId);

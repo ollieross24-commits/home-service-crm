@@ -4,7 +4,7 @@ import { z } from "zod";
 import { and, asc, count, desc, eq, gt, isNull, sql } from "drizzle-orm";
 import { systemDb, withSystemTenant } from "@/server/db/client";
 import { employeeProfiles, invitations, memberships, organizations, roles, session, user } from "@/server/db/schema";
-import { ALL_PERMISSIONS, isPermission } from "@/server/auth/permissions";
+import { ALL_PERMISSIONS, beyondOwnAccess, isPermission } from "@/server/auth/permissions";
 import { generateToken, hashToken } from "@/server/auth/tokens";
 import { sendEmail } from "@/server/integrations/email";
 import { emailLayout } from "@/server/integrations/email/templates";
@@ -19,6 +19,11 @@ import { toE164 } from "@/lib/phone";
 import { sendSms } from "../inbox";
 
 const INVITE_TTL_DAYS = 7;
+
+/** Nobody can hand out, or take over, more access than they have: that would let a manager make themself an admin. */
+function assertCanGrant(actor: Actor, permissions: readonly string[], message = "You can't give someone more access than you have.") {
+  if (beyondOwnAccess(actor.permissions, permissions).length) throw forbidden(message);
+}
 
 // ---------- Queries ----------
 
@@ -130,6 +135,7 @@ export const inviteMember = defineCommand({
     const [role] = await tx.select().from(roles).where(and(eq(roles.id, input.roleId), eq(roles.organizationId, actor.organizationId)));
     if (!role) throw invalid("Choose a role", { roleId: ["Unknown role"] });
     if (role.key === "owner" && actor.roleKey !== "owner") throw forbidden("Only the owner can invite another owner.");
+    assertCanGrant(actor, role.permissions);
 
     // Already a member? (system lookup across the user table is scoped to this org's memberships)
     const existing = await tx
@@ -285,7 +291,7 @@ export const changeMemberRole = defineCommand({
   input: z.object({ membershipId: z.uuid(), roleId: z.uuid() }),
   run: async ({ tx, actor, emit }, input) => {
     const [m] = await tx
-      .select({ id: memberships.id, roleKey: roles.key, userId: memberships.userId })
+      .select({ id: memberships.id, roleKey: roles.key, userId: memberships.userId, permissions: roles.permissions })
       .from(memberships)
       .innerJoin(roles, eq(roles.id, memberships.roleId))
       .where(and(eq(memberships.id, input.membershipId), eq(memberships.organizationId, actor.organizationId)));
@@ -293,6 +299,8 @@ export const changeMemberRole = defineCommand({
     const [role] = await tx.select().from(roles).where(and(eq(roles.id, input.roleId), eq(roles.organizationId, actor.organizationId)));
     if (!role) throw notFound("Role");
     if ((role.key === "owner" || m.roleKey === "owner") && actor.roleKey !== "owner") throw forbidden("Only the owner can change ownership.");
+    assertCanGrant(actor, role.permissions);
+    assertCanGrant(actor, m.permissions, "You can't change someone who has more access than you.");
     if (m.roleKey === "owner" && role.key !== "owner" && (await countActiveOwners(tx, actor.organizationId)) <= 1) {
       throw precondition("The business must keep at least one owner.");
     }
@@ -326,13 +334,14 @@ export const setMemberStatus = defineCommand({
   input: z.object({ membershipId: z.uuid(), status: z.enum(["active", "deactivated"]) }),
   run: async ({ tx, actor, emit }, input) => {
     const [m] = await tx
-      .select({ id: memberships.id, userId: memberships.userId, roleKey: roles.key, status: memberships.status })
+      .select({ id: memberships.id, userId: memberships.userId, roleKey: roles.key, status: memberships.status, permissions: roles.permissions })
       .from(memberships)
       .innerJoin(roles, eq(roles.id, memberships.roleId))
       .where(and(eq(memberships.id, input.membershipId), eq(memberships.organizationId, actor.organizationId)));
     if (!m) throw notFound("Team member");
     if (m.userId === actor.userId) throw precondition("You can't deactivate yourself.");
     if (m.roleKey === "owner" && actor.roleKey !== "owner") throw forbidden("Only the owner can deactivate an owner.");
+    assertCanGrant(actor, m.permissions, "You can't change someone who has more access than you.");
     if (input.status === "deactivated" && m.roleKey === "owner" && (await countActiveOwners(tx, actor.organizationId)) <= 1) {
       throw precondition("The business must keep at least one owner.");
     }
@@ -373,6 +382,7 @@ export const createRole = defineCommand({
     permissions: permissionList,
   }),
   run: async ({ tx, actor }, input) => {
+    assertCanGrant(actor, input.permissions);
     const key = `custom-${slugify(input.name)}-${Math.random().toString(36).slice(2, 6)}`;
     const [row] = await tx
       .insert(roles)
@@ -395,6 +405,8 @@ export const updateRolePermissions = defineCommand({
     const [role] = await tx.select().from(roles).where(and(eq(roles.id, input.roleId), eq(roles.organizationId, actor.organizationId)));
     if (!role) throw notFound("Role");
     if (role.key === "owner") throw precondition("The Owner role always has full access.");
+    assertCanGrant(actor, input.permissions);
+    assertCanGrant(actor, role.permissions, "You can't change a role that has more access than you.");
     await tx.update(roles).set({ name: input.name, description: input.description, permissions: input.permissions }).where(eq(roles.id, role.id));
   },
 });

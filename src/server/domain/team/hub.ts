@@ -12,6 +12,7 @@ import { periodRange } from "../dashboard";
 import { defineCommand, query } from "../_core/command";
 import { can, type Actor } from "../_core/actor";
 import { invalid, notFound } from "../_core/errors";
+import { webUrl } from "../_core/schemas";
 
 // ---------- Onboarding ----------
 
@@ -129,8 +130,8 @@ export const saveOnboardingItem = defineCommand({
     url: z
       .string()
       .trim()
-      .url("Paste the full link, starting with https://")
       .max(500)
+      .pipe(webUrl("Paste the full link, starting with https://"))
       .optional()
       .or(z.literal("").transform(() => undefined)),
     required: z.boolean().default(true),

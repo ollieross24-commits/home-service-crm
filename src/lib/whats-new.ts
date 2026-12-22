@@ -20,6 +20,19 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-security-check",
+    date: "2026-12-22",
+    title: "Security check-up",
+    summary: "We went through all of Squall looking for ways information could leak or access could be misused, and closed the gaps.",
+    items: [
+      "Nobody can give someone more access than they have themselves, and a manager can't change or turn off someone above them.",
+      "An agreement PDF meant for certain people opens only for them and whoever manages the team.",
+      "Photos, receipts and files follow the same permissions as the record they're attached to.",
+      "Tasks can only be ticked off or deleted by the people involved, or someone who can edit that record.",
+      "Web links you save (thank-you page, review link, training videos) must start with http:// or https://.",
+    ],
+  },
+  {
     id: "2026-12-onboarding-who-signs",
     date: "2026-12-19",
     title: "Pick who signs each agreement",

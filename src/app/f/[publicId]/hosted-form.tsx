@@ -64,7 +64,7 @@ export function HostedForm({ form, embed, page, sent, error }: { form: F; embed:
       const j = (await res.json()) as { ok: boolean; message: string; fieldErrors?: Record<string, string[]>; redirectUrl?: string | null };
       if (j.ok) {
         trackLead(form.name);
-        if (j.redirectUrl) {
+        if (j.redirectUrl && /^https?:\/\//i.test(j.redirectUrl)) {
           if (embed) window.parent.postMessage({ type: "crm-form-redirect", form: form.publicId, url: j.redirectUrl }, "*");
           // Give the ad pixel a moment to send the Lead before leaving the page.
           else setTimeout(() => (window.location.href = j.redirectUrl!), window.fbq ? 400 : 0);

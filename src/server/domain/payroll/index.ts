@@ -25,7 +25,7 @@ import { assertRuleSet, calculateDeductions, vacationBps, type RuleSet } from "@
 import { defineCommand, query } from "../_core/command";
 import { assertCan, can, type Actor } from "../_core/actor";
 import { invalid, notFound, precondition } from "../_core/errors";
-import { optText } from "../_core/schemas";
+import { optText, webUrl } from "../_core/schemas";
 import { post } from "../ledger";
 import { paidMinutes, rateOn } from "../people";
 
@@ -50,7 +50,7 @@ const ruleSetInput = z.object({
   effectiveFrom: z.iso.date(),
   edition: z.string().trim().min(3, "Name the edition, e.g. T4127 January 2027").max(120),
   parameters: z.record(z.string(), z.unknown()),
-  sourceUrl: z.union([z.url(), z.literal("")]).optional().transform((v) => v || null),
+  sourceUrl: z.union([webUrl(), z.literal("")]).optional().transform((v) => v || null),
 });
 
 /** Saving (or changing) a rule set clears its verification: a person must re-check it against the CRA guide. */

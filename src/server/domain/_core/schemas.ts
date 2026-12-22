@@ -11,6 +11,9 @@ export const optText = (max = 500) =>
     .nullable()
     .transform((v) => (v ? v : null));
 
+/** A web address people can be sent to. Only http and https: a `javascript:` link would run as code on Squall's own pages. */
+export const webUrl = (message = "Enter a full web address, starting with https://") => z.url({ protocol: /^https?$/, error: message });
+
 export const optEmail = z
   .union([z.email("Enter a valid email"), z.literal("")])
   .optional()

@@ -12,6 +12,7 @@ import { systemActor, type Actor } from "../_core/actor";
 import { notFound, type Result } from "../_core/errors";
 import { createLead } from "../leads";
 import { appUrl } from "@/lib/app-url";
+import { webUrl } from "../_core/schemas";
 
 export const FIELD_TYPES = ["text", "textarea", "email", "phone", "number", "date", "select", "checkboxes", "address", "photos"] as const;
 
@@ -47,7 +48,7 @@ const formInput = z
       intro: z.string().max(1000).optional(),
       submitLabel: z.string().max(40).optional(),
       successMessage: z.string().max(500).optional(),
-      redirectUrl: z.union([z.url(), z.literal("")]).optional(),
+      redirectUrl: z.union([webUrl(), z.literal("")]).optional(),
       sourceKey: z.string().max(40).optional(),
       askConsent: z.boolean().optional(),
       accentColor: z.union([z.string().regex(/^#[0-9a-f]{6}$/i), z.literal("")]).optional(),

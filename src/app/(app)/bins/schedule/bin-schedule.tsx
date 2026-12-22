@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 import { WEEKDAYS, type LatLng, type PickupException, type ZoneShape } from "@/lib/bins";
 import { localInputToIso } from "@/lib/tz-input";
 import { deleteZoneAction, importZonesAction, saveBinSettingsAction, saveZoneAction } from "../actions";
+import { escapeHtml } from "@/lib/html";
 
 type Zone = {
   id: string;
@@ -93,14 +94,14 @@ export function BinSchedule({ data, home, canEdit, canBook, timezone }: { data: 
     const bounds: LatLng[] = [];
     for (const z of data.zones) {
       for (const ring of z.shape ?? []) {
-        leaflet.polygon(ring, { color: z.color, weight: 2, fillOpacity: 0.15 }).bindTooltip(`${z.name}: ${ruleText(z)}`).addTo(g);
+        leaflet.polygon(ring, { color: z.color, weight: 2, fillOpacity: 0.15 }).bindTooltip(escapeHtml(`${z.name}: ${ruleText(z)}`)).addTo(g);
         bounds.push(...ring);
       }
     }
     for (const s of data.stops) {
       if (s.lat == null || s.lng == null) continue;
       const z = zoneById.get(s.zoneId);
-      leaflet.circleMarker([s.lat, s.lng], { radius: 6, color: "#fff", weight: 1.5, fillColor: z?.color ?? "#16a34a", fillOpacity: 1 }).bindTooltip(`${s.name}: clean ${dayLabel(s.clean)}`).addTo(g);
+      leaflet.circleMarker([s.lat, s.lng], { radius: 6, color: "#fff", weight: 1.5, fillColor: z?.color ?? "#16a34a", fillOpacity: 1 }).bindTooltip(escapeHtml(`${s.name}: clean ${dayLabel(s.clean)}`)).addTo(g);
       bounds.push([s.lat, s.lng]);
     }
     if (drawing) {

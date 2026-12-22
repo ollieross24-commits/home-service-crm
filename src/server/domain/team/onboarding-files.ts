@@ -5,11 +5,11 @@ import { PDFDocument } from "pdf-lib";
 import { systemDb } from "@/server/db/client";
 import { onboardingCompletions, onboardingItems, organizations, user } from "@/server/db/schema";
 import { sniffType, storage } from "@/server/integrations/storage";
-import { can, type Actor } from "../_core/actor";
+import { assertCan, can, type Actor } from "../_core/actor";
 import { invalid, notFound } from "../_core/errors";
 import { MAX_UPLOAD_BYTES } from "../files";
 import { buildAgreementPdf } from "../plans/agreement-pdf";
-import { saveOnboardingItem } from "./hub";
+import { isFor, saveOnboardingItem } from "./hub";
 
 /** Checks a file really is a readable PDF of a sensible size. */
 async function checkPdf(bytes: Uint8Array) {
@@ -50,6 +50,8 @@ export async function saveOnboardingAgreement(
     assignedUserIds?: string[] | null;
   },
 ) {
+  // Before anything is stored, so a refused upload never touches the file store.
+  assertCan(actor, "team.manage");
   let fileKey: string | undefined;
   let fileName: string | undefined;
   let fileHash: string | undefined;
@@ -87,13 +89,14 @@ export async function saveOnboardingAgreement(
   }
 }
 
-/** An agreement's PDF as uploaded. Any member of the business can read it, since everyone signs it. */
+/** An agreement's PDF as uploaded, for the people who have to sign it and whoever manages the team. */
 export async function readOnboardingFile(actor: Actor, itemId: string) {
   const [item] = await systemDb()
-    .select({ fileKey: onboardingItems.fileKey, fileName: onboardingItems.fileName })
+    .select({ fileKey: onboardingItems.fileKey, fileName: onboardingItems.fileName, assignedUserIds: onboardingItems.assignedUserIds })
     .from(onboardingItems)
     .where(and(eq(onboardingItems.id, itemId), eq(onboardingItems.organizationId, actor.organizationId), isNull(onboardingItems.archivedAt)));
   if (!item?.fileKey) return null;
+  if (!isFor(item, actor.userId) && !can(actor, "team.manage")) return null;
   const bytes = await storage().get(item.fileKey);
   return bytes ? { bytes, name: item.fileName ?? "agreement.pdf" } : null;
 }
