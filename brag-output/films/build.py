@@ -9,12 +9,12 @@ for name in sys.argv[1:] or [p.stem for p in src.glob("*.js")]:
     for f in (base / "fonts").iterdir(): shutil.copy(f, a / "fonts")
     shutil.copy(base / "gsap.min.js", a); shutil.copy(base / "squall-logo-white.svg", a)
     for f in ("kit.js", "kit.css"): shutil.copy(here / "shared" / f, a)
-    shutil.copy(next((brag / "music").glob(f"*vol-{meta['vol']}-*.mp3")), a / "music.mp3")
+    shutil.copy(here / "shared" / "music" / meta["music"] if "music" in meta else next((brag / "music").glob(f"*vol-{meta['vol']}-*.mp3")), a / "music.mp3")
     for f in meta.get("img", []): shutil.copy(here / "shared" / "img" / f, a)
     B = lambda n: meta["off"] + n * 60 / meta["bpm"]
     tags = [f'<audio id="music" src="assets/music.mp3" data-start="0" data-duration="{meta["dur"]}" data-track-index="10" data-volume="{meta.get("mv", .5)}" data-fade-out="1.6"></audio>']
     for i, (f, t, v) in enumerate(meta["fx"]):
-        p = next((brag / "sfx").glob(f"*/{f}.ogg")); shutil.copy(p, a / "sfx"); at = B(float(t[1:])) if isinstance(t, str) else t
+        p = next(iter([*(here / "shared" / "sfx").glob(f"{f}.ogg"), *(brag / "sfx").glob(f"*/{f}.ogg")])); shutil.copy(p, a / "sfx"); at = B(float(t[1:])) if isinstance(t, str) else t
         tags.append(f'<audio id="fx{i}" src="assets/sfx/{f}.ogg" data-start="{at:.3f}" data-duration="{int(dur(p) * 100) / 100}" data-track-index="{11 + i % 6}" data-volume="{v}"></audio>')
     w, h = meta["w"], meta["h"]
     (out / "index.html").write_text(f'''<!doctype html>
