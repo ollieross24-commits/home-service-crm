@@ -2,8 +2,8 @@ import "server-only";
 import { z } from "zod";
 import { TZDate } from "@date-fns/tz";
 import { addDays, startOfDay, subDays } from "date-fns";
-import { and, asc, desc, eq, gte, inArray, isNull, like, lte, or, sql } from "drizzle-orm";
-import { outboundCalls, outboundDeals, outboundLists, outboundProspects, outboundScripts, outboundStages, tasks, user } from "@/server/db/schema";
+import { and, asc, desc, eq, gte, inArray, isNull, like, lte, ne, or, sql } from "drizzle-orm";
+import { outboundCalls, outboundDeals, outboundLists, outboundProposals, outboundProspects, outboundScripts, outboundStages, tasks, user } from "@/server/db/schema";
 import { defineCommand, query } from "../_core/command";
 import type { Actor } from "../_core/actor";
 import { notFound, precondition } from "../_core/errors";
@@ -16,6 +16,7 @@ import { prospectDeals, setLifecycle } from "./deals";
 import { prospectMeetings } from "./bookings";
 import { prospectThread } from "./messages";
 import { prospectRuns } from "./workflows";
+import { prospectProposals } from "./proposals";
 import { audienceSql, fieldsIn, prospectTasks, timeline, type Audience } from "./contacts";
 
 /**
@@ -29,6 +30,7 @@ export * from "./messages";
 export * from "./bookings";
 export * from "./workflows";
 export * from "./pages";
+export * from "./proposals";
 
 const phoneField = z
   .string()
@@ -100,6 +102,8 @@ export const deleteProspect = defineCommand({
   input: z.object({ id: z.uuid() }),
   run: async ({ tx, actor }, { id }) => {
     await assertAgency(tx, actor);
+    // A signed proposal is a record of what was agreed, so it stays. The rest goes with them.
+    await tx.delete(outboundProposals).where(and(eq(outboundProposals.prospectId, id), eq(outboundProposals.organizationId, actor.organizationId), ne(outboundProposals.status, "signed")));
     await tx.delete(outboundProspects).where(and(eq(outboundProspects.id, id), eq(outboundProspects.organizationId, actor.organizationId)));
   },
 });
@@ -280,7 +284,7 @@ export const prospectDetail = (actor: Actor, id: string) =>
   agencyQuery(actor, "leads.view", async (tx) => {
     const prospect = await getProspect(tx, actor, id);
     const org = actor.organizationId;
-    return { prospect, messages: await prospectThread(tx, org, id), meetings: await prospectMeetings(tx, org, id), runs: await prospectRuns(tx, org, id), deals: await prospectDeals(tx, actor, id), timeline: await timeline(tx, org, id), tasks: await prospectTasks(tx, org, id), fields: await fieldsIn(tx, org) };
+    return { prospect, messages: await prospectThread(tx, org, id), meetings: await prospectMeetings(tx, org, id), runs: await prospectRuns(tx, org, id), proposals: await prospectProposals(tx, actor, id), deals: await prospectDeals(tx, actor, id), timeline: await timeline(tx, org, id), tasks: await prospectTasks(tx, org, id), fields: await fieldsIn(tx, org) };
   });
 
 /**

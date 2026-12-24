@@ -54,7 +54,7 @@ export function assertAddress(o: Org) {
   if (!o.addressLine1?.trim()) throw precondition("Emails to prospects must show your mailing address, by law. Add it under Settings, Company first.");
 }
 
-const words = { channel: z.enum(["email", "sms"]), subject: z.string().trim().max(200).optional(), body: z.string().trim().min(1, "Write a message").max(10_000) };
+export const words = { channel: z.enum(["email", "sms"]), subject: z.string().trim().max(200).optional(), body: z.string().trim().min(1, "Write a message").max(10_000) };
 type Words = { channel: Channel; subject?: string; body: string };
 export async function checkWords(tx: Tx, organizationId: string, v: Words) {
   if (v.channel === "email" && !v.subject) throw invalid("Add a subject", { subject: ["Add a subject"] });
@@ -86,22 +86,28 @@ function assertWhen(d: Date | null) {
   if (d && d.getTime() > Date.now() + 366 * 86400_000) throw invalid("Pick a time within a year", { sendAt: ["Pick a time within a year"] });
 }
 
+/** Checks a message somebody wrote to one prospect and writes it down to go out. */
+export async function writeTo(ctx: Ctx, prospectId: string, v: Words & { source: "manual" | "proposal"; sendAt?: Date }) {
+  const { tx, actor } = ctx;
+  const p = await getProspect(tx, actor, prospectId);
+  const org = await orgOf(tx, actor.organizationId);
+  if (v.channel === "email") assertAddress(org);
+  await checkWords(tx, actor.organizationId, v);
+  const { missing } = fillMessage(`${v.subject ?? ""}\n${v.body}`, await varsFor(tx, org, p, actor.userId, "preview"));
+  if (missing.length) throw invalid(`There's nothing saved for ${missing.map((m) => `{{${m}}}`).join(", ")}. Fill it in on their record or take it out.`);
+  const r = await queueMessage(ctx, p, v);
+  if ("skipped" in r) throw precondition(r.skipped === "No consent recorded" ? "Record why you can message them first, under Email and text consent." : `${r.skipped}, so this can't go out.`);
+  return r;
+}
+
 const writeMessage = defineCommand({
   name: "outbound.message",
   permission: "leads.edit",
   input: z.object({ prospectId: z.uuid(), ...words, sendAt: when }),
-  run: async ({ tx, actor }, v) => {
-    await assertAgency(tx, actor);
+  run: async (ctx, { prospectId, ...v }) => {
+    await assertAgency(ctx.tx, ctx.actor);
     assertWhen(v.sendAt);
-    const p = await getProspect(tx, actor, v.prospectId);
-    const org = await orgOf(tx, actor.organizationId);
-    if (v.channel === "email") assertAddress(org);
-    await checkWords(tx, actor.organizationId, v);
-    const { missing } = fillMessage(`${v.subject ?? ""}\n${v.body}`, await varsFor(tx, org, p, actor.userId, "preview"));
-    if (missing.length) throw invalid(`There's nothing saved for ${missing.map((m) => `{{${m}}}`).join(", ")}. Fill it in on their record or take it out.`);
-    const r = await queueMessage({ tx, actor }, p, { ...v, source: "manual", sendAt: v.sendAt ?? undefined });
-    if ("skipped" in r) throw precondition(r.skipped === "No consent recorded" ? "Record why you can message them first, under Email and text consent." : `${r.skipped}, so this can't go out.`);
-    return r;
+    return writeTo(ctx, prospectId, { ...v, source: "manual", sendAt: v.sendAt ?? undefined });
   },
 });
 
@@ -164,7 +170,7 @@ export async function deliverMessage(id: string, now = new Date()): Promise<Sent
     // They may have said stop since this was written.
     const gate = mayMessage(m.channel as Channel, m.source as MessageSource, p, now);
     if (!gate.ok) return end("skipped", gate.reason);
-    if (m.channel === "sms" && m.source !== "manual") {
+    if (m.channel === "sms" && m.source !== "manual" && m.source !== "proposal") {
       const at = textingTime(p.timezone ?? org.timezone, now);
       if (at > now) return end("scheduled", null, { sendAt: at });
     }

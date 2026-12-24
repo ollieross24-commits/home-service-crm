@@ -27,6 +27,8 @@ export function SignForm({
   guardianName: guardianDefault,
   agreeText,
   printName = false,
+  title = printName ? "Print your name to sign" : "Sign the agreement",
+  button = printName ? "Sign" : "Sign agreement",
   submit,
   onDone,
 }: {
@@ -37,6 +39,8 @@ export function SignForm({
   agreeText: string;
   /** Staff print their name by hand in a tall box instead of making a flowing signature. */
   printName?: boolean;
+  title?: string;
+  button?: string;
   submit: (v: SignValues) => Promise<{ ok: boolean | null; message?: string }>;
   onDone: () => void;
 }) {
@@ -49,7 +53,7 @@ export function SignForm({
   const [pending, start] = useTransition();
   return (
     <div className="space-y-5 rounded-lg border border-border bg-surface p-4 sm:p-6">
-      <h2 className="text-[17px] font-semibold">{printName ? "Print your name to sign" : "Sign the agreement"}</h2>
+      <h2 className="text-[17px] font-semibold">{title}</h2>
       {minor && (
         <div className="space-y-3 rounded-md border border-border bg-muted/40 p-4">
           <div>
@@ -100,7 +104,7 @@ export function SignForm({
           });
         }}
       >
-        <CheckCircle2 /> {printName ? "Sign" : "Sign agreement"}
+        <CheckCircle2 /> {button}
       </Button>
     </div>
   );

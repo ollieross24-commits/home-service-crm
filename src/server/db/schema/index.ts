@@ -29,3 +29,4 @@ export * from "./outreach";
 export * from "./workflows";
 export * from "./bookings";
 export * from "./pages";
+export * from "./proposals";

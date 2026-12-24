@@ -9,7 +9,7 @@ import { prospectRules, type ProspectRule } from "./outbound-filters";
 
 // ---- What starts one ----
 
-export const TRIGGERS = ["added", "form", "tag", "call", "replied", "clicked", "booked", "canceled", "showed", "no_show", "deal_added", "deal_stage", "won", "lost", "signed", "manual"] as const;
+export const TRIGGERS = ["added", "form", "tag", "call", "replied", "clicked", "booked", "canceled", "showed", "no_show", "deal_added", "deal_stage", "won", "lost", "proposal_sent", "proposal_opened", "signed", "declined", "manual"] as const;
 export type TriggerType = (typeof TRIGGERS)[number];
 /** `option` is what narrows it down: a tag, a call result, a link, a booking page, a stage, or where they came from. */
 export type TriggerOption = "source" | "form" | "tag" | "outcome" | "link" | "booking" | "stage" | null;
@@ -28,7 +28,10 @@ export const TRIGGER_INFO: Record<TriggerType, { label: string; event: string | 
   deal_stage: { label: "A deal moves stage", event: "outbound.deal_stage", option: "stage", any: "Any stage" },
   won: { label: "A deal is won", event: "outbound.deal_won", option: null, any: "" },
   lost: { label: "A deal is lost", event: "outbound.deal_lost", option: null, any: "" },
+  proposal_sent: { label: "A proposal is sent", event: "outbound.proposal_sent", option: null, any: "" },
+  proposal_opened: { label: "They open a proposal", event: "outbound.proposal_opened", option: null, any: "" },
   signed: { label: "A proposal is signed", event: "outbound.proposal_signed", option: null, any: "" },
+  declined: { label: "They turn a proposal down", event: "outbound.proposal_declined", option: null, any: "" },
   manual: { label: "You add them yourself", event: null, option: null, any: "" },
 };
 export const SOURCES = [
@@ -250,6 +253,26 @@ export const RECIPES: Recipe[] = [
     stopOnReply: true,
     stopOnBooked: true,
     steps: () => [step("wait", { minutes: 4320 }), step("if", { rules: [{ field: "openDeal", op: "yes", value: "" }], yes: [step("todo", { title: "Follow up on this deal", hours: 4 }), step("call_back", { hours: 0 })], no: [] })],
+  },
+  {
+    key: "unsigned",
+    name: "Proposal not signed yet",
+    what: "Checks in by email after two days and puts a call on your list after four. Stops when the deal closes or they write back.",
+    trigger: on("proposal_sent"),
+    stopOnReply: true,
+    stopOnBooked: true,
+    steps: () => [
+      step("wait", { minutes: 2880 }),
+      step("if", {
+        rules: [{ field: "openDeal", op: "yes", value: "" }],
+        yes: [
+          step("email", { subject: "Any questions about the proposal?", body: "Hi {{first_name}},\n\nI wanted to check whether anything in the proposal needs changing. Reply here with your questions, or call me at {{my_phone}}.\n\n{{my_name}}" }),
+          step("wait", { minutes: 2880 }),
+          step("if", { rules: [{ field: "openDeal", op: "yes", value: "" }], yes: [step("todo", { title: "Call about the proposal", hours: 4 }), step("call_back", { hours: 0 })], no: [] }),
+        ],
+        no: [],
+      }),
+    ],
   },
   {
     key: "won",

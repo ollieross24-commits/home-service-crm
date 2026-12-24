@@ -6,6 +6,8 @@ import { aiReady } from "@/server/domain/ai";
 import { clientOfProspect } from "@/server/domain/clients";
 import { can } from "@/server/domain/_core/actor";
 import { PageHeader } from "@/components/ui/misc";
+import { formatInTz } from "@/lib/dates";
+import { shownStatus } from "@/lib/proposals";
 import { requireOutboundPage } from "../../gate";
 import { ProspectView } from "./prospect-view";
 
@@ -39,6 +41,7 @@ export default async function ProspectPage({ params }: { params: Promise<{ id: s
         templates={scripts.filter((s) => s.kind === "email" || s.kind === "text").map((s) => ({ id: s.id, kind: s.kind, title: s.title, body: s.body }))}
         meetings={d.meetings.map((m) => ({ id: m.id, title: m.title, startsAt: m.startsAt.toISOString(), host: m.host }))}
         types={types.filter((t) => t.active).map((t) => ({ id: t.id, key: t.key, name: t.name }))}
+        proposals={d.proposals.map((x) => ({ id: x.id, number: x.number, title: x.title, shown: shownStatus(x, formatInTz(new Date(), actor.timezone, "yyyy-MM-dd")) }))}
         runs={d.runs.map((r) => ({ ...r, dueAt: r.dueAt.toISOString(), createdAt: r.createdAt.toISOString() }))}
         workflows={workflows.filter((w) => w.enabledAt).map((w) => ({ id: w.id, name: w.name }))}
         links={links.map((l) => ({ key: l.key, name: l.name }))}

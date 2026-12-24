@@ -20,6 +20,20 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-proposals",
+    date: "2026-12-24",
+    title: "Proposals they can sign",
+    summary: "For the outbound agency: send a price with one-time and monthly parts, and get it signed online.",
+    items: [
+      "Start from a ready-made proposal for a website, ads or a Squall account, or save your own as templates.",
+      "Send it by email or text, or copy the link. You're told when they first open it.",
+      "They pick any extras, sign with a finger or mouse, and keep the page as their copy.",
+      "Signing wins the deal. One button then makes the customer and a draft invoice.",
+      "Workflows can start when a proposal is sent, opened, signed or turned down. There's a ready-made one that follows up on unsigned proposals.",
+    ],
+    href: "/outbound/proposals",
+  },
+  {
     id: "2026-12-landing-pages",
     date: "2026-12-24",
     title: "Landing pages and forms",

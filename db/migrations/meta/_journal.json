@@ -624,6 +624,13 @@
       "when": 1798094054769,
       "tag": "0088_outbound_pages",
       "breakpoints": true
+    },
+    {
+      "idx": 89,
+      "version": "7",
+      "when": 1798094777101,
+      "tag": "0089_outbound_proposals",
+      "breakpoints": true
     }
   ]
 }
