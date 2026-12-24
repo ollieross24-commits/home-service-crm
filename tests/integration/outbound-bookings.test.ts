@@ -2,9 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { systemDb } from "@/server/db/client";
 import { outboundBookings, outboundDeals, outboundMessages, outboundProspects } from "@/server/db/schema";
-import { addProspect, blockTime, bookForProspect, bookPublic, finishMeeting, guestCancel, guestMove, listBookings, meetingByToken, meetingIcs, meetingsForFeed, moveSlots, publicBookingPage, publicSlots, saveBookingType, unblockTime } from "@/server/domain/outbound";
+import { addProspect, blockTime, bookForProspect, bookPublic, cancelGroup, finishGroup, finishMeeting, guestCancel, guestMove, listBookings, meetingByToken, meetingIcs, meetingsForFeed, moveSlots, publicBookingPage, publicPlaces, publicSlots, saveBookingType, unblockTime } from "@/server/domain/outbound";
 import { intakeProspect, plainName } from "@/server/domain/outbound/intake";
 import { visitorCtx } from "@/server/domain/outbound/gate";
+import { calendarFeedFor, rotateCalendarFeed } from "@/server/domain/calendar/feed";
 import { withSystemTenant } from "@/server/db/client";
 import { signId } from "@/server/security/signed";
 import { OFFICE_HOURS, dayKey, isFree, openStarts, type SlotRules } from "@/lib/booking-slots";
@@ -171,5 +172,176 @@ describe("what visitors type", () => {
     await addProspect.orThrow(a.actor, { company: "First", email: "first@x.test", phone: "902-555-0188" } as never);
     const r = await withSystemTenant({ organizationId: a.organizationId }, (tx) => intakeProspect(visitorCtx(tx, a.organizationId), { name: "New", email: "second@x.test", phone: "902-555-0188", source: "t", consentNote: "t" }));
     expect(r.isNew).toBe(true);
+  });
+});
+
+describe("groups", () => {
+  const group = (a: Awaited<ReturnType<typeof createAgency>>, o: Record<string, unknown> = {}) => type(a, { name: "Workshop", minutes: 60, stepMinutes: 60, how: "video", place: "https://meet.example.test/x", seats: 3, reminders: [], ...o });
+  const rows = (org: string) => systemDb().select().from(outboundBookings).where(and(eq(outboundBookings.organizationId, org), eq(outboundBookings.status, "booked")));
+  const left = async (slug: string, at: string) => (await publicPlaces(slug, ...window())).find((s) => s.at === at)?.left;
+
+  it("fills up one meeting, counts the places down, then takes no more", async () => {
+    const a = await createAgency();
+    const { slug } = await group(a);
+    const other = await type(a);
+    const at = (await publicSlots(slug, ...window())).at(-1)!;
+    expect(await left(slug, at)).toBe(3);
+    const first = await bookPublic(slug, guest(at));
+    expect(await left(slug, at)).toBe(2);
+    // Another kind of meeting can't land on top of it.
+    expect(await publicSlots(other.slug, ...window())).not.toContain(at);
+    await expect(bookPublic(other.slug, guest(at))).rejects.toThrow(/just took that time/);
+    await bookPublic(slug, guest(at));
+    await bookPublic(slug, guest(at));
+    expect(await left(slug, at)).toBeUndefined();
+    await expect(bookPublic(slug, guest(at))).rejects.toThrow(/just took that time/);
+    const all = await rows(a.organizationId);
+    expect(new Set(all.map((b) => `${b.slot}|${b.hostId}`)).size).toBe(1);
+    // Somebody drops out, and their place opens up.
+    await guestCancel(first.token, "");
+    expect(await left(slug, at)).toBe(1);
+    expect(JSON.stringify([await publicPlaces(slug, ...window()), await publicBookingPage(slug)])).not.toMatch(/Gail|902/);
+  });
+
+  it("ten people racing for three places: three get in", async () => {
+    const a = await createAgency();
+    const { slug } = await group(a);
+    const at = (await publicSlots(slug, ...window())).at(-1)!;
+    const got = await Promise.allSettled(Array.from({ length: 10 }, (_, i) => bookPublic(slug, guest(at, { phone: `902555${String(2000 + i)}` }))));
+    expect(got.filter((r) => r.status === "fulfilled")).toHaveLength(3);
+    expect(await rows(a.organizationId)).toHaveLength(3);
+  });
+
+  it("fills one host's meeting before starting another, and counts a group as one a day", async () => {
+    const a = await createAgency();
+    const { actor: mate } = await addMember(a.actor, "sales", "Sam Rep");
+    const { slug } = await group(a, { hostIds: [a.owner.id, mate.userId], seats: 2, dailyMax: 1 });
+    const at = (await publicSlots(slug, ...window())).at(-1)!;
+    expect(await left(slug, at)).toBe(4);
+    for (let i = 0; i < 4; i++) await bookPublic(slug, guest(at));
+    const hosts = (await rows(a.organizationId)).map((b) => b.hostId);
+    expect(new Set(hosts.slice(0, 2)).size).toBe(1);
+    expect(new Set(hosts.slice(2)).size).toBe(1);
+    expect(new Set(hosts).size).toBe(2);
+    // Both have had their one meeting that day.
+    const day = dayKey(new Date(at), "America/Halifax");
+    expect((await publicSlots(slug, ...window())).filter((s) => dayKey(new Date(s), "America/Halifax") === day)).toEqual([]);
+  });
+
+  it("moving takes a place in the new group, and changing the length later doesn't break one that has people", async () => {
+    const a = await createAgency();
+    const { id, slug } = await group(a);
+    const slots = await publicSlots(slug, ...window());
+    const [to, from] = [slots.at(-1)!, slots.at(-3)!];
+    const { token } = await bookPublic(slug, guest(from));
+    await bookPublic(slug, guest(to));
+    await group(a, { id, minutes: 90 });
+    await guestMove(token, to);
+    expect(await left(slug, to)).toBe(1);
+    const all = await rows(a.organizationId);
+    expect(new Set(all.map((b) => b.slot)).size).toBe(1);
+    expect(new Set(all.map((b) => b.endsAt.getTime())).size).toBe(1);
+    // Back to one at a time: the group that's there keeps its people and takes nobody else.
+    await group(a, { id, seats: 1 });
+    await expect(bookPublic(slug, guest(to))).rejects.toThrow(/just took that time/);
+  });
+
+  it("is called off for everybody at once, by this business only", async () => {
+    const a = await createAgency();
+    const { slug } = await group(a);
+    const slots = await publicSlots(slug, ...window());
+    const at = slots.at(-1)!;
+    await bookPublic(slug, guest(at));
+    await bookPublic(slug, guest(at));
+    await bookPublic(slug, guest(slots.at(-3)!));
+    const [one] = (await rows(a.organizationId)).filter((b) => b.startsAt.toISOString() === at);
+    const b = await createAgency(`Other ${Math.random()}`);
+    await expect(cancelGroup(b.actor, { id: one.id })).rejects.toThrow(/not found/i);
+    mail.sent.length = 0;
+    expect(await cancelGroup(a.actor, { id: one.id, reason: "The room flooded" })).toEqual({ people: 2 });
+    expect(mail.sent.filter((m) => /^Canceled: Workshop/.test(m.subject) && m.html.includes("The room flooded"))).toHaveLength(2);
+    expect(await rows(a.organizationId)).toHaveLength(1);
+    expect(await left(slug, at)).toBe(3);
+    await expect(cancelGroup(a.actor, { id: one.id })).rejects.toThrow(/already canceled/);
+    const solo = await type(a);
+    const alone = (await publicSlots(solo.slug, ...window()))[0];
+    await bookPublic(solo.slug, guest(alone));
+    const [x] = (await rows(a.organizationId)).filter((r) => r.typeId === solo.id);
+    await expect(cancelGroup(a.actor, { id: x.id })).rejects.toThrow(/not found/i);
+  });
+
+  it("goes through while people in it are canceling and moving", async () => {
+    const a = await createAgency();
+    const { slug } = await group(a, { seats: 6 });
+    const slots = await publicSlots(slug, ...window());
+    const [at, to] = [slots.at(-1)!, slots.at(-4)!];
+    const tokens: string[] = [];
+    for (let i = 0; i < 6; i++) tokens.push((await bookPublic(slug, guest(at, { phone: `902555${3000 + i}` }))).token);
+    const [one] = await rows(a.organizationId);
+    const [all, ...rest] = await Promise.allSettled([cancelGroup(a.actor, { id: one.id }), ...tokens.map((t, i) => (i % 2 ? guestMove(t, to) : guestCancel(t, "")))]);
+    expect(all.status).toBe("fulfilled");
+    // Whoever came second hears why. Nobody is stuck in between.
+    for (const r of rest) if (r.status === "rejected") expect(String(r.reason)).toMatch(/already canceled/);
+    expect((await rows(a.organizationId)).filter((b) => b.startsAt.toISOString() === at)).toEqual([]);
+  });
+
+  it("can keep the time closed after calling it off", async () => {
+    const a = await createAgency();
+    const { slug } = await group(a);
+    const at = (await publicSlots(slug, ...window())).at(-1)!;
+    await bookPublic(slug, guest(at));
+    const [one] = await rows(a.organizationId);
+    await cancelGroup(a.actor, { id: one.id, close: true });
+    expect(await publicSlots(slug, ...window())).not.toContain(at);
+    const { upcoming } = await listBookings(a.actor);
+    expect(upcoming.map((b) => [b.status, b.title])).toEqual([["blocked", "Workshop, canceled"]]);
+  });
+
+  it("tells everybody the same place, even when the page changes in between", async () => {
+    const a = await createAgency();
+    const { id, slug } = await group(a);
+    const at = (await publicSlots(slug, ...window())).at(-1)!;
+    await bookPublic(slug, guest(at));
+    await group(a, { id, name: "New name", place: "https://meet.example.test/other" });
+    await bookPublic(slug, guest(at));
+    expect(new Set((await rows(a.organizationId)).map((b) => `${b.title} ${b.place}`))).toEqual(new Set(["Workshop https://meet.example.test/x"]));
+  });
+
+  it("the team can't put somebody in twice, and marks everybody left as shown up at once", async () => {
+    const a = await createAgency();
+    const { id, slug } = await group(a);
+    const at = (await publicSlots(slug, ...window())).at(-1)!;
+    await bookPublic(slug, guest(at));
+    await bookPublic(slug, guest(at));
+    await bookPublic(slug, guest(at));
+    const all = await rows(a.organizationId);
+    await guestCancel(signId("meeting", all[2].id), "");
+    await expect(bookForProspect(a.actor, { prospectId: all[0].prospectId!, typeId: id, at })).rejects.toThrow(/already have a place/);
+    await expect(finishGroup.orThrow(a.actor, { id: all[0].id })).rejects.toThrow(/hasn't started/);
+    await systemDb().update(outboundBookings).set({ startsAt: new Date(Date.now() - 7200_000), endsAt: new Date(Date.now() - 3600_000) }).where(eq(outboundBookings.organizationId, a.organizationId));
+    const b = await createAgency(`Other ${Math.random()}`);
+    await expect(finishGroup.orThrow(b.actor, { id: all[0].id })).rejects.toThrow(/not found/i);
+    await finishMeeting.orThrow(a.actor, { id: all[0].id, status: "no_show" });
+    expect(await finishGroup.orThrow(a.actor, { id: all[0].id })).toEqual({ people: 1 });
+    const after = await systemDb().select({ id: outboundBookings.id, status: outboundBookings.status }).from(outboundBookings).where(eq(outboundBookings.organizationId, a.organizationId));
+    expect(Object.fromEntries(after.map((r) => [r.id, r.status]))).toEqual({ [all[0].id]: "no_show", [all[1].id]: "done", [all[2].id]: "canceled" });
+  });
+
+  it("is one entry on the host's own calendar, with who's coming inside", async () => {
+    const a = await createAgency();
+    const { slug } = await group(a);
+    const at = (await publicSlots(slug, ...window())).at(-1)!;
+    await bookPublic(slug, guest(at));
+    await bookPublic(slug, guest(at));
+    const url = (await rotateCalendarFeed.orThrow(a.actor, {})).url;
+    const ics = (await calendarFeedFor(url.split("/api/calendar/")[1].replace(/\.ics$/, "")))!;
+    expect(ics.match(/BEGIN:VEVENT/g)).toHaveLength(1);
+    expect(ics).toContain("SUMMARY:Workshop: 2 people");
+  });
+
+  it("needs somewhere to meet, and a sensible size", async () => {
+    const a = await createAgency();
+    await expect(group(a, { how: "phone" })).rejects.toThrow(/video or in person/);
+    for (const seats of [0, 101, 2.5]) await expect(group(a, { seats })).rejects.toThrow();
   });
 });

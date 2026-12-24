@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
-import { Copy, Lock, MapPin, Phone, Plus, Video } from "lucide-react";
+import { ChevronRight, Copy, Lock, MapPin, Phone, Plus, Video } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -10,17 +10,19 @@ import { Dialog, DialogBody, DialogContent, DialogFooter } from "@/components/ui
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { EmptyState, PageHeader } from "@/components/ui/misc";
+import { Checkbox } from "@/components/ui/switch";
 import { DAYS, DAY_LABEL, MEET_HOW, OFFICE_HOURS, type MeetHow } from "@/lib/booking-slots";
 import { formatInTz, timeRangeInTz } from "@/lib/dates";
 import { QrDialog } from "@/components/crm/qr-dialog";
 import { formatPhone } from "@/lib/phone";
 import { isoToLocalInput, localInputToIso } from "@/lib/tz-input";
 import { useRun } from "@/lib/use-run";
-import { blockAction, cancelBookingAction, finishMeetingAction, unblockAction } from "./actions";
+import { cn } from "@/lib/utils";
+import { blockAction, cancelBookingAction, cancelGroupAction, finishGroupAction, finishMeetingAction, unblockAction } from "./actions";
 import { BusyCard, type MyCalendar } from "./busy-card";
 import { TypeDialog, type TypeRow } from "./type-dialog";
 
-type Row = { id: string; title: string; startsAt: string; endsAt: string; how: string; place: string | null; status: string; answers: { label: string; answer: string }[]; cancelReason: string | null; host: string | null; mine: boolean; prospectId: string | null; who: string | null; company: string | null; phone: string | null };
+type Row = { id: string; title: string; startsAt: string; endsAt: string; how: string; place: string | null; status: string; answers: { label: string; answer: string }[]; cancelReason: string | null; /** Shared by everybody in the same group meeting. */ group: string | null; seats: number | null; host: string | null; mine: boolean; prospectId: string | null; who: string | null; company: string | null; phone: string | null };
 const HOW_ICON: Record<string, typeof Phone> = { phone: Phone, video: Video, in_person: MapPin };
 const STATE: Record<string, { label: string; tone: "success" | "danger" | "neutral" }> = { done: { label: "Showed up", tone: "success" }, no_show: { label: "No-show", tone: "danger" }, canceled: { label: "Canceled", tone: "neutral" } };
 
@@ -43,19 +45,26 @@ export function BookingsView({ types, upcoming, past, owners, calendars, base, m
   const [type, setType] = useState<TypeRow | null>(null);
   const [qr, setQr] = useState<TypeRow | null>(null);
   const [block, setBlock] = useState<{ title: string; startsAt: string; endsAt: string } | null>(null);
-  const [cancel, setCancel] = useState<{ row: Row; why: string } | null>(null);
-  const fresh = (): TypeRow => ({ id: undefined, slug: "", name: "", description: "", minutes: 30, stepMinutes: 30, how: "phone", place: "", hostIds: [me], hours: OFFICE_HOURS, bufferMinutes: 0, noticeHours: 4, horizonDays: 30, dailyMax: null, questions: [], reminders: [{ minutes: 1440, channel: "email" }, { minutes: 60, channel: "sms" }], active: true });
+  const [cancel, setCancel] = useState<{ row: Row; why: string; /** Everybody in the group. */ all?: number; /** Don't offer the time again. */ close?: boolean } | null>(null);
+  const fresh = (): TypeRow => ({ id: undefined, slug: "", name: "", description: "", minutes: 30, stepMinutes: 30, how: "phone", place: "", hostIds: [me], hours: OFFICE_HOURS, bufferMinutes: 0, noticeHours: 4, horizonDays: 30, dailyMax: null, seats: 1, questions: [], reminders: [{ minutes: 1440, channel: "email" }, { minutes: 60, channel: "sms" }], active: true });
   const ask = past.filter((b) => b.status === "booked");
   const old = past.filter((b) => b.status !== "booked");
   const days = [...new Set(upcoming.map((b) => formatInTz(b.startsAt, tz, "yyyy-MM-dd")))];
   const copy = (text: string, what: string) => void navigator.clipboard.writeText(text).then(() => toast.success(`${what} copied`), () => toast.error("Couldn't copy. Select the address instead."));
 
-  const line = (b: Row, extra?: React.ReactNode) => {
+  /** In a group's own list the time, title and place are said once above it. */
+  const line = (b: Row, extra?: React.ReactNode, inGroup = false) => {
     const Icon = b.status === "blocked" ? Lock : HOW_ICON[b.how] ?? Phone;
+    const sameDay = formatInTz(b.startsAt, tz, "yyyy-MM-dd") === formatInTz(b.endsAt, tz, "yyyy-MM-dd");
+    const when = b.status === "blocked" && !sameDay ? `To ${formatInTz(b.endsAt, tz, "EEE MMM d")}` : b.status === "blocked" || (b.status === "booked" && !ask.includes(b)) ? timeRangeInTz(b.startsAt, b.endsAt, tz) : formatInTz(b.startsAt, tz, "EEE MMM d, h:mm a");
     return (
-      <li key={b.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3 text-[13.5px]">
-        <span className="w-32 shrink-0 tabular-nums">{b.status === "booked" && !ask.includes(b) ? timeRangeInTz(b.startsAt, b.endsAt, tz) : b.status === "blocked" ? (formatInTz(b.startsAt, tz, "yyyy-MM-dd") === formatInTz(b.endsAt, tz, "yyyy-MM-dd") ? timeRangeInTz(b.startsAt, b.endsAt, tz) : `To ${formatInTz(b.endsAt, tz, "EEE MMM d")}`) : formatInTz(b.startsAt, tz, "EEE MMM d, h:mm a")}</span>
-        <Icon className="size-4 shrink-0 text-muted-foreground" aria-label={b.status === "blocked" ? "Blocked" : MEET_HOW[b.how as MeetHow]} />
+      <li key={b.id} className={cn("flex flex-wrap items-center gap-x-4 gap-y-2 text-[13.5px]", inGroup ? "py-2" : "px-5 py-3")}>
+        {!inGroup && (
+          <>
+            <span className="w-32 shrink-0 tabular-nums">{when}</span>
+            <Icon className="size-4 shrink-0 text-muted-foreground" aria-label={b.status === "blocked" ? "Blocked" : MEET_HOW[b.how as MeetHow]} />
+          </>
+        )}
         <span className="min-w-0 flex-1 basis-40">
           {b.prospectId ? (
             <Link href={`/outbound/prospects/${b.prospectId}`} className="font-medium hover:underline">
@@ -64,12 +73,63 @@ export function BookingsView({ types, upcoming, past, owners, calendars, base, m
           ) : (
             <span className="font-medium">{b.title}</span>
           )}
-          <span className="block truncate text-[12.5px] text-muted-foreground">{[b.prospectId ? b.title : null, b.company !== b.who ? b.company : null, !b.mine ? b.host : null, b.cancelReason].filter(Boolean).join(", ")}</span>
+          <span className="block truncate text-[12.5px] text-muted-foreground">{[b.prospectId && !inGroup ? b.title : null, b.company !== b.who ? b.company : null, !b.mine && !inGroup ? b.host : null, b.cancelReason].filter(Boolean).join(", ")}</span>
         </span>
         {extra}
       </li>
     );
   };
+
+  const group = (all: Row[], when: string, actions: React.ReactNode, each: (b: Row) => React.ReactNode) => {
+    const [b] = all;
+    const Icon = HOW_ICON[b.how] ?? Video;
+    return (
+      <li key={b.group} className="px-5 py-3 text-[13.5px]">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <span className="w-32 shrink-0 tabular-nums">{when}</span>
+          <Icon className="size-4 shrink-0 text-muted-foreground" aria-label={MEET_HOW[b.how as MeetHow]} />
+          <span className="min-w-0 flex-1 basis-40">
+            <span className="font-medium">{b.title}</span>
+            {!b.mine && b.host && <span className="block text-[12.5px] text-muted-foreground">{b.host}</span>}
+          </span>
+          {actions}
+        </div>
+        <details className="group mt-1 sm:ml-44" open={all.length <= 5}>
+          <summary className="inline-flex min-h-8 cursor-pointer list-none items-center gap-1 text-[12.5px] text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">
+            <ChevronRight className="size-3.5 transition-transform group-open:rotate-90" />
+            {ask.includes(b) ? `${all.length} to mark` : b.seats && b.seats > 1 ? `${all.length} of ${b.seats} places taken` : `${all.length} coming`}
+          </summary>
+          <ul className="divide-y divide-border">{all.map((x) => line(x, each(x), true))}</ul>
+        </details>
+      </li>
+    );
+  };
+  /** Rows in order, with everybody in one group under the first of them. */
+  const grouped = (rows: Row[]) => rows.filter((b, i) => !b.group || rows.findIndex((x) => x.group === b.group) === i).map((b) => (b.group ? rows.filter((x) => x.group === b.group) : [b]));
+  const showed = (b: Row) =>
+    canEdit && (
+      <span className="flex gap-1.5">
+        <Button size="sm" variant="secondary" disabled={pending} onClick={() => run(() => finishMeetingAction(b.id, "done", b.prospectId))}>
+          Yes
+        </Button>
+        <Button size="sm" variant="secondary" disabled={pending} onClick={() => run(() => finishMeetingAction(b.id, "no_show", b.prospectId))}>
+          No
+        </Button>
+      </span>
+    );
+  const join = (b: Row) =>
+    b.how === "video" &&
+    b.place && (
+      <a href={b.place} target="_blank" rel="noreferrer" className={buttonVariants({ size: "sm", variant: "secondary" })}>
+        Join
+      </a>
+    );
+  const cancelOne = (b: Row) =>
+    canEdit && (
+      <Button size="sm" variant="ghost" onClick={() => setCancel({ row: b, why: "" })}>
+        Cancel
+      </Button>
+    );
 
   return (
     <>
@@ -95,20 +155,19 @@ export function BookingsView({ types, upcoming, past, owners, calendars, base, m
             <Card>
               <CardHeader title="Did they show up?" />
               <ul className="divide-y divide-border">
-                {ask.map((b) =>
-                  line(
-                    b,
-                    canEdit && (
-                      <span className="flex gap-1.5">
-                        <Button size="sm" variant="secondary" disabled={pending} onClick={() => run(() => finishMeetingAction(b.id, "done", b.prospectId))}>
-                          Yes
-                        </Button>
-                        <Button size="sm" variant="secondary" disabled={pending} onClick={() => run(() => finishMeetingAction(b.id, "no_show", b.prospectId))}>
-                          No
-                        </Button>
-                      </span>
-                    ),
-                  ),
+                {grouped(ask).map((all) =>
+                  all[0].group
+                    ? group(
+                        all,
+                        formatInTz(all[0].startsAt, tz, "EEE MMM d, h:mm a"),
+                        canEdit && (
+                          <Button size="sm" variant="secondary" disabled={pending} onClick={() => run(() => finishGroupAction(all[0].id))}>
+                            {all.length === 1 ? "Showed up" : `All ${all.length} showed up`}
+                          </Button>
+                        ),
+                        showed,
+                      )
+                    : line(all[0], showed(all[0])),
                 )}
               </ul>
             </Card>
@@ -122,38 +181,43 @@ export function BookingsView({ types, upcoming, past, owners, calendars, base, m
                 <section key={d} aria-label={formatInTz(`${d}T12:00:00Z`, "UTC", "EEEE, MMMM d")}>
                   <h3 className="border-b border-t border-border bg-surface-2/50 px-5 py-1.5 text-[12.5px] font-medium text-muted-foreground first:border-t-0">{formatInTz(`${d}T12:00:00Z`, "UTC", "EEEE, MMMM d")}</h3>
                   <ul className="divide-y divide-border">
-                    {upcoming
-                      .filter((b) => formatInTz(b.startsAt, tz, "yyyy-MM-dd") === d)
-                      .map((b) =>
-                        line(
-                          b,
-                          b.status === "blocked" ? (
-                            canEdit && (
-                              <Button size="sm" variant="ghost" disabled={pending} onClick={() => run(() => unblockAction(b.id))}>
-                                Open it again
+                    {grouped(upcoming.filter((b) => formatInTz(b.startsAt, tz, "yyyy-MM-dd") === d)).map((all) => {
+                      const [b] = all;
+                      if (b.group)
+                        return group(
+                          all,
+                          timeRangeInTz(b.startsAt, b.endsAt, tz),
+                          <span className="flex gap-1.5">
+                            {join(b)}
+                            {canEdit && (
+                              <Button size="sm" variant="ghost" onClick={() => setCancel({ row: b, why: "", all: all.length, close: true })}>
+                                Cancel for everyone
                               </Button>
-                            )
-                          ) : (
-                            <span className="flex gap-1.5">
-                              {b.how === "phone" && b.phone && (
-                                <a href={`tel:+1${b.phone}`} className={buttonVariants({ size: "sm", variant: "secondary" })}>
-                                  {formatPhone(b.phone)}
-                                </a>
-                              )}
-                              {b.how === "video" && b.place && (
-                                <a href={b.place} target="_blank" rel="noreferrer" className={buttonVariants({ size: "sm", variant: "secondary" })}>
-                                  Join
-                                </a>
-                              )}
-                              {canEdit && (
-                                <Button size="sm" variant="ghost" onClick={() => setCancel({ row: b, why: "" })}>
-                                  Cancel
-                                </Button>
-                              )}
-                            </span>
-                          ),
+                            )}
+                          </span>,
+                          cancelOne,
+                        );
+                      return line(
+                        b,
+                        b.status === "blocked" ? (
+                          canEdit && (
+                            <Button size="sm" variant="ghost" disabled={pending} onClick={() => run(() => unblockAction(b.id))}>
+                              Open it again
+                            </Button>
+                          )
+                        ) : (
+                          <span className="flex gap-1.5">
+                            {b.how === "phone" && b.phone && (
+                              <a href={`tel:+1${b.phone}`} className={buttonVariants({ size: "sm", variant: "secondary" })}>
+                                {formatPhone(b.phone)}
+                              </a>
+                            )}
+                            {join(b)}
+                            {cancelOne(b)}
+                          </span>
                         ),
-                      )}
+                      );
+                    })}
                   </ul>
                 </section>
               ))
@@ -180,7 +244,7 @@ export function BookingsView({ types, upcoming, past, owners, calendars, base, m
                     <div className="min-w-0">
                       <p className="text-[14px] font-medium">{t.name}</p>
                       <p className="text-[12.5px] text-muted-foreground">
-                        {t.minutes} minutes, {MEET_HOW[t.how].toLowerCase()}. {span(t)}.
+                        {t.minutes} minutes, {MEET_HOW[t.how].toLowerCase()}{t.seats > 1 ? `, up to ${t.seats} people` : ""}. {span(t)}.
                       </p>
                     </div>
                     {!t.active && <Badge>Off</Badge>}
@@ -244,17 +308,26 @@ export function BookingsView({ types, upcoming, past, owners, calendars, base, m
 
       <Dialog open={!!cancel} onOpenChange={(o) => !o && setCancel(null)}>
         {cancel && (
-          <DialogContent size="sm" title={`Cancel ${cancel.row.title}?`} description={`${cancel.row.who} gets an email saying it's canceled.`}>
+          <DialogContent size="sm" title={cancel.all ? `Cancel "${cancel.row.title}" for everyone?` : `Cancel ${cancel.row.title}?`} description={cancel.all ? `${cancel.all === 1 ? "1 person gets" : `${cancel.all} people get`} an email saying it's canceled.` : `${cancel.row.who} gets an email saying it's canceled.`}>
             <DialogBody>
               <Field label="A line for them" htmlFor="cb-why" hint="Optional.">
                 <Input id="cb-why" value={cancel.why} onChange={(e) => setCancel({ ...cancel, why: e.target.value })} maxLength={500} />
               </Field>
+              {cancel.all && (
+                <label className="mt-4 flex items-start gap-2 text-[13.5px]">
+                  <Checkbox className="mt-0.5" checked={cancel.close} onCheckedChange={(c) => setCancel({ ...cancel, close: c === true })} />
+                  <span>
+                    Keep this time closed
+                    <span className="block text-[12.5px] text-muted-foreground">Otherwise the booking page offers it again right away.</span>
+                  </span>
+                </label>
+              )}
             </DialogBody>
             <DialogFooter>
               <Button variant="secondary" onClick={() => setCancel(null)}>
                 Keep it
               </Button>
-              <Button variant="danger" loading={pending} onClick={() => run(() => cancelBookingAction(cancel.row.id, cancel.why, cancel.row.prospectId), () => setCancel(null))}>
+              <Button variant="danger" loading={pending} onClick={() => run(() => (cancel.all ? cancelGroupAction(cancel.row.id, cancel.why, !!cancel.close) : cancelBookingAction(cancel.row.id, cancel.why, cancel.row.prospectId)), () => setCancel(null))}>
                 Cancel meeting
               </Button>
             </DialogFooter>

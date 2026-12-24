@@ -1,4 +1,5 @@
 // Booking pages: meeting types prospects can pick a time for, and the meetings themselves.
+import { sql } from "drizzle-orm";
 import { boolean, index, integer, jsonb, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import type { Hours, Question, Reminder } from "@/lib/booking-slots";
 import { id, timestamps, tstz } from "./_helpers";
@@ -35,6 +36,8 @@ export const outboundBookingTypes = pgTable(
     noticeHours: integer("notice_hours").notNull().default(4),
     horizonDays: integer("horizon_days").notNull().default(30),
     dailyMax: integer("daily_max"),
+    /** How many people fit in one time. Above 1 they all come to the same meeting. */
+    seats: integer("seats").notNull().default(1),
     questions: jsonb("questions").$type<Question[]>().notNull().default([]),
     reminders: jsonb("reminders").$type<Reminder[]>().notNull().default([]),
     active: boolean("active").notNull().default(true),
@@ -43,7 +46,10 @@ export const outboundBookingTypes = pgTable(
   (t) => [uniqueIndex("outbound_booking_types_slug_uq").on(t.slug), uniqueIndex("outbound_booking_types_key_uq").on(t.organizationId, t.key)],
 );
 
-/** One meeting, or a stretch of time someone blocked off. Two that overlap for the same person can't be saved. */
+/**
+ * One person's place in a meeting, or a stretch of time someone blocked off. Two that overlap for the same host can't be
+ * saved, unless they share a `slot`: then they're places in the same group meeting.
+ */
 export const outboundBookings = pgTable(
   "outbound_bookings",
   {
@@ -68,11 +74,13 @@ export const outboundBookings = pgTable(
     textOk: boolean("text_ok").notNull().default(false),
     /** page | team */
     source: text("source").notNull().default("page"),
+    /** "<type>|<start>" for a group meeting, otherwise its own random value. */
+    slot: text("slot").notNull().default(sql`gen_random_uuid()::text`),
     cancelReason: text("cancel_reason"),
     moved: integer("moved").notNull().default(0),
     ...timestamps(),
   },
-  (t) => [index("outbound_bookings_org_idx").on(t.organizationId, t.startsAt), index("outbound_bookings_host_idx").on(t.hostId, t.startsAt), index("outbound_bookings_prospect_idx").on(t.prospectId)],
+  (t) => [index("outbound_bookings_org_idx").on(t.organizationId, t.startsAt), index("outbound_bookings_host_idx").on(t.hostId, t.startsAt), index("outbound_bookings_prospect_idx").on(t.prospectId), index("outbound_bookings_slot_idx").on(t.slot)],
 );
 
 /**

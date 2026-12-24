@@ -47,6 +47,18 @@ export async function cancelBookingAction(id: string, reason: string, prospectId
     return done("Meeting canceled", prospectId);
   });
 }
+export async function cancelGroupAction(id: string, reason: string, close: boolean): Promise<ActionState> {
+  return safeAction(async () => {
+    const { people } = await o.cancelGroup(await requireActor(), { id: String(id), reason: String(reason), close: close === true });
+    return done(people === 1 ? "Meeting canceled. 1 person is told" : `Meeting canceled. ${people} people are told`);
+  });
+}
+export async function finishGroupAction(id: string): Promise<ActionState> {
+  return safeAction(async () => {
+    const { people } = await o.finishGroup.orThrow(await requireActor(), { id: String(id) });
+    return done(people === 1 ? "1 person marked as shown up" : `${people} people marked as shown up`);
+  });
+}
 export async function teamSlotsAction(typeId: string, from: string, to: string): Promise<string[]> {
   return o.teamSlots(await requireActor(), String(typeId), String(from), String(to));
 }

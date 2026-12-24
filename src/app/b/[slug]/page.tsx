@@ -26,7 +26,7 @@ export default async function BookingPage({ params, searchParams }: Props) {
         </div>
         <h1 className="text-[28px] font-semibold leading-tight tracking-tight">{f.type.name}</h1>
         <p className="mt-1.5 text-[15px] text-muted-foreground">
-          {f.type.minutes} minutes, {MEET_HOW[f.type.how as MeetHow].toLowerCase()}
+          {f.type.minutes} minutes, {MEET_HOW[f.type.how as MeetHow].toLowerCase()}{f.type.group && ", with other people"}
         </p>
         {f.type.description && <p className="mt-3 max-w-prose whitespace-pre-wrap text-[15px]">{f.type.description}</p>}
       </header>

@@ -10,7 +10,7 @@ import { DAYS, DAY_LABEL, MEET_HOW, REMINDER_TIMES, type Hours, type MeetHow, ty
 import { useRun } from "@/lib/use-run";
 import { deleteTypeAction, saveTypeAction } from "./actions";
 
-export type TypeRow = { id: string | undefined; slug: string; name: string; description: string; minutes: number; stepMinutes: number; how: MeetHow; place: string; hostIds: string[]; hours: Hours; bufferMinutes: number; noticeHours: number; horizonDays: number; dailyMax: number | null; questions: Question[]; reminders: Reminder[]; active: boolean };
+export type TypeRow = { id: string | undefined; slug: string; name: string; description: string; minutes: number; stepMinutes: number; how: MeetHow; place: string; hostIds: string[]; hours: Hours; bufferMinutes: number; noticeHours: number; horizonDays: number; dailyMax: number | null; seats: number; questions: Question[]; reminders: Reminder[]; active: boolean };
 
 const NOTICE = [[0, "No notice"], [1, "1 hour"], [4, "4 hours"], [24, "1 day"], [48, "2 days"], [168, "1 week"]] as const;
 const AHEAD = [[7, "1 week"], [14, "2 weeks"], [30, "30 days"], [60, "60 days"], [90, "90 days"]] as const;
@@ -50,6 +50,10 @@ export function TypeDialog({ value, owners, onClose }: { value: TypeRow; owners:
               </Select>
             </Field>
           </div>
+          <Field label="People per time" htmlFor="ty-seats" hint={v.seats > 1 ? "They all come to the same meeting. The page shows how many places are left, never who else is coming. Set the open hours below to when you hold it." : "More than one makes it a group, like a workshop or a demo."}>
+            <Input id="ty-seats" type="number" inputMode="numeric" min={1} max={100} className="w-24" value={v.seats || ""} onChange={(e) => set("seats", Number(e.target.value))} />
+          </Field>
+          {v.seats > 1 && v.how === "phone" && <p className="text-[13px] text-warning">A group meets by video or in person. Change how you meet.</p>}
           {v.how !== "phone" && (
             <Field label={v.how === "video" ? "Link to join" : "Address"} htmlFor="ty-place" required hint={v.how === "video" ? "Your Google Meet or Zoom room. They see it once they've booked." : undefined}>
               <Input id="ty-place" value={v.place} onChange={(e) => set("place", e.target.value)} placeholder={v.how === "video" ? "https://meet.google.com/abc-defg-hij" : ""} maxLength={500} />
@@ -65,7 +69,7 @@ export function TypeDialog({ value, owners, onClose }: { value: TypeRow; owners:
                   </label>
                 ))}
               </div>
-              {v.hostIds.length > 1 && <p className="mt-1.5 text-[12.5px] text-muted-foreground">Each meeting goes to whoever is free and has the fewest coming up.</p>}
+              {v.hostIds.length > 1 && <p className="mt-1.5 text-[12.5px] text-muted-foreground">{v.seats > 1 ? "Each person holds their own group. One fills up before the next one starts." : "Each meeting goes to whoever is free and has the fewest coming up."}</p>}
               {owners.some((o) => v.hostIds.includes(o.id) && !o.connected) && <p className="mt-1.5 text-[12.5px] text-muted-foreground">No outside calendar connected: {owners.filter((o) => v.hostIds.includes(o.id) && !o.connected).map((o) => o.name).join(", ")}. Each person connects their own on this page.</p>}
             </fieldset>
           )}
@@ -175,7 +179,7 @@ export function TypeDialog({ value, owners, onClose }: { value: TypeRow; owners:
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button loading={pending} disabled={!v.name.trim()} onClick={() => run(() => saveTypeAction({ ...v, hours: Object.fromEntries(DAYS.filter((d) => v.hours[d]?.length).map((d) => [d, v.hours[d]!])) }), onClose)}>
+          <Button loading={pending} disabled={!v.name.trim() || (v.seats > 1 && v.how === "phone")} onClick={() => run(() => saveTypeAction({ ...v, hours: Object.fromEntries(DAYS.filter((d) => v.hours[d]?.length).map((d) => [d, v.hours[d]!])) }), onClose)}>
             Save
           </Button>
         </DialogFooter>
