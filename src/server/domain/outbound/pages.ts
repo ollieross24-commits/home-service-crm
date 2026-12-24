@@ -382,7 +382,7 @@ export async function submitPage(slug: string, raw: z.input<typeof submitInput>,
   if (who) await notifyUser(org.id, who, { type: "outbound.form", title: `${done.p.contactName ?? done.p.company} filled in ${page.name}`, body: normalizePhone(done.p.phone) ? "Call while they're still thinking about it." : "Open their record to answer them.", link: `/outbound/prospects/${done.p.id}` }).catch((e) => console.error(e));
   if (page.form.after === "url" && page.form.url) return { go: page.form.url };
   const site = page.form.after === "report" ? own("website") : null;
-  const report = site ? await visitorReport(org.id, done.p, site).catch((e) => (console.error("website report", e), null)) : null;
+  const report = site ? await visitorReport(org.id, done.p, site, done.isNew ? done.p.city : own("city")).catch((e) => (console.error("website report", e), null)) : null;
   if (report) return { go: report };
   if (done.next) return { go: `/l/${done.next.slug}` };
   // The booking page fills in what we know about a person. Only somebody we just met can be sent there known:

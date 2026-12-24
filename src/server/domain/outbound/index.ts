@@ -288,7 +288,7 @@ export const prospectDetail = (actor: Actor, id: string) =>
   agencyQuery(actor, "leads.view", async (tx) => {
     const prospect = await getProspect(tx, actor, id);
     const org = actor.organizationId;
-    return { prospect, messages: await prospectThread(tx, org, id), meetings: await prospectMeetings(tx, org, id), runs: await prospectRuns(tx, org, id), proposals: await prospectProposals(tx, actor, id), deals: await prospectDeals(tx, actor, id), timeline: await timeline(tx, org, id), tasks: await prospectTasks(tx, org, id), report: await prospectReport(tx, org, id), fields: await fieldsIn(tx, org) };
+    return { prospect, messages: await prospectThread(tx, org, id), meetings: await prospectMeetings(tx, org, id), runs: await prospectRuns(tx, org, id), proposals: await prospectProposals(tx, actor, id), deals: await prospectDeals(tx, actor, id), timeline: await timeline(tx, org, id), tasks: await prospectTasks(tx, org, id), report: await prospectReport(tx, prospect), fields: await fieldsIn(tx, org) };
   });
 
 /**
@@ -312,7 +312,7 @@ export const dialerQueue = (actor: Actor, opts: { listId?: string; limit?: numbe
       .map((r) => ({ r, b: bucket(r), open: inCallingWindow(r.timezone, now) ? 0 : 1 }))
       .sort((a, b) => a.b - b.b || a.open - b.open || (a.r.nextCallAt?.getTime() ?? 0) - (b.r.nextCallAt?.getTime() ?? 0) || a.r.createdAt.getTime() - b.r.createdAt.getTime());
     const top = ranked.slice(0, opts.limit ?? 100);
-    const points = await reportPoints(tx, actor.organizationId, top.map((x) => x.r.id));
+    const points = await reportPoints(tx, actor.organizationId, top.map((x) => x.r));
     return top.map((x) => ({ ...x.r, points: points.get(x.r.id) ?? [], bucket: (x.b === 0 ? "callback" : x.b === 1 ? "follow_up" : "fresh") as "callback" | "follow_up" | "fresh", windowOpen: x.open === 0 }));
   });
 

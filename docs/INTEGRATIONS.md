@@ -82,7 +82,8 @@ Claude vision on uploaded receipt → suggested vendor/date/amount/HST/category;
 ## Website reports (outbound)
 - Squall itself opens the front page of the address, from the server. No outside service, key or cost.
 - It only connects to addresses on the open internet, on the normal web ports. The address is checked at the moment of connecting, and again for each redirect (at most five). It stops after 12 seconds or 2 MB, and sends no cookies or details about you.
-- Limits: 120 checks an hour by people, 600 by workflows, and 200 from landing pages. A visitor can have the same website checked 10 times an hour.
+- Limits: 120 checks an hour by people, 600 by workflows, and 200 from landing pages. The same website is checked for visitors at most 10 times an hour. Workflows check five websites at a time, after everything else that's due.
+- A Facebook page, Google page or other profile isn't checked. The prospect's record says that's all they have.
 - **Unverified against real sites from the build machine**, which can't reach most of the web. Tested with a local web server.
 
 ## Connected apps for outbound (Make or Zapier)

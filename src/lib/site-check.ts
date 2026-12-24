@@ -250,3 +250,10 @@ export const hostOf = (raw: string | null | undefined) => {
   const u = raw ? siteAddress(raw) : null;
   return u ? new URL(u).hostname.replace(/^www\./, "") : null;
 };
+
+const PROFILES: [RegExp, string][] = [[/(^|\.)(facebook|fb)\.com$/, "a Facebook page"], [/(^|\.)instagram\.com$/, "an Instagram page"], [/(^|\.)linkedin\.com$/, "a LinkedIn page"], [/(^|\.)yelp\.(com|ca)$/, "a Yelp page"], [/(^|\.)(tiktok|youtube|nextdoor|x|twitter)\.com$/, "a social media page"], [/(^|\.)linktr\.ee$/, "a page of links"], [/(^|\.)(google\.(com|ca)|goo\.gl|g\.page)$/, "a Google page"]];
+/** Plenty of small businesses use a profile somewhere as their website. There's nothing of theirs to check there. */
+export const profileKind = (url: string): string | null => {
+  const host = hostOf(url);
+  return host ? PROFILES.find(([re]) => re.test(host))?.[1] ?? null : null;
+};

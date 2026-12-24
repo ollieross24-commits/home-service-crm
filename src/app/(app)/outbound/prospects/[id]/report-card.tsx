@@ -49,7 +49,12 @@ export function ReportCard({ id, website, report, canEdit, tz }: { id: string; w
             </Button>
           </form>
         )}
-        {report?.problem && <p className="text-muted-foreground">{report.problem}</p>}
+        {report?.problem && (
+          <p>
+            {report.problem}
+            {report.result && <span className="text-muted-foreground"> This is from the last time it worked.</span>}
+          </p>
+        )}
         {report && n && (
           <>
             <p>

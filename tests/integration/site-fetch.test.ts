@@ -13,6 +13,10 @@ const server = http.createServer((req, res) => {
   if (req.url === "/") return html("<title>Hello</title>", { "x-robots-tag": "noindex" });
   if (req.url === "/gz") return html(zlib.gzipSync("<title>Packed</title>"), { "content-encoding": "gzip" });
   if (req.url === "/bomb") return html(zlib.gzipSync(Buffer.alloc(40_000_000, "a")), { "content-encoding": "gzip" });
+  if (req.url === "/big") return html("b".repeat(5_000_000));
+  if (req.url === "/half") return html(zlib.gzipSync("<title>Most of it</title>".repeat(20_000)).subarray(0, -12), { "content-encoding": "gzip" });
+  if (req.url === "/slow") return void res.writeHead(200, { "content-type": "text/html" }).write("<title>");
+  if (req.url === "/cut") return void res.writeHead(200, { "content-type": "text/html", "content-length": "100" }).write("<title>", () => res.destroy());
   if (req.url === "/latin") return res.writeHead(200, { "content-type": "text/html; charset=iso-8859-1" }).end(Buffer.from("caf\u00e9", "latin1"));
   if (req.url === "/moved") return go("/");
   if (req.url === "/inside") return go("http://inside.test/");
@@ -67,8 +71,11 @@ describe("opening a website somebody typed in", () => {
   });
 
   it("stops at two million characters, also when a small file unpacks to more", async () => {
-    const r = await open("http://site.test/bomb");
-    expect(r.ok && r.page.html.length).toBe(2_000_000);
+    for (const u of ["/bomb", "/big"]) {
+      const r = await open(`http://site.test${u}`);
+      expect(r.ok && r.page.html.length, u).toBe(2_000_000);
+    }
+    expect(await open("http://site.test/half")).toMatchObject({ ok: true, page: { html: expect.stringMatching(/^<title>Most of it/) } });
   });
 
   it("says in plain words why a site couldn't be opened", async () => {
@@ -76,6 +83,8 @@ describe("opening a website somebody typed in", () => {
     expect(await open("http://site.test/pdf")).toMatchObject({ why: expect.stringMatching(/a file/) });
     expect(await open("http://site.test/no")).toMatchObject({ why: expect.stringMatching(/by hand/) });
     expect(await open("http://site.test/gone")).toMatchObject({ why: "The site answered with an error (404)." });
+    expect(await open("http://site.test/cut")).toMatchObject({ why: "The site didn't answer." });
+    expect(await open("http://site.test/slow")).toMatchObject({ why: "The site took more than 12 seconds to answer." });
     expect(await open("http://nowhere.test/")).toMatchObject({ why: "No website was found at that address." });
   });
 });

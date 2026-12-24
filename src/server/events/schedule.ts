@@ -17,6 +17,10 @@ export function scheduleEventProcessing() {
           await settleLeadResponses();
           const { heartbeat } = await import("./heartbeat");
           await heartbeat();
+          // Somebody may be waiting for a website report right now. The heartbeat runs once a minute at most.
+          const { openParkedSites } = await import("@/server/domain/outbound/workflows");
+          const { deliverMessage } = await import("@/server/domain/outbound/messages");
+          for (const id of (await openParkedSites()).sent) await deliverMessage(id);
         });
       } catch {
         // Not inside a request (tests, scripts): the cron endpoint or caller processes events.

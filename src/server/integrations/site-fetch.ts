@@ -84,15 +84,16 @@ function get(url: string, deps: Deps, signal: AbortSignal): Promise<Got> {
           parts.push(d);
           size += d.length;
           if (size >= MAX_BYTES) {
+            // Finished first: closing the connection counts as cut off.
+            finish();
             res.destroy();
             open?.destroy();
-            finish();
           }
         });
         from.on("end", finish);
-        const broken = (e: Error) => (parts.length && size >= MAX_BYTES ? undefined : fail(e));
-        from.on("error", broken);
-        res.on("error", broken);
+        // Browsers show what they could unpack, also when the end is missing.
+        open?.on("error", (e) => (parts.length ? finish() : fail(e)));
+        res.on("error", fail);
         res.on("aborted", () => fail(new Error("cut off")));
       },
     );

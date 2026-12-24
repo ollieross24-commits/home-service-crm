@@ -1,6 +1,6 @@
 import "server-only";
 import { z } from "zod";
-import { and, asc, desc, eq, inArray, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, lte, ne, sql } from "drizzle-orm";
 import { memberships, outboundDeals, outboundMessages, outboundNotes, outboundProspects, outboundStages, outboundWorkflowRuns, outboundWorkflows, tasks } from "@/server/db/schema";
 import { systemDb, withSystemTenant, type Tx } from "@/server/db/client";
 import { STEP_INFO, after, enter, findStep, flat, stepInput, stepProblem, triggerInput, triggerMatches, waitLabel, workflowProblem, MAX_STEPS, type Step } from "@/lib/outbound-workflows";
@@ -238,6 +238,9 @@ export async function onWorkflowEvent(e: WorkflowEvent): Promise<{ started: numb
 
 const wrote = (log: Run["log"], text: string) => [...log, { at: new Date().toISOString(), text: text.slice(0, 200) }].slice(-100);
 
+/** In `attempts`: waiting for its turn to have a website opened. */
+const PARKED = -1;
+
 /** Does this run's steps until it has to wait or it ends. Returns the messages it wrote that can go out now. */
 export async function advanceRun(runId: string, now = new Date()): Promise<string[]> {
   const db = systemDb();
@@ -246,7 +249,6 @@ export async function advanceRun(runId: string, now = new Date()): Promise<strin
   const alerts: { userId: string; title: string; body: string; link: string }[] = [];
   const sent: string[] = [];
   const apps: AppSend[] = [];
-  let check: string | null = null;
   try {
     await withSystemTenant({ organizationId: head.org, userId: null }, async (tx) => {
       const [run] = await tx.select().from(R).where(and(eq(R.id, runId), eq(R.status, "active"), lte(R.dueAt, now))).for("update", { skipLocked: true });
@@ -274,11 +276,11 @@ export async function advanceRun(runId: string, now = new Date()): Promise<strin
           continue;
         }
         if (s.type === "report") {
-          const had = await freshReport(tx, run.organizationId, p.id);
-          if (!had && !waiting && p.website) {
-            // Opening a website can take seconds, so it happens after this is saved. If that gets cut off, the run carries on by itself in five minutes.
-            await tx.update(R).set({ stepId: s.id, waiting: true, log, attempts: 0, dueAt: new Date(now.getTime() + 5 * 60_000) }).where(eq(R.id, run.id));
-            check = p.id;
+          const had = await freshReport(tx, p);
+          if (!had && p.website && (!waiting || run.attempts === PARKED)) {
+            // Opening a website can take seconds, and events for every business are handled one after another. So the run
+            // is parked here, and openParkedSites takes it from there.
+            await tx.update(R).set({ stepId: s.id, waiting: true, log, attempts: PARKED, dueAt: now }).where(eq(R.id, run.id));
             return;
           }
           waiting = false;
@@ -315,11 +317,6 @@ export async function advanceRun(runId: string, now = new Date()): Promise<strin
   for (const a of apps) {
     const problem = await sendToApp(head.org, a).catch((e) => (console.error("workflow app", e), "Something went wrong on the way."));
     if (problem) await db.update(R).set({ log: sql`${R.log} || ${JSON.stringify(wrote([], `Sending to ${a.name} didn't work. ${problem}`))}::jsonb` }).where(eq(R.id, runId));
-  }
-  if (check) {
-    await reportFor(head.org, check).catch((e) => console.error("workflow website check", runId, e));
-    const [on] = await db.update(R).set({ dueAt: now }).where(and(eq(R.id, runId), eq(R.status, "active"), eq(R.waiting, true))).returning({ id: R.id });
-    if (on) sent.push(...(await advanceRun(runId, now)));
   }
   return sent;
 }
@@ -390,9 +387,30 @@ async function doStep(tx: Tx, s: Exclude<Step, { type: "wait" | "wait_reply" | "
   }
 }
 
+/**
+ * Opens the websites that runs are parked for, five at a time, and moves those runs along. Returns the messages they
+ * wrote that can go out now.
+ */
+export async function openParkedSites(now = new Date(), stopAt = Date.now() + 20_000): Promise<{ moved: number; sent: string[] }> {
+  const db = systemDb();
+  const parked = await db.select({ id: R.id }).from(R).where(and(eq(R.status, "active"), lte(R.dueAt, now), eq(R.attempts, PARKED))).orderBy(asc(R.dueAt)).limit(100);
+  const out = { moved: 0, sent: [] as string[] };
+  for (let i = 0; i < parked.length && Date.now() < stopAt; i += 5) {
+    // Taken by one worker only. If it gets cut off, the run carries on without a report five minutes later.
+    const mine = await db.update(R).set({ attempts: 0, dueAt: new Date(now.getTime() + 5 * 60_000) }).where(and(inArray(R.id, parked.slice(i, i + 5).map((r) => r.id)), eq(R.status, "active"), eq(R.attempts, PARKED))).returning({ id: R.id, org: R.organizationId, prospectId: R.prospectId });
+    await Promise.all(mine.map((r) => reportFor(r.org, r.prospectId).catch((e) => console.error("workflow website check", r.id, e))));
+    for (const r of mine) {
+      await db.update(R).set({ dueAt: now }).where(and(eq(R.id, r.id), eq(R.status, "active"), eq(R.waiting, true)));
+      out.sent.push(...(await advanceRun(r.id, now)));
+      out.moved++;
+    }
+  }
+  return out;
+}
+
 /** Moves every run whose wait is over. Called from the heartbeat, so it keeps an eye on the clock. */
 export async function processDueRuns(now = new Date(), limit = 200) {
-  const due = await systemDb().select({ id: R.id }).from(R).where(and(eq(R.status, "active"), lte(R.dueAt, now))).orderBy(asc(R.dueAt)).limit(limit);
+  const due = await systemDb().select({ id: R.id }).from(R).where(and(eq(R.status, "active"), lte(R.dueAt, now), ne(R.attempts, PARKED))).orderBy(asc(R.dueAt)).limit(limit);
   const stopAt = Date.now() + 20_000;
   let moved = 0;
   for (const d of due) {
@@ -400,7 +418,8 @@ export async function processDueRuns(now = new Date(), limit = 200) {
     await advanceRun(d.id, now);
     moved++;
   }
-  return moved;
+  // Websites last, so a slow one never holds up anybody else.
+  return moved + (await openParkedSites(now, stopAt)).moved;
 }
 
 // ---- Reading ----

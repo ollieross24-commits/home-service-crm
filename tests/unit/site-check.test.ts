@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hostOf, lines, readSite, siteAddress, tally, type SitePage } from "@/lib/site-check";
+import { hostOf, lines, profileKind, readSite, siteAddress, tally, type SitePage } from "@/lib/site-check";
 
 const now = new Date("2026-12-24T12:00:00Z");
 const filler = "We fix roofs in every season and we answer the phone. ".repeat(8);
@@ -45,16 +45,21 @@ describe("reading a front page", () => {
 
   it("survives broken and hostile pages quickly", () => {
     const n = 1_500_000;
-    for (const html of ["<".repeat(n), "<a ".repeat(n / 3), "<script>".repeat(n / 8), "</a".repeat(n / 3), "<!--".repeat(n / 4), `<a href="${"x".repeat(n)}`, "<title>".repeat(n / 7), "&#x".repeat(n / 3), `<script type="application/ld+json">${'"@type":['.repeat(n / 9)}</script>`, "© ".repeat(n / 2), "<svg></svg >".repeat(n / 12)]) {
+    for (const html of ["<".repeat(n), "<a ".repeat(n / 3), "<script>".repeat(n / 8), "</a".repeat(n / 3), "<!--".repeat(n / 4), `<a href="${"x".repeat(n)}`, "<title>".repeat(n / 7), "&#x".repeat(n / 3), `<script type="application/ld+json">${'"@type":['.repeat(n / 9)}</script>`, "© ".repeat(n / 2), "<svg></svg >".repeat(n / 12), `<a ${Array.from({ length: n / 8 }, (_, i) => `a${i}`).join(" ")}>`, "<a href=/x>quot</a>".repeat(n / 19), "<title>a</title>".repeat(n / 16), `<script type="application/ld+json">${'"@type":["AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'.repeat(n / 49)}</script>`, "copyright 5 star rated what our ".repeat(n / 32), '"\'='.repeat(n / 3), "<a b='".repeat(n / 6)]) {
       const t = Date.now();
       readSite(page(html), "Halifax", now);
-      expect(Date.now() - t, html.slice(0, 12)).toBeLessThan(4000);
+      expect(Date.now() - t, html.slice(0, 40)).toBeLessThan(2000);
     }
     expect(readSite(page("<title>A\u0000 title &#0; &lt;b&gt; that \ud800 is odd</title>"), null, now).facts.title).toBe("A title <b> that is odd");
   });
 });
 
 describe("addresses", () => {
+  it("knows a profile from a website", () => {
+    for (const u of ["facebook.com/x", "https://m.facebook.com/x", "www.instagram.com/x", "g.page/x", "linktr.ee/x"]) expect(profileKind(u), u).not.toBeNull();
+    for (const u of ["notfacebook.com", "facebook.com.example.com", "roofs.example.com", ""]) expect(profileKind(u), u).toBeNull();
+  });
+
   it("takes what people type and refuses what isn't a public website", () => {
     expect(siteAddress("example.com")).toBe("https://example.com/");
     expect(siteAddress(" http://www.example.com/about#x ")).toBe("http://www.example.com/about");

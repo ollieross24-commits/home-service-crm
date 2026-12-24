@@ -146,7 +146,7 @@ async function varsFor(tx: Tx, org: Org, p: Prospect, userId: string | null, mes
   const m = messageId === "preview" ? "" : `?m=${shortId(messageId)}`;
   // Only the courses this message names, because filling one in gives the person a place in it.
   const taught = await courseVars(tx, org, p, tagsUsed(words).flatMap((t) => (t.startsWith("course.") ? [t.slice(7)] : [])), messageId === "preview");
-  const report = tagsUsed(words).includes("website_report") ? await reportLink(tx, org.id, p.id) : null;
+  const report = tagsUsed(words).includes("website_report") ? await reportLink(tx, p) : null;
   return { ...taught, website_report: report, ...prospectVars(p, { name: me?.name ?? null, company: org.name, phone: org.phone }), ...Object.fromEntries(links.map((l) => [`link.${l.key}`, `${appUrl()}/go/${l.code}${m}`])), ...Object.fromEntries(books.map((b) => [`book.${b.key}`, `${appUrl()}/b/${b.slug}?p=${signId("book", p.id)}`])) };
 }
 

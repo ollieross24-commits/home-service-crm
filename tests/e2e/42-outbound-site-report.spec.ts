@@ -14,24 +14,26 @@ test("check a prospect's website, send them the report, and hear when they open 
   const site = page.getByRole("textbox", { name: "Their website" });
   await site.fill("192.168.1.1");
   await page.getByRole("button", { name: "Check it" }).click();
-  await expect(page.getByText("That isn't a website address.").first()).toBeVisible();
+  await expect(page.getByText(/That isn't a website address/).first()).toBeVisible();
   // This address can never exist, so the answer is the same on every machine.
   await site.fill("gailsroofing.invalid");
   await page.getByRole("button", { name: "Check it" }).click();
   await expect(page.getByText(/No website was found|didn't answer|took more than/).first()).toBeVisible({ timeout: 20_000 });
   await expect(page.getByRole("button", { name: "Check again" })).toBeVisible();
 
-  const result = readSite({ html: OLD, url: "http://gailsroofing.example/", ms: 2600, header: null }, "Charlottetown");
-  await db`insert into outbound_site_checks (organization_id, prospect_id, url, result) values (${org}, ${p.id}, 'http://gailsroofing.example/', ${db.json(result as never)})`;
+  const result = readSite({ html: OLD, url: "http://gailsroofing.invalid/", ms: 2600, header: null }, "Charlottetown");
+  await db`insert into outbound_site_checks (organization_id, prospect_id, url, result) values (${org}, ${p.id}, 'http://gailsroofing.invalid/', ${db.json(result as never)})`;
   await page.reload();
   await expect(page.getByText("Browsers call the site not secure")).toBeVisible();
   await expect(page.getByText(/Not opened yet/)).toBeVisible();
+  await page.getByText("Browsers call the site not secure").scrollIntoViewIfNeeded();
   await shot(page, "report-prospect");
   const link = await page.getByRole("link", { name: "Open report" }).getAttribute("href");
 
   const guest = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage();
-  await guest.goto(link!);
-  await expect(guest.getByRole("heading", { level: 1 })).toHaveText("How gailsroofing.example looks to a customer");
+  // A form on somebody's own site can lead here, so it has to open inside it.
+  expect((await guest.goto(link!))!.headers()["content-security-policy"]).toContain("frame-ancestors *");
+  await expect(guest.getByRole("heading", { level: 1 })).toHaveText("How gailsroofing.invalid looks to a customer");
   await expect(guest.getByText("Your description would go here.")).toBeVisible();
   await expect(guest.getByText('The title only says "Home"')).toBeVisible();
   await shot(guest, "report-public");
@@ -48,6 +50,11 @@ test("check a prospect's website, send them the report, and hear when they open 
   await page.getByRole("button", { name: "Add a step", exact: true }).click();
   await page.getByRole("menuitem", { name: "Check their website" }).click();
   await shot(page, "report-workflow");
-  await page.goto("/outbound/pages/new");
-  await expect(page.getByText("Instant website report")).toBeVisible();
+
+  // The version for visitors.
+  await page.goto("/outbound/pages");
+  await page.getByRole("link", { name: "Instant website report" }).click();
+  await page.waitForURL(/\/outbound\/pages\/[^/]+$|from=report/);
+  await expect(page.getByText("Look at your website the way a homeowner does").first()).toBeVisible();
+  await shot(page, "report-page");
 });

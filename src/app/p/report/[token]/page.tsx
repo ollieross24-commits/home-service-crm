@@ -79,7 +79,8 @@ export default async function WebsiteReportPage({ params }: { params: Promise<{ 
         <section className="mt-12 break-inside-avoid rounded-lg bg-surface-2 p-6 sm:p-8">
           <h2 className="text-[20px] font-semibold leading-snug">{fix.length ? "Want a hand with these?" : "Want to talk about what's next?"}</h2>
           <p className="mt-1.5 max-w-[52ch] text-[16px] leading-relaxed text-muted-foreground">{fix.length ? `This list is yours to keep, whoever does the work. ${org.name} can take it off your plate.` : `Your front page covers the basics. ${org.name} can help with bringing more people to it.`}</p>
-          <div className="mt-5 flex flex-wrap items-center gap-3 print:hidden">
+          {!r.book && !org.phone && <p className="mt-3 text-[16px]">Just reply to the message this link came in.</p>}
+          <div className="mt-5 flex flex-wrap items-center gap-3 empty:hidden print:hidden">
             {r.book && (
               <a href={`/b/${r.book.slug}`} className={cn(action, "bg-primary text-primary-foreground")}>
                 Pick a time to talk
