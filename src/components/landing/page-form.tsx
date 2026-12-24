@@ -14,7 +14,7 @@ const AUTO: Partial<Record<PageField["kind"], { type?: string; auto?: string }>>
 const never = () => () => {};
 
 /** The form visitors fill in. In the editor it shows the same thing but sends nothing. */
-export function PageFormView({ slug, name, form, orgName, uid, preview }: { slug: string; name: string; form: { fields: PageField[]; button: string; consent: string }; orgName: string; uid: string; preview?: boolean }) {
+export function PageFormView({ slug, name, form, orgName, uid, preview, from }: { slug: string; name: string; form: { fields: PageField[]; button: string; consent: string }; orgName: string; uid: string; preview?: boolean; /** Where they came from, when the address doesn't say. */ from?: { source: string; campaign: string } }) {
   const [pending, start] = useTransition();
   const [values, setValues] = useState<Record<string, string | string[]>>({});
   const [agreed, setAgreed] = useState(false);
@@ -67,7 +67,7 @@ export function PageFormView({ slug, name, form, orgName, uid, preview }: { slug
     const q = new URLSearchParams(window.location.search);
     const utm = (k: string) => q.get(`utm_${k}`) ?? undefined;
     start(async () => {
-      const r = await submitPageAction(slug, { answers: values, agreed, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, from: { source: utm("source"), medium: utm("medium"), campaign: utm("campaign") }, site });
+      const r = await submitPageAction(slug, { answers: values, agreed, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, from: utm("source") || !from ? { source: utm("source"), medium: utm("medium"), campaign: utm("campaign") } : from, site });
       if (!r.ok) {
         setErrs(r.fieldErrors ?? {});
         // Shown on the step it's about.

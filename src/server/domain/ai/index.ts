@@ -105,3 +105,19 @@ export async function draftSocialPost(actor: Actor, about: string) {
     maxTokens: 500,
   });
 }
+
+/** A first draft of a blog post. Its gaps in square brackets have to be filled in before the post can go out. */
+export async function draftBlogPost(actor: Actor, title: string, notes: string) {
+  const { postTopics } = await import("../outbound");
+  assertCan(actor, "leads.edit");
+  // Also makes sure this business has a blog at all.
+  await postTopics(actor);
+  const about = title.trim();
+  if (about.length < 5) throw precondition("Write the title first, so there's something to go on.");
+  const name = await orgName(actor.organizationId);
+  return write(actor, {
+    system: `You draft a blog post for ${name}, for owners of small local businesses. Answer the title in the first two sentences. Then three or four short sections, each starting with a line like "# Heading". Use "- " for lists. 400 to 600 words. Do not repeat the title and do not end with a summary. Answer with the post only.\n${VOICE}`,
+    user: `Title: ${about.slice(0, 160)}\nThe owner's own notes:\n${fence(notes.trim() || "None.")}`,
+    maxTokens: 1500,
+  });
+}

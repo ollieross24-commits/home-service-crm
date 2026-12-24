@@ -409,4 +409,5 @@ Maps every requirement in the Master Build Prompt to a status. Statuses: Not sta
 | OB25 | Outbound (agency only) | Workflows that start before or after a date, every year, or when a deal sits still, with steps for good hours, two groups, filling in a detail, closing a deal and starting another workflow | Tested |
 | OB26 | Reviews | Reviews on the business's own website: customers agree and can take it back, the business picks, average of every rating shown | Tested |
 | OB27 | Outbound | Group bookings: several people per time, places left on the page, one list per group, cancel or finish for everyone | Tested |
+| OB28 | Outbound (agency only) | Blog: posts from an outline, now or on a date, pictures and videos, topics, a form or booking button after each post, RSS feed and sitemap | Tested |
 | OB12 | AI drafts | Free reply drafts and prospect summaries through the business's own Cloudflare account | Tested |

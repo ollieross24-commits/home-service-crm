@@ -29,6 +29,7 @@ export * from "./deals";
 export * from "./contacts";
 export * from "./messages";
 export * from "./mail-look";
+export * from "./blog";
 export * from "./bookings";
 export * from "./calendars";
 export * from "./workflows";

@@ -20,6 +20,18 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-blog",
+    date: "2026-12-24",
+    title: "Your own blog",
+    summary: "Write posts that answer what prospects type into Google, with a form or a booking button after each one.",
+    items: [
+      "Start from an outline: a client's story, a question you always get, or a checklist.",
+      "Put a post out now, or pick a date and it goes out by itself.",
+      "Whoever fills in the form becomes a prospect, with the post they came from.",
+    ],
+    href: "/outbound/blog",
+  },
+  {
     id: "2026-12-group-bookings",
     date: "2026-12-24",
     title: "Group bookings",

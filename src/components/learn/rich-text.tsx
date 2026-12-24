@@ -1,17 +1,27 @@
 import { Fragment, type ReactNode } from "react";
 
-const TOKEN = /(\*\*.+?\*\*|https?:\/\/[^\s<>"']+)/g;
+const TOKEN = /(\*\*.+?\*\*|\[[^\]\n]{1,300}\]\(https?:\/\/[^\s<>"')]+\)|https?:\/\/[^\s<>"']+)/g;
+const LINK = "break-words text-[var(--page-ink,var(--primary))] underline underline-offset-4";
 
-/** Bold and web addresses inside a line. Built from pieces, never from HTML, so nothing typed can become markup. */
+/** Bold, [words](https://address) and bare web addresses inside a line. Built from pieces, never from HTML, so nothing typed can become markup. */
 function inline(text: string): ReactNode {
   return text.split(TOKEN).map((part, i) => {
     if (i % 2 === 0) return part;
-    if (part.startsWith("**")) return <strong key={i} className="font-semibold">{part.slice(2, -2)}</strong>;
+    if (part.startsWith("**")) return <strong key={i} className="font-semibold">{inline(part.slice(2, -2))}</strong>;
+    const named = /^\[([^\]]+)\]\((.+)\)$/.exec(part);
+    if (named)
+      return URL.canParse(named[2]) ? (
+        <a key={i} href={named[2]} target="_blank" rel="noreferrer noopener" className={LINK}>
+          {named[1]}
+        </a>
+      ) : (
+        named[1]
+      );
     const url = part.replace(/[.,;:!?)\]]+$/, "");
     if (!URL.canParse(url)) return part;
     return (
       <Fragment key={i}>
-        <a href={url} target="_blank" rel="noreferrer noopener" className="break-words text-[var(--page-ink,var(--primary))] underline underline-offset-4">
+        <a href={url} target="_blank" rel="noreferrer noopener" className={LINK}>
           {url.replace(/^https?:\/\/(www\.)?/, "")}
         </a>
         {part.slice(url.length)}

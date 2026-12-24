@@ -215,10 +215,10 @@ export const addPageImage = defineCommand({
     const m = /^data:image\/(?:png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl);
     const type = m ? sniffType(Buffer.from(m[1].slice(0, 64), "base64")) : null;
     if (!m || !type || !["image/png", "image/jpeg", "image/webp"].includes(type)) throw invalid("Choose a PNG, JPG or WebP picture.");
-    // Pictures no page or course uses any more make room for new ones.
-    await tx.execute(sql`delete from outbound_images i where i.organization_id = ${actor.organizationId} and i.created_at < now() - interval '1 day' and not exists (select 1 from outbound_pages p where p.organization_id = i.organization_id and p.blocks::text like '%' || i.id::text || '%') and not exists (select 1 from courses c where c.organization_id = i.organization_id and (c.cover_id = i.id or c.sections::text like '%' || i.id::text || '%'))`);
+    // Pictures no page, course or post uses any more make room for new ones.
+    await tx.execute(sql`delete from outbound_images i where i.organization_id = ${actor.organizationId} and i.created_at < now() - interval '1 day' and not exists (select 1 from outbound_pages p where p.organization_id = i.organization_id and p.blocks::text like '%' || i.id::text || '%') and not exists (select 1 from courses c where c.organization_id = i.organization_id and (c.cover_id = i.id or c.sections::text like '%' || i.id::text || '%')) and not exists (select 1 from outbound_posts b where b.organization_id = i.organization_id and (b.cover_id = i.id or lower(b.body) like '%' || i.id::text || '%'))`);
     const [{ n }] = await tx.select({ n: sql<number>`count(*)::int` }).from(outboundImages).where(eq(outboundImages.organizationId, actor.organizationId));
-    if (n >= 200) throw precondition("You have 200 pictures on your pages and courses. Take some off first.");
+    if (n >= 500) throw precondition("You have 500 pictures on your pages, courses and blog. Take some off first.");
     const [r] = await tx.insert(outboundImages).values({ organizationId: actor.organizationId, type, data: m[1] }).returning({ id: outboundImages.id });
     return r;
   },

@@ -207,7 +207,7 @@ function BlockFields({ b, set, bookings }: { b: Block; set: (b: Block) => void; 
   }
 }
 
-export function Picture({ value, onChange }: { value: string; onChange: (id: string) => void }) {
+export function Picture({ value, onChange, label = "Picture" }: { value: string; onChange: (id: string) => void; label?: string }) {
   const file = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const take = async (f: File | undefined) => {
@@ -227,7 +227,7 @@ export function Picture({ value, onChange }: { value: string; onChange: (id: str
   };
   return (
     <div>
-      <p className="mb-1.5 text-[13px] font-medium">Picture</p>
+      <p className="mb-1.5 text-[13px] font-medium">{label}</p>
       <div className="flex items-center gap-3">
         {value ? (
           // eslint-disable-next-line @next/next/no-img-element

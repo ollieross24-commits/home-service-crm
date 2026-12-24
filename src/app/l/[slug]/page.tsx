@@ -9,9 +9,9 @@ import { PageView } from "@/components/landing/page-view";
 import { publicBookingPage } from "@/server/domain/outbound/bookings";
 import { countView, publicPage } from "@/server/domain/outbound/pages";
 import { clientIp } from "@/server/security/rate-limit";
+import { ROBOT, isVisit } from "@/server/visits";
 
 type Props = { params: Promise<{ slug: string }> };
-const ROBOT = /bot|crawl|spider|slurp|preview|facebookexternalhit|headless|monitor|curl|wget/i;
 /** One read for the title and the page, so both come from the same version. */
 const load = cache(async (slug: string) => {
   const h = await headers();
@@ -35,9 +35,7 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1, maxi
 export default async function LandingPage({ params }: Props) {
   const p = await load((await params).slug);
   if (!p) notFound();
-  const h = await headers();
-  const real = !ROBOT.test(h.get("user-agent") ?? "bot") && !h.get("next-router-prefetch") && h.get("purpose") !== "prefetch";
-  if (real) after(() => countView(p.id, p.org.id, p.org.timezone, p.test).catch((e) => console.error(e)));
+  if (isVisit(await headers())) after(() => countView(p.id, p.org.id, p.org.timezone, p.test).catch((e) => console.error(e)));
   const books = Object.fromEntries(await Promise.all(Object.entries(p.books).map(async ([id, slug]) => [id, await publicBookingPage(slug)] as const)));
   return (
     <div className="min-h-dvh [&>div]:min-h-dvh">
