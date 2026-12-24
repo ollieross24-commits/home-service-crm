@@ -232,7 +232,9 @@ describe("groups", () => {
     const a = await createAgency();
     const { id, slug } = await group(a);
     const slots = await publicSlots(slug, ...window());
-    const [to, from] = [slots.at(-1)!, slots.at(-3)!];
+    // With an hour after it the same day, so 90 minutes still fit whatever time it is now.
+    const i = slots.findLastIndex((s, n) => n >= 2 && slots[n + 1] && Date.parse(slots[n + 1]) - Date.parse(s) === 3600_000);
+    const [to, from] = [slots[i], slots[i - 2]];
     const { token } = await bookPublic(slug, guest(from));
     await bookPublic(slug, guest(to));
     await group(a, { id, minutes: 90 });
