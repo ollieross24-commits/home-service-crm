@@ -34,6 +34,13 @@ export const reviewRequests = pgTable(
     googleAt: tstz("google_at"),
     handledAt: tstz("handled_at"),
     handledBy: uuid("handled_by").references(() => user.id, { onDelete: "set null" }),
+    /** What a happy customer wrote for the business's own website, word for word, and the name they chose to show. */
+    quote: text("quote"),
+    quoteName: text("quote_name"),
+    /** When they said yes to showing it. */
+    quoteAt: tstz("quote_at"),
+    /** When the business picked it for the website. Empty means it isn't there. */
+    shownAt: tstz("shown_at"),
     ...timestamps(),
   },
   (t) => [
@@ -41,6 +48,7 @@ export const reviewRequests = pgTable(
     uniqueIndex("review_requests_job_uq").on(t.organizationId, t.jobId).where(sql`${t.jobId} is not null`),
     index("review_requests_org_idx").on(t.organizationId, t.answeredAt),
     index("review_requests_customer_idx").on(t.customerId, t.createdAt),
+    index("review_requests_shown_idx").on(t.organizationId, t.shownAt).where(sql`${t.shownAt} is not null`),
     check("review_requests_rating_ck", sql`${t.rating} is null or ${t.rating} between 1 and 5`),
   ],
 );

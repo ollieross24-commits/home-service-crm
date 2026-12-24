@@ -4,10 +4,10 @@ import { systemDb } from "@/server/db/client";
 import { customers, notifications, organizations, reviewRequests, tasks } from "@/server/db/schema";
 import { createCustomer } from "@/server/domain/customers";
 import { saveNumber } from "@/server/domain/inbox";
-import { askForReview, getRating, googleLinkFor, leaveNote, markHandled, rate, rateFromLink, reviewLinkForJob, reviewOverview, saveReviewSettings } from "@/server/domain/reviews";
+import { askForReview, getRating, googleLinkFor, leaveNote, leaveWords, markHandled, publicWall, rate, rateFromLink, reviewLinkForJob, reviewOverview, saveReviewSettings, saveWall, showWords, takeBackWords, wordsName } from "@/server/domain/reviews";
 import { setSmsProviderForTests, type SmsProvider } from "@/server/integrations/sms";
-import { summarize } from "@/lib/reviews";
-import { createOrgWithOwner } from "../support/factories";
+import { cleanQuote, shortName, summarize } from "@/lib/reviews";
+import { addMember, createOrgWithOwner } from "../support/factories";
 
 let sent: string[] = [];
 const fake: SmsProvider = { name: "quo", isConfigured: () => true, send: async (i) => (sent.push(i.body), { providerMessageId: `AC${Math.random()}`, status: "queued" }), parseWebhook: () => ({ kind: "ignored", eventId: "x", type: "x" }) };
@@ -116,4 +116,108 @@ describe("review requests", () => {
 it("summarizes ratings", () => {
   expect(summarize([])).toMatchObject({ total: 0, average: null });
   expect(summarize([{ rating: 5, count: 3 }, { rating: 2, count: 1 }])).toMatchObject({ total: 4, average: 4.3, goodShare: 0.75 });
+});
+
+describe("reviews on the business's website", () => {
+  async function wall() {
+    const o = await setup();
+    await saveWall.orThrow(o.actor, { on: true, dark: false });
+    const slug = (await systemDb().select({ slug: organizations.slug }).from(organizations).where(eq(organizations.id, o.organizationId)))[0].slug;
+    const row = async (token: string) => (await getRating(token))!.r;
+    const pick = async (token: string, show = true) => {
+      const r = await row(token);
+      return showWords.orThrow(o.actor, { id: r.id, show, quoteAt: (r.quoteAt ?? new Date()).toISOString() });
+    };
+    return { ...o, slug, row, pick };
+  }
+
+  it("shows only what the customer agreed to and the business picked, next to the average of every rating", async () => {
+    const o = await wall();
+    const [a, b, c] = [await o.ask(), await o.ask(), await o.ask()];
+    await rate(a, 5);
+    await rate(b, 4);
+    await rate(c, 1);
+    await leaveNote(c, { comment: "Never showed up" });
+    expect(wordsName((await getRating(a))!)).toBe("Jane S.");
+    await leaveWords(a, { quote: "On time,  and  spotless.", name: "Jane S." });
+    await leaveWords(b, { quote: "Good value", name: "J. Smith" });
+    expect((await publicWall(o.slug))!.rows).toEqual([]);
+    expect((await reviewOverview(o.actor, { show: "words" })).sent.words).toBe(2);
+    await o.pick(a);
+    const w = (await publicWall(o.slug))!;
+    expect(w.rows.map((r) => [r.quote, r.name, r.rating])).toEqual([["On time, and spotless.", "Jane S.", 5]]);
+    expect(w).toMatchObject({ average: 3.3, total: 3 });
+    expect(JSON.stringify(w)).not.toContain("Never showed up");
+    await o.pick(a, false);
+    expect((await publicWall(o.slug))!.rows).toEqual([]);
+  });
+
+  it("can be taken back, and new words or other stars have to be picked again", async () => {
+    const o = await wall();
+    const t = await o.ask();
+    await rate(t, 5);
+    await leaveWords(t, { quote: "Lovely people", name: "Jane" });
+    const seen = await o.row(t);
+    await expect(leaveWords(t, { quote: "Something else", name: "Jane" })).rejects.toThrow(/already sent/);
+    await o.pick(t);
+    await rate(t, 5);
+    expect((await publicWall(o.slug))!.rows).toHaveLength(1);
+    await rate(t, 4);
+    expect((await publicWall(o.slug))!.rows).toHaveLength(0);
+    await o.pick(t);
+    await takeBackWords(t);
+    expect((await publicWall(o.slug))!.rows).toHaveLength(0);
+    await leaveWords(t, { quote: "Buy cheap pills here", name: "Jane" });
+    expect((await publicWall(o.slug))!.rows).toHaveLength(0);
+    // The business had the old words on its screen.
+    await expect(showWords.orThrow(o.actor, { id: seen.id, show: true, quoteAt: seen.quoteAt!.toISOString() })).rejects.toThrow(/changed or took back/);
+    // One alert a day, however often they write it again.
+    expect(await systemDb().select().from(notifications).where(and(eq(notifications.organizationId, o.organizationId), eq(notifications.type, "review.words")))).toHaveLength(1);
+  });
+
+  it("is off until switched on, and needs a good rating and real words", async () => {
+    const o = await setup();
+    const t = await o.ask();
+    await rate(t, 5);
+    const [{ slug }] = await systemDb().select({ slug: organizations.slug }).from(organizations).where(eq(organizations.id, o.organizationId));
+    await expect(leaveWords(t, { quote: "Great work", name: "Jane" })).rejects.toThrow(/not found/i);
+    expect(await publicWall(slug)).toBeNull();
+    await saveWall.orThrow(o.actor, { on: true, dark: true });
+    await saveReviewSettings.orThrow(o.actor, { googleReviewUrl: "", starsFirst: false });
+    expect(await publicWall(slug)).toMatchObject({ dark: true });
+    for (const bad of [{ quote: " \u200b ", name: "Jane" }, { quote: "x".repeat(601), name: "Jane" }, { quote: "Great work", name: "https://evil.test" }]) await expect(leaveWords(t, bad)).rejects.toThrow(/check what you wrote/);
+    const low = await o.ask();
+    await expect(leaveWords(low, { quote: "Great work", name: "Jane" })).rejects.toThrow(/Pick a star/);
+    await rate(low, 2);
+    await expect(leaveWords(low, { quote: "Great work", name: "Jane" })).rejects.toThrow(/Pick a star/);
+    await leaveWords(t, { quote: "Great work", name: "Jane" });
+    // Switched off or closed, nothing shows, and taking it back still works.
+    await saveWall.orThrow(o.actor, { on: false, dark: false });
+    expect(await publicWall(slug)).toBeNull();
+    await takeBackWords(t);
+    expect((await getRating(t))!.r.quote).toBeNull();
+    await saveWall.orThrow(o.actor, { on: true, dark: false });
+    await systemDb().update(organizations).set({ suspendedAt: new Date() }).where(eq(organizations.id, o.organizationId));
+    expect(await publicWall(slug)).toBeNull();
+    for (const x of ["", "nope", null, { a: 1 }, "x".repeat(200)]) expect(await publicWall(x)).toBeNull();
+  });
+
+  it("nobody else can put words on or off a business's website", async () => {
+    const o = await wall();
+    const t = await o.ask();
+    await rate(t, 5);
+    await leaveWords(t, { quote: "Great work", name: "Jane" });
+    const r = await o.row(t);
+    const other = await createOrgWithOwner("Other Co");
+    for (const show of [true, false]) await expect(showWords.orThrow(other.actor, { id: r.id, show, quoteAt: r.quoteAt!.toISOString() })).rejects.toThrow(/not found/i);
+    const { actor: tech } = await addMember(o.actor, "technician", "Tim Tech");
+    await expect(showWords.orThrow(tech, { id: r.id, show: true, quoteAt: r.quoteAt!.toISOString() })).rejects.toThrow();
+    await expect(saveWall.orThrow(tech, { on: false, dark: false })).rejects.toThrow();
+    expect((await reviewOverview(other.actor, { show: "words" })).rows).toHaveLength(0);
+  });
+
+  it("tidies spaces and hidden characters but keeps the words", () => {
+    expect(cleanQuote("  Très bien!\r\n\r\n\r\n\u202eMerci 👍  ")).toBe("Très bien!\n\nMerci 👍");
+    expect([shortName("Dana", "smith"), shortName("Dana", ""), shortName(null, "Smith"), shortName("", null)]).toEqual(["Dana", "Dana", "", ""].map((x, i) => (i ? x : "Dana S.")));
+  });
 });

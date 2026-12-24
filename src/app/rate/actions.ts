@@ -1,5 +1,5 @@
 "use server";
-import { googleLinkFor, leaveNote, rate, rateFromLink } from "@/server/domain/reviews";
+import { googleLinkFor, leaveNote, leaveWords, rate, rateFromLink, takeBackWords } from "@/server/domain/reviews";
 import { clientIp } from "@/server/security/rate-limit";
 import { safeAction } from "@/server/actions/run";
 import type { ActionState } from "@/lib/action-state";
@@ -15,6 +15,15 @@ export async function rateFromLinkAction(slug: string, rating: number): Promise<
 export async function leaveNoteAction(token: string, input: { comment: string; wantsContact: boolean; name: string; contact: string }): Promise<ActionState> {
   return safeAction(async () => {
     await leaveNote(String(token), input, { ip: await clientIp() });
+    return ok();
+  });
+}
+export async function leaveWordsAction(token: string, input: { quote: string; name: string }): Promise<ActionState> {
+  return safeAction(async () => ok(await leaveWords(String(token), input, { ip: await clientIp() })));
+}
+export async function takeBackWordsAction(token: string): Promise<ActionState> {
+  return safeAction(async () => {
+    await takeBackWords(String(token));
     return ok();
   });
 }

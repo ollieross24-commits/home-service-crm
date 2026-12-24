@@ -20,6 +20,19 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-website-reviews",
+    date: "2026-12-24",
+    title: "Your best reviews on your own website",
+    summary: "Happy customers can write a few words for your website, and one line of code shows the ones you pick.",
+    items: [
+      "Switch it on under Reviews, On your website. It's off until you do.",
+      "Customers who give 4 or 5 stars see the Google link first, then a box for a few words and the name to show.",
+      "Nothing shows until you pick it, and a customer can take their words back at any time.",
+      "Your average of every rating shows next to them. You can also share them as a link.",
+    ],
+    href: "/reviews",
+  },
+  {
     id: "2026-12-outbound-workflow-steps",
     date: "2026-12-24",
     title: "Outbound: workflows that start by themselves",

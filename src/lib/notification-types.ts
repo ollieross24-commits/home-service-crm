@@ -6,6 +6,7 @@ export const NOTIFICATION_TYPES: NotificationType[] = [
   { key: "chat.received", label: "Someone writes in the website chat", group: "Inbox", perm: ["inbox.send"] },
   { key: "conversation.assigned", label: "A conversation is assigned to me", group: "Inbox", perm: ["inbox.view"] },
   { key: "chat.message", label: "Direct messages and @mentions in team chat", group: "Inbox", perm: ["inbox.team_chat"] },
+  { key: "review.words", label: "A customer writes something for your website", group: "Sales", perm: ["marketing.manage"], defaultEmail: false },
   { key: "review.low", label: "A customer gives fewer than 4 stars", group: "Sales", perm: ["marketing.manage"], defaultEmail: true },
   { key: "social.due", label: "It's time to put up a social post", group: "Sales", perm: ["marketing.manage"], defaultEmail: true },
   { key: "lead.created", label: "New lead", group: "Sales", perm: ["leads.view"] },

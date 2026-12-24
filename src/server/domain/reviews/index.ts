@@ -10,7 +10,7 @@ import { emailLayout } from "@/server/integrations/email/templates";
 import { appUrl } from "@/lib/app-url";
 import { escapeHtml } from "@/lib/html";
 import { renderTemplate } from "@/lib/automation-recipes";
-import { ASK_EMAIL, ASK_SUBJECT, ASK_TEXT, isGood, summarize } from "@/lib/reviews";
+import { ASK_EMAIL, ASK_SUBJECT, ASK_TEXT, MAX_QUOTE, WALL_SIZE, cleanQuote, isGood, shortName, summarize } from "@/lib/reviews";
 import { defineCommand, query } from "../_core/command";
 import type { Actor } from "../_core/actor";
 import { conflict, invalid, notFound, precondition } from "../_core/errors";
@@ -18,6 +18,7 @@ import { webUrl } from "../_core/schemas";
 import { sendSms } from "../inbox";
 import { unsubscribeUrl } from "../marketing";
 import { notifyMembersWithPermission } from "../notifications";
+import { plainName } from "../outbound/intake";
 
 /** Nobody is asked twice in this many days unless the owner says so. */
 export const ASK_AGAIN_DAYS = 180;
@@ -44,7 +45,7 @@ export async function getRating(token: string) {
   if (!TOKEN.test(token)) return null;
   const db = systemDb();
   const [r] = await db
-    .select({ r: reviewRequests, org: publicOrg, firstName: customers.firstName })
+    .select({ r: reviewRequests, org: publicOrg, firstName: customers.firstName, lastName: customers.lastName })
     .from(reviewRequests)
     .innerJoin(organizations, eq(organizations.id, reviewRequests.organizationId))
     .leftJoin(customers, eq(customers.id, reviewRequests.customerId))
@@ -67,7 +68,8 @@ export async function rate(token: string, rawRating: number, opts: { ip?: string
   if (!row) throw notFound("Rating page");
   if (row.r.comment || row.r.handledAt) return { rating: row.r.rating };
   const was = row.r.rating;
-  await systemDb().update(reviewRequests).set({ rating, answeredAt: row.r.answeredAt ?? new Date(), openedAt: row.r.openedAt ?? new Date() }).where(eq(reviewRequests.id, row.r.id));
+  // Words the business picked were picked next to the old stars, so it has to look again.
+  await systemDb().update(reviewRequests).set({ rating, answeredAt: row.r.answeredAt ?? new Date(), openedAt: row.r.openedAt ?? new Date(), ...(was !== rating ? { shownAt: null } : {}) }).where(eq(reviewRequests.id, row.r.id));
   if (!isGood(rating) && (was === null || isGood(was))) await alertLow(row.r.id);
   return { rating };
 }
@@ -102,6 +104,63 @@ export async function leaveNote(token: string, raw: z.input<typeof noteInput>, o
   await notifyMembersWithPermission(row.r.organizationId, "marketing.manage", { type: "review.low", title: `${who} told you what went wrong`, body: v.comment.slice(0, 300), link: "/reviews" });
 }
 
+// ---------- Words for the business's own website ----------
+
+const wordsInput = z.object({
+  quote: z.string().max(5000).transform(cleanQuote).pipe(z.string().min(5, "Write a few words").max(MAX_QUOTE, `Keep it under ${MAX_QUOTE} characters`)),
+  name: z.string().max(200).transform((s) => plainName(s, 60)).pipe(z.string().min(1, "Enter the name to show")),
+});
+
+/**
+ * A happy customer's words, sent with a clear yes to showing them. Kept exactly as sent: the business can show them or
+ * not, but never change them. Nothing shows until the business picks it.
+ */
+export async function leaveWords(token: string, raw: z.input<typeof wordsInput>, opts: { ip?: string | null } = {}) {
+  const parsed = wordsInput.safeParse(raw);
+  if (!parsed.success) throw invalid("Please check what you wrote.", z.flattenError(parsed.error).fieldErrors as Record<string, string[]>);
+  if (opts.ip && !(await rateLimit(`rate-words:${opts.ip}`, 10, 3600))) throw precondition("Too many tries. Please wait a few minutes.");
+  const row = await getRating(token);
+  if (!row || !row.org.settings.reviews?.wall?.on) throw notFound("Rating page");
+  if (row.r.rating === null || !isGood(row.r.rating)) throw precondition("Pick a star first.");
+  const [saved] = await systemDb().update(reviewRequests).set({ quote: parsed.data.quote, quoteName: parsed.data.name, quoteAt: new Date(), shownAt: null }).where(and(eq(reviewRequests.id, row.r.id), isNull(reviewRequests.quote))).returning({ id: reviewRequests.id });
+  if (!saved) throw conflict("You already sent something. Take it back first to write it again.");
+  // Taking it back and sending it again doesn't alert the business every time.
+  if (await rateLimit(`rate-words-alert:${row.r.id}`, 1, 86_400)) await notifyMembersWithPermission(row.r.organizationId, "marketing.manage", { type: "review.words", title: `${parsed.data.name} wrote something for your website`, body: parsed.data.quote.slice(0, 300), link: "/reviews?show=words" });
+  return parsed.data;
+}
+
+/** The customer changed their mind. Always possible, also after the business switched the website part off. */
+export async function takeBackWords(token: string) {
+  const row = await getRating(token);
+  if (!row) throw notFound("Rating page");
+  await systemDb().update(reviewRequests).set({ quote: null, quoteName: null, quoteAt: null, shownAt: null }).where(eq(reviewRequests.id, row.r.id));
+}
+
+export type Wall = { name: string; dark: boolean; average: number; total: number; rows: { id: string; rating: number; quote: string; name: string; at: Date }[] };
+
+/**
+ * What the business's website shows, or null when it's off. The average is of every rating, not only the ones picked,
+ * so a page of kind words can't make a business look better rated than it is.
+ */
+export async function publicWall(slug: unknown): Promise<Wall | null> {
+  if (typeof slug !== "string" || !slug || slug.length > 100) return null;
+  const db = systemDb();
+  const [org] = await db.select({ id: organizations.id, name: organizations.name, settings: organizations.settings }).from(organizations).where(and(eq(organizations.slug, slug), isNull(organizations.deletedAt), isNull(organizations.suspendedAt)));
+  const wall = org?.settings.reviews?.wall;
+  if (!org || !wall?.on) return null;
+  const rows = await db
+    .select({ id: reviewRequests.id, rating: reviewRequests.rating, quote: reviewRequests.quote, name: reviewRequests.quoteName, at: reviewRequests.quoteAt })
+    .from(reviewRequests)
+    .where(and(eq(reviewRequests.organizationId, org.id), isNotNull(reviewRequests.shownAt), isNotNull(reviewRequests.quote), isNotNull(reviewRequests.rating)))
+    .orderBy(desc(reviewRequests.shownAt))
+    .limit(WALL_SIZE);
+  const [all] = await db.select({ total: count(), average: sql<number>`coalesce(round(avg(${reviewRequests.rating}), 1), 0)::float` }).from(reviewRequests).where(and(eq(reviewRequests.organizationId, org.id), isNotNull(reviewRequests.rating)));
+  return { name: org.name, dark: !!wall.dark, average: all.average, total: all.total, rows: rows.map((r) => ({ id: r.id, rating: r.rating!, quote: r.quote!, name: r.name ?? "", at: r.at! })) };
+}
+
+/** What the name box starts with. */
+export const wordsName = (r: { firstName: string | null; lastName: string | null }) => shortName(r.firstName, r.lastName);
+
 /** Counts the tap on "Google" and says where to go. */
 export async function googleLinkFor(token: string) {
   const row = await getRating(token);
@@ -134,13 +193,13 @@ async function alertLow(id: string) {
 
 // ---------- In the app ----------
 
-export async function reviewOverview(actor: Actor, opts: { show?: "all" | "low" | "waiting" } = {}) {
+export async function reviewOverview(actor: Actor, opts: { show?: "all" | "low" | "waiting" | "words" } = {}) {
   return query(actor, "marketing.view", async (tx) => {
     const mine = eq(reviewRequests.organizationId, actor.organizationId);
     const [org] = await tx.select({ slug: organizations.slug, name: organizations.name, settings: organizations.settings }).from(organizations).where(eq(organizations.id, actor.organizationId));
     const byStar = await tx.select({ rating: sql<number>`${reviewRequests.rating}`, count: count() }).from(reviewRequests).where(and(mine, isNotNull(reviewRequests.rating))).groupBy(reviewRequests.rating);
     const [sent] = await tx
-      .select({ asked: sql<number>`count(*) filter (where ${reviewRequests.source} <> 'link')::int`, answered: sql<number>`count(*) filter (where ${reviewRequests.source} <> 'link' and ${reviewRequests.rating} is not null)::int`, google: sql<number>`count(*) filter (where ${reviewRequests.googleAt} is not null)::int`, open: sql<number>`count(*) filter (where ${reviewRequests.rating} < 4 and ${reviewRequests.handledAt} is null)::int` })
+      .select({ asked: sql<number>`count(*) filter (where ${reviewRequests.source} <> 'link')::int`, answered: sql<number>`count(*) filter (where ${reviewRequests.source} <> 'link' and ${reviewRequests.rating} is not null)::int`, google: sql<number>`count(*) filter (where ${reviewRequests.googleAt} is not null)::int`, open: sql<number>`count(*) filter (where ${reviewRequests.rating} < 4 and ${reviewRequests.handledAt} is null)::int`, words: sql<number>`count(*) filter (where ${reviewRequests.quote} is not null and ${reviewRequests.shownAt} is null)::int` })
       .from(reviewRequests)
       .where(mine);
     const show = opts.show ?? "all";
@@ -150,7 +209,7 @@ export async function reviewOverview(actor: Actor, opts: { show?: "all" | "low" 
       .leftJoin(customers, eq(customers.id, reviewRequests.customerId))
       .leftJoin(jobs, eq(jobs.id, reviewRequests.jobId))
       .leftJoin(user, eq(user.id, reviewRequests.handledBy))
-      .where(and(mine, show === "waiting" ? isNull(reviewRequests.rating) : isNotNull(reviewRequests.rating), show === "low" ? lt(reviewRequests.rating, 4) : undefined))
+      .where(and(mine, show === "waiting" ? isNull(reviewRequests.rating) : isNotNull(reviewRequests.rating), show === "low" ? lt(reviewRequests.rating, 4) : show === "words" ? isNotNull(reviewRequests.quote) : undefined))
       .orderBy(show === "low" ? asc(sql`${reviewRequests.handledAt} is not null`) : sql`1`, desc(sql`coalesce(${reviewRequests.answeredAt}, ${reviewRequests.createdAt})`))
       .limit(100);
     return { org, summary: summarize(byStar.map((b) => ({ rating: Number(b.rating), count: Number(b.count) }))), sent, rows };
@@ -163,7 +222,32 @@ export const saveReviewSettings = defineCommand({
   input: z.object({ googleReviewUrl: z.union([webUrl(), z.literal("")]), starsFirst: z.boolean() }),
   run: async ({ tx, actor }, v) => {
     const [cur] = await tx.select({ settings: organizations.settings }).from(organizations).where(eq(organizations.id, actor.organizationId));
-    await tx.update(organizations).set({ settings: { ...(cur?.settings ?? {}), googleReviewUrl: v.googleReviewUrl || undefined, reviews: { starsFirst: v.starsFirst } } }).where(eq(organizations.id, actor.organizationId));
+    await tx.update(organizations).set({ settings: { ...(cur?.settings ?? {}), googleReviewUrl: v.googleReviewUrl || undefined, reviews: { ...cur?.settings.reviews, starsFirst: v.starsFirst } } }).where(eq(organizations.id, actor.organizationId));
+  },
+});
+
+export const saveWall = defineCommand({
+  name: "reviews.wall",
+  permission: "settings.manage",
+  input: z.object({ on: z.boolean(), dark: z.boolean() }),
+  run: async ({ tx, actor }, wall) => {
+    const [cur] = await tx.select({ settings: organizations.settings }).from(organizations).where(eq(organizations.id, actor.organizationId)).for("update");
+    await tx.update(organizations).set({ settings: { ...(cur?.settings ?? {}), reviews: { ...cur?.settings.reviews, wall } } }).where(eq(organizations.id, actor.organizationId));
+  },
+});
+
+/** Puts somebody's words on the website, or takes them off. `quoteAt` is the version the business was looking at. */
+export const showWords = defineCommand({
+  name: "reviews.show",
+  permission: "marketing.manage",
+  input: z.object({ id: z.uuid(), show: z.boolean(), quoteAt: z.iso.datetime() }),
+  run: async ({ tx, actor }, v) => {
+    const mine = and(eq(reviewRequests.id, v.id), eq(reviewRequests.organizationId, actor.organizationId));
+    const [r] = await tx.select().from(reviewRequests).where(mine).for("update");
+    if (!r) throw notFound("Review");
+    if (!v.show) return void (await tx.update(reviewRequests).set({ shownAt: null }).where(mine));
+    if (!r.quote || r.quoteAt?.getTime() !== new Date(v.quoteAt).getTime()) throw conflict("They changed or took back what they wrote. Reload the page to see it.");
+    await tx.update(reviewRequests).set({ shownAt: r.shownAt ?? new Date() }).where(mine);
   },
 });
 

@@ -34,13 +34,15 @@ const nextConfig: NextConfig = {
         ],
       },
       // The app itself must never be shown inside another site (clickjacking).
-      { source: "/((?!f/|q/|g/|b/|l/|p/report/|chat/|embed\\.js|chat\\.js).*)", headers: [{ key: "Content-Security-Policy", value: "frame-ancestors 'self'; base-uri 'self'; object-src 'self'" }, { key: "X-Frame-Options", value: "SAMEORIGIN" }] },
+      { source: "/((?!f/|q/|g/|b/|l/|p/report/|chat/|praise/|embed\\.js|chat\\.js).*)", headers: [{ key: "Content-Security-Policy", value: "frame-ancestors 'self'; base-uri 'self'; object-src 'self'" }, { key: "X-Frame-Options", value: "SAMEORIGIN" }] },
       // Public website forms are made to be embedded anywhere.
       { source: "/f/:path*", headers: [{ key: "Content-Security-Policy", value: "frame-ancestors *" }] },
       { source: "/q/:path*", headers: [{ key: "Content-Security-Policy", value: "frame-ancestors *" }] },
       { source: "/g/:path*", headers: [{ key: "Content-Security-Policy", value: "frame-ancestors *" }] },
       { source: "/l/:path*", headers: [{ key: "Content-Security-Policy", value: "frame-ancestors *" }] },
       { source: "/chat/:path*", headers: [{ key: "Content-Security-Policy", value: "frame-ancestors *" }] },
+      // Reviews on the business's own website. Nothing there can be pressed.
+      { source: "/praise/:path*", headers: [{ key: "Content-Security-Policy", value: "frame-ancestors *; base-uri 'self'; object-src 'self'" }] },
       { source: "/b/:path*", headers: [{ key: "Content-Security-Policy", value: "frame-ancestors *" }] },
       // A landing page's form can lead here from inside another site. There's nothing to press on it but links.
       { source: "/p/report/:path*", headers: [{ key: "Content-Security-Policy", value: "frame-ancestors *; base-uri 'self'; object-src 'self'" }] },

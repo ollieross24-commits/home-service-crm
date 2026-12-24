@@ -2,7 +2,7 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, Copy, Download, MessageSquare, PenLine, QrCode, Send, Settings2, Star } from "lucide-react";
+import { Check, Copy, Download, Globe, MessageSquare, PenLine, QrCode, Send, Settings2, Star } from "lucide-react";
 import { toast } from "sonner";
 import { CustomerPicker, type CustomerOption } from "@/components/crm/customer-picker";
 import { Badge } from "@/components/ui/badge";
@@ -18,18 +18,23 @@ import { RATING_WORDS, isGood } from "@/lib/reviews";
 import { cn } from "@/lib/utils";
 import { useRun } from "@/lib/use-run";
 import { draftReviewReplyAction } from "../ai-actions";
-import { askAction, handledAction, replyAction, saveReviewSettingsAction } from "./actions";
+import { CopyField } from "../settings/quote-form/copy-field";
+import { askAction, handledAction, replyAction, saveReviewSettingsAction, saveWallAction, showWordsAction } from "./actions";
 
-type Row = { id: string; who: string; customerId: string | null; jobId: string | null; jobNumber: number | null; rating: number | null; comment: string | null; wantsContact: boolean; contact: string | null; wentToGoogle: boolean; at: string; handledAt: string | null; handledBy: string | null };
-type Show = "all" | "low" | "waiting";
+type Row = { id: string; who: string; customerId: string | null; jobId: string | null; jobNumber: number | null; rating: number | null; comment: string | null; wantsContact: boolean; contact: string | null; wentToGoogle: boolean; at: string; handledAt: string | null; handledBy: string | null; /** What they wrote for the website. */ words: { quote: string; name: string; at: string; shown: boolean } | null };
+type Show = "all" | "low" | "waiting" | "words";
+type Wall = { on: boolean; dark: boolean };
 type Props = {
   show: Show;
   tz: string;
   link: string;
   qr: string;
   settings: { googleReviewUrl: string; starsFirst: boolean };
+  wall: Wall;
+  wallCode: string;
+  wallLink: string;
   summary: { total: number; average: number | null; goodShare: number | null; by: { star: number; count: number }[] };
-  sent: { asked: number; answered: number; google: number; open: number };
+  sent: { asked: number; answered: number; google: number; open: number; words: number };
   rows: Row[];
   /** Free AI is connected, so it can write the first draft. */
   ai: boolean;
@@ -49,15 +54,16 @@ export function StarRow({ rating, size = "size-4" }: { rating: number; size?: st
   );
 }
 
-export function ReviewsView({ show, tz, link, qr, settings, summary, sent, rows, ai, canText, canSend, canManage, canSet }: Props) {
+export function ReviewsView({ show, tz, link, qr, settings, wall, wallCode, wallLink, summary, sent, rows, ai, canText, canSend, canManage, canSet }: Props) {
   const { pending, run } = useRun();
-  const [open, setOpen] = useState<"ask" | "share" | "settings" | null>(null);
+  const [open, setOpen] = useState<"ask" | "share" | "wall" | "settings" | null>(null);
   const [replying, setReplying] = useState<Row | null>(null);
   const max = Math.max(1, ...summary.by.map((b) => b.count));
   const tabs: { key: Show; label: string }[] = [
     { key: "all", label: "All ratings" },
     { key: "low", label: sent.open ? `Needs a call (${sent.open})` : "Needs a call" },
     { key: "waiting", label: "No answer yet" },
+    ...(wall.on || show === "words" ? [{ key: "words" as const, label: sent.words ? `For your website (${sent.words})` : "For your website" }] : []),
   ];
   return (
     <>
@@ -73,6 +79,9 @@ export function ReviewsView({ show, tz, link, qr, settings, summary, sent, rows,
             )}
             <Button variant="secondary" onClick={() => setOpen("share")}>
               <QrCode /> Link and QR code
+            </Button>
+            <Button variant="secondary" onClick={() => setOpen("wall")}>
+              <Globe /> On your website
             </Button>
             {canSet && (
               <Button variant="ghost" onClick={() => setOpen("settings")}>
@@ -146,7 +155,7 @@ export function ReviewsView({ show, tz, link, qr, settings, summary, sent, rows,
             }
           />
           {rows.length === 0 ? (
-            <EmptyState title={show === "low" ? "Nobody to call" : show === "waiting" ? "Nobody is waiting" : "No ratings yet"} description={show === "low" ? "Ratings below 4 stars land here until you've sorted them out." : show === "waiting" ? "People you've asked who haven't tapped a star yet show here." : "Ask a customer, or print the QR code and hand it over after a job."} />
+            <EmptyState title={show === "low" ? "Nobody to call" : show === "waiting" ? "Nobody is waiting" : show === "words" ? "Nobody has written anything yet" : "No ratings yet"} description={show === "low" ? "Ratings below 4 stars land here until you've sorted them out." : show === "waiting" ? "People you've asked who haven't tapped a star yet show here." : show === "words" ? "After 4 or 5 stars, customers can write a few words for your website. You pick which ones show." : "Ask a customer, or print the QR code and hand it over after a job."} />
           ) : (
             <ul className="divide-y divide-border">
               {rows.map((r) => {
@@ -175,9 +184,20 @@ export function ReviewsView({ show, tz, link, qr, settings, summary, sent, rows,
                         )}
                       </p>
                       {r.comment ? <p className="mt-1.5 max-w-prose whitespace-pre-wrap break-words text-[14px]">{r.comment}</p> : low && <p className="mt-1.5 text-[13px] text-muted-foreground">{RATING_WORDS[r.rating!]}. No note left.</p>}
+                      {r.words && (
+                        <div className="mt-2 max-w-prose border-l-2 border-border pl-3">
+                          <p className="whitespace-pre-wrap break-words text-[14px]">{r.words.quote}</p>
+                          <p className="mt-0.5 text-[12.5px] text-muted-foreground">{r.words.name}, who said you can show this</p>
+                        </div>
+                      )}
                       {r.contact && <p className="mt-1 text-[13px]">Reach them at {r.contact}</p>}
                       {r.handledAt && <p className="mt-1 text-[12.5px] text-muted-foreground">Sorted {formatInTz(r.handledAt, tz, "MMM d")}{r.handledBy ? ` by ${r.handledBy}` : ""}</p>}
                     </div>
+                    {r.words && (canManage || r.words.shown) && (
+                      <label className="flex items-center gap-2 text-[13px]">
+                        <Switch checked={r.words.shown} disabled={pending || !canManage} onCheckedChange={(show) => run(() => showWordsAction({ id: r.id, show, quoteAt: r.words!.at }))} aria-label={`Show what ${r.words.name} wrote on your website`} /> On your website
+                      </label>
+                    )}
                     {low && !r.handledAt && r.customerId && canText && (
                       <Button size="sm" variant="secondary" onClick={() => setReplying(r)}>
                         <MessageSquare /> Text back
@@ -198,6 +218,7 @@ export function ReviewsView({ show, tz, link, qr, settings, summary, sent, rows,
       {replying && <ReplyDialog row={replying} ai={ai} onClose={() => setReplying(null)} />}
       {open === "ask" && <AskDialog onClose={() => setOpen(null)} />}
       {open === "share" && <ShareDialog link={link} qr={qr} onClose={() => setOpen(null)} />}
+      {open === "wall" && <WallDialog initial={wall} code={wallCode} link={wallLink} canSet={canSet} onClose={() => setOpen(null)} />}
       {open === "settings" && <SettingsDialog initial={settings} onClose={() => setOpen(null)} />}
     </>
   );
@@ -299,6 +320,46 @@ function ShareDialog({ link, qr, onClose }: { link: string; qr: string; onClose:
             <Download /> Download QR code
           </a>
         </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function WallDialog({ initial, code, link, canSet, onClose }: { initial: Wall; code: string; link: string; canSet: boolean; onClose: () => void }) {
+  const { pending, run } = useRun();
+  const [v, setV] = useState(initial);
+  const save = (next: Wall) => {
+    const was = v;
+    setV(next);
+    run(async () => {
+      const r = await saveWallAction(next);
+      if (!r.ok) setV(was);
+      return r;
+    });
+  };
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent title="Reviews on your website" description="Customers who give 4 or 5 stars can write a few words for your website. You pick which ones show.">
+        <DialogBody>
+          <label className="flex items-start justify-between gap-4 text-[13.5px]">
+            <span>
+              <span className="font-medium">Show reviews on my website</span>
+              <span className="block text-[12.5px] text-muted-foreground">Your average of every rating always shows next to them, so visitors get an honest picture.</span>
+            </span>
+            <Switch checked={v.on} disabled={!canSet || pending} onCheckedChange={(on) => save({ ...v, on })} aria-label="Show reviews on my website" />
+          </label>
+          {v.on && (
+            <>
+              <label className="flex items-center justify-between gap-4 text-[13.5px]">
+                <span className="font-medium">My website has a dark background</span>
+                <Switch checked={v.dark} disabled={!canSet || pending} onCheckedChange={(dark) => save({ ...v, dark })} aria-label="My website has a dark background" />
+              </label>
+              <CopyField label="Code for your website" value={code} multiline />
+              <p className="text-[12.5px] leading-5 text-muted-foreground">Paste it where the reviews should be, in your site builder&apos;s custom code box. Reviews you pick later show up by themselves.</p>
+              <CopyField label="Or share a link to them" value={link} openable />
+            </>
+          )}
+        </DialogBody>
       </DialogContent>
     </Dialog>
   );
