@@ -1,25 +1,27 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowDown, ArrowUp, Bell, CircleStop, Clock, Copy, GitBranch, Kanban, ListTodo, ListTree, Mail, MessageSquare, MessageSquareReply, MoreHorizontal, PhoneForwarded, Plus, ScanSearch, Share2, StickyNote, Tag, Trash2, UserRound, type LucideIcon } from "lucide-react";
+import { ArrowDown, ArrowUp, Bell, CalendarClock, CircleCheck, CircleStop, Clock, Copy, GitBranch, Kanban, ListTodo, ListTree, Mail, MessageSquare, MessageSquareReply, MoreHorizontal, PhoneForwarded, Plus, ScanSearch, Share2, StickyNote, Split, Tag, TextCursorInput, Trash2, UserRound, Workflow, type LucideIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dropdown, DropdownContent, DropdownGroup, DropdownItem, DropdownLabel, DropdownTrigger } from "@/components/ui/dropdown";
 import { Field } from "@/components/ui/field";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import type { FilterField } from "@/lib/outbound-filters";
-import { MAX_DEPTH, STEP_INFO, STEP_TYPES, branches, newId, newStep, stepProblem, waitLabel, type Step, type StepType } from "@/lib/outbound-workflows";
+import { MAX_DEPTH, OWN_DETAILS, STEP_INFO, STEP_TYPES, WEEK, branches, clockText, dayNames, isFork, newId, newStep, stepProblem, waitLabel, type Step, type StepOf, type StepType } from "@/lib/outbound-workflows";
 import { cn } from "@/lib/utils";
 import { MessageFields, type Extras, type Template } from "../../message-fields";
-import { RuleRows, rulesText } from "../../rule-rows";
+import { RuleRows, rulesText, type FieldDef } from "../../rule-rows";
 
 type Named = { id: string; name: string };
-export type StepCtx = { all: FilterField[]; tags: string[]; owners: Named[]; lists: Named[]; stages: Named[]; apps: Named[]; templates: Template[]; extras: Extras; here: Record<string, number>; readOnly: boolean };
-const ICON: Record<StepType, LucideIcon> = { text: MessageSquare, email: Mail, wait: Clock, wait_reply: MessageSquareReply, if: GitBranch, stop: CircleStop, tag: Tag, deal: Kanban, owner: UserRound, list: ListTree, note: StickyNote, todo: ListTodo, call_back: PhoneForwarded, notify: Bell, app: Share2, report: ScanSearch };
+export type StepCtx = { all: FilterField[]; tags: string[]; owners: Named[]; lists: Named[]; stages: Named[]; apps: Named[]; /** The other workflows. */ flows: Named[]; fields: FieldDef[]; templates: Template[]; extras: Extras; here: Record<string, number>; readOnly: boolean };
+const ICON: Record<StepType, LucideIcon> = { text: MessageSquare, email: Mail, wait: Clock, wait_reply: MessageSquareReply, if: GitBranch, stop: CircleStop, tag: Tag, deal: Kanban, owner: UserRound, list: ListTree, note: StickyNote, todo: ListTodo, call_back: PhoneForwarded, notify: Bell, app: Share2, report: ScanSearch, window: CalendarClock, split: Split, field: TextCursorInput, close: CircleCheck, flow: Workflow };
 const GROUPS = ["Message", "Timing", "Update", "Your team", "Other apps"] as const;
 
 const nameOf = (rows: Named[], id: string) => rows.find((r) => r.id === id)?.name ?? "someone who left";
 const ctxName = (rows: Named[], id: string) => rows.find((r) => r.id === id)?.name ?? "an app that was removed";
+/** What "Fill in a detail" can change. */
+const details = (c: StepCtx) => [...OWN_DETAILS.map((d) => ({ key: d.key as string, label: d.label as string, type: "text", options: [] as string[] })), ...c.fields];
 /** What a step does, said with its own details. */
 function sentence(s: Step, c: StepCtx): string {
   const line = (t: string) => t.replace(/\s+/g, " ").trim();
@@ -31,6 +33,21 @@ function sentence(s: Step, c: StepCtx): string {
       return `Email: ${s.subject}`;
     case "wait":
       return `Wait ${waitLabel(s.minutes)}`;
+    case "window":
+      return `Wait for ${dayNames(s.days).replace(/^E/, "e")}, ${clockText(s.from)} to ${clockText(s.to)}`;
+    case "split":
+      return `Split: ${s.percent}% to group A, the rest to group B`;
+    case "field": {
+      const f = details(c).find((x) => x.key === s.key);
+      if (!f) return "Fill in a detail that was removed";
+      if (f.type === "checkbox") return `Set ${f.label} to ${s.value ? "yes" : "no"}`;
+      if (!s.value) return `Clear ${f.label}`;
+      return `Set ${f.label} to ${f.type === "date" ? (s.value === "0" ? "that day" : `${s.value} day${s.value === "1" ? "" : "s"} later`) : s.value}`;
+    }
+    case "close":
+      return s.status === "won" ? "Mark their deal won" : `Mark their deal lost${s.reason ? `: ${s.reason}` : ""}`;
+    case "flow":
+      return `${s.leave ? "Take them out of" : "Start"} ${c.flows.find((f) => f.id === s.workflowId)?.name ?? "a workflow that was deleted"}`;
     case "wait_reply":
       return `Wait up to ${waitLabel(s.minutes)} for a reply`;
     case "if":
@@ -145,11 +162,11 @@ export function StepList({ steps, onChange, ctx, level }: { steps: Step[]; onCha
   );
 }
 
-const sideLabel = (s: Step, side: "yes" | "no") => (s.type === "if" ? (side === "yes" ? "If so" : "If not") : side === "yes" ? "They reply" : "No reply");
+const sideLabel = (s: Step, side: "yes" | "no") => (s.type === "if" ? (side === "yes" ? "If so" : "If not") : s.type === "split" ? (side === "yes" ? `Group A, ${s.percent}%` : `Group B, ${100 - s.percent}%`) : side === "yes" ? "They reply" : "No reply");
 
 function Menu({ onAdd, level }: { onAdd: (t: StepType) => void; level: number }) {
   // A fork at the deepest level would have nowhere to go.
-  const types = STEP_TYPES.filter((t) => level < MAX_DEPTH || (t !== "if" && t !== "wait_reply"));
+  const types = STEP_TYPES.filter((t) => level < MAX_DEPTH || !isFork(t));
   return (
     <DropdownContent align="start" className="max-h-[min(440px,var(--radix-dropdown-menu-content-available-height))] w-60 overflow-y-auto">
       {GROUPS.map((g) => (
@@ -225,6 +242,49 @@ function StepFields({ s, set, ctx }: { s: Step; set: (s: Step) => void; ctx: Ste
       return <Duration id={id} label="Wait for" minutes={s.minutes} onChange={(minutes) => set({ ...s, minutes })} />;
     case "wait_reply":
       return <Duration id={id} label="Wait up to" minutes={s.minutes} onChange={(minutes) => set({ ...s, minutes })} />;
+    case "window":
+      return <GoodTime id={id} s={s} set={(v) => set({ ...s, ...v })} />;
+    case "split":
+      return (
+        <>
+          <Field label="Group A gets this share, in percent" htmlFor={`${id}-share`}>
+            <Share id={`${id}-share`} percent={s.percent} onChange={(percent) => set({ ...s, percent })} />
+          </Field>
+          <p className="text-[12.5px] leading-5 text-muted-foreground">Each person is put in a group at random. To compare them later, give each group its own tag.</p>
+        </>
+      );
+    case "field":
+      return <Detail id={id} s={s} set={(v) => set({ ...s, ...v })} rows={details(ctx)} />;
+    case "close":
+      return (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Mark it" htmlFor={`${id}-status`}>
+            <Select id={`${id}-status`} value={s.status} onChange={(e) => set({ ...s, status: e.target.value as "won" | "lost" })}>
+              <option value="lost">Lost</option>
+              <option value="won">Won</option>
+            </Select>
+          </Field>
+          {s.status === "lost" && (
+            <Field label="Why" htmlFor={`${id}-why`}>
+              <Input id={`${id}-why`} value={s.reason} onChange={(e) => set({ ...s, reason: e.target.value })} placeholder="Never answered" maxLength={200} />
+            </Field>
+          )}
+          <p className="text-[12.5px] leading-5 text-muted-foreground sm:col-span-2">Closes their newest open deal. Without one, nothing happens.</p>
+        </div>
+      );
+    case "flow":
+      return (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="What to do" htmlFor={`${id}-leave`}>
+            <Select id={`${id}-leave`} value={s.leave ? "out" : "in"} onChange={(e) => set({ ...s, leave: e.target.value === "out" })}>
+              <option value="in">Start them in</option>
+              <option value="out">Take them out of</option>
+            </Select>
+          </Field>
+          {pick("Workflow", s.workflowId, ctx.flows, (workflowId) => set({ ...s, workflowId }), "Choose a workflow")}
+          {!s.leave && <p className="text-[12.5px] leading-5 text-muted-foreground sm:col-span-2">The other workflow has to be on. They carry on with this one too.</p>}
+        </div>
+      );
     case "if":
       return (
         <>
@@ -328,6 +388,82 @@ function Duration({ id, label, minutes, onChange }: { id: string; label: string;
           </option>
         ))}
       </Select>
+    </div>
+  );
+}
+
+/** Keeps what's typed as it is, so clearing the box to type a new number works. */
+function Share({ id, percent, onChange }: { id: string; percent: number; onChange: (n: number) => void }) {
+  const [n, setN] = useState(String(percent));
+  const say = (text: string) => {
+    setN(text);
+    const v = Math.round(Number(text));
+    if (v >= 1 && v <= 99) onChange(v);
+  };
+  return <Input id={id} inputMode="numeric" className="w-24" value={n} onChange={(e) => say(e.target.value)} onBlur={() => setN(String(percent))} />;
+}
+
+function GoodTime({ id, s, set }: { id: string; s: StepOf["window"]; set: (v: Partial<StepOf["window"]>) => void }) {
+  return (
+    <>
+      <fieldset>
+        <legend className="mb-1.5 text-[13px] font-medium">Days</legend>
+        <div className="flex flex-wrap gap-1.5">
+          {[1, 2, 3, 4, 5, 6, 0].map((d) => {
+            const on = s.days.includes(d);
+            return (
+              <button key={d} type="button" aria-pressed={on} onClick={() => set({ days: on ? s.days.filter((x) => x !== d) : [...s.days, d] })} className={cn("h-9 min-w-12 rounded-md border border-border px-2.5 text-[13px]", on ? "border-primary bg-primary-soft font-medium text-primary-soft-foreground" : "text-muted-foreground hover:bg-surface-2")}>
+                {WEEK[d]}
+              </button>
+            );
+          })}
+        </div>
+      </fieldset>
+      <div className="flex gap-3">
+        <Field label="From" htmlFor={`${id}-from`}>
+          <Input id={`${id}-from`} type="time" className="w-32" value={s.from} onChange={(e) => e.target.value && set({ from: e.target.value })} />
+        </Field>
+        <Field label="Until" htmlFor={`${id}-to`}>
+          <Input id={`${id}-to`} type="time" className="w-32" value={s.to} onChange={(e) => e.target.value && set({ to: e.target.value })} />
+        </Field>
+      </div>
+      <p className="text-[12.5px] leading-5 text-muted-foreground">On their own clock. If it&apos;s already a good time, they carry on right away.</p>
+    </>
+  );
+}
+
+function Detail({ id, s, set, rows }: { id: string; s: StepOf["field"]; set: (v: Partial<StepOf["field"]>) => void; rows: { key: string; label: string; type: string; options: string[] }[] }) {
+  const f = rows.find((r) => r.key === s.key);
+  const yesNo = f?.type === "checkbox";
+  return (
+    <div className="grid gap-3 sm:grid-cols-2">
+      <Field label="What to fill in" htmlFor={`${id}-key`}>
+        <Select id={`${id}-key`} value={s.key} onChange={(e) => set({ key: e.target.value, value: rows.find((r) => r.key === e.target.value)?.type === "date" ? "0" : "" })}>
+          <option value="">Choose a detail</option>
+          {s.key && !f && <option value={s.key}>Deleted</option>}
+          {rows.map((r) => (
+            <option key={r.key} value={r.key}>
+              {r.label}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      {f && (
+        <Field label={f.type === "date" ? "Days from that day" : "With"} htmlFor={`${id}-value`} hint={yesNo ? undefined : f.type === "date" ? "0 is the day it runs, 365 is a year later. Leave it empty to clear the date." : "Leave it empty to clear it."}>
+          {yesNo || f.type === "select" ? (
+            <Select id={`${id}-value`} value={s.value} onChange={(e) => set({ value: e.target.value })}>
+              <option value="">{yesNo ? "No" : "Nothing"}</option>
+              {(yesNo ? ["true"] : f.options).map((o) => (
+                <option key={o} value={o}>
+                  {yesNo ? "Yes" : o}
+                </option>
+              ))}
+            </Select>
+          ) : (
+            <Input id={`${id}-value`} inputMode={f.type === "text" ? undefined : "numeric"} value={s.value} onChange={(e) => set({ value: e.target.value })} maxLength={f.type === "text" ? 1000 : 12} />
+          )}
+        </Field>
+      )}
     </div>
   );
 }

@@ -12,7 +12,7 @@ import { Field } from "@/components/ui/field";
 import { Input, Select } from "@/components/ui/input";
 import { Alert, PageHeader } from "@/components/ui/misc";
 import { Switch } from "@/components/ui/switch";
-import { SOURCES, TRIGGERS, TRIGGER_INFO, workflowProblem, type Step, type Trigger } from "@/lib/outbound-workflows";
+import { CLOSE_DATE, SOURCES, TRIGGERS, TRIGGER_INFO, workflowProblem, type Step, type Trigger } from "@/lib/outbound-workflows";
 import { useRun } from "@/lib/use-run";
 import type { Extras, Template } from "../../message-fields";
 import { RuleRows, filterFields, readyRules, type FieldDef } from "../../rule-rows";
@@ -23,9 +23,9 @@ import { StepList, type StepCtx } from "./steps";
 
 type Named = { id: string; name: string };
 type Form = { name: string; trigger: Trigger; steps: Step[]; again: boolean; stopOnReply: boolean; stopOnBooked: boolean };
-const OPTION_LABEL = { source: "From", form: "Form", tag: "Tag", outcome: "Result", link: "Link", booking: "Booking page", stage: "Stage", course: "Course", app: "App" } as const;
+const OPTION_LABEL = { source: "From", form: "Form", tag: "Tag", outcome: "Result", link: "Link", booking: "Booking page", stage: "Stage", course: "Course", app: "App", date: "Date" } as const;
 
-export function Builder({ id, on, start, here, runs, canEdit, tz, lists, owners, tags, fields, names, templates, extras, sendTo }: { id: string | null; on: boolean; start: Form; here: Record<string, number>; runs: RunRow[]; canEdit: boolean; tz: string; lists: Named[]; owners: Named[]; tags: string[]; fields: FieldDef[]; names: Names; templates: Template[]; extras: Extras; sendTo: Named[] }) {
+export function Builder({ id, on, start, here, runs, canEdit, tz, lists, owners, tags, fields, names, templates, extras, sendTo, flows }: { flows: Named[]; id: string | null; on: boolean; start: Form; here: Record<string, number>; runs: RunRow[]; canEdit: boolean; tz: string; lists: Named[]; owners: Named[]; tags: string[]; fields: FieldDef[]; names: Names; templates: Template[]; extras: Extras; sendTo: Named[] }) {
   const router = useRouter();
   const { pending, run } = useRun();
   const [v, setV] = useState(start);
@@ -33,10 +33,12 @@ export function Builder({ id, on, start, here, runs, canEdit, tz, lists, owners,
   const [asking, setAsking] = useState<"off" | "delete" | null>(null);
   const all = filterFields(lists, owners, fields);
   const dirty = JSON.stringify(v) !== saved;
-  const problem = workflowProblem(v.steps);
+  const problem = workflowProblem(v.steps, v.trigger);
   const set = (p: Partial<Form>) => setV((x) => ({ ...x, ...p }));
   const trigger = (p: Partial<Trigger>) => set({ trigger: { ...v.trigger, ...p } });
   const info = TRIGGER_INFO[v.trigger.type];
+  /** Coming round every year means going through again, so that switch stays on. */
+  const yearly = !!v.trigger.yearly;
   const options = triggerOptions(v.trigger.type, names, tags);
   const active = runs.filter((r) => r.status === "active").length;
 
@@ -59,7 +61,7 @@ export function Builder({ id, on, start, here, runs, canEdit, tz, lists, owners,
     if (to && (dirty || !id)) save(go);
     else go(id!);
   };
-  const ctx: StepCtx = { all, tags, owners, lists, stages: names.stages, apps: sendTo, templates, extras, here, readOnly: !canEdit };
+  const ctx: StepCtx = { all, tags, owners, lists, stages: names.stages, apps: sendTo, flows, fields, templates, extras, here, readOnly: !canEdit };
 
   return (
     <>
@@ -104,7 +106,7 @@ export function Builder({ id, on, start, here, runs, canEdit, tz, lists, owners,
             <fieldset disabled={!canEdit} className="space-y-3">
               <div className="grid gap-3 sm:grid-cols-2">
                 <Field label="Start when" htmlFor="wf-trigger">
-                  <Select id="wf-trigger" value={v.trigger.type} onChange={(e) => trigger({ type: e.target.value as Trigger["type"], value: "" })}>
+                  <Select id="wf-trigger" value={v.trigger.type} onChange={(e) => trigger({ type: e.target.value as Trigger["type"], value: "", days: e.target.value === "quiet" ? 7 : undefined, yearly: undefined })}>
                     {TRIGGERS.map((t) => (
                       <option key={t} value={t}>
                         {TRIGGER_INFO[t].label}
@@ -114,7 +116,7 @@ export function Builder({ id, on, start, here, runs, canEdit, tz, lists, owners,
                 </Field>
                 {info.option && (
                   <Field label={OPTION_LABEL[info.option]} htmlFor="wf-option">
-                    <Select id="wf-option" value={v.trigger.value} onChange={(e) => trigger({ value: e.target.value })}>
+                    <Select id="wf-option" value={v.trigger.value} onChange={(e) => trigger({ value: e.target.value, ...(e.target.value === CLOSE_DATE ? { yearly: undefined } : {}) })}>
                       <option value="">{info.any}</option>
                       {v.trigger.value && !options.some((o) => o.value === v.trigger.value) && <option value={v.trigger.value}>{info.option === "tag" ? v.trigger.value : "Deleted"}</option>}
                       {options.map((o) => (
@@ -126,6 +128,15 @@ export function Builder({ id, on, start, here, runs, canEdit, tz, lists, owners,
                   </Field>
                 )}
               </div>
+              {v.trigger.type === "quiet" && (
+                <>
+                  <Field label="Days without changing stage" htmlFor="wf-days">
+                    <Input id="wf-days" type="number" inputMode="numeric" min={1} max={365} className="w-24" value={v.trigger.days || ""} onChange={(e) => trigger({ days: Math.min(365, Math.max(0, Math.round(Number(e.target.value)))) || 0 })} />
+                  </Field>
+                  <p className="text-[13px] text-muted-foreground">Deals that are already past this when you turn it on don&apos;t start it. Tick those people on the Prospects page and add them yourself.</p>
+                </>
+              )}
+              {v.trigger.type === "date" && <DateRules t={v.trigger} onChange={trigger} onYearly={(yearly) => set({ trigger: { ...v.trigger, yearly }, ...(yearly ? { again: true } : {}) })} own={names.dates.length > 0} />}
               {v.trigger.type === "app" && !names.apps.length && (
                 <p className="text-[13px] text-muted-foreground">
                   No app sends you people yet.{" "}
@@ -169,7 +180,7 @@ export function Builder({ id, on, start, here, runs, canEdit, tz, lists, owners,
                   [
                     ["stopOnReply", "Stop when they answer", "They reply, or you reach them by phone."],
                     ["stopOnBooked", "Stop when they book a meeting", null],
-                    ["again", "Allow repeats", "The same person can go through again later."],
+                    ["again", "Allow repeats", yearly ? "Always on for a date that comes round every year." : "The same person can go through again later."],
                   ] as const
                 ).map(([k, label, hint]) => (
                   <label key={k} className="flex items-start justify-between gap-4">
@@ -177,7 +188,7 @@ export function Builder({ id, on, start, here, runs, canEdit, tz, lists, owners,
                       <span className="block text-[13.5px] font-medium">{label}</span>
                       {hint && <span className="block text-[12.5px] text-muted-foreground">{hint}</span>}
                     </span>
-                    <Switch checked={v[k]} disabled={!canEdit} onCheckedChange={(c) => set({ [k]: c })} aria-label={label} />
+                    <Switch checked={v[k] || (k === "again" && yearly)} disabled={!canEdit || (k === "again" && yearly)} onCheckedChange={(c) => set({ [k]: c })} aria-label={label} />
                   </label>
                 ))}
               </fieldset>
@@ -204,6 +215,48 @@ export function Builder({ id, on, start, here, runs, canEdit, tz, lists, owners,
           </DialogFooter>
         </DialogContent>
       </Dialog>
+    </>
+  );
+}
+
+/** On the day, or some days before or after it, and whether it comes round every year. */
+function DateRules({ t, onChange, onYearly, own }: { t: Trigger; onChange: (p: Partial<Trigger>) => void; onYearly: (yearly: boolean) => void; own: boolean }) {
+  const [side, setSide] = useState<"on" | "before" | "after">(!t.days ? "on" : t.days < 0 ? "before" : "after");
+  const n = Math.abs(t.days ?? 0);
+  const say = (days: number, to = side) => onChange({ days: to === "on" ? 0 : to === "before" ? -days : days });
+  return (
+    <>
+      <div className="flex flex-wrap items-end gap-3">
+        <Field label="Start" htmlFor="wf-side">
+          <Select id="wf-side" className="w-44" value={side} onChange={(e) => { const to = e.target.value as typeof side; setSide(to); say(n || 7, to); }}>
+            <option value="on">On the day</option>
+            <option value="before">Days before</option>
+            <option value="after">Days after</option>
+          </Select>
+        </Field>
+        {side !== "on" && (
+          <Field label="How many days" htmlFor="wf-days">
+            <Input id="wf-days" type="number" inputMode="numeric" min={1} max={365} className="w-24" value={n || ""} onChange={(e) => say(Math.min(365, Math.max(0, Math.round(Number(e.target.value)))) || 0)} />
+          </Field>
+        )}
+        {t.value !== CLOSE_DATE && (
+          <label className="flex h-9 items-center gap-2 text-[13.5px]">
+            <Switch checked={!!t.yearly} onCheckedChange={onYearly} aria-label="Every year" /> Every year
+          </label>
+        )}
+      </div>
+      <p className="text-[13px] text-muted-foreground">
+        Starts at 9 in the morning, your time.{" "}
+        {!own && (
+          <>
+            For a renewal or a birthday, first{" "}
+            <Link href="/outbound/prospects" className="text-foreground underline underline-offset-4">
+              add a date field on the Prospects page
+            </Link>
+            .
+          </>
+        )}
+      </p>
     </>
   );
 }

@@ -234,6 +234,7 @@ export async function changeTags(ctx: { tx: Tx; actor: Pick<Actor, "organization
   await ctx.tx.update(P).set({ tags }).where(eq(P.id, p.id));
   await recordActivity(ctx.tx, ctx.actor, p.id, { kind: "tag", title: [added.length ? `Tagged ${added.join(", ")}` : null, removed.length ? `Removed ${removed.join(", ")}` : null].filter(Boolean).join(". ") });
   for (const tag of added) await ctx.emit({ type: "outbound.tag_added", entityType: "outbound_prospect", entityId: p.id, payload: { prospectId: p.id, tag } });
+  for (const tag of removed) await ctx.emit({ type: "outbound.tag_removed", entityType: "outbound_prospect", entityId: p.id, payload: { prospectId: p.id, tag } });
 }
 
 export const setTags = defineCommand({

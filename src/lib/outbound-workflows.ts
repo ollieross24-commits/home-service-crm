@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { TZDate } from "@date-fns/tz";
+import { addDays, format, startOfDay } from "date-fns";
 import { prospectRules, type ProspectRule } from "./outbound-filters";
 
 /**
@@ -9,14 +11,15 @@ import { prospectRules, type ProspectRule } from "./outbound-filters";
 
 // ---- What starts one ----
 
-export const TRIGGERS = ["added", "form", "tag", "call", "replied", "clicked", "booked", "canceled", "showed", "no_show", "deal_added", "deal_stage", "won", "lost", "proposal_sent", "proposal_opened", "signed", "declined", "course_started", "course_finished", "app", "report", "manual"] as const;
+export const TRIGGERS = ["added", "form", "tag", "untag", "call", "replied", "clicked", "booked", "canceled", "showed", "no_show", "deal_added", "deal_stage", "quiet", "won", "lost", "proposal_sent", "proposal_opened", "signed", "declined", "course_started", "course_finished", "app", "report", "date", "manual"] as const;
 export type TriggerType = (typeof TRIGGERS)[number];
-/** `option` is what narrows it down: a tag, a call result, a link, a booking page, a stage, a course, or where they came from. */
-export type TriggerOption = "source" | "form" | "tag" | "outcome" | "link" | "booking" | "stage" | "course" | "app" | null;
+/** `option` is what narrows it down: a tag, a call result, a link, a booking page, a stage, a course, a date, or where they came from. */
+export type TriggerOption = "source" | "form" | "tag" | "outcome" | "link" | "booking" | "stage" | "course" | "app" | "date" | null;
 export const TRIGGER_INFO: Record<TriggerType, { label: string; event: string | null; option: TriggerOption; any: string }> = {
   added: { label: "A prospect is added", event: "outbound.prospect_added", option: "source", any: "From anywhere" },
   form: { label: "A form is filled in", event: "outbound.form", option: "form", any: "Any form or landing page" },
   tag: { label: "A tag is added", event: "outbound.tag_added", option: "tag", any: "Any tag" },
+  untag: { label: "A tag is taken off", event: "outbound.tag_removed", option: "tag", any: "Any tag" },
   call: { label: "A call is logged", event: "outbound.call_logged", option: "outcome", any: "Any result" },
   replied: { label: "They reply", event: "outbound.replied", option: null, any: "" },
   clicked: { label: "They tap a trigger link", event: "outbound.clicked", option: "link", any: "Any link" },
@@ -26,6 +29,7 @@ export const TRIGGER_INFO: Record<TriggerType, { label: string; event: string | 
   no_show: { label: "They miss a meeting", event: "outbound.no_show", option: "booking", any: "Any booking page" },
   deal_added: { label: "A deal is added", event: "outbound.deal_created", option: "stage", any: "Any stage" },
   deal_stage: { label: "A deal moves stage", event: "outbound.deal_stage", option: "stage", any: "Any stage" },
+  quiet: { label: "A deal sits still", event: null, option: "stage", any: "In any stage" },
   won: { label: "A deal is won", event: "outbound.deal_won", option: null, any: "" },
   lost: { label: "A deal is lost", event: "outbound.deal_lost", option: null, any: "" },
   proposal_sent: { label: "A proposal is sent", event: "outbound.proposal_sent", option: null, any: "" },
@@ -36,6 +40,7 @@ export const TRIGGER_INFO: Record<TriggerType, { label: string; event: string | 
   course_finished: { label: "They finish a course", event: "outbound.course_finished", option: "course", any: "Any course" },
   app: { label: "Another app sends them in", event: "outbound.app_in", option: "app", any: "Any app" },
   report: { label: "They open their website report", event: "outbound.report_opened", option: null, any: "" },
+  date: { label: "A date comes up", event: null, option: "date", any: "Choose a date" },
   manual: { label: "You add them yourself", event: null, option: null, any: "" },
 };
 export const SOURCES = [
@@ -45,55 +50,100 @@ export const SOURCES = [
   { value: "manual", label: "Added by hand" },
 ] as const;
 
-export const triggerInput = z.object({ type: z.enum(TRIGGERS), value: z.string().trim().max(80).default(""), rules: prospectRules.default([]) });
+export const triggerInput = z.object({
+  type: z.enum(TRIGGERS),
+  value: z.string().trim().max(80).default(""),
+  rules: prospectRules.default([]),
+  /** How long a deal sits still, or how far from the date: below zero is before it. */
+  days: z.number().int().min(-365).max(365).optional(),
+  /** The same day every year, like a birthday or a renewal. */
+  yearly: z.boolean().optional(),
+});
 export type Trigger = z.infer<typeof triggerInput>;
+/** The open deal's own close date, next to the date fields people make themselves. */
+export const CLOSE_DATE = "deal.close";
+/** What "Fill in a detail" can change besides your own fields. The dot keeps them apart from a field somebody calls City. */
+export const OWN_DETAILS = [{ key: "own.city", column: "city", label: "City" }, { key: "own.niche", column: "niche", label: "Niche" }] as const;
+/** Nothing happens to start these. The timer looks for them. */
+export const TIMED: readonly TriggerType[] = ["quiet", "date"];
+
+export function triggerProblem(t: Trigger): string | null {
+  if (t.type === "date" && !t.value) return "Choose which date starts it";
+  if (t.type === "quiet" && !((t.days ?? 0) >= 1)) return "Say how many days a deal has to sit still";
+  return null;
+}
+
+/**
+ * The dates somebody must have on record for a date trigger to be due on `due`, a local day. Every year: any year up to
+ * that one, and February 29 counts on the 28th when there is no 29th.
+ */
+export function datesFor(t: Pick<Trigger, "days" | "yearly">, due: Date): { on: string; monthDays: string[] | null } {
+  const on = format(addDays(due, -(t.days ?? 0)), "yyyy-MM-dd");
+  if (!t.yearly) return { on, monthDays: null };
+  const leap = new Date(Date.UTC(Number(on.slice(0, 4)), 1, 29)).getUTCMonth() === 1;
+  return { on, monthDays: on.endsWith("02-28") && !leap ? ["02-28", "02-29"] : [on.slice(5)] };
+}
 
 type Payload = Record<string, unknown>;
 /** Whether an event is the one a trigger waits for. The prospect filter is checked separately, in the database. */
 export function triggerMatches(t: Trigger, type: string, payload: Payload): boolean {
   const info = TRIGGER_INFO[t.type];
   if (!info.event || info.event !== type) return false;
-  const has: Record<Exclude<TriggerOption, null>, unknown> = { source: sourceOf(payload.source), form: payload.formId, tag: payload.tag, outcome: payload.outcome, link: payload.linkId, booking: payload.typeId, stage: payload.stageId, course: payload.courseId, app: payload.appId };
-  if (!info.option || !t.value) return true;
+  const has: Record<Exclude<TriggerOption, null | "date">, unknown> = { source: sourceOf(payload.source), form: payload.formId, tag: payload.tag, outcome: payload.outcome, link: payload.linkId, booking: payload.typeId, stage: payload.stageId, course: payload.courseId, app: payload.appId };
+  if (!info.option || info.option === "date" || !t.value) return true;
   return info.option === "tag" ? String(has.tag ?? "").toLowerCase() === t.value.toLowerCase() : has[info.option] === t.value;
 }
 const sourceOf = (s: unknown) => (s === "manual" ? s : typeof s === "string" && /^booking/i.test(s) ? "booking" : typeof s === "string" && s.startsWith("App: ") ? "app" : "form");
 
 // ---- Steps ----
 
-export const STEP_TYPES = ["text", "email", "wait", "wait_reply", "if", "tag", "deal", "owner", "list", "todo", "call_back", "notify", "note", "report", "app", "stop"] as const;
+export const STEP_TYPES = ["text", "email", "wait", "window", "wait_reply", "if", "split", "tag", "field", "deal", "close", "owner", "list", "todo", "call_back", "notify", "note", "report", "flow", "app", "stop"] as const;
 export type StepType = (typeof STEP_TYPES)[number];
 export type StepOf = {
   text: { body: string };
   email: { subject: string; body: string };
   wait: { minutes: number };
+  /** Goes on at once inside these hours, on the prospect's own clock. 0 is Sunday. */
+  window: { days: number[]; from: string; to: string };
   wait_reply: { minutes: number; yes: Step[]; no: Step[] };
   if: { rules: ProspectRule[]; yes: Step[]; no: Step[] };
+  /** `percent` of people, drawn by lot, go the first way. */
+  split: { percent: number; yes: Step[]; no: Step[] };
   tag: { add: string; remove: string };
+  /** One of your own fields, or their city or niche. For a date, `value` is the number of days from the day it runs. */
+  field: { key: string; value: string };
   deal: { stageId: string };
+  close: { status: "won" | "lost"; reason: string };
   owner: { userId: string };
   list: { listId: string };
   todo: { title: string; hours: number; userId: string };
   call_back: { hours: number };
   notify: { title: string; userId: string };
   note: { body: string };
+  flow: { workflowId: string; leave: boolean };
   app: { appId: string };
   report: object;
   stop: object;
 };
 export type Step = { [K in StepType]: { id: string; type: K } & StepOf[K] }[StepType];
-export type Branching = Extract<Step, { type: "if" | "wait_reply" }>;
-export const branches = (s: Step): s is Branching => s.type === "if" || s.type === "wait_reply";
+export const FORKS = ["if", "wait_reply", "split"] as const;
+export type Branching = Extract<Step, { type: (typeof FORKS)[number] }>;
+export const isFork = (t: StepType) => (FORKS as readonly StepType[]).includes(t);
+export const branches = (s: Step): s is Branching => isFork(s.type);
 
 export const STEP_INFO: Record<StepType, { label: string; group: "Message" | "Timing" | "Update" | "Your team" | "Other apps" }> = {
   text: { label: "Send a text", group: "Message" },
   email: { label: "Send an email", group: "Message" },
   wait: { label: "Wait", group: "Timing" },
+  window: { label: "Wait for a good time", group: "Timing" },
   wait_reply: { label: "Wait for a reply", group: "Timing" },
   if: { label: "Check something", group: "Timing" },
+  split: { label: "Split people by lot", group: "Timing" },
   stop: { label: "Stop here", group: "Timing" },
   tag: { label: "Change tags", group: "Update" },
+  field: { label: "Fill in a detail", group: "Update" },
   deal: { label: "Move or add a deal", group: "Update" },
+  close: { label: "Close their deal", group: "Update" },
   owner: { label: "Set the owner", group: "Update" },
   list: { label: "Move to a call list", group: "Update" },
   note: { label: "Add a note", group: "Update" },
@@ -101,6 +151,7 @@ export const STEP_INFO: Record<StepType, { label: string; group: "Message" | "Ti
   call_back: { label: "Put in the call queue", group: "Your team" },
   notify: { label: "Alert someone", group: "Your team" },
   report: { label: "Check their website", group: "Update" },
+  flow: { label: "Start or stop another workflow", group: "Update" },
   app: { label: "Send to Make or Zapier", group: "Other apps" },
 };
 
@@ -108,6 +159,7 @@ const id = z.string().regex(/^[a-z0-9]{4,12}$/);
 const ref = z.union([z.uuid(), z.literal("")]);
 const minutes = z.number().int().min(1).max(525_600);
 const hours = z.number().int().min(0).max(8760);
+const clock = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 export const MAX_DEPTH = 4;
 export const MAX_STEPS = 60;
 export const stepInput: z.ZodType<Step> = z.lazy(() =>
@@ -115,16 +167,21 @@ export const stepInput: z.ZodType<Step> = z.lazy(() =>
     z.object({ id, type: z.literal("text"), body: z.string().max(1000) }),
     z.object({ id, type: z.literal("email"), subject: z.string().trim().max(200), body: z.string().max(10_000) }),
     z.object({ id, type: z.literal("wait"), minutes }),
+    z.object({ id, type: z.literal("window"), days: z.array(z.number().int().min(0).max(6)).max(7), from: clock, to: clock }),
     z.object({ id, type: z.literal("wait_reply"), minutes, yes: z.array(stepInput).max(MAX_STEPS), no: z.array(stepInput).max(MAX_STEPS) }),
     z.object({ id, type: z.literal("if"), rules: prospectRules, yes: z.array(stepInput).max(MAX_STEPS), no: z.array(stepInput).max(MAX_STEPS) }),
+    z.object({ id, type: z.literal("split"), percent: z.number().int().min(1).max(99), yes: z.array(stepInput).max(MAX_STEPS), no: z.array(stepInput).max(MAX_STEPS) }),
     z.object({ id, type: z.literal("tag"), add: z.string().max(40), remove: z.string().max(40) }),
+    z.object({ id, type: z.literal("field"), key: z.string().trim().max(80), value: z.string().trim().max(1000) }),
     z.object({ id, type: z.literal("deal"), stageId: ref }),
+    z.object({ id, type: z.literal("close"), status: z.enum(["won", "lost"]), reason: z.string().trim().max(200) }),
     z.object({ id, type: z.literal("owner"), userId: ref }),
     z.object({ id, type: z.literal("list"), listId: ref }),
     z.object({ id, type: z.literal("todo"), title: z.string().trim().max(200), hours, userId: ref }),
     z.object({ id, type: z.literal("call_back"), hours }),
     z.object({ id, type: z.literal("notify"), title: z.string().trim().max(200), userId: ref }),
     z.object({ id, type: z.literal("note"), body: z.string().trim().max(2000) }),
+    z.object({ id, type: z.literal("flow"), workflowId: ref, leave: z.boolean() }),
     z.object({ id, type: z.literal("app"), appId: ref }),
     z.object({ id, type: z.literal("report") }),
     z.object({ id, type: z.literal("stop") }),
@@ -135,7 +192,7 @@ export const newId = () => Math.random().toString(36).slice(2, 10).padEnd(8, "0"
 export function newStep(type: StepType): Step {
   const base = { id: newId() };
   const make: { [K in StepType]: StepOf[K] } = {
-    text: { body: "" }, email: { subject: "", body: "" }, wait: { minutes: 1440 }, wait_reply: { minutes: 2880, yes: [], no: [] }, if: { rules: [], yes: [], no: [] },
+    text: { body: "" }, email: { subject: "", body: "" }, wait: { minutes: 1440 }, window: { days: [1, 2, 3, 4, 5], from: "09:00", to: "17:00" }, split: { percent: 50, yes: [], no: [] }, field: { key: "", value: "" }, close: { status: "lost", reason: "" }, flow: { workflowId: "", leave: false }, wait_reply: { minutes: 2880, yes: [], no: [] }, if: { rules: [], yes: [], no: [] },
     tag: { add: "", remove: "" }, deal: { stageId: "" }, owner: { userId: "" }, list: { listId: "" }, todo: { title: "", hours: 24, userId: "" }, call_back: { hours: 0 }, notify: { title: "", userId: "" }, note: { body: "" }, app: { appId: "" }, report: {}, stop: {},
   };
   return { ...base, type, ...make[type] } as Step;
@@ -173,12 +230,19 @@ export function stepProblem(s: Step): string | null {
       return !s.subject ? "Add a subject" : s.body.trim() ? null : "Write the email";
     case "if":
       return !s.rules.length ? "Say what to check" : !s.yes.length && !s.no.length ? "Add a step to one of the branches" : null;
+    case "window":
+      return !s.days.length ? "Choose at least one day" : s.from < s.to ? null : "The end has to be after the start";
+    case "split":
     case "wait_reply":
       return s.yes.length || s.no.length ? null : "Add a step to one of the branches";
     case "tag":
       return s.add.trim() || s.remove.trim() ? null : "Choose a tag";
     case "deal":
       return s.stageId ? null : "Choose a stage";
+    case "field":
+      return s.key ? null : "Choose what to fill in";
+    case "flow":
+      return s.workflowId ? null : "Choose a workflow";
     case "owner":
       return s.userId ? null : "Choose who";
     case "list":
@@ -196,7 +260,9 @@ export function stepProblem(s: Step): string | null {
   }
 }
 
-export function workflowProblem(steps: Step[]): string | null {
+export function workflowProblem(steps: Step[], trigger?: Trigger): string | null {
+  const start = trigger && triggerProblem(trigger);
+  if (start) return start;
   const all = flat(steps);
   if (!all.length) return "Add at least one step";
   if (all.length > MAX_STEPS) return `Use up to ${MAX_STEPS} steps`;
@@ -211,9 +277,48 @@ export const waitLabel = (m: number) => {
   return `${n} ${unit}${n === 1 ? "" : "s"}`;
 };
 
+export const WEEK = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
+/** "Mon to Fri", "Every day", "Mon, Wed, Fri". Weeks start on Monday, so a weekend reads as one stretch. */
+export function dayNames(days: number[]): string {
+  const at = [...new Set(days)].map((d) => (d + 6) % 7).sort((a, b) => a - b);
+  const name = (i: number) => WEEK[(i + 1) % 7];
+  if (at.length === 7) return "Every day";
+  const run = at.length > 2 && at[at.length - 1] - at[0] === at.length - 1;
+  return run ? `${name(at[0])} to ${name(at[at.length - 1])}` : at.map(name).join(", ");
+}
+/** "9 AM", "5:30 PM". */
+export const clockText = (t: string) => {
+  const [h, m] = t.split(":").map(Number);
+  return `${h % 12 || 12}${m ? `:${String(m).padStart(2, "0")}` : ""} ${h < 12 ? "AM" : "PM"}`;
+};
+export const zoned = (at: Date, tz: string | null | undefined) => {
+  try {
+    const t = new TZDate(at.getTime(), tz || "America/Toronto");
+    if (!Number.isNaN(t.getHours())) return t;
+  } catch {}
+  return new TZDate(at.getTime(), "America/Toronto");
+};
+/** Now, when it's already a good time where they are, otherwise when the next good time starts. */
+export function goodTime(s: StepOf["window"], tz: string | null | undefined, now: Date): Date {
+  const today = startOfDay(zoned(now, tz));
+  const at = (day: Date, clock: string) => {
+    const [h, m] = clock.split(":").map(Number);
+    const t = addDays(day, 0);
+    t.setHours(h, m, 0, 0);
+    return t.getTime();
+  };
+  for (let i = 0; i <= 7; i++) {
+    const day = addDays(today, i);
+    if (!s.days.includes(day.getDay())) continue;
+    if (now.getTime() < at(day, s.from)) return new Date(at(day, s.from));
+    if (now.getTime() < at(day, s.to)) return now;
+  }
+  return now;
+}
+
 // ---- Ready-made ----
 
-export type Recipe = { key: string; name: string; what: string; trigger: Trigger; stopOnReply: boolean; stopOnBooked: boolean; steps: () => Step[] };
+export type Recipe = { key: string; name: string; what: string; trigger: Trigger; stopOnReply: boolean; stopOnBooked: boolean; again?: boolean; steps: () => Step[] };
 const step = <K extends StepType>(type: K, v: Partial<StepOf[K]> = {}): Step => ({ ...newStep(type), ...v }) as Step;
 const on = (type: TriggerType, value = ""): Trigger => ({ type, value, rules: [] });
 
@@ -279,11 +384,26 @@ export const RECIPES: Recipe[] = [
   {
     key: "quiet_deal",
     name: "Deal gone quiet",
-    what: "Three days after a deal is added, checks that it's still open and puts a follow-up on your list.",
-    trigger: on("deal_added"),
+    what: "When a deal hasn't changed stage for a week, puts a follow-up on your list and them in your call queue.",
+    trigger: { type: "quiet", value: "", rules: [], days: 7 },
     stopOnReply: true,
     stopOnBooked: true,
-    steps: () => [step("wait", { minutes: 4320 }), step("if", { rules: [{ field: "openDeal", op: "yes", value: "" }], yes: [step("todo", { title: "Follow up on this deal", hours: 4 }), step("call_back", { hours: 0 })], no: [] })],
+    again: true,
+    steps: () => [step("window"), step("todo", { title: "Follow up on this deal", hours: 4 }), step("call_back", { hours: 0 })],
+  },
+  {
+    key: "renewal",
+    name: "Renewal coming up",
+    what: "A month before a date on their record, every year, reminds you to call and sends them a short email. Pick the date first.",
+    trigger: { type: "date", value: "", rules: [], days: -30, yearly: true },
+    stopOnReply: true,
+    stopOnBooked: true,
+    again: true,
+    steps: () => [
+      step("todo", { title: "Talk to them about renewing", hours: 48 }),
+      step("window"),
+      step("email", { subject: "Your renewal is coming up", body: "Hi {{first_name}},\n\nYour agreement with us comes up for renewal next month. I'd like to go over what's working and what you want changed.\n\nReply with a time that suits you and I'll call.\n\n{{my_name}}\n{{my_phone}}" }),
+    ],
   },
   {
     key: "unsigned",

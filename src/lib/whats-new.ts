@@ -20,6 +20,19 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-outbound-workflow-steps",
+    date: "2026-12-24",
+    title: "Outbound: workflows that start by themselves",
+    summary: "Start a workflow before a renewal date, or when a deal has sat in one stage too long.",
+    items: [
+      "Pick any date on a prospect's record, or their deal's close date, and start on the day, before it, after it or every year.",
+      "A deal that hasn't changed stage for as many days as you say can start one too. So can taking a tag off.",
+      "New steps: wait for a good time to reach them, split people into two groups, fill in a detail, close their deal, and start or stop another workflow.",
+      "Two ready-made ones use this: Renewal coming up and Deal gone quiet. They're off until you turn them on.",
+    ],
+    href: "/outbound/workflows",
+  },
+  {
     id: "2026-12-outbound-email-look",
     date: "2026-12-24",
     title: "Outbound: buttons and your logo in emails",

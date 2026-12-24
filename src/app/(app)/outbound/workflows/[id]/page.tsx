@@ -4,11 +4,12 @@ import { notFound } from "next/navigation";
 import { z } from "zod";
 import { ChevronLeft } from "lucide-react";
 import { courseNames } from "@/server/domain/courses";
-import { listApps, listBookingTypes, listFields, listLinks, listOutboundLists, listOwners, listPages, listPipelines, listScripts, listTags, workflowDetail } from "@/server/domain/outbound";
+import { listApps, listBookingTypes, listFields, listLinks, listOutboundLists, listOwners, listPages, listPipelines, listScripts, listTags, listWorkflows, workflowDetail } from "@/server/domain/outbound";
 import { DomainError } from "@/server/domain/_core/errors";
 import { can } from "@/server/domain/_core/actor";
 import { RECIPES } from "@/lib/outbound-workflows";
 import { requireOutboundPage } from "../../gate";
+import { dateFields } from "../words";
 import { Builder } from "./builder";
 
 export const metadata: Metadata = { title: "Workflow" };
@@ -25,7 +26,7 @@ export default async function WorkflowPage({ params, searchParams }: { params: P
         throw e;
       });
   const recipe = fresh ? RECIPES.find((r) => r.key === from) : undefined;
-  const [lists, owners, pipelines, tags, fields, scripts, links, types, pages, taught, apps] = await Promise.all([listOutboundLists(actor), listOwners(actor), listPipelines(actor), listTags(actor), listFields(actor), listScripts(actor), listLinks(actor), listBookingTypes(actor), listPages(actor), courseNames(actor), listApps(actor)]);
+  const [lists, owners, pipelines, tags, fields, scripts, links, types, pages, taught, apps, flows] = await Promise.all([listOutboundLists(actor), listOwners(actor), listPipelines(actor), listTags(actor), listFields(actor), listScripts(actor), listLinks(actor), listBookingTypes(actor), listPages(actor), courseNames(actor), listApps(actor), listWorkflows(actor)]);
   const w = found?.workflow;
   const named = <T extends { id: string; name: string }>(xs: T[]) => xs.map((x) => ({ id: x.id, name: x.name }));
   return (
@@ -43,7 +44,7 @@ export default async function WorkflowPage({ params, searchParams }: { params: P
           name: w?.name ?? recipe?.name ?? "",
           trigger: w?.trigger ?? recipe?.trigger ?? { type: "tag", value: "", rules: [] },
           steps: w?.steps ?? recipe?.steps() ?? [],
-          again: w?.again ?? false,
+          again: w?.again ?? recipe?.again ?? false,
           stopOnReply: w?.stopOnReply ?? recipe?.stopOnReply ?? true,
           stopOnBooked: w?.stopOnBooked ?? recipe?.stopOnBooked ?? true,
         }}
@@ -53,8 +54,9 @@ export default async function WorkflowPage({ params, searchParams }: { params: P
         owners={owners}
         tags={tags.map((t) => t.tag)}
         fields={fields}
-        names={{ stages: pipelines.flatMap((p) => p.stages.map((s) => ({ id: s.id, name: `${p.name}: ${s.name}` }))), links: named(links), books: named(types), forms: named(pages), courses: named(taught), apps: named(apps.filter((a) => a.direction === "in")) }}
+        names={{ stages: pipelines.flatMap((p) => p.stages.map((s) => ({ id: s.id, name: `${p.name}: ${s.name}` }))), links: named(links), books: named(types), forms: named(pages), courses: named(taught), apps: named(apps.filter((a) => a.direction === "in")), dates: dateFields(fields) }}
         sendTo={named(apps.filter((a) => a.direction === "out"))}
+        flows={named(flows.filter((f) => f.id !== w?.id))}
         templates={scripts.filter((s) => s.kind === "email" || s.kind === "text").map((s) => ({ id: s.id, kind: s.kind, title: s.title, body: s.body }))}
         extras={{ fields: fields.map((f) => ({ key: f.key, label: f.label })), links: links.map((l) => ({ key: l.key, name: l.name })), books: types.filter((t) => t.active).map((t) => ({ key: t.key, name: t.name })), courses: taught.filter((c) => c.live) }}
       />

@@ -8,10 +8,11 @@ import { rateLimit } from "@/server/security/rate-limit";
  */
 export async function runTimed(now = new Date()) {
   const { processDueMessages } = await import("@/server/domain/outbound/messages");
-  const { processDueRuns } = await import("@/server/domain/outbound/workflows");
+  const { processDueRuns, startTimed } = await import("@/server/domain/outbound/workflows");
   const { processDuePosts } = await import("@/server/domain/social/due");
   const { processReportMail } = await import("@/server/domain/outbound/report-mail");
   const { refreshCalendars } = await import("@/server/domain/outbound/calendars");
+  await startTimed(now);
   // Workflows first: what they write now goes out in the same round.
   const runs = await processDueRuns(now);
   const messages = await processDueMessages(now);

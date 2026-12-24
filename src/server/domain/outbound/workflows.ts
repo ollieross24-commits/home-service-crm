@@ -1,16 +1,18 @@
 import "server-only";
+import { randomInt } from "node:crypto";
 import { z } from "zod";
-import { and, asc, desc, eq, inArray, lte, ne, sql } from "drizzle-orm";
+import { addDays, format, startOfDay } from "date-fns";
+import { and, asc, desc, eq, exists, gte, inArray, lte, ne, notExists, or, sql, type SQL } from "drizzle-orm";
 import { memberships, outboundDeals, outboundMessages, outboundNotes, outboundProspects, outboundStages, outboundWorkflowRuns, outboundWorkflows, tasks } from "@/server/db/schema";
 import { systemDb, withSystemTenant, type Tx } from "@/server/db/client";
-import { STEP_INFO, after, enter, findStep, flat, stepInput, stepProblem, triggerInput, triggerMatches, waitLabel, workflowProblem, MAX_STEPS, type Step } from "@/lib/outbound-workflows";
+import { CLOSE_DATE, OWN_DETAILS, STEP_INFO, TIMED, after, datesFor, enter, findStep, flat, goodTime, stepInput, stepProblem, triggerInput, triggerMatches, waitLabel, workflowProblem, zoned, MAX_STEPS, type Step, type Trigger } from "@/lib/outbound-workflows";
 import { isConnect } from "@/lib/outbound";
 import { defineCommand } from "../_core/command";
 import type { Actor } from "../_core/actor";
-import { DomainError, notFound, precondition } from "../_core/errors";
+import { DomainError, invalid, notFound, precondition } from "../_core/errors";
 import { notifyUser } from "../notifications";
 import { agencyQuery, assertAgency, assertList, assertMember, liveAgency, recordActivity, visitorCtx, type Prospect } from "./gate";
-import { changeTags, cleanTag, ruleSql, targetIds, targetInput } from "./contacts";
+import { changeTags, cleanTag, fieldsIn, mergeCustom, ruleSql, targetIds, targetInput } from "./contacts";
 import { appPayload, outApp, sendToApp, type AppSend } from "./apps";
 import { freshReport, reportFor } from "./site-checks";
 import { insertDeal, moveDealTx } from "./deals";
@@ -43,18 +45,50 @@ const workflowInput = z.object({
   stopOnBooked: z.boolean(),
 });
 
-/** Everything a step points at must belong to this business. */
-async function assertRefs(tx: Tx, actor: Pick<Actor, "organizationId">, steps: Step[]) {
+/** Everything a trigger or step points at must belong to this business. `self` is the workflow being saved. */
+async function assertRefs(tx: Tx, actor: Pick<Actor, "organizationId">, trigger: Trigger, steps: Step[], self?: string) {
+  if (trigger.type === "quiet" && trigger.value) await stageOf(tx, actor.organizationId, trigger.value);
+  if (trigger.type === "date" && trigger.value && trigger.value !== CLOSE_DATE && !(await dateField(tx, actor.organizationId, trigger.value))) throw notFound("Date");
   for (const s of flat(steps)) {
     if (s.type === "owner" || s.type === "todo" || s.type === "notify") await assertMember(tx, actor, s.userId);
     else if (s.type === "list") await assertList(tx, actor, s.listId);
-    else if (s.type === "app" && s.appId) await outApp(tx, actor.organizationId, s.appId);
+    else if (s.type === "field" && s.key) await filledIn(tx, actor.organizationId, {}, s, new Date());
+    else if (s.type === "flow" && s.workflowId) {
+      if (s.workflowId === self) throw precondition("A workflow can't start or stop itself. Choose a different one.");
+      await otherWorkflow(tx, actor.organizationId, s.workflowId);
+    } else if (s.type === "app" && s.appId) await outApp(tx, actor.organizationId, s.appId);
     else if (s.type === "deal" && s.stageId) await stageOf(tx, actor.organizationId, s.stageId);
     else if ((s.type === "text" || s.type === "email") && !stepProblem(s)) await checkWords(tx, actor.organizationId, s.type === "text" ? { channel: "sms", body: s.body } : { channel: "email", subject: s.subject, body: s.body });
   }
 }
 
+/** The person's own fields with this one filled in, or cleared. Throws when the value doesn't fit the field. */
+async function filledIn(tx: Tx, organizationId: string, custom: Record<string, unknown>, s: { key: string; value: string }, now: Date): Promise<{ set: Partial<typeof P.$inferInsert>; said: string }> {
+  const own = OWN_DETAILS.find((x) => x.key === s.key);
+  const f = own ? null : (await fieldsIn(tx, organizationId)).find((x) => x.key === s.key);
+  if (!own && !f) throw notFound("Detail");
+  const said = (value: string) => `${(own ?? f!).label} ${value ? `set to ${value}` : "cleared"}`;
+  if (own) return { set: { [own.column]: s.value.slice(0, 80) || null }, said: said(s.value.slice(0, 80)) };
+  let value = s.value;
+  if (f!.type === "date" && value) {
+    const days = Number(value);
+    if (!Number.isInteger(days) || Math.abs(days) > 3650) throw invalid(`Say how many days from then ${f!.label} should be`);
+    value = format(addDays(zoned(now, (await orgOf(tx, organizationId)).timezone), days), "yyyy-MM-dd");
+  }
+  const set = { custom: await mergeCustom(tx, organizationId, custom, { [s.key]: value }) };
+  return { set, said: said(f!.type === "checkbox" ? (set.custom[s.key] ? "yes" : "no") : value) };
+}
+
+const dateField = async (tx: Tx, organizationId: string, key: string) => (await fieldsIn(tx, organizationId)).find((f) => f.key === key && f.type === "date");
+
+async function otherWorkflow(tx: Tx, organizationId: string, id: string): Promise<Workflow> {
+  const [w] = await tx.select().from(W).where(and(eq(W.id, id), eq(W.organizationId, organizationId)));
+  if (!w) throw notFound("Workflow");
+  return w;
+}
+
 async function stageOf(tx: Tx, organizationId: string, id: string) {
+  if (!z.uuid().safeParse(id).success) throw notFound("Stage");
   const [s] = await tx.select().from(outboundStages).where(and(eq(outboundStages.id, id), eq(outboundStages.organizationId, organizationId)));
   if (!s) throw notFound("Stage");
   return s;
@@ -66,8 +100,8 @@ async function getWorkflowRow(tx: Tx, organizationId: string, id: string): Promi
   return w;
 }
 
-async function assertReady(tx: Tx, organizationId: string, steps: Step[]) {
-  const problem = workflowProblem(steps);
+async function assertReady(tx: Tx, organizationId: string, trigger: Trigger, steps: Step[]) {
+  const problem = workflowProblem(steps, trigger);
   if (problem) throw precondition(`${problem}.`);
   if (flat(steps).some((s) => s.type === "email")) assertAddress(await orgOf(tx, organizationId));
 }
@@ -79,10 +113,12 @@ export const saveWorkflow = defineCommand({
   run: async ({ tx, actor }, { id, ...v }) => {
     await assertAgency(tx, actor);
     const org = actor.organizationId;
-    await assertRefs(tx, actor, v.steps);
+    // Every year means going through again.
+    if (v.trigger.type === "date" && v.trigger.yearly) v.again = true;
+    await assertRefs(tx, actor, v.trigger, v.steps, id);
     if (id) {
       const w = await getWorkflowRow(tx, org, id);
-      if (w.enabledAt) await assertReady(tx, org, v.steps);
+      if (w.enabledAt) await assertReady(tx, org, v.trigger, v.steps);
       await tx.update(W).set(v).where(eq(W.id, id));
       return { id };
     }
@@ -115,8 +151,8 @@ export const switchWorkflow = defineCommand({
     const w = await getWorkflowRow(tx, actor.organizationId, id);
     if (on === !!w.enabledAt) return { stopped: 0 };
     if (on) {
-      await assertRefs(tx, actor, w.steps);
-      await assertReady(tx, actor.organizationId, w.steps);
+      await assertRefs(tx, actor, w.trigger, w.steps, w.id);
+      await assertReady(tx, actor.organizationId, w.trigger, w.steps);
     }
     await tx.update(W).set({ enabledAt: on ? new Date() : null }).where(eq(W.id, id));
     return { stopped: on ? 0 : await endRuns(tx, actor.organizationId, and(eq(R.workflowId, id), eq(R.status, "active"))!, "The workflow was turned off") };
@@ -185,6 +221,21 @@ export type WorkflowEvent = { id: string; organizationId: string; type: string; 
 const fits = async (tx: Tx, organizationId: string, prospectId: string, rules: Workflow["trigger"]["rules"]) =>
   !rules.length || (await tx.select({ id: P.id }).from(P).where(and(eq(P.organizationId, organizationId), eq(P.id, prospectId), ...rules.map(ruleSql)))).length > 0;
 
+/**
+ * Puts one prospect in. Null when they're in it already, went through before with repeats off, or went round too often
+ * today.
+ */
+async function begin(tx: Tx, w: Workflow, prospectId: string, v: { eventId?: string; startedBy?: string | null; at?: Date } = {}): Promise<string | null> {
+  if (!w.steps.length) return null;
+  const now = v.at?.getTime() ?? Date.now();
+  const past = await tx.select({ status: R.status, createdAt: R.createdAt }).from(R).where(and(eq(R.workflowId, w.id), eq(R.prospectId, prospectId)));
+  if (past.some((r) => r.status === "active") || (past.length && !w.again) || past.filter((r) => r.createdAt.getTime() > now - 86400_000).length >= STARTS_PER_DAY) return null;
+  const [r] = await tx.insert(R).values({ organizationId: w.organizationId, workflowId: w.id, prospectId, steps: w.steps, stepId: w.steps[0].id, eventId: v.eventId, startedBy: v.startedBy, ...(v.at ? { createdAt: v.at, dueAt: v.at } : {}) }).onConflictDoNothing().returning({ id: R.id });
+  if (!r) return null;
+  await recordActivity(tx, { organizationId: w.organizationId, userId: null }, prospectId, { kind: "workflow", title: `Started ${w.name}`, link: `/outbound/workflows/${w.id}` });
+  return r.id;
+}
+
 /** One thing happened to one prospect: move or stop the runs it matters to, then start the workflows that wait for it. */
 export async function onWorkflowEvent(e: WorkflowEvent): Promise<{ started: number; stopped: number } | null> {
   const payload = (e.payload ?? {}) as Record<string, unknown>;
@@ -217,13 +268,10 @@ export async function onWorkflowEvent(e: WorkflowEvent): Promise<{ started: numb
     let started = 0;
     if (!p.dnc) {
       for (const w of await tx.select().from(W).where(and(eq(W.organizationId, org), sql`${W.enabledAt} <= ${at.toISOString()}`)).orderBy(asc(W.createdAt))) {
-        if (!triggerMatches(w.trigger, e.type, payload) || !w.steps.length || !(await fits(tx, org, p.id, w.trigger.rules))) continue;
-        const past = await tx.select({ status: R.status, createdAt: R.createdAt }).from(R).where(and(eq(R.workflowId, w.id), eq(R.prospectId, p.id)));
-        if (past.some((r) => r.status === "active") || (past.length && !w.again) || past.filter((r) => r.createdAt.getTime() > Date.now() - 86400_000).length >= STARTS_PER_DAY) continue;
-        const [r] = await tx.insert(R).values({ organizationId: org, workflowId: w.id, prospectId: p.id, steps: w.steps, stepId: w.steps[0].id, eventId: e.id, startedBy: e.actorUserId }).onConflictDoNothing().returning({ id: R.id });
+        if (!triggerMatches(w.trigger, e.type, payload) || !(await fits(tx, org, p.id, w.trigger.rules))) continue;
+        const r = await begin(tx, w, p.id, { eventId: e.id, startedBy: e.actorUserId });
         if (!r) continue;
-        await recordActivity(tx, { organizationId: org, userId: null }, p.id, { kind: "workflow", title: `Started ${w.name}`, link: `/outbound/workflows/${w.id}` });
-        moved.push(r.id);
+        moved.push(r);
         started++;
       }
     }
@@ -234,6 +282,71 @@ export async function onWorkflowEvent(e: WorkflowEvent): Promise<{ started: numb
   return res;
 }
 
+/** People a timed workflow takes in per round. The rest follow in the next one, a minute later. */
+const TIMED_BATCH = 200;
+/** A date is still acted on this many days later, in case the timer was down or somebody only just filled it in. */
+const CATCH_UP = 2;
+/** The hour, on the business's clock, from which dates count. */
+const DATE_HOUR = 9;
+
+/**
+ * Starts the workflows nothing happens for: a deal that sits still and a date that comes up. Only counts what comes due
+ * after the workflow was turned on, so turning one on never sets off years of old deals.
+ */
+export async function startTimed(now = new Date()): Promise<number> {
+  const all = await systemDb().select({ id: W.id, org: W.organizationId }).from(W).where(and(lte(W.enabledAt, now), inArray(sql`${W.trigger}->>'type'`, [...TIMED]))).orderBy(asc(W.createdAt)).limit(500);
+  const stopAt = Date.now() + 10_000;
+  let started = 0;
+  for (const { id, org } of all) {
+    if (Date.now() > stopAt) break;
+    try {
+      started += await withSystemTenant({ organizationId: org, userId: null }, async (tx) => {
+        const o = await liveAgency(tx, org);
+        // One worker at a time, so two timers can't both find the same person.
+        const [w] = o ? await tx.select().from(W).where(and(eq(W.id, id), eq(W.organizationId, org))).for("update", { skipLocked: true }) : [];
+        if (!w?.enabledAt) return 0;
+        let n = 0;
+        for (const prospectId of await dueFor(tx, w, w.enabledAt, o!.timezone, now)) if (await begin(tx, w, prospectId, { at: now })) n++;
+        return n;
+      });
+    } catch (e) {
+      console.error("timed workflow", id, e);
+    }
+  }
+  return started;
+}
+
+/** Who a timed workflow is due for right now. Whoever already went through for the same occasion is left out. */
+async function dueFor(tx: Tx, w: Workflow, enabledAt: Date, tz: string, now: Date): Promise<string[]> {
+  const D = outboundDeals;
+  const t = w.trigger;
+  const org = w.organizationId;
+  const been = (since: SQL) => notExists(tx.select({ x: sql`1` }).from(R).where(and(eq(R.workflowId, w.id), eq(R.prospectId, P.id), w.again ? or(eq(R.status, "active"), gte(R.createdAt, since)) : undefined)));
+  const find = (...conds: (SQL | undefined)[]) => tx.select({ id: P.id }).from(P).where(and(eq(P.organizationId, org), eq(P.dnc, false), ...conds, ...t.rules.map(ruleSql))).orderBy(asc(P.createdAt)).limit(TIMED_BATCH).then((rows) => rows.map((r) => r.id));
+  const openDeal = (...conds: (SQL | undefined)[]) => exists(tx.select({ x: sql`1` }).from(D).where(and(eq(D.organizationId, org), eq(D.prospectId, P.id), eq(D.status, "open"), ...conds)));
+
+  if (t.type === "quiet") {
+    const days = t.days ?? 0;
+    if (days < 1 || (t.value && !z.uuid().safeParse(t.value).success)) return [];
+    const quietSince = sql`${D.stageChangedAt} + make_interval(days => ${days}::int)`;
+    return find(openDeal(t.value ? eq(D.stageId, t.value) : undefined, sql`${quietSince} <= ${now.toISOString()}`, sql`${quietSince} >= ${enabledAt.toISOString()}`, been(quietSince)));
+  }
+
+  const local = zoned(now, tz);
+  if (!t.value || local.getHours() < DATE_HOUR || (t.value !== CLOSE_DATE && !(await dateField(tx, org, t.value)))) return [];
+  const out = new Set<string>();
+  for (let back = 0; back <= CATCH_UP; back++) {
+    const due = startOfDay(addDays(local, -back));
+    if (due < startOfDay(zoned(enabledAt, tz))) break;
+    const { on, monthDays } = datesFor(t, due);
+    const since = been(sql`${due.toISOString()}::timestamptz`);
+    const saved = sql`${P.custom}->>${t.value}`;
+    const hit = t.value === CLOSE_DATE ? openDeal(eq(D.expectedClose, on)) : monthDays ? and(sql`${saved} ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'`, inArray(sql`right(${saved}, 5)`, monthDays), sql`left(${saved}, 4) <= ${on.slice(0, 4)}`) : sql`${saved} = ${on}`;
+    for (const x of await find(hit, since)) out.add(x);
+  }
+  return [...out];
+}
+
 // ---- Moving along ----
 
 const wrote = (log: Run["log"], text: string) => [...log, { at: new Date().toISOString(), text: text.slice(0, 200) }].slice(-100);
@@ -242,13 +355,14 @@ const wrote = (log: Run["log"], text: string) => [...log, { at: new Date().toISO
 const PARKED = -1;
 
 /** Does this run's steps until it has to wait or it ends. Returns the messages it wrote that can go out now. */
-export async function advanceRun(runId: string, now = new Date()): Promise<string[]> {
+export async function advanceRun(runId: string, now = new Date(), deep = 0): Promise<string[]> {
   const db = systemDb();
   const [head] = await db.select({ org: R.organizationId }).from(R).where(eq(R.id, runId));
   if (!head) return [];
   const alerts: { userId: string; title: string; body: string; link: string }[] = [];
   const sent: string[] = [];
   const apps: AppSend[] = [];
+  const next: string[] = [];
   try {
     await withSystemTenant({ organizationId: head.org, userId: null }, async (tx) => {
       const [run] = await tx.select().from(R).where(and(eq(R.id, runId), eq(R.status, "active"), lte(R.dueAt, now))).for("update", { skipLocked: true });
@@ -275,6 +389,16 @@ export async function advanceRun(runId: string, now = new Date()): Promise<strin
           stepId = s.type === "wait" ? after(run.steps, s.id) : enter(run.steps, s, false);
           continue;
         }
+        if (s.type === "window") {
+          const at = goodTime(s, p.timezone ?? org.timezone, now);
+          if (at > now) {
+            await tx.update(R).set({ stepId: s.id, waiting: true, log, attempts: 0, dueAt: at }).where(eq(R.id, run.id));
+            return;
+          }
+          waiting = false;
+          stepId = after(run.steps, s.id);
+          continue;
+        }
         if (s.type === "report") {
           const had = await freshReport(tx, p);
           if (!had && p.website && (!waiting || run.attempts === PARKED)) {
@@ -295,9 +419,15 @@ export async function advanceRun(runId: string, now = new Date()): Promise<strin
           stepId = enter(run.steps, s, yes);
           continue;
         }
+        if (s.type === "split") {
+          const first = randomInt(100) < s.percent;
+          say(first ? "Went with group A" : "Went with group B");
+          stepId = enter(run.steps, s, first);
+          continue;
+        }
         try {
           // Its own savepoint: a step that can't be done is noted and skipped, and the rest carries on.
-          say(await tx.transaction((sub) => doStep(sub, s, { run, workflow: w, p, now, alerts, sent, apps })));
+          say(await tx.transaction((sub) => doStep(sub, s, { run, workflow: w, p, now, alerts, sent, apps, next })));
         } catch (e) {
           if (!(e instanceof DomainError)) throw e;
           say(`${STEP_INFO[s.type].label}: skipped. ${e.message}`);
@@ -308,7 +438,7 @@ export async function advanceRun(runId: string, now = new Date()): Promise<strin
     });
   } catch (e) {
     console.error("workflow run", runId, e);
-    sent.length = alerts.length = apps.length = 0;
+    sent.length = alerts.length = apps.length = next.length = 0;
     const [r] = await db.update(R).set({ attempts: sql`${R.attempts} + 1`, dueAt: new Date(now.getTime() + 5 * 60_000) }).where(and(eq(R.id, runId), eq(R.status, "active"))).returning({ attempts: R.attempts });
     if (r && r.attempts >= 5) await db.update(R).set({ status: "failed", detail: "Something went wrong with this step", endedAt: new Date() }).where(eq(R.id, runId));
   }
@@ -318,13 +448,15 @@ export async function advanceRun(runId: string, now = new Date()): Promise<strin
     const problem = await sendToApp(head.org, a).catch((e) => (console.error("workflow app", e), "Something went wrong on the way."));
     if (problem) await db.update(R).set({ log: sql`${R.log} || ${JSON.stringify(wrote([], `Sending to ${a.name} didn't work. ${problem}`))}::jsonb` }).where(eq(R.id, runId));
   }
+  // Workflows that start each other go a few deep right now. Anything past that waits for the timer.
+  if (deep < 3) for (const id of next) sent.push(...(await advanceRun(id, now, deep + 1)));
   return sent;
 }
 
-type StepCtx = { run: Run; workflow: Workflow; p: Prospect; now: Date; alerts: { userId: string; title: string; body: string; link: string }[]; sent: string[]; apps: AppSend[] };
+type StepCtx = { run: Run; workflow: Workflow; p: Prospect; now: Date; alerts: { userId: string; title: string; body: string; link: string }[]; sent: string[]; apps: AppSend[]; /** Runs of other workflows this one started. */ next: string[] };
 
 /** Does one step and says what it did. */
-async function doStep(tx: Tx, s: Exclude<Step, { type: "wait" | "wait_reply" | "if" | "report" | "stop" }>, { run, workflow, p, now, alerts, sent, apps }: StepCtx): Promise<string> {
+async function doStep(tx: Tx, s: Exclude<Step, { type: "wait" | "window" | "wait_reply" | "if" | "split" | "report" | "stop" }>, { run, workflow, p, now, alerts, sent, apps, next }: StepCtx): Promise<string> {
   const org = run.organizationId;
   /** The person it's for: the one chosen, else whoever owns the prospect, else whoever made the workflow, as long as they still work here. */
   const who = async (chosen = "") => {
@@ -354,6 +486,28 @@ async function doStep(tx: Tx, s: Exclude<Step, { type: "wait" | "wait_reply" | "
       if (d) await moveDealTx(ctx, d, { stageId: stage.id });
       else await insertDeal(ctx, { prospectId: p.id, pipelineId: stage.pipelineId, stageId: stage.id, ownerId: await who() });
       return d ? `Deal moved to ${stage.name}` : `Deal added in ${stage.name}`;
+    }
+    case "close": {
+      const [d] = await tx.select().from(outboundDeals).where(and(eq(outboundDeals.organizationId, org), eq(outboundDeals.prospectId, p.id), eq(outboundDeals.status, "open"))).orderBy(desc(outboundDeals.createdAt)).limit(1);
+      if (!d) return "No open deal to close";
+      await moveDealTx(ctx, d, { status: s.status, lostReason: s.status === "lost" ? s.reason || null : null });
+      return s.status === "won" ? "Deal marked won" : "Deal marked lost";
+    }
+    case "field": {
+      // Read again under a lock, so a detail somebody is saving at this moment isn't put back.
+      const [fresh] = await tx.select({ custom: P.custom }).from(P).where(eq(P.id, p.id)).for("update");
+      const { set, said } = await filledIn(tx, org, fresh?.custom ?? p.custom, s, now);
+      await tx.update(P).set(set).where(eq(P.id, p.id));
+      return said;
+    }
+    case "flow": {
+      const w = await otherWorkflow(tx, org, s.workflowId);
+      if (w.id === workflow.id) return "Already in this workflow";
+      if (s.leave) return (await endRuns(tx, org, and(eq(R.workflowId, w.id), eq(R.prospectId, p.id), eq(R.status, "active")), `Taken out by ${workflow.name}`)) ? `Taken out of ${w.name}` : `Wasn't in ${w.name}`;
+      if (!w.enabledAt) return `Not started. ${w.name} is off`;
+      const started = await begin(tx, w, p.id, { at: now });
+      if (started) next.push(started);
+      return started ? `Started ${w.name}` : `Not started. They've already been through ${w.name}`;
     }
     case "owner":
       await assertMember(tx, { organizationId: org }, s.userId);

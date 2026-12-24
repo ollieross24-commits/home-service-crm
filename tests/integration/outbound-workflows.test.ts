@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { TZDate } from "@date-fns/tz";
+import { addDays, format } from "date-fns";
 import { and, eq } from "drizzle-orm";
 import { systemDb } from "@/server/db/client";
 import { notifications, organizations, outboundDeals, outboundMessages, outboundProspects, outboundWorkflowRuns, outboundWorkflows, tasks } from "@/server/db/schema";
-import { addProspect, addToWorkflow, advanceRun, deleteWorkflow, listPipelines, listWorkflows, logCall, logReply, mergeProspects, onWorkflowEvent, processDueMessages, processDueRuns, prospectDetail, saveWorkflow, setConsent, setProspectDnc, setTags, stopWorkflowRun, switchWorkflow, workflowDetail } from "@/server/domain/outbound";
+import { addProspect, addToWorkflow, advanceRun, archiveField, createDeal, deleteWorkflow, listPipelines, listWorkflows, logCall, logReply, mergeProspects, onWorkflowEvent, processDueMessages, processDueRuns, prospectDetail, saveCustom, saveField, saveWorkflow, setConsent, setProspectDnc, setTags, startTimed, stopWorkflowRun, switchWorkflow, workflowDetail } from "@/server/domain/outbound";
 import { processEvents } from "@/server/events/processor";
 import { newStep, type Step, type StepOf, type StepType, type Trigger } from "@/lib/outbound-workflows";
 import { createAgency } from "../support/agency";
@@ -251,5 +253,255 @@ describe("limits", () => {
     await processDueRuns(day(1));
     expect((await runs(w))[0]).toMatchObject({ status: "stopped" });
     expect((await systemDb().select().from(outboundWorkflows).where(eq(outboundWorkflows.id, w)))[0].enabledAt).not.toBeNull();
+  });
+});
+
+describe("starting by the clock", () => {
+  const TZ = "America/Halifax";
+  /** 3 in the afternoon in Halifax, some days from today. */
+  const at = (n: number, hour = 15) => new Date(new TZDate(addDays(new TZDate(Date.now(), TZ), n).setHours(hour, 0, 0, 0), TZ).getTime());
+  const date = (n: number) => format(addDays(new TZDate(Date.now(), TZ), n), "yyyy-MM-dd");
+  const note = () => step("note", { body: "Look" });
+  async function timed() {
+    const s = await setup();
+    await systemDb().update(organizations).set({ timezone: TZ }).where(eq(organizations.id, s.organizationId));
+    const on = (w: string, days: number) => systemDb().update(outboundWorkflows).set({ enabledAt: at(days) }).where(eq(outboundWorkflows.id, w));
+    /** A deal that last changed stage `days` ago. */
+    const deal = async (prospectId: string, days: number, v: Record<string, unknown> = {}) => {
+      const { id } = await createDeal.orThrow(s.actor, { prospectId, ...v } as never);
+      await systemDb().update(outboundDeals).set({ stageChangedAt: at(-days) }).where(eq(outboundDeals.id, id));
+      return id;
+    };
+    return { ...s, on, deal };
+  }
+  const who = async (w: string) => (await runs(w)).map((r) => r.prospectId).sort();
+
+  it("a deal that sits still starts it once, and deals from before it was on don't", async () => {
+    const s = await timed();
+    const [quiet, old, moving, closed] = [await s.add(), await s.add(), await s.add(), await s.add()];
+    const id = await s.deal(quiet, 8);
+    await s.deal(old, 60);
+    await s.deal(moving, 2);
+    await systemDb().update(outboundDeals).set({ status: "lost" }).where(eq(outboundDeals.id, await s.deal(closed, 8)));
+    const w = await s.make({ type: "quiet", days: 7 }, [note()], { again: true });
+    await s.on(w, -10);
+    expect(await startTimed(at(0))).toBe(1);
+    expect(await who(w)).toEqual([quiet]);
+    await processDueRuns(at(0));
+    expect((await runs(w))[0].status).toBe("done");
+    // Still sitting there the next day: they've had theirs.
+    expect(await startTimed(at(1))).toBe(0);
+    expect(await who(w)).toEqual([quiet]);
+    // It moves, then stops again: that's a new one.
+    await systemDb().update(outboundDeals).set({ stageChangedAt: at(1) }).where(eq(outboundDeals.id, id));
+    await processDueRuns(at(9));
+    expect(await startTimed(at(9))).toBeGreaterThanOrEqual(1);
+    expect((await who(w)).filter((x) => x === quiet)).toHaveLength(2);
+  });
+
+  it("only looks at the stage you picked, and people your rules fit", async () => {
+    const s = await timed();
+    const [pipe] = await listPipelines(s.actor);
+    const [here, elsewhere, wrong] = [await s.add(true, { city: "Halifax" }), await s.add(true, { city: "Halifax" }), await s.add(true, { city: "Truro" })];
+    await s.deal(here, 5, { pipelineId: pipe.id, stageId: pipe.stages[1].id });
+    await s.deal(elsewhere, 5, { pipelineId: pipe.id, stageId: pipe.stages[0].id });
+    await s.deal(wrong, 5, { pipelineId: pipe.id, stageId: pipe.stages[1].id });
+    const w = await s.make({ type: "quiet", days: 3, value: pipe.stages[1].id, rules: [{ field: "city", op: "is", value: "Halifax" }] }, [note()]);
+    await s.on(w, -4);
+    await startTimed(at(0));
+    expect(await who(w)).toEqual([here]);
+  });
+
+  it("starts before a date, from 9 in the morning, once", async () => {
+    const s = await timed();
+    const f = await saveField.orThrow(s.actor, { label: "Renewal", type: "date", options: [] });
+    const [soon, later, empty] = [await s.add(), await s.add(), await s.add()];
+    await saveCustom.orThrow(s.actor, { id: soon, values: { renewal: date(30) } });
+    await saveCustom.orThrow(s.actor, { id: later, values: { renewal: date(31) } });
+    const w = await s.make({ type: "date", value: "renewal", days: -30 }, [note()], { again: true });
+    await s.on(w, -5);
+    expect(await startTimed(at(0, 8))).toBe(0);
+    expect(await startTimed(at(0, 9))).toBe(1);
+    expect(await who(w)).toEqual([soon]);
+    await processDueRuns(at(0));
+    expect(await startTimed(at(0, 16))).toBe(0);
+    // The next day it's the other one's turn, and nobody goes twice.
+    expect(await startTimed(at(1))).toBe(1);
+    expect(await who(w)).toEqual([soon, later].sort());
+    expect(await who(w)).not.toContain(empty);
+    await archiveField.orThrow(s.actor, { id: f.id } as never);
+    await processDueRuns(at(1));
+    expect(await startTimed(at(2))).toBe(0);
+  });
+
+  it("comes round every year, but never before the date itself or before it was turned on", async () => {
+    const s = await timed();
+    await saveField.orThrow(s.actor, { label: "Birthday", type: "date", options: [] });
+    const [born, unborn, yesterday] = [await s.add(), await s.add(), await s.add()];
+    const y = Number(date(0).slice(0, 4));
+    await saveCustom.orThrow(s.actor, { id: born, values: { birthday: `1980${date(0).slice(4)}` } });
+    await saveCustom.orThrow(s.actor, { id: unborn, values: { birthday: `${y + 3}${date(0).slice(4)}` } });
+    await saveCustom.orThrow(s.actor, { id: yesterday, values: { birthday: `1980${date(-1).slice(4)}` } });
+    const w = await s.make({ type: "date", value: "birthday", yearly: true }, [note()], { again: true });
+    await s.on(w, 0);
+    await startTimed(at(0, 16));
+    expect(await who(w)).toEqual([born]);
+    // Repeats can't be off for something that comes round every year.
+    const once = await s.make({ type: "date", value: "birthday", yearly: true }, [note()], { off: true });
+    expect((await systemDb().select().from(outboundWorkflows).where(eq(outboundWorkflows.id, once)))[0].again).toBe(true);
+    // Odd things typed into the record can't break it.
+    await systemDb().update(outboundProspects).set({ custom: { birthday: "soon" } }).where(eq(outboundProspects.id, unborn));
+    await processDueRuns(at(0, 16));
+    expect(await startTimed(at(0, 17))).toBe(0);
+  });
+
+  it("uses a deal's close date, and leaves out people marked do not call", async () => {
+    const s = await timed();
+    const [a, dnc] = [await s.add(), await s.add()];
+    for (const p of [a, dnc]) await s.deal(p, 1, { expectedClose: date(2) });
+    await setProspectDnc.orThrow(s.actor, { id: dnc, dnc: true });
+    const w = await s.make({ type: "date", value: "deal.close", days: -2 }, [note()]);
+    await s.on(w, -1);
+    await startTimed(at(0));
+    expect(await who(w)).toEqual([a]);
+  });
+
+  it("two timers at once start nobody twice, and a closed business starts nobody", async () => {
+    const s = await timed();
+    for (let i = 0; i < 4; i++) await s.deal(await s.add(), 5);
+    const w = await s.make({ type: "quiet", days: 4 }, [note()], { again: true });
+    await s.on(w, -4);
+    await Promise.all([startTimed(at(0)), startTimed(at(0)), startTimed(at(0))]);
+    expect(await runs(w)).toHaveLength(4);
+    const other = await timed();
+    await other.deal(await other.add(), 5);
+    const theirs = await other.make({ type: "quiet", days: 4 }, [note()]);
+    await other.on(theirs, -4);
+    await systemDb().update(organizations).set({ suspendedAt: new Date() }).where(eq(organizations.id, other.organizationId));
+    await startTimed(at(0));
+    expect(await runs(theirs)).toHaveLength(0);
+  });
+
+  it("needs a real date or stage of this business", async () => {
+    const s = await timed();
+    await saveField.orThrow(s.actor, { label: "Trucks", type: "number", options: [] });
+    const w = await s.make({ type: "date" }, [note()], { off: true });
+    await expect(switchWorkflow.orThrow(s.actor, { id: w, on: true })).rejects.toThrow(/which date/);
+    for (const value of ["trucks", "nope", "x'; drop table outbound_prospects; --"]) await expect(s.make({ type: "date", value }, [note()])).rejects.toThrow(/Date/);
+    const [theirs] = await listPipelines((await createAgency(`Other ${rnd()}`)).actor);
+    for (const value of [theirs.stages[0].id, "nope"]) await expect(s.make({ type: "quiet", days: 3, value }, [note()])).rejects.toThrow(/Stage/);
+  });
+});
+
+describe("the newer steps", () => {
+  const run = async (s: Awaited<ReturnType<typeof setup>>, w: string, ids: string[], now?: Date) => {
+    await addToWorkflow.orThrow(s.actor, { workflowId: w, target: { ids } });
+    await processDueRuns(now);
+  };
+  const prospect = async (id: string) => (await systemDb().select().from(outboundProspects).where(eq(outboundProspects.id, id)))[0];
+
+  it("a tag taken off starts one", async () => {
+    const s = await setup();
+    const p = await s.add();
+    const w = await s.make({ type: "untag", value: "hot" }, [step("note", { body: "Cooled" })]);
+    await s.tag(p, "hot");
+    expect(await runs(w)).toHaveLength(0);
+    await setTags.orThrow(s.actor, { id: p, remove: ["hot"] });
+    await processEvents();
+    expect((await runs(w))[0]).toMatchObject({ prospectId: p, status: "done" });
+  });
+
+  it("waits for a good time on the prospect's own clock", async () => {
+    const s = await setup();
+    const p = await s.add(true, { region: "BC" });
+    const tz = (await prospect(p)).timezone!;
+    expect(tz).toBe("America/Vancouver");
+    const w = await s.make({}, [step("window", { days: [0, 1, 2, 3, 4, 5, 6], from: "09:00", to: "17:00" }), step("tag", { add: "sent" })]);
+    const late = new Date(new TZDate(new TZDate(Date.now(), tz).setHours(20, 0, 0, 0), tz).getTime() + 86_400_000);
+    await run(s, w, [p], late);
+    const [r] = await runs(w);
+    expect(r).toMatchObject({ status: "active", waiting: true });
+    expect(new TZDate(r.dueAt.getTime(), tz).getHours()).toBe(9);
+    expect(r.dueAt.getTime()).toBeGreaterThan(late.getTime());
+    await processDueRuns(r.dueAt);
+    expect((await prospect(p)).tags).toEqual(["sent"]);
+  });
+
+  it("splits people by lot, each into one group", async () => {
+    const s = await setup();
+    const ids: string[] = [];
+    for (let i = 0; i < 24; i++) ids.push(await s.add(false));
+    const w = await s.make({}, [step("split", { percent: 50, yes: [step("tag", { add: "a" })], no: [step("tag", { add: "b" })] }), step("tag", { add: "after" })]);
+    await run(s, w, ids);
+    const tags = (await systemDb().select({ tags: outboundProspects.tags }).from(outboundProspects).where(eq(outboundProspects.organizationId, s.organizationId))).map((x) => x.tags.join(" "));
+    expect(tags.every((t) => t === "a after" || t === "b after")).toBe(true);
+    expect(new Set(tags).size).toBe(2);
+  });
+
+  it("fills in details of every kind, and refuses what doesn't fit", async () => {
+    const s = await setup();
+    const p = await s.add();
+    const made: string[] = [];
+    for (const f of [{ label: "Renewal", type: "date" }, { label: "Size", type: "select", options: ["Small", "Big"] }, { label: "Member", type: "checkbox" }, { label: "Trucks", type: "number" }, { label: "City", type: "text" }]) made.push((await saveField.orThrow(s.actor, { options: [], ...f } as never)).id);
+    const w = await s.make({}, [step("field", { key: "renewal", value: "365" }), step("field", { key: "size", value: "Big" }), step("field", { key: "member", value: "true" }), step("field", { key: "trucks", value: "4" }), step("field", { key: "own.niche", value: "Roofing" }), step("field", { key: "own.city", value: "" }), step("field", { key: "city", value: "Halifax" })]);
+    await run(s, w, [p]);
+    const row = await prospect(p);
+    expect(row).toMatchObject({ niche: "Roofing", city: null, custom: { size: "Big", member: true, trucks: 4, city: "Halifax" } });
+    expect(new Date(String(row.custom.renewal)).getTime() - Date.now()).toBeGreaterThan(363 * 86_400_000);
+    for (const bad of [{ key: "size", value: "Huge" }, { key: "trucks", value: "many" }, { key: "renewal", value: "soon" }, { key: "email", value: "x@y.test" }, { key: "__proto__", value: "x" }, { key: "constructor", value: "x" }]) await expect(s.make({}, [step("field", bad)]), bad.key).rejects.toThrow();
+    // The field is gone by the time it runs: skipped, and the rest carries on.
+    const q = await s.add();
+    await archiveField.orThrow(s.actor, { id: made[3] } as never);
+    await run(s, w, [q]);
+    expect(words((await runs(w)).find((r) => r.prospectId === q)!)).toEqual(expect.arrayContaining(["Fill in a detail: skipped. Detail not found.", "Niche set to Roofing"]));
+  });
+
+  it("starts and stops other workflows, and a circle ends by itself", async () => {
+    const s = await setup();
+    const p = await s.add();
+    const long = await s.make({}, [step("wait", { minutes: 600 }), step("tag", { add: "late" })]);
+    const start = await s.make({}, [step("flow", { workflowId: long, leave: false }), step("tag", { add: "started" })]);
+    const stop = await s.make({}, [step("flow", { workflowId: long, leave: true })]);
+    await run(s, start, [p]);
+    expect((await runs(long))[0]).toMatchObject({ prospectId: p, status: "active", waiting: true });
+    expect((await prospect(p)).tags).toEqual(["started"]);
+    await run(s, stop, [p]);
+    expect((await runs(long))[0]).toMatchObject({ status: "stopped", detail: "Taken out by Follow up" });
+
+    const one = await s.make({}, [step("note", { body: "x" })], { again: true });
+    const two = await s.make({}, [step("flow", { workflowId: one, leave: false })], { again: true });
+    await saveWorkflow.orThrow(s.actor, { id: one, name: "One", trigger: { type: "manual", value: "", rules: [] }, steps: [step("flow", { workflowId: two, leave: false })], again: true, stopOnReply: true, stopOnBooked: true });
+    await run(s, one, [p]);
+    for (let i = 0; i < 12; i++) await processDueRuns(day(0));
+    expect((await runs(one)).length).toBeLessThanOrEqual(5);
+    expect((await runs(two)).length).toBeLessThanOrEqual(5);
+    expect([...(await runs(one)), ...(await runs(two))].every((r) => r.status === "done")).toBe(true);
+
+    await expect(saveWorkflow.orThrow(s.actor, { id: one, name: "One", trigger: { type: "manual", value: "", rules: [] }, steps: [step("flow", { workflowId: one, leave: false })], again: true, stopOnReply: true, stopOnBooked: true })).rejects.toThrow(/itself/);
+    const other = await setup();
+    await expect(other.make({}, [step("flow", { workflowId: one, leave: true })])).rejects.toThrow(/Workflow/);
+  });
+
+  it("doesn't start one that's off", async () => {
+    const s = await setup();
+    const p = await s.add();
+    const off = await s.make({}, [email()], { off: true });
+    const w = await s.make({}, [step("flow", { workflowId: off, leave: false })]);
+    await run(s, w, [p]);
+    expect(await runs(off)).toHaveLength(0);
+    expect(words((await runs(w))[0])).toEqual(["Not started. Follow up is off"]);
+  });
+
+  it("closes their newest open deal, or does nothing without one", async () => {
+    const s = await setup();
+    const [p, none] = [await s.add(), await s.add()];
+    const { id } = await createDeal.orThrow(s.actor, { prospectId: p } as never);
+    const lost = await s.make({ type: "lost" }, [step("tag", { add: "try later" })]);
+    const w = await s.make({}, [step("close", { status: "lost", reason: "Never answered" })]);
+    await run(s, w, [p, none]);
+    expect((await systemDb().select().from(outboundDeals).where(eq(outboundDeals.id, id)))[0]).toMatchObject({ status: "lost", lostReason: "Never answered" });
+    await processEvents();
+    expect((await runs(lost)).map((r) => r.prospectId)).toEqual([p]);
+    expect(words((await runs(w)).find((r) => r.prospectId === none)!)).toEqual(["No open deal to close"]);
   });
 });

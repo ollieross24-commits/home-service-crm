@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { courseNames } from "@/server/domain/courses";
-import { listApps, listBookingTypes, listLinks, listPages, listPipelines, listWorkflows } from "@/server/domain/outbound";
+import { listApps, listBookingTypes, listFields, listLinks, listPages, listPipelines, listWorkflows } from "@/server/domain/outbound";
 import { can } from "@/server/domain/_core/actor";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -10,15 +10,15 @@ import { Card, CardHeader } from "@/components/ui/card";
 import { EmptyState, PageHeader } from "@/components/ui/misc";
 import { RECIPES, flat } from "@/lib/outbound-workflows";
 import { requireOutboundPage } from "../gate";
-import { triggerText } from "./words";
+import { dateFields, triggerText } from "./words";
 
 export const metadata: Metadata = { title: "Workflows" };
 
 export default async function WorkflowsPage() {
   const actor = await requireOutboundPage("leads.view");
-  const [rows, pipelines, links, types, pages, courses, apps] = await Promise.all([listWorkflows(actor), listPipelines(actor), listLinks(actor), listBookingTypes(actor), listPages(actor), courseNames(actor), listApps(actor)]);
+  const [rows, pipelines, links, types, pages, courses, apps, fields] = await Promise.all([listWorkflows(actor), listPipelines(actor), listLinks(actor), listBookingTypes(actor), listPages(actor), courseNames(actor), listApps(actor), listFields(actor)]);
   const canEdit = can(actor, "leads.edit");
-  const names = { stages: pipelines.flatMap((p) => p.stages.map((s) => ({ id: s.id, name: `${p.name}: ${s.name}` }))), links, books: types, forms: pages, courses, apps };
+  const names = { stages: pipelines.flatMap((p) => p.stages.map((s) => ({ id: s.id, name: `${p.name}: ${s.name}` }))), links, books: types, forms: pages, courses, apps, dates: dateFields(fields) };
   return (
     <>
       <PageHeader

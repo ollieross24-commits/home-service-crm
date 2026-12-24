@@ -1,8 +1,10 @@
 import { OUTCOME_INFO, type Outcome } from "@/lib/outbound";
-import { SOURCES, TRIGGER_INFO, type Trigger } from "@/lib/outbound-workflows";
+import { CLOSE_DATE, SOURCES, TRIGGER_INFO, type Trigger } from "@/lib/outbound-workflows";
 
 type Named = { id: string; name: string };
-export type Names = { stages: Named[]; links: Named[]; books: Named[]; forms: Named[]; courses: Named[]; apps: Named[] };
+export type Names = { stages: Named[]; links: Named[]; books: Named[]; forms: Named[]; courses: Named[]; apps: Named[]; /** Your own date fields, by key. */ dates: Named[] };
+
+export const dateFields = (fields: { key: string; label: string; type: string }[]): Named[] => fields.filter((f) => f.type === "date").map((f) => ({ id: f.key, name: f.label }));
 
 /** The choices that narrow a trigger down. */
 export function triggerOptions(t: Trigger["type"], n: Names, tags: string[] = []): { value: string; label: string }[] {
@@ -26,6 +28,8 @@ export function triggerOptions(t: Trigger["type"], n: Names, tags: string[] = []
       return of(n.apps);
     case "stage":
       return of(n.stages);
+    case "date":
+      return [...of(n.dates), { value: CLOSE_DATE, label: "Their deal's close date" }];
     default:
       return [];
   }
@@ -34,6 +38,10 @@ export function triggerOptions(t: Trigger["type"], n: Names, tags: string[] = []
 /** "A tag is added: hot lead". Says so when what it points at is gone, because then it never starts. */
 export function triggerText(t: Trigger, n: Names): string {
   const label = TRIGGER_INFO[t.type].label;
-  if (!t.value) return label;
-  return `${label}: ${TRIGGER_INFO[t.type].option === "tag" ? t.value : triggerOptions(t.type, n).find((o) => o.value === t.value)?.label ?? "something that was deleted"}`;
+  const what = !t.value ? null : TRIGGER_INFO[t.type].option === "tag" ? t.value : triggerOptions(t.type, n).find((o) => o.value === t.value)?.label ?? "something that was deleted";
+  const days = Math.abs(t.days ?? 0);
+  const count = `${days} day${days === 1 ? "" : "s"}`;
+  if (t.type === "quiet") return `A deal sits still for ${count}${what ? `: ${what}` : ""}`;
+  if (t.type === "date" && what) return `${!days ? "On this date" : `${count} ${t.days! < 0 ? "before" : "after"}`}: ${what}${t.yearly ? ", every year" : ""}`;
+  return what ? `${label}: ${what}` : label;
 }
