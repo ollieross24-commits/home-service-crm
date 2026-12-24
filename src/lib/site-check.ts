@@ -236,9 +236,9 @@ export function readSite(p: SitePage, city: string | null, now = new Date()): Si
 
 
 /** The address somebody typed, made whole. Null when it can't be a public website. */
-export function siteAddress(raw: string): string | null {
+export function siteAddress(raw: string, most = 300): string | null {
   const s = raw.trim();
-  if (!s || s.length > 300 || /[\s<>"'\\]/.test(s)) return null;
+  if (!s || s.length > most || /[\s<>"'\\]/.test(s)) return null;
   const url = /^https?:\/\//i.test(s) ? s : /^[a-z][a-z0-9+.-]*:/i.test(s) && !/^[a-z0-9.-]+\.[a-z]{2,}:\d+/i.test(s) ? null : `https://${s}`;
   if (!url || !URL.canParse(url)) return null;
   const u = new URL(url);

@@ -13,7 +13,7 @@ const utc = (d: Date) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/,
 
 /** Escape a TEXT value: backslash, semicolon, comma and line breaks. */
 export function icsText(v: string): string {
-  return v.replace(/\\/g, "\\\\").replace(/;/g, "\;").replace(/,/g, "\\,").replace(/\r\n|\r|\n/g, "\\n");
+  return v.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r\n|\r|\n/g, "\\n");
 }
 
 /** Lines may be at most 75 octets; longer ones continue on the next line after a single space. Never splits a character. */

@@ -20,6 +20,19 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-outbound-calendars",
+    date: "2026-12-24",
+    title: "Outbound: booking pages check your own calendar",
+    summary: "Connect your Google, Apple or Outlook calendar, and nobody can book you while you're busy there.",
+    items: [
+      "On Meetings, choose Connect a calendar and paste your calendar's private address. The steps for each app are right there.",
+      "Squall keeps only when you're busy, never what it's for.",
+      "Everyone who takes meetings connects their own. A meeting goes to whoever is free.",
+      "You're told if a calendar can't be read any more.",
+    ],
+    href: "/outbound/bookings",
+  },
+  {
     id: "2026-12-outbound-surveys",
     date: "2026-12-24",
     title: "Outbound: forms in steps, and two subjects for one email",

@@ -6,6 +6,7 @@ The outbound part is only for the platform owner's own agency business. Reviews,
 - **Outbound → Pipeline**: several pipelines with your own stages, more than one deal per prospect, close dates and a forecast. Deals tracked before were moved into a pipeline called Sales.
 - **Outbound → Messages**: email and text one person or many, now or later, with saved templates and link tap counts. Texts need clear consent and go out only during the day where the person lives. Emails carry your mailing address and an unsubscribe link.
 - **Outbound → Meetings**: booking pages with your hours, notice, buffers, questions, reminders, and links to move or cancel.
+- **Outbound → Meetings → Your other calendars**: each person can connect their Google, Apple or Outlook calendar by its private address. Booking pages leave out times they're busy there. Only the busy times are kept, and the address is stored encrypted.
 - **Outbound → Workflows**: start on a new prospect, a form, a missed meeting, a reply, a stage and more, then text, email, wait, check something, tag or add a to-do. Ready-made ones are included.
 - **Outbound → Pages and forms**: landing pages and forms you can put on any site, with the ad or campaign each answer came from.
 - **Outbound → Pages and forms → Test**: two versions of a page, half the visitors each, with a result that waits until it's more than luck. Nothing is stored on the visitor's device.

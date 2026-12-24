@@ -17,6 +17,7 @@ import type { Actor } from "../_core/actor";
 import { DomainError, invalid, notFound, precondition } from "../_core/errors";
 import { notifyUser } from "../notifications";
 import { agencyQuery, assertAgency, assertMember, getProspect, liveAgency, recordActivity, visitorCtx, type Emit, type Prospect } from "./gate";
+import { calendarBusy, freshCalendars } from "./calendars";
 import { setLifecycle } from "./deals";
 import { intakeProspect, plainName } from "./intake";
 import { deliverMessage, queueMessage } from "./messages";
@@ -103,7 +104,7 @@ export const deleteBookingType = defineCommand({
 
 const rulesOf = (t: BookingType, tz: string): SlotRules => ({ minutes: t.minutes, stepMinutes: t.stepMinutes, bufferMinutes: t.bufferMinutes, noticeHours: t.noticeHours, horizonDays: t.horizonDays, dailyMax: t.dailyMax, hours: t.hours, timezone: tz });
 
-/** Everything that keeps each host from taking a meeting: other meetings, blocked time, jobs and approved time off. */
+/** Everything that keeps each host from taking a meeting: other meetings, blocked time, jobs, approved time off and their own calendars. */
 async function busyTimes(tx: Tx, organizationId: string, hostIds: string[], tz: string, from: Date, to: Date, except?: string) {
   const busy = new Map(hostIds.map((h) => [h, [] as { start: Date; end: Date }[]]));
   const wide = { from: new Date(from.getTime() - 86400_000), to: new Date(to.getTime() + 86400_000) };
@@ -111,6 +112,7 @@ async function busyTimes(tx: Tx, organizationId: string, hostIds: string[], tz: 
   for (const b of await tx.select({ id: B.id, hostId: B.hostId, start: B.startsAt, end: B.endsAt }).from(B).where(and(inArray(B.hostId, hostIds), inArray(B.status, ["booked", "blocked"]), lt(B.startsAt, wide.to), gt(B.endsAt, wide.from)))) if (b.id !== except) busy.get(b.hostId!)?.push(b);
   for (const j of await tx.execute<{ user_id: string; a: string; b: string }>(sql`select user_id, lower(during) as a, upper(during) as b from job_assignments where active and during && tstzrange(${wide.from.toISOString()}, ${wide.to.toISOString()}) and user_id in (${sql.join(hostIds.map((h) => sql`${h}`), sql`, `)})`)) busy.get(j.user_id)?.push({ start: new Date(j.a), end: new Date(j.b) });
   for (const o of await tx.execute<{ user_id: string; a: string; b: string }>(sql`select user_id, (starts_on::timestamp at time zone ${tz}) as a, ((ends_on + 1)::timestamp at time zone ${tz}) as b from time_off where organization_id = ${organizationId} and status = 'approved' and ends_on >= ${wide.from.toISOString()}::date and starts_on <= ${wide.to.toISOString()}::date and user_id in (${sql.join(hostIds.map((h) => sql`${h}`), sql`, `)})`)) busy.get(o.user_id)?.push({ start: new Date(o.a), end: new Date(o.b) });
+  for (const c of await calendarBusy(tx, hostIds)) for (const [a, b] of c.busy) if (a < wide.to.getTime() && b > wide.from.getTime()) busy.get(c.userId)?.push({ start: new Date(a), end: new Date(b) });
   return busy;
 }
 
@@ -135,6 +137,10 @@ async function freeTimes(tx: Tx, t: BookingType, tz: string, from: Date, to: Dat
   }
   return out;
 }
+
+/** While somebody picks a time, calendars read in the last few minutes will do. Taking one looks again. */
+const LOOKING = 5 * 60_000;
+const TAKING = 60_000;
 
 async function typeBySlug(tx: Tx, slug: string) {
   const [t] = await tx.select().from(T).where(and(eq(T.slug, slug), eq(T.active, true)));
@@ -166,6 +172,7 @@ export async function publicSlots(slug: string, from: string, to: string): Promi
   const db = systemDb() as unknown as Tx;
   const f = await typeBySlug(db, slug);
   if (!f) return [];
+  await freshCalendars(f.t.hostIds, LOOKING);
   return [...(await freeTimes(db, f.t, f.org.timezone, a, b, new Date())).keys()].map((t) => new Date(t).toISOString());
 }
 
@@ -179,6 +186,7 @@ export async function moveSlots(token: string, from: string, to: string): Promis
   const [t] = bk?.typeId ? await db.select().from(T).where(eq(T.id, bk.typeId)) : [];
   const org = t ? await liveAgency(db, t.organizationId) : null;
   if (!t || !org) return [];
+  await freshCalendars(t.hostIds, LOOKING);
   return [...(await freeTimes(db, t, org.timezone, a, b, new Date(), { except: bk.id })).keys()].map((x) => new Date(x).toISOString());
 }
 
@@ -274,6 +282,7 @@ export async function bookPublic(slug: string, raw: z.input<typeof publicBooking
   const { t, org } = f;
   if (t.how === "phone" && !v.phone) throw invalid("Enter the number to call", { phone: ["Enter the number to call"] });
   if (v.phone && v.phone.replace(/\D/g, "").length < 10) throw invalid("Enter a 10-digit phone number", { phone: ["Enter a 10-digit phone number"] });
+  await freshCalendars(t.hostIds, TAKING);
   const answers = t.questions.map((q) => ({ label: q.label, answer: v.answers[q.id] ?? "", q }));
   const gap = answers.find((a) => a.q.required && !a.answer);
   if (gap) throw invalid(`Answer "${gap.label}"`, { [`q_${gap.q.id}`]: ["This one is needed"] });
@@ -365,9 +374,10 @@ async function changeMeeting(ctx: Ctx, id: string, change: { cancel: string | nu
 async function guestChange(token: string, change: { cancel: string | null } | { moveTo: Date; anyNotice: false }) {
   const id = readSignedId("meeting", token);
   if (!id) throw notFound("Meeting");
-  const [b] = await systemDb().select({ organizationId: B.organizationId, startsAt: B.startsAt }).from(B).where(eq(B.id, id));
+  const [b] = await systemDb().select({ organizationId: B.organizationId, startsAt: B.startsAt, typeId: B.typeId }).from(B).where(eq(B.id, id));
   if (!b) throw notFound("Meeting");
   if (b.startsAt <= new Date()) throw precondition("This meeting has already started. Call us instead.");
+  if ("moveTo" in change && b.typeId) await freshCalendars((await systemDb().select({ hostIds: T.hostIds }).from(T).where(eq(T.id, b.typeId)))[0]?.hostIds ?? [], TAKING);
   const r = await withSystemTenant({ organizationId: b.organizationId, userId: null }, (tx) => changeMeeting(visitorCtx(tx, b.organizationId), id, change, null));
   scheduleEventProcessing();
   const who = r.p.contactName ?? r.p.company;

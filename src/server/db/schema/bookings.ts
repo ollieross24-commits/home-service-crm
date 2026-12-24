@@ -74,3 +74,35 @@ export const outboundBookings = pgTable(
   },
   (t) => [index("outbound_bookings_org_idx").on(t.organizationId, t.startsAt), index("outbound_bookings_host_idx").on(t.hostId, t.startsAt), index("outbound_bookings_prospect_idx").on(t.prospectId)],
 );
+
+/**
+ * A calendar somebody keeps elsewhere (Google, Apple, Outlook), read so booking pages don't offer times they're busy.
+ * Only the busy times are kept, never what they're for.
+ */
+export const calendarLinks = pgTable(
+  "calendar_links",
+  {
+    id: id(),
+    organizationId: org(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    /** The private address, encrypted. Anyone who has it can read the whole calendar, so it's never shown again. */
+    url: text("url").notNull(),
+    /** google.com and so on, to tell them apart. */
+    host: text("host").notNull(),
+    name: text("name"),
+    /** [start, end] in milliseconds, in order, from yesterday to half a year ahead. */
+    busy: jsonb("busy").$type<[number, number][]>().notNull().default([]),
+    /** Repeating events that couldn't be followed. */
+    unread: integer("unread").notNull().default(0),
+    /** Last time somebody tried, and last time it worked. */
+    checkedAt: tstz("checked_at").notNull().defaultNow(),
+    readAt: tstz("read_at").notNull().defaultNow(),
+    error: text("error"),
+    /** When the person was told it stopped working. Cleared once it works again. */
+    toldAt: tstz("told_at"),
+    ...timestamps(),
+  },
+  (t) => [index("calendar_links_user_idx").on(t.userId), index("calendar_links_org_idx").on(t.organizationId), index("calendar_links_checked_idx").on(t.checkedAt)],
+);

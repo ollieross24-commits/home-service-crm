@@ -17,6 +17,7 @@ import { formatPhone } from "@/lib/phone";
 import { isoToLocalInput, localInputToIso } from "@/lib/tz-input";
 import { useRun } from "@/lib/use-run";
 import { blockAction, cancelBookingAction, finishMeetingAction, unblockAction } from "./actions";
+import { BusyCard, type MyCalendar } from "./busy-card";
 import { TypeDialog, type TypeRow } from "./type-dialog";
 
 type Row = { id: string; title: string; startsAt: string; endsAt: string; how: string; place: string | null; status: string; answers: { label: string; answer: string }[]; cancelReason: string | null; host: string | null; mine: boolean; prospectId: string | null; who: string | null; company: string | null; phone: string | null };
@@ -37,7 +38,7 @@ const span = (t: TypeRow) => {
   return same && t.hours[open[0]]?.length === 1 ? `${days}, ${clock(t.hours[open[0]]![0][0])} to ${clock(t.hours[open[0]]![0][1])}` : days;
 };
 
-export function BookingsView({ types, upcoming, past, owners, base, me, tz, canEdit }: { types: TypeRow[]; upcoming: Row[]; past: Row[]; owners: { id: string; name: string }[]; base: string; me: string; tz: string; canEdit: boolean }) {
+export function BookingsView({ types, upcoming, past, owners, calendars, base, me, tz, canEdit }: { types: TypeRow[]; upcoming: Row[]; past: Row[]; owners: { id: string; name: string; connected: boolean }[]; calendars: MyCalendar[]; base: string; me: string; tz: string; canEdit: boolean }) {
   const { pending, run } = useRun();
   const [type, setType] = useState<TypeRow | null>(null);
   const [qr, setQr] = useState<TypeRow | null>(null);
@@ -166,7 +167,8 @@ export function BookingsView({ types, upcoming, past, owners, base, me, tz, canE
           )}
         </div>
 
-        <Card className="self-start">
+        <div className="space-y-4 self-start">
+        <Card>
           <CardHeader title="Booking pages" />
           {types.length === 0 ? (
             <CardBody className="text-[13.5px] text-muted-foreground">None yet. Start with a 15-minute intro call.</CardBody>
@@ -207,6 +209,8 @@ export function BookingsView({ types, upcoming, past, owners, base, me, tz, canE
             </ul>
           )}
         </Card>
+        <BusyCard calendars={calendars} />
+        </div>
       </div>
 
       {qr && <QrDialog url={`${base}/b/${qr.slug}`} name={qr.name} hint="Scanning it opens this booking page." onClose={() => setQr(null)} />}

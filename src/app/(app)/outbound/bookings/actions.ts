@@ -12,6 +12,16 @@ const done = (message: string, prospectId?: string | null): ActionState => {
   return { ok: true, message, at: Date.now() };
 };
 
+export async function addCalendarAction(url: string): Promise<ActionState> {
+  return safeAction(async () => {
+    await o.addCalendar(await requireActor(), String(url));
+    return done("Calendar connected");
+  });
+}
+export async function removeCalendarAction(id: string): Promise<ActionState> {
+  return safeAction(async () => fromResult(await o.removeCalendar(await requireActor(), { id }), "Calendar disconnected", [PAGE]));
+}
+
 export type TypeForm = Parameters<typeof o.saveBookingType>[1];
 export async function saveTypeAction(v: TypeForm): Promise<ActionState> {
   return safeAction(async () => fromResult(await o.saveBookingType(await requireActor(), v), "Booking page saved", [PAGE]));

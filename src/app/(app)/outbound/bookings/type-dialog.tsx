@@ -16,7 +16,7 @@ const NOTICE = [[0, "No notice"], [1, "1 hour"], [4, "4 hours"], [24, "1 day"], 
 const AHEAD = [[7, "1 week"], [14, "2 weeks"], [30, "30 days"], [60, "60 days"], [90, "90 days"]] as const;
 const BREATHER = [0, 5, 10, 15, 30, 60];
 
-export function TypeDialog({ value, owners, onClose }: { value: TypeRow; owners: { id: string; name: string }[]; onClose: () => void }) {
+export function TypeDialog({ value, owners, onClose }: { value: TypeRow; owners: { id: string; name: string; connected: boolean }[]; onClose: () => void }) {
   const { pending, run } = useRun();
   const [v, setV] = useState(value);
   const set = <K extends keyof TypeRow>(k: K, x: TypeRow[K]) => setV((s) => ({ ...s, [k]: x }));
@@ -66,6 +66,7 @@ export function TypeDialog({ value, owners, onClose }: { value: TypeRow; owners:
                 ))}
               </div>
               {v.hostIds.length > 1 && <p className="mt-1.5 text-[12.5px] text-muted-foreground">Each meeting goes to whoever is free and has the fewest coming up.</p>}
+              {owners.some((o) => v.hostIds.includes(o.id) && !o.connected) && <p className="mt-1.5 text-[12.5px] text-muted-foreground">No outside calendar connected: {owners.filter((o) => v.hostIds.includes(o.id) && !o.connected).map((o) => o.name).join(", ")}. Each person connects their own on this page.</p>}
             </fieldset>
           )}
           <fieldset>

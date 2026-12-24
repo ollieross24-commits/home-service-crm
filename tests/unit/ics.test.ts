@@ -3,7 +3,7 @@ import { buildIcs, foldLine, icsText } from "@/lib/ics";
 
 describe("calendar file", () => {
   it("escapes backslashes, commas, semicolons and line breaks", () => {
-    expect(icsText("a,b;c\\d\ne")).toBe("a\\,b\;c\\\\d\\ne");
+    expect(icsText("a,b;c\\d\ne")).toBe("a\\,b\\;c\\\\d\\ne");
   });
 
   it("folds long lines at 75 octets and never splits a character", () => {

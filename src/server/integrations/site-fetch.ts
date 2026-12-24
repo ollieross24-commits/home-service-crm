@@ -25,16 +25,18 @@ export function isPublicIp(ip: string): boolean {
 }
 
 export type SiteAnswer = { ok: true; page: SitePage } | { ok: false; why: string };
-type Deps = { resolve: (host: string) => Promise<{ address: string; family: number }[]>; allowed: (ip: string) => boolean; port?: number };
-const REAL: Deps = { resolve: (host) => dns.promises.lookup(host, { all: true, verbatim: true }), allowed: isPublicIp };
+export type Deps = { resolve: (host: string) => Promise<{ address: string; family: number }[]>; allowed: (ip: string) => boolean; port?: number };
+export const REAL: Deps = { resolve: (host) => dns.promises.lookup(host, { all: true, verbatim: true }), allowed: isPublicIp };
 
 const MAX_BYTES = 2_000_000;
 const TIME = 12_000;
 
-class Refused extends Error {}
+export class Refused extends Error {}
 type Got = { status: number; location: string | null; type: string; robots: string | null; ms: number; body: string };
 
-function get(url: string, deps: Deps, signal: AbortSignal): Promise<Got> {
+/** One request, without following redirects. Whoever calls checks where a redirect leads before asking again. */
+export function get(url: string, deps: Deps, signal: AbortSignal, ask: { agent?: string; accept?: string; most?: number } = {}): Promise<Got> {
+  const most = ask.most ?? MAX_BYTES;
   const u = new URL(url);
   const lib = u.protocol === "https:" ? https : http;
   const started = Date.now();
@@ -45,7 +47,7 @@ function get(url: string, deps: Deps, signal: AbortSignal): Promise<Got> {
         agent: false,
         signal,
         port: deps.port,
-        headers: { "user-agent": "Mozilla/5.0 (compatible; SquallSiteCheck/1.0)", accept: "text/html,application/xhtml+xml", "accept-language": "en-CA,en;q=0.9", "accept-encoding": "gzip, deflate, br" },
+        headers: { "user-agent": `Mozilla/5.0 (compatible; ${ask.agent ?? "SquallSiteCheck"}/1.0)`, accept: ask.accept ?? "text/html,application/xhtml+xml", "accept-language": "en-CA,en;q=0.9", "accept-encoding": "gzip, deflate, br" },
         lookup: (host, opts, cb) => {
           deps.resolve(host).then(
             (all) => {
@@ -68,7 +70,7 @@ function get(url: string, deps: Deps, signal: AbortSignal): Promise<Got> {
         const parts: Buffer[] = [];
         let size = 0;
         const finish = () => {
-          const raw = Buffer.concat(parts).subarray(0, MAX_BYTES);
+          const raw = Buffer.concat(parts).subarray(0, most);
           const named = /charset=["']?([\w-]+)/i.exec(head.type)?.[1] ?? /<meta[^>]{0,200}charset=["']?([\w-]+)/i.exec(raw.subarray(0, 2048).toString("latin1"))?.[1] ?? "utf-8";
           let text: string;
           try {
@@ -83,7 +85,7 @@ function get(url: string, deps: Deps, signal: AbortSignal): Promise<Got> {
         from.on("data", (d: Buffer) => {
           parts.push(d);
           size += d.length;
-          if (size >= MAX_BYTES) {
+          if (size >= most) {
             // Finished first: closing the connection counts as cut off.
             finish();
             res.destroy();
