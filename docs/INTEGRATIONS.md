@@ -79,6 +79,12 @@ Claude vision on uploaded receipt → suggested vendor/date/amount/HST/category;
 - Each network of a post is sent at most once. A clear refusal is shown as not posted. No answer is shown as "look at your page first".
 - **Unverified against live Make or Zapier**: covered by simulated tests only.
 
+## Website reports (outbound)
+- Squall itself opens the front page of the address, from the server. No outside service, key or cost.
+- It only connects to addresses on the open internet, on the normal web ports. The address is checked at the moment of connecting, and again for each redirect (at most five). It stops after 12 seconds or 2 MB, and sends no cookies or details about you.
+- Limits: 120 checks an hour by people, 600 by workflows, and 200 from landing pages. A visitor can have the same website checked 10 times an hour.
+- **Unverified against real sites from the build machine**, which can't reach most of the web. Tested with a local web server.
+
 ## Connected apps for outbound (Make or Zapier)
 - **In**: each source has its own address, `POST /api/apps/in/<token>`, as JSON or a form. One person per request, up to 100 KB, 120 a minute and 5,000 a day. It answers `{"ok":true}`, or an `error` with status 400, 404, 413 or 429.
 - Field names it knows, in any case and with spaces or underscores: `email`, `phone`, `name` (or `first_name` and `last_name`), `company`, `website`, `city`, `region`, and common variations. Your own fields fill in when the name matches. The rest is kept in the person's history. An email or a phone number is needed.

@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 import { LogPanel } from "../log-panel";
 
 export type QueueItem = {
-  id: string; company: string; contactName: string | null; title: string | null; phone: string | null; email: string | null; website: string | null; city: string | null;
+  id: string; company: string; contactName: string | null; title: string | null; phone: string | null; email: string | null; website: string | null; points: string[]; city: string | null;
   timezone: string | null; notes: string | null; attempts: number; lastOutcome: string | null; lastCalledAt: string | null; bucket: "callback" | "follow_up" | "fresh"; windowOpen: boolean; listId: string | null;
 };
 type Script = { id: string; kind: "opener" | "voicemail" | "objection" | "email"; title: string; body: string };
@@ -128,6 +128,16 @@ export function Dialer({ items, lists, listId, scripts, tz, me, company }: { ite
                 </a>
               )}
             </dl>
+            {cur.points.length > 0 && (
+              <div className="text-[13px]">
+                <p className="font-medium">From their website</p>
+                <ul className="mt-1 list-disc space-y-0.5 pl-4 text-muted-foreground">
+                  {cur.points.map((x) => (
+                    <li key={x}>{x}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
             {cur.notes && <p className="rounded-md bg-surface-2 p-2.5 text-[13px] text-muted-foreground">{cur.notes}</p>}
             <div className="flex gap-2">
               <Button variant="secondary" size="sm" onClick={() => advance(null)} disabled={queue.length < 2}>

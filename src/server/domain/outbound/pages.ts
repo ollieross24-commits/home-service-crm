@@ -18,6 +18,7 @@ import { notifyUser } from "../notifications";
 import { agencyQuery, assertAgency, assertList, assertMember, liveAgency, recordActivity, visitorCtx } from "./gate";
 import { changeTags, cleanTag, fieldsIn } from "./contacts";
 import { intakeProspect, plainName } from "./intake";
+import { visitorReport } from "./site-checks";
 
 const G = outboundPages;
 const S = outboundSubmissions;
@@ -380,6 +381,9 @@ export async function submitPage(slug: string, raw: z.input<typeof submitInput>,
   const who = done.isNew ? page.ownerId ?? page.createdBy : done.p.ownerId ?? page.ownerId ?? page.createdBy;
   if (who) await notifyUser(org.id, who, { type: "outbound.form", title: `${done.p.contactName ?? done.p.company} filled in ${page.name}`, body: normalizePhone(done.p.phone) ? "Call while they're still thinking about it." : "Open their record to answer them.", link: `/outbound/prospects/${done.p.id}` }).catch((e) => console.error(e));
   if (page.form.after === "url" && page.form.url) return { go: page.form.url };
+  const site = page.form.after === "report" ? own("website") : null;
+  const report = site ? await visitorReport(org.id, done.p, site).catch((e) => (console.error("website report", e), null)) : null;
+  if (report) return { go: report };
   if (done.next) return { go: `/l/${done.next.slug}` };
   // The booking page fills in what we know about a person. Only somebody we just met can be sent there known:
   // otherwise typing a stranger's email here would show that stranger's details. The link soon stops working, because

@@ -20,6 +20,20 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-outbound-site-reports",
+    date: "2026-12-24",
+    title: "Outbound: website reports",
+    summary: "Check a prospect's website in a few seconds, and send them a page that shows what's worth fixing.",
+    items: [
+      "Open a prospect and press Check their website. Squall looks at up to 13 things, like whether one tap calls them and how they look on Google.",
+      "The top three problems show in the dialer, so you have something to say.",
+      "Put the report in an email or text, and get an alert the first time they open it.",
+      "A ready-made landing page lets visitors check their own website and become a prospect.",
+      "Workflows can check a website, and start when someone opens their report.",
+    ],
+    href: "/outbound/prospects",
+  },
+  {
     id: "2026-12-outbound-apps",
     date: "2026-12-24",
     title: "Outbound: connect other apps",

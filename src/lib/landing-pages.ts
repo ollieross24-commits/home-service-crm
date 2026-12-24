@@ -34,7 +34,7 @@ export const formInput = z.object({
   button: line(40),
   /** Shown beside an unticked box. Ticking it is a clear yes to emails and texts. */
   consent: line(400),
-  after: z.enum(["thanks", "page", "book", "url"]),
+  after: z.enum(["thanks", "page", "book", "url", "report"]),
   thanksTitle: line(120),
   thanksBody: line(1000),
   nextPageId: z.union([z.uuid(), z.literal("")]),
@@ -169,6 +169,7 @@ export function pageProblem(p: PageDraft): string | null {
   if (p.form.after === "page" && !p.form.nextPageId) return "Choose the page they go to after the form";
   if (p.form.after === "book" && !p.form.bookingId) return "Choose the booking page they go to after the form";
   if (p.form.after === "url" && !p.form.url) return "Add the address they go to after the form";
+  if (p.form.after === "report" && !p.form.fields.some((f) => f.kind === "website" && f.required)) return "A website report needs a required question for their website";
   return null;
 }
 
@@ -202,6 +203,21 @@ export const TEMPLATES: PageTemplate[] = [
         { id: "faq1", type: "faq", heading: "Fair questions", items: [{ title: "Is it really free?", body: "Yes. If you like what you read, we hope you'll hire us. If not, the list is yours." }, { title: "What if I don't have a website?", body: "Leave the box empty. We'll look at how you show up online without one." }] },
       ],
       form: startForm(b, { fields: [f("fname1", "name", true), f("fcomp1", "company", false), f("femail", "email", true), f("fphone", "phone", false), f("fsite1", "website", false)], button: "Send me my review", thanksTitle: "Your review is on its way", thanksBody: "We'll look at your site and email you within two business days." }),
+    }),
+  },
+  {
+    key: "report",
+    kind: "page",
+    name: "Instant website report",
+    what: "They type in their website and see right away what's worth fixing.",
+    make: (b) => ({
+      name: "Instant website report",
+      blocks: [
+        { id: "hero1", type: "hero", heading: "Look at your website the way a homeowner does", sub: "Type in your address. In a few seconds you'll see how you look on Google, and what makes people leave before they call.", button: "Check my website", side: "form", image: "", alt: "" },
+        { id: "points1", type: "points", heading: "What it checks", items: [{ title: "On a phone", body: "Whether the page fits the screen, and whether one tap calls you." }, { title: "On Google", body: "The headline and description people see before they ever reach you." }, { title: "Whether people trust it", body: "The lock in the address bar, your reviews, and a footer from this year." }] },
+        { id: "faq1", type: "faq", heading: "Fair questions", items: [{ title: "What does it cost?", body: "Nothing. If you'd like help with what it finds, talk to us. If not, the list is yours." }, { title: "Do you change anything on my site?", body: "No. We open the front page once, like any visitor." }] },
+      ],
+      form: startForm(b, { fields: [f("fsite1", "website", true), f("fname1", "name", true), f("femail", "email", true), f("fphone", "phone", false)], button: "Check my website", after: "report", thanksTitle: "Thanks, we got it", thanksBody: "We couldn't open your website just now. We'll look at it ourselves and get back to you." }),
     }),
   },
   {

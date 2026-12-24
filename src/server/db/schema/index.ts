@@ -34,3 +34,4 @@ export * from "./affiliates";
 export * from "./courses";
 export * from "./social";
 export * from "./apps";
+export * from "./site-checks";

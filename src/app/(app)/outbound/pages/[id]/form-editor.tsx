@@ -129,10 +129,12 @@ export function FormEditor({ form, onChange, fields, bookings, pages, readOnly }
           <option value="thanks">Say thanks</option>
           <option value="book">Let them pick a time</option>
           <option value="page">Go to another page of yours</option>
+          <option value="report">Show a report on their website</option>
           <option value="url">Go to a website</option>
         </Select>
       </Field>
-      {form.after === "thanks" && (
+      {form.after === "report" && <p className="text-[12.5px] leading-5 text-muted-foreground">Squall opens the website they typed in and shows them what&apos;s worth fixing. The words below show only when the site can&apos;t be opened.</p>}
+      {(form.after === "thanks" || form.after === "report") && (
         <>
           <Field label="Thank-you title" htmlFor="fm-title">
             <Input id="fm-title" value={form.thanksTitle} onChange={(e) => set({ thanksTitle: e.target.value })} maxLength={120} />

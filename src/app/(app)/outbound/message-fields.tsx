@@ -119,7 +119,7 @@ export function MessageFields({ id, v, set, templates, extras, rows = 5, actions
   );
 }
 
-const LABEL: Record<(typeof MESSAGE_TAGS)[number], string> = { first_name: "Their first name", company: "Their business", city: "Their city", niche: "Their niche", my_name: "Your first name", my_company: "Your business", my_phone: "Your phone" };
+const LABEL: Record<(typeof MESSAGE_TAGS)[number], string> = { first_name: "Their first name", company: "Their business", city: "Their city", niche: "Their niche", my_name: "Your first name", my_company: "Your business", my_phone: "Your phone", website_report: "Their website report" };
 
 /** Now, or a time in the business's own time zone. */
 export function WhenField({ id, value, onChange, tz }: { id: string; value: string | null; onChange: (iso: string | null) => void; tz: string }) {

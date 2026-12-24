@@ -73,3 +73,10 @@ export async function savePipelineAction(v: { id?: string; name: string; stages:
 export async function archivePipelineAction(id: string): Promise<ActionState> {
   return safeAction(async () => fromResult(await o.archivePipeline(await requireActor(), { id }), "Pipeline removed", LISTS));
 }
+export async function checkSiteAction(prospectId: string, url: string): Promise<ActionState> {
+  return safeAction(async () => {
+    const r = await o.checkSite(await requireActor(), { prospectId, url });
+    // When it can't be opened, the card says why.
+    return { ok: true, message: r.problem ? undefined : "Website checked", at: Date.now() };
+  });
+}

@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowDown, ArrowUp, Bell, CircleStop, Clock, Copy, GitBranch, Kanban, ListTodo, ListTree, Mail, MessageSquare, MessageSquareReply, MoreHorizontal, PhoneForwarded, Plus, Share2, StickyNote, Tag, Trash2, UserRound, type LucideIcon } from "lucide-react";
+import { ArrowDown, ArrowUp, Bell, CircleStop, Clock, Copy, GitBranch, Kanban, ListTodo, ListTree, Mail, MessageSquare, MessageSquareReply, MoreHorizontal, PhoneForwarded, Plus, ScanSearch, Share2, StickyNote, Tag, Trash2, UserRound, type LucideIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dropdown, DropdownContent, DropdownGroup, DropdownItem, DropdownLabel, DropdownTrigger } from "@/components/ui/dropdown";
@@ -15,7 +15,7 @@ import { RuleRows, rulesText } from "../../rule-rows";
 
 type Named = { id: string; name: string };
 export type StepCtx = { all: FilterField[]; tags: string[]; owners: Named[]; lists: Named[]; stages: Named[]; apps: Named[]; templates: Template[]; extras: Extras; here: Record<string, number>; readOnly: boolean };
-const ICON: Record<StepType, LucideIcon> = { text: MessageSquare, email: Mail, wait: Clock, wait_reply: MessageSquareReply, if: GitBranch, stop: CircleStop, tag: Tag, deal: Kanban, owner: UserRound, list: ListTree, note: StickyNote, todo: ListTodo, call_back: PhoneForwarded, notify: Bell, app: Share2 };
+const ICON: Record<StepType, LucideIcon> = { text: MessageSquare, email: Mail, wait: Clock, wait_reply: MessageSquareReply, if: GitBranch, stop: CircleStop, tag: Tag, deal: Kanban, owner: UserRound, list: ListTree, note: StickyNote, todo: ListTodo, call_back: PhoneForwarded, notify: Bell, app: Share2, report: ScanSearch };
 const GROUPS = ["Message", "Timing", "Update", "Your team", "Other apps"] as const;
 
 const nameOf = (rows: Named[], id: string) => rows.find((r) => r.id === id)?.name ?? "someone who left";
@@ -53,6 +53,8 @@ function sentence(s: Step, c: StepCtx): string {
       return `Note: ${line(s.body)}`;
     case "app":
       return `Send to ${ctxName(c.apps, s.appId)}`;
+    case "report":
+      return "Check their website";
     case "stop":
       return "Stop here";
   }
@@ -288,6 +290,12 @@ function StepFields({ s, set, ctx }: { s: Step; set: (s: Step) => void; ctx: Ste
             </Link>
           </p>
         </>
+      );
+    case "report":
+      return (
+        <p className="text-[13px] leading-5 text-muted-foreground">
+          Squall opens the website on their record and makes a report on it. Put it in a message after this step with Insert a detail, Their website report. A report from the last 30 days is used again. Nobody without a website gets a message that needs one.
+        </p>
       );
     case "stop":
       return null;

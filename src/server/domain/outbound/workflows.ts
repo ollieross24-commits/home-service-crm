@@ -12,6 +12,7 @@ import { notifyUser } from "../notifications";
 import { agencyQuery, assertAgency, assertList, assertMember, liveAgency, recordActivity, visitorCtx, type Prospect } from "./gate";
 import { changeTags, cleanTag, ruleSql, targetIds, targetInput } from "./contacts";
 import { appPayload, outApp, sendToApp, type AppSend } from "./apps";
+import { freshReport, reportFor } from "./site-checks";
 import { insertDeal, moveDealTx } from "./deals";
 import { assertAddress, checkWords, orgOf, queueMessage } from "./messages";
 
@@ -245,6 +246,7 @@ export async function advanceRun(runId: string, now = new Date()): Promise<strin
   const alerts: { userId: string; title: string; body: string; link: string }[] = [];
   const sent: string[] = [];
   const apps: AppSend[] = [];
+  let check: string | null = null;
   try {
     await withSystemTenant({ organizationId: head.org, userId: null }, async (tx) => {
       const [run] = await tx.select().from(R).where(and(eq(R.id, runId), eq(R.status, "active"), lte(R.dueAt, now))).for("update", { skipLocked: true });
@@ -269,6 +271,19 @@ export async function advanceRun(runId: string, now = new Date()): Promise<strin
           waiting = false;
           if (s.type === "wait_reply") say(`No reply after ${waitLabel(s.minutes)}`);
           stepId = s.type === "wait" ? after(run.steps, s.id) : enter(run.steps, s, false);
+          continue;
+        }
+        if (s.type === "report") {
+          const had = await freshReport(tx, run.organizationId, p.id);
+          if (!had && !waiting && p.website) {
+            // Opening a website can take seconds, so it happens after this is saved. If that gets cut off, the run carries on by itself in five minutes.
+            await tx.update(R).set({ stepId: s.id, waiting: true, log, attempts: 0, dueAt: new Date(now.getTime() + 5 * 60_000) }).where(eq(R.id, run.id));
+            check = p.id;
+            return;
+          }
+          waiting = false;
+          say(had ? "Website report ready" : p.website ? "Their website couldn't be checked" : "No website to check");
+          stepId = after(run.steps, s.id);
           continue;
         }
         if (s.type === "stop") return void (await end("done", null));
@@ -301,13 +316,18 @@ export async function advanceRun(runId: string, now = new Date()): Promise<strin
     const problem = await sendToApp(head.org, a).catch((e) => (console.error("workflow app", e), "Something went wrong on the way."));
     if (problem) await db.update(R).set({ log: sql`${R.log} || ${JSON.stringify(wrote([], `Sending to ${a.name} didn't work. ${problem}`))}::jsonb` }).where(eq(R.id, runId));
   }
+  if (check) {
+    await reportFor(head.org, check).catch((e) => console.error("workflow website check", runId, e));
+    const [on] = await db.update(R).set({ dueAt: now }).where(and(eq(R.id, runId), eq(R.status, "active"), eq(R.waiting, true))).returning({ id: R.id });
+    if (on) sent.push(...(await advanceRun(runId, now)));
+  }
   return sent;
 }
 
 type StepCtx = { run: Run; workflow: Workflow; p: Prospect; now: Date; alerts: { userId: string; title: string; body: string; link: string }[]; sent: string[]; apps: AppSend[] };
 
 /** Does one step and says what it did. */
-async function doStep(tx: Tx, s: Exclude<Step, { type: "wait" | "wait_reply" | "if" | "stop" }>, { run, workflow, p, now, alerts, sent, apps }: StepCtx): Promise<string> {
+async function doStep(tx: Tx, s: Exclude<Step, { type: "wait" | "wait_reply" | "if" | "report" | "stop" }>, { run, workflow, p, now, alerts, sent, apps }: StepCtx): Promise<string> {
   const org = run.organizationId;
   /** The person it's for: the one chosen, else whoever owns the prospect, else whoever made the workflow, as long as they still work here. */
   const who = async (chosen = "") => {

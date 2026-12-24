@@ -9,7 +9,7 @@ import { prospectRules, type ProspectRule } from "./outbound-filters";
 
 // ---- What starts one ----
 
-export const TRIGGERS = ["added", "form", "tag", "call", "replied", "clicked", "booked", "canceled", "showed", "no_show", "deal_added", "deal_stage", "won", "lost", "proposal_sent", "proposal_opened", "signed", "declined", "course_started", "course_finished", "app", "manual"] as const;
+export const TRIGGERS = ["added", "form", "tag", "call", "replied", "clicked", "booked", "canceled", "showed", "no_show", "deal_added", "deal_stage", "won", "lost", "proposal_sent", "proposal_opened", "signed", "declined", "course_started", "course_finished", "app", "report", "manual"] as const;
 export type TriggerType = (typeof TRIGGERS)[number];
 /** `option` is what narrows it down: a tag, a call result, a link, a booking page, a stage, a course, or where they came from. */
 export type TriggerOption = "source" | "form" | "tag" | "outcome" | "link" | "booking" | "stage" | "course" | "app" | null;
@@ -35,6 +35,7 @@ export const TRIGGER_INFO: Record<TriggerType, { label: string; event: string | 
   course_started: { label: "They start a course", event: "outbound.course_started", option: "course", any: "Any course" },
   course_finished: { label: "They finish a course", event: "outbound.course_finished", option: "course", any: "Any course" },
   app: { label: "Another app sends them in", event: "outbound.app_in", option: "app", any: "Any app" },
+  report: { label: "They open their website report", event: "outbound.report_opened", option: null, any: "" },
   manual: { label: "You add them yourself", event: null, option: null, any: "" },
 };
 export const SOURCES = [
@@ -60,7 +61,7 @@ const sourceOf = (s: unknown) => (s === "manual" ? s : typeof s === "string" && 
 
 // ---- Steps ----
 
-export const STEP_TYPES = ["text", "email", "wait", "wait_reply", "if", "tag", "deal", "owner", "list", "todo", "call_back", "notify", "note", "app", "stop"] as const;
+export const STEP_TYPES = ["text", "email", "wait", "wait_reply", "if", "tag", "deal", "owner", "list", "todo", "call_back", "notify", "note", "report", "app", "stop"] as const;
 export type StepType = (typeof STEP_TYPES)[number];
 export type StepOf = {
   text: { body: string };
@@ -77,6 +78,7 @@ export type StepOf = {
   notify: { title: string; userId: string };
   note: { body: string };
   app: { appId: string };
+  report: object;
   stop: object;
 };
 export type Step = { [K in StepType]: { id: string; type: K } & StepOf[K] }[StepType];
@@ -98,6 +100,7 @@ export const STEP_INFO: Record<StepType, { label: string; group: "Message" | "Ti
   todo: { label: "Add a to-do", group: "Your team" },
   call_back: { label: "Put in the call queue", group: "Your team" },
   notify: { label: "Alert someone", group: "Your team" },
+  report: { label: "Check their website", group: "Update" },
   app: { label: "Send to Make or Zapier", group: "Other apps" },
 };
 
@@ -123,6 +126,7 @@ export const stepInput: z.ZodType<Step> = z.lazy(() =>
     z.object({ id, type: z.literal("notify"), title: z.string().trim().max(200), userId: ref }),
     z.object({ id, type: z.literal("note"), body: z.string().trim().max(2000) }),
     z.object({ id, type: z.literal("app"), appId: ref }),
+    z.object({ id, type: z.literal("report") }),
     z.object({ id, type: z.literal("stop") }),
   ]),
 ) as unknown as z.ZodType<Step>;
@@ -132,7 +136,7 @@ export function newStep(type: StepType): Step {
   const base = { id: newId() };
   const make: { [K in StepType]: StepOf[K] } = {
     text: { body: "" }, email: { subject: "", body: "" }, wait: { minutes: 1440 }, wait_reply: { minutes: 2880, yes: [], no: [] }, if: { rules: [], yes: [], no: [] },
-    tag: { add: "", remove: "" }, deal: { stageId: "" }, owner: { userId: "" }, list: { listId: "" }, todo: { title: "", hours: 24, userId: "" }, call_back: { hours: 0 }, notify: { title: "", userId: "" }, note: { body: "" }, app: { appId: "" }, stop: {},
+    tag: { add: "", remove: "" }, deal: { stageId: "" }, owner: { userId: "" }, list: { listId: "" }, todo: { title: "", hours: 24, userId: "" }, call_back: { hours: 0 }, notify: { title: "", userId: "" }, note: { body: "" }, app: { appId: "" }, report: {}, stop: {},
   };
   return { ...base, type, ...make[type] } as Step;
 }
@@ -239,6 +243,15 @@ export const RECIPES: Recipe[] = [
     stopOnReply: true,
     stopOnBooked: true,
     steps: () => [step("notify", { title: "A new lead just came in. Call them now" }), step("call_back", { hours: 0 }), step("wait", { minutes: 60 }), step("if", { rules: [{ field: "attempts", op: "is", value: "0" }], yes: [step("todo", { title: "Nobody has called this lead yet", hours: 0 })], no: [] })],
+  },
+  {
+    key: "report_read",
+    name: "Call while they read their report",
+    what: "When someone opens the website report you sent, they go to the top of your call queue. Two days later it reminds you to follow up.",
+    trigger: on("report"),
+    stopOnReply: true,
+    stopOnBooked: true,
+    steps: () => [step("call_back", { hours: 0 }), step("wait", { minutes: 2880 }), step("todo", { title: "Follow up on their website report", hours: 0 })],
   },
   {
     key: "no_show",
