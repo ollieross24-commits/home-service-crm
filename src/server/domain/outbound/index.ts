@@ -16,6 +16,7 @@ import { prospectMeetings } from "./bookings";
 import { peopleOf, personByPhone } from "./people";
 import { answered, waitingFor } from "./waiting";
 import { goalsOf, teamProgress } from "./goals";
+import { homeOf, myTodos, nextMeetings } from "./home";
 import { prospectFiles } from "./files";
 import { prospectThread } from "./messages";
 import { prospectRuns } from "./workflows";
@@ -35,6 +36,7 @@ export * from "./files";
 export * from "./people";
 export * from "./waiting";
 export * from "./goals";
+export { saveHome } from "./home";
 export { setOwner, setOwnProspectsOnly, whoSeesWhat } from "./sharing";
 export * from "./prospect-imports";
 export * from "./mail-look";
@@ -362,5 +364,7 @@ export const outboundHome = (actor: Actor) =>
       .from(outboundDeals)
       .innerJoin(outboundStages, eq(outboundStages.id, outboundDeals.stageId))
       .where(eq(outboundDeals.organizationId, actor.organizationId));
-    return { today, week, days, best: bestHour(calls), team, goals, waiting, due, now, pipe: { ...pipe, ...money } };
+    const mine = await homeOf(tx, actor);
+    const [meetings, todos] = actor.userId ? [await nextMeetings(tx, actor, now), await myTodos(tx, actor)] : [[], []];
+    return { mine, meetings, todos, today, week, days, best: bestHour(calls), team, goals, waiting, due, now, pipe: { ...pipe, ...money } };
   });

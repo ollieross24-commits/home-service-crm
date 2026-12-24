@@ -20,6 +20,18 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-own-outbound-home",
+    date: "2026-12-24",
+    title: "Arrange your own Outbound home",
+    summary: "Choose what you see first, and put your own numbers at the top.",
+    items: [
+      "Tap Arrange to leave cards out or change their order. Everybody has their own.",
+      "Any smart list can be a number at the top. Tap it to open the list.",
+      "Two new cards show your next meetings and your to-dos for prospects, when there are any.",
+    ],
+    href: "/outbound",
+  },
+  {
     id: "2026-12-batches",
     date: "2026-12-24",
     title: "Send to many prospects in batches",

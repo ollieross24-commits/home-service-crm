@@ -1,7 +1,8 @@
 "use server";
+import type { HomeLayout } from "@/lib/outbound-home";
 import { after } from "next/server";
 import { requireActor } from "@/server/auth/context";
-import { addProspect, archiveList, clearLooseFiles, createList, deleteProspect, deleteScript, logCall, nothingToAnswer, saveGoals, saveScript, setOwner, setOwnProspectsOnly, seedScriptsIfEmpty, setProspectDnc, setProspectStage, updateProspect } from "@/server/domain/outbound";
+import { addProspect, archiveList, clearLooseFiles, createList, deleteProspect, deleteScript, logCall, nothingToAnswer, saveGoals, saveHome, saveScript, setOwner, setOwnProspectsOnly, seedScriptsIfEmpty, setProspectDnc, setProspectStage, updateProspect } from "@/server/domain/outbound";
 import { fromResult, safeAction } from "@/server/actions/run";
 import type { ActionState } from "@/lib/action-state";
 import type { Outcome, Stage } from "@/lib/outbound";
@@ -47,6 +48,10 @@ export async function setOwnerAction(id: string, ownerId: string): Promise<Actio
 
 export async function nothingToAnswerAction(id: string): Promise<ActionState> {
   return safeAction(async () => fromResult(await nothingToAnswer(await requireActor(), { id }), "Done", ["/outbound", "/outbound/prospects", `/outbound/prospects/${id}`]));
+}
+
+export async function saveHomeAction(layout: HomeLayout): Promise<ActionState> {
+  return safeAction(async () => fromResult(await saveHome(await requireActor(), layout), "Your home page is saved", ["/outbound"]));
 }
 
 export type GoalForm = { userId: string; dials: string; meetings: string; monthly: string };

@@ -84,7 +84,7 @@ export async function addTaskAction(prospectId: string, v: { title: string; dueA
   return safeAction(async () => fromResult(await o.addProspectTask(await requireActor(), { prospectId, ...v }), "To-do added", [...one(prospectId), "/dashboard"]));
 }
 export async function finishTaskAction(prospectId: string, id: string): Promise<ActionState> {
-  return safeAction(async () => fromResult(await o.finishProspectTask(await requireActor(), { id, done: true }), "Done", [...one(prospectId), "/dashboard"]));
+  return safeAction(async () => fromResult(await o.finishProspectTask(await requireActor(), { id, done: true }), "Done", [...one(prospectId), "/outbound", "/dashboard"]));
 }
 export async function mergeAction(keepId: string, dropId: string): Promise<ActionState> {
   return safeAction(async () => fromResult(await o.mergeProspects(await requireActor(), { keepId, dropId }), "Merged", [...one(keepId), "/outbound/prospects/duplicates"]));

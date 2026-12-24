@@ -4,6 +4,7 @@ import { id, timestamps, tstz } from "./_helpers";
 import { organizations } from "./core";
 import { user } from "./auth";
 import type { ProspectRule } from "@/lib/outbound-filters";
+import type { HomeLayout } from "@/lib/outbound-home";
 
 /**
  * Outbound calling for an agency that sells by cold call. These tables are separate from leads and customers on
@@ -131,6 +132,19 @@ export const outboundGoals = pgTable(
     ...timestamps(),
   },
   (t) => [uniqueIndex("outbound_goals_user_idx").on(t.organizationId, t.userId)],
+);
+
+/** How one person arranged their Outbound home. No row means the usual way. */
+export const outboundHomes = pgTable(
+  "outbound_homes",
+  {
+    id: id(),
+    organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+    userId: uuid("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+    layout: jsonb("layout").$type<HomeLayout>().notNull(),
+    ...timestamps(),
+  },
+  (t) => [uniqueIndex("outbound_homes_user_idx").on(t.organizationId, t.userId)],
 );
 
 /** Other people at a prospect. The main contact is on the prospect itself; each of these has their own say about emails and texts. */

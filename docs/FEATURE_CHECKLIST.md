@@ -423,4 +423,5 @@ Maps every requirement in the Master Build Prompt to a status. Statuses: Not sta
 | OB39 | Outbound (agency only) | Who is waiting for an answer (texts, emails, website chat) on the home page, as a filter and in workflows; weekly and monthly goals for each person with progress | Tested |
 | OB40 | Outbound (agency only) | Hand new prospects to several people in turn, split a group evenly, change the owner; a switch so callers only see their own prospects, enforced in the database | Tested |
 | OB41 | Outbound (agency only) | Bulk emails, texts and adding to a workflow in batches, with the next and last batch shown | Tested |
+| OB42 | Outbound (agency only) | A home page each person arranges: cards, their order, smart lists as numbers, own meetings and to-dos | Tested |
 | OB12 | AI drafts | Free reply drafts and prospect summaries through the business's own Cloudflare account | Tested |

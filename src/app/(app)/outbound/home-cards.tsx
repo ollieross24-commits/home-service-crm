@@ -7,7 +7,9 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { TimeAgo } from "@/components/ui/time-ago";
 import { formatMoney } from "@/lib/money";
 import { cn } from "@/lib/utils";
+import { formatInTz } from "@/lib/dates";
 import { nothingToAnswerAction } from "./actions";
+import { finishTaskAction } from "./crm-actions";
 import { GoalsDialog } from "./goals-dialog";
 
 const CHANNEL = { sms: { icon: MessageSquare, label: "Text" }, email: { icon: Mail, label: "Email" }, web: { icon: MessageCircle, label: "Website chat" } } as const;
@@ -64,6 +66,72 @@ export function WaitingCard({ total, people, canEdit, canInbox }: { total: numbe
             </li>
           );
         })}
+      </ul>
+    </Card>
+  );
+}
+
+const HOW: Record<string, string> = { phone: "By phone", video: "Video call", in_person: "In person" };
+
+/** What somebody has coming up in the next seven days. Not shown when there's nothing. */
+export function MeetingsCard({ meetings, tz }: { meetings: { id: string; title: string; startsAt: Date; how: string; prospectId: string | null; company: string | null }[]; tz: string }) {
+  if (!meetings.length) return null;
+  return (
+    <Card>
+      <CardHeader
+        title="Your next meetings"
+        actions={
+          <Link href="/outbound/bookings" className={buttonVariants({ size: "sm", variant: "ghost" })}>
+            All meetings
+          </Link>
+        }
+      />
+      <ul className="divide-y divide-border">
+        {meetings.map((m) => (
+          <li key={m.id} className="flex items-baseline gap-4 px-5 py-3 text-[14px]">
+            <span className="w-32 shrink-0 text-[13px] tabular-nums text-muted-foreground">{formatInTz(m.startsAt, tz, "EEE d, h:mm a")}</span>
+            <span className="min-w-0 flex-1">
+              {m.prospectId ? (
+                <Link href={`/outbound/prospects/${m.prospectId}`} className="block truncate font-medium hover:underline">
+                  {m.company}
+                </Link>
+              ) : (
+                <span className="block truncate font-medium">{m.title}</span>
+              )}
+              <span className="block truncate text-[12.5px] text-muted-foreground">{[m.prospectId ? m.title : null, HOW[m.how]].filter(Boolean).join(", ")}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
+/** To-dos about prospects that are somebody's own. Not shown when there are none. */
+export function TodosCard({ todos, now, tz, canEdit }: { todos: { id: string; title: string; dueAt: Date | null; prospectId: string; company: string }[]; now: Date; tz: string; canEdit: boolean }) {
+  if (!todos.length) return null;
+  return (
+    <Card>
+      <CardHeader title="Your to-dos" description="For prospects, soonest first." />
+      <ul className="divide-y divide-border">
+        {todos.map((t) => (
+          <li key={t.id} className="flex items-center gap-3 px-5 py-3">
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[14px] font-medium">{t.title}</p>
+              <p className="truncate text-[12.5px] text-muted-foreground">
+                <Link href={`/outbound/prospects/${t.prospectId}`} className="hover:underline">
+                  {t.company}
+                </Link>
+                {t.dueAt && <span className={cn(t.dueAt <= now && "text-danger")}>{`, ${t.dueAt <= now ? "was due" : "due"} ${formatInTz(t.dueAt, tz, "MMM d, h:mm a")}`}</span>}
+              </p>
+            </div>
+            {canEdit && (
+              <RunButton size="sm" variant="secondary" run={finishTaskAction.bind(null, t.prospectId, t.id)} aria-label={`Done: ${t.title}`}>
+                Done
+              </RunButton>
+            )}
+          </li>
+        ))}
       </ul>
     </Card>
   );
