@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 import { LogPanel } from "../log-panel";
 
 export type QueueItem = {
-  id: string; company: string; contactName: string | null; title: string | null; phone: string | null; email: string | null; website: string | null; points: string[]; city: string | null;
+  id: string; company: string; contactName: string | null; title: string | null; phone: string | null; email: string | null; website: string | null; points: string[]; /** Other people there with a number. */ others: { id: string; name: string; title: string | null; phone: string }[]; city: string | null;
   timezone: string | null; notes: string | null; attempts: number; lastOutcome: string | null; lastCalledAt: string | null; bucket: "callback" | "follow_up" | "fresh"; windowOpen: boolean; listId: string | null;
 };
 type Script = { id: string; kind: "opener" | "voicemail" | "objection" | "email"; title: string; body: string };
@@ -128,6 +128,21 @@ export function Dialer({ items, lists, listId, scripts, tz, me, company }: { ite
                 </a>
               )}
             </dl>
+            {cur.others.length > 0 && (
+              <div className="text-[13px]">
+                <p className="font-medium">Also there</p>
+                <ul className="mt-1 space-y-1">
+                  {cur.others.map((o) => (
+                    <li key={o.id} className="flex items-baseline justify-between gap-3">
+                      <span className="min-w-0 truncate text-muted-foreground">{[o.name, o.title].filter(Boolean).join(", ")}</span>
+                      <a href={`tel:+1${o.phone}`} className="-my-1 shrink-0 py-2 tabular-nums text-primary hover:underline" aria-label={`Call ${o.name}`}>
+                        {formatPhone(o.phone)}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             {cur.points.length > 0 && (
               <div className="text-[13px]">
                 <p className="font-medium">From their website</p>

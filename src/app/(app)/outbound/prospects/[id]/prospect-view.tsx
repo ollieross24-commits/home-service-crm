@@ -20,6 +20,7 @@ import type { FieldDef } from "../../rule-rows";
 import { ProspectFields } from "../prospect-tools";
 import type { Extras, Template } from "../../message-fields";
 import { FilesCard, type ProspectFile } from "./files-card";
+import { PeopleCard, type Person } from "./people-card";
 import { MeetingsCard } from "./meetings-card";
 import { ProposalsCard, type ProspectProposal } from "./proposals-card";
 import { ReportCard, type ProspectReport } from "./report-card";
@@ -31,7 +32,7 @@ import { Timeline, type Item } from "./timeline";
 type P = ProspectForm & { id: string; stage: string; dnc: boolean; attempts: number; lostReason: string | null; nextCallAt: string | null; tags: string[]; score: number; custom: Record<string, unknown>; consentBasis: string; consentNote: string; consentAt: string; dndEmail: boolean; dndSms: boolean };
 type Named = { id: string; name: string };
 
-export function ProspectView({ p, items, deals, tasks, fields, lists, owners, pipelines, allTags, tz, currency, canEdit, canDelete, ai, client, messages, templates, links, meetings, types, courses, runs, workflows, proposals, report, files }: { files: ProspectFile[]; report: ProspectReport | null; courses: { key: string; name: string }[]; proposals: ProspectProposal[]; runs: ProspectRun[]; workflows: Named[]; meetings: { id: string; title: string; startsAt: string; host: string | null }[]; types: { id: string; key: string; name: string; priced: boolean }[]; ai: boolean; messages: { conversationId: string | null; items: Line[]; waiting: Line[] }; templates: Template[]; links: Extras["links"]; client: { can: boolean; account: { name: string; planName: string } | null }; p: P; items: Item[]; deals: DealLite[]; tasks: { id: string; title: string; who: string | null; dueAt: string | null }[]; fields: FieldDef[]; lists: Named[]; owners: Named[]; pipelines: PipelineLite[]; allTags: string[]; tz: string; currency: string; canEdit: boolean; canDelete: boolean }) {
+export function ProspectView({ p, items, deals, tasks, fields, lists, owners, pipelines, allTags, tz, currency, canEdit, canDelete, ai, client, messages, templates, links, meetings, types, courses, runs, workflows, proposals, report, files, people }: { people: Person[]; files: ProspectFile[]; report: ProspectReport | null; courses: { key: string; name: string }[]; proposals: ProspectProposal[]; runs: ProspectRun[]; workflows: Named[]; meetings: { id: string; title: string; startsAt: string; host: string | null }[]; types: { id: string; key: string; name: string; priced: boolean }[]; ai: boolean; messages: { conversationId: string | null; items: Line[]; waiting: Line[] }; templates: Template[]; links: Extras["links"]; client: { can: boolean; account: { name: string; planName: string } | null }; p: P; items: Item[]; deals: DealLite[]; tasks: { id: string; title: string; who: string | null; dueAt: string | null }[]; fields: FieldDef[]; lists: Named[]; owners: Named[]; pipelines: PipelineLite[]; allTags: string[]; tz: string; currency: string; canEdit: boolean; canDelete: boolean }) {
   const [deal, setDeal] = useState<DealLite | "new" | null>(null);
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -92,6 +93,8 @@ export function ProspectView({ p, items, deals, tasks, fields, lists, owners, pi
             )}
           </CardBody>
         </Card>
+
+        <PeopleCard prospectId={p.id} main={p.contactName} people={people} closed={p.dnc} canEdit={canEdit} />
 
         <Card>
           <CardHeader

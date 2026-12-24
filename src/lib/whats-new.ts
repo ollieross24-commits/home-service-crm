@@ -20,6 +20,19 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-prospect-people",
+    date: "2026-12-24",
+    title: "Several people at one company",
+    summary: "Add the office manager, a partner, or whoever picks up the phone to a prospect.",
+    items: [
+      "Each person has their own number and email, and you can call them from the prospect or the dialer.",
+      "Make somebody else the main contact in one tap. Consent stays with the person who gave it.",
+      "A text from any of them shows up on the prospect, and STOP counts for that person only.",
+      "Merging two prospects keeps both contacts.",
+    ],
+    href: "/outbound/prospects",
+  },
+  {
     id: "2026-12-prospect-files",
     date: "2026-12-24",
     title: "Files for prospects",

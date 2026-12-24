@@ -2,7 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { and, asc, count, desc, eq, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
 import { systemDb, withSystemTenant, type Tx } from "@/server/db/client";
-import { courseMembers, coursePosts, coursePostThanks, courses, memberships, outboundProspects, user } from "@/server/db/schema";
+import { courseMembers, coursePosts, coursePostThanks, courses, memberships, user } from "@/server/db/schema";
 import { MAX_REPLIES, MAX_TITLE, MAX_WAITING, MAX_WORDS, PER_PAGE, cleanWords, excerpt, shortName } from "@/lib/course-talk";
 import { lessonsOf } from "@/lib/courses";
 import { appUrl } from "@/lib/app-url";
@@ -16,6 +16,7 @@ import { notFound, precondition } from "../_core/errors";
 import { notifyMembersWithPermission, notifyUser } from "../notifications";
 import { agencyQuery, assertAgency, liveAgency } from "../outbound/gate";
 import { plainName } from "../outbound/intake";
+import { mailStopped } from "../outbound/people";
 import { learnUrl, type Course, type Member } from "./index";
 import { courseHead, placeOf, stillThere, type Place } from "./learn";
 
@@ -243,8 +244,7 @@ async function tellAuthor(rootId: string, by: string | null) {
       return;
     }
     if (!r.m.email) return;
-    const [p] = r.m.prospectId ? await db.select({ dnd: outboundProspects.dndEmail, email: outboundProspects.email }).from(outboundProspects).where(eq(outboundProspects.id, r.m.prospectId)) : [];
-    if (p?.dnd && p.email?.trim().toLowerCase() === r.m.email) return;
+    if (await mailStopped(db as unknown as Tx, org.id, r.m.email)) return;
     if (!(await rateLimit(`course-talk:${rootId}`, 1, 3600)) || !(await rateLimit(`course-talk-to:${r.m.id}`, 5, 86400))) return;
     const url = `${learnUrl(r.m)}/talk`;
     await sendEmail({

@@ -14,6 +14,7 @@ import { slugify } from "@/lib/utils";
 import { agencyQuery, assertAgency, assertList, assertMember, getProspect, recordActivity, type Emit, type Prospect } from "./gate";
 import { insertDeal } from "./deals";
 import { moveFiles } from "./files";
+import { mergeContacts, peopleOf, personLine } from "./people";
 
 /** Contacts: own fields, tags, smart lists, bulk changes, notes, to-dos, duplicates and the timeline. */
 
@@ -90,7 +91,8 @@ export function audienceSql(organizationId: string, f: Audience): SQL {
   if (q) {
     const l = like(q);
     const digits = q.replace(/\D/g, "");
-    conds.push(or(sql`${P.company} ilike ${l}`, sql`${P.contactName} ilike ${l}`, sql`${P.city} ilike ${l}`, sql`${P.email} ilike ${l}`, digits.length >= 4 ? sql`${P.phone} like ${`%${digits}%`}` : sql`false`)!);
+    conds.push(or(sql`${P.company} ilike ${l}`, sql`${P.contactName} ilike ${l}`, sql`${P.city} ilike ${l}`, sql`${P.email} ilike ${l}`, digits.length >= 4 ? sql`${P.phone} like ${`%${digits}%`}` : sql`false`,
+      sql`exists (select 1 from outbound_people e where e.prospect_id = ${P.id} and e.organization_id = ${organizationId} and (e.name ilike ${l} or e.email ilike ${l} or ${digits.length >= 4 ? sql`e.phone like ${`%${digits}%`}` : sql`false`}))`)!);
   }
   for (const r of f.rules ?? []) conds.push(ruleSql(r));
   return and(...conds)!;
@@ -429,7 +431,7 @@ export const findDuplicates = (actor: Actor) =>
   });
 
 /** Tables whose rows follow the prospect when two are merged. */
-export const PROSPECT_TABLES = ["outbound_calls", "outbound_notes", "outbound_activity", "outbound_deals", "outbound_messages", "outbound_bookings", "outbound_workflow_runs", "outbound_submissions", "outbound_proposals", "client_accounts", "conversations", "affiliate_referrals", "course_members", "outbound_site_checks", "outbound_orders", "outbound_subscriptions"] as const;
+export const PROSPECT_TABLES = ["outbound_calls", "outbound_notes", "outbound_activity", "outbound_deals", "outbound_messages", "outbound_bookings", "outbound_workflow_runs", "outbound_submissions", "outbound_proposals", "client_accounts", "conversations", "affiliate_referrals", "course_members", "outbound_site_checks", "outbound_orders", "outbound_subscriptions", "outbound_people"] as const;
 
 /** Folds one prospect into another. The kept one wins where both have a value; every "do not contact" survives. */
 export const mergeProspects = defineCommand({
@@ -445,6 +447,7 @@ export const mergeProspects = defineCommand({
     if (!keep || !drop) throw notFound("Prospect");
     // Nobody goes through the same workflow twice at once: where both are in it, the kept one carries on.
     await tx.execute(sql`update outbound_workflow_runs r set status = 'stopped', detail = 'Merged with another record', ended_at = now() where r.organization_id = ${org} and r.prospect_id = ${drop.id} and r.status = 'active' and exists (select 1 from outbound_workflow_runs k where k.workflow_id = r.workflow_id and k.prospect_id = ${keep.id} and k.status = 'active')`);
+    const contact = await mergeContacts(tx, keep, drop);
     for (const t of PROSPECT_TABLES) await tx.execute(sql`update ${sql.identifier(t)} set prospect_id = ${keep.id} where prospect_id = ${drop.id} and organization_id = ${org}`);
     await tx.update(tasks).set({ entityId: keep.id }).where(and(eq(tasks.organizationId, org), eq(tasks.entityType, "outbound_prospect"), eq(tasks.entityId, drop.id)));
     await moveFiles(tx, org, drop.id, keep.id);
@@ -458,8 +461,7 @@ export const mergeProspects = defineCommand({
     await tx
       .update(P)
       .set({
-        ...fill("contactName"), ...fill("title"), ...fill("phone"), ...fill("email"), ...fill("website"), ...fill("city"), ...fill("region"), ...fill("timezone"), ...fill("niche"), ...fill("source"), ...fill("listId"), ...fill("ownerId"),
-        ...(keep.consentBasis ? {} : { consentBasis: drop.consentBasis, consentNote: drop.consentNote, consentAt: drop.consentAt }),
+        ...contact, ...fill("website"), ...fill("city"), ...fill("region"), ...fill("timezone"), ...fill("niche"), ...fill("source"), ...fill("listId"), ...fill("ownerId"),
         notes: [keep.notes, drop.notes].filter(Boolean).join("\n\n").slice(0, 8000) || null,
         tags: [...new Set([...keep.tags, ...drop.tags])].slice(0, 50),
         custom: { ...drop.custom, ...keep.custom },
@@ -471,8 +473,6 @@ export const mergeProspects = defineCommand({
         stage,
         lostReason: stage === "lost" ? keep.lostReason ?? drop.lostReason : null,
         dnc,
-        dndEmail: keep.dndEmail || drop.dndEmail,
-        dndSms: keep.dndSms || drop.dndSms,
       })
       .where(eq(P.id, keep.id));
     await recordActivity(tx, actor, keep.id, { kind: "merge", title: `Merged with ${drop.company}`, detail: [drop.contactName, drop.phone, drop.email].filter(Boolean).join(", ") || null });
@@ -489,8 +489,11 @@ export const exportProspects = (actor: Actor, f: Audience) =>
     const lists = new Map((await tx.select({ id: outboundLists.id, name: outboundLists.name }).from(outboundLists).where(eq(outboundLists.organizationId, actor.organizationId))).map((l) => [l.id, l.name]));
     const rows = await tx.select().from(P).where(audienceSql(actor.organizationId, f)).orderBy(asc(P.company)).limit(50_000);
     const deals = new Map((await tx.select({ id: outboundDeals.prospectId, monthly: sql<number>`coalesce(sum(${outboundDeals.monthlyCents}), 0)::int`, setup: sql<number>`coalesce(sum(${outboundDeals.setupFeeCents}), 0)::int` }).from(outboundDeals).where(and(eq(outboundDeals.organizationId, actor.organizationId), inArray(outboundDeals.status, ["open", "won"]))).groupBy(outboundDeals.prospectId)).map((d) => [d.id, d]));
+    const others = new Map<string, string[]>();
+    for (let i = 0; i < rows.length; i += 5000)
+      for (const e of await peopleOf(tx, actor.organizationId, rows.slice(i, i + 5000).map((p) => p.id))) others.set(e.prospectId, [...(others.get(e.prospectId) ?? []), [personLine(e), e.phone, e.email].filter(Boolean).join(", ")]);
     return toCsv([
-      ["Company", "Contact", "Title", "Phone", "Email", "Website", "City", "State or province", "Niche", "Source", "List", "Stage", "Tags", "Score", "Tries", "Last call result", "Last called", "Do not call", "Consent", "Setup fee", "Monthly", "Notes", "Added", ...fields.map((x) => x.label)],
-      ...rows.map((p) => [p.company, p.contactName, p.title, p.phone, p.email, p.website, p.city, p.region, p.niche, p.source, p.listId ? lists.get(p.listId) : null, p.stage, p.tags.join("; "), p.score, p.attempts, p.lastOutcome, p.lastCalledAt, p.dnc ? "Yes" : "No", p.consentBasis ? CONSENT_INFO[p.consentBasis as ConsentBasis]?.label : null, (deals.get(p.id)?.setup ?? 0) / 100, (deals.get(p.id)?.monthly ?? 0) / 100, p.notes, p.createdAt, ...fields.map((x) => p.custom[x.key] as string)]),
+      ["Company", "Contact", "Title", "Phone", "Email", "Website", "City", "State or province", "Niche", "Source", "List", "Stage", "Tags", "Score", "Tries", "Last call result", "Last called", "Do not call", "Consent", "Setup fee", "Monthly", "Notes", "Other people", "Added", ...fields.map((x) => x.label)],
+      ...rows.map((p) => [p.company, p.contactName, p.title, p.phone, p.email, p.website, p.city, p.region, p.niche, p.source, p.listId ? lists.get(p.listId) : null, p.stage, p.tags.join("; "), p.score, p.attempts, p.lastOutcome, p.lastCalledAt, p.dnc ? "Yes" : "No", p.consentBasis ? CONSENT_INFO[p.consentBasis as ConsentBasis]?.label : null, (deals.get(p.id)?.setup ?? 0) / 100, (deals.get(p.id)?.monthly ?? 0) / 100, p.notes, others.get(p.id)?.join("; "), p.createdAt, ...fields.map((x) => p.custom[x.key] as string)]),
     ]);
   });

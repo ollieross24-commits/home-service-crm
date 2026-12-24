@@ -43,6 +43,21 @@ export async function bulkAction(target: o.Target, change: o.BulkChange): Promis
     return st;
   });
 }
+type PersonForm = { id?: string; prospectId: string; name: string; title: string; phone: string; email: string; dnc: boolean };
+export async function savePersonAction(v: PersonForm): Promise<ActionState> {
+  return safeAction(async () => fromResult(await o.savePerson(await requireActor(), v), v.id ? "Saved" : `${v.name.trim()} added`, one(v.prospectId)));
+}
+export async function deletePersonAction(prospectId: string, id: string): Promise<ActionState> {
+  return safeAction(async () => fromResult(await o.deletePerson(await requireActor(), { id }), "Removed", one(prospectId)));
+}
+/** Saves what's in the form first, so nothing typed there is lost. */
+export async function makeMainAction(v: PersonForm & { id: string }): Promise<ActionState> {
+  return safeAction(async () => {
+    const actor = await requireActor();
+    const saved = await o.savePerson(actor, v);
+    return fromResult(saved.ok ? await o.makeMain(actor, { id: v.id }) : saved, `${v.name.trim()} is the main contact now`, one(v.prospectId));
+  });
+}
 export async function deleteProspectFileAction(prospectId: string, id: string): Promise<ActionState> {
   return safeAction(async () => {
     await o.deleteProspectFile(await requireActor(), id);

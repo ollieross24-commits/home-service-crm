@@ -20,6 +20,7 @@ export default async function DialerPage({ searchParams }: { searchParams: Promi
     email: p.email,
     website: p.website,
     points: p.points,
+    others: p.others,
     city: p.city,
     timezone: p.timezone,
     notes: p.notes,

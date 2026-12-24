@@ -3,7 +3,7 @@ import { z } from "zod";
 import { TZDate } from "@date-fns/tz";
 import { addDays, startOfDay, subDays } from "date-fns";
 import { and, asc, desc, eq, gte, inArray, isNull, like, lte, ne, or, sql } from "drizzle-orm";
-import { outboundCalls, outboundDeals, outboundLists, outboundProposals, outboundProspects, outboundScripts, outboundStages, tasks, user } from "@/server/db/schema";
+import { outboundCalls, outboundDeals, outboundLists, outboundPeople, outboundProposals, outboundProspects, outboundScripts, outboundStages, tasks, user } from "@/server/db/schema";
 import { defineCommand, query } from "../_core/command";
 import type { Actor } from "../_core/actor";
 import { notFound, precondition } from "../_core/errors";
@@ -14,6 +14,7 @@ import { OUTCOMES, STARTER_SCRIPTS, afterCall, callStats, bestHour, inCallingWin
 import { agencyQuery, assertAgency, assertList, getProspect } from "./gate";
 import { prospectDeals, setLifecycle } from "./deals";
 import { prospectMeetings } from "./bookings";
+import { peopleOf, personByPhone } from "./people";
 import { prospectFiles } from "./files";
 import { prospectThread } from "./messages";
 import { prospectRuns } from "./workflows";
@@ -30,6 +31,7 @@ export * from "./deals";
 export * from "./contacts";
 export * from "./messages";
 export * from "./files";
+export * from "./people";
 export * from "./mail-look";
 export * from "./blog";
 export * from "./bookings";
@@ -81,7 +83,8 @@ export const addProspect = defineCommand({
     const phone = cleanPhone(v.phone);
     if (v.phone && !phone) throw precondition("That phone number needs 10 digits.");
     const dup = phone ? await tx.select({ id: outboundProspects.id, company: outboundProspects.company }).from(outboundProspects).where(and(eq(outboundProspects.organizationId, actor.organizationId), eq(outboundProspects.phone, phone))) : [];
-    if (dup.length) throw precondition(`${dup[0].company} already has that number.`);
+    const taken = dup[0] ?? (phone ? await personByPhone(tx, actor.organizationId, phone) : null);
+    if (taken) throw precondition(`${taken.company} already has that number.`);
     const [row] = await tx
       .insert(outboundProspects)
       .values({ organizationId: actor.organizationId, ...v, phone, timezone: v.timezone ?? timezoneForRegion(v.region), ownerId: actor.userId })
@@ -143,7 +146,8 @@ export const importProspects = defineCommand({
     const { rows, skipped, missing } = readProspectRows(parseCsv(v.csv));
     if (missing) throw precondition(missing);
     const existing = await tx.select({ phone: outboundProspects.phone }).from(outboundProspects).where(and(eq(outboundProspects.organizationId, actor.organizationId), sql`${outboundProspects.phone} is not null`));
-    const seen = new Set(existing.map((e) => e.phone));
+    const others = await tx.select({ phone: outboundPeople.phone }).from(outboundPeople).where(and(eq(outboundPeople.organizationId, actor.organizationId), sql`${outboundPeople.phone} is not null`));
+    const seen = new Set([...existing, ...others].map((e) => e.phone));
     const toAdd: (typeof outboundProspects.$inferInsert)[] = [];
     let duplicates = 0;
     for (const r of rows) {
@@ -297,7 +301,7 @@ export const prospectDetail = (actor: Actor, id: string) =>
   agencyQuery(actor, "leads.view", async (tx) => {
     const prospect = await getProspect(tx, actor, id);
     const org = actor.organizationId;
-    return { prospect, files: await prospectFiles(tx, org, id), messages: await prospectThread(tx, org, id), meetings: await prospectMeetings(tx, org, id), runs: await prospectRuns(tx, org, id), proposals: await prospectProposals(tx, actor, id), deals: await prospectDeals(tx, actor, id), timeline: await timeline(tx, org, id), tasks: await prospectTasks(tx, org, id), report: await prospectReport(tx, prospect), fields: await fieldsIn(tx, org) };
+    return { prospect, files: await prospectFiles(tx, org, id), people: await peopleOf(tx, org, [id]), messages: await prospectThread(tx, org, id), meetings: await prospectMeetings(tx, org, id), runs: await prospectRuns(tx, org, id), proposals: await prospectProposals(tx, actor, id), deals: await prospectDeals(tx, actor, id), timeline: await timeline(tx, org, id), tasks: await prospectTasks(tx, org, id), report: await prospectReport(tx, prospect), fields: await fieldsIn(tx, org) };
   });
 
 /**
@@ -322,7 +326,8 @@ export const dialerQueue = (actor: Actor, opts: { listId?: string; limit?: numbe
       .sort((a, b) => a.b - b.b || a.open - b.open || (a.r.nextCallAt?.getTime() ?? 0) - (b.r.nextCallAt?.getTime() ?? 0) || a.r.createdAt.getTime() - b.r.createdAt.getTime());
     const top = ranked.slice(0, opts.limit ?? 100);
     const points = await reportPoints(tx, actor.organizationId, top.map((x) => x.r));
-    return top.map((x) => ({ ...x.r, points: points.get(x.r.id) ?? [], bucket: (x.b === 0 ? "callback" : x.b === 1 ? "follow_up" : "fresh") as "callback" | "follow_up" | "fresh", windowOpen: x.open === 0 }));
+    const others = await peopleOf(tx, actor.organizationId, top.map((x) => x.r.id));
+    return top.map((x) => ({ ...x.r, others: others.filter((e) => e.prospectId === x.r.id && e.phone && !e.dnc).map((e) => ({ id: e.id, name: e.name, title: e.title, phone: e.phone! })), points: points.get(x.r.id) ?? [], bucket: (x.b === 0 ? "callback" : x.b === 1 ? "follow_up" : "fresh") as "callback" | "follow_up" | "fresh", windowOpen: x.open === 0 }));
   });
 
 export const outboundHome = (actor: Actor) =>

@@ -39,6 +39,7 @@ export default async function ProspectPage({ params }: { params: Promise<{ id: s
         ai={ai}
         client={client}
         files={d.files.map((f) => ({ ...f, at: f.at.toISOString() }))}
+        people={d.people.map((e) => ({ id: e.id, name: e.name, title: e.title ?? "", phone: e.phone ?? "", email: e.email ?? "", dnc: e.dnc, stopped: [e.dndEmail ? "emails" : null, e.dndSms ? "texts" : null].flatMap((x) => x ?? []) }))}
         fields={d.fields}
         messages={{ conversationId: d.messages.conversationId, items: d.messages.items.map(iso), waiting: d.messages.waiting.map(iso) }}
         templates={scripts.filter((s) => s.kind === "email" || s.kind === "text").map((s) => ({ id: s.id, kind: s.kind, title: s.title, body: s.body }))}

@@ -83,6 +83,29 @@ export const outboundProspects = pgTable(
   ],
 );
 
+/** Other people at a prospect. The main contact is on the prospect itself; each of these has their own say about emails and texts. */
+export const outboundPeople = pgTable(
+  "outbound_people",
+  {
+    id: id(),
+    organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+    prospectId: uuid("prospect_id").notNull().references(() => outboundProspects.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    title: text("title"),
+    /** Digits only, like on the prospect. */
+    phone: text("phone"),
+    email: text("email"),
+    dnc: boolean("dnc").notNull().default(false),
+    dndEmail: boolean("dnd_email").notNull().default(false),
+    dndSms: boolean("dnd_sms").notNull().default(false),
+    consentBasis: text("consent_basis"),
+    consentNote: text("consent_note"),
+    consentAt: tstz("consent_at"),
+    ...timestamps(),
+  },
+  (t) => [index("outbound_people_prospect_idx").on(t.prospectId, t.createdAt), index("outbound_people_phone_idx").on(t.organizationId, t.phone)],
+);
+
 /** A business's own fields on a prospect ("Trucks on the road", "Uses ServiceTitan"). */
 export const outboundFields = pgTable(
   "outbound_fields",

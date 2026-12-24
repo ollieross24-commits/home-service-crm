@@ -2,7 +2,7 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { and, asc, desc, eq, getTableColumns, inArray, lte, sql } from "drizzle-orm";
-import { conversations, files, messages, organizations, outboundBookingTypes, outboundCampaigns, outboundLinks, outboundMessages, outboundProspects, user } from "@/server/db/schema";
+import { conversations, files, messages, organizations, outboundBookingTypes, outboundCampaigns, outboundLinks, outboundMessages, outboundPeople, outboundProspects, user } from "@/server/db/schema";
 import { systemDb, withSystemTenant, type Tx } from "@/server/db/client";
 import { sendEmail } from "@/server/integrations/email";
 import { courseVars, liveCourseKeys } from "../courses";
@@ -20,6 +20,7 @@ import { sendSms } from "../inbox";
 import { agencyQuery, assertAgency, getProspect, isLiveAgency, recordActivity, visitorCtx, type Prospect } from "./gate";
 import { changeTags, targetIds, targetInput } from "./contacts";
 import { assertLinkFile, attachable, readAttached, sharedFileUrl, type FileRef } from "./files";
+import { mailKey, mailStopped, peopleTexted, personByPhone } from "./people";
 import { reportLink } from "./site-checks";
 
 /**
@@ -155,7 +156,8 @@ export async function varsFor(tx: Tx, org: Org, p: Prospect, userId: string | nu
   return { ...taught, website_report: report, ...prospectVars(p, { name: me?.name ?? null, company: org.name, phone: org.phone }), ...Object.fromEntries(links.map((l) => [`link.${l.key}`, `${appUrl()}/go/${l.code}${m}`])), ...Object.fromEntries(books.map((b) => [`book.${b.key}`, `${appUrl()}/b/${b.slug}?p=${signId("book", p.id)}`])) };
 }
 
-export const stopUrl = (prospectId: string) => `${appUrl()}/stop/${signId("stop", prospectId)}`;
+/** Goes by address, not by record: a prospect can be merged, or get another main contact, after the email went out. */
+export const stopUrl = (organizationId: string, email: string) => `${appUrl()}/stop/${signId("stop", mailKey(organizationId, email))}`;
 
 const signature = (org: Org) => [org.legalName ?? org.name, mailingAddress(org), org.phone].filter((x) => x);
 export const emailFace = (o: Org): EmailFace => ({ name: o.name, logoUrl: /^https?:\/\//.test(o.logoUrl ?? "") ? o.logoUrl : null, color: o.branding.primaryColor ?? "#0f766e" });
@@ -187,6 +189,7 @@ export async function deliverMessage(id: string, now = new Date()): Promise<Sent
     // They may have said stop since this was written.
     const gate = mayMessage(m.channel as Channel, m.source as MessageSource, p, now);
     if (!gate.ok) return end("skipped", gate.reason);
+    if (m.channel === "email" && (await mailStopped(db as unknown as Tx, org.id, p.email!))) return end("skipped", "Somebody with this address asked not to be emailed");
     if (m.channel === "sms" && m.source !== "manual" && m.source !== "proposal") {
       const at = textingTime(p.timezone ?? org.timezone, now);
       if (at > now) return end("scheduled", null, { sendAt: at });
@@ -227,9 +230,9 @@ export async function deliverMessage(id: string, now = new Date()): Promise<Sent
         entityType: "outbound_message",
         entityId: m.id,
         attachments: attachments.length ? attachments : undefined,
-        html: emailHtml(org, { look: lookOf(org, automatic || m.source === "booking"), body: body.text, href, ask: pitch, stop: stopUrl(p.id), end: `<img src="${own}o/${shortId(m.id)}" width="1" height="1" alt="">` }),
-        text: `${text}\n\n${signature(org).join(", ")}${pitch ? `\nStop these emails: ${stopUrl(p.id)}` : ""}`,
-        headers: pitch ? { "List-Unsubscribe": `<${stopUrl(p.id)}/now>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } : undefined,
+        html: emailHtml(org, { look: lookOf(org, automatic || m.source === "booking"), body: body.text, href, ask: pitch, stop: stopUrl(org.id, p.email!), end: `<img src="${own}o/${shortId(m.id)}" width="1" height="1" alt="">` }),
+        text: `${text}\n\n${signature(org).join(", ")}${pitch ? `\nStop these emails: ${stopUrl(org.id, p.email!)}` : ""}`,
+        headers: pitch ? { "List-Unsubscribe": `<${stopUrl(org.id, p.email!)}/now>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } : undefined,
       });
       if (r.status !== "sent") error = r.error ?? "It didn't go out";
     }
@@ -367,7 +370,14 @@ export type ThreadItem = { id: string; channel: Channel; out: boolean; subject: 
 
 /** Texts both ways and emails out, oldest first, then what's waiting to go. */
 export async function prospectThread(tx: Tx, organizationId: string, prospectId: string): Promise<{ conversationId: string | null; items: ThreadItem[]; waiting: ThreadItem[] }> {
-  const [conv] = await tx.select({ id: conversations.id }).from(conversations).where(and(eq(conversations.organizationId, organizationId), eq(conversations.prospectId, prospectId), eq(conversations.channel, "sms"))).orderBy(desc(conversations.lastMessageAt)).limit(1);
+  // The main contact's own conversation. Texts with other people there are in the inbox.
+  const [conv] = await tx
+    .select({ id: conversations.id })
+    .from(conversations)
+    .innerJoin(outboundProspects, eq(outboundProspects.id, conversations.prospectId))
+    .where(and(eq(conversations.organizationId, organizationId), eq(conversations.prospectId, prospectId), eq(conversations.channel, "sms"), sql`(${outboundProspects.phone} is null or right(${conversations.contactPhone}, 10) = ${outboundProspects.phone} or not exists (select 1 from outbound_people e where e.prospect_id = ${prospectId} and e.phone = right(${conversations.contactPhone}, 10)))`))
+    .orderBy(sql`(right(${conversations.contactPhone}, 10) = ${outboundProspects.phone}) desc nulls last`, desc(conversations.lastMessageAt))
+    .limit(1);
   const sms = conv ? await tx.select({ m: messages, who: user.name }).from(messages).leftJoin(user, eq(user.id, messages.sentBy)).where(eq(messages.conversationId, conv.id)).orderBy(desc(messages.createdAt)).limit(50) : [];
   const rows = await tx.select({ m: M, who: user.name }).from(M).leftJoin(user, eq(user.id, M.userId)).where(and(eq(M.organizationId, organizationId), eq(M.prospectId, prospectId), sql`(${M.status} in ('scheduled','sending') or (${M.channel} = 'email' and ${M.status} in ('sent','failed')))`)).orderBy(desc(M.createdAt)).limit(50);
   const mine = rows.map(({ m, who }): ThreadItem => ({ id: m.id, channel: m.channel as Channel, out: true, subject: m.subject, body: plainWords(m.body), status: m.status, error: m.error, at: m.sentAt ?? m.sendAt, who, opened: !!m.openedAt, clicked: !!m.clickedAt, files: m.files.map((f) => f.name) }));
@@ -391,13 +401,14 @@ export const logReply = defineCommand({
 
 // ---- Texts coming in (called from the inbox, inside its transaction) ----
 
-/** Links a new conversation to the prospect with that number. */
+/** Links a conversation to the prospect with that number, or the one somebody with that number works at. A stop on either counts. */
 export async function prospectByPhone(tx: Tx, organizationId: string, digits: string) {
   const [p] = await tx.select({ id: outboundProspects.id, company: outboundProspects.company, contactName: outboundProspects.contactName, dndSms: outboundProspects.dndSms }).from(outboundProspects).where(and(eq(outboundProspects.organizationId, organizationId), eq(outboundProspects.phone, digits))).orderBy(desc(outboundProspects.dndSms), desc(outboundProspects.updatedAt)).limit(1);
-  return p ?? null;
+  const e = p?.dndSms ? null : await personByPhone(tx, organizationId, digits);
+  return p ? { ...p, dndSms: p.dndSms || !!e?.dndSms } : e;
 }
 
-/** STOP and START change the prospect; anything else is a reply. Every prospect with the number is covered. */
+/** STOP and START change whoever has the number; anything else is a reply. Everybody with the number is covered. */
 export async function prospectTexted(tx: Tx, organizationId: string, digits: string, body: string, word: "stop" | "start" | null) {
   const all = await tx.select({ id: outboundProspects.id, consentBasis: outboundProspects.consentBasis, dndSms: outboundProspects.dndSms }).from(outboundProspects).where(and(eq(outboundProspects.organizationId, organizationId), eq(outboundProspects.phone, digits)));
   const actor = { organizationId, userId: null };
@@ -411,30 +422,48 @@ export async function prospectTexted(tx: Tx, organizationId: string, digits: str
     await recordActivity(tx, actor, p.id, { kind: "sms", title: consent === "opted_out" ? "Asked not to be texted" : consent === "opted_in" ? "Texts are allowed again" : "They texted", detail: body });
     if (consent !== "opted_out") await tx.execute(sql`insert into domain_events (organization_id, type, entity_type, entity_id, payload) values (${organizationId}, 'outbound.replied', 'outbound_prospect', ${p.id}, '{"channel":"sms"}'::jsonb)`);
   }
+  for (const e of await peopleTexted(tx, organizationId, digits, word)) {
+    if (all.some((p) => p.id === e.prospectId)) continue;
+    await recordActivity(tx, actor, e.prospectId, { kind: "sms", title: e.consent === "opted_out" ? `${e.name} asked not to be texted` : e.consent === "opted_in" ? `${e.name} can be texted again` : `${e.name} texted`, detail: body });
+    if (e.consent !== "opted_out") await tx.execute(sql`insert into domain_events (organization_id, type, entity_type, entity_id, payload) values (${organizationId}, 'outbound.replied', 'outbound_prospect', ${e.prospectId}, '{"channel":"sms"}'::jsonb)`);
+  }
 }
 
 // ---- Stop link ----
 
-export async function stopInfo(token: string) {
-  const id = readSignedId("stop", token);
-  if (!id) return null;
-  const [r] = await systemDb().select({ stopped: outboundProspects.dndEmail, orgName: organizations.name }).from(outboundProspects).innerJoin(organizations, eq(organizations.id, outboundProspects.organizationId)).where(eq(outboundProspects.id, id));
-  return r ?? null;
+/** Everybody with the address behind a stop link. */
+async function behindStop(token: string) {
+  const key = readSignedId("stop", token)?.replaceAll("-", "");
+  if (!key) return null;
+  const rows = await systemDb().execute<{ org: string; business: string; prospect_id: string; person_id: string | null; who: string | null; stopped: boolean }>(sql`
+    select o.id as org, o.name as business, x.* from (
+      select organization_id, id as prospect_id, null::uuid as person_id, contact_name as who, dnd_email as stopped from outbound_prospects where md5(organization_id::text || ':' || lower(email)) = ${key}
+      union all select organization_id, prospect_id, id, name, dnd_email from outbound_people where md5(organization_id::text || ':' || lower(email)) = ${key}) x
+    join organizations o on o.id = x.organization_id`);
+  return [...rows];
+}
+
+/** Nobody left with the address means nothing can be sent to it any more. */
+export async function stopInfo(token: string): Promise<{ stopped: boolean; orgName: string | null } | null> {
+  const all = await behindStop(token);
+  return all && { stopped: all.every((x) => x.stopped), orgName: all[0]?.business ?? null };
 }
 
 export async function stopEmails(token: string): Promise<boolean> {
-  const id = readSignedId("stop", token);
-  if (!id) return false;
-  const [p] = await systemDb().select({ organizationId: outboundProspects.organizationId, email: outboundProspects.email }).from(outboundProspects).where(eq(outboundProspects.id, id));
-  if (!p) return false;
-  await withSystemTenant({ organizationId: p.organizationId, userId: null }, async (tx) => {
-    // The same address can be on more than one record.
-    const all = await tx.update(outboundProspects).set({ dndEmail: true }).where(and(eq(outboundProspects.organizationId, p.organizationId), eq(outboundProspects.dndEmail, false), p.email ? sql`(${outboundProspects.id} = ${id} or lower(${outboundProspects.email}) = ${p.email.toLowerCase()})` : eq(outboundProspects.id, id))).returning({ id: outboundProspects.id });
-    for (const x of all) {
-      await stopWaiting(tx, p.organizationId, x.id, "email");
-      await recordActivity(tx, { organizationId: p.organizationId, userId: null }, x.id, { kind: "consent", title: "Stopped emails with the link" });
-    }
-  });
+  const all = await behindStop(token);
+  if (!all) return false;
+  const going = all.filter((x) => !x.stopped);
+  if (going.length)
+    await withSystemTenant({ organizationId: going[0].org, userId: null }, async (tx) => {
+      for (const x of going) {
+        if (x.person_id) await tx.update(outboundPeople).set({ dndEmail: true }).where(eq(outboundPeople.id, x.person_id));
+        else {
+          await tx.update(outboundProspects).set({ dndEmail: true }).where(eq(outboundProspects.id, x.prospect_id));
+          await stopWaiting(tx, x.org, x.prospect_id, "email");
+        }
+        await recordActivity(tx, { organizationId: x.org, userId: null }, x.prospect_id, { kind: "consent", title: x.person_id ? `${x.who} stopped emails with the link` : "Stopped emails with the link" });
+      }
+    });
   return true;
 }
 

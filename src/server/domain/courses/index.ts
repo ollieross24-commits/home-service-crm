@@ -18,6 +18,7 @@ import { invalid, notFound, precondition } from "../_core/errors";
 import { cleanTag } from "../outbound/contacts";
 import { agencyQuery, assertAgency, getProspect, recordActivity, type Prospect } from "../outbound/gate";
 import { plainName } from "../outbound/intake";
+import { mailStopped } from "../outbound/people";
 
 /**
  * Courses. The agency writes lessons, then adds people, lets anyone join from a public page, or shows a course inside
@@ -161,7 +162,7 @@ export async function enroll(tx: Tx, c: Pick<Course, "id" | "organizationId">, w
     const [byEmail] = who.email ? await tx.select().from(M).where(and(mine, eq(M.email, who.email))) : [];
     if (byEmail) return byEmail;
     // Someone with the same record but another address is a different person at that business.
-    const [byRecord] = who.prospectId && who.source !== "page" && who.source !== "order" ? await tx.select().from(M).where(and(mine, eq(M.prospectId, who.prospectId), who.email ? sql`${M.email} is null` : undefined)).orderBy(asc(M.joinedAt)).limit(1) : [];
+    const [byRecord] = who.prospectId && who.source !== "page" && who.source !== "order" ? await tx.select().from(M).where(and(mine, eq(M.prospectId, who.prospectId), sql`${M.email} is null`)).orderBy(asc(M.joinedAt)).limit(1) : [];
     return byRecord ?? null;
   };
   const old = await find();
@@ -258,15 +259,14 @@ export async function sendCourseLink(org: { id: string; name: string }, c: Pick<
 }
 
 export async function emailCourseLink(actor: Actor, id: string) {
-  const { c, m, p } = await agencyQuery(actor, "leads.edit", async (tx) => {
+  const { c, m, stopped } = await agencyQuery(actor, "leads.edit", async (tx) => {
     const m = await memberRow(tx, actor.organizationId, z.uuid().parse(id));
     notInApp(m);
     const [c] = await tx.select().from(C).where(eq(C.id, m.courseId));
-    const [p] = m.prospectId ? await tx.select().from(outboundProspects).where(eq(outboundProspects.id, m.prospectId)) : [];
-    return { c, m, p };
+    return { c, m, stopped: !!m.email && (await mailStopped(tx, actor.organizationId, m.email)) };
   });
   if (!c.live) throw precondition("Turn the course on first. Their link doesn't open anything yet.");
-  if (p?.dndEmail && p.email?.toLowerCase() === m.email) throw precondition("They asked not to get emails from you. Copy their link and send it another way.");
+  if (stopped) throw precondition("They asked not to get emails from you. Copy their link and send it another way.");
   const error = await sendCourseLink({ id: actor.organizationId, name: actor.organizationName }, c, m);
   if (error) throw precondition(error);
 }

@@ -112,7 +112,7 @@ describe("one message", () => {
     const id = await a.add({ email: "Same@x.test" });
     const twin = await a.add({ company: "Twin", email: "same@x.test" });
     const later = await messageProspect(a.actor, { prospectId: id, channel: "email", subject: "Later", body: "Hi", sendAt: new Date(Date.now() + 3600_000).toISOString() });
-    const token = stopUrl(id).split("/stop/")[1];
+    const token = stopUrl(a.organizationId, (await row(id)).email!).split("/stop/")[1];
     expect(await stopInfo(token)).toMatchObject({ stopped: false });
     expect(await stopEmails(`${token}x`)).toBe(false);
     expect(await stopEmails(token)).toBe(true);

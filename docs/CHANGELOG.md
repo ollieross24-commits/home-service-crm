@@ -17,6 +17,7 @@ The outbound part is only for the platform owner's own agency business. Reviews,
 - **Outbound → Pages and forms → Form**: questions in steps, and follow-up questions that only show after certain answers.
 - **Outbound → Pages and forms, Meetings**: a QR code to print for each page, form and booking page.
 - **Outbound → Prospects, files**: photos and PDFs on each prospect, up to five attached to an email (3.5 MB together), and trigger links that open a file for as long as the link exists.
+- **Outbound → Prospects, other people there**: the office manager, a partner or whoever picks up the phone, each with their own number, email, consent and stops. One tap makes somebody else the main contact. Texts from any of them show on the prospect, the dialer lists them under the main number, and merging two prospects keeps both. An address that asked to stop stays stopped, even on a new record.
 - **Outbound → Messages, ready-made**: 13 emails and 7 texts to start from in every message box, with your booking page filled in, and a button that saves your own words to use again.
 - **Outbound → Messages**: a bulk email can have two subjects. Half the people get each, and the results sit side by side.
 - **Outbound → Messages → How emails look**: emails to many, workflow emails and meeting confirmations can carry your logo and brand color. Any email can have buttons, a preview, and a test sent to yourself. Emails to one person stay personal.
