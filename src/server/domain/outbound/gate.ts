@@ -1,0 +1,65 @@
+import "server-only";
+import { and, eq } from "drizzle-orm";
+import { memberships, organizations, outboundActivity, outboundLists, outboundProspects } from "@/server/db/schema";
+import type { Tx } from "@/server/db/client";
+import { query } from "../_core/command";
+import type { Actor } from "../_core/actor";
+import { invalid, notFound } from "../_core/errors";
+
+/**
+ * Outbound calling for an agency that sells by cold call. Two locks guard it: the business must be an outbound
+ * agency, and it must be the platform owner's own (billing "exempt"). Hidden menus are not the gate: every command
+ * and query checks again.
+ */
+export async function assertAgency(tx: Tx, actor: Pick<Actor, "organizationId">) {
+  const [o] = await tx.select({ industries: organizations.industries, billingStatus: organizations.billingStatus }).from(organizations).where(eq(organizations.id, actor.organizationId));
+  if (!o || !o.industries.includes("agency") || o.billingStatus !== "exempt") throw notFound("Page");
+}
+
+/** Reads inside the gate. */
+export async function agencyQuery<T>(actor: Actor, perm: "leads.view" | "leads.edit" | "leads.export", fn: (tx: Tx) => Promise<T>) {
+  return query(actor, perm, async (tx) => {
+    await assertAgency(tx, actor);
+    return fn(tx);
+  });
+}
+
+/** Whether this business may use outbound at all (for pages: notFound() when false). */
+export async function agencyEnabled(actor: Actor): Promise<boolean> {
+  return query(actor, null, async (tx) => {
+    try {
+      await assertAgency(tx, actor);
+      return true;
+    } catch {
+      return false;
+    }
+  });
+}
+
+export type Prospect = typeof outboundProspects.$inferSelect;
+
+export async function getProspect(tx: Tx, actor: Pick<Actor, "organizationId">, id: string): Promise<Prospect> {
+  const [p] = await tx.select().from(outboundProspects).where(and(eq(outboundProspects.id, id), eq(outboundProspects.organizationId, actor.organizationId)));
+  if (!p) throw notFound("Prospect");
+  return p;
+}
+
+/** An owner must be someone who works here. Foreign keys alone would accept any Squall user. */
+export async function assertMember(tx: Tx, actor: Pick<Actor, "organizationId">, userId: string | null | undefined) {
+  if (!userId) return;
+  const [m] = await tx.select({ id: memberships.id }).from(memberships).where(and(eq(memberships.organizationId, actor.organizationId), eq(memberships.userId, userId), eq(memberships.status, "active")));
+  if (!m) throw invalid("Choose an active team member");
+}
+
+export async function assertList(tx: Tx, actor: Pick<Actor, "organizationId">, listId: string | null | undefined) {
+  if (!listId) return;
+  const [l] = await tx.select({ id: outboundLists.id }).from(outboundLists).where(and(eq(outboundLists.id, listId), eq(outboundLists.organizationId, actor.organizationId)));
+  if (!l) throw notFound("Call list");
+}
+
+export type ActivityKind = "stage" | "deal" | "tag" | "consent" | "email" | "sms" | "form" | "booking" | "workflow" | "proposal" | "click" | "merge" | "client";
+
+/** Adds a line to a prospect's timeline. */
+export async function recordActivity(tx: Tx, actor: Pick<Actor, "organizationId" | "userId">, prospectId: string, a: { kind: ActivityKind; title: string; detail?: string | null; link?: string | null }) {
+  await tx.insert(outboundActivity).values({ organizationId: actor.organizationId, prospectId, kind: a.kind, title: a.title.slice(0, 200), detail: a.detail?.slice(0, 2000) ?? null, link: a.link ?? null, userId: actor.userId });
+}

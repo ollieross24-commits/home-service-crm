@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { systemDb } from "@/server/db/client";
-import { organizations, outboundProspects, platformStaff, tasks } from "@/server/db/schema";
+import { organizations, outboundDeals, outboundProspects, platformStaff, tasks } from "@/server/db/schema";
 import { setupOrganization } from "@/server/domain/organizations";
 import { addProspect, dialerQueue, importProspects, logCall, outboundHome, setProspectDnc } from "@/server/domain/outbound";
 import { setSmsProviderForTests, type SmsProvider } from "@/server/integrations/sms";
@@ -75,7 +75,9 @@ describe("outbound agency", () => {
     const after = await systemDb().select().from(tasks).where(and(eq(tasks.organizationId, a.organizationId), eq(tasks.entityId, first.id)));
     expect(after.every((t) => t.completedAt)).toBe(true);
     const [p1] = await systemDb().select().from(outboundProspects).where(eq(outboundProspects.id, first.id));
-    expect(p1).toMatchObject({ stage: "meeting", monthlyCents: 50000, setupFeeCents: 150000, attempts: 2 });
+    expect(p1).toMatchObject({ stage: "meeting", attempts: 2 });
+    const [deal] = await systemDb().select().from(outboundDeals).where(eq(outboundDeals.prospectId, first.id));
+    expect(deal).toMatchObject({ status: "open", monthlyCents: 50000, setupFeeCents: 150000 });
 
     // do not call blocks everything
     await logCall.orThrow(a.actor, { prospectId: second.id, outcome: "dnc" } as never);

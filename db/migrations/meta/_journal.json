@@ -575,6 +575,13 @@
       "when": 1797652018016,
       "tag": "0081_onboarding_assignment",
       "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1798085976222,
+      "tag": "0082_outbound_crm",
+      "breakpoints": true
     }
   ]
 }

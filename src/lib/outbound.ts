@@ -34,6 +34,13 @@ export const STAGE_INFO: Record<Stage, { label: string; color: string }> = {
 };
 export const isStage = (s: unknown): s is Stage => (STAGES as readonly unknown[]).includes(s);
 
+/** The stages a new pipeline starts with. Won and Lost are how a deal ends, not stages. */
+export const DEFAULT_STAGES: { name: string; color: string; probability: number; role: "contacted" | "meeting" | "proposal" }[] = [
+  { name: "Interested", color: "#3b82f6", probability: 10, role: "contacted" },
+  { name: "Meeting booked", color: "#8b5cf6", probability: 30, role: "meeting" },
+  { name: "Proposal sent", color: "#f59e0b", probability: 60, role: "proposal" },
+];
+
 /** After this many tries without ever reaching them, the prospect leaves the dialer. */
 export const MAX_ATTEMPTS = 6;
 
@@ -225,3 +232,23 @@ export const STARTER_SCRIPTS: { kind: "opener" | "voicemail" | "objection" | "em
   { kind: "objection", title: "\"How much is it?\"", body: "Depends on volume, but most clients pay less than one booked job a month. That's why I want 15 minutes: to see if it even makes sense for {{company}} before talking numbers." },
 ];
 
+
+// ---- Forecast ----
+
+/** Open deals added up by the month they should close, each weighted by its stage's chance of being won. */
+export function forecastByMonth(deals: { stageId: string; monthlyCents: number; setupFeeCents: number; expectedClose: string | null }[], stages: { id: string; probability: number }[], today: string) {
+  const chance = new Map(stages.map((s) => [s.id, s.probability / 100]));
+  const by = new Map<string, { count: number; monthly: number; setup: number }>();
+  for (const d of deals) {
+    const key = !d.expectedClose ? "none" : d.expectedClose < today ? "late" : d.expectedClose.slice(0, 7);
+    const e = by.get(key) ?? { count: 0, monthly: 0, setup: 0 };
+    const p = chance.get(d.stageId) ?? 0;
+    e.count++;
+    e.monthly += d.monthlyCents * p;
+    e.setup += d.setupFeeCents * p;
+    by.set(key, e);
+  }
+  const rank = (k: string) => (k === "late" ? "0" : k === "none" ? "z" : k);
+  const label = (k: string) => (k === "late" ? "Past the date" : k === "none" ? "No date set" : new Intl.DateTimeFormat("en", { month: "long", year: k.slice(0, 4) === today.slice(0, 4) ? undefined : "numeric", timeZone: "UTC" }).format(new Date(`${k}-15T00:00:00Z`)));
+  return [...by.entries()].sort(([a], [b]) => rank(a).localeCompare(rank(b))).map(([key, e]) => ({ key, label: label(key), count: e.count, monthly: Math.round(e.monthly), setup: Math.round(e.setup) }));
+}

@@ -1,16 +1,19 @@
 "use client";
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { FileUp, ListPlus, Plus } from "lucide-react";
+import { Download, FileUp, ListPlus, MoreHorizontal, Plus, SlidersHorizontal, Users } from "lucide-react";
 import { toast } from "sonner";
 import { Alert } from "@/components/ui/misc";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogContent, DialogFooter } from "@/components/ui/dialog";
+import { Dropdown, DropdownContent, DropdownItem, DropdownTrigger } from "@/components/ui/dropdown";
 import { Field } from "@/components/ui/field";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { TIMEZONE_OPTIONS } from "@/lib/timezones";
 import { parseCsv } from "@/lib/csv";
 import { addProspectAction, createListAction, importAction, type ProspectForm } from "../actions";
+import { FieldsDialog } from "./fields-dialog";
+import type { FieldDef } from "./filter-bar";
 
 type List = { id: string; name: string };
 export const EMPTY: ProspectForm = { company: "", contactName: "", title: "", phone: "", email: "", website: "", city: "", region: "", timezone: "", niche: "", listId: "", notes: "" };
@@ -76,12 +79,13 @@ export function ProspectFields({ v, set, lists, errs }: { v: ProspectForm; set: 
   );
 }
 
-export function ProspectTools({ lists, canCreate }: { lists: List[]; canCreate: boolean }) {
+export function ProspectTools({ lists, fields, canCreate, canEdit, exportHref }: { lists: List[]; fields: FieldDef[]; canCreate: boolean; canEdit: boolean; exportHref: string | null }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [adding, setAdding] = useState(false);
   const [importing, setImporting] = useState(false);
   const [listing, setListing] = useState(false);
+  const [managing, setManaging] = useState(false);
   const [draft, setDraft] = useState<ProspectForm>(EMPTY);
   const [errs, setErrs] = useState<Record<string, string[] | undefined>>({});
   const [msg, setMsg] = useState<string | null>(null);
@@ -159,10 +163,38 @@ export function ProspectTools({ lists, canCreate }: { lists: List[]; canCreate: 
         <Button variant="secondary" onClick={() => { setMsg(null); setImporting(true); }}>
           <FileUp /> Import CSV
         </Button>
-        <Button variant="secondary" onClick={() => { setMsg(null); setListing(true); }}>
-          <ListPlus /> New list
-        </Button>
+        <Dropdown>
+          <DropdownTrigger asChild>
+            <Button variant="secondary" size="icon" aria-label="More">
+              <MoreHorizontal />
+            </Button>
+          </DropdownTrigger>
+          <DropdownContent>
+            <DropdownItem onSelect={() => { setMsg(null); setListing(true); }}>
+              <ListPlus /> New call list
+            </DropdownItem>
+            {canEdit && (
+              <>
+                <DropdownItem onSelect={() => setManaging(true)}>
+                  <SlidersHorizontal /> Your own fields
+                </DropdownItem>
+                <DropdownItem onSelect={() => router.push("/outbound/prospects/duplicates")}>
+                  <Users /> Find duplicates
+                </DropdownItem>
+              </>
+            )}
+            {exportHref && (
+              <DropdownItem asChild>
+                <a href={exportHref} download>
+                  <Download /> Export these as CSV
+                </a>
+              </DropdownItem>
+            )}
+          </DropdownContent>
+        </Dropdown>
       </div>
+
+      <FieldsDialog open={managing} onOpenChange={setManaging} fields={fields} />
 
       <Dialog open={adding} onOpenChange={setAdding}>
         <DialogContent title="Add prospect" description="A business you want to cold call.">

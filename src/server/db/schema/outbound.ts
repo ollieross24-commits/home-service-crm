@@ -1,7 +1,8 @@
-import { boolean, index, integer, pgTable, text, uuid } from "drizzle-orm/pg-core";
+import { boolean, date, index, integer, jsonb, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { id, timestamps, tstz } from "./_helpers";
 import { organizations } from "./core";
 import { user } from "./auth";
+import type { ProspectRule } from "@/lib/outbound-filters";
 
 /**
  * Outbound calling for an agency that sells by cold call. These tables are separate from leads and customers on
@@ -43,8 +44,23 @@ export const outboundProspects = pgTable(
     niche: text("niche"),
     source: text("source"),
     tags: text("tags").array().notNull().default([]),
-    /** new | contacted | meeting | proposal | won | lost */
+    /**
+     * new | contacted | meeting | proposal | won | lost. Where the relationship stands, which is what the dialer
+     * goes by. It follows the prospect's main deal; the deal itself (value, pipeline, stage) is in outbound_deals.
+     */
     stage: text("stage").notNull().default("new"),
+    /** Values for the business's own fields (outbound_fields), by key. */
+    custom: jsonb("custom").$type<Record<string, unknown>>().notNull().default({}),
+    /** Points from things they did (answered, clicked, booked). Workflows and people can change it. */
+    score: integer("score").notNull().default(0),
+    /** Do not email / do not text. Separate from dnc, which is about calls. */
+    dndEmail: boolean("dnd_email").notNull().default(false),
+    dndSms: boolean("dnd_sms").notNull().default(false),
+    /** Why this person may be sent marketing: express | customer | inquiry | published. Null = no automated messages. */
+    consentBasis: text("consent_basis"),
+    consentNote: text("consent_note"),
+    consentAt: tstz("consent_at"),
+    /** Moved to outbound_deals. Kept so older data is never lost; nothing reads these any more. */
     setupFeeCents: integer("setup_fee_cents").notNull().default(0),
     monthlyCents: integer("monthly_cents").notNull().default(0),
     lostReason: text("lost_reason"),
@@ -64,6 +80,130 @@ export const outboundProspects = pgTable(
     index("outbound_prospects_next_idx").on(t.organizationId, t.nextCallAt),
     index("outbound_prospects_phone_idx").on(t.organizationId, t.phone),
     index("outbound_prospects_list_idx").on(t.listId),
+  ],
+);
+
+/** A business's own fields on a prospect ("Trucks on the road", "Uses ServiceTitan"). */
+export const outboundFields = pgTable(
+  "outbound_fields",
+  {
+    id: id(),
+    organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+    key: text("key").notNull(),
+    label: text("label").notNull(),
+    /** text | number | date | select | checkbox */
+    type: text("type").notNull().default("text"),
+    options: text("options").array().notNull().default([]),
+    sortOrder: integer("sort_order").notNull().default(0),
+    archived: boolean("archived").notNull().default(false),
+    ...timestamps(),
+  },
+  (t) => [uniqueIndex("outbound_fields_key_uq").on(t.organizationId, t.key)],
+);
+
+/** A saved filter ("Ontario roofers, two tries, no meeting"). Always shows whoever matches right now. */
+export const outboundViews = pgTable(
+  "outbound_views",
+  {
+    id: id(),
+    organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    rules: jsonb("rules").$type<ProspectRule[]>().notNull().default([]),
+    sortOrder: integer("sort_order").notNull().default(0),
+    createdBy: uuid("created_by").references(() => user.id, { onDelete: "set null" }),
+    ...timestamps(),
+  },
+  (t) => [index("outbound_views_org_idx").on(t.organizationId, t.sortOrder)],
+);
+
+export const outboundNotes = pgTable(
+  "outbound_notes",
+  {
+    id: id(),
+    organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+    prospectId: uuid("prospect_id").notNull().references(() => outboundProspects.id, { onDelete: "cascade" }),
+    body: text("body").notNull(),
+    pinned: boolean("pinned").notNull().default(false),
+    userId: uuid("user_id").references(() => user.id, { onDelete: "set null" }),
+    ...timestamps(),
+  },
+  (t) => [index("outbound_notes_prospect_idx").on(t.prospectId, t.createdAt)],
+);
+
+/** What happened to a prospect besides calls and notes: stage moves, tags, forms, bookings, opens, clicks. */
+export const outboundActivity = pgTable(
+  "outbound_activity",
+  {
+    id: id(),
+    organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+    prospectId: uuid("prospect_id").notNull().references(() => outboundProspects.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(),
+    title: text("title").notNull(),
+    detail: text("detail"),
+    link: text("link"),
+    userId: uuid("user_id").references(() => user.id, { onDelete: "set null" }),
+    ...timestamps(),
+  },
+  (t) => [index("outbound_activity_prospect_idx").on(t.prospectId, t.createdAt), index("outbound_activity_org_idx").on(t.organizationId, t.kind, t.createdAt)],
+);
+
+export const outboundPipelines = pgTable(
+  "outbound_pipelines",
+  {
+    id: id(),
+    organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    sortOrder: integer("sort_order").notNull().default(0),
+    archived: boolean("archived").notNull().default(false),
+    ...timestamps(),
+  },
+  (t) => [index("outbound_pipelines_org_idx").on(t.organizationId, t.sortOrder)],
+);
+
+export const outboundStages = pgTable(
+  "outbound_stages",
+  {
+    id: id(),
+    organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+    pipelineId: uuid("pipeline_id").notNull().references(() => outboundPipelines.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    color: text("color").notNull().default("#64748b"),
+    /** Chance (0-100) a deal in this stage is won. Used by the forecast. */
+    probability: integer("probability").notNull().default(20),
+    /** contacted | meeting | proposal: what this stage means for the prospect and the dialer. */
+    role: text("role").notNull().default("contacted"),
+    sortOrder: integer("sort_order").notNull().default(0),
+    ...timestamps(),
+  },
+  (t) => [index("outbound_stages_pipeline_idx").on(t.pipelineId, t.sortOrder)],
+);
+
+/** One thing you might sell to a prospect. A prospect can have several (the first retainer, then an add-on). */
+export const outboundDeals = pgTable(
+  "outbound_deals",
+  {
+    id: id(),
+    organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+    prospectId: uuid("prospect_id").notNull().references(() => outboundProspects.id, { onDelete: "cascade" }),
+    pipelineId: uuid("pipeline_id").notNull().references(() => outboundPipelines.id, { onDelete: "restrict" }),
+    stageId: uuid("stage_id").notNull().references(() => outboundStages.id, { onDelete: "restrict" }),
+    name: text("name").notNull(),
+    /** open | won | lost */
+    status: text("status").notNull().default("open"),
+    setupFeeCents: integer("setup_fee_cents").notNull().default(0),
+    monthlyCents: integer("monthly_cents").notNull().default(0),
+    expectedClose: date("expected_close"),
+    lostReason: text("lost_reason"),
+    ownerId: uuid("owner_id").references(() => user.id, { onDelete: "set null" }),
+    /** When it last changed stage, for "sitting here 12 days". */
+    stageChangedAt: tstz("stage_changed_at").notNull().defaultNow(),
+    closedAt: tstz("closed_at"),
+    ...timestamps(),
+  },
+  (t) => [
+    index("outbound_deals_board_idx").on(t.organizationId, t.pipelineId, t.status),
+    index("outbound_deals_prospect_idx").on(t.prospectId),
+    index("outbound_deals_stage_idx").on(t.stageId),
   ],
 );
 
