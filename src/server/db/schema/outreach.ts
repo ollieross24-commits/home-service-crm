@@ -1,5 +1,6 @@
 // Texts and emails to outbound prospects: one at a time, on a timer, in bulk or from a workflow, plus trigger links.
 import { boolean, index, integer, jsonb, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import type { Batches } from "@/lib/batches";
 import type { ProspectRule } from "@/lib/outbound-filters";
 import { id, timestamps, tstz } from "./_helpers";
 import { user } from "./auth";
@@ -30,6 +31,8 @@ export const outboundCampaigns = pgTable(
     /** Who it was for, as chosen at the time. Null when prospects were ticked by hand. */
     rules: jsonb("rules").$type<ProspectRule[]>(),
     sendAt: tstz("send_at").notNull(),
+    /** Set when it goes to some of them at a time. Each message has its own time; this is only to show it. */
+    batches: jsonb("batches").$type<Batches>(),
     canceledAt: tstz("canceled_at"),
     createdBy: uuid("created_by").references(() => user.id, { onDelete: "set null" }),
     ...timestamps(),

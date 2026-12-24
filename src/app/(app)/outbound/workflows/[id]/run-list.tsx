@@ -28,7 +28,7 @@ export function RunList({ runs, workflowId, tz, canEdit }: { runs: RunRow[]; wor
                 </Link>
                 <Badge tone={RUN_STATE[r.status]?.tone}>{RUN_STATE[r.status]?.label ?? r.status}</Badge>
               </div>
-              <p className="text-[12.5px] text-muted-foreground">{r.status === "active" ? (r.waiting ? `Next step ${formatInTz(r.dueAt, tz, "EEE MMM d, h:mm a")}` : "Next step in a moment") : r.detail ?? `Finished ${formatInTz(r.endedAt ?? r.createdAt, tz, "MMM d, h:mm a")}`}</p>
+              <p className="text-[12.5px] text-muted-foreground">{r.status === "active" ? (r.waiting ? `Next step ${formatInTz(r.dueAt, tz, "EEE MMM d, h:mm a")}` : r.dueAt > r.createdAt && new Date(r.dueAt) > new Date() ? `Starts ${formatInTz(r.dueAt, tz, "EEE MMM d, h:mm a")}` : "Next step in a moment") : r.detail ?? `Finished ${formatInTz(r.endedAt ?? r.createdAt, tz, "MMM d, h:mm a")}`}</p>
               <div className="mt-1 flex items-start justify-between gap-3">
                 {r.log.length > 0 ? (
                   <details className="min-w-0 flex-1 text-[12.5px]">

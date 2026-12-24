@@ -10,6 +10,7 @@ import { courseVars, liveCourseKeys } from "../courses";
 import { readSignedId, shortId, signId } from "@/server/security/signed";
 import { appUrl } from "@/lib/app-url";
 import { escapeHtml } from "@/lib/html";
+import { batchInput, batchTimes, type Batches } from "@/lib/batches";
 import { brokenButton, fillMessage, linksIn, plainWords, prospectVars, tagsUsed, textingTime, type MessageVars } from "@/lib/outbound-messages";
 import { emailPage, type EmailFace, type EmailLook } from "@/lib/outbound-email";
 import { maySendAutomatically } from "@/lib/outbound-filters";
@@ -277,7 +278,7 @@ export async function processDueMessages(now = new Date(), limit = 40) {
 async function sortAudience(tx: Tx, actor: Parameters<typeof targetIds>[1], target: z.output<typeof targetInput>, channel: Channel) {
   const { organizationId } = actor;
   const ids = await targetIds(tx, actor, target);
-  const rows = ids.length ? await tx.select().from(outboundProspects).where(and(eq(outboundProspects.organizationId, organizationId), inArray(outboundProspects.id, ids))) : [];
+  const rows = ids.length ? await tx.select().from(outboundProspects).where(and(eq(outboundProspects.organizationId, organizationId), inArray(outboundProspects.id, ids))).orderBy(asc(outboundProspects.createdAt), asc(outboundProspects.id)) : [];
   const seen = new Set<string>();
   const ok: Prospect[] = [];
   const skipped: { p: Prospect; reason: string }[] = [];
@@ -312,10 +313,18 @@ function shuffled<T>(list: T[]): T[] {
   return a;
 }
 
+/** When each of these people is up: all at once, or some at a time. The first time is also the start of the whole thing. */
+export function timesFor(from: Date, people: number, batches: Batches | null | undefined, tz: string): { first: Date; at: (i: number) => Date } {
+  if (!batches) return { first: from, at: () => from };
+  const times = batchTimes(from, people, batches, tz);
+  if (times.at(-1)!.getTime() > Date.now() + 366 * 86400_000) throw invalid("This would take more than a year. Send more at a time, or more often.", { batches: ["This would take more than a year"] });
+  return { first: times[0], at: (i) => times[Math.floor(i / batches.size)] };
+}
+
 export const sendBulk = defineCommand({
   name: "outbound.sendBulk",
   permission: "leads.edit",
-  input: z.object({ target: targetInput, name: z.string().trim().min(1, "Name it").max(100), ...words, /** Half the people get this one instead. */ subjectB: z.string().trim().max(200).default(""), sendAt: when }),
+  input: z.object({ target: targetInput, name: z.string().trim().min(1, "Name it").max(100), ...words, /** Half the people get this one instead. */ subjectB: z.string().trim().max(200).default(""), sendAt: when, batches: batchInput.nullish() }),
   run: async ({ tx, actor }, v) => {
     await assertAgency(tx, actor);
     assertWhen(v.sendAt);
@@ -329,14 +338,14 @@ export const sendBulk = defineCommand({
     const { ok, skipped } = await sortAudience(tx, actor, v.target, v.channel);
     if (!ok.length) throw precondition("Nobody here can get this. Record consent for them first.");
     if (second && ok.length < 2) throw precondition("Two subjects need at least two people.");
-    const sendAt = v.sendAt ?? new Date();
-    const [c] = await tx.insert(outboundCampaigns).values({ organizationId: actor.organizationId, name: v.name, channel: v.channel, subject: v.channel === "email" ? v.subject : null, subjectB: second, body: v.body, rules: v.target.audience?.rules ?? null, sendAt, createdBy: actor.userId }).returning({ id: outboundCampaigns.id });
+    const { first: sendAt, at } = timesFor(v.sendAt ?? new Date(), ok.length, v.batches, actor.timezone);
+    const [c] = await tx.insert(outboundCampaigns).values({ organizationId: actor.organizationId, name: v.name, channel: v.channel, subject: v.channel === "email" ? v.subject : null, subjectB: second, body: v.body, rules: v.target.audience?.rules ?? null, sendAt, batches: v.batches ?? null, createdBy: actor.userId }).returning({ id: outboundCampaigns.id });
     const base = { organizationId: actor.organizationId, campaignId: c.id, channel: v.channel, source: "bulk", subject: v.channel === "email" ? v.subject : null, body: v.body, sendAt, userId: actor.userId };
     // Who gets which is drawn by lot, then they take turns, so both halves are the same size and go out side by side.
     const mixed = second ? shuffled(ok) : ok;
-    const rows = [...mixed.map((p, i) => ({ ...base, ...(second && i % 2 ? { subject: second, variant: "b" } : { variant: second ? "a" : null }), prospectId: p.id, status: "scheduled", error: null as string | null })), ...skipped.map((s) => ({ ...base, prospectId: s.p.id, status: "skipped", error: s.reason }))];
+    const rows = [...mixed.map((p, i) => ({ ...base, ...(second && i % 2 ? { subject: second, variant: "b" } : { variant: second ? "a" : null }), prospectId: p.id, sendAt: at(i), status: "scheduled", error: null as string | null })), ...skipped.map((s) => ({ ...base, prospectId: s.p.id, status: "skipped", error: s.reason }))];
     for (let i = 0; i < rows.length; i += 500) await tx.insert(M).values(rows.slice(i, i + 500));
-    return { id: c.id, count: ok.length, skipped: skipped.length };
+    return { id: c.id, count: ok.length, skipped: skipped.length, first: sendAt, now: v.batches ? Math.min(v.batches.size, ok.length) : ok.length };
   },
 });
 
@@ -360,8 +369,10 @@ export const cancelBulk = defineCommand({
 export const listBulk = (actor: Actor) =>
   agencyQuery(actor, "leads.view", async (tx) => {
     const n = (cond: string) => sql<number>`(select count(*)::int from outbound_messages m where m.campaign_id = "outbound_campaigns"."id" and ${sql.raw(cond)})`;
+    /** When the next or the last batch still ahead goes. The one going out now doesn't count. */
+    const edge = (f: "min" | "max") => sql<string | null>`(select ${sql.raw(f)}(m.send_at) from outbound_messages m where m.campaign_id = "outbound_campaigns"."id" and m.status = 'scheduled' and m.send_at > now())`;
     return tx
-      .select({ id: outboundCampaigns.id, name: outboundCampaigns.name, channel: outboundCampaigns.channel, subject: outboundCampaigns.subject, subjectB: outboundCampaigns.subjectB, body: outboundCampaigns.body, sendAt: outboundCampaigns.sendAt, canceledAt: outboundCampaigns.canceledAt, waiting: n("m.status in ('scheduled','sending')"), sent: n("m.status = 'sent'"), opened: n("m.opened_at is not null"), clicked: n("m.clicked_at is not null"), answered: n("exists (select 1 from outbound_replies y where y.message_id = m.id and not y.automatic and not y.mine)"), failed: n("m.status = 'failed'"), skipped: n("m.status = 'skipped'"), sentB: n("m.status = 'sent' and m.variant = 'b'"), openedB: n("m.opened_at is not null and m.variant = 'b'"), clickedB: n("m.clicked_at is not null and m.variant = 'b'"), answeredB: n("m.variant = 'b' and exists (select 1 from outbound_replies y where y.message_id = m.id and not y.automatic and not y.mine)") })
+      .select({ id: outboundCampaigns.id, name: outboundCampaigns.name, channel: outboundCampaigns.channel, subject: outboundCampaigns.subject, subjectB: outboundCampaigns.subjectB, body: outboundCampaigns.body, sendAt: outboundCampaigns.sendAt, batches: outboundCampaigns.batches, nextAt: edge("min"), lastAt: edge("max"), canceledAt: outboundCampaigns.canceledAt, waiting: n("m.status in ('scheduled','sending')"), sent: n("m.status = 'sent'"), opened: n("m.opened_at is not null"), clicked: n("m.clicked_at is not null"), answered: n("exists (select 1 from outbound_replies y where y.message_id = m.id and not y.automatic and not y.mine)"), failed: n("m.status = 'failed'"), skipped: n("m.status = 'skipped'"), sentB: n("m.status = 'sent' and m.variant = 'b'"), openedB: n("m.opened_at is not null and m.variant = 'b'"), clickedB: n("m.clicked_at is not null and m.variant = 'b'"), answeredB: n("m.variant = 'b' and exists (select 1 from outbound_replies y where y.message_id = m.id and not y.automatic and not y.mine)") })
       .from(outboundCampaigns)
       .where(eq(outboundCampaigns.organizationId, actor.organizationId))
       .orderBy(desc(outboundCampaigns.createdAt))
@@ -371,11 +382,11 @@ export const listBulk = (actor: Actor) =>
 export const bulkPeople = (actor: Actor, campaignId: string) =>
   agencyQuery(actor, "leads.view", (tx) =>
     tx
-      .select({ id: M.id, prospectId: M.prospectId, company: outboundProspects.company, variant: M.variant, status: M.status, error: M.error, sentAt: M.sentAt, openedAt: M.openedAt, clickedAt: M.clickedAt, answered: sql<boolean>`exists (select 1 from outbound_replies y where y.message_id = ${M.id} and not y.automatic and not y.mine)` })
+      .select({ id: M.id, prospectId: M.prospectId, company: outboundProspects.company, variant: M.variant, status: M.status, error: M.error, sendAt: M.sendAt, sentAt: M.sentAt, openedAt: M.openedAt, clickedAt: M.clickedAt, answered: sql<boolean>`exists (select 1 from outbound_replies y where y.message_id = ${M.id} and not y.automatic and not y.mine)` })
       .from(M)
       .innerJoin(outboundProspects, eq(outboundProspects.id, M.prospectId))
       .where(and(eq(M.organizationId, actor.organizationId), eq(M.campaignId, campaignId)))
-      .orderBy(desc(M.clickedAt), desc(M.openedAt), asc(outboundProspects.company))
+      .orderBy(sql`${M.clickedAt} desc nulls last`, sql`${M.openedAt} desc nulls last`, asc(M.sendAt), asc(outboundProspects.company))
       .limit(500),
   );
 

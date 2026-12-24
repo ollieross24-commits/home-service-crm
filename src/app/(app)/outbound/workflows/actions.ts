@@ -1,6 +1,7 @@
 "use server";
 import { after } from "next/server";
 import { requireActor } from "@/server/auth/context";
+import type { Batches } from "@/lib/batches";
 import * as o from "@/server/domain/outbound";
 import { fromResult, safeAction } from "@/server/actions/run";
 import type { ActionState } from "@/lib/action-state";
@@ -29,13 +30,13 @@ export async function deleteWorkflowAction(id: string): Promise<ActionState> {
 export async function stopRunAction(id: string, workflowId: string, prospectId: string): Promise<ActionState> {
   return safeAction(async () => fromResult(await o.stopWorkflowRun(await requireActor(), { id }), "Taken out of the workflow", [...both(workflowId), `/outbound/prospects/${prospectId}`]));
 }
-export async function addToWorkflowAction(workflowId: string, target: o.Target): Promise<ActionState> {
+export async function addToWorkflowAction(workflowId: string, target: o.Target, batches?: Batches | null): Promise<ActionState> {
   return safeAction(async () => {
-    const r = await o.addToWorkflow(await requireActor(), { workflowId, target });
+    const r = await o.addToWorkflow(await requireActor(), { workflowId, target, batches });
     const st = fromResult(r, undefined, [...both(workflowId), "/outbound/prospects", ...(target.ids?.length === 1 ? [`/outbound/prospects/${target.ids[0]}`] : [])]);
     // Get going now instead of at the next minute.
     if (r.ok && r.data.added) after(async () => void (await (await import("@/server/events/heartbeat")).runTimed()));
-    if (r.ok) st.message = `${r.data.added} added${r.data.skipped ? `, ${r.data.skipped} skipped because they've been through it, are in it now, or are marked do not call` : ""}`;
+    if (r.ok) st.message = `${r.data.added} added${r.data.first > new Date() ? ", and they start in batches later" : r.data.now < r.data.added ? `, and ${r.data.now} of them start now` : ""}${r.data.skipped ? `, ${r.data.skipped} skipped because they've been through it, are in it now, or are marked do not call` : ""}`;
     return st;
   });
 }

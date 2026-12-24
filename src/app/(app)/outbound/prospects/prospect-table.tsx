@@ -15,6 +15,7 @@ import { bulkAction } from "../crm-actions";
 import { addToWorkflowAction } from "../workflows/actions";
 import { BulkMessage } from "../messages/bulk-message";
 import type { Extras, Template } from "../message-fields";
+import { BatchField, readBatches, type BatchDraft } from "../batch-field";
 import { People } from "../people-picker";
 import { useRun } from "@/lib/use-run";
 
@@ -41,6 +42,7 @@ export function ProspectTable({ rows, total, audience, lists, owners, tags, pipe
   const [everyone, setEveryone] = useState(false);
   const [doing, setDoing] = useState<Kind | null>(null);
   const [value, setValue] = useState("");
+  const [batch, setBatch] = useState<BatchDraft | null>(null);
   const [team, setTeam] = useState<string[]>([]);
   const onPage = rows.filter((r) => picked.has(r.id)).length;
   const count = everyone ? total : picked.size;
@@ -57,12 +59,12 @@ export function ProspectTable({ rows, total, audience, lists, owners, tags, pipe
     if (!doing || doing === "message") return;
     const target = everyone ? { audience } : { ids: [...picked] };
     const finish = () => { setDoing(null); clear(); };
-    if (doing === "workflow") return run(() => addToWorkflowAction(value, target), finish);
+    if (doing === "workflow") return run(() => addToWorkflowAction(value, target, batch && readBatches(batch)), finish);
     const [pipelineId, stageId] = value.split("|");
     const change = doing === "tag" || doing === "untag" ? { do: doing, tag: value } : doing === "list" ? { do: doing, listId: value } : doing === "owner" ? { do: doing, ownerId: value } : doing === "share" ? { do: doing, userIds: team } : doing === "deal" ? { do: doing, pipelineId, stageId } : { do: doing };
     run(() => bulkAction(target, change), finish);
   };
-  const start = (k: Kind) => { setValue(k === "deal" && pipelines[0] ? `${pipelines[0].id}|${pipelines[0].stages[0]?.id}` : ""); setDoing(k); };
+  const start = (k: Kind) => { setBatch(null); setValue(k === "deal" && pipelines[0] ? `${pipelines[0].id}|${pipelines[0].stages[0]?.id}` : ""); setDoing(k); };
   const who = `${count} ${count === 1 ? "prospect" : "prospects"}`;
 
   return (
@@ -166,6 +168,7 @@ export function ProspectTable({ rows, total, audience, lists, owners, tags, pipe
                     </Select>
                   )}
                 </Field>
+                {doing === "workflow" && count > 1 && <BatchField id="bulk-batch" label="Start them in batches" value={batch} onChange={setBatch} people={count} from={null} tz={tz} />}
                 <datalist id="bulk-tags">{tags.map((t) => <option key={t} value={t} />)}</datalist>
               </DialogBody>
             )}
@@ -173,7 +176,7 @@ export function ProspectTable({ rows, total, audience, lists, owners, tags, pipe
               <Button variant="secondary" onClick={() => setDoing(null)}>
                 Cancel
               </Button>
-              <Button variant={doing === "delete" ? "danger" : "primary"} loading={pending} disabled={(doing === "share" && team.length < 2) || (doing === "tag" || doing === "untag" || doing === "workflow") && !value.trim()} onClick={apply}>
+              <Button variant={doing === "delete" ? "danger" : "primary"} loading={pending} disabled={(doing === "workflow" && !!batch && !readBatches(batch)) || (doing === "share" && team.length < 2) || (doing === "tag" || doing === "untag" || doing === "workflow") && !value.trim()} onClick={apply}>
                 {KIND[doing].button}
               </Button>
             </DialogFooter>

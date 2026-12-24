@@ -107,8 +107,8 @@ describe("moving along", () => {
     const s = await setup();
     const p = await s.add();
     const w = await s.make({}, [email("First"), step("wait", { minutes: 1440 }), email("Second")]);
-    expect(await addToWorkflow.orThrow(s.actor, { workflowId: w, target: { ids: [p] } })).toEqual({ added: 1, skipped: 0 });
-    expect(await addToWorkflow.orThrow(s.actor, { workflowId: w, target: { ids: [p] } })).toEqual({ added: 0, skipped: 1 });
+    expect(await addToWorkflow.orThrow(s.actor, { workflowId: w, target: { ids: [p] } })).toMatchObject({ added: 1, skipped: 0 });
+    expect(await addToWorkflow.orThrow(s.actor, { workflowId: w, target: { ids: [p] } })).toMatchObject({ added: 0, skipped: 1 });
     await processDueRuns();
     await processDueMessages();
     expect(mail.sent.map((m) => m.subject)).toEqual(["First"]);
@@ -119,6 +119,28 @@ describe("moving along", () => {
     await processDueMessages(day(1));
     expect(mail.sent.map((m) => m.subject)).toEqual(["First", "Second"]);
     expect((await runs(w))[0]).toMatchObject({ status: "done", stepId: null });
+  });
+
+  it("starts some at a time, and whoever answers before their turn doesn't start", async () => {
+    const s = await setup();
+    const ids: string[] = [];
+    for (let i = 0; i < 5; i++) ids.push(await s.add());
+    const w = await s.make({}, [email("Hello")]);
+    // Somebody already in it doesn't take up a place.
+    await addToWorkflow.orThrow(s.actor, { workflowId: w, target: { ids: [ids[0]] } });
+    const r = await addToWorkflow.orThrow(s.actor, { workflowId: w, target: { ids }, batches: { size: 2, every: "1d", working: false } });
+    expect(r).toMatchObject({ added: 4, skipped: 1, now: 2 });
+    await processDueRuns();
+    await processDueMessages();
+    expect(mail.sent).toHaveLength(3);
+    const waiting = (await runs(w)).filter((x) => x.status === "active");
+    expect(waiting).toHaveLength(2);
+    await logReply.orThrow(s.actor, { prospectId: waiting[0].prospectId, body: "Already sorted" } as never);
+    await processEvents();
+    await processDueRuns(day(1.01));
+    await processDueMessages(day(1.01));
+    expect(mail.sent).toHaveLength(4);
+    await expect(addToWorkflow.orThrow(s.actor, { workflowId: w, target: { ids }, batches: { size: 0, every: "1d" } })).rejects.toThrow(/at least 1/);
   });
 
   it("takes the branch that fits, then the steps after it", async () => {

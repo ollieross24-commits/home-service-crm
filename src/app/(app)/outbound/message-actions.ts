@@ -1,6 +1,7 @@
 "use server";
 import { after } from "next/server";
 import { requireActor } from "@/server/auth/context";
+import type { Batches } from "@/lib/batches";
 import * as o from "@/server/domain/outbound";
 import { fromResult, safeAction } from "@/server/actions/run";
 import { revalidatePath } from "next/cache";
@@ -26,13 +27,17 @@ export async function logReplyAction(prospectId: string, body: string, answered:
 export async function previewBulkAction(target: o.Target, channel: "email" | "sms"): Promise<ActionState> {
   return safeAction(async () => ({ ok: true, at: Date.now(), data: await o.previewBulk(await requireActor(), target, channel) }));
 }
-export async function sendBulkAction(target: o.Target, v: MessageForm & { name: string; subjectB?: string }): Promise<ActionState> {
+export async function sendBulkAction(target: o.Target, v: MessageForm & { name: string; subjectB?: string; batches?: Batches | null }): Promise<ActionState> {
   return safeAction(async () => {
     const r = await o.sendBulk(await requireActor(), { target, ...v });
     // The first ones leave right away; the rest follow from the heartbeat.
     if (r.ok && !v.sendAt) after(() => o.processDueMessages().then(() => undefined));
     const st = fromResult(r, undefined, [MESSAGES]);
-    if (r.ok) st.message = `${v.sendAt ? "Scheduled for" : "Sending to"} ${r.data.count}${r.data.skipped ? `, ${r.data.skipped} skipped` : ""}`;
+    if (r.ok) {
+      const { count, now, first, skipped } = r.data;
+      const what = v.sendAt || first > new Date() ? `Scheduled for ${count}` : now < count ? `Sending to ${now} now and the other ${count - now} in batches` : `Sending to ${count}`;
+      st.message = `${what}${skipped ? `, ${skipped} skipped` : ""}`;
+    }
     return st;
   });
 }

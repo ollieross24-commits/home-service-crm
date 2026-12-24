@@ -5,6 +5,7 @@ import { addDays, format, startOfDay } from "date-fns";
 import { and, asc, desc, eq, exists, gte, inArray, lte, ne, notExists, or, sql, type SQL } from "drizzle-orm";
 import { memberships, outboundDeals, outboundMessages, outboundNotes, outboundProspects, outboundStages, outboundWorkflowRuns, outboundWorkflows, tasks } from "@/server/db/schema";
 import { systemDb, withSystemTenant, type Tx } from "@/server/db/client";
+import { batchInput } from "@/lib/batches";
 import { CLOSE_DATE, OWN_DETAILS, STEP_INFO, TIMED, after, datesFor, enter, findStep, flat, goodTime, stepInput, stepProblem, triggerInput, triggerMatches, waitLabel, workflowProblem, zoned, MAX_STEPS, type Step, type Trigger } from "@/lib/outbound-workflows";
 import { isConnect } from "@/lib/outbound";
 import { defineCommand } from "../_core/command";
@@ -17,7 +18,7 @@ import { appPayload, outApp, sendToApp, type AppSend } from "./apps";
 import { freshReport, reportFor } from "./site-checks";
 import { insertDeal, moveDealTx } from "./deals";
 import { assertTeam, giveTo, takeTurn } from "./sharing";
-import { assertAddress, checkWords, orgOf, queueMessage } from "./messages";
+import { assertAddress, checkWords, orgOf, queueMessage, timesFor } from "./messages";
 
 /**
  * The engine behind workflows. A run is one prospect going through one workflow. Each move happens in one database
@@ -204,24 +205,26 @@ export const stopWorkflowRun = defineCommand({
 export const addToWorkflow = defineCommand({
   name: "outbound.addToWorkflow",
   permission: "leads.edit",
-  input: z.object({ workflowId: z.uuid(), target: targetInput }),
+  input: z.object({ workflowId: z.uuid(), target: targetInput, batches: batchInput.nullish() }),
   run: async ({ tx, actor }, v) => {
     await assertAgency(tx, actor);
     const w = await getWorkflowRow(tx, actor.organizationId, v.workflowId);
     if (!w.enabledAt) throw precondition("Turn the workflow on first.");
     const ids = await targetIds(tx, actor, v.target);
     let added = 0;
+    const { first, at } = timesFor(new Date(), ids.length, v.batches, actor.timezone);
     for (let i = 0; i < ids.length; i += 500) {
       const open = await tx
         .select({ id: P.id })
         .from(P)
-        .where(and(eq(P.organizationId, actor.organizationId), inArray(P.id, ids.slice(i, i + 500)), eq(P.dnc, false), sql`not exists (select 1 from outbound_workflow_runs r where r.workflow_id = ${w.id} and r.prospect_id = "outbound_prospects"."id" ${w.again ? sql`and r.status = 'active'` : sql``})`));
+        .where(and(eq(P.organizationId, actor.organizationId), inArray(P.id, ids.slice(i, i + 500)), eq(P.dnc, false), sql`not exists (select 1 from outbound_workflow_runs r where r.workflow_id = ${w.id} and r.prospect_id = "outbound_prospects"."id" ${w.again ? sql`and r.status = 'active'` : sql``})`))
+        .orderBy(asc(P.createdAt), asc(P.id));
       if (!open.length) continue;
-      const rows = await tx.insert(R).values(open.map((p) => ({ organizationId: actor.organizationId, workflowId: w.id, prospectId: p.id, steps: w.steps, stepId: w.steps[0].id, startedBy: actor.userId }))).onConflictDoNothing().returning({ prospectId: R.prospectId });
+      const rows = await tx.insert(R).values(open.map((p, k) => ({ organizationId: actor.organizationId, workflowId: w.id, prospectId: p.id, steps: w.steps, stepId: w.steps[0].id, startedBy: actor.userId, ...(v.batches ? { dueAt: at(added + k) } : {}) }))).onConflictDoNothing().returning({ prospectId: R.prospectId });
       for (const r of rows) await recordActivity(tx, actor, r.prospectId, { kind: "workflow", title: `Added to ${w.name}`, link: `/outbound/workflows/${w.id}` });
       added += rows.length;
     }
-    return { added, skipped: ids.length - added };
+    return { added, skipped: ids.length - added, first, now: v.batches ? Math.min(v.batches.size, added) : added };
   },
 });
 

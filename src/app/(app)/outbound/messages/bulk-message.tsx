@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { useRun } from "@/lib/use-run";
 import type { Target } from "@/server/domain/outbound";
 import { previewBulkAction, sendBulkAction } from "../message-actions";
+import { BatchField, readBatches, type BatchDraft } from "../batch-field";
 import { ChannelTabs, MessageFields, WhenField, type Extras, type Template, type Words } from "../message-fields";
 
 type Reach = { ok: number; skipped: { reason: string; n: number }[] };
@@ -20,6 +21,7 @@ export function BulkMessage({ target, who, templates, extras, tz, onClose, onSen
   /** null: only one subject. */
   const [second, setSecond] = useState<string | null>(null);
   const [at, setAt] = useState<string | null>(null);
+  const [batch, setBatch] = useState<BatchDraft | null>(null);
   const [reach, setReach] = useState<Reach | string | null>(null);
   const key = JSON.stringify(target);
   useEffect(() => {
@@ -70,12 +72,13 @@ export function BulkMessage({ target, who, templates, extras, tz, onClose, onSen
               </Field>
             )
           } />
+          <BatchField id="bm-batch" label="Send in batches" value={batch} onChange={setBatch} people={n} from={at} tz={tz} />
           <p className="text-[12.5px] text-muted-foreground">{v.channel === "email" ? "Your address and a link to stop emails are added at the bottom. Up to 400 go out a day so Gmail doesn't block you; the rest follow the next day." : "“Reply STOP to opt out” is added at the end. Texts only go between 8 AM and 9 PM their time."}</p>
         </DialogBody>
         <DialogFooter className="flex-wrap">
           <WhenField id="bm-at" value={at} onChange={setAt} tz={tz} />
-          <Button loading={pending} disabled={!n || !name.trim() || !v.body.trim() || (v.channel === "email" && (!v.subject.trim() || second?.trim() === v.subject.trim() || (!!second?.trim() && n < 2)))} onClick={() => run(() => sendBulkAction(target, { ...v, name, subjectB: v.channel === "email" ? second ?? "" : "", sendAt: at }), onSent)}>
-            {n ? `${at ? "Schedule for" : "Send to"} ${n}` : "Send"}
+          <Button loading={pending} disabled={!n || (!!batch && !readBatches(batch)) || !name.trim() || !v.body.trim() || (v.channel === "email" && (!v.subject.trim() || second?.trim() === v.subject.trim() || (!!second?.trim() && n < 2)))} onClick={() => run(() => sendBulkAction(target, { ...v, name, subjectB: v.channel === "email" ? second ?? "" : "", sendAt: at, batches: batch && readBatches(batch) }), onSent)}>
+            {n ? `${at ? "Schedule for" : "Send to"} ${n}${batch ? " in batches" : ""}` : "Send"}
           </Button>
         </DialogFooter>
       </DialogContent>

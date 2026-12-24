@@ -200,6 +200,38 @@ describe("many at once", () => {
     expect((await sendBulk(c.actor, { target: { ids }, name: "x", channel: "sms", body: "Hi" })).ok).toBe(false);
   });
 
+  it("goes to some at a time, and shows when the next ones are up", async () => {
+    const a = await setup();
+    const ids: string[] = [];
+    for (let i = 0; i < 5; i++) ids.push(await a.add());
+    const none = await a.add({}, null);
+    const go = (batches: object) => sendBulk.orThrow(a.actor, { target: { ids: [...ids, none] }, name: "Slowly", channel: "email", subject: "Hi", body: "Hi", batches } as never);
+    await expect(go({ size: 0, every: "1h" })).rejects.toThrow(/at least 1/);
+    await expect(go({ size: 5, every: "1s" })).rejects.toThrow();
+    const start = Date.now();
+    const r = await go({ size: 2, every: "1h", working: false });
+    expect(r).toMatchObject({ count: 5, skipped: 1, now: 2 });
+    await processDueMessages();
+    expect(mail.sent).toHaveLength(2);
+    const [b] = await listBulk(a.actor);
+    expect(b).toMatchObject({ batches: { size: 2, every: "1h", working: false }, sent: 2, waiting: 3 });
+    const hours = (t: string | null) => Math.round((new Date(t!).getTime() - start) / 3600_000);
+    expect([hours(b.nextAt), hours(b.lastAt)]).toEqual([1, 2]);
+    await processDueMessages(new Date(start + 61 * 60_000));
+    expect(mail.sent).toHaveLength(4);
+    expect(new Set(mail.sent.map((m) => m.to)).size).toBe(4);
+    expect(await cancelBulk.orThrow(a.actor, { id: r.id })).toEqual({ stopped: 1 });
+    expect((await listBulk(a.actor))[0]).toMatchObject({ nextAt: null, lastAt: null, waiting: 0 });
+  });
+
+  it("won't plan further than a year ahead", async () => {
+    const a = await setup();
+    const ids: string[] = [];
+    for (let i = 0; i < 54; i++) ids.push(await a.add());
+    await expect(sendBulk.orThrow(a.actor, { target: { ids }, name: "Forever", channel: "email", subject: "Hi", body: "Hi", batches: { size: 1, every: "7d", working: false } })).rejects.toThrow(/more than a year/);
+    expect(await listBulk(a.actor)).toEqual([]);
+  });
+
   it("gives each half its own subject, and counts them apart", async () => {
     const a = await setup();
     const ids: string[] = [];

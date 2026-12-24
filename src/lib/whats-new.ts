@@ -20,6 +20,18 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-batches",
+    date: "2026-12-24",
+    title: "Send to many prospects in batches",
+    summary: "Spread a bulk email or text over hours or days, so you can keep up with the answers.",
+    items: [
+      "Tick \"Send in batches\" and say how many people at a time and how often. You can keep it to Monday to Friday, 9 to 5.",
+      "You see when the last batch goes before you send, and when the next one is up afterwards. Stop the rest any time.",
+      "Adding many prospects to a workflow can go in batches too.",
+    ],
+    href: "/outbound/messages",
+  },
+  {
     id: "2026-12-sharing-leads",
     date: "2026-12-24",
     title: "Share prospects out across your team",

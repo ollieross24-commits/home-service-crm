@@ -11,6 +11,7 @@ import { UploadButton } from "@/components/crm/file-upload";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { EmptyState } from "@/components/ui/misc";
+import { batchWords, type Batches } from "@/lib/batches";
 import { formatInTz } from "@/lib/dates";
 import type { EmailLook } from "@/lib/outbound-email";
 import { MESSAGE_STATUS } from "@/lib/outbound-messages";
@@ -20,8 +21,8 @@ import { useRun } from "@/lib/use-run";
 import { cancelBulkAction, deleteLinkAction, saveLinkAction } from "../message-actions";
 import { LookDialog } from "./look-dialog";
 
-type Bulk = { answered: number; answeredB: number; subjectB: string | null; sentB: number; openedB: number; clickedB: number; id: string; name: string; channel: string; subject: string | null; body: string; sendAt: string; canceledAt: string | null; waiting: number; sent: number; opened: number; clicked: number; failed: number; skipped: number };
-type Person = { variant: string | null; id: string; prospectId: string; company: string; status: string; error: string | null; opened: boolean; clicked: boolean; answered: boolean };
+type Bulk = { answered: number; answeredB: number; subjectB: string | null; sentB: number; openedB: number; clickedB: number; id: string; name: string; channel: string; subject: string | null; body: string; sendAt: string; batches: Batches | null; /** Of those still waiting. */ nextAt: string | null; lastAt: string | null; canceledAt: string | null; waiting: number; sent: number; opened: number; clicked: number; failed: number; skipped: number };
+type Person = { variant: string | null; id: string; prospectId: string; company: string; status: string; error: string | null; sendAt: string; opened: boolean; clicked: boolean; answered: boolean };
 type TLink = { /** Set when it opens a file instead of an address. */ fileId: string | null; fileName: string | null; id: string; name: string; key: string; url: string; code: string; tag: string | null; clicks: number };
 
 const pct = (n: number, of: number) => (of ? `${Math.round((n / of) * 100)}%` : "0%");
@@ -63,7 +64,7 @@ export function MessagesView({ bulk, people, links, tags, openId, base, tz, canE
                     <Icon className="size-4 shrink-0 text-muted-foreground" aria-label={b.channel === "email" ? "Email" : "Text"} />
                     <span className="min-w-0 flex-1 basis-48">
                       <span className="block truncate text-[13.5px] font-medium">{b.name}</span>
-                      <span className="block text-[12.5px] text-muted-foreground">{formatInTz(b.sendAt, tz, "EEE MMM d, h:mm a")}</span>
+                      <span className="block text-[12.5px] text-muted-foreground">{formatInTz(b.sendAt, tz, "EEE MMM d, h:mm a")}{b.batches && b.nextAt && new Date(b.sendAt) <= new Date() ? `, next batch ${formatInTz(b.nextAt, tz, "EEE h:mm a")}` : ""}</span>
                     </span>
                     <span className="flex flex-wrap gap-x-4 text-[13px] tabular-nums max-sm:pl-8">
                       <span>{b.sent} sent</span>
@@ -80,6 +81,11 @@ export function MessagesView({ bulk, people, links, tags, openId, base, tz, canE
                         <div className="min-w-0 max-w-prose text-[13.5px]">
                           {b.subject && !b.subjectB && <p className="font-medium">{b.subject}</p>}
                           <p className="whitespace-pre-wrap break-words">{b.body}</p>
+                          {b.batches && (
+                            <p className="mt-2 text-[12.5px] text-muted-foreground">
+                              {batchWords(b.batches)}.{b.lastAt ? ` The last ones go ${formatInTz(b.lastAt, tz, "EEE MMM d, h:mm a")}.` : ""}
+                            </p>
+                          )}
                         </div>
                         {canEdit && b.waiting > 0 && (
                           <Button size="sm" variant="secondary" loading={pending} onClick={() => run(() => cancelBulkAction(b.id))}>
@@ -91,10 +97,11 @@ export function MessagesView({ bulk, people, links, tags, openId, base, tz, canE
                       <ul className="divide-y divide-border rounded-lg border border-border bg-surface text-[13.5px]">
                         {people.map((p) => (
                           <li key={p.id} className="flex items-center gap-3 px-3 py-2">
-                            <Link href={`/outbound/prospects/${p.prospectId}`} className="min-w-0 flex-1 truncate hover:underline">
+                            <Link href={`/outbound/prospects/${p.prospectId}`} className="min-w-24 flex-1 truncate hover:underline">
                               {p.company}
                             </Link>
                             {p.variant && <span className="text-[12.5px] text-muted-foreground">Subject {p.variant.toUpperCase()}</span>}
+                            {p.status === "scheduled" && b.batches && <span className="whitespace-nowrap text-[12.5px] text-muted-foreground">{formatInTz(p.sendAt, tz, "EEE MMM d, h:mm a")}</span>}
                             {p.error && <span className="truncate text-[12.5px] text-muted-foreground">{p.error}</span>}
                             <Badge tone={p.answered || p.clicked ? "success" : MESSAGE_STATUS[p.status]?.tone ?? "neutral"}>{p.answered ? "Answered" : p.clicked ? "Tapped" : p.opened ? "Opened" : MESSAGE_STATUS[p.status]?.label ?? p.status}</Badge>
                           </li>
