@@ -1,7 +1,7 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, sql } from "drizzle-orm";
 import { outboundImports, outboundLists, outboundPeople, outboundProspects, user } from "@/server/db/schema";
 import type { Tx } from "@/server/db/client";
 import { timezoneForRegion } from "@/lib/outbound";
@@ -223,32 +223,36 @@ export const importRows = defineCommand({
 });
 
 const PART = 2000;
-/** Nobody has touched them since the import: not called, written to, changed, or given a deal, note, file or to-do. */
-const untouched = (organizationId: string) =>
-  and(
-    sql`${P.updatedAt} = ${P.createdAt}`,
-    ...PROSPECT_TABLES.filter((t) => t !== "outbound_people").map((t) => sql`not exists (select 1 from ${sql.identifier(t)} x where x.prospect_id = ${P.id})`),
-    sql`not exists (select 1 from outbound_people e where e.prospect_id = ${P.id} and (e.created_at > i.rows_at or e.updated_at > e.created_at))`,
-    sql`not exists (select 1 from tasks x where x.organization_id = ${organizationId} and x.entity_type = 'outbound_prospect' and x.entity_id = ${P.id})`,
-    sql`not exists (select 1 from files x where x.organization_id = ${organizationId} and x.entity_type = ${PROSPECT_FILE} and x.deleted_at is null and x.entity_id = ${P.id})`,
-  )!;
 
-/** Takes back the prospects an import added, some at a time. Anybody you've worked with since stays. */
+/**
+ * Takes back the prospects an import added, some at a time: `next` is where to go on, null once it's done. Anybody
+ * something happened with since stays: called, written to, changed, or given a deal, note, file, person or to-do.
+ */
 export const undoImport = defineCommand({
   name: "outbound.undoImport",
   permission: "leads.delete",
-  input: z.object({ id: z.uuid() }),
-  run: async ({ tx, actor }, { id }): Promise<{ removed: number; more: boolean }> => {
+  input: z.object({ id: z.uuid(), after: z.uuid().nullish() }),
+  run: async ({ tx, actor }, { id, after }): Promise<{ removed: number; next: string | null }> => {
     await assertAgency(tx, actor);
     const org = actor.organizationId;
     const imp = await lockImport(tx, org, id);
     if (imp.undoneAt) throw precondition("This import was already undone.");
-    const gone = await tx.execute<{ id: string }>(sql`delete from outbound_prospects where id in (select outbound_prospects.id from outbound_prospects join outbound_imports i on i.id = outbound_prospects.import_id where outbound_prospects.organization_id = ${org} and outbound_prospects.import_id = ${id} and ${untouched(org)} limit ${PART}) returning id`);
-    const removed = [...gone].length;
-    const total = (imp.counts.removed ?? 0) + removed;
-    const more = removed === PART;
-    await tx.update(I).set({ counts: { ...imp.counts, removed: total }, ...(more ? {} : { undoneAt: new Date() }) }).where(eq(I.id, id));
-    return { removed: total, more };
+    const part = await tx.select({ id: P.id, same: sql<boolean>`${P.updatedAt} = ${P.createdAt}` }).from(P).where(and(eq(P.organizationId, org), eq(P.importId, id), after ? gt(P.id, after) : undefined)).orderBy(asc(P.id)).limit(PART).for("update");
+    const idle = new Set(part.filter((p) => p.same).map((p) => p.id));
+    // One look per table. Asking all of them about each prospect in one query takes minutes for a long list.
+    const ids = sql`any(string_to_array(${[...idle].join(",")}, ',')::uuid[])`;
+    const looks = [
+      ...PROSPECT_TABLES.filter((t) => t !== "outbound_people").map((t) => sql`select prospect_id as id from ${sql.identifier(t)} where organization_id = ${org} and prospect_id = ${ids}`),
+      sql`select prospect_id as id from outbound_people where organization_id = ${org} and prospect_id = ${ids} and (created_at > (select rows_at from outbound_imports where id = ${id}) or updated_at > created_at)`,
+      sql`select entity_id as id from tasks where organization_id = ${org} and entity_type = 'outbound_prospect' and entity_id = ${ids}`,
+      sql`select entity_id as id from files where organization_id = ${org} and entity_type = ${PROSPECT_FILE} and deleted_at is null and entity_id = ${ids}`,
+    ];
+    if (idle.size) for (const q of looks) for (const r of await tx.execute<{ id: string }>(q)) idle.delete(r.id);
+    if (idle.size) await tx.delete(P).where(and(eq(P.organizationId, org), eq(P.importId, id), sql`${P.id} = any(string_to_array(${[...idle].join(",")}, ',')::uuid[])`));
+    const removed = (imp.counts.removed ?? 0) + idle.size;
+    const next = part.length === PART ? part.at(-1)!.id : null;
+    await tx.update(I).set({ counts: { ...imp.counts, removed }, ...(next ? {} : { undoneAt: new Date() }) }).where(eq(I.id, id));
+    return { removed, next };
   },
 });
 

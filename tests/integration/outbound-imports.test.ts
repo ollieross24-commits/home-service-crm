@@ -102,12 +102,23 @@ describe("importing prospects", () => {
     await systemDb().insert(files).values({ organizationId: org, storageKey: `t/${Math.random()}`, filename: "Quote.pdf", contentType: "application/pdf", sizeBytes: 10, entityType: PROSPECT_FILE, entityId: await p("Filed") });
     // Editing doesn't wipe where they came from.
     expect((await one(org, "Edited")).source).toBe("CSV import");
-    expect(await undoImport.orThrow(a.actor, { id })).toEqual({ removed: 2, more: false });
+    expect(await undoImport.orThrow(a.actor, { id })).toEqual({ removed: 2, next: null });
     expect((await all(org)).map((x) => x.company)).toEqual(["Before", "Called", "Edited", "Filed", "Noted", "Peopled", "Todo"]);
     expect((await one(org, "Before")).id).toBe(before.id);
     await expect(undoImport.orThrow(a.actor, { id })).rejects.toThrow(/already undone/);
     await expect(importRows.orThrow(a.actor, { id, from: 9, rows: [["Late", "", ""]] })).rejects.toThrow(/was undone/);
     expect((await listImports(a.actor))[0]).toMatchObject({ counts: { added: 8, people: 1, removed: 2 } });
+  });
+
+  it("undoes a long list in parts, and gets to everybody", async () => {
+    const a = await createAgency();
+    const { id } = await bringIn(a.actor, `Company\n${Array.from({ length: 2100 }, (_, i) => `Biz ${i}`).join("\n")}`);
+    await addNote.orThrow(a.actor, { prospectId: (await one(a.organizationId, "Biz 7")).id, body: "Nice" });
+    const first = await undoImport.orThrow(a.actor, { id });
+    expect(first.next).toBeTruthy();
+    expect((await listImports(a.actor))[0].undoneAt).toBeNull();
+    expect(await undoImport.orThrow(a.actor, { id, after: first.next })).toEqual({ removed: 2099, next: null });
+    expect((await all(a.organizationId)).map((p) => p.company)).toEqual(["Biz 7"]);
   });
 
   it("belongs to one business, and to people who may", async () => {

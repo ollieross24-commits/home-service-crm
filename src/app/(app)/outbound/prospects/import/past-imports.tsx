@@ -10,11 +10,12 @@ type Past = { id: string; name: string; at: string; who: string | null; list: st
 
 /** Thousands of people go in several requests. */
 async function undoAll(id: string, added: number): Promise<ActionState> {
-  for (;;) {
-    const r = await undoImportAction(id);
+  for (let after: string | null = null; ; ) {
+    const r = await undoImportAction(id, after);
     if (!r.ok) return r;
-    const { removed, more } = r.data as { removed: number; more: boolean };
-    if (!more) return { ...r, message: undoneWords(added, removed) };
+    const { removed, next } = r.data as { removed: number; next: string | null };
+    after = next;
+    if (!next) return { ...r, message: undoneWords(added, removed) };
   }
 }
 const undoneWords = (added: number, removed: number) => {
