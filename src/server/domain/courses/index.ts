@@ -12,7 +12,7 @@ import { slugify } from "@/lib/utils";
 import { signId } from "@/server/security/signed";
 import { emailStatus, sendEmail } from "@/server/integrations/email";
 import { emailLayout } from "@/server/integrations/email/templates";
-import type { Actor } from "../_core/actor";
+import { can, type Actor } from "../_core/actor";
 import { defineCommand } from "../_core/command";
 import { invalid, notFound, precondition } from "../_core/errors";
 import { cleanTag } from "../outbound/contacts";
@@ -212,6 +212,11 @@ export const removeCourseMember = defineCommand({
   },
 });
 
+/** Someone in a client account has their own way in. The agency sees how far they got, and never gets a link as them. */
+const notInApp = (m: Member) => {
+  if (m.userId) throw precondition("They open it from their own account, so there's no link to give out.");
+};
+
 /** A new private link. The old one stops working. */
 export const newCourseLink = defineCommand({
   name: "courses.newLink",
@@ -219,7 +224,7 @@ export const newCourseLink = defineCommand({
   input: z.object({ id: z.uuid() }),
   run: async ({ tx, actor }, { id }) => {
     await assertAgency(tx, actor);
-    await memberRow(tx, actor.organizationId, id);
+    notInApp(await memberRow(tx, actor.organizationId, id));
     const [m] = await tx.update(M).set({ keyVersion: sql`${M.keyVersion} + 1` }).where(eq(M.id, id)).returning();
     return { url: learnUrl(m) };
   },
@@ -250,6 +255,7 @@ export async function sendCourseLink(org: { id: string; name: string }, c: Pick<
 export async function emailCourseLink(actor: Actor, id: string) {
   const { c, m, p } = await agencyQuery(actor, "leads.edit", async (tx) => {
     const m = await memberRow(tx, actor.organizationId, z.uuid().parse(id));
+    notInApp(m);
     const [c] = await tx.select().from(C).where(eq(C.id, m.courseId));
     const [p] = m.prospectId ? await tx.select().from(outboundProspects).where(eq(outboundProspects.id, m.prospectId)) : [];
     return { c, m, p };
@@ -311,7 +317,9 @@ export const courseDetail = (actor: Actor, id: string) =>
       people: people.map((m) => {
         const rows = progress.filter((g) => g.memberId === m.id);
         return {
-          id: m.id, name: m.name, email: m.email, prospectId: m.prospectId, source: m.source, url: m.userId ? null : learnUrl(m),
+          id: m.id, name: m.name, email: m.email, prospectId: m.prospectId, source: m.source,
+          // Whoever has the link can take the course as them, so people who can only look don't get it.
+          url: m.userId || !can(actor, "leads.edit") ? null : learnUrl(m),
           business: names.find((o) => o.id === m.clientOrgId)?.name ?? null,
           joinedAt: m.joinedAt, lastSeenAt: m.lastSeenAt, completedAt: m.completedAt,
           done: doneCount(course.sections, new Set(rows.filter((g) => g.doneAt).map((g) => g.lessonId))),

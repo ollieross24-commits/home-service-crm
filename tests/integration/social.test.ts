@@ -5,7 +5,7 @@ import { files, integrationConnections, leads, leadSources, notifications, organ
 import { connectHook, copySocialPost, deleteSocialPost, disconnectHook, jobPhotos, markPosted, moveSocialPost, planSeveral, saveSocialPost, saveSocialSettings, socialBoard, socialPost, socialResults, socialSetup, testHook, undoPosted } from "@/server/domain/social";
 import { processDuePosts } from "@/server/domain/social/due";
 import { pictureUrl, publicPicture } from "@/server/domain/social/pictures";
-import { readFileForActor, uploadFile } from "@/server/domain/files";
+import { deleteFile, readFileForActor, uploadFile } from "@/server/domain/files";
 import { recordScan } from "@/server/domain/marketing/tracking";
 import { submitQuoteRequest } from "@/server/domain/quote-form";
 import { setAiProviderForTests } from "@/server/integrations/ai";
@@ -225,6 +225,19 @@ describe("posting by itself through Make or Zapier", () => {
     await processDuePosts();
     expect(sent).toHaveLength(0);
     expect((await row(frozen.id)).remindedAt).toBeNull();
+  });
+
+  it("doesn't go out without its picture, and only people who look after posts can delete one", async () => {
+    const { actor } = await connected(["facebook"]);
+    const p = await pic(actor);
+    const { id } = await save(actor, { at: inHours(1), auto: true, networks: ["facebook"], pictures: [p] });
+    const office: Actor = { ...actor, permissions: ["jobs.edit", "expenses.edit", "marketing.view"] };
+    await expect(deleteFile.orThrow(office, { id: p })).rejects.toThrow(/permission/);
+    await deleteFile.orThrow(actor, { id: p });
+    await arrive(id);
+    await processDuePosts();
+    expect(sent).toHaveLength(0);
+    expect((await row(id)).problems.facebook).toMatch(/pictures is gone/);
   });
 
   it("never sends again what someone marked and unmarked", async () => {

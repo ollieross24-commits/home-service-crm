@@ -44,7 +44,7 @@ async function handOver(p: SocialPost, org: { name: string; timezone: string }):
     }
     const link = linkOn(p, settings.links, n);
     const text = captionFor(p, n, link);
-    const stop = notesFor(n, text, p.pictures.length, link).find((x) => x.stop);
+    const stop = pictures.length < p.pictures.length ? "One of its pictures is gone. Add it again." : notesFor(n, text, pictures.length, link).find((x) => x.stop)?.text;
     const set = (v: { posted?: boolean; problem?: string }) =>
       withSystemTenant(ctx, async (tx) => {
         const [now] = await tx.select().from(P).where(and(eq(P.id, p.id), eq(P.organizationId, p.organizationId))).for("update");
@@ -57,7 +57,7 @@ async function handOver(p: SocialPost, org: { name: string; timezone: string }):
         await finish(tx, { ...now, posted }, org.timezone);
       });
     if (stop) {
-      await set({ problem: `It didn't go out by itself. ${stop.text}` });
+      await set({ problem: `It didn't go out by itself. ${stop}` });
       still.push(n);
       failed = true;
       continue;

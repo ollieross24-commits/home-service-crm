@@ -8,6 +8,7 @@ import { syncCommissions } from "@/server/domain/affiliates/sync";
 import { processEvents } from "@/server/events/processor";
 import { recordMrrSnapshot } from "@/server/domain/platform/revenue";
 import { pruneForecasts } from "@/server/integrations/weather";
+import { sweepRateLimits } from "@/server/security/rate-limit";
 
 // Daily housekeeping for every business: plan visit jobs, renewal reminders, renewals/expiry, door come-back reminders.
 export async function GET(req: Request) {
@@ -35,5 +36,6 @@ export async function GET(req: Request) {
     () => "pruned",
     (e) => ({ error: e instanceof Error ? e.message : String(e) }),
   );
-  return NextResponse.json({ results, events, mrr, affiliates, weather });
+  const limits = await sweepRateLimits().catch((e) => ({ error: e instanceof Error ? e.message : String(e) }));
+  return NextResponse.json({ results, events, mrr, affiliates, weather, limits });
 }

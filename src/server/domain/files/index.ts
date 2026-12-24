@@ -129,7 +129,9 @@ export const deleteFile = defineCommand({
   run: async ({ tx, actor }, input) => {
     const [row] = await tx.select().from(files).where(and(eq(files.id, input.id), eq(files.organizationId, actor.organizationId), isNull(files.deletedAt)));
     if (!row) throw notFound("File");
-    if (row.uploadedBy !== actor.userId) assertCan(actor, ["jobs.edit", "expenses.edit"]);
+    // A post may be about to go out with it, so only people who look after posts can take it away.
+    if (row.entityType === "social") assertCan(actor, "marketing.manage");
+    else if (row.uploadedBy !== actor.userId) assertCan(actor, ["jobs.edit", "expenses.edit"]);
     await tx.update(files).set({ deletedAt: new Date() }).where(eq(files.id, row.id));
   },
 });

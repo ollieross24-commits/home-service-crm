@@ -168,6 +168,13 @@ describe("joining", () => {
     expect((await learnerCourse(t))?.name).toBe("Eve");
   });
 
+  it("keeps people's links from staff who can only look", async () => {
+    const s = await setup();
+    await joinCourse(s.slug, learner());
+    expect((await courseDetail(s.actor, s.courseId)).people[0].url).toMatch(/learn\/c\//);
+    expect((await courseDetail({ ...s.actor, permissions: ["leads.view"] }, s.courseId)).people[0].url).toBeNull();
+  });
+
   it("only where anyone may join", async () => {
     const s = await setup({ open: false });
     expect(await publicCourse(s.slug)).toBeNull();
@@ -288,6 +295,9 @@ describe("inside a client account", () => {
     expect(people).toHaveLength(2);
     // Their link is theirs: the agency sees progress, not a way in.
     expect(people.every((p) => p.url === null && p.business)).toBe(true);
+    await expect(newCourseLink.orThrow(s.actor, { id: people[0].id })).rejects.toThrow(/their own account/);
+    await expect(emailCourseLink(s.actor, people[0].id)).rejects.toThrow(/their own account/);
+    expect((await learnerCourse(mine.token))?.done).toBe(1);
   });
 
   it("ends when they leave the business, or the course stops being shared", async () => {

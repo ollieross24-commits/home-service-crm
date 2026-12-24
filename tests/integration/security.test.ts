@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { PDFDocument } from "pdf-lib";
 import { systemDb } from "@/server/db/client";
-import { memberships, roles, user } from "@/server/db/schema";
+import { memberships, rateLimit as limits, roles, user } from "@/server/db/schema";
 import { loadActor } from "@/server/auth/context";
 import { calendarFeedFor, rotateCalendarFeed } from "@/server/domain/calendar/feed";
 import { readFileForActor, uploadFile } from "@/server/domain/files";
@@ -12,6 +12,7 @@ import { createTask, deleteTask, setTaskDone } from "@/server/domain/notes";
 import { changeMemberRole, createRole, inviteMember, setMemberStatus, updateRolePermissions } from "@/server/domain/team";
 import { saveOnboardingItem } from "@/server/domain/team/hub";
 import { readOnboardingFile, saveOnboardingAgreement } from "@/server/domain/team/onboarding-files";
+import { rateLimit, sweepRateLimits } from "@/server/security/rate-limit";
 import type { Actor } from "@/server/domain/_core/actor";
 import { actorFor, addMember, createOrgWithOwner } from "../support/factories";
 
@@ -118,4 +119,13 @@ describe("tasks", () => {
     expect((await setTaskDone(a.actor, { id: t.data.id, done: true })).ok).toBe(true);
     expect((await deleteTask(o.actor, { id: t.data.id })).ok).toBe(true);
   });
+});
+
+it("forgets visitors' counts after two days, and never one still in use", async () => {
+  const [old, now] = [`t:${crypto.randomUUID()}`, `t:${crypto.randomUUID()}`];
+  for (const k of [old, now]) await rateLimit(k, 1, 86400);
+  await systemDb().update(limits).set({ lastRequest: Date.now() - 49 * 3600_000 }).where(eq(limits.key, old));
+  expect(await sweepRateLimits()).toBeGreaterThan(0);
+  expect(await systemDb().select().from(limits).where(eq(limits.key, old))).toHaveLength(0);
+  expect(await rateLimit(now, 1, 86400)).toBe(false);
 });
