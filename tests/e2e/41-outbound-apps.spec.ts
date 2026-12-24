@@ -33,7 +33,7 @@ test("an app sends someone in, a workflow picks them up, and people can be sent 
   await expect.poll(async () => (await db`select count(*)::int as n from outbound_workflow_runs where organization_id = ${org} and waiting`)[0].n, { timeout: 30_000 }).toBe(1);
 
   await page.goto("/outbound/apps");
-  await expect(page.getByText(/1 came in, last .* tagged ad lead/)).toBeVisible();
+  await expect(page.getByText(/1 came in, last .* Tag: ad lead/)).toBeVisible();
   await expect(page.getByText("Last try failed. Send at least an email or a phone number.")).toBeVisible();
   await page.getByRole("button", { name: "Add a destination" }).click();
   await page.getByLabel("Name").fill("Lead spreadsheet");
@@ -63,11 +63,7 @@ test("an app sends someone in, a workflow picks them up, and people can be sent 
 test("try two versions of a landing page and keep the better one", async ({ page, browser }) => {
   test.setTimeout(170_000);
   const org = await signUpAgency(page, { name: "Tess Split", email: "tess@split.test", password: "splitting-pass-123" }, "Two Tides Marketing");
-  await page.goto("/outbound/pages/new?from=website_review");
-  if (!(await page.getByRole("button", { name: /^Opening/ }).isVisible())) {
-    await page.goto("/outbound/pages");
-    await page.getByRole("link", { name: "Free website review" }).click();
-  }
+  await page.goto("/outbound/pages/new?from=review");
   await page.getByRole("button", { name: /^Opening/ }).click();
   await page.getByLabel("Headline", { exact: true }).fill("The first headline");
   await page.getByRole("tab", { name: "Settings" }).click();

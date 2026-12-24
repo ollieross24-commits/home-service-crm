@@ -73,7 +73,7 @@ export function AppsView({ apps, tags, tz, canSetUp }: { apps: App[]; tags: stri
                     <li key={a.id} className="flex items-start gap-3 px-5 py-3.5">
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-[14px] font-medium">{a.name}</p>
-                        <p className="text-[12.5px] text-muted-foreground">{[a.service, history(a), a.tag && `tagged ${a.tag}`].filter(Boolean).join(". ")}</p>
+                        <p className="text-[12.5px] text-muted-foreground">{[a.service, history(a), a.tag && `Tag: ${a.tag}`].filter(Boolean).join(". ")}</p>
                         {a.problem && <p className="mt-0.5 text-[12.5px] text-warning">Last try failed. {a.problem}</p>}
                       </div>
                       {canSetUp && (
