@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Plus } from "lucide-react";
+import { courseNames } from "@/server/domain/courses";
 import { listBookingTypes, listLinks, listPages, listPipelines, listWorkflows } from "@/server/domain/outbound";
 import { can } from "@/server/domain/_core/actor";
 import { Badge } from "@/components/ui/badge";
@@ -15,9 +16,9 @@ export const metadata: Metadata = { title: "Workflows" };
 
 export default async function WorkflowsPage() {
   const actor = await requireOutboundPage("leads.view");
-  const [rows, pipelines, links, types, pages] = await Promise.all([listWorkflows(actor), listPipelines(actor), listLinks(actor), listBookingTypes(actor), listPages(actor)]);
+  const [rows, pipelines, links, types, pages, courses] = await Promise.all([listWorkflows(actor), listPipelines(actor), listLinks(actor), listBookingTypes(actor), listPages(actor), courseNames(actor)]);
   const canEdit = can(actor, "leads.edit");
-  const names = { stages: pipelines.flatMap((p) => p.stages.map((s) => ({ id: s.id, name: `${p.name}: ${s.name}` }))), links, books: types, forms: pages };
+  const names = { stages: pipelines.flatMap((p) => p.stages.map((s) => ({ id: s.id, name: `${p.name}: ${s.name}` }))), links, books: types, forms: pages, courses };
   return (
     <>
       <PageHeader

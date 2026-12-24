@@ -207,7 +207,7 @@ function BlockFields({ b, set, bookings }: { b: Block; set: (b: Block) => void; 
   }
 }
 
-function Picture({ value, onChange }: { value: string; onChange: (id: string) => void }) {
+export function Picture({ value, onChange }: { value: string; onChange: (id: string) => void }) {
   const file = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const take = async (f: File | undefined) => {

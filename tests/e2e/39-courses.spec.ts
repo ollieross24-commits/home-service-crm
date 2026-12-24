@@ -1,0 +1,116 @@
+import { expect, test } from "@playwright/test";
+import { db, shot, signUpAgency } from "./support";
+
+test("courses: write one, someone joins and finishes it, and a client finds it under Training", async ({ page, browser }) => {
+  test.setTimeout(170_000);
+  const org = await signUpAgency(page, { name: "Cora Agency", email: "cora@courses.test", password: "courses-pass-123" }, "Harbourline Systems");
+  await page.goto("/outbound/courses");
+  await expect(page.getByText("No courses yet")).toBeVisible();
+  await page.getByRole("link", { name: "Free mini course for leads" }).click();
+  await expect(page.getByLabel("Course name")).toHaveValue("Stop losing calls to the next company on the list");
+  await page.getByRole("button", { name: /^2 ?Work out what a missed call costs/ }).click();
+  await page.getByRole("button", { name: "Add a question" }).click();
+  await page.getByLabel("Question 1", { exact: true }).fill("You miss 20 calls, 1 in 4 books, and a job is $400. What did it cost?");
+  await page.getByLabel("Question 1, answer 1").fill("$400");
+  await page.getByLabel("Question 1, answer 2").fill("$2,000");
+  await page.getByLabel("Answer 2 is right").check();
+  await page.getByLabel(/Why that's the answer/).fill("Five booked jobs at $400 each.");
+  await expect(page.getByText("One quiz question comes here.")).toBeVisible();
+  await shot(page, "co-editor");
+  await page.getByRole("tab", { name: "Settings" }).click();
+  await page.getByRole("switch", { name: "Show it to clients" }).click();
+  await page.getByRole("switch", { name: "Give a certificate" }).click();
+  await page.getByLabel("Address").fill("stop-losing-calls-e2e");
+  await page.getByLabel("What it's about").fill("A short course for owners who can't always pick up. Three lessons you can read between jobs.");
+  await shot(page, "co-settings");
+  await page.getByRole("switch", { name: "On", exact: true }).click();
+  await expect(page.getByText("The course is on")).toBeVisible();
+  await page.waitForURL(/courses\/[0-9a-f-]{36}/);
+  const courseUrl = page.url();
+
+  // Someone joins on a phone.
+  const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, baseURL: "http://localhost:3100" });
+  const v = await phone.newPage();
+  await v.goto("/learn/stop-losing-calls-e2e");
+  await expect(v.getByRole("heading", { level: 1 })).toContainText("Stop losing calls");
+  await expect(v.getByText("Read it now, 5 min")).toBeVisible();
+  await v.getByRole("button", { name: "Start the first lesson" }).click();
+  await expect(v.getByText("Enter your name")).toBeVisible();
+  await shot(v, "co-public");
+  await v.getByRole("link", { name: /Find out how many calls you miss/ }).click();
+  await expect(v.getByText(/Open the call log on your phone/)).toBeVisible();
+  await v.getByRole("link", { name: "Join the course" }).click();
+  await v.getByLabel("Your name").fill("Dana MacLeod");
+  await v.getByLabel("Email").fill("dana@reddirt.test");
+  await v.getByLabel("Business").fill("Red Dirt Roofing");
+  await v.getByRole("button", { name: "Start the first lesson" }).click();
+  await v.waitForURL(/learn\/c\//);
+  const place = v.url();
+  await shot(v, "co-start");
+  await v.getByRole("link", { name: "Start the first lesson" }).click();
+  await v.getByRole("button", { name: "Done, go on" }).click();
+  await expect(v.getByRole("heading", { level: 1 })).toHaveText("Work out what a missed call costs");
+  await v.getByRole("radio", { name: "$400" }).check();
+  await v.getByRole("button", { name: "Check my answers" }).click();
+  await expect(v.getByText("Not right yet")).toBeVisible();
+  await shot(v, "co-quiz");
+  await v.getByRole("radio", { name: "$2,000" }).check();
+  await v.getByRole("button", { name: "Check my answers" }).click();
+  await expect(v.getByText("Passed with 100%.")).toBeVisible();
+  await expect(v.getByText("Five booked jobs at $400 each.")).toBeVisible();
+  await v.getByRole("link", { name: "Next lesson" }).click();
+  await v.getByRole("button", { name: "Done, go on" }).click();
+  await expect(v.getByRole("heading", { name: "Dana MacLeod" })).toBeVisible();
+  await shot(v, "co-certificate");
+  await v.goto("/learn/stop-losing-calls-e2e");
+  await expect(v.getByText("Pick up where you left off")).toBeVisible();
+
+  // The same address from another device doesn't get in.
+  const other = await (await browser.newContext({ baseURL: "http://localhost:3100" })).newPage();
+  await other.goto("/learn/stop-losing-calls-e2e");
+  await shot(other, "co-public-wide");
+  await other.getByLabel("Your name").fill("Somebody Else");
+  await other.getByLabel("Email").fill("dana@reddirt.test");
+  await other.getByRole("button", { name: "Start the first lesson" }).click();
+  await expect(other.getByText("You already have a place")).toBeVisible();
+  await expect(other.getByText("Ask Harbourline Systems for your link")).toBeVisible();
+  await other.goto(place);
+  await shot(other, "co-done-wide");
+  await other.getByRole("link", { name: /Work out what a missed call costs/ }).click();
+  await expect(other.getByText("Passed with 100%.")).toBeVisible();
+  await shot(other, "co-lesson-wide");
+
+  // The agency sees it.
+  await page.goto(`${courseUrl.split("?")[0]}?tab=people`);
+  await expect(page.getByRole("link", { name: "Dana MacLeod" })).toBeVisible();
+  await expect(page.getByText(/^Finished /)).toBeVisible();
+  await page.getByRole("button", { name: "Add someone" }).click();
+  await page.getByLabel("Name", { exact: true }).fill("Sam Shingle");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.getByText("Nothing has been sent yet.")).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Their link" })).toHaveValue(/learn\/c\//);
+  await page.getByRole("button", { name: "Done", exact: true }).click();
+  await shot(page, "co-people");
+  await page.getByRole("button", { name: "More for Dana MacLeod" }).click();
+  await page.getByRole("menuitem", { name: "See each lesson" }).click();
+  await expect(page.getByText(/Quiz 100%, 2 tries/)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.goto("/outbound/courses");
+  await shot(page, "co-list");
+
+  // This account becomes somebody's client, so Training shows up with the course in it.
+  const client = await browser.newContext({ baseURL: "http://localhost:3100" });
+  const c = await client.newPage();
+  const mine = await signUpAgency(c, { name: "Rory Roofer", email: "rory@courses.test", password: "courses-pass-123" }, "Red Dirt Roofing");
+  await db`update organizations set industries = ${["exterior_cleaning"]}, billing_status = 'active' where id = ${mine}`;
+  await db`insert into client_accounts (organization_id, client_org_id, plan_name, price_cents, started_at) values (${org}, ${mine}, 'Growth', 19700, now())`;
+  await c.goto("/training");
+  await expect(c.getByText("Courses from Harbourline Systems.")).toBeVisible();
+  await expect(c.getByRole("link", { name: "Training" }).first()).toBeVisible();
+  await shot(c, "co-training");
+  await c.getByRole("button", { name: /^Start / }).click();
+  await c.waitForURL(/learn\/c\//);
+  await expect(c.getByRole("link", { name: "Back to Squall" })).toBeVisible();
+  await page.goto("/training");
+  await expect(page.getByText(/not found|couldn’t find|couldn't find/i).first()).toBeVisible();
+});

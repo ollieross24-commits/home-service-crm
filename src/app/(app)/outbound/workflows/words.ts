@@ -2,7 +2,7 @@ import { OUTCOME_INFO, type Outcome } from "@/lib/outbound";
 import { SOURCES, TRIGGER_INFO, type Trigger } from "@/lib/outbound-workflows";
 
 type Named = { id: string; name: string };
-export type Names = { stages: Named[]; links: Named[]; books: Named[]; forms: Named[] };
+export type Names = { stages: Named[]; links: Named[]; books: Named[]; forms: Named[]; courses: Named[] };
 
 /** The choices that narrow a trigger down. */
 export function triggerOptions(t: Trigger["type"], n: Names, tags: string[] = []): { value: string; label: string }[] {
@@ -20,6 +20,8 @@ export function triggerOptions(t: Trigger["type"], n: Names, tags: string[] = []
       return of(n.links);
     case "booking":
       return of(n.books);
+    case "course":
+      return of(n.courses);
     case "stage":
       return of(n.stages);
     default:

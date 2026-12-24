@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
+import { courseNames } from "@/server/domain/courses";
 import { listBookingTypes, listLinks, listOutboundLists, listOwners, listPipelines, listScripts, listTags, listWorkflows, prospectDetail } from "@/server/domain/outbound";
 import { aiReady } from "@/server/domain/ai";
 import { clientOfProspect } from "@/server/domain/clients";
@@ -16,7 +17,7 @@ export const metadata: Metadata = { title: "Prospect" };
 export default async function ProspectPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const actor = await requireOutboundPage("leads.view");
-  const [d, lists, owners, pipelines, tags, ai, client, scripts, links, types, workflows] = await Promise.all([prospectDetail(actor, id), listOutboundLists(actor), listOwners(actor), listPipelines(actor), listTags(actor), aiReady(actor.organizationId), clientOfProspect(actor, id), listScripts(actor), listLinks(actor), listBookingTypes(actor), listWorkflows(actor)]);
+  const [d, lists, owners, pipelines, tags, ai, client, scripts, links, types, workflows, taught] = await Promise.all([prospectDetail(actor, id), listOutboundLists(actor), listOwners(actor), listPipelines(actor), listTags(actor), aiReady(actor.organizationId), clientOfProspect(actor, id), listScripts(actor), listLinks(actor), listBookingTypes(actor), listWorkflows(actor), courseNames(actor)]);
   const p = d.prospect;
   const iso = <T extends { at: Date }>(m: T) => ({ ...m, at: m.at.toISOString() });
   return (
@@ -40,6 +41,7 @@ export default async function ProspectPage({ params }: { params: Promise<{ id: s
         messages={{ conversationId: d.messages.conversationId, items: d.messages.items.map(iso), waiting: d.messages.waiting.map(iso) }}
         templates={scripts.filter((s) => s.kind === "email" || s.kind === "text").map((s) => ({ id: s.id, kind: s.kind, title: s.title, body: s.body }))}
         meetings={d.meetings.map((m) => ({ id: m.id, title: m.title, startsAt: m.startsAt.toISOString(), host: m.host }))}
+        courses={taught.filter((c) => c.live)}
         types={types.filter((t) => t.active).map((t) => ({ id: t.id, key: t.key, name: t.name }))}
         proposals={d.proposals.map((x) => ({ id: x.id, number: x.number, title: x.title, shown: shownStatus(x, formatInTz(new Date(), actor.timezone, "yyyy-MM-dd")) }))}
         runs={d.runs.map((r) => ({ ...r, dueAt: r.dueAt.toISOString(), createdAt: r.createdAt.toISOString() }))}

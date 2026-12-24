@@ -396,4 +396,5 @@ Maps every requirement in the Master Build Prompt to a status. Statuses: Not sta
 | OB11 | Lead response | Missed call text back | Tested |
 | OB13 | Inbox | Chat button for the business's own website, answered from the Inbox | Tested |
 | OB14 | Clients | Affiliates: program, links, credit on forms, bookings and sign-ups, commission, refunds, payouts, private page | Tested (Stripe simulated) |
+| OB15 | Outbound | Courses: lessons, quizzes, timed opening, public sign-up, Training in client accounts, certificates, workflow triggers | Tested |
 | OB12 | AI drafts | Free reply drafts and prospect summaries through the business's own Cloudflare account | Tested |

@@ -20,6 +20,20 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-courses",
+    date: "2026-12-24",
+    title: "Courses for your clients and leads",
+    summary: "Write short lessons with video, text and quizzes, and see how far each person gets.",
+    items: [
+      "Start from a ready-made course for new clients or for leads, or write your own.",
+      "Show a course under Training in every client's account, or share a page anyone can join from.",
+      "Open lessons over several days or one after another, and give a certificate at the end.",
+      "Put a course in a message or workflow, and each person gets their own link.",
+      "Follow up by itself when someone starts or finishes a course.",
+    ],
+    href: "/outbound/courses",
+  },
+  {
     id: "2026-12-affiliates",
     date: "2026-12-24",
     title: "Affiliates: pay people who send you clients",

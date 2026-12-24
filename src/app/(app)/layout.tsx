@@ -14,6 +14,7 @@ import { requireActor } from "@/server/auth/context";
 import { canAny } from "@/server/domain/_core/actor";
 import { listMyNotifications } from "@/server/domain/notifications";
 import { AppShell } from "@/components/shell/app-shell";
+import { hasTraining } from "@/server/domain/courses/learn";
 import { staffRole } from "@/server/domain/platform";
 import { heartbeat } from "@/server/events/heartbeat";
 import { LIVE_MODULES, NAV, QUICK_ACTIONS } from "@/components/shell/nav";
@@ -31,9 +32,10 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const vending = (actor.industries ?? []).includes("vending");
   // Menus by role (Team → Access) trim the menu; permissions still decide what can be opened. Owners always see everything.
   const menu = actor.roleKey && actor.roleKey !== "owner" ? org?.settings.roleMenus?.[actor.roleKey] : undefined;
+  const taught = await hasTraining(actor.organizationId);
   const groups = NAV.map((g) => ({
     ...g,
-    items: g.items.filter((i) => canAny(actor, i.anyOf) && (!i.fieldRoles || FIELD_ROLES.has(actor.roleKey ?? "")) && allowsIndustry(i.industry, actor.industries) && (g.key === "system" || !menu || menu.includes(i.key))),
+    items: g.items.filter((i) => canAny(actor, i.anyOf) && (!i.fieldRoles || FIELD_ROLES.has(actor.roleKey ?? "")) && allowsIndustry(i.industry, actor.industries) && (!i.training || taught) && (g.key === "system" || i.training || !menu || menu.includes(i.key))),
   })).filter((g) => g.items.length > 0);
   const visible = new Set(groups.flatMap((g) => g.items.map((i) => i.key)));
   const quickActions = QUICK_ACTIONS.filter((a) => LIVE_MODULES.has(a.module) && visible.has(a.module) && canAny(actor, a.anyOf)).map(({ label, href, module }) => ({ label, href, module }));

@@ -12,6 +12,7 @@ The outbound part is only for the platform owner's own agency business. Reviews,
 - **Outbound → Reports**: activity, how far prospects get, sources, ads, team, messages, meetings and lost reasons.
 - **Outbound → Clients**: sell Squall on your own plans. Open accounts for clients from a template, share a sign-up page, and see who is on a trial or paying.
 - **Outbound → Affiliates**: people who send you clients for a commission. Each gets a link, a private page with their numbers, and a record of payouts. Commission comes from what clients really paid in Stripe, before tax, and shrinks when a client is refunded. Squall never moves the money.
+- **Outbound → Courses**: lessons with video, text, pictures, links and quizzes. Share a page anyone can join from, show a course under Training in client accounts, or send it in a message. Each person has their own link and progress, and can earn a certificate.
 - **Growth → Reviews**: customers tap a star. Four or five leads with Google. Three or fewer asks what went wrong and alerts you. The Google link is always on the page, because Google doesn't allow asking only happy customers.
 - **Settings → Lead response**: text back after a missed call, in your own words, one text a day per caller.
 - **Settings → Integrations → AI drafts**: free drafts for replies and prospect summaries through your own Cloudflare account. Nothing is sent until a person presses send.

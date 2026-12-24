@@ -31,3 +31,4 @@
 | 27 | Outbound messages, workflows and meeting reminders run when someone is using Squall, or once a day on the free Vercel plan. | Timed messages can be late, mostly overnight. | Have a free outside scheduler call `/api/cron/events` every 5 minutes (see DEPLOY.md), or move to Vercel Pro. |
 | 28 | Client plans with your own prices and setup fees, affiliate commissions from Stripe payments and refunds, Quo texts and Cloudflare drafts were tested only with simulated services. | Watch the first real one of each. | Try one test client, one text and one draft after connecting. |
 | 29 | Website chat checks for new messages every 4 seconds, not live push. | A reply can take a few seconds to show. | Same fix as 16. |
+| 30 | Courses are free to take. There is no card payment for a course yet. | A paid course has to be sold with a proposal or invoice first. | Reuse the gift certificate checkout. |

@@ -652,6 +652,13 @@
       "when": 1798099676251,
       "tag": "0092_affiliates",
       "breakpoints": true
+    },
+    {
+      "idx": 93,
+      "version": "7",
+      "when": 1798100544557,
+      "tag": "0093_courses",
+      "breakpoints": true
     }
   ]
 }

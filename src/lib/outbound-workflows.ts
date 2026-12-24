@@ -9,10 +9,10 @@ import { prospectRules, type ProspectRule } from "./outbound-filters";
 
 // ---- What starts one ----
 
-export const TRIGGERS = ["added", "form", "tag", "call", "replied", "clicked", "booked", "canceled", "showed", "no_show", "deal_added", "deal_stage", "won", "lost", "proposal_sent", "proposal_opened", "signed", "declined", "manual"] as const;
+export const TRIGGERS = ["added", "form", "tag", "call", "replied", "clicked", "booked", "canceled", "showed", "no_show", "deal_added", "deal_stage", "won", "lost", "proposal_sent", "proposal_opened", "signed", "declined", "course_started", "course_finished", "manual"] as const;
 export type TriggerType = (typeof TRIGGERS)[number];
-/** `option` is what narrows it down: a tag, a call result, a link, a booking page, a stage, or where they came from. */
-export type TriggerOption = "source" | "form" | "tag" | "outcome" | "link" | "booking" | "stage" | null;
+/** `option` is what narrows it down: a tag, a call result, a link, a booking page, a stage, a course, or where they came from. */
+export type TriggerOption = "source" | "form" | "tag" | "outcome" | "link" | "booking" | "stage" | "course" | null;
 export const TRIGGER_INFO: Record<TriggerType, { label: string; event: string | null; option: TriggerOption; any: string }> = {
   added: { label: "A prospect is added", event: "outbound.prospect_added", option: "source", any: "From anywhere" },
   form: { label: "A form is filled in", event: "outbound.form", option: "form", any: "Any form or landing page" },
@@ -32,6 +32,8 @@ export const TRIGGER_INFO: Record<TriggerType, { label: string; event: string | 
   proposal_opened: { label: "They open a proposal", event: "outbound.proposal_opened", option: null, any: "" },
   signed: { label: "A proposal is signed", event: "outbound.proposal_signed", option: null, any: "" },
   declined: { label: "They turn a proposal down", event: "outbound.proposal_declined", option: null, any: "" },
+  course_started: { label: "They start a course", event: "outbound.course_started", option: "course", any: "Any course" },
+  course_finished: { label: "They finish a course", event: "outbound.course_finished", option: "course", any: "Any course" },
   manual: { label: "You add them yourself", event: null, option: null, any: "" },
 };
 export const SOURCES = [
@@ -48,7 +50,7 @@ type Payload = Record<string, unknown>;
 export function triggerMatches(t: Trigger, type: string, payload: Payload): boolean {
   const info = TRIGGER_INFO[t.type];
   if (!info.event || info.event !== type) return false;
-  const has: Record<Exclude<TriggerOption, null>, unknown> = { source: sourceOf(payload.source), form: payload.formId, tag: payload.tag, outcome: payload.outcome, link: payload.linkId, booking: payload.typeId, stage: payload.stageId };
+  const has: Record<Exclude<TriggerOption, null>, unknown> = { source: sourceOf(payload.source), form: payload.formId, tag: payload.tag, outcome: payload.outcome, link: payload.linkId, booking: payload.typeId, stage: payload.stageId, course: payload.courseId };
   if (!info.option || !t.value) return true;
   return info.option === "tag" ? String(has.tag ?? "").toLowerCase() === t.value.toLowerCase() : has[info.option] === t.value;
 }

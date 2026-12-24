@@ -31,3 +31,4 @@ export * from "./bookings";
 export * from "./pages";
 export * from "./proposals";
 export * from "./affiliates";
+export * from "./courses";

@@ -15,6 +15,8 @@ export type NavItem = {
   industry?: IndustryGate;
   /** Only for people whose role is Technician or Sales rep (My day). */
   fieldRoles?: boolean;
+  /** Only in a client account whose agency has courses to show. */
+  training?: boolean;
 };
 
 export type NavGroup = {
@@ -28,7 +30,7 @@ export type NavGroup = {
 };
 
 // Which phases are live. Update as modules ship.
-export const LIVE_MODULES = new Set<string>(["dashboard", "team", "settings", "calendar", "leads", "customers", "estimates", "jobs", "field", "invoices", "payments", "gift-certificates", "expenses", "profit", "reports", "service-plans", "time", "availability", "team-chat", "payroll", "inbox", "automations", "marketing", "canvassing", "vending", "vending-machines", "vending-locations", "vending-products", "vending-routes", "vending-payouts", "vending-profit", "lighting", "lighting-installs", "bins", "detailing", "snow", "outbound", "outbound-dialer", "outbound-prospects", "outbound-pipeline", "outbound-messages", "outbound-workflows", "outbound-pages", "outbound-proposals", "outbound-reports", "outbound-bookings", "outbound-scripts", "outbound-clients", "reviews"]);
+export const LIVE_MODULES = new Set<string>(["dashboard", "team", "settings", "calendar", "leads", "customers", "estimates", "jobs", "field", "invoices", "payments", "gift-certificates", "expenses", "profit", "reports", "service-plans", "time", "availability", "team-chat", "payroll", "inbox", "automations", "marketing", "canvassing", "vending", "vending-machines", "vending-locations", "vending-products", "vending-routes", "vending-payouts", "vending-profit", "lighting", "lighting-installs", "bins", "detailing", "snow", "outbound", "outbound-dialer", "outbound-prospects", "outbound-pipeline", "outbound-messages", "outbound-workflows", "outbound-pages", "outbound-proposals", "outbound-reports", "outbound-bookings", "outbound-scripts", "outbound-clients", "outbound-affiliates", "outbound-courses", "training", "reviews"]);
 
 export const NAV: NavGroup[] = [
   {
@@ -40,6 +42,7 @@ export const NAV: NavGroup[] = [
       { key: "dashboard", label: "Dashboard", href: "/dashboard", icon: "LayoutDashboard", anyOf: ["dashboard.view"], phase: 2, industry: "service", description: "Today's jobs, money and anything waiting on you." },
       { key: "calendar", label: "Schedule", href: "/calendar", icon: "CalendarDays", anyOf: ["calendar.view"], phase: 2, industry: "service", description: "Drag jobs onto days and crews." },
       { key: "inbox", label: "Inbox", href: "/inbox", icon: "Inbox", anyOf: ["inbox.view"], phase: 6, description: "Customer texts and team chat." },
+      { key: "training", label: "Training", href: "/training", icon: "GraduationCap", anyOf: ["dashboard.view", "calendar.view", "jobs.view_assigned", "inbox.view", "vending.view"], training: true, phase: 12, description: "Courses from the people who set up your account." },
     ],
   },
   {
@@ -70,6 +73,7 @@ export const NAV: NavGroup[] = [
       { key: "outbound-workflows", label: "Workflows", href: "/outbound/workflows", icon: "Workflow", anyOf: ["leads.view"], phase: 12, industry: "agency", description: "Follow-ups that run by themselves when something happens with a prospect." },
       { key: "outbound-pages", label: "Pages and forms", href: "/outbound/pages", icon: "PanelsTopLeft", anyOf: ["leads.view"], phase: 12, industry: "agency", description: "Landing pages and forms that turn a visitor into a prospect." },
       { key: "outbound-clients", label: "Clients", href: "/outbound/clients", icon: "Building2", anyOf: ["settings.billing"], phase: 12, industry: "agency", description: "Sell Squall to clients on your own plans, with an account set up for each one." },
+      { key: "outbound-courses", label: "Courses", href: "/outbound/courses", icon: "GraduationCap", anyOf: ["leads.view"], phase: 12, industry: "agency", description: "Lessons for your clients and leads, and how far each person got." },
       { key: "outbound-affiliates", label: "Affiliates", href: "/outbound/affiliates", icon: "HeartHandshake", anyOf: ["settings.billing"], phase: 12, industry: "agency", description: "People who send you clients for a commission, and what you owe them." },
       { key: "outbound-reports", label: "Outbound reports", href: "/outbound/reports", icon: "BarChart3", anyOf: ["leads.view"], phase: 12, industry: "agency", description: "What's working: calls, meetings, where clients come from, and who brings them in." },
       { key: "outbound-scripts", label: "Scripts", href: "/outbound/scripts", icon: "ScrollText", anyOf: ["leads.view"], phase: 12, industry: "agency", description: "Call openers, voicemails, objection answers and saved messages." },
