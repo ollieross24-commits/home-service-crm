@@ -785,6 +785,13 @@
       "when": 1798149817349,
       "tag": "0111_outbound_replies",
       "breakpoints": true
+    },
+    {
+      "idx": 112,
+      "version": "7",
+      "when": 1798151151839,
+      "tag": "0112_outbound_waiting_goals",
+      "breakpoints": true
     }
   ]
 }

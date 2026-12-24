@@ -5,15 +5,17 @@ import { addDays, startOfDay, subDays } from "date-fns";
 import { and, asc, desc, eq, gte, inArray, isNull, like, lte, ne, or, sql } from "drizzle-orm";
 import { outboundCalls, outboundDeals, outboundLists, outboundProposals, outboundProspects, outboundScripts, outboundStages, tasks, user } from "@/server/db/schema";
 import { defineCommand, query } from "../_core/command";
-import type { Actor } from "../_core/actor";
+import { can, type Actor } from "../_core/actor";
 import { notFound, precondition } from "../_core/errors";
 import { moneyInput, optText } from "../_core/schemas";
 import { normalizePhone } from "@/lib/phone";
-import { OUTCOMES, STARTER_SCRIPTS, afterCall, callStats, bestHour, inCallingWindow, localHour, timezoneForRegion, type Outcome, type Stage } from "@/lib/outbound";
+import { OUTCOMES, STARTER_SCRIPTS, afterCall, callStats, bestHour, inCallingWindow, isConnect, localHour, timezoneForRegion, type Outcome, type Stage } from "@/lib/outbound";
 import { agencyQuery, assertAgency, assertList, getProspect } from "./gate";
 import { prospectDeals, setLifecycle } from "./deals";
 import { prospectMeetings } from "./bookings";
 import { peopleOf, personByPhone } from "./people";
+import { answered, waitingFor } from "./waiting";
+import { goalsOf, teamProgress } from "./goals";
 import { prospectFiles } from "./files";
 import { prospectThread } from "./messages";
 import { prospectRuns } from "./workflows";
@@ -31,6 +33,8 @@ export * from "./contacts";
 export * from "./messages";
 export * from "./files";
 export * from "./people";
+export * from "./waiting";
+export * from "./goals";
 export * from "./prospect-imports";
 export * from "./mail-look";
 export * from "./blog";
@@ -131,7 +135,7 @@ export const setProspectDnc = defineCommand({
   input: z.object({ id: z.uuid(), dnc: z.boolean() }),
   run: async ({ tx, actor }, v) => {
     await assertAgency(tx, actor);
-    const set = v.dnc ? { dnc: true, stage: "lost", lostReason: "Do not call", nextCallAt: null } : { dnc: false };
+    const set = v.dnc ? { dnc: true, stage: "lost", lostReason: "Do not call", nextCallAt: null, waitingSince: null } : { dnc: false };
     const res = await tx.update(outboundProspects).set(set).where(and(eq(outboundProspects.id, v.id), eq(outboundProspects.organizationId, actor.organizationId))).returning({ id: outboundProspects.id });
     if (!res.length) throw notFound("Prospect");
   },
@@ -156,6 +160,7 @@ export const logCall = defineCommand({
     const set: Partial<typeof outboundProspects.$inferInsert> = { attempts, lastCalledAt: now, lastOutcome: v.outcome, nextCallAt: res.nextCallAt };
     if (res.dnc) set.dnc = true;
     await tx.update(outboundProspects).set(set).where(eq(outboundProspects.id, p.id));
+    if (isConnect(v.outcome)) await answered(tx, actor.organizationId, { prospectId: p.id });
     if (res.stage !== p.stage || v.outcome === "meeting") await setLifecycle(ctx, p.id, res.stage, { setupFeeCents: v.setupFee, monthlyCents: v.monthly, lostReason: res.lostReason });
     await ctx.emit({ type: "outbound.call_logged", entityType: "outbound_prospect", entityId: p.id, payload: { prospectId: p.id, outcome: v.outcome } });
     // A new call replaces any earlier callback reminder for this prospect. Their other to-dos stay.
@@ -310,9 +315,8 @@ export const outboundHome = (actor: Actor) =>
     const dayStart = startOfDay(new TZDate(now.getTime(), tz));
     const weekStart = subDays(dayStart, 6);
     const calls = await tx
-      .select({ outcome: outboundCalls.outcome, localHour: outboundCalls.localHour, createdAt: outboundCalls.createdAt, userId: outboundCalls.userId, who: user.name })
+      .select({ outcome: outboundCalls.outcome, localHour: outboundCalls.localHour, createdAt: outboundCalls.createdAt })
       .from(outboundCalls)
-      .leftJoin(user, eq(user.id, outboundCalls.userId))
       .where(and(eq(outboundCalls.organizationId, actor.organizationId), gte(outboundCalls.createdAt, subDays(dayStart, 29))));
     const today = callStats(calls.filter((c) => c.createdAt >= dayStart));
     const week = callStats(calls.filter((c) => c.createdAt >= weekStart));
@@ -321,15 +325,10 @@ export const outboundHome = (actor: Actor) =>
       const to = addDays(from, 1);
       return { day: from, dials: calls.filter((c) => c.createdAt >= from && c.createdAt < to).length };
     });
-    const reps = new Map<string, { name: string; dials: number; connects: number; meetings: number }>();
-    for (const c of calls.filter((x) => x.createdAt >= weekStart)) {
-      const k = c.userId ?? "none";
-      const e = reps.get(k) ?? { name: c.who ?? "Someone", dials: 0, connects: 0, meetings: 0 };
-      e.dials++;
-      if (["callback", "meeting", "not_interested", "dnc"].includes(c.outcome)) e.connects++;
-      if (c.outcome === "meeting") e.meetings++;
-      reps.set(k, e);
-    }
+    const waiting = await waitingFor(tx, actor.organizationId);
+    const team = await teamProgress(tx, actor, now);
+    // Who a goal can be set for, for somebody who may.
+    const goals = can(actor, "leads.edit") && can(actor, "reports.view") ? await goalsOf(tx, actor.organizationId) : null;
     const due = await tx
       .select({ id: outboundProspects.id, company: outboundProspects.company, contactName: outboundProspects.contactName, nextCallAt: outboundProspects.nextCallAt, phone: outboundProspects.phone, lastOutcome: outboundProspects.lastOutcome })
       .from(outboundProspects)
@@ -355,5 +354,5 @@ export const outboundHome = (actor: Actor) =>
       .from(outboundDeals)
       .innerJoin(outboundStages, eq(outboundStages.id, outboundDeals.stageId))
       .where(eq(outboundDeals.organizationId, actor.organizationId));
-    return { today, week, days, best: bestHour(calls), reps: [...reps.values()].sort((a, b) => b.dials - a.dials), due, now, pipe: { ...pipe, ...money } };
+    return { today, week, days, best: bestHour(calls), team, goals, waiting, due, now, pipe: { ...pipe, ...money } };
   });

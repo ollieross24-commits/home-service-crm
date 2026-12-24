@@ -15,6 +15,7 @@ import { FILE_TYPES, MAX_ATTACHED, MAX_ATTACHED_BYTES, TOO_BIG } from "@/lib/sha
 import { useRun } from "@/lib/use-run";
 import { andList, cn } from "@/lib/utils";
 import { draftToProspectAction } from "../../../ai-actions";
+import { nothingToAnswerAction } from "../../actions";
 import { cancelMessageAction, logReplyAction, sendToProspectAction } from "../../message-actions";
 import type { ProspectFile } from "./files-card";
 import { ChannelTabs, MessageFields, WhenField, type Extras, type Template, type Words } from "../../message-fields";
@@ -22,7 +23,7 @@ import { ChannelTabs, MessageFields, WhenField, type Extras, type Template, type
 export type Line = { id: string; channel: "email" | "sms"; out: boolean; subject: string | null; body: string; status: string; error: string | null; at: string; who: string | null; opened: boolean; clicked: boolean; files: string[]; automatic?: boolean; from?: string | null };
 type Who = { id: string; phone: string; email: string; dndEmail: boolean; dndSms: boolean; consentBasis: string };
 
-export function MessagesCard({ p, items, waiting, conversationId, templates, extras, tz, canEdit, ai, files, repliesOn }: { repliesOn: boolean; files: ProspectFile[]; p: Who; items: Line[]; waiting: Line[]; conversationId: string | null; templates: Template[]; extras: Extras; tz: string; canEdit: boolean; ai: boolean }) {
+export function MessagesCard({ p, items, waiting, conversationId, templates, extras, tz, canEdit, ai, files, repliesOn, since }: { /** Since when they've been waiting for an answer. */ since: string | null; repliesOn: boolean; files: ProspectFile[]; p: Who; items: Line[]; waiting: Line[]; conversationId: string | null; templates: Template[]; extras: Extras; tz: string; canEdit: boolean; ai: boolean }) {
   const { pending, run } = useRun();
   const [drafting, startDraft] = useTransition();
   const [v, setV] = useState<Words>({ channel: p.phone || !p.email ? "sms" : "email", subject: "", body: "" });
@@ -33,6 +34,7 @@ export function MessagesCard({ p, items, waiting, conversationId, templates, ext
   const spare = files.filter((f) => !picked.some((x) => x.id === f.id));
   const heavy = files.filter((f) => picked.some((x) => x.id === f.id)).reduce((n, f) => n + f.bytes, 0) > MAX_ATTACHED_BYTES;
   const [reply, setReply] = useState<string | null>(null);
+  const [had, setHad] = useState(false);
   const why = v.channel === "email" ? (!p.email ? "Add their email address to write to them." : p.dndEmail ? "They asked not to be emailed." : null) : !p.phone ? "Add their phone number to text them." : p.dndSms ? "They asked not to be texted." : null;
   const block = why ?? (!p.consentBasis ? "Record why you can message them first, under Email and text consent." : null);
   const shown = all ? items : items.slice(-4);
@@ -48,14 +50,20 @@ export function MessagesCard({ p, items, waiting, conversationId, templates, ext
     requestAnimationFrame(() => document.getElementById("msg-body")?.focus());
   };
   return (
-    <Card>
+    <Card id="messages" className="scroll-mt-20">
       <CardHeader
         title="Messages"
+        description={since ? `They've been waiting for an answer since ${formatInTz(since, tz, "EEE MMM d, h:mm a")}.` : undefined}
         actions={
-          <div className="flex gap-1">
+          <div className="flex flex-wrap gap-1">
             {canEdit && p.email && (
               <Button size="sm" variant="ghost" aria-expanded={reply !== null} onClick={() => setReply(reply === null ? "" : null)}>
                 Add their email reply
+              </Button>
+            )}
+            {canEdit && since && (
+              <Button size="sm" variant="ghost" loading={pending} onClick={() => run(() => nothingToAnswerAction(p.id))}>
+                Nothing to answer
               </Button>
             )}
             {conversationId && (
@@ -74,7 +82,10 @@ export function MessagesCard({ p, items, waiting, conversationId, templates, ext
               ? "Answers to emails you send from here show up by themselves. Add one here when somebody wrote to you another way."
               : "Email replies go to your own mailbox. Adding one here keeps the history complete and stops workflows that wait for a reply. Squall can also pick them up by itself: the owner switches that on under Settings, Squall admin."}
           </p>
-          <Button size="sm" loading={pending} onClick={() => run(() => logReplyAction(p.id, reply), () => setReply(null))}>
+          <label className="flex items-center gap-2 text-[13.5px]">
+            <input type="checkbox" className="size-4 accent-primary" checked={had} onChange={(e) => setHad(e.target.checked)} /> I already answered them
+          </label>
+          <Button size="sm" loading={pending} onClick={() => run(() => logReplyAction(p.id, reply, had), () => setReply(null))}>
             Add reply
           </Button>
         </CardBody>

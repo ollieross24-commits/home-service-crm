@@ -77,6 +77,7 @@ export function ruleSql(r: ProspectRule): SQL {
     return r.op === "within" ? sql`${col} >= ${at}` : r.op === "before" ? sql`${col} < ${at}` : NONE;
   }
   if (r.field === "openDeal") return r.op === "yes" ? hasOpenDeal : r.op === "no" ? sql`not ${hasOpenDeal}` : NONE;
+  if (r.field === "waiting") return r.op === "yes" ? sql`${P.waitingSince} is not null` : r.op === "no" ? sql`${P.waitingSince} is null` : NONE;
   if (r.field === "dnc") return r.op === "yes" ? sql`${P.dnc}` : r.op === "no" ? sql`not ${P.dnc}` : NONE;
   return NONE;
 }
@@ -329,7 +330,7 @@ export const bulkUpdate = defineCommand({
         await tx.delete(outboundProposals).where(and(eq(outboundProposals.organizationId, actor.organizationId), inArray(outboundProposals.prospectId, ids.slice(i, i + 500)), ne(outboundProposals.status, "signed")));
         changed += (await tx.delete(P).where(where).returning({ id: P.id })).length;
       } else {
-        const set = c.do === "list" ? { listId: c.listId } : c.do === "owner" ? { ownerId: c.ownerId } : { dnc: true, nextCallAt: null };
+        const set = c.do === "list" ? { listId: c.listId } : c.do === "owner" ? { ownerId: c.ownerId } : { dnc: true, nextCallAt: null, waitingSince: null };
         changed += (await tx.update(P).set(set).where(where).returning({ id: P.id })).length;
       }
     }
@@ -459,6 +460,7 @@ export const mergeProspects = defineCommand({
     const fill = <K extends keyof Prospect>(k: K) => ({ [k]: keep[k] ?? drop[k] });
     const rank = (s: string) => ({ new: 0, contacted: 1, lost: 2, meeting: 3, proposal: 4, won: 5 })[s] ?? 0;
     const later = (a: Date | null, b: Date | null) => (a && b ? (a > b ? a : b) : a ?? b);
+    const earlier = (a: Date | null, b: Date | null) => (a && b ? (a < b ? a : b) : a ?? b);
     const lastFrom = (keep.lastCalledAt?.getTime() ?? 0) >= (drop.lastCalledAt?.getTime() ?? 0) ? keep : drop;
     const stage = rank(drop.stage) > rank(keep.stage) ? drop.stage : keep.stage;
     const dnc = keep.dnc || drop.dnc;
@@ -474,6 +476,7 @@ export const mergeProspects = defineCommand({
         attempts: keep.attempts + drop.attempts,
         lastCalledAt: later(keep.lastCalledAt, drop.lastCalledAt),
         lastOutcome: lastFrom.lastOutcome,
+        waitingSince: earlier(keep.waitingSince, drop.waitingSince),
         nextCallAt: dnc || ["meeting", "proposal", "won", "lost"].includes(stage) ? null : lastFrom.nextCallAt,
         stage,
         lostReason: stage === "lost" ? keep.lostReason ?? drop.lostReason : null,

@@ -20,8 +20,8 @@ export async function sendToProspectAction(prospectId: string, v: MessageForm): 
 export async function cancelMessageAction(prospectId: string, id: string): Promise<ActionState> {
   return safeAction(async () => fromResult(await o.cancelMessage(await requireActor(), { id }), "Canceled", [`/outbound/prospects/${prospectId}`]));
 }
-export async function logReplyAction(prospectId: string, body: string): Promise<ActionState> {
-  return safeAction(async () => fromResult(await o.logReply(await requireActor(), { prospectId, body }), "Reply added", [`/outbound/prospects/${prospectId}`]));
+export async function logReplyAction(prospectId: string, body: string, answered: boolean): Promise<ActionState> {
+  return safeAction(async () => fromResult(await o.logReply(await requireActor(), { prospectId, body, answered }), "Reply added", ["/outbound", `/outbound/prospects/${prospectId}`]));
 }
 export async function previewBulkAction(target: o.Target, channel: "email" | "sms"): Promise<ActionState> {
   return safeAction(async () => ({ ok: true, at: Date.now(), data: await o.previewBulk(await requireActor(), target, channel) }));

@@ -347,6 +347,24 @@ export const RECIPES: Recipe[] = [
     ],
   },
   {
+    key: "unanswered",
+    name: "Nobody left waiting",
+    what: "When somebody writes and nobody has answered an hour later, it alerts you, in working hours only. If they're still waiting a day later, it goes on your to-do list.",
+    trigger: on("replied"),
+    stopOnReply: false,
+    stopOnBooked: true,
+    again: true,
+    steps: () => [
+      step("wait", { minutes: 60 }),
+      step("window"),
+      step("if", {
+        rules: [{ field: "waiting", op: "yes", value: "" }],
+        yes: [step("notify", { title: "Still waiting for an answer" }), step("wait", { minutes: 1380 }), step("if", { rules: [{ field: "waiting", op: "yes", value: "" }], yes: [step("todo", { title: "Answer them", hours: 0 })], no: [] })],
+        no: [],
+      }),
+    ],
+  },
+  {
     key: "ad_lead",
     name: "Call ad leads first",
     what: "When a connected app sends someone in, like a Facebook ad, it alerts you and puts them at the top of your call queue.",

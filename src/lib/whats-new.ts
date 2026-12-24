@@ -20,6 +20,20 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-waiting-goals",
+    date: "2026-12-24",
+    title: "See who's waiting for an answer, and set goals",
+    summary: "The Outbound home lists everybody who wrote and hasn't heard back, longest wait first.",
+    items: [
+      "It covers texts, email replies and your website chat. Answer them, reach them by phone or press Done, and they're off the list.",
+      "Automatic messages don't count as an answer.",
+      "Set weekly goals for dials and meetings and a monthly goal for new revenue, for each person. Everybody's progress is on the same page.",
+      "Only people who can see reports can set goals or see other people's revenue.",
+      "Filter prospects by \"Waiting for an answer\", or use the ready-made workflow \"Nobody left waiting\" to get an alert after an hour.",
+    ],
+    href: "/outbound",
+  },
+  {
     id: "2026-12-email-replies",
     date: "2026-12-24",
     title: "Email replies show up by themselves",

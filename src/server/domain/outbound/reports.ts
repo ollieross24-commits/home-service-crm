@@ -27,6 +27,23 @@ const LEVEL = sql`case
   else 0 end`;
 const WON = (col: SQL) => sql`(select coalesce(sum(${col}), 0) from outbound_deals d where d.prospect_id = p.id and d.status = 'won')`;
 
+const ts = (d: Date) => sql`${new Date(d.getTime()).toISOString()}::timestamptz`;
+const dayOf = (col: SQL, tz: string) => sql`to_char(${col} at time zone ${tz}, 'YYYY-MM-DD')`;
+/** A meeting can be logged on a call and booked in the calendar. The same person on the same day is one meeting. */
+const meetingsOf = (org: string) => sql`(select c.prospect_id, c.created_at, c.user_id as who from outbound_calls c where c.organization_id = ${org} and c.outcome = 'meeting' union all select b.prospect_id, b.created_at, b.host_id from outbound_bookings b where b.organization_id = ${org} and b.status not in ('blocked', 'held', 'lapsed') and b.prospect_id is not null) x`;
+
+/** What each person did between two moments. Only people who did something are in it. */
+export function teamNumbers(tx: Tx, o: { org: string; tz: string; from: Date; to: Date; who?: string | null }) {
+  const within = (col: SQL) => sql`${col} >= ${ts(o.from)} and ${col} < ${ts(o.to)}`;
+  return all<{ id: string; name: string; calls: number; reached: number; meetings: number; won: number; monthly: number }>(tx, sql`
+    with c as (select user_id as who, count(*)::int as calls, count(*) filter (where outcome in (${list(CONNECT_OUTCOMES)}))::int as reached from outbound_calls where organization_id = ${o.org} and ${within(sql`created_at`)} group by 1),
+    m as (select x.who, count(distinct (x.prospect_id, ${dayOf(sql`x.created_at`, o.tz)}))::int as meetings from ${meetingsOf(o.org)} where ${within(sql`x.created_at`)} group by 1),
+    w as (select owner_id as who, count(*)::int as won, sum(monthly_cents)::float8 as monthly from outbound_deals where organization_id = ${o.org} and status = 'won' and ${within(sql`closed_at`)} group by 1)
+    select u.id, u.name, coalesce(c.calls, 0) as calls, coalesce(c.reached, 0) as reached, coalesce(m.meetings, 0) as meetings, coalesce(w.won, 0) as won, coalesce(w.monthly, 0) as monthly
+    from "user" u left join c on c.who = u.id left join m on m.who = u.id left join w on w.who = u.id
+    where (c.who is not null or m.who is not null or w.who is not null)${o.who ? sql` and u.id = ${o.who}` : sql``} order by monthly desc, meetings desc, calls desc limit 50`);
+}
+
 /** `lastDay` is the last day counted, today unless said otherwise. */
 export const outboundReport = (actor: Actor, days: ReportDays, who: string | null, lastDay = new Date()) =>
   agencyQuery(actor, "leads.view", async (tx) => {
@@ -37,12 +54,10 @@ export const outboundReport = (actor: Actor, days: ReportDays, who: string | nul
     const tomorrow = addDays(startOfDay(new TZDate(lastDay.getTime(), tz)), 1);
     const from = addDays(tomorrow, -days);
     const before = addDays(from, -days);
-    const ts = (d: Date) => sql`${new Date(d.getTime()).toISOString()}::timestamptz`;
     const within = (col: SQL, a = from) => sql`${col} >= ${ts(a)} and ${col} < ${ts(tomorrow)}`;
     const by = (col: SQL) => (mine ? sql` and ${col} = ${mine}` : sql``);
-    const day = (col: SQL) => sql`to_char(${col} at time zone ${tz}, 'YYYY-MM-DD')`;
-    // A meeting can be logged on a call and booked in the calendar. The same person on the same day is one meeting.
-    const meetings = sql`(select c.prospect_id, c.created_at, c.user_id as who from outbound_calls c where c.organization_id = ${org} and c.outcome = 'meeting' union all select b.prospect_id, b.created_at, b.host_id from outbound_bookings b where b.organization_id = ${org} and b.status not in ('blocked', 'held', 'lapsed') and b.prospect_id is not null) x`;
+    const day = (col: SQL) => dayOf(col, tz);
+    const meetings = meetingsOf(org);
 
     const calls = await all<{ day: string; n: number; reached: number }>(tx, sql`select ${day(sql`c.created_at`)} as day, count(*)::int as n, count(*) filter (where c.outcome in (${list(CONNECT_OUTCOMES)}))::int as reached from outbound_calls c where c.organization_id = ${org} and ${within(sql`c.created_at`, before)}${by(sql`c.user_id`)} group by 1`);
     const met = await all<{ day: string; n: number }>(tx, sql`select ${day(sql`x.created_at`)} as day, count(distinct x.prospect_id)::int as n from ${meetings} where ${within(sql`x.created_at`, before)}${by(sql`x.who`)} group by 1`);
@@ -70,13 +85,7 @@ export const outboundReport = (actor: Actor, days: ReportDays, who: string | nul
 
     const ads = await all<{ source: string; campaign: string; people: number; meetings: number; won: number; monthly: number }>(tx, sql`select q.source, q.campaign, count(*)::int as people, count(*) filter (where q.level >= 3)::int as meetings, count(*) filter (where q.level >= 5)::int as won, sum(q.monthly)::float8 as monthly from (select distinct on (s.prospect_id, s.came_from->>'source', s.came_from->>'campaign') coalesce(s.came_from->>'source', '') as source, coalesce(s.came_from->>'campaign', '') as campaign, ${LEVEL} as level, ${WON(sql`d.monthly_cents`)} as monthly from outbound_submissions s join outbound_prospects p on p.id = s.prospect_id where s.organization_id = ${org} and ${within(sql`s.created_at`)}${by(sql`p.owner_id`)} and coalesce(s.came_from->>'source', s.came_from->>'campaign') is not null) q group by 1, 2 order by monthly desc, meetings desc, people desc limit 12`);
 
-    const team = await all<{ id: string; name: string; calls: number; reached: number; meetings: number; won: number; monthly: number }>(tx, sql`
-      with c as (select user_id as who, count(*)::int as calls, count(*) filter (where outcome in (${list(CONNECT_OUTCOMES)}))::int as reached from outbound_calls where organization_id = ${org} and ${within(sql`created_at`)} group by 1),
-      m as (select x.who, count(distinct (x.prospect_id, ${day(sql`x.created_at`)}))::int as meetings from ${meetings} where ${within(sql`x.created_at`)} group by 1),
-      w as (select owner_id as who, count(*)::int as won, sum(monthly_cents)::float8 as monthly from outbound_deals where organization_id = ${org} and status = 'won' and ${within(sql`closed_at`)} group by 1)
-      select u.id, u.name, coalesce(c.calls, 0) as calls, coalesce(c.reached, 0) as reached, coalesce(m.meetings, 0) as meetings, coalesce(w.won, 0) as won, coalesce(w.monthly, 0) as monthly
-      from "user" u left join c on c.who = u.id left join m on m.who = u.id left join w on w.who = u.id
-      where (c.who is not null or m.who is not null or w.who is not null)${by(sql`u.id`)} order by monthly desc, meetings desc, calls desc limit 50`);
+    const team = await teamNumbers(tx, { org, tz, from, to: tomorrow, who: mine });
 
     const outcomes = await all<{ outcome: string; n: number }>(tx, sql`select outcome, count(*)::int as n from outbound_calls where organization_id = ${org} and ${within(sql`created_at`)}${by(sql`user_id`)} group by 1`);
     const messages = await all<{ source: string; channel: string; sent: number; opened: number; tapped: number; answered: number }>(tx, sql`select source, channel, count(*)::int as sent, count(*) filter (where opened_at is not null)::int as opened, count(*) filter (where clicked_at is not null)::int as tapped, count(*) filter (where exists (select 1 from outbound_replies y where y.message_id = outbound_messages.id and not y.automatic and not y.mine))::int as answered from outbound_messages where organization_id = ${org} and status = 'sent' and ${within(sql`sent_at`)}${by(sql`user_id`)} group by 1, 2 order by sent desc`);

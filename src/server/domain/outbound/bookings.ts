@@ -23,6 +23,7 @@ import { agencyQuery, assertAgency, assertMember, getProspect, liveAgency, recor
 import { calendarBusy, freshCalendars } from "./calendars";
 import { setLifecycle } from "./deals";
 import { intakeProspect, plainName } from "./intake";
+import { answered } from "./waiting";
 import { deliverMessage, queueMessage } from "./messages";
 import { taxOn } from "./shop";
 
@@ -318,6 +319,7 @@ async function seatOthers(tx: Tx, b: Booking, hostIds: string[]) {
 async function settle(ctx: Ctx, b: Booking, org: typeof organizations.$inferSelect, p: Prospect, note?: string | null) {
   await setLifecycle(ctx, p.id, "meeting");
   await ctx.tx.update(outboundProspects).set({ nextCallAt: null, ...(p.ownerId ? {} : { ownerId: b.hostId }) }).where(eq(outboundProspects.id, p.id));
+  await answered(ctx.tx, org.id, { prospectId: p.id });
   await recordActivity(ctx.tx, ctx.actor, p.id, { kind: "booking", title: `Booked ${b.title}`, detail: [whenWords(b.startsAt, org.timezone), ...b.answers.map((a) => `${a.label}: ${a.answer}`), note].filter(Boolean).join("\n"), link: "/outbound/bookings" });
   await ctx.emit({ type: "outbound.booked", entityType: "outbound_prospect", entityId: p.id, payload: { bookingId: b.id, typeId: b.typeId } });
 }

@@ -56,6 +56,7 @@ export const BASE_FIELDS: FilterField[] = [
   { key: "lastCalledAt", label: "Last called", kind: "days" },
   { key: "createdAt", label: "Added", kind: "days" },
   { key: "consentBasis", label: "Consent", kind: "choice", options: CONSENT_BASES.map((c) => ({ value: c, label: CONSENT_INFO[c].label })) },
+  { key: "waiting", label: "Waiting for an answer", kind: "yesno" },
   { key: "openDeal", label: "Has an open deal", kind: "yesno" },
   { key: "dnc", label: "Do not call", kind: "yesno" },
 ];

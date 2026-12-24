@@ -19,6 +19,7 @@ import { notifyMembersWithPermission, notifyUser } from "../notifications";
 import { isOpenNow, loadSchedulingRules } from "../scheduling";
 import { isLiveAgency, recordActivity, visitorCtx } from "../outbound/gate";
 import { intakeProspect, plainName } from "../outbound/intake";
+import { answered, theyWrote } from "../outbound/waiting";
 
 /**
  * The chat on a business's own website. A visitor leaves their name, a way to reach them and a message; it lands in the
@@ -148,6 +149,7 @@ export async function startChat(slug: unknown, raw: unknown, ip: string | null):
     const p = agency
       ? (await intakeProspect(ctx, { name: v.name, email: who.email, phone: who.phone, source: "Website chat", consentNote: "Wrote in the website chat" })).prospect
       : null;
+    if (p) await theyWrote(tx, org.id, p.id);
     const [c] = await tx.insert(C).values({ ...base, ...link, prospectId: p?.id ?? null }).returning({ id: C.id });
     await tx.insert(messages).values({ organizationId: org.id, conversationId: c.id, direction: "inbound", body: v.body, status: "received", provider: "web", category: "web_chat" });
     if (p) await recordActivity(tx, { organizationId: org.id, userId: null }, p.id, { kind: "form", title: "Wrote in the website chat", detail: v.body, link: `/inbox/${c.id}` });
@@ -175,6 +177,7 @@ export async function visitorWrites(key: unknown, raw: unknown): Promise<ChatLin
   if (!((await rateLimit(`chat:say:${r.c.id}`, 15, 60)) && (await rateLimit(`chat:day:${r.c.id}`, 200, 86400)))) throw precondition(BUSY);
   const org = r.org.id;
   const out = await withSystemTenant({ organizationId: org, userId: null }, async (tx) => {
+    if (r.c.prospectId) await theyWrote(tx, org, r.c.prospectId);
     const [c] = await tx.select({ unread: C.unreadCount }).from(C).where(and(eq(C.id, r.c.id), eq(C.organizationId, org))).for("update");
     if (!c) throw notFound("Chat");
     const [m] = await tx.insert(messages).values({ organizationId: org, conversationId: r.c.id, direction: "inbound", body, status: "received", provider: "web", category: "web_chat" }).returning();
@@ -222,6 +225,7 @@ const recordReply = defineCommand({
   run: async ({ tx, actor, emit }, input) => {
     const [c] = await tx.select().from(C).where(and(eq(C.id, input.conversationId), eq(C.organizationId, actor.organizationId), eq(C.channel, "web")));
     if (!c) throw notFound("Conversation");
+    if (c.prospectId) await answered(tx, actor.organizationId, { prospectId: c.prospectId });
     const [m] = await tx
       .insert(messages)
       .values({ organizationId: actor.organizationId, conversationId: c.id, direction: "outbound", body: input.body, status: "sent", provider: "web", sentBy: actor.userId, category: "web_chat" })

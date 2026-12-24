@@ -11,6 +11,7 @@ import { notifyMembersWithPermission, notifyUser } from "../notifications";
 import { liveAgency, recordActivity, visitorCtx } from "./gate";
 import { stopAddress } from "./messages";
 import { mailKey } from "./people";
+import { answered, theyWrote } from "./waiting";
 
 /**
  * Email replies from prospects. What comes in is somebody else's words: it's kept as plain text, shown as text, and
@@ -77,6 +78,7 @@ export async function takeReply(ev: ReplyEvent): Promise<string> {
       .returning({ id: Y.id });
     if (!row) return null;
     if (own) {
+      await answered(tx, org.id, { prospectId: p.id });
       await recordActivity(tx, { organizationId: org.id, userId: own.userId }, p.id, { kind: "email", title: `${own.name} answered from their own mailbox`, detail: body || null });
       return { p, sent, title: null };
     }
@@ -94,6 +96,7 @@ export async function takeReply(ev: ReplyEvent): Promise<string> {
     const asked = { consentBasis: "inquiry", consentNote: "They emailed us", consentAt: new Date() };
     if (isMain && !p.consentBasis) await tx.update(outboundProspects).set(asked).where(eq(outboundProspects.id, p.id));
     if (person && !person.consentBasis) await tx.update(outboundPeople).set(asked).where(eq(outboundPeople.id, person.id));
+    await theyWrote(tx, org.id, p.id);
     await recordActivity(tx, actor, p.id, { kind: "email", title: `${who} replied by email${doubtful ? ", sender not confirmed" : ""}`, detail: body || null });
     await emit({ type: "outbound.replied", entityType: "outbound_prospect", entityId: p.id, payload: { channel: "email", messageId: sent.id } });
     return { p, sent, title: isMain || person ? `${who} at ${p.company} answered your email` : `${who} answered your email to ${p.company}` };

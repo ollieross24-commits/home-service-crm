@@ -22,6 +22,7 @@ import { agencyQuery, assertAgency, getProspect, isLiveAgency, recordActivity, v
 import { changeTags, targetIds, targetInput } from "./contacts";
 import { assertLinkFile, attachable, readAttached, sharedFileUrl, type FileRef } from "./files";
 import { mailKey, mailStopped, peopleTexted, personByPhone } from "./people";
+import { answered, stoppedBy, theyWrote } from "./waiting";
 import { reportLink } from "./site-checks";
 import { threadHeaders } from "./replies";
 
@@ -245,9 +246,11 @@ export async function deliverMessage(id: string, now = new Date()): Promise<Sent
     }
     if (error) return end("failed", error.slice(0, 500));
     await end("sent", null, { sentAt: new Date(), subject: m.channel === "email" ? subject.text : null, body: text });
-    await withSystemTenant({ organizationId: org.id, userId: null }, (tx) =>
-      recordActivity(tx, { organizationId: org.id, userId: m.userId }, p.id, { kind: m.channel as "sms", title: m.channel === "email" ? `Email: ${subject.text}` : "Text sent", detail: text }),
-    ).catch((e) => console.error(e));
+    await withSystemTenant({ organizationId: org.id, userId: null }, async (tx) => {
+      // Only what a person wrote to them is an answer.
+      if (m.source === "manual" || m.source === "proposal") await answered(tx, org.id, { prospectId: p.id, phone: m.channel === "sms" ? p.phone : null }, m.createdAt);
+      await recordActivity(tx, { organizationId: org.id, userId: m.userId }, p.id, { kind: m.channel as "sms", title: m.channel === "email" ? `Email: ${subject.text}` : "Text sent", detail: text });
+    }).catch((e) => console.error(e));
     return { status: "sent", error: null };
   } catch (e) {
     console.error(e);
@@ -399,11 +402,12 @@ export async function prospectThread(tx: Tx, organizationId: string, prospectId:
 export const logReply = defineCommand({
   name: "outbound.logReply",
   permission: "leads.edit",
-  input: z.object({ prospectId: z.uuid(), body: z.string().trim().max(5000).default("") }),
+  input: z.object({ prospectId: z.uuid(), body: z.string().trim().max(5000).default(""), /** They already had their answer, from somewhere Squall can't see. */ answered: z.boolean().default(false) }),
   run: async (ctx, v) => {
     await assertAgency(ctx.tx, ctx.actor);
     const p = await getProspect(ctx.tx, ctx.actor, v.prospectId);
     await ctx.tx.insert(outboundReplies).values({ organizationId: ctx.actor.organizationId, prospectId: p.id, body: v.body, userId: ctx.actor.userId });
+    await (v.answered ? answered(ctx.tx, ctx.actor.organizationId, { prospectId: p.id }) : theyWrote(ctx.tx, ctx.actor.organizationId, p.id));
     await recordActivity(ctx.tx, ctx.actor, p.id, { kind: "email", title: "They replied by email", detail: v.body || null });
     await ctx.emit({ type: "outbound.replied", entityType: "outbound_prospect", entityId: p.id, payload: { channel: "email" } });
   },
@@ -426,7 +430,11 @@ export async function prospectTexted(tx: Tx, organizationId: string, digits: str
     // "Yes" is also how people answer a question, so it only means START to someone who had stopped texts.
     const consent = word === "stop" ? "opted_out" : word === "start" && p.dndSms ? "opted_in" : null;
     if (consent) await tx.update(outboundProspects).set({ dndSms: consent === "opted_out" }).where(eq(outboundProspects.id, p.id));
-    if (consent === "opted_out") await stopWaiting(tx, organizationId, p.id, "sms");
+    else await theyWrote(tx, organizationId, p.id);
+    if (consent === "opted_out") {
+      await stopWaiting(tx, organizationId, p.id, "sms");
+      await stoppedBy(tx, organizationId, p.id, "sms");
+    }
     // Writing first counts as asking (CASL gives six months), so a person can answer them.
     else if (!p.consentBasis) await tx.update(outboundProspects).set({ consentBasis: "inquiry", consentNote: "They texted us", consentAt: new Date() }).where(eq(outboundProspects.id, p.id));
     await recordActivity(tx, actor, p.id, { kind: "sms", title: consent === "opted_out" ? "Asked not to be texted" : consent === "opted_in" ? "Texts are allowed again" : "They texted", detail: body });
@@ -434,6 +442,7 @@ export async function prospectTexted(tx: Tx, organizationId: string, digits: str
   }
   for (const e of await peopleTexted(tx, organizationId, digits, word)) {
     if (all.some((p) => p.id === e.prospectId)) continue;
+    if (!e.consent) await theyWrote(tx, organizationId, e.prospectId);
     await recordActivity(tx, actor, e.prospectId, { kind: "sms", title: e.consent === "opted_out" ? `${e.name} asked not to be texted` : e.consent === "opted_in" ? `${e.name} can be texted again` : `${e.name} texted`, detail: body });
     if (e.consent !== "opted_out") await tx.execute(sql`insert into domain_events (organization_id, type, entity_type, entity_id, payload) values (${organizationId}, 'outbound.replied', 'outbound_prospect', ${e.prospectId}, '{"channel":"sms"}'::jsonb)`);
   }
@@ -468,6 +477,7 @@ export async function stopAddress(tx: Tx, key: string, how: "with the link" | "b
     else {
       await tx.update(outboundProspects).set({ dndEmail: true }).where(eq(outboundProspects.id, x.prospect_id));
       await stopWaiting(tx, x.org, x.prospect_id, "email");
+      await stoppedBy(tx, x.org, x.prospect_id, "email");
     }
     await recordActivity(tx, { organizationId: x.org, userId: null }, x.prospect_id, { kind: "consent", title: x.person_id ? `${x.who} stopped emails ${how}` : `Stopped emails ${how}` });
   }

@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import { boolean, date, index, integer, jsonb, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { id, timestamps, tstz } from "./_helpers";
 import { organizations } from "./core";
@@ -99,17 +100,37 @@ export const outboundProspects = pgTable(
     /** Do not call: the dialer never offers them and the call button is replaced by a warning. */
     dnc: boolean("dnc").notNull().default(false),
     ownerId: uuid("owner_id").references(() => user.id, { onDelete: "set null" }),
+    /** Since when they've been waiting for an answer: the first thing they wrote that nobody has answered. */
+    waitingSince: tstz("waiting_since"),
     /** The contact list they came in with, so an import can be undone. */
     importId: uuid("import_id").references(() => outboundImports.id, { onDelete: "set null" }),
     ...timestamps(),
   },
   (t) => [
     index("outbound_prospects_import_idx").on(t.importId),
+    index("outbound_prospects_waiting_idx").on(t.organizationId, t.waitingSince).where(sql`${t.waitingSince} is not null`),
     index("outbound_prospects_org_stage_idx").on(t.organizationId, t.stage),
     index("outbound_prospects_next_idx").on(t.organizationId, t.nextCallAt),
     index("outbound_prospects_phone_idx").on(t.organizationId, t.phone),
     index("outbound_prospects_list_idx").on(t.listId),
   ],
+);
+
+/** What each person on the team is aiming for. Zero means no goal for that number. */
+export const outboundGoals = pgTable(
+  "outbound_goals",
+  {
+    id: id(),
+    organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+    userId: uuid("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+    /** Per week, starting on Monday. */
+    dials: integer("dials").notNull().default(0),
+    meetings: integer("meetings").notNull().default(0),
+    /** Recurring revenue won per calendar month. */
+    monthlyCents: integer("monthly_cents").notNull().default(0),
+    ...timestamps(),
+  },
+  (t) => [uniqueIndex("outbound_goals_user_idx").on(t.organizationId, t.userId)],
 );
 
 /** Other people at a prospect. The main contact is on the prospect itself; each of these has their own say about emails and texts. */

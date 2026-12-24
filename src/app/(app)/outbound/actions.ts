@@ -1,7 +1,7 @@
 "use server";
 import { after } from "next/server";
 import { requireActor } from "@/server/auth/context";
-import { addProspect, archiveList, clearLooseFiles, createList, deleteProspect, deleteScript, logCall, saveScript, seedScriptsIfEmpty, setProspectDnc, setProspectStage, updateProspect } from "@/server/domain/outbound";
+import { addProspect, archiveList, clearLooseFiles, createList, deleteProspect, deleteScript, logCall, nothingToAnswer, saveGoals, saveScript, seedScriptsIfEmpty, setProspectDnc, setProspectStage, updateProspect } from "@/server/domain/outbound";
 import { fromResult, safeAction } from "@/server/actions/run";
 import type { ActionState } from "@/lib/action-state";
 import type { Outcome, Stage } from "@/lib/outbound";
@@ -35,6 +35,15 @@ export async function setDncAction(id: string, dnc: boolean): Promise<ActionStat
 
 export async function logCallAction(prospectId: string, outcome: Outcome, note: string, callbackAt: string | null, deal?: { setupFee?: string; monthly?: string }): Promise<ActionState> {
   return safeAction(async () => fromResult(await logCall(await requireActor(), { prospectId, outcome, note, callbackAt, ...deal }), "Logged", ["/outbound", "/outbound/prospects", `/outbound/prospects/${prospectId}`, "/outbound/pipeline", "/dashboard"]));
+}
+
+export async function nothingToAnswerAction(id: string): Promise<ActionState> {
+  return safeAction(async () => fromResult(await nothingToAnswer(await requireActor(), { id }), "Done", ["/outbound", "/outbound/prospects", `/outbound/prospects/${id}`]));
+}
+
+export type GoalForm = { userId: string; dials: string; meetings: string; monthly: string };
+export async function saveGoalsAction(goals: GoalForm[]): Promise<ActionState> {
+  return safeAction(async () => fromResult(await saveGoals(await requireActor(), { goals }), "Goals saved", ["/outbound"]));
 }
 
 export async function createListAction(name: string, niche: string): Promise<ActionState> {

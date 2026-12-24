@@ -9,6 +9,7 @@ import { notFound, precondition } from "../_core/errors";
 import { moneyInput, optText, uuidOrNull } from "../_core/schemas";
 import { DEFAULT_STAGES, STAGES, type Stage } from "@/lib/outbound";
 import { agencyQuery, assertAgency, assertMember, getProspect, recordActivity, type Emit } from "./gate";
+import { answered } from "./waiting";
 
 /** Pipelines, their stages and the deals in them. The prospect's own `stage` always follows its deals. */
 
@@ -91,6 +92,7 @@ export async function moveDealTx(ctx: Ctx, d: Deal, to: { stageId?: string; stat
   const label = status === "won" ? "Won" : status === "lost" ? "Lost" : stage.name;
   await recordActivity(tx, actor, d.prospectId, { kind: "stage", title: `${d.name}: moved to ${label}`, detail: status === "lost" ? to.lostReason ?? null : null });
   await syncProspect(tx, actor.organizationId, d.prospectId);
+  if (status === "lost" && actor.userId) await answered(tx, actor.organizationId, { prospectId: d.prospectId });
   await emitDeal(ctx, status === "won" ? "outbound.deal_won" : status === "lost" ? "outbound.deal_lost" : "outbound.deal_stage", { ...d, stageId: stage.id });
 }
 
@@ -120,6 +122,8 @@ export async function setLifecycle(ctx: Ctx, prospectId: string, stage: Stage, v
     .update(outboundProspects)
     .set({ stage, lostReason: stage === "lost" ? v.lostReason || "Lost" : null, ...(stage === "lost" ? { nextCallAt: null } : {}) })
     .where(and(eq(outboundProspects.id, prospectId), eq(outboundProspects.organizationId, actor.organizationId)));
+  // Somebody read what they wrote and gave up on them.
+  if (stage === "lost" && actor.userId) await answered(tx, actor.organizationId, { prospectId });
 }
 
 export const setProspectStage = defineCommand({

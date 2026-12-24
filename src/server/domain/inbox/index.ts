@@ -125,6 +125,10 @@ export const updateConversation = defineCommand({
       set.assignedTo = to;
     }
     if (input.customerId !== undefined) set.customerId = input.customerId;
+    if (set.status === "closed" && c.prospectId) {
+      const { answered } = await import("../outbound/waiting");
+      await answered(tx, actor.organizationId, { prospectId: c.prospectId });
+    }
     if (Object.keys(set).length) await tx.update(conversations).set(set).where(eq(conversations.id, c.id));
     if (set.assignedTo && set.assignedTo !== actor.userId && set.assignedTo !== c.assignedTo) {
       await emit({ type: "conversation.assigned", entityType: "conversation", entityId: c.id, payload: { assignedTo: set.assignedTo } });
@@ -237,7 +241,9 @@ const recordOutbound = defineCommand({
       .returning({ id: messages.id });
     await tx.update(conversations).set({ lastMessageAt: new Date(), lastMessagePreview: preview(input.body), unreadCount: 0, numberId: num?.id ?? null }).where(eq(conversations.id, conv.id));
     await emit({ type: "sms.queued", entityType: "message", entityId: m.id, payload: { conversationId: conv.id, category: input.category } });
-    return { messageId: m.id, conversationId: conv.id, to: conv.contactPhone, from: num?.e164 ?? null, fromNumberId: num?.providerNumberId ?? null, body: input.body };
+    // A person wrote this to a prospect, so they've had their answer once it's out.
+    const answers = prospect && input.category === "manual" ? normalizePhone(conv.contactPhone) : null;
+    return { messageId: m.id, conversationId: conv.id, to: conv.contactPhone, from: num?.e164 ?? null, fromNumberId: num?.providerNumberId ?? null, body: input.body, answers };
   },
 });
 
@@ -252,7 +258,7 @@ export async function sendSms(actor: Actor, raw: z.input<typeof sendInput>): Pro
   await ensureQuoNumbers(actor.organizationId, actor.userId).catch(() => null);
   const rec = await recordOutbound(actor, raw);
   if (!rec.ok) return rec;
-  const { messageId, conversationId, to, from, fromNumberId, body } = rec.data;
+  const { messageId, conversationId, to, from, fromNumberId, body, answers } = rec.data;
   const db = systemDb();
   const provider = smsProvider();
   const fail = async (status: "not_sent" | "failed", error: string) => {
@@ -268,6 +274,10 @@ export async function sendSms(actor: Actor, raw: z.input<typeof sendInput>): Pro
   try {
     const r = await provider.send({ from, fromNumberId, to, body, apiKey: apiKey ?? undefined });
     await db.update(messages).set({ status: r.status, providerMessageId: r.providerMessageId, provider: provider.name }).where(eq(messages.id, messageId));
+    if (answers) {
+      const { answered } = await import("../outbound/waiting");
+      await withSystemTenant({ organizationId: actor.organizationId, userId: null }, (tx) => answered(tx, actor.organizationId, { phone: answers })).catch((e) => console.error(e));
+    }
     return { ok: true, data: { messageId, conversationId, status: r.status } };
   } catch (e) {
     return fail("failed", e instanceof Error ? e.message : String(e));
