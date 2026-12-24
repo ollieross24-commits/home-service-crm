@@ -1,0 +1,123 @@
+"use client";
+import { useState, useSyncExternalStore, useTransition } from "react";
+import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
+import { Input, Select, Textarea } from "@/components/ui/input";
+import { Alert } from "@/components/ui/misc";
+import { Checkbox } from "@/components/ui/switch";
+import { answerProblem, type PageField } from "@/lib/landing-pages";
+import { submitPageAction } from "@/app/l/actions";
+import { trackLead } from "@/app/f/[publicId]/meta-pixel";
+
+const AUTO: Partial<Record<PageField["kind"], { type?: string; auto?: string }>> = { name: { auto: "name" }, company: { auto: "organization" }, email: { type: "email", auto: "email" }, phone: { type: "tel", auto: "tel" }, website: { type: "text", auto: "url" }, city: { auto: "address-level2" } };
+const never = () => () => {};
+
+/** The form visitors fill in. In the editor it shows the same thing but sends nothing. */
+export function PageFormView({ slug, name, form, orgName, uid, preview }: { slug: string; name: string; form: { fields: PageField[]; button: string; consent: string }; orgName: string; uid: string; preview?: boolean }) {
+  const [pending, start] = useTransition();
+  const [values, setValues] = useState<Record<string, string | string[]>>({});
+  const [agreed, setAgreed] = useState(false);
+  const [errs, setErrs] = useState<Record<string, string[] | undefined>>({});
+  const [msg, setMsg] = useState<string | null>(null);
+  const [thanks, setThanks] = useState<{ title: string; body: string } | null>(null);
+  // Buttons do nothing until the page is running, so a fast tap can't reload it and lose the answers.
+  const ready = useSyncExternalStore(never, () => true, () => false);
+
+  if (thanks)
+    return (
+      <div role="status" className="space-y-1.5">
+        <p className="text-[22px] font-semibold leading-snug">{thanks.title}</p>
+        {thanks.body && <p className="whitespace-pre-wrap text-[15.5px] leading-relaxed text-muted-foreground">{thanks.body}</p>}
+      </div>
+    );
+
+  const submit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (preview) return;
+    const bad = Object.fromEntries(form.fields.flatMap((f) => { const p = answerProblem(f, values[f.id]); return p ? [[f.id, [p]]] : []; }));
+    setErrs(bad);
+    setMsg(null);
+    const first = Object.keys(bad)[0];
+    if (first) return document.getElementById(`${uid}-${first}`)?.focus();
+    const site = String(new FormData(e.currentTarget).get("site_url") ?? "");
+    const q = new URLSearchParams(window.location.search);
+    const utm = (k: string) => q.get(`utm_${k}`) ?? undefined;
+    start(async () => {
+      const r = await submitPageAction(slug, { answers: values, agreed, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, from: { source: utm("source"), medium: utm("medium"), campaign: utm("campaign") }, site });
+      if (!r.ok) {
+        setErrs(r.fieldErrors ?? {});
+        return setMsg(r.message ?? "That didn't go through. Try again.");
+      }
+      trackLead(name);
+      const d = r.data as { go?: string; thanks?: { title: string; body: string } };
+      if (d.go) window.location.assign(d.go);
+      else if (d.thanks) setThanks(d.thanks);
+    });
+  };
+
+  return (
+    <form onSubmit={submit} noValidate className="space-y-4 [&_input]:h-11 [&_input]:text-[16px] [&_label]:text-[14.5px] [&_select]:h-11 [&_select]:text-[16px] [&_textarea]:text-[16px]">
+      {msg && <Alert tone="danger">{msg}</Alert>}
+      {form.fields.map((f) => {
+        const id = `${uid}-${f.id}`;
+        const set = (v: string | string[]) => setValues((x) => ({ ...x, [f.id]: v }));
+        const v = values[f.id] ?? "";
+        if (f.kind === "checks" || (f.kind === "choice" && f.options.length <= 4)) {
+          const many = f.kind === "checks";
+          const on = many ? (Array.isArray(v) ? v : []) : [];
+          return (
+            <fieldset key={f.id} id={id} tabIndex={-1} aria-describedby={errs[f.id] ? `${id}-err` : undefined}>
+              <legend className="mb-1.5 text-[14.5px] font-medium">
+                {f.label}
+                {f.required && <span className="text-danger"> *</span>}
+              </legend>
+              <div className="space-y-2">
+                {f.options.filter(Boolean).map((o) => (
+                  <label key={o} className="flex min-h-7 items-center gap-2.5 text-[15.5px]">
+                    <input type={many ? "checkbox" : "radio"} name={id} className="!size-4 !h-4 accent-[var(--primary)]" checked={many ? on.includes(o) : v === o} onChange={(e) => set(many ? (e.target.checked ? [...on, o] : on.filter((x) => x !== o)) : o)} />
+                    {o}
+                  </label>
+                ))}
+              </div>
+              {errs[f.id] && (
+                <p id={`${id}-err`} className="mt-1 text-[13px] text-danger">
+                  {errs[f.id]![0]}
+                </p>
+              )}
+            </fieldset>
+          );
+        }
+        return (
+          <Field key={f.id} label={f.label} htmlFor={id} required={f.required} error={errs[f.id]}>
+            {f.kind === "long" ? (
+              <Textarea id={id} rows={4} maxLength={4000} value={String(v)} onChange={(e) => set(e.target.value)} />
+            ) : f.kind === "choice" ? (
+              <Select id={id} value={String(v)} onChange={(e) => set(e.target.value)}>
+                <option value="">Choose</option>
+                {f.options.filter(Boolean).map((o) => (
+                  <option key={o}>{o}</option>
+                ))}
+              </Select>
+            ) : (
+              <Input id={id} type={AUTO[f.kind]?.type ?? "text"} autoComplete={AUTO[f.kind]?.auto} maxLength={300} value={String(v)} onChange={(e) => set(e.target.value)} />
+            )}
+          </Field>
+        );
+      })}
+      <div className="hidden" aria-hidden>
+        <label>
+          Leave this empty <input name="site_url" tabIndex={-1} autoComplete="off" />
+        </label>
+      </div>
+      {form.consent && (
+        <label className="flex items-start gap-2.5 text-[14px] leading-snug">
+          <Checkbox checked={agreed} onCheckedChange={(c) => setAgreed(c === true)} className="mt-0.5" /> {form.consent}
+        </label>
+      )}
+      <Button type="submit" size="lg" loading={pending} disabled={!ready} className="h-12 w-full text-[16px]">
+        {form.button || "Send"}
+      </Button>
+      <p className="text-[13px] leading-snug text-muted-foreground">{orgName} gets these details and may reply about your request.</p>
+    </form>
+  );
+}

@@ -617,6 +617,13 @@
       "when": 1798093203974,
       "tag": "0087_outbound_workflows",
       "breakpoints": true
+    },
+    {
+      "idx": 88,
+      "version": "7",
+      "when": 1798094054769,
+      "tag": "0088_outbound_pages",
+      "breakpoints": true
     }
   ]
 }

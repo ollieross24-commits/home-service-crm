@@ -28,6 +28,7 @@ export * from "./contacts";
 export * from "./messages";
 export * from "./bookings";
 export * from "./workflows";
+export * from "./pages";
 
 const phoneField = z
   .string()

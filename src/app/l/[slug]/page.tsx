@@ -1,0 +1,49 @@
+import type { Metadata, Viewport } from "next";
+import { cache } from "react";
+import { headers } from "next/headers";
+import { notFound } from "next/navigation";
+import { after } from "next/server";
+import { BookingFlow } from "@/app/b/[slug]/booking-flow";
+import { MetaPixel } from "@/app/f/[publicId]/meta-pixel";
+import { PageView } from "@/components/landing/page-view";
+import { publicBookingPage } from "@/server/domain/outbound/bookings";
+import { countView, publicPage } from "@/server/domain/outbound/pages";
+
+type Props = { params: Promise<{ slug: string }> };
+const load = cache(publicPage);
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const p = await load((await params).slug);
+  if (!p) return { title: "Page not found", robots: { index: false } };
+  const hero = p.blocks.find((b) => b.type === "hero");
+  const title = (hero?.type === "hero" && hero.heading) || p.name;
+  const description = p.description ?? (hero?.type === "hero" ? hero.sub : undefined);
+  const image = hero?.type === "hero" && hero.image ? `/api/page-image/${hero.image}` : undefined;
+  return { title: { absolute: `${title} | ${p.org.name}` }, description, robots: { index: p.listed, follow: p.listed }, openGraph: { title, description, siteName: p.org.name, type: "website", images: image ? [image] : undefined } };
+}
+
+// Unlike the app, a public page can be zoomed.
+export const viewport: Viewport = { width: "device-width", initialScale: 1, maximumScale: 5, userScalable: true };
+
+const ROBOT = /bot|crawl|spider|slurp|preview|facebookexternalhit|headless|monitor|curl|wget/i;
+
+export default async function LandingPage({ params }: Props) {
+  const p = await load((await params).slug);
+  if (!p) notFound();
+  const h = await headers();
+  const real = !ROBOT.test(h.get("user-agent") ?? "bot") && !h.get("next-router-prefetch") && h.get("purpose") !== "prefetch";
+  if (real) after(() => countView(p.id, p.org.id, p.org.timezone).catch((e) => console.error(e)));
+  const books = Object.fromEntries(await Promise.all(Object.entries(p.books).map(async ([id, slug]) => [id, await publicBookingPage(slug)] as const)));
+  return (
+    <div className="min-h-dvh [&>div]:min-h-dvh">
+      <PageView
+        page={p}
+        booking={(id) => {
+          const f = books[id];
+          return f ? <BookingFlow type={f.type} orgName={f.org.name} orgTimezone={f.org.timezone} known={null} prospect={null} /> : <p className="text-[16px] text-muted-foreground">Booking is closed right now. {p.org.phone ? "Call us instead." : ""}</p>;
+        }}
+      />
+      {p.pixelId && <MetaPixel id={p.pixelId} />}
+    </div>
+  );
+}

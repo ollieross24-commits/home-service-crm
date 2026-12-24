@@ -1,0 +1,229 @@
+import { z } from "zod";
+
+/** Landing pages and forms for outbound. A form is a page that is only its form. Shared by the editor and the public page. */
+
+// ---- The form ----
+
+export const FIELD_KINDS = ["name", "company", "email", "phone", "website", "city", "text", "long", "choice", "checks"] as const;
+export type FieldKind = (typeof FIELD_KINDS)[number];
+/** The first six go on the prospect's own record. The rest are kept as answers, or saved in one of your own fields. */
+export const KIND_INFO: Record<FieldKind, { label: string; name: string }> = {
+  name: { label: "Name", name: "Your name" },
+  company: { label: "Business name", name: "Business name" },
+  email: { label: "Email", name: "Email" },
+  phone: { label: "Phone", name: "Phone" },
+  website: { label: "Website", name: "Website" },
+  city: { label: "City", name: "City" },
+  text: { label: "Short answer", name: "" },
+  long: { label: "Long answer", name: "" },
+  choice: { label: "Pick one", name: "" },
+  checks: { label: "Pick any", name: "" },
+};
+export const RECORD_KINDS: readonly FieldKind[] = ["name", "company", "email", "phone", "website", "city"];
+export const hasOptions = (k: FieldKind) => k === "choice" || k === "checks";
+
+const id = z.string().regex(/^[a-z0-9]{4,12}$/);
+const line = (max: number) => z.string().trim().max(max);
+export const fieldInput = z.object({ id, kind: z.enum(FIELD_KINDS), label: line(200), required: z.boolean(), options: z.array(line(100)).max(30).default([]), saveTo: z.string().regex(/^[a-z0-9_]{0,40}$/).default("") });
+export type PageField = z.infer<typeof fieldInput>;
+export const newField = (kind: FieldKind, rid: string): PageField => ({ id: rid, kind, label: KIND_INFO[kind].name, required: kind === "email" || kind === "name", options: hasOptions(kind) ? ["", ""] : [], saveTo: "" });
+
+const httpsUrl = line(500).refine((v) => !v || /^https:\/\/[^\s"'<>]+$/i.test(v), "Use a full address starting with https://");
+export const formInput = z.object({
+  fields: z.array(fieldInput).max(20, "Use up to 20 questions"),
+  button: line(40),
+  /** Shown beside an unticked box. Ticking it is a clear yes to emails and texts. */
+  consent: line(400),
+  after: z.enum(["thanks", "page", "book", "url"]),
+  thanksTitle: line(120),
+  thanksBody: line(1000),
+  nextPageId: z.union([z.uuid(), z.literal("")]),
+  bookingId: z.union([z.uuid(), z.literal("")]),
+  url: httpsUrl,
+});
+export type PageForm = z.infer<typeof formInput>;
+
+/** What's wrong with one answer, or null. Same rules in the browser and on the server. */
+export function answerProblem(f: PageField, raw: string | string[] | undefined): string | null {
+  const v = Array.isArray(raw) ? raw.join(", ").trim() : (raw ?? "").trim();
+  if (!v) return f.required ? (hasOptions(f.kind) ? "Pick one" : `Enter ${f.kind === "name" ? "your name" : f.kind === "email" ? "your email address" : f.kind === "phone" ? "your phone number" : "an answer"}`) : null;
+  if (f.kind === "email") return z.email().max(200).safeParse(v).success ? null : "Enter a full email address, like name@business.com";
+  if (f.kind === "phone") return v.replace(/\D/g, "").length >= 10 ? null : "Enter a 10-digit phone number";
+  if (f.kind === "choice") return f.options.includes(v) ? null : "Pick one of the choices";
+  if (f.kind === "checks") return (Array.isArray(raw) ? raw : [v]).every((x) => f.options.includes(x)) ? null : "Pick from the choices";
+  return v.length <= (f.kind === "long" ? 4000 : 300) ? null : "That's too long";
+}
+
+// ---- The page ----
+
+export const BLOCK_TYPES = ["hero", "text", "points", "steps", "quote", "faq", "image", "video", "form", "booking", "button"] as const;
+export type BlockType = (typeof BLOCK_TYPES)[number];
+export const BLOCK_INFO: Record<BlockType, string> = { hero: "Opening", text: "Text", points: "What they get", steps: "How it works", quote: "Quote", faq: "Questions", image: "Picture", video: "Video", form: "Form", booking: "Pick a time", button: "Button" };
+
+const items = z.array(z.object({ title: line(160), body: line(600) })).max(12);
+const image = z.union([z.uuid(), z.literal("")]);
+export const blockInput = z.discriminatedUnion("type", [
+  z.object({ id, type: z.literal("hero"), heading: line(160), sub: line(500), button: line(40), side: z.enum(["form", "image", "none"]), image, alt: line(200) }),
+  z.object({ id, type: z.literal("text"), heading: line(160), body: line(5000) }),
+  z.object({ id, type: z.literal("points"), heading: line(160), items }),
+  z.object({ id, type: z.literal("steps"), heading: line(160), items }),
+  z.object({ id, type: z.literal("quote"), body: line(800), name: line(100), role: line(120) }),
+  z.object({ id, type: z.literal("faq"), heading: line(160), items }),
+  z.object({ id, type: z.literal("image"), image, alt: line(200), caption: line(200) }),
+  z.object({ id, type: z.literal("video"), url: line(300).refine((v) => !v || !!videoEmbed(v), "Paste a YouTube or Vimeo link"), title: line(160) }),
+  z.object({ id, type: z.literal("form"), heading: line(160), body: line(500) }),
+  z.object({ id, type: z.literal("booking"), heading: line(160), bookingId: z.union([z.uuid(), z.literal("")]) }),
+  z.object({ id, type: z.literal("button"), label: line(40), url: httpsUrl }),
+]);
+export type Block = z.infer<typeof blockInput>;
+export function newBlock(type: BlockType, rid: string): Block {
+  const pair = [{ title: "", body: "" }, { title: "", body: "" }, { title: "", body: "" }];
+  const make: Record<BlockType, object> = {
+    hero: { heading: "", sub: "", button: "", side: "form", image: "", alt: "" }, text: { heading: "", body: "" }, points: { heading: "", items: pair }, steps: { heading: "", items: pair }, quote: { body: "", name: "", role: "" }, faq: { heading: "", items: pair },
+    image: { image: "", alt: "", caption: "" }, video: { url: "", title: "" }, form: { heading: "", body: "" }, booking: { heading: "", bookingId: "" }, button: { label: "", url: "" },
+  };
+  return { id: rid, type, ...make[type] } as Block;
+}
+export const showsForm = (blocks: Block[]) => blocks.some((b) => b.type === "form" || (b.type === "hero" && b.side === "form"));
+
+/** The player address for a YouTube or Vimeo link, and nothing else. */
+export function videoEmbed(raw: string): string | null {
+  try {
+    const u = new URL(raw);
+    if (u.protocol !== "https:") return null;
+    const host = u.hostname.replace(/^(www|m)\./, "");
+    const yt = host === "youtu.be" ? u.pathname.slice(1) : host === "youtube.com" ? (u.searchParams.get("v") ?? /^\/(?:shorts|embed|live)\/([\w-]+)/.exec(u.pathname)?.[1]) : null;
+    if (yt && /^[\w-]{6,20}$/.test(yt)) return `https://www.youtube-nocookie.com/embed/${yt}`;
+    const vm = host === "vimeo.com" ? /^\/(\d{5,12})/.exec(u.pathname)?.[1] : null;
+    return vm ? `https://player.vimeo.com/video/${vm}?dnt=1` : null;
+  } catch {
+    return null;
+  }
+}
+
+// ---- How it looks ----
+
+export const LOOKS = { light: "White", dark: "Dark", color: "Your color on top" } as const;
+export const TYPES = { plain: "Plain", sign: "Shop sign", slab: "Slab" } as const;
+export const styleInput = z.object({ look: z.enum(["light", "dark", "color"]), type: z.enum(["plain", "sign", "slab"]), accent: z.string().regex(/^#[0-9a-f]{6}$/i, "Pick a color") });
+export type PageStyle = z.infer<typeof styleInput>;
+export const DEFAULT_STYLE: PageStyle = { look: "light", type: "sign", accent: "#0f5e6b" };
+
+const LIGHT = { "--background": "#ffffff", "--surface": "#ffffff", "--surface-2": "#f4f5f6", "--foreground": "#15191e", "--muted-foreground": "#50585f", "--border": "#e1e4e7", "--border-strong": "#bfc5ca", "--danger": "#b3261e", "--danger-soft": "#fdeceb", colorScheme: "light" };
+const DARK = { "--background": "#14181b", "--surface": "#1b2024", "--surface-2": "#20262a", "--foreground": "#f1f3f4", "--muted-foreground": "#b1b9bf", "--border": "#30373c", "--border-strong": "#4b545a", "--danger": "#ff9a90", "--danger-soft": "#40211f", colorScheme: "dark" };
+
+const channel = (hex: string, i: number) => parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16);
+const luminance = (hex: string) => [0, 1, 2].map((i) => channel(hex, i) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)).reduce((s, c, i) => s + c * [0.2126, 0.7152, 0.0722][i], 0);
+export const contrast = (a: string, b: string) => {
+  const [x, y] = [luminance(a), luminance(b)].sort((m, n) => n - m);
+  return (x + 0.05) / (y + 0.05);
+};
+/** The brand color, nudged toward black or white until it can be read as text on the page. */
+export function readableOn(hex: string, bg: string, want = 4.5): string {
+  const to = luminance(bg) > 0.4 ? 0 : 255;
+  let c = hex;
+  for (let t = 0.1; contrast(c, bg) < want && t <= 1; t += 0.1) c = `#${[0, 1, 2].map((i) => Math.round(channel(hex, i) + (to - channel(hex, i)) * t).toString(16).padStart(2, "0")).join("")}`;
+  return c;
+}
+
+/** Black or white, whichever reads better. One of the two always passes on any color. */
+const textOn = (hex: string) => (contrast("#ffffff", hex) >= contrast("#000000", hex) ? "#ffffff" : "#000000");
+
+/** Color tokens for a page, set on its wrapper so the visitor's own dark mode doesn't change your design. */
+export function pageTokens(s: PageStyle): Record<string, string> {
+  const base = s.look === "dark" ? DARK : LIGHT;
+  const bg = base["--background"];
+  // A button must stand out from the page, so a near-white brand color on a white page is darkened.
+  const fill = readableOn(s.accent, bg, 3);
+  const ink = readableOn(s.accent, bg);
+  return { ...base, "--primary": fill, "--primary-hover": fill, "--primary-foreground": textOn(fill), "--primary-soft": base["--surface-2"], "--primary-soft-foreground": base["--foreground"], "--ring": ink, "--page-ink": ink, "--page-accent": s.accent, "--page-on-accent": textOn(s.accent) };
+}
+
+// ---- Checking and starting points ----
+
+export type PageDraft = { kind: "page" | "form"; blocks: Block[]; form: PageForm };
+/** What stops a page from going live, in plain words. */
+export function pageProblem(p: PageDraft): string | null {
+  const form = p.kind === "form" || showsForm(p.blocks);
+  if (p.kind === "page") {
+    if (!p.blocks.length) return "Add something to the page";
+    for (const b of p.blocks) {
+      const what = BLOCK_INFO[b.type];
+      if (b.type === "hero" && !b.heading) return `${what}: write a headline`;
+      if (b.type === "hero" && b.side === "image" && !b.image) return `${what}: add the picture`;
+      if (b.type === "text" && !b.body) return `${what}: write something or remove it`;
+      if ((b.type === "points" || b.type === "steps" || b.type === "faq") && !b.items.some((i) => i.title)) return `${what}: fill in at least one line`;
+      if (b.type === "quote" && (!b.body || !b.name)) return `${what}: add the words and who said them`;
+      if (b.type === "image" && !b.image) return `${what}: add the picture`;
+      if (b.type === "video" && !b.url) return `${what}: paste the link`;
+      if (b.type === "booking" && !b.bookingId) return `${what}: choose a booking page`;
+      if (b.type === "button" && (!b.label || !b.url)) return `${what}: add the words and the address`;
+    }
+  }
+  if (!form) return null;
+  if (!p.form.fields.some((f) => f.kind === "email" || f.kind === "phone")) return "The form needs an email or phone question, so you can answer them";
+  if (!p.form.fields.some((f) => (f.kind === "email" || f.kind === "phone") && f.required)) return "Make the email or phone question required";
+  const bad = p.form.fields.find((f) => !f.label || (hasOptions(f.kind) && f.options.filter(Boolean).length < 2));
+  if (bad) return bad.label ? `"${bad.label}" needs at least two choices` : "One of the form questions has no words";
+  for (const k of RECORD_KINDS) if (p.form.fields.filter((f) => f.kind === k).length > 1) return `Ask for ${KIND_INFO[k].label.toLowerCase()} only once`;
+  if (p.form.after === "page" && !p.form.nextPageId) return "Choose the page they go to after the form";
+  if (p.form.after === "book" && !p.form.bookingId) return "Choose the booking page they go to after the form";
+  if (p.form.after === "url" && !p.form.url) return "Add the address they go to after the form";
+  return null;
+}
+
+const f = (rid: string, kind: FieldKind, required: boolean, over: Partial<PageField> = {}): PageField => ({ ...newField(kind, rid), required, ...over });
+export const startForm = (business: string, over: Partial<PageForm> = {}): PageForm => ({
+  fields: [f("fname1", "name", true), f("femail", "email", true), f("fphone", "phone", false)],
+  button: "Send",
+  consent: `Email and text me about ${business}'s services. I can stop any time.`,
+  after: "thanks",
+  thanksTitle: "Thanks, we got it",
+  thanksBody: "We'll get back to you within one business day.",
+  nextPageId: "",
+  bookingId: "",
+  url: "",
+  ...over,
+});
+
+export type PageTemplate = { key: string; kind: "page" | "form"; name: string; what: string; make: (business: string) => { name: string; blocks: Block[]; form: PageForm } };
+export const TEMPLATES: PageTemplate[] = [
+  {
+    key: "review",
+    kind: "page",
+    name: "Free website review",
+    what: "Offer to look over their site. The form sits beside the headline.",
+    make: (b) => ({
+      name: "Free website review",
+      blocks: [
+        { id: "hero1", type: "hero", heading: "See what your website is costing you in missed jobs", sub: "We'll look over your site the way a homeowner would, then send you a short list of what to fix first.", button: "Send me my review", side: "form", image: "", alt: "" },
+        { id: "points1", type: "points", heading: "What we look at", items: [{ title: "The first five seconds", body: "Whether someone on a phone can tell what you do, where you work and how to reach you." }, { title: "Getting in touch", body: "How many taps it takes to call you or ask for a price." }, { title: "Being found", body: "How you show up when someone nearby searches for the work you do." }] },
+        { id: "steps1", type: "steps", heading: "How it works", items: [{ title: "Send us your address", body: "Fill in the form with your website and the best way to reach you." }, { title: "We go through it", body: "A person looks at it. No automated report." }, { title: "You get the list", body: "Keep it and fix things yourself, or ask us to do it." }] },
+        { id: "faq1", type: "faq", heading: "Fair questions", items: [{ title: "Is it really free?", body: "Yes. If you like what you read, we hope you'll hire us. If not, the list is yours." }, { title: "What if I don't have a website?", body: "Leave the box empty. We'll look at how you show up online without one." }] },
+      ],
+      form: startForm(b, { fields: [f("fname1", "name", true), f("fcomp1", "company", false), f("femail", "email", true), f("fphone", "phone", false), f("fsite1", "website", false)], button: "Send me my review", thanksTitle: "Your review is on its way", thanksBody: "We'll look at your site and email you within two business days." }),
+    }),
+  },
+  {
+    key: "call",
+    kind: "page",
+    name: "Book an intro call",
+    what: "A short page with your free times right on it. Needs a booking page.",
+    make: (b) => ({
+      name: "Book an intro call",
+      blocks: [
+        { id: "hero1", type: "hero", heading: "Fifteen minutes to see if we can help", sub: "Tell us how you get jobs now. We'll tell you plainly whether we'd be worth the money.", button: "Pick a time", side: "none", image: "", alt: "" },
+        { id: "book1", type: "booking", heading: "Pick a time", bookingId: "" },
+        { id: "points1", type: "points", heading: "What we'll talk about", items: [{ title: "Where your work comes from", body: "Referrals, Google, ads, repeat customers." }, { title: "What you'd like more of", body: "Bigger jobs, a certain service, a slow season filled." }, { title: "What it would cost", body: "A real number, on the call." }] },
+      ],
+      form: startForm(b),
+    }),
+  },
+  {
+    key: "contact",
+    kind: "form",
+    name: "Contact form",
+    what: "Only a form, to put on a website you already have.",
+    make: (b) => ({ name: "Contact form", blocks: [], form: startForm(b, { fields: [f("fname1", "name", true), f("fcomp1", "company", false), f("femail", "email", true), f("fphone", "phone", false), f("fmsg01", "long", false, { label: "How can we help?" })] }) }),
+  },
+];

@@ -20,6 +20,20 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-landing-pages",
+    date: "2026-12-24",
+    title: "Landing pages and forms",
+    summary: "For the outbound agency: pages for your ads and links, where whoever fills in the form becomes a prospect.",
+    items: [
+      "Build a page from sections and see it as you type, on a computer or a phone. Three ready-made ones to start from.",
+      "Or make only a form and put it on a website you already have.",
+      "Ask your own questions, then say thanks, let them pick a time, or send them to another page.",
+      "See visits, answers and which ad brought each person.",
+      "A filled-in form can start a workflow, tag them, put them on a call list and alert you.",
+    ],
+    href: "/outbound/pages",
+  },
+  {
     id: "2026-12-outbound-workflows",
     date: "2026-12-24",
     title: "Workflows for prospects",
