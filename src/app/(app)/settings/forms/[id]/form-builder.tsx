@@ -13,6 +13,7 @@ import { EmptyState } from "@/components/ui/misc";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import type { FormField, FormSettings } from "@/server/db/schema";
 import { deleteFormAction, saveFormAction } from "../actions";
+import { PopupCode } from "@/components/crm/popup-code";
 import { DesignEditor } from "./design-editor";
 import { FormPreview } from "./form-preview";
 
@@ -202,7 +203,7 @@ export function FormBuilder({ canEdit, form, urls, sources, submissions, orgName
         </CardBody>
       </Card>
       <Card>
-        <CardHeader title="Put it on your website" description="Save first, then pick one. The form updates on your site automatically when you change it here (options 1 and 2)." />
+        <CardHeader title="Put it on your website" description="Save first, then pick one. The form updates on your site automatically when you change it here (options 1, 2 and 4)." />
         <CardBody className="space-y-4">
           {[
             ["1. Paste this where the form should go (recommended)", "Works on WordPress, Wix (Embed → Custom code), Squarespace (Code block), Shopify and plain HTML. The form appears in your page and sends without leaving it.", scriptCode],
@@ -220,6 +221,11 @@ export function FormBuilder({ canEdit, form, urls, sources, submissions, orgName
               </div>
             </div>
           ))}
+          <div>
+            <p className="text-[13.5px] font-medium">4. Or open it as a pop-up</p>
+            <p className="mb-2.5 text-[12.5px] text-muted-foreground">The form opens over your page, in the look you chose. Needs a site where you can paste a script.</p>
+            <PopupCode id="popup" of={{ form: form.publicId }} script={urls.script} title={s.title || name} color={s.accentColor} />
+          </div>
           <p className="text-[12.5px] text-muted-foreground">
             Direct link: <a className="text-primary hover:underline" href={urls.page} target="_blank" rel="noreferrer">{urls.page}</a> · Developers can also POST JSON to <code>{urls.submit}</code>.
           </p>

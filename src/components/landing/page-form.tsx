@@ -76,6 +76,8 @@ export function PageFormView({ slug, name, form, orgName, uid, preview, from }: 
         return setMsg(r.message ?? "That didn't go through. Try again.");
       }
       trackLead(name);
+      // Opened over another website: the script there needs to know not to offer it again. It says nothing about who.
+      if (window.parent !== window) window.parent.postMessage({ squallForm: "sent" }, "*");
       const d = r.data as { go?: string; thanks?: { title: string; body: string } };
       if (d.go) window.location.assign(d.go);
       else if (d.thanks) setThanks(d.thanks);

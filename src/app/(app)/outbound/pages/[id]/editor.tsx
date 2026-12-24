@@ -2,14 +2,15 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Copy, ExternalLink, MoreHorizontal, QrCode, Trash2 } from "lucide-react";
+import { AppWindow, Copy, ExternalLink, MoreHorizontal, QrCode, Trash2 } from "lucide-react";
 import { QrDialog } from "@/components/crm/qr-dialog";
 import { toast } from "sonner";
 import { PageView, type ViewData } from "@/components/landing/page-view";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardBody } from "@/components/ui/card";
-import { Dialog, DialogContent, DialogFooter } from "@/components/ui/dialog";
+import { PopupCode } from "@/components/crm/popup-code";
+import { Dialog, DialogBody, DialogContent, DialogFooter } from "@/components/ui/dialog";
 import { Dropdown, DropdownContent, DropdownItem, DropdownTrigger } from "@/components/ui/dropdown";
 import { Field } from "@/components/ui/field";
 import { Input, Select, Textarea } from "@/components/ui/input";
@@ -36,6 +37,7 @@ export function Editor({ id, live, savedSlug, start, base, tz, canEdit, org, lis
   const [phone, setPhone] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [qr, setQr] = useState(false);
+  const [popup, setPopup] = useState(false);
   const set = (p: Partial<Draft>) => setV((x) => ({ ...x, ...p }));
   const dirty = JSON.stringify(v) !== saved;
   const problem = pageProblem(v);
@@ -44,7 +46,8 @@ export function Editor({ id, live, savedSlug, start, base, tz, canEdit, org, lis
   const copy = (text: string, what: string) => void navigator.clipboard.writeText(text).then(() => toast.success(`${what} copied`), () => toast.error("Couldn't copy. Select the address instead."));
   // As tall as the longest step, so nothing scrolls inside the frame.
   const steps = stepsOf(v.form.fields).map((s) => s.reduce((n, f) => n + (f.kind === "long" ? 150 : f.kind === "checks" || f.kind === "choice" ? 60 + f.options.length * 36 : 92), 0));
-  const code = `<iframe src="${link}" title="${v.name.replace(/["<>&]/g, "")}" style="width:100%;height:${220 + (steps.length > 1 ? 50 : 0) + Math.max(0, ...steps)}px;border:0"></iframe>`;
+  const tall = 220 + (steps.length > 1 ? 50 : 0) + Math.max(0, ...steps);
+  const code = `<iframe src="${link}" title="${v.name.replace(/["<>&]/g, "")}" style="width:100%;height:${tall}px;border:0"></iframe>`;
 
   const save = (then?: (id: string) => void) =>
     run(
@@ -137,6 +140,11 @@ export function Editor({ id, live, savedSlug, start, base, tz, canEdit, org, lis
                     {live && !isForm && (
                       <DropdownItem onSelect={() => copy(code.replace(/height:\d+px/, "height:900px"), "Code for your site")}>
                         <ExternalLink /> Copy code for a site
+                      </DropdownItem>
+                    )}
+                    {live && savedSlug && isForm && (
+                      <DropdownItem onSelect={() => setPopup(true)}>
+                        <AppWindow /> Pop-up for a site
                       </DropdownItem>
                     )}
                     {live && link && (
@@ -280,6 +288,15 @@ export function Editor({ id, live, savedSlug, start, base, tz, canEdit, org, lis
             </Button>
           </DialogFooter>
         </DialogContent>
+      </Dialog>
+      <Dialog open={popup} onOpenChange={setPopup}>
+        {popup && savedSlug && (
+          <DialogContent title="Pop-up for a site" description="The form opens over the page it's on. Paste the code on any website where you can add a script.">
+            <DialogBody>
+              <PopupCode id="popup" of={{ page: savedSlug, height: tall }} script={`${base}/embed.js`} title={v.name} />
+            </DialogBody>
+          </DialogContent>
+        )}
       </Dialog>
       {qr && link && <QrDialog url={`${link}?utm_source=QR%20code`} name={v.name} hint="Print it on a flyer, a truck or a door hanger. Answers that come in through it are marked QR code." onClose={() => setQr(false)} />}
       {live && link && (

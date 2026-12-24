@@ -20,6 +20,18 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-popup-forms",
+    date: "2026-12-24",
+    title: "Forms that open as a pop-up",
+    summary: "Your website form can open over any page, instead of only sitting on one.",
+    items: [
+      "It opens after a few seconds, after scrolling, when somebody is about to leave, or when they tap a button.",
+      "Whoever closes it isn't asked again for as long as you choose, and whoever sends it in isn't asked again at all.",
+      "Open a form under Settings, Website forms and copy the code from \"Put it on your website\". Outbound forms have it under the three dots.",
+    ],
+    href: "/settings/forms",
+  },
+  {
     id: "2026-12-own-outbound-home",
     date: "2026-12-24",
     title: "Arrange your own Outbound home",
