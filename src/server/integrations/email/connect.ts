@@ -2,6 +2,8 @@ import "server-only";
 import { Resend } from "resend";
 import { clearPlatform, getConnection, removeConnection, saveConnection, setPlatform } from "../credentials";
 import { platformEmail, type OrgEmailDomain, type PlatformEmail } from "./index";
+import { precondition } from "@/server/domain/_core/errors";
+import { turnOffReplies } from "./replies";
 
 /**
  * Connecting Resend. Resend has no "sign in with Resend" for other apps, so the platform owner pastes one API key;
@@ -15,18 +17,21 @@ const DOMAIN = /^(?!-)[a-z0-9-]+(\.[a-z0-9-]+)+$/;
 /** Checks a pasted key against Resend and saves it with the address the platform sends from. */
 export async function connectPlatformEmail(apiKey: string, from: string) {
   const key = apiKey.trim();
-  if (!/^re_[A-Za-z0-9_]+$/.test(key)) throw new Error("That doesn't look like a Resend API key. It starts with re_.");
+  if (!/^re_[A-Za-z0-9_]+$/.test(key)) throw precondition("That doesn't look like a Resend API key. It starts with re_.");
   const address = from.trim();
-  if (!EMAIL.test(address)) throw new Error("Enter the address emails should come from, like hello@yourdomain.com.");
+  if (!EMAIL.test(address)) throw precondition("Enter the address emails should come from, like hello@yourdomain.com.");
   const r = await new Resend(key).domains.list();
-  if (r.error) throw new Error(r.error.message.includes("restricted") ? "This key can only send emails. Create a key with Full access so Squall can set up domains." : `Resend said: ${r.error.message}`);
+  if (r.error) throw precondition(r.error.message.includes("restricted") ? "This key can only send emails. Create a key with Full access so Squall can set up domains." : `Resend said: ${r.error.message}`);
   const domain = address.split("@")[1].toLowerCase();
   const d = r.data?.data.find((x) => x.name === domain);
+  // Replies come in through the old key's account, which may be another one.
+  if ((await platformEmail())?.apiKey !== key) await turnOffReplies();
   await setPlatform("email", { from: address, at: new Date().toISOString() } satisfies PlatformEmail, { apiKey: key });
   return { domain, verified: d?.status === "verified", known: Boolean(d) };
 }
 
 export async function disconnectPlatformEmail() {
+  await turnOffReplies();
   await clearPlatform("email");
 }
 
@@ -41,7 +46,7 @@ export async function platformDomains() {
 /** Adds the platform's own sending domain in Resend (if it isn't there) and returns the DNS records to add. */
 export async function addPlatformDomain() {
   const p = await platformEmail();
-  if (!p) throw new Error("Connect Resend first.");
+  if (!p) throw precondition("Connect Resend first.");
   const domain = p.from.split("@")[1].replace(/>.*$/, "").toLowerCase();
   return ensureDomain(p.apiKey, domain);
 }
@@ -51,12 +56,12 @@ async function ensureDomain(apiKey: string, domain: string) {
   const list = await resend.domains.list();
   const found = list.data?.data.find((d) => d.name === domain);
   const id = found ? found.id : await resend.domains.create({ name: domain }).then((r) => {
-    if (r.error || !r.data) throw new Error(`Resend said: ${r.error?.message ?? "couldn't add the domain"}`);
+    if (r.error || !r.data) throw precondition(`Resend said: ${r.error?.message ?? "couldn't add the domain"}`);
     return r.data.id;
   });
   await resend.domains.verify(id).catch(() => null);
   const got = await resend.domains.get(id);
-  if (got.error || !got.data) throw new Error(`Resend said: ${got.error?.message ?? "couldn't read the domain"}`);
+  if (got.error || !got.data) throw precondition(`Resend said: ${got.error?.message ?? "couldn't read the domain"}`);
   return {
     id,
     name: got.data.name,
@@ -71,11 +76,11 @@ async function ensureDomain(apiKey: string, domain: string) {
  */
 export async function setOrgEmailDomain(organizationId: string, userId: string | null, domain: string, local: string) {
   const p = await platformEmail();
-  if (!p) throw new Error("Email isn't switched on for Squall yet.");
+  if (!p) throw precondition("Email isn't switched on for Squall yet.");
   const name = domain.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "").replace(/^www\./, "");
-  if (!DOMAIN.test(name)) throw new Error("Enter just the domain, like rosswashes.ca.");
+  if (!DOMAIN.test(name)) throw precondition("Enter just the domain, like rosswashes.ca.");
   const box = (local.trim() || "hello").toLowerCase();
-  if (!/^[a-z0-9._+-]+$/.test(box)) throw new Error("The part before the @ can only use letters, numbers and . _ + -");
+  if (!/^[a-z0-9._+-]+$/.test(box)) throw precondition("The part before the @ can only use letters, numbers and . _ + -");
   const d = await ensureDomain(p.apiKey, name);
   const meta: OrgEmailDomain = { domain: d.name, domainId: d.id, local: box, status: d.status, records: d.records };
   await saveConnection(organizationId, "email_domain", meta, null, userId);
@@ -85,7 +90,7 @@ export async function setOrgEmailDomain(organizationId: string, userId: string |
 export async function checkOrgEmailDomain(organizationId: string) {
   const p = await platformEmail();
   const c = await getConnection<OrgEmailDomain>(organizationId, "email_domain");
-  if (!p || !c) throw new Error("Add your domain first.");
+  if (!p || !c) throw precondition("Add your domain first.");
   const d = await ensureDomain(p.apiKey, c.meta.domain);
   const meta: OrgEmailDomain = { ...c.meta, status: d.status, records: d.records };
   await saveConnection(organizationId, "email_domain", meta, undefined, null);

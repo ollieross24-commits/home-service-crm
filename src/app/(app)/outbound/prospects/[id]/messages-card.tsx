@@ -10,6 +10,7 @@ import { Alert } from "@/components/ui/misc";
 import { Select, Textarea } from "@/components/ui/input";
 import { UploadButton } from "@/components/crm/file-upload";
 import { formatInTz } from "@/lib/dates";
+import { answerSubject } from "@/lib/email-reply";
 import { FILE_TYPES, MAX_ATTACHED, MAX_ATTACHED_BYTES, TOO_BIG } from "@/lib/shared-files";
 import { useRun } from "@/lib/use-run";
 import { andList, cn } from "@/lib/utils";
@@ -18,10 +19,10 @@ import { cancelMessageAction, logReplyAction, sendToProspectAction } from "../..
 import type { ProspectFile } from "./files-card";
 import { ChannelTabs, MessageFields, WhenField, type Extras, type Template, type Words } from "../../message-fields";
 
-export type Line = { id: string; channel: "email" | "sms"; out: boolean; subject: string | null; body: string; status: string; error: string | null; at: string; who: string | null; opened: boolean; clicked: boolean; files: string[] };
+export type Line = { id: string; channel: "email" | "sms"; out: boolean; subject: string | null; body: string; status: string; error: string | null; at: string; who: string | null; opened: boolean; clicked: boolean; files: string[]; automatic?: boolean; from?: string | null };
 type Who = { id: string; phone: string; email: string; dndEmail: boolean; dndSms: boolean; consentBasis: string };
 
-export function MessagesCard({ p, items, waiting, conversationId, templates, extras, tz, canEdit, ai, files }: { files: ProspectFile[]; p: Who; items: Line[]; waiting: Line[]; conversationId: string | null; templates: Template[]; extras: Extras; tz: string; canEdit: boolean; ai: boolean }) {
+export function MessagesCard({ p, items, waiting, conversationId, templates, extras, tz, canEdit, ai, files, repliesOn }: { repliesOn: boolean; files: ProspectFile[]; p: Who; items: Line[]; waiting: Line[]; conversationId: string | null; templates: Template[]; extras: Extras; tz: string; canEdit: boolean; ai: boolean }) {
   const { pending, run } = useRun();
   const [drafting, startDraft] = useTransition();
   const [v, setV] = useState<Words>({ channel: p.phone || !p.email ? "sms" : "email", subject: "", body: "" });
@@ -41,6 +42,11 @@ export function MessagesCard({ p, items, waiting, conversationId, templates, ext
       if (r.ok) setV({ ...v, body: (r.data as { text: string }).text });
       else toast.error(r.message ?? "Couldn't write a draft.");
     });
+  const answer = (m: Line) => {
+    setV({ ...v, channel: "email", subject: answerSubject(m.subject) });
+    // The form is there by the time the page has drawn again.
+    requestAnimationFrame(() => document.getElementById("msg-body")?.focus());
+  };
   return (
     <Card>
       <CardHeader
@@ -63,7 +69,11 @@ export function MessagesCard({ p, items, waiting, conversationId, templates, ext
       {reply !== null && (
         <CardBody className="space-y-2 border-b border-border">
           <Textarea aria-label="What they wrote back" rows={3} value={reply} onChange={(e) => setReply(e.target.value)} placeholder="Paste what they wrote" maxLength={5000} autoFocus />
-          <p className="text-[12.5px] text-muted-foreground">Email replies go to your own mailbox. Adding one here keeps the history complete and stops workflows that wait for a reply.</p>
+          <p className="text-[12.5px] text-muted-foreground">
+            {repliesOn
+              ? "Answers to emails you send from here show up by themselves. Add one here when somebody wrote to you another way."
+              : "Email replies go to your own mailbox. Adding one here keeps the history complete and stops workflows that wait for a reply. Squall can also pick them up by itself: the owner switches that on under Settings, Squall admin."}
+          </p>
           <Button size="sm" loading={pending} onClick={() => run(() => logReplyAction(p.id, reply), () => setReply(null))}>
             Add reply
           </Button>
@@ -83,7 +93,7 @@ export function MessagesCard({ p, items, waiting, conversationId, templates, ext
                 <div className={cn("max-w-[85%] whitespace-pre-wrap break-words rounded-xl px-3.5 py-2 text-[13.5px]", bad ? "bg-danger-soft" : m.out ? "bg-primary-soft text-primary-soft-foreground" : "bg-surface-2")}>
                   {m.channel === "email" && (
                     <span className="mb-1 flex items-center gap-1.5 font-medium">
-                      <Mail className="size-3.5 shrink-0" aria-label="Email" /> {m.subject}
+                      <Mail className="size-3.5 shrink-0" aria-label="Email" /> {m.subject ?? "Email"}
                     </span>
                   )}
                   {m.body}
@@ -94,7 +104,13 @@ export function MessagesCard({ p, items, waiting, conversationId, templates, ext
                   ))}
                 </div>
                 <p className={cn("mt-0.5 text-[12px] text-muted-foreground", bad && "text-danger")}>
-                  {bad ? `Didn't send. ${m.error ?? ""}` : [formatInTz(m.at, tz, "MMM d, h:mm a"), m.who, m.clicked ? "tapped a link" : m.opened ? "opened" : null].filter(Boolean).join(", ")}
+                  {bad ? `Didn't send. ${m.error ?? ""}` : [formatInTz(m.at, tz, "MMM d, h:mm a"), m.who, m.automatic ? "automatic reply" : null, m.clicked ? "tapped a link" : m.opened ? "opened" : null].filter(Boolean).join(", ")}
+                  {!m.out && m.files.length > 0 && ". The files are in your own mailbox."}
+                  {!m.out && m.channel === "email" && canEdit && !m.automatic && p.email && (m.from == null || m.from === p.email.toLowerCase()) && !p.dndEmail && p.consentBasis && (
+                    <button type="button" className="ml-2 font-medium text-primary underline-offset-4 hover:underline" onClick={() => answer(m)}>
+                      Answer
+                    </button>
+                  )}
                 </p>
               </div>
             );

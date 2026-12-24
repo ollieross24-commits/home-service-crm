@@ -419,4 +419,5 @@ Maps every requirement in the Master Build Prompt to a status. Statuses: Not sta
 | OB35 | Outbound (agency only) | Files: photos and PDFs on a prospect, attached to an email, never without its file; trigger links that open a file until the link is deleted | Tested (email simulated) |
 | OB36 | Outbound (agency only) | Several people at one prospect: own number, email, consent and stops; switch the main contact; texts and stop links go by person; shown in the dialer, search and export; kept when prospects are merged | Tested (email and texts simulated) |
 | OB37 | Outbound (agency only) | Import a contact list with any columns: match them to fields, own fields and tags, skip or fill in people on file, keep people at one business together, undo; prospects in the top search | Tested |
+| OB38 | Outbound (agency only) | Email replies come in by themselves: shown on the prospect, workflows and notifications, out of office and unsubscribe understood, faked senders marked, answered counts in bulk results and reports | Tested (Resend simulated) |
 | OB12 | AI drafts | Free reply drafts and prospect summaries through the business's own Cloudflare account | Tested |

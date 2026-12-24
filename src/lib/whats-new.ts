@@ -20,6 +20,21 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-email-replies",
+    date: "2026-12-24",
+    title: "Email replies show up by themselves",
+    summary: "When a prospect answers your email, you see it on their page, next to what you wrote.",
+    items: [
+      "Workflows that wait for a reply notice it right away, and whoever wrote the email gets a notification.",
+      "Every answer still reaches your own mailbox, like before.",
+      "Out of office notes are marked and don't count as an answer. A plain \"unsubscribe\" stops their emails.",
+      "Press Answer to write back in the same conversation.",
+      "Bulk emails and reports count who answered.",
+      "It's off until you switch it on under Settings, Squall admin. It uses your Resend account, on the free plan too.",
+    ],
+    href: "/outbound/prospects",
+  },
+  {
     id: "2026-12-import-any-list",
     date: "2026-12-24",
     title: "Import any contact list",

@@ -10,6 +10,7 @@ import { listDemoBusinesses } from "@/server/domain/platform";
 import { homeFor } from "@/lib/industries";
 import { setUpBilling } from "@/server/integrations/billing";
 import { addPlatformDomain, connectPlatformEmail, disconnectPlatformEmail } from "@/server/integrations/email/connect";
+import { testReplies, turnOffReplies, turnOnReplies } from "@/server/integrations/email/replies";
 import { appUrl } from "@/lib/app-url";
 import { sendEmail } from "@/server/integrations/email";
 import { emailLayout } from "@/server/integrations/email/templates";
@@ -70,6 +71,34 @@ export async function disconnectEmailAction(): Promise<ActionState> {
     await disconnectPlatformEmail();
     revalidatePath(PATH);
     return ok("Email disconnected");
+  });
+}
+
+const testSent = ({ to, error }: Awaited<ReturnType<typeof testReplies>>): ActionState =>
+  error ? { ok: false, message: `The test email didn't go out: ${error}. Send any email to ${to} from your own mail app instead.`, at: Date.now() } : ok("Test email sent. This page updates when it arrives.");
+
+export async function turnOnRepliesAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return safeAction(async () => {
+    await requirePlatformOwner(await requireActor());
+    await turnOnReplies(String(formObject(fd).address ?? ""));
+    revalidatePath(PATH);
+    return testSent(await testReplies());
+  });
+}
+
+export async function testRepliesAction(): Promise<ActionState> {
+  return safeAction(async () => {
+    await requirePlatformOwner(await requireActor());
+    return testSent(await testReplies());
+  });
+}
+
+export async function turnOffRepliesAction(): Promise<ActionState> {
+  return safeAction(async () => {
+    await requirePlatformOwner(await requireActor());
+    await turnOffReplies();
+    revalidatePath(PATH);
+    return ok("Replies are off. They still reach your own mailbox.");
   });
 }
 

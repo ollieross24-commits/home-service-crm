@@ -6,6 +6,7 @@ import { courseNames } from "@/server/domain/courses";
 import { listBookingTypes, listLinks, listOutboundLists, listOwners, listPipelines, listScripts, listTags, listWorkflows, prospectDetail } from "@/server/domain/outbound";
 import { aiReady } from "@/server/domain/ai";
 import { clientOfProspect } from "@/server/domain/clients";
+import { replySettings } from "@/server/integrations/email/replies";
 import { can } from "@/server/domain/_core/actor";
 import { PageHeader } from "@/components/ui/misc";
 import { formatInTz } from "@/lib/dates";
@@ -18,7 +19,7 @@ export const metadata: Metadata = { title: "Prospect" };
 export default async function ProspectPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const actor = await requireOutboundPage("leads.view");
-  const [d, lists, owners, pipelines, tags, ai, client, scripts, links, types, workflows, taught] = await Promise.all([prospectDetail(actor, id), listOutboundLists(actor), listOwners(actor), listPipelines(actor), listTags(actor), aiReady(actor.organizationId), clientOfProspect(actor, id), listScripts(actor), listLinks(actor), listBookingTypes(actor), listWorkflows(actor), courseNames(actor)]);
+  const [d, lists, owners, pipelines, tags, ai, client, scripts, links, types, workflows, taught, replies] = await Promise.all([prospectDetail(actor, id), listOutboundLists(actor), listOwners(actor), listPipelines(actor), listTags(actor), aiReady(actor.organizationId), clientOfProspect(actor, id), listScripts(actor), listLinks(actor), listBookingTypes(actor), listWorkflows(actor), courseNames(actor), replySettings()]);
   const p = d.prospect;
   const iso = <T extends { at: Date }>(m: T) => ({ ...m, at: m.at.toISOString() });
   return (
@@ -37,6 +38,7 @@ export default async function ProspectPage({ params }: { params: Promise<{ id: s
         pipelines={pipelines}
         allTags={tags.map((t) => t.tag)}
         ai={ai}
+        repliesOn={Boolean(replies?.checkedAt)}
         client={client}
         files={d.files.map((f) => ({ ...f, at: f.at.toISOString() }))}
         people={d.people.map((e) => ({ id: e.id, name: e.name, title: e.title ?? "", phone: e.phone ?? "", email: e.email ?? "", dnc: e.dnc, stopped: [e.dndEmail ? "emails" : null, e.dndSms ? "texts" : null].flatMap((x) => x ?? []) }))}

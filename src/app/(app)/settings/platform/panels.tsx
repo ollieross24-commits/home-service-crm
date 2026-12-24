@@ -1,5 +1,6 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { ActionForm, FormError, SubmitButton } from "@/components/action-form";
 import { TextField } from "@/components/form-fields";
 import { RunButton } from "@/components/run-button";
@@ -7,7 +8,7 @@ import { DnsRecords, type DnsRecord } from "@/components/dns-records";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { switchBusinessAction } from "@/app/businesses/actions";
-import { addEmailDomainAction, connectEmailAction, createDemoAction, deleteDemoAction, disconnectEmailAction, sendTestEmailAction, setUpBillingAction } from "./actions";
+import { addEmailDomainAction, connectEmailAction, createDemoAction, deleteDemoAction, disconnectEmailAction, sendTestEmailAction, setUpBillingAction, testRepliesAction, turnOffRepliesAction, turnOnRepliesAction } from "./actions";
 
 export function BillingSetup({ ready, mode, keyPresent, plans, savedAt }: { ready: boolean; mode: string; keyPresent: boolean; plans: { name: string; people: string; price: string }[]; savedAt: string | null }) {
   return (
@@ -111,6 +112,81 @@ export function SharedEmail({ connected, from, fromEnv, domains, gmail }: { conn
             </RunButton>
             <DnsRecords records={records} />
           </div>
+        )}
+      </CardBody>
+    </Card>
+  );
+}
+
+/** Looks for the test email every few seconds, for as long as somebody is likely to be watching. */
+function useWaiting(waiting: boolean) {
+  const router = useRouter();
+  useEffect(() => {
+    if (!waiting) return;
+    let left = 30;
+    const t = setInterval(() => {
+      if (--left <= 0) clearInterval(t);
+      if (!document.hidden) router.refresh();
+    }, 4000);
+    return () => clearInterval(t);
+  }, [waiting, router]);
+}
+
+export function EmailReplies({ canSend, state }: { canSend: boolean; state: { domain: string; test: string; on: boolean } | null }) {
+  useWaiting(!!state && !state.on);
+  return (
+    <Card>
+      <CardHeader
+        title="Email replies"
+        description="When a prospect answers an email you sent from Squall, the answer shows on their page, stops workflows that wait for a reply, and still reaches your own mailbox."
+        actions={state?.on ? <Badge tone="success">On</Badge> : state ? <Badge tone="warning">Waiting for the test</Badge> : <Badge tone="neutral">Off</Badge>}
+      />
+      <CardBody className="space-y-4 text-[13.5px]">
+        {state ? (
+          <>
+            <p>
+              {state.on ? (
+                <>
+                  Emails to prospects list <span className="font-medium">{state.domain}</span> as a second reply address, after your own. Emails sent before you switched this on don&apos;t have it.
+                </>
+              ) : (
+                <>
+                  A test email is on its way to <span className="break-all font-medium">{state.test}</span>. When it comes back, replies are on. If nothing happens within a few minutes, check the address in Resend, or send any email there yourself.
+                </>
+              )}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {!state.on && (
+                <RunButton run={testRepliesAction} variant="secondary">
+                  Send another test
+                </RunButton>
+              )}
+              <RunButton run={turnOffRepliesAction} variant={state.on ? "secondary" : "ghost"} confirm="Turn off email replies? Answers still reach your own mailbox, but not Squall.">
+                Turn off
+              </RunButton>
+            </div>
+          </>
+        ) : !canSend ? (
+          <p className="text-muted-foreground">Connect Resend above first. It receives the replies, on its free plan too.</p>
+        ) : (
+          <ActionForm action={turnOnRepliesAction} className="space-y-3">
+            <FormError />
+            <ol className="list-decimal space-y-1 pl-5 text-muted-foreground">
+              <li>
+                Open{" "}
+                <a href="https://resend.com/emails" target="_blank" rel="noreferrer" className="text-primary underline-offset-4 hover:underline">
+                  Emails in Resend
+                </a>{" "}
+                and pick the Receiving tab.
+              </li>
+              <li>Under the button with three dots, choose Receiving address. Copy it and paste it here.</li>
+            </ol>
+            <TextField name="address" label="Receiving address" placeholder="anything@yourid.resend.app" autoComplete="off" spellCheck={false} required />
+            <p className="text-[12.5px] text-muted-foreground">Resend counts every email that comes in like one that goes out. Its free plan covers 100 a day and 3,000 a month together. When those are used up, Squall&apos;s own emails don&apos;t go out either until the next day or month. It also covers one webhook, which this uses.</p>
+            <div className="flex justify-end">
+              <SubmitButton>Turn on replies</SubmitButton>
+            </div>
+          </ActionForm>
         )}
       </CardBody>
     </Card>

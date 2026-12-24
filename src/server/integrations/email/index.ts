@@ -17,6 +17,8 @@ export type SendEmailInput = {
   entityType?: string;
   entityId?: string;
   replyTo?: string;
+  /** A second address replies go to, next to the business's own, so Squall gets a copy. */
+  alsoReplyTo?: string;
   /** Extra headers, such as List-Unsubscribe. */
   headers?: Record<string, string>;
   /** Files sent with the email (a signed agreement as a PDF). Not kept in the email log. */
@@ -132,17 +134,19 @@ export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult>
 
   const provider = sender.transport.kind;
   try {
-    const replyTo = input.replyTo ?? sender.replyTo;
+    // The business's own address stays first: a mail app that only uses one still reaches them.
+    const main = input.replyTo ?? sender.replyTo;
+    const replyTo = input.alsoReplyTo ? [main ?? bare(sender.from), input.alsoReplyTo] : main ? [main] : undefined;
     let providerMessageId: string | null = null;
     if (sender.transport.kind === "resend") {
       const res = await new Resend(sender.transport.apiKey).emails.send({ from: sender.from, to: input.to, subject: input.subject, html: input.html, text: input.text, replyTo, headers: input.headers, attachments: input.attachments?.map((a) => ({ filename: a.filename, content: a.content })) });
       if (res.error) throw new Error(res.error.message);
       providerMessageId = res.data?.id ?? null;
     } else if (sender.transport.kind === "gmail_api") {
-      providerMessageId = await sendViaGmail(sender.transport.organizationId, sender.transport.refreshToken, sender.transport.email, { from: sender.from, to: input.to, subject: input.subject, html: input.html, text: input.text, replyTo, headers: input.headers, attachments: input.attachments });
+      providerMessageId = await sendViaGmail(sender.transport.organizationId, sender.transport.refreshToken, sender.transport.email, { from: sender.from, to: input.to, subject: input.subject, html: input.html, text: input.text, replyTo: replyTo?.join(", "), headers: input.headers, attachments: input.attachments });
     } else {
       const mail = nodemailer.createTransport({ service: "gmail", auth: { user: sender.transport.user, pass: sender.transport.pass } });
-      const info = await mail.sendMail({ from: sender.from, to: input.to, subject: input.subject, html: input.html, text: input.text, replyTo, headers: input.headers, attachments: input.attachments });
+      const info = await mail.sendMail({ from: sender.from, to: input.to, subject: input.subject, html: input.html, text: input.text, replyTo: replyTo?.join(", "), headers: input.headers, attachments: input.attachments });
       providerMessageId = info.messageId ?? null;
     }
     await db

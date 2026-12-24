@@ -49,6 +49,8 @@ Note: the "Quo MCP connection" lets *Claude* talk to Quo in a chat session. The 
 
 Transactional (estimates, invoices, receipts, reminders) and marketing (campaigns, with unsubscribe link and sender identification per CASL). Bounce/complaint webhooks suppress addresses.
 
+Replies to outbound emails can come in too (Settings, Squall admin, Email replies). Squall makes one `email.received` webhook in the platform's Resend account pointing at `/api/webhooks/email-replies`, and adds `reply-<code>@<id>.resend.app` as a second Reply-To after the business's own address. Received emails count toward the same Resend quota as sent ones. **Unverified against live Resend**: it follows their documentation and is covered by simulated tests. The built-in test email shows whether it works.
+
 ## Google Maps
 
 Geocoding addresses on save (cached), Maps/Satellite/Street View on canvassing, Drawing for territories, Directions for route + distance. Costs are usage-based — budget alerts recommended.

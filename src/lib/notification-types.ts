@@ -13,6 +13,7 @@ export const NOTIFICATION_TYPES: NotificationType[] = [
   { key: "outbound.booked", label: "A prospect books, moves or cancels a meeting with me", group: "Sales", perm: ["leads.edit"], defaultEmail: true },
   { key: "outbound.form", label: "Someone fills in one of our forms or landing pages", group: "Sales", perm: ["leads.edit"], defaultEmail: true },
   { key: "outbound.proposal", label: "A prospect opens, signs or turns down my proposal", group: "Sales", perm: ["leads.edit"], defaultEmail: true },
+  { key: "outbound.reply", label: "A prospect answers my email", group: "Sales", perm: ["leads.edit"], defaultEmail: false },
   { key: "outbound.report", label: "A prospect opens the website report I sent", group: "Sales", perm: ["leads.edit"], defaultEmail: false },
   { key: "outbound.workflow", label: "A workflow alerts me about a prospect", group: "Sales", perm: ["leads.edit"], defaultEmail: true },
   { key: "course.finished", label: "Someone finishes a course", group: "Sales", perm: ["leads.view"] },

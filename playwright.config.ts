@@ -32,7 +32,8 @@ export default defineConfig({
     reuseExistingServer: true,
     timeout: 180_000,
     // Test-only Quo webhook signing secret so the inbox test can post signed webhooks.
+    // Emails go to a stand-in that a test starts itself, never to the real Resend.
     // Made-up Stripe keys: pages that take cards show up, and nothing can really be charged.
-    env: { QUO_WEBHOOK_SECRET: "ZTJlLW9ubHktcXVvLXNlY3JldA==", STRIPE_SECRET_KEY: "sk_test_e2e_made_up", STRIPE_WEBHOOK_SECRET: "whsec_e2e_made_up", ...env, NEXT_TELEMETRY_DISABLED: "1" },
+    env: { QUO_WEBHOOK_SECRET: "ZTJlLW9ubHktcXVvLXNlY3JldA==", STRIPE_SECRET_KEY: "sk_test_e2e_made_up", STRIPE_WEBHOOK_SECRET: "whsec_e2e_made_up", RESEND_BASE_URL: "http://localhost:3199", ...env, NEXT_TELEMETRY_DISABLED: "1" },
   },
 });

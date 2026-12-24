@@ -2,9 +2,10 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { and, asc, desc, eq, getTableColumns, inArray, lte, sql } from "drizzle-orm";
-import { conversations, files, messages, organizations, outboundBookingTypes, outboundCampaigns, outboundLinks, outboundMessages, outboundPeople, outboundProspects, user } from "@/server/db/schema";
+import { conversations, files, messages, organizations, outboundBookingTypes, outboundCampaigns, outboundLinks, outboundMessages, outboundPeople, outboundProspects, outboundReplies, user } from "@/server/db/schema";
 import { systemDb, withSystemTenant, type Tx } from "@/server/db/client";
 import { sendEmail } from "@/server/integrations/email";
+import { newReplyAddress } from "@/server/integrations/email/replies";
 import { courseVars, liveCourseKeys } from "../courses";
 import { readSignedId, shortId, signId } from "@/server/security/signed";
 import { appUrl } from "@/lib/app-url";
@@ -22,6 +23,7 @@ import { changeTags, targetIds, targetInput } from "./contacts";
 import { assertLinkFile, attachable, readAttached, sharedFileUrl, type FileRef } from "./files";
 import { mailKey, mailStopped, peopleTexted, personByPhone } from "./people";
 import { reportLink } from "./site-checks";
+import { threadHeaders } from "./replies";
 
 /**
  * Texts and emails to prospects. Everything goes through one row in outbound_messages: written first, claimed once,
@@ -217,7 +219,8 @@ export async function deliverMessage(id: string, now = new Date()): Promise<Sent
     } else {
       const links = linksIn(body.text);
       const own = `${appUrl()}/go/`;
-      await db.update(M).set({ links }).where(eq(M.id, m.id));
+      const back = await newReplyAddress();
+      await db.update(M).set({ links, sentTo: p.email!.toLowerCase(), replyCode: back?.code ?? null }).where(eq(M.id, m.id));
       const attachments = await readAttached(org.id, p.id, m.files);
       if (!attachments) return end("failed", "A file on it was deleted, so it didn't go out");
       const pitch = m.source !== "booking";
@@ -229,10 +232,14 @@ export async function deliverMessage(id: string, now = new Date()): Promise<Sent
         category: "outbound",
         entityType: "outbound_message",
         entityId: m.id,
+        alsoReplyTo: back?.address,
         attachments: attachments.length ? attachments : undefined,
         html: emailHtml(org, { look: lookOf(org, automatic || m.source === "booking"), body: body.text, href, ask: pitch, stop: stopUrl(org.id, p.email!), end: `<img src="${own}o/${shortId(m.id)}" width="1" height="1" alt="">` }),
         text: `${text}\n\n${signature(org).join(", ")}${pitch ? `\nStop these emails: ${stopUrl(org.id, p.email!)}` : ""}`,
-        headers: pitch ? { "List-Unsubscribe": `<${stopUrl(org.id, p.email!)}/now>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } : undefined,
+        headers: {
+          ...(await threadHeaders(db as unknown as Tx, org.id, p.id, p.email!, subject.text)),
+          ...(pitch ? { "List-Unsubscribe": `<${stopUrl(org.id, p.email!)}/now>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } : {}),
+        },
       });
       if (r.status !== "sent") error = r.error ?? "It didn't go out";
     }
@@ -346,7 +353,7 @@ export const listBulk = (actor: Actor) =>
   agencyQuery(actor, "leads.view", async (tx) => {
     const n = (cond: string) => sql<number>`(select count(*)::int from outbound_messages m where m.campaign_id = "outbound_campaigns"."id" and ${sql.raw(cond)})`;
     return tx
-      .select({ id: outboundCampaigns.id, name: outboundCampaigns.name, channel: outboundCampaigns.channel, subject: outboundCampaigns.subject, subjectB: outboundCampaigns.subjectB, body: outboundCampaigns.body, sendAt: outboundCampaigns.sendAt, canceledAt: outboundCampaigns.canceledAt, waiting: n("m.status in ('scheduled','sending')"), sent: n("m.status = 'sent'"), opened: n("m.opened_at is not null"), clicked: n("m.clicked_at is not null"), failed: n("m.status = 'failed'"), skipped: n("m.status = 'skipped'"), sentB: n("m.status = 'sent' and m.variant = 'b'"), openedB: n("m.opened_at is not null and m.variant = 'b'"), clickedB: n("m.clicked_at is not null and m.variant = 'b'") })
+      .select({ id: outboundCampaigns.id, name: outboundCampaigns.name, channel: outboundCampaigns.channel, subject: outboundCampaigns.subject, subjectB: outboundCampaigns.subjectB, body: outboundCampaigns.body, sendAt: outboundCampaigns.sendAt, canceledAt: outboundCampaigns.canceledAt, waiting: n("m.status in ('scheduled','sending')"), sent: n("m.status = 'sent'"), opened: n("m.opened_at is not null"), clicked: n("m.clicked_at is not null"), answered: n("exists (select 1 from outbound_replies y where y.message_id = m.id and not y.automatic and not y.mine)"), failed: n("m.status = 'failed'"), skipped: n("m.status = 'skipped'"), sentB: n("m.status = 'sent' and m.variant = 'b'"), openedB: n("m.opened_at is not null and m.variant = 'b'"), clickedB: n("m.clicked_at is not null and m.variant = 'b'"), answeredB: n("m.variant = 'b' and exists (select 1 from outbound_replies y where y.message_id = m.id and not y.automatic and not y.mine)") })
       .from(outboundCampaigns)
       .where(eq(outboundCampaigns.organizationId, actor.organizationId))
       .orderBy(desc(outboundCampaigns.createdAt))
@@ -356,7 +363,7 @@ export const listBulk = (actor: Actor) =>
 export const bulkPeople = (actor: Actor, campaignId: string) =>
   agencyQuery(actor, "leads.view", (tx) =>
     tx
-      .select({ id: M.id, prospectId: M.prospectId, company: outboundProspects.company, variant: M.variant, status: M.status, error: M.error, sentAt: M.sentAt, openedAt: M.openedAt, clickedAt: M.clickedAt })
+      .select({ id: M.id, prospectId: M.prospectId, company: outboundProspects.company, variant: M.variant, status: M.status, error: M.error, sentAt: M.sentAt, openedAt: M.openedAt, clickedAt: M.clickedAt, answered: sql<boolean>`exists (select 1 from outbound_replies y where y.message_id = ${M.id} and not y.automatic and not y.mine)` })
       .from(M)
       .innerJoin(outboundProspects, eq(outboundProspects.id, M.prospectId))
       .where(and(eq(M.organizationId, actor.organizationId), eq(M.campaignId, campaignId)))
@@ -366,9 +373,9 @@ export const bulkPeople = (actor: Actor, campaignId: string) =>
 
 // ---- The conversation ----
 
-export type ThreadItem = { id: string; channel: Channel; out: boolean; subject: string | null; body: string; status: string; error: string | null; at: Date; who: string | null; opened: boolean; clicked: boolean; files: string[] };
+export type ThreadItem = { id: string; channel: Channel; out: boolean; subject: string | null; body: string; status: string; error: string | null; at: Date; who: string | null; opened: boolean; clicked: boolean; files: string[]; /** An out of office note. */ automatic?: boolean; /** The address it came from, when that's certain enough to answer. */ from?: string | null };
 
-/** Texts both ways and emails out, oldest first, then what's waiting to go. */
+/** Texts and emails both ways, oldest first, then what's waiting to go. */
 export async function prospectThread(tx: Tx, organizationId: string, prospectId: string): Promise<{ conversationId: string | null; items: ThreadItem[]; waiting: ThreadItem[] }> {
   // The main contact's own conversation. Texts with other people there are in the inbox.
   const [conv] = await tx
@@ -382,11 +389,13 @@ export async function prospectThread(tx: Tx, organizationId: string, prospectId:
   const rows = await tx.select({ m: M, who: user.name }).from(M).leftJoin(user, eq(user.id, M.userId)).where(and(eq(M.organizationId, organizationId), eq(M.prospectId, prospectId), sql`(${M.status} in ('scheduled','sending') or (${M.channel} = 'email' and ${M.status} in ('sent','failed')))`)).orderBy(desc(M.createdAt)).limit(50);
   const mine = rows.map(({ m, who }): ThreadItem => ({ id: m.id, channel: m.channel as Channel, out: true, subject: m.subject, body: plainWords(m.body), status: m.status, error: m.error, at: m.sentAt ?? m.sendAt, who, opened: !!m.openedAt, clicked: !!m.clickedAt, files: m.files.map((f) => f.name) }));
   const texts = sms.map(({ m, who }): ThreadItem => ({ id: m.id, channel: "sms", out: m.direction === "outbound", subject: null, body: m.body || (m.media.length ? "Sent a photo" : ""), status: m.status, error: m.error, at: m.createdAt, who, opened: false, clicked: false, files: [] }));
+  const back = await tx.select({ r: outboundReplies, by: user.name }).from(outboundReplies).leftJoin(user, eq(user.id, outboundReplies.userId)).where(and(eq(outboundReplies.organizationId, organizationId), eq(outboundReplies.prospectId, prospectId))).orderBy(desc(outboundReplies.createdAt)).limit(50);
+  const replies = back.map(({ r, by }): ThreadItem => ({ id: r.id, channel: "email", out: r.mine, subject: r.subject, body: r.body || "There are no words in it. The email itself is in your own mailbox.", status: "received", error: null, at: r.createdAt, from: r.doubtful ? "" : r.fromEmail, who: r.mine ? `${r.fromName}, from their own mailbox` : r.fromEmail ? [r.fromName, r.fromEmail, r.doubtful ? "sender not confirmed" : null].filter(Boolean).join(", ") : by && `typed in by ${by}`, opened: false, clicked: false, files: r.files, automatic: r.automatic }));
   const time = (a: ThreadItem, b: ThreadItem) => a.at.getTime() - b.at.getTime();
-  return { conversationId: conv?.id ?? null, items: [...texts, ...mine.filter((m) => !["scheduled", "sending"].includes(m.status))].sort(time).slice(-50), waiting: mine.filter((m) => ["scheduled", "sending"].includes(m.status)).sort(time) };
+  return { conversationId: conv?.id ?? null, items: [...texts, ...replies, ...mine.filter((m) => !["scheduled", "sending"].includes(m.status))].sort(time).slice(-50), waiting: mine.filter((m) => ["scheduled", "sending"].includes(m.status)).sort(time) };
 }
 
-/** Email replies land in the sender's own mailbox, which Squall can't read. This writes one down here. */
+/** For a reply Squall didn't get: replies aren't switched on, or they wrote to another address. */
 export const logReply = defineCommand({
   name: "outbound.logReply",
   permission: "leads.edit",
@@ -394,6 +403,7 @@ export const logReply = defineCommand({
   run: async (ctx, v) => {
     await assertAgency(ctx.tx, ctx.actor);
     const p = await getProspect(ctx.tx, ctx.actor, v.prospectId);
+    await ctx.tx.insert(outboundReplies).values({ organizationId: ctx.actor.organizationId, prospectId: p.id, body: v.body, userId: ctx.actor.userId });
     await recordActivity(ctx.tx, ctx.actor, p.id, { kind: "email", title: "They replied by email", detail: v.body || null });
     await ctx.emit({ type: "outbound.replied", entityType: "outbound_prospect", entityId: p.id, payload: { channel: "email" } });
   },
@@ -431,39 +441,43 @@ export async function prospectTexted(tx: Tx, organizationId: string, digits: str
 
 // ---- Stop link ----
 
-/** Everybody with the address behind a stop link. */
-async function behindStop(token: string) {
-  const key = readSignedId("stop", token)?.replaceAll("-", "");
-  if (!key) return null;
-  const rows = await systemDb().execute<{ org: string; business: string; prospect_id: string; person_id: string | null; who: string | null; stopped: boolean }>(sql`
+const stopKey = (token: string) => readSignedId("stop", token);
+
+/** Everybody with the address behind a key. */
+async function behindKey(tx: Tx, key: string) {
+  const rows = await tx.execute<{ org: string; business: string; prospect_id: string; person_id: string | null; who: string | null; stopped: boolean }>(sql`
     select o.id as org, o.name as business, x.* from (
-      select organization_id, id as prospect_id, null::uuid as person_id, contact_name as who, dnd_email as stopped from outbound_prospects where md5(organization_id::text || ':' || lower(email)) = ${key}
-      union all select organization_id, prospect_id, id, name, dnd_email from outbound_people where md5(organization_id::text || ':' || lower(email)) = ${key}) x
+      select organization_id, id as prospect_id, null::uuid as person_id, contact_name as who, dnd_email as stopped from outbound_prospects where md5(organization_id::text || ':' || lower(email)) = ${key.replaceAll("-", "")}
+      union all select organization_id, prospect_id, id, name, dnd_email from outbound_people where md5(organization_id::text || ':' || lower(email)) = ${key.replaceAll("-", "")}) x
     join organizations o on o.id = x.organization_id`);
   return [...rows];
 }
 
 /** Nobody left with the address means nothing can be sent to it any more. */
 export async function stopInfo(token: string): Promise<{ stopped: boolean; orgName: string | null } | null> {
-  const all = await behindStop(token);
-  return all && { stopped: all.every((x) => x.stopped), orgName: all[0]?.business ?? null };
+  const key = stopKey(token);
+  if (!key) return null;
+  const all = await behindKey(systemDb() as unknown as Tx, key);
+  return { stopped: all.every((x) => x.stopped), orgName: all[0]?.business ?? null };
+}
+
+/** Stops emails to one address, on every record that has it. */
+export async function stopAddress(tx: Tx, key: string, how: "with the link" | "by email") {
+  for (const x of (await behindKey(tx, key)).filter((r) => !r.stopped)) {
+    if (x.person_id) await tx.update(outboundPeople).set({ dndEmail: true }).where(eq(outboundPeople.id, x.person_id));
+    else {
+      await tx.update(outboundProspects).set({ dndEmail: true }).where(eq(outboundProspects.id, x.prospect_id));
+      await stopWaiting(tx, x.org, x.prospect_id, "email");
+    }
+    await recordActivity(tx, { organizationId: x.org, userId: null }, x.prospect_id, { kind: "consent", title: x.person_id ? `${x.who} stopped emails ${how}` : `Stopped emails ${how}` });
+  }
 }
 
 export async function stopEmails(token: string): Promise<boolean> {
-  const all = await behindStop(token);
-  if (!all) return false;
-  const going = all.filter((x) => !x.stopped);
-  if (going.length)
-    await withSystemTenant({ organizationId: going[0].org, userId: null }, async (tx) => {
-      for (const x of going) {
-        if (x.person_id) await tx.update(outboundPeople).set({ dndEmail: true }).where(eq(outboundPeople.id, x.person_id));
-        else {
-          await tx.update(outboundProspects).set({ dndEmail: true }).where(eq(outboundProspects.id, x.prospect_id));
-          await stopWaiting(tx, x.org, x.prospect_id, "email");
-        }
-        await recordActivity(tx, { organizationId: x.org, userId: null }, x.prospect_id, { kind: "consent", title: x.person_id ? `${x.who} stopped emails with the link` : "Stopped emails with the link" });
-      }
-    });
+  const key = stopKey(token);
+  if (!key) return false;
+  const [first] = await behindKey(systemDb() as unknown as Tx, key);
+  if (first) await withSystemTenant({ organizationId: first.org, userId: null }, (tx) => stopAddress(tx, key, "with the link"));
   return true;
 }
 

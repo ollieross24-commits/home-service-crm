@@ -1,5 +1,5 @@
 // Texts and emails to outbound prospects: one at a time, on a timer, in bulk or from a workflow, plus trigger links.
-import { index, integer, jsonb, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { boolean, index, integer, jsonb, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import type { ProspectRule } from "@/lib/outbound-filters";
 import { id, timestamps, tstz } from "./_helpers";
 import { user } from "./auth";
@@ -70,6 +70,9 @@ export const outboundMessages = pgTable(
     openCount: integer("open_count").notNull().default(0),
     clickedAt: tstz("clicked_at"),
     clickCount: integer("click_count").notNull().default(0),
+    /** The address an email went to, and the code in its reply address. Both are set when it leaves. */
+    sentTo: text("sent_to"),
+    replyCode: text("reply_code"),
     userId: uuid("user_id").references(() => user.id, { onDelete: "set null" }),
     ...timestamps(),
   },
@@ -80,6 +83,45 @@ export const outboundMessages = pgTable(
     index("outbound_messages_booking_idx").on(t.bookingId),
     index("outbound_messages_run_idx").on(t.runId),
     index("outbound_messages_org_sent_idx").on(t.organizationId, t.channel, t.sentAt),
+    uniqueIndex("outbound_messages_reply_code_uq").on(t.replyCode),
+  ],
+);
+
+/** What a prospect wrote back by email. It comes in by itself, or somebody types it in. */
+export const outboundReplies = pgTable(
+  "outbound_replies",
+  {
+    id: id(),
+    organizationId: org(),
+    prospectId: uuid("prospect_id").notNull().references(() => outboundProspects.id, { onDelete: "cascade" }),
+    /** The email they answered. Empty when somebody typed the reply in. */
+    messageId: uuid("message_id").references(() => outboundMessages.id, { onDelete: "set null" }),
+    /** The mail service's id for it, so one email is never taken in twice. */
+    providerId: text("provider_id"),
+    fromEmail: text("from_email"),
+    fromName: text("from_name"),
+    subject: text("subject"),
+    /** Only what they wrote, as plain text, without the email they answered. */
+    body: text("body").notNull(),
+    /** An out of office note. It shows, but it doesn't count as an answer. */
+    automatic: boolean("automatic").notNull().default(false),
+    /** Somebody here answered from their own mailbox and Squall was on the copy. */
+    mine: boolean("mine").notNull().default(false),
+    /** The sender's own mail service says it didn't send this, so who it's from can't be trusted. */
+    doubtful: boolean("doubtful").notNull().default(false),
+    /** Names only. The files themselves stay in the business's own mailbox. */
+    files: jsonb("files").$type<string[]>().notNull().default([]),
+    /** Its Message-ID, so an answer lands in the same conversation in their mail app. */
+    headerId: text("header_id"),
+    /** Who typed it in. */
+    userId: uuid("user_id").references(() => user.id, { onDelete: "set null" }),
+    ...timestamps(),
+  },
+  (t) => [
+    uniqueIndex("outbound_replies_provider_uq").on(t.providerId),
+    index("outbound_replies_prospect_idx").on(t.prospectId, t.createdAt),
+    index("outbound_replies_message_idx").on(t.messageId),
+    index("outbound_replies_org_idx").on(t.organizationId, t.createdAt),
   ],
 );
 

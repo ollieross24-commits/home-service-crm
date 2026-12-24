@@ -20,8 +20,8 @@ import { useRun } from "@/lib/use-run";
 import { cancelBulkAction, deleteLinkAction, saveLinkAction } from "../message-actions";
 import { LookDialog } from "./look-dialog";
 
-type Bulk = { subjectB: string | null; sentB: number; openedB: number; clickedB: number; id: string; name: string; channel: string; subject: string | null; body: string; sendAt: string; canceledAt: string | null; waiting: number; sent: number; opened: number; clicked: number; failed: number; skipped: number };
-type Person = { variant: string | null; id: string; prospectId: string; company: string; status: string; error: string | null; opened: boolean; clicked: boolean };
+type Bulk = { answered: number; answeredB: number; subjectB: string | null; sentB: number; openedB: number; clickedB: number; id: string; name: string; channel: string; subject: string | null; body: string; sendAt: string; canceledAt: string | null; waiting: number; sent: number; opened: number; clicked: number; failed: number; skipped: number };
+type Person = { variant: string | null; id: string; prospectId: string; company: string; status: string; error: string | null; opened: boolean; clicked: boolean; answered: boolean };
 type TLink = { /** Set when it opens a file instead of an address. */ fileId: string | null; fileName: string | null; id: string; name: string; key: string; url: string; code: string; tag: string | null; clicks: number };
 
 const pct = (n: number, of: number) => (of ? `${Math.round((n / of) * 100)}%` : "0%");
@@ -69,6 +69,7 @@ export function MessagesView({ bulk, people, links, tags, openId, base, tz, canE
                       <span>{b.sent} sent</span>
                       {b.channel === "email" && <span>{pct(b.opened, b.sent)} opened</span>}
                       <span>{pct(b.clicked, b.sent)} tapped</span>
+                      {b.answered > 0 && <span>{b.answered} answered</span>}
                       {b.failed > 0 && <span className="text-danger">{b.failed} didn&apos;t send</span>}
                     </span>
                     <Badge tone={state === "Done" ? "success" : state === "Stopped" ? "neutral" : "primary"}>{b.waiting ? `${state}, ${b.waiting} left` : state}</Badge>
@@ -95,7 +96,7 @@ export function MessagesView({ bulk, people, links, tags, openId, base, tz, canE
                             </Link>
                             {p.variant && <span className="text-[12.5px] text-muted-foreground">Subject {p.variant.toUpperCase()}</span>}
                             {p.error && <span className="truncate text-[12.5px] text-muted-foreground">{p.error}</span>}
-                            <Badge tone={p.clicked ? "success" : MESSAGE_STATUS[p.status]?.tone ?? "neutral"}>{p.clicked ? "Tapped" : p.opened ? "Opened" : MESSAGE_STATUS[p.status]?.label ?? p.status}</Badge>
+                            <Badge tone={p.answered || p.clicked ? "success" : MESSAGE_STATUS[p.status]?.tone ?? "neutral"}>{p.answered ? "Answered" : p.clicked ? "Tapped" : p.opened ? "Opened" : MESSAGE_STATUS[p.status]?.label ?? p.status}</Badge>
                           </li>
                         ))}
                       </ul>
@@ -212,8 +213,8 @@ export function MessagesView({ bulk, people, links, tags, openId, base, tz, canE
 /** Two subjects side by side, and whether one really gets opened more. */
 function Subjects({ b }: { b: Bulk }) {
   const rows = [
-    { side: "A", subject: b.subject, sent: b.sent - b.sentB, opened: b.opened - b.openedB, clicked: b.clicked - b.clickedB },
-    { side: "B", subject: b.subjectB, sent: b.sentB, opened: b.openedB, clicked: b.clickedB },
+    { side: "A", subject: b.subject, sent: b.sent - b.sentB, opened: b.opened - b.openedB, clicked: b.clicked - b.clickedB, answered: b.answered - b.answeredB },
+    { side: "B", subject: b.subjectB, sent: b.sentB, opened: b.openedB, clicked: b.clickedB, answered: b.answeredB },
   ];
   const v = verdict({ views: rows[0].sent, sent: rows[0].opened }, { views: rows[1].sent, sent: rows[1].opened });
   return (
@@ -226,6 +227,7 @@ function Subjects({ b }: { b: Bulk }) {
               <th scope="col" className="px-2 py-2 text-right sm:px-3 font-normal">Sent</th>
               <th scope="col" className="px-2 py-2 text-right sm:px-3 font-normal">Opened</th>
               <th scope="col" className="px-2 py-2 text-right sm:px-3 font-normal">Tapped</th>
+              {b.answered > 0 && <th scope="col" className="px-2 py-2 text-right sm:px-3 font-normal">Answered</th>}
             </tr>
           </thead>
           <tbody className="divide-y divide-border tabular-nums">
@@ -237,6 +239,7 @@ function Subjects({ b }: { b: Bulk }) {
                 <td className="px-2 py-2 text-right sm:px-3">{r.sent}</td>
                 <td className="px-2 py-2 text-right sm:px-3">{pct(r.opened, r.sent)}</td>
                 <td className="px-2 py-2 text-right sm:px-3">{pct(r.clicked, r.sent)}</td>
+                {b.answered > 0 && <td className="px-2 py-2 text-right sm:px-3">{pct(r.answered, r.sent)}</td>}
               </tr>
             ))}
           </tbody>
