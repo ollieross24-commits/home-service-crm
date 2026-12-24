@@ -38,7 +38,7 @@ export default async function AutomationBuilderPage({ params }: { params: Promis
       members={members.map((m) => ({ userId: m.userId, name: m.name }))}
       company={actor.organizationName}
       canManage={can(actor, "automations.manage")}
-      warning={found.a.recipe === "review_request" && !org.settings.googleReviewUrl ? "Add your Google review link under Settings → Operations first. Review requests are skipped without it." : null}
+      warning={found.a.recipe === "review_request" && !org.settings.googleReviewUrl ? "Add your Google review link under Growth → Reviews first. Review requests are skipped without it." : null}
     />
     </>
   );

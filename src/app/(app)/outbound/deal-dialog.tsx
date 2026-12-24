@@ -7,7 +7,7 @@ import { Field } from "@/components/ui/field";
 import { Input, Select } from "@/components/ui/input";
 import { centsToInput } from "@/lib/money";
 import { createDealAction, deleteDealAction, moveDealAction, updateDealAction } from "./crm-actions";
-import { useRun } from "./use-run";
+import { useRun } from "@/lib/use-run";
 
 export type StageLite = { id: string; name: string; color: string; probability: number; role: string };
 export type PipelineLite = { id: string; name: string; stages: StageLite[] };

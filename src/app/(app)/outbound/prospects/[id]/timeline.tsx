@@ -8,7 +8,7 @@ import { formatInTz } from "@/lib/dates";
 import { OUTCOME_INFO, type Outcome } from "@/lib/outbound";
 import { cn } from "@/lib/utils";
 import { addNoteAction, changeNoteAction } from "../../crm-actions";
-import { useRun } from "../../use-run";
+import { useRun } from "@/lib/use-run";
 
 export type Item = { id: string; type: "call" | "note" | "activity"; kind: string; title: string; body: string | null; who: string | null; at: string; pinned?: boolean; callbackAt?: string | null };
 const ICON: Record<string, typeof Phone> = { note: StickyNote, stage: Briefcase, deal: Briefcase, client: Briefcase, tag: Tag, consent: ShieldCheck, email: Mail, sms: MessageSquare, form: FileText, booking: CalendarCheck2, workflow: Workflow, proposal: FileSignature, click: Link2, merge: Merge };

@@ -8,7 +8,7 @@ import { Input, Select } from "@/components/ui/input";
 import { BASE_FIELDS, OPS, customKind, type FilterField, type ProspectRule } from "@/lib/outbound-filters";
 import { cn } from "@/lib/utils";
 import { deleteViewAction, saveViewAction } from "../crm-actions";
-import { useRun } from "../use-run";
+import { useRun } from "@/lib/use-run";
 
 type Named = { id: string; name: string };
 export type FieldDef = { id: string; key: string; label: string; type: string; options: string[] };

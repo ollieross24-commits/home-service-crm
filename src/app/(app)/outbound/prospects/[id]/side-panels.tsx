@@ -12,7 +12,7 @@ import { CONSENT_BASES, CONSENT_INFO, type ConsentBasis } from "@/lib/outbound-f
 import { localInputToIso } from "@/lib/tz-input";
 import { cn } from "@/lib/utils";
 import { addTaskAction, finishTaskAction, saveCustomAction, setConsentAction, setTagsAction } from "../../crm-actions";
-import { useRun } from "../../use-run";
+import { useRun } from "@/lib/use-run";
 import type { FieldDef } from "../filter-bar";
 
 export function Tags({ id, tags, all, canEdit }: { id: string; tags: string[]; all: string[]; canEdit: boolean }) {

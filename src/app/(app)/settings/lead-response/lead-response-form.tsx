@@ -112,6 +112,7 @@ export function LeadResponseForm({ initial, canEdit, textingReady, receivingCall
           <hr className="border-border" />
 
           <Row icon={<PhoneMissed className="size-4" />} title="Missed-call text" hint="When a call goes unanswered, text the caller back. If they left a voicemail, Squall reads Quo's transcript and uses it." on={c.missed.enabled} onChange={(v) => set("missed", { enabled: v })} disabled={!canEdit}>
+            <p className="text-[12.5px] text-muted-foreground">Does Quo already send its own auto-reply to missed calls? Turn that off in Quo first, or callers get two texts.</p>
             {!receivingCalls && (
               <div className="space-y-2 rounded-md bg-surface-2 px-3 py-2 text-[12.5px]">
                 <p>Squall hears about missed calls through Quo, and call events aren't on yet. Voicemail and Sona transcripts need a Quo Business or Scale plan.</p>

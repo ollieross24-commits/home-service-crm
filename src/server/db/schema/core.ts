@@ -42,6 +42,8 @@ export type OrgSettings = {
   minJobDurationMinutes?: number;
   defaultTravelBufferMinutes?: number;
   googleReviewUrl?: string;
+  /** Review requests: whether to ask for stars on our own page first. */
+  reviews?: import("@/lib/reviews").ReviewSettings;
   confirmationTerms?: string;
   invoiceDueDays?: number;
   estimateValidDays?: number;

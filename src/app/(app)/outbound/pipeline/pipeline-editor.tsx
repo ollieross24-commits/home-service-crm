@@ -9,7 +9,7 @@ import { Input, Select } from "@/components/ui/input";
 import { DEFAULT_STAGES } from "@/lib/outbound";
 import { archivePipelineAction, savePipelineAction } from "../crm-actions";
 import type { PipelineLite } from "../deal-dialog";
-import { useRun } from "../use-run";
+import { useRun } from "@/lib/use-run";
 
 type Role = "contacted" | "meeting" | "proposal";
 type S = { id?: string; name: string; color: string; probability: string; role: Role };

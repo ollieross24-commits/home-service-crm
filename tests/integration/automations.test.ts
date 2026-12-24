@@ -89,7 +89,7 @@ describe("automations", () => {
     await systemDb().update(organizations).set({ settings: sql`settings || '{"googleReviewUrl":"https://g.page/r/test/review"}'::jsonb` }).where(eq(organizations.id, o.actor.organizationId));
     await complete();
     expect((await runDueAutomations(later)).sent).toBe(1);
-    expect(sent.at(-1)!.body).toMatch(/g\.page\/r\/test\/review Reply STOP to opt out\.$/);
+    expect(sent.at(-1)!.body).toMatch(/\/rate\/[A-Za-z0-9_-]{16} Reply STOP to opt out\.$/);
     await complete();
     expect((await runDueAutomations(later)).skipped).toBe(1);
     expect((await o.runsFor("review_request")).some((r) => /last 6 months/.test(r.detail ?? ""))).toBe(true);

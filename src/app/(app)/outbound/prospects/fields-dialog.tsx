@@ -6,7 +6,7 @@ import { Dialog, DialogBody, DialogContent } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
 import { Input, Select } from "@/components/ui/input";
 import { archiveFieldAction, saveFieldAction } from "../crm-actions";
-import { useRun } from "../use-run";
+import { useRun } from "@/lib/use-run";
 import type { FieldDef } from "./filter-bar";
 
 const TYPES = { text: "Text", number: "Number", date: "Date", select: "Pick from choices", checkbox: "Yes or no" } as const;

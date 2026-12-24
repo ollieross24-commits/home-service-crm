@@ -6,7 +6,7 @@ import { Card, CardFooter, CardHeader } from "@/components/ui/card";
 import { STAGE_INFO, type Stage } from "@/lib/outbound";
 import { formatPhone } from "@/lib/phone";
 import { mergeAction } from "../../crm-actions";
-import { useRun } from "../../use-run";
+import { useRun } from "@/lib/use-run";
 
 type P = { id: string; company: string; contactName: string | null; phone: string | null; email: string | null; city: string | null; attempts: number; stage: string };
 

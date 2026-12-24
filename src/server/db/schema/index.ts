@@ -23,3 +23,4 @@ export * from "./outbound";
 export * from "./lead-response";
 export * from "./gift-certificates";
 export * from "./referral-cards";
+export * from "./reviews";

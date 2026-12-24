@@ -20,6 +20,20 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-star-reviews",
+    date: "2026-12-24",
+    title: "Reviews with stars first",
+    summary: "Customers tap a star. Happy ones are sent to Google, and the rest tell you privately what went wrong.",
+    items: [
+      "Anyone who picks fewer than 4 stars is asked why. You get an alert and a to-do to make it right.",
+      "Ask one customer by text or email, or print the QR code and hand it over after a job.",
+      "See your average, who still needs a call, and who went on to Google.",
+      "The automatic review request after a job now uses the star page too. You can switch back to sending people straight to Google.",
+      "The Google link stays on the page for everyone, because Google removes reviews from businesses that only ask happy customers.",
+    ],
+    href: "/reviews",
+  },
+  {
     id: "2026-12-missed-call-text",
     date: "2026-12-24",
     title: "Missed call text back",

@@ -12,7 +12,7 @@ import { STAGE_INFO, type Stage } from "@/lib/outbound";
 import type { ProspectRule } from "@/lib/outbound-filters";
 import { formatPhone } from "@/lib/phone";
 import { bulkAction } from "../crm-actions";
-import { useRun } from "../use-run";
+import { useRun } from "@/lib/use-run";
 
 export type Row = { id: string; company: string; contactName: string | null; city: string | null; niche: string | null; phone: string | null; local: string | null; stage: string; dnc: boolean; attempts: number; score: number; tags: string[]; owner: string | null };
 type Named = { id: string; name: string };
