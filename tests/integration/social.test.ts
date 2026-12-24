@@ -35,7 +35,7 @@ let answer: (b: HookPost) => HookResult = () => ({ state: "ok" });
 beforeEach(() => {
   sent = [];
   answer = () => ({ state: "ok" });
-  setHookSenderForTests(async (url, body) => (sent.push({ url, body }), answer(body)));
+  setHookSenderForTests(async (url, body) => (sent.push({ url, body: body as HookPost }), answer(body as HookPost)));
 });
 afterEach(() => {
   setHookSenderForTests(null);

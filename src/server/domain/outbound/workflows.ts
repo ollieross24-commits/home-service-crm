@@ -11,6 +11,7 @@ import { DomainError, notFound, precondition } from "../_core/errors";
 import { notifyUser } from "../notifications";
 import { agencyQuery, assertAgency, assertList, assertMember, liveAgency, recordActivity, visitorCtx, type Prospect } from "./gate";
 import { changeTags, cleanTag, ruleSql, targetIds, targetInput } from "./contacts";
+import { appPayload, outApp, sendToApp, type AppSend } from "./apps";
 import { insertDeal, moveDealTx } from "./deals";
 import { assertAddress, checkWords, orgOf, queueMessage } from "./messages";
 
@@ -46,6 +47,7 @@ async function assertRefs(tx: Tx, actor: Pick<Actor, "organizationId">, steps: S
   for (const s of flat(steps)) {
     if (s.type === "owner" || s.type === "todo" || s.type === "notify") await assertMember(tx, actor, s.userId);
     else if (s.type === "list") await assertList(tx, actor, s.listId);
+    else if (s.type === "app" && s.appId) await outApp(tx, actor.organizationId, s.appId);
     else if (s.type === "deal" && s.stageId) await stageOf(tx, actor.organizationId, s.stageId);
     else if ((s.type === "text" || s.type === "email") && !stepProblem(s)) await checkWords(tx, actor.organizationId, s.type === "text" ? { channel: "sms", body: s.body } : { channel: "email", subject: s.subject, body: s.body });
   }
@@ -242,6 +244,7 @@ export async function advanceRun(runId: string, now = new Date()): Promise<strin
   if (!head) return [];
   const alerts: { userId: string; title: string; body: string; link: string }[] = [];
   const sent: string[] = [];
+  const apps: AppSend[] = [];
   try {
     await withSystemTenant({ organizationId: head.org, userId: null }, async (tx) => {
       const [run] = await tx.select().from(R).where(and(eq(R.id, runId), eq(R.status, "active"), lte(R.dueAt, now))).for("update", { skipLocked: true });
@@ -277,7 +280,7 @@ export async function advanceRun(runId: string, now = new Date()): Promise<strin
         }
         try {
           // Its own savepoint: a step that can't be done is noted and skipped, and the rest carries on.
-          say(await tx.transaction((sub) => doStep(sub, s, { run, workflow: w, p, now, alerts, sent })));
+          say(await tx.transaction((sub) => doStep(sub, s, { run, workflow: w, p, now, alerts, sent, apps })));
         } catch (e) {
           if (!(e instanceof DomainError)) throw e;
           say(`${STEP_INFO[s.type].label}: skipped. ${e.message}`);
@@ -288,18 +291,23 @@ export async function advanceRun(runId: string, now = new Date()): Promise<strin
     });
   } catch (e) {
     console.error("workflow run", runId, e);
-    sent.length = alerts.length = 0;
+    sent.length = alerts.length = apps.length = 0;
     const [r] = await db.update(R).set({ attempts: sql`${R.attempts} + 1`, dueAt: new Date(now.getTime() + 5 * 60_000) }).where(and(eq(R.id, runId), eq(R.status, "active"))).returning({ attempts: R.attempts });
     if (r && r.attempts >= 5) await db.update(R).set({ status: "failed", detail: "Something went wrong with this step", endedAt: new Date() }).where(eq(R.id, runId));
   }
   for (const a of alerts) await notifyUser(head.org, a.userId, { type: "outbound.workflow", title: a.title, body: a.body, link: a.link }).catch((e) => console.error(e));
+  // Sent only once the step is saved, so a second try never sends somebody twice.
+  for (const a of apps) {
+    const problem = await sendToApp(head.org, a).catch((e) => (console.error("workflow app", e), "Something went wrong on the way."));
+    if (problem) await db.update(R).set({ log: sql`${R.log} || ${JSON.stringify(wrote([], `Sending to ${a.name} didn't work. ${problem}`))}::jsonb` }).where(eq(R.id, runId));
+  }
   return sent;
 }
 
-type StepCtx = { run: Run; workflow: Workflow; p: Prospect; now: Date; alerts: { userId: string; title: string; body: string; link: string }[]; sent: string[] };
+type StepCtx = { run: Run; workflow: Workflow; p: Prospect; now: Date; alerts: { userId: string; title: string; body: string; link: string }[]; sent: string[]; apps: AppSend[] };
 
 /** Does one step and says what it did. */
-async function doStep(tx: Tx, s: Exclude<Step, { type: "wait" | "wait_reply" | "if" | "stop" }>, { run, workflow, p, now, alerts, sent }: StepCtx): Promise<string> {
+async function doStep(tx: Tx, s: Exclude<Step, { type: "wait" | "wait_reply" | "if" | "stop" }>, { run, workflow, p, now, alerts, sent, apps }: StepCtx): Promise<string> {
   const org = run.organizationId;
   /** The person it's for: the one chosen, else whoever owns the prospect, else whoever made the workflow, as long as they still work here. */
   const who = async (chosen = "") => {
@@ -354,6 +362,11 @@ async function doStep(tx: Tx, s: Exclude<Step, { type: "wait" | "wait_reply" | "
     case "note":
       await tx.insert(outboundNotes).values({ organizationId: org, prospectId: p.id, body: s.body, userId: null });
       return "Note added";
+    case "app": {
+      const a = await outApp(tx, org, s.appId);
+      apps.push({ appId: a.id, name: a.name, body: appPayload(p, workflow.name, now) });
+      return `Handed to ${a.name}`;
+    }
   }
 }
 

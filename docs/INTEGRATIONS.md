@@ -78,3 +78,12 @@ Claude vision on uploaded receipt → suggested vendor/date/amount/HST/category;
 - One POST for each network: `event`, `test`, `post_id`, `network`, `network_name`, `business`, `text`, `link`, `picture`, `pictures`, `planned_for`. Picture addresses are signed.
 - Each network of a post is sent at most once. A clear refusal is shown as not posted. No answer is shown as "look at your page first".
 - **Unverified against live Make or Zapier**: covered by simulated tests only.
+
+## Connected apps for outbound (Make or Zapier)
+- **In**: each source has its own address, `POST /api/apps/in/<token>`, as JSON or a form. One person per request, up to 100 KB, 120 a minute and 5,000 a day. It answers `{"ok":true}`, or an `error` with status 400, 404, 413 or 429.
+- Field names it knows, in any case and with spaces or underscores: `email`, `phone`, `name` (or `first_name` and `last_name`), `company`, `website`, `city`, `region`, and common variations. Your own fields fill in when the name matches. The rest is kept in the person's history. An email or a phone number is needed.
+- Someone who is already a prospect only gets their gaps filled. Consent is recorded only when the source is marked as people who asked to hear from you.
+- The address is signed and can be replaced, which stops the old one at once. Setting up, seeing or replacing an address needs the right to export prospects.
+- **Out**: the workflow step "Send to Make or Zapier" posts `event`, `test`, `workflow`, `sent_at` and `prospect` (contact details, stage, source, tags, own fields, `consent`, `do_not_email`, `do_not_text`, `link`). Addresses follow the same rules as for social posts. It is sent once and never retried, and a refusal shows on the workflow and on the app.
+- Zapier's webhooks need a paid Zapier plan. Make's work on its free plan.
+- **Unverified against live Make or Zapier**: covered by simulated tests only.

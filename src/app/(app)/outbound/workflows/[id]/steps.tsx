@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
-import { ArrowDown, ArrowUp, Bell, CircleStop, Clock, Copy, GitBranch, Kanban, ListTodo, ListTree, Mail, MessageSquare, MessageSquareReply, MoreHorizontal, PhoneForwarded, Plus, StickyNote, Tag, Trash2, UserRound, type LucideIcon } from "lucide-react";
+import Link from "next/link";
+import { ArrowDown, ArrowUp, Bell, CircleStop, Clock, Copy, GitBranch, Kanban, ListTodo, ListTree, Mail, MessageSquare, MessageSquareReply, MoreHorizontal, PhoneForwarded, Plus, Share2, StickyNote, Tag, Trash2, UserRound, type LucideIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dropdown, DropdownContent, DropdownGroup, DropdownItem, DropdownLabel, DropdownTrigger } from "@/components/ui/dropdown";
@@ -13,11 +14,12 @@ import { MessageFields, type Extras, type Template } from "../../message-fields"
 import { RuleRows, rulesText } from "../../rule-rows";
 
 type Named = { id: string; name: string };
-export type StepCtx = { all: FilterField[]; tags: string[]; owners: Named[]; lists: Named[]; stages: Named[]; templates: Template[]; extras: Extras; here: Record<string, number>; readOnly: boolean };
-const ICON: Record<StepType, LucideIcon> = { text: MessageSquare, email: Mail, wait: Clock, wait_reply: MessageSquareReply, if: GitBranch, stop: CircleStop, tag: Tag, deal: Kanban, owner: UserRound, list: ListTree, note: StickyNote, todo: ListTodo, call_back: PhoneForwarded, notify: Bell };
-const GROUPS = ["Message", "Timing", "Update", "Your team"] as const;
+export type StepCtx = { all: FilterField[]; tags: string[]; owners: Named[]; lists: Named[]; stages: Named[]; apps: Named[]; templates: Template[]; extras: Extras; here: Record<string, number>; readOnly: boolean };
+const ICON: Record<StepType, LucideIcon> = { text: MessageSquare, email: Mail, wait: Clock, wait_reply: MessageSquareReply, if: GitBranch, stop: CircleStop, tag: Tag, deal: Kanban, owner: UserRound, list: ListTree, note: StickyNote, todo: ListTodo, call_back: PhoneForwarded, notify: Bell, app: Share2 };
+const GROUPS = ["Message", "Timing", "Update", "Your team", "Other apps"] as const;
 
 const nameOf = (rows: Named[], id: string) => rows.find((r) => r.id === id)?.name ?? "someone who left";
+const ctxName = (rows: Named[], id: string) => rows.find((r) => r.id === id)?.name ?? "an app that was removed";
 /** What a step does, said with its own details. */
 function sentence(s: Step, c: StepCtx): string {
   const line = (t: string) => t.replace(/\s+/g, " ").trim();
@@ -49,6 +51,8 @@ function sentence(s: Step, c: StepCtx): string {
       return `Alert ${s.userId ? nameOf(c.owners, s.userId) : "the owner"}: ${s.title}`;
     case "note":
       return `Note: ${line(s.body)}`;
+    case "app":
+      return `Send to ${ctxName(c.apps, s.appId)}`;
     case "stop":
       return "Stop here";
   }
@@ -272,6 +276,18 @@ function StepFields({ s, set, ctx }: { s: Step; set: (s: Step) => void; ctx: Ste
         <Field label="Note" htmlFor={`${id}-note`}>
           <Textarea id={`${id}-note`} rows={3} value={s.body} onChange={(e) => set({ ...s, body: e.target.value })} maxLength={2000} />
         </Field>
+      );
+    case "app":
+      return (
+        <>
+          {pick("App", s.appId, ctx.apps, (appId) => set({ ...s, appId }), "Choose an app")}
+          <p className="text-[12.5px] leading-5 text-muted-foreground">
+            It gets their name, company, email, phone, stage, tags and your own fields.{" "}
+            <Link href="/outbound/apps" className="text-foreground underline underline-offset-4">
+              {ctx.apps.length ? "Connected apps" : "Connect an app first"}
+            </Link>
+          </p>
+        </>
       );
     case "stop":
       return null;

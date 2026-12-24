@@ -1,5 +1,6 @@
 // Landing pages and forms for the outbound agency, what people sent in, and the pictures on them.
 import { boolean, date, index, integer, jsonb, pgTable, primaryKey, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 import type { Block, PageForm, PageStyle } from "@/lib/landing-pages";
 import { id, timestamps, tstz } from "./_helpers";
 import { user } from "./auth";
@@ -40,6 +41,33 @@ export const outboundPages = pgTable(
   (t) => [uniqueIndex("outbound_pages_slug_uq").on(t.slug), index("outbound_pages_org_idx").on(t.organizationId, t.createdAt)],
 );
 
+/**
+ * Two versions of one page, shown to half the visitors each. Everything that comes in belongs to the page itself. The
+ * other version is a page of its own that only lends its words.
+ */
+export const outboundPageTests = pgTable(
+  "outbound_page_tests",
+  {
+    id: id(),
+    organizationId: org(),
+    pageId: uuid("page_id").notNull().references(() => outboundPages.id, { onDelete: "cascade" }),
+    otherId: uuid("other_id").references(() => outboundPages.id, { onDelete: "set null" }),
+    viewsA: integer("views_a").notNull().default(0),
+    viewsB: integer("views_b").notNull().default(0),
+    /** Null while version B is still being written. */
+    startedAt: tstz("started_at"),
+    endedAt: tstz("ended_at"),
+    /** a | b. Which one was kept. */
+    kept: text("kept"),
+    ...timestamps(),
+  },
+  (t) => [
+    uniqueIndex("outbound_page_tests_open_uq").on(t.pageId).where(sql`ended_at is null`),
+    index("outbound_page_tests_other_idx").on(t.otherId),
+    index("outbound_page_tests_org_idx").on(t.organizationId),
+  ],
+);
+
 /** Visits per day. No cookies and nothing about who visited. */
 export const outboundPageDays = pgTable(
   "outbound_page_days",
@@ -64,9 +92,12 @@ export const outboundSubmissions = pgTable(
     /** Which ad or link brought them: utm_source and friends. */
     from: jsonb("came_from").$type<{ source?: string; medium?: string; campaign?: string }>().notNull().default({}),
     isNew: boolean("is_new").notNull().default(true),
+    /** Which version they saw, while two were being compared. */
+    testId: uuid("test_id").references(() => outboundPageTests.id, { onDelete: "set null" }),
+    side: text("side"),
     createdAt: tstz("created_at").notNull().defaultNow(),
   },
-  (t) => [index("outbound_submissions_page_idx").on(t.pageId, t.createdAt), index("outbound_submissions_prospect_idx").on(t.prospectId)],
+  (t) => [index("outbound_submissions_page_idx").on(t.pageId, t.createdAt), index("outbound_submissions_prospect_idx").on(t.prospectId), index("outbound_submissions_test_idx").on(t.testId)],
 );
 
 /** Pictures on pages, kept small enough to live in the database like logos do. */

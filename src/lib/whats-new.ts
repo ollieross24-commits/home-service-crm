@@ -20,6 +20,30 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-outbound-apps",
+    date: "2026-12-24",
+    title: "Outbound: connect other apps",
+    summary: "Leads from Facebook ads or another site can land in your prospects by themselves, through Make or Zapier.",
+    items: [
+      "Give each source its own private address, with a tag and whether those people asked to hear from you.",
+      "Workflows can start when an app sends someone in. A ready-made one puts ad leads at the top of your call queue.",
+      "A new workflow step sends a prospect on to a spreadsheet, or any other app Make or Zapier works with.",
+    ],
+    href: "/outbound/apps",
+  },
+  {
+    id: "2026-12-outbound-split-tests",
+    date: "2026-12-24",
+    title: "Outbound: test two versions of a page",
+    summary: "Show half your visitors a different headline or offer, and see which one brings in more answers.",
+    items: [
+      "Open a page, choose Test, and make version B.",
+      "Squall counts visits and answers for each, and tells you when the difference is more than luck.",
+      "Keep the better one with one tap. The other is saved in case you want it back.",
+    ],
+    href: "/outbound/pages",
+  },
+  {
     id: "2026-12-social-posts",
     date: "2026-12-24",
     title: "Social posts: plan them, then post in two taps",

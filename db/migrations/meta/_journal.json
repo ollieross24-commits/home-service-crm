@@ -666,6 +666,13 @@
       "when": 1798101738277,
       "tag": "0094_social",
       "breakpoints": true
+    },
+    {
+      "idx": 95,
+      "version": "7",
+      "when": 1798111577121,
+      "tag": "0095_apps_and_tests",
+      "breakpoints": true
     }
   ]
 }

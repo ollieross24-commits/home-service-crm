@@ -10,7 +10,7 @@ import { creditProspect } from "../affiliates/credit";
 import type { Emit, Prospect } from "./gate";
 
 /** People who write to us first: a booking page, a form, a landing page. */
-export type Visitor = { name?: string | null; company?: string | null; email?: string | null; phone?: string | null; website?: string | null; city?: string | null; region?: string | null; timezone?: string | null; source: string; consentNote: string; consent?: "express" | "inquiry"; custom?: Record<string, unknown>; /** The affiliate link they came from, if any. Only counts for somebody new. */ affiliate?: string | null };
+export type Visitor = { name?: string | null; company?: string | null; email?: string | null; phone?: string | null; website?: string | null; city?: string | null; region?: string | null; timezone?: string | null; source: string; consentNote: string; /** null: they never asked to hear from us, so nothing is recorded. */ consent?: "express" | "inquiry" | null; custom?: Record<string, unknown>; /** The affiliate link they came from, if any. Only counts for somebody new. */ affiliate?: string | null };
 
 /** Plain words only. A name is later put in an email, so it can't carry an address or markup. */
 export const plainName = (s: string | null | undefined, max = 80) =>
@@ -37,8 +37,8 @@ export async function intakeProspect(ctx: { tx: Tx; actor: Pick<Actor, "organiza
   if (!p && email) [p] = await tx.select().from(P).where(and(eq(P.organizationId, org), sql`lower(${P.email}) = ${email}`)).orderBy(asc(P.createdAt)).limit(1).for("update");
   // The same phone with a different email is somebody else until a person says otherwise.
   if (!p && phone) [p] = await tx.select().from(P).where(and(eq(P.organizationId, org), eq(P.phone, phone), email ? sql`coalesce(${P.email}, '') = ''` : undefined)).orderBy(asc(P.createdAt)).limit(1).for("update");
-  const consent = v.consent ?? "inquiry";
-  const agreed = { consentBasis: consent, consentNote: v.consentNote.slice(0, 500), consentAt: new Date() };
+  const consent = v.consent === undefined ? "inquiry" : v.consent;
+  const agreed = consent && { consentBasis: consent, consentNote: v.consentNote.slice(0, 500), consentAt: new Date() };
   if (p) {
     const set: Partial<typeof P.$inferInsert> = {
       ...(!p.email && email ? { email } : {}),
@@ -50,14 +50,14 @@ export async function intakeProspect(ctx: { tx: Tx; actor: Pick<Actor, "organiza
       ...(!p.timezone && validZone(v.timezone) ? { timezone: v.timezone } : {}),
       ...(v.custom && Object.keys(v.custom).length ? { custom: { ...v.custom, ...p.custom } } : {}),
       // Asking again starts the six months over. A clear yes already on file is stronger, so it stays.
-      ...(p.consentBasis !== "express" ? agreed : {}),
+      ...(agreed && p.consentBasis !== "express" ? agreed : {}),
     };
     const [row] = Object.keys(set).length ? await tx.update(P).set(set).where(and(eq(P.id, p.id), eq(P.organizationId, org))).returning() : [p];
     return { prospect: row, isNew: false };
   }
   const [row] = await tx
     .insert(P)
-    .values({ organizationId: org, company: company ?? name ?? email ?? "Unknown business", contactName: name, email, phone, website: v.website ?? null, city: plainName(v.city) || null, region: v.region ?? null, timezone: validZone(v.timezone) ? v.timezone : timezoneForRegion(v.region), source: v.source, custom: v.custom ?? {}, ...agreed })
+    .values({ organizationId: org, company: company ?? name ?? email ?? "Unknown business", contactName: name, email, phone, website: v.website ?? null, city: plainName(v.city) || null, region: v.region ?? null, timezone: validZone(v.timezone) ? v.timezone : timezoneForRegion(v.region), source: v.source, custom: v.custom ?? {}, ...(agreed || {}) })
     .returning();
   await ctx.emit({ type: "outbound.prospect_added", entityType: "outbound_prospect", entityId: row.id, payload: { source: v.source } });
   if (v.affiliate) await creditProspect(tx, org, row, v.affiliate);

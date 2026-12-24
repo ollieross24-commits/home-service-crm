@@ -9,10 +9,10 @@ import { prospectRules, type ProspectRule } from "./outbound-filters";
 
 // ---- What starts one ----
 
-export const TRIGGERS = ["added", "form", "tag", "call", "replied", "clicked", "booked", "canceled", "showed", "no_show", "deal_added", "deal_stage", "won", "lost", "proposal_sent", "proposal_opened", "signed", "declined", "course_started", "course_finished", "manual"] as const;
+export const TRIGGERS = ["added", "form", "tag", "call", "replied", "clicked", "booked", "canceled", "showed", "no_show", "deal_added", "deal_stage", "won", "lost", "proposal_sent", "proposal_opened", "signed", "declined", "course_started", "course_finished", "app", "manual"] as const;
 export type TriggerType = (typeof TRIGGERS)[number];
 /** `option` is what narrows it down: a tag, a call result, a link, a booking page, a stage, a course, or where they came from. */
-export type TriggerOption = "source" | "form" | "tag" | "outcome" | "link" | "booking" | "stage" | "course" | null;
+export type TriggerOption = "source" | "form" | "tag" | "outcome" | "link" | "booking" | "stage" | "course" | "app" | null;
 export const TRIGGER_INFO: Record<TriggerType, { label: string; event: string | null; option: TriggerOption; any: string }> = {
   added: { label: "A prospect is added", event: "outbound.prospect_added", option: "source", any: "From anywhere" },
   form: { label: "A form is filled in", event: "outbound.form", option: "form", any: "Any form or landing page" },
@@ -34,11 +34,13 @@ export const TRIGGER_INFO: Record<TriggerType, { label: string; event: string | 
   declined: { label: "They turn a proposal down", event: "outbound.proposal_declined", option: null, any: "" },
   course_started: { label: "They start a course", event: "outbound.course_started", option: "course", any: "Any course" },
   course_finished: { label: "They finish a course", event: "outbound.course_finished", option: "course", any: "Any course" },
+  app: { label: "Another app sends them in", event: "outbound.app_in", option: "app", any: "Any app" },
   manual: { label: "You add them yourself", event: null, option: null, any: "" },
 };
 export const SOURCES = [
   { value: "form", label: "A form or landing page" },
   { value: "booking", label: "A booking page" },
+  { value: "app", label: "Another app" },
   { value: "manual", label: "Added by hand" },
 ] as const;
 
@@ -50,15 +52,15 @@ type Payload = Record<string, unknown>;
 export function triggerMatches(t: Trigger, type: string, payload: Payload): boolean {
   const info = TRIGGER_INFO[t.type];
   if (!info.event || info.event !== type) return false;
-  const has: Record<Exclude<TriggerOption, null>, unknown> = { source: sourceOf(payload.source), form: payload.formId, tag: payload.tag, outcome: payload.outcome, link: payload.linkId, booking: payload.typeId, stage: payload.stageId, course: payload.courseId };
+  const has: Record<Exclude<TriggerOption, null>, unknown> = { source: sourceOf(payload.source), form: payload.formId, tag: payload.tag, outcome: payload.outcome, link: payload.linkId, booking: payload.typeId, stage: payload.stageId, course: payload.courseId, app: payload.appId };
   if (!info.option || !t.value) return true;
   return info.option === "tag" ? String(has.tag ?? "").toLowerCase() === t.value.toLowerCase() : has[info.option] === t.value;
 }
-const sourceOf = (s: unknown) => (s === "manual" ? s : typeof s === "string" && /^booking/i.test(s) ? "booking" : "form");
+const sourceOf = (s: unknown) => (s === "manual" ? s : typeof s === "string" && /^booking/i.test(s) ? "booking" : typeof s === "string" && s.startsWith("App: ") ? "app" : "form");
 
 // ---- Steps ----
 
-export const STEP_TYPES = ["text", "email", "wait", "wait_reply", "if", "tag", "deal", "owner", "list", "todo", "call_back", "notify", "note", "stop"] as const;
+export const STEP_TYPES = ["text", "email", "wait", "wait_reply", "if", "tag", "deal", "owner", "list", "todo", "call_back", "notify", "note", "app", "stop"] as const;
 export type StepType = (typeof STEP_TYPES)[number];
 export type StepOf = {
   text: { body: string };
@@ -74,13 +76,14 @@ export type StepOf = {
   call_back: { hours: number };
   notify: { title: string; userId: string };
   note: { body: string };
+  app: { appId: string };
   stop: object;
 };
 export type Step = { [K in StepType]: { id: string; type: K } & StepOf[K] }[StepType];
 export type Branching = Extract<Step, { type: "if" | "wait_reply" }>;
 export const branches = (s: Step): s is Branching => s.type === "if" || s.type === "wait_reply";
 
-export const STEP_INFO: Record<StepType, { label: string; group: "Message" | "Timing" | "Update" | "Your team" }> = {
+export const STEP_INFO: Record<StepType, { label: string; group: "Message" | "Timing" | "Update" | "Your team" | "Other apps" }> = {
   text: { label: "Send a text", group: "Message" },
   email: { label: "Send an email", group: "Message" },
   wait: { label: "Wait", group: "Timing" },
@@ -95,6 +98,7 @@ export const STEP_INFO: Record<StepType, { label: string; group: "Message" | "Ti
   todo: { label: "Add a to-do", group: "Your team" },
   call_back: { label: "Put in the call queue", group: "Your team" },
   notify: { label: "Alert someone", group: "Your team" },
+  app: { label: "Send to Make or Zapier", group: "Other apps" },
 };
 
 const id = z.string().regex(/^[a-z0-9]{4,12}$/);
@@ -118,6 +122,7 @@ export const stepInput: z.ZodType<Step> = z.lazy(() =>
     z.object({ id, type: z.literal("call_back"), hours }),
     z.object({ id, type: z.literal("notify"), title: z.string().trim().max(200), userId: ref }),
     z.object({ id, type: z.literal("note"), body: z.string().trim().max(2000) }),
+    z.object({ id, type: z.literal("app"), appId: ref }),
     z.object({ id, type: z.literal("stop") }),
   ]),
 ) as unknown as z.ZodType<Step>;
@@ -127,7 +132,7 @@ export function newStep(type: StepType): Step {
   const base = { id: newId() };
   const make: { [K in StepType]: StepOf[K] } = {
     text: { body: "" }, email: { subject: "", body: "" }, wait: { minutes: 1440 }, wait_reply: { minutes: 2880, yes: [], no: [] }, if: { rules: [], yes: [], no: [] },
-    tag: { add: "", remove: "" }, deal: { stageId: "" }, owner: { userId: "" }, list: { listId: "" }, todo: { title: "", hours: 24, userId: "" }, call_back: { hours: 0 }, notify: { title: "", userId: "" }, note: { body: "" }, stop: {},
+    tag: { add: "", remove: "" }, deal: { stageId: "" }, owner: { userId: "" }, list: { listId: "" }, todo: { title: "", hours: 24, userId: "" }, call_back: { hours: 0 }, notify: { title: "", userId: "" }, note: { body: "" }, app: { appId: "" }, stop: {},
   };
   return { ...base, type, ...make[type] } as Step;
 }
@@ -180,6 +185,8 @@ export function stepProblem(s: Step): string | null {
       return s.title ? null : "Write the alert";
     case "note":
       return s.body ? null : "Write the note";
+    case "app":
+      return s.appId ? null : "Choose an app";
     default:
       return null;
   }
@@ -223,6 +230,15 @@ export const RECIPES: Recipe[] = [
         no: [step("email", { subject: "Still want to talk?", body: "Hi {{first_name}},\n\nYou asked about our services yesterday and I'd like to help. Reply with a time that works and I'll call you.\n\n{{my_name}}\n{{my_company}}" }), step("wait", { minutes: 4320 }), step("todo", { title: "Try this lead one more time", hours: 24 })],
       }),
     ],
+  },
+  {
+    key: "ad_lead",
+    name: "Call ad leads first",
+    what: "When a connected app sends someone in, like a Facebook ad, it alerts you and puts them at the top of your call queue.",
+    trigger: on("app"),
+    stopOnReply: true,
+    stopOnBooked: true,
+    steps: () => [step("notify", { title: "A new lead just came in. Call them now" }), step("call_back", { hours: 0 }), step("wait", { minutes: 60 }), step("if", { rules: [{ field: "attempts", op: "is", value: "0" }], yes: [step("todo", { title: "Nobody has called this lead yet", hours: 0 })], no: [] })],
   },
   {
     key: "no_show",

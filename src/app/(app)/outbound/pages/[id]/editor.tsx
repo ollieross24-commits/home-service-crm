@@ -21,12 +21,13 @@ import { cn } from "@/lib/utils";
 import { copyPageAction, deletePageAction, savePageAction, setPageLiveAction } from "../actions";
 import { BlockList } from "./blocks";
 import { FormEditor } from "./form-editor";
+import { SplitTest, type PastTest, type Test } from "./split-test";
 
 type Named = { id: string; name: string };
 type Draft = { kind: "page" | "form"; name: string; slug: string; blocks: Block[]; form: PageForm; style: PageStyle; listed: boolean; description: string; pixelId: string; tag: string; listId: string; ownerId: string };
 type Person = { id: string; prospectId: string | null; company: string | null; name: string | null; answers: { label: string; answer: string }[]; from: { source?: string; medium?: string; campaign?: string }; isNew: boolean; createdAt: string };
 
-export function Editor({ id, live, savedSlug, start, base, tz, canEdit, org, lists, owners, tags, fields, bookings, pages, stats, people }: { id: string | null; live: boolean; savedSlug: string | null; start: Draft; base: string; tz: string; canEdit: boolean; org: ViewData["org"]; lists: Named[]; owners: Named[]; tags: string[]; fields: { key: string; label: string }[]; bookings: Named[]; pages: Named[]; stats: { views: number; sentIn: number }; people: Person[] }) {
+export function Editor({ id, live, savedSlug, start, base, tz, canEdit, org, lists, owners, tags, fields, bookings, pages, stats, people, test, past, versionOf }: { id: string | null; live: boolean; savedSlug: string | null; start: Draft; base: string; tz: string; canEdit: boolean; org: ViewData["org"]; lists: Named[]; owners: Named[]; tags: string[]; fields: { key: string; label: string }[]; bookings: Named[]; pages: Named[]; stats: { views: number; sentIn: number }; people: Person[]; test: Test | null; past: PastTest[]; versionOf: Named | null }) {
   const router = useRouter();
   const { pending, run } = useRun();
   const [v, setV] = useState(start);
@@ -108,9 +109,11 @@ export function Editor({ id, live, savedSlug, start, base, tz, canEdit, org, lis
         actions={
           canEdit ? (
             <>
-              <label className="mr-2 flex items-center gap-2 text-[13.5px]">
-                <Switch checked={live} disabled={pending} onCheckedChange={turn} aria-label="Live" /> {live ? "Live" : "Not live"}
-              </label>
+              {!versionOf && (
+                <label className="mr-2 flex items-center gap-2 text-[13.5px]">
+                  <Switch checked={live} disabled={pending} onCheckedChange={turn} aria-label="Live" /> {live ? "Live" : "Not live"}
+                </label>
+              )}
               {live && link && (
                 <Button variant="secondary" onClick={() => (isForm ? copy(code, "Code for your site") : copy(link, "Link"))}>
                   <Copy /> {isForm ? "Copy code" : "Copy link"}
@@ -147,6 +150,15 @@ export function Editor({ id, live, savedSlug, start, base, tz, canEdit, org, lis
           )
         }
       />
+      {versionOf && (
+        <Alert tone="info" className="mb-4">
+          This is version B of{" "}
+          <Link href={`/outbound/pages/${versionOf.id}`} className="font-medium underline underline-offset-4">
+            {versionOf.name}
+          </Link>
+          . Change its sections, form and look here, then start the test on that page. Everything else, like the address, tag and owner, comes from there.
+        </Alert>
+      )}
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)]">
         <Card>
           <Tabs defaultValue={people.length ? "answers" : isForm ? "form" : "content"}>
@@ -154,8 +166,9 @@ export function Editor({ id, live, savedSlug, start, base, tz, canEdit, org, lis
               {!isForm && <TabsTrigger value="content">Sections</TabsTrigger>}
               <TabsTrigger value="form">Form</TabsTrigger>
               <TabsTrigger value="look">Look</TabsTrigger>
-              <TabsTrigger value="settings">Settings</TabsTrigger>
-              {id && <TabsTrigger value="answers">Answers</TabsTrigger>}
+              {!versionOf && <TabsTrigger value="settings">Settings</TabsTrigger>}
+              {id && !versionOf && <TabsTrigger value="answers">Answers</TabsTrigger>}
+              {id && !versionOf && !isForm && <TabsTrigger value="test">Test</TabsTrigger>}
             </TabsList>
             <CardBody>
               {canEdit && !live && problem && <Alert tone="warning" title="Before it goes live" className="mb-4">{problem}.</Alert>}
@@ -220,6 +233,11 @@ export function Editor({ id, live, savedSlug, start, base, tz, canEdit, org, lis
                 </TabsContent>
               </fieldset>
               {id && <TabsContent value="answers">{answers}</TabsContent>}
+              {id && !versionOf && !isForm && (
+                <TabsContent value="test">
+                  <SplitTest pageId={id} live={live} dirty={dirty} canEdit={canEdit} tz={tz} test={test} past={past} />
+                </TabsContent>
+              )}
             </CardBody>
           </Tabs>
         </Card>

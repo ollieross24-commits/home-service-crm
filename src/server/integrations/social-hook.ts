@@ -2,8 +2,8 @@ import "server-only";
 import { hookService } from "@/lib/social";
 
 /**
- * Hands a post to the business's own Make or Zapier account, which puts it on their pages. Those services already have
- * the networks' approval to post, so the business doesn't need an app of its own.
+ * Hands a post or a prospect to the business's own Make or Zapier account. For posts, those services already have the
+ * networks' approval to post, so the business doesn't need an app of its own.
  */
 export type HookPost = {
   event: "social_post";
@@ -18,9 +18,17 @@ export type HookPost = {
   pictures: string[];
   planned_for: string | null;
 };
+/** One prospect, for whatever the agency does with it in Make or Zapier. */
+export type HookProspect = {
+  event: "prospect";
+  test: boolean;
+  workflow: string;
+  sent_at: string;
+  prospect: { id: string; company: string; name: string | null; first_name: string | null; email: string | null; phone: string | null; website: string | null; city: string | null; region: string | null; stage: string; source: string | null; tags: string[]; fields: Record<string, unknown>; /** So the other side can respect what they said. */ consent: string | null; do_not_email: boolean; do_not_text: boolean; link: string };
+};
 /** ok = accepted. no = refused, so nothing went out. unsure = no clear answer, so it may have. */
 export type HookResult = { state: "ok" } | { state: "no" | "unsure"; why: string };
-export type HookSender = (url: string, body: HookPost) => Promise<HookResult>;
+export type HookSender = (url: string, body: HookPost | HookProspect) => Promise<HookResult>;
 
 const send: HookSender = async (url, body) => {
   const service = hookService(url);

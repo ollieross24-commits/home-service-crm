@@ -65,6 +65,9 @@ export default async function PageEditorPage({ params, searchParams }: { params:
         bookings={types.filter((x) => x.active).map((x) => ({ id: x.id, name: x.name }))}
         pages={pages.filter((x) => x.id !== p?.id && x.kind === "page").map((x) => ({ id: x.id, name: x.name }))}
         stats={{ views: found?.views ?? 0, sentIn: found?.sentIn ?? 0 }}
+        test={found?.test ? { ...found.test, startedAt: found.test.startedAt?.toISOString() ?? null } : null}
+        past={(found?.past ?? []).map((x) => ({ id: x.id, kept: x.kept as "a" | "b", viewsA: x.viewsA, viewsB: x.viewsB, sentA: x.sentA, sentB: x.sentB, endedAt: x.endedAt!.toISOString() }))}
+        versionOf={found?.versionOf ?? null}
         people={(found?.people ?? []).map((x) => ({ ...x, createdAt: x.createdAt.toISOString() }))}
       />
     </>

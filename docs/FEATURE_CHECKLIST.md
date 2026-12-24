@@ -398,4 +398,6 @@ Maps every requirement in the Master Build Prompt to a status. Statuses: Not sta
 | OB14 | Clients | Affiliates: program, links, credit on forms, bookings and sign-ups, commission, refunds, payouts, private page | Tested (Stripe simulated) |
 | OB15 | Outbound | Courses: lessons, quizzes, timed opening, public sign-up, Training in client accounts, certificates, workflow triggers | Tested |
 | OB16 | Growth | Social posts: calendar, ideas, words per network, job photo before and afters, reminders, repeats, counted links, optional hand-off to Make or Zapier | Tested (Make and Zapier simulated) |
+| OB17 | Outbound (agency only) | Connected apps: private addresses for people coming in, a workflow step and trigger, Make and Zapier only for people going out | Tested (Make and Zapier simulated) |
+| OB18 | Outbound (agency only) | Split tests: two versions of a landing page, counts for each, a verdict, keep either one | Tested |
 | OB12 | AI drafts | Free reply drafts and prospect summaries through the business's own Cloudflare account | Tested |

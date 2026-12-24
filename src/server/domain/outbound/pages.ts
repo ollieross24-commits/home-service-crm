@@ -1,14 +1,15 @@
 import "server-only";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { z } from "zod";
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
-import { outboundBookingTypes, outboundImages, outboundPageDays, outboundPages, outboundProspects, outboundSubmissions } from "@/server/db/schema";
+import { and, desc, eq, gt, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
+import { outboundBookingTypes, outboundImages, outboundPageDays, outboundPageTests, outboundPages, outboundProspects, outboundSubmissions } from "@/server/db/schema";
 import { systemDb, withSystemTenant, type Tx } from "@/server/db/client";
 import { scheduleEventProcessing } from "@/server/events/schedule";
 import { sniffType } from "@/server/integrations/storage";
 import { signBrief } from "@/server/security/signed";
 import { RECORD_KINDS, answerProblem, blockInput, formInput, pageProblem, showsForm, styleInput, type Block, type PageForm } from "@/lib/landing-pages";
 import { normalizePhone } from "@/lib/phone";
+import type { Side } from "@/lib/split-test";
 import { slugify } from "@/lib/utils";
 import { defineCommand } from "../_core/command";
 import type { Actor } from "../_core/actor";
@@ -20,6 +21,7 @@ import { intakeProspect, plainName } from "./intake";
 
 const G = outboundPages;
 const S = outboundSubmissions;
+const T = outboundPageTests;
 type Page = typeof G.$inferSelect;
 
 // ---- Making ----
@@ -96,6 +98,7 @@ export const setPageLive = defineCommand({
     const p = await pageRow(tx, actor.organizationId, id);
     const problem = live ? pageProblem(p as { kind: "page"; blocks: Block[]; form: PageForm }) : null;
     if (problem) throw precondition(`${problem}.`);
+    if (live && (await tx.select({ id: T.id }).from(T).where(and(eq(T.otherId, id), isNull(T.endedAt)))).length) throw precondition("This is version B of another page. Start the test there and visitors will see it.");
     await tx.update(G).set({ live }).where(eq(G.id, id));
     return { slug: p.slug };
   },
@@ -123,6 +126,83 @@ export const deletePage = defineCommand({
     await tx.delete(G).where(eq(G.id, id));
   },
 });
+
+// ---- Two versions of a page ----
+
+/** Writes version B: a copy to change. Visitors only see it once the test is started. */
+export const makeVersion = defineCommand({
+  name: "outbound.makeVersion",
+  permission: "leads.edit",
+  input: z.object({ id: z.uuid() }),
+  run: async ({ tx, actor }, { id }) => {
+    await assertAgency(tx, actor);
+    const { id: _id, createdAt: _c, updatedAt: _u, ...p } = await pageRow(tx, actor.organizationId, id);
+    if (p.kind !== "page") throw precondition("Only pages can be compared, not forms for another site.");
+    if ((await tx.select({ id: T.id }).from(T).where(and(isNull(T.endedAt), or(eq(T.pageId, id), eq(T.otherId, id))))).length) throw precondition("This page already has another version.");
+    const [b] = await tx.insert(G).values({ ...p, name: `${p.name.slice(0, 86)}, version B`, slug: `${p.slug.slice(0, 50)}-${randomBytes(3).toString("hex")}`, live: false, listed: false, createdBy: actor.userId }).returning({ id: G.id });
+    await tx.insert(T).values({ organizationId: actor.organizationId, pageId: id, otherId: b.id });
+    return b;
+  },
+});
+
+async function openTest(tx: Tx, organizationId: string, pageId: string) {
+  const [t] = await tx.select().from(T).where(and(eq(T.pageId, pageId), eq(T.organizationId, organizationId), isNull(T.endedAt))).for("update");
+  if (!t) throw notFound("Test");
+  const a = await pageRow(tx, organizationId, pageId);
+  const b = t.otherId ? await pageRow(tx, organizationId, t.otherId).catch(() => null) : null;
+  return { t, a, b };
+}
+
+/** From now on half the visitors see version B at the page's own address. */
+export const startTest = defineCommand({
+  name: "outbound.startTest",
+  permission: "leads.edit",
+  input: z.object({ pageId: z.uuid() }),
+  run: async ({ tx, actor }, { pageId }) => {
+    await assertAgency(tx, actor);
+    const { t, a, b } = await openTest(tx, actor.organizationId, pageId);
+    if (!b) throw precondition("Version B was deleted. End this and make a new one.");
+    if (t.startedAt) return;
+    if (!a.live) throw precondition("Put the page live first.");
+    const problem = pageProblem(b as { kind: "page"; blocks: Block[]; form: PageForm });
+    if (problem) throw precondition(`Version B isn't ready. ${problem}.`);
+    if (JSON.stringify([a.blocks, a.form, a.style]) === JSON.stringify([b.blocks, b.form, b.style])) throw precondition("Version B is still the same. Change something in it first.");
+    await tx.update(T).set({ startedAt: new Date() }).where(eq(T.id, t.id));
+  },
+});
+
+/**
+ * Ends the test. When version B is kept, the page takes over its words and version B gets the old ones, so nothing is
+ * lost. Before it started, ending it only throws version B away.
+ */
+export const endTest = defineCommand({
+  name: "outbound.endTest",
+  permission: "leads.edit",
+  input: z.object({ pageId: z.uuid(), keep: z.enum(["a", "b"]) }),
+  run: async ({ tx, actor }, { pageId, keep }) => {
+    await assertAgency(tx, actor);
+    const { t, a, b } = await openTest(tx, actor.organizationId, pageId);
+    if (!t.startedAt) {
+      await tx.delete(T).where(eq(T.id, t.id));
+      if (b) await tx.delete(G).where(eq(G.id, b.id));
+      return;
+    }
+    if (keep === "b" && !b) throw precondition("Version B was deleted, so it can't be kept.");
+    if (b) {
+      const words = (p: Page) => ({ blocks: p.blocks, form: p.form, style: p.style, description: p.description });
+      if (keep === "b") {
+        const problem = pageProblem(b as { kind: "page"; blocks: Block[]; form: PageForm });
+        if (problem) throw precondition(`Version B isn't ready. ${problem}.`);
+        await tx.update(G).set(words(b)).where(eq(G.id, a.id));
+      }
+      await tx.update(G).set({ ...(keep === "b" ? words(a) : {}), name: `${a.name.slice(0, 82)}, not kept` }).where(eq(G.id, b.id));
+    }
+    await tx.update(T).set({ endedAt: new Date(), kept: keep }).where(eq(T.id, t.id));
+  },
+});
+
+/** Which version a visitor gets. Worked out from where they're coming from each time, so nothing is stored about them. */
+export const sideFor = (testId: string, visitor: string): Side => (createHash("sha256").update(`${testId}:${visitor}`).digest()[0] % 2 ? "b" : "a");
 
 /** Keeps a picture for a page. The browser shrinks it first; this checks that it really is a picture. */
 export const addPageImage = defineCommand({
@@ -153,9 +233,11 @@ export async function pageImage(id: string) {
 const views = sql<number>`(select coalesce(sum(d.views), 0)::int from outbound_page_days d where d.page_id = "outbound_pages"."id")`;
 const sentIn = sql<number>`(select count(*)::int from outbound_submissions s where s.page_id = "outbound_pages"."id")`;
 
+const sentTo = (side: Side) => sql<number>`(select count(*)::int from outbound_submissions s where s.test_id = "outbound_page_tests"."id" and s.side = ${side})`;
+
 export const listPages = (actor: Actor) =>
   agencyQuery(actor, "leads.view", (tx) =>
-    tx.select({ id: G.id, kind: G.kind, name: G.name, slug: G.slug, live: G.live, blocks: G.blocks, views, sentIn }).from(G).where(eq(G.organizationId, actor.organizationId)).orderBy(desc(G.live), desc(G.createdAt)).limit(200),
+    tx.select({ id: G.id, kind: G.kind, name: G.name, slug: G.slug, live: G.live, blocks: G.blocks, views, sentIn }).from(G).where(and(eq(G.organizationId, actor.organizationId), sql`not exists (select 1 from outbound_page_tests t where t.other_id = "outbound_pages"."id" and t.ended_at is null)`)).orderBy(desc(G.live), desc(G.createdAt)).limit(200),
   );
 
 export const pageDetail = (actor: Actor, id: string) =>
@@ -170,7 +252,15 @@ export const pageDetail = (actor: Actor, id: string) =>
       .where(and(eq(S.pageId, id), eq(S.organizationId, actor.organizationId)))
       .orderBy(desc(S.createdAt))
       .limit(100);
-    return { page, ...n, people };
+    const tests = await tx
+      .select({ id: T.id, pageId: T.pageId, otherId: T.otherId, viewsA: T.viewsA, viewsB: T.viewsB, startedAt: T.startedAt, endedAt: T.endedAt, kept: T.kept, sentA: sentTo("a"), sentB: sentTo("b") })
+      .from(T)
+      .where(and(eq(T.organizationId, actor.organizationId), or(eq(T.pageId, id), and(eq(T.otherId, id), isNull(T.endedAt)))))
+      .orderBy(desc(T.createdAt))
+      .limit(10);
+    const mine = tests.filter((t) => t.pageId === id);
+    const [home] = tests.some((t) => t.otherId === id) ? await tx.select({ id: G.id, name: G.name }).from(G).where(eq(G.id, tests.find((t) => t.otherId === id)!.pageId)) : [];
+    return { page, ...n, people, test: mine.find((t) => !t.endedAt) ?? null, past: mine.filter((t) => t.endedAt), versionOf: home ?? null };
   });
 
 // ---- What visitors see ----
@@ -182,19 +272,25 @@ async function livePage(slug: string) {
   return page && org ? { page, org } : null;
 }
 
-export async function publicPage(slug: string) {
+/** `visitor` tells people apart while two versions are compared. Without it (search engines, link previews) it's always the page itself. */
+export async function publicPage(slug: string, visitor: string | null = null) {
   const f = await livePage(slug);
   if (!f) return null;
-  const { page: p, org } = f;
+  const { page: a, org } = f;
+  const [t] = visitor ? await systemDb().select().from(T).where(and(eq(T.pageId, a.id), isNotNull(T.startedAt), isNull(T.endedAt))) : [];
+  const side = t && visitor ? sideFor(t.id, visitor) : "a";
+  const [b] = side === "b" && t.otherId ? await systemDb().select().from(G).where(and(eq(G.id, t.otherId), eq(G.organizationId, org.id))) : [];
+  const p = b && !pageProblem(b as { kind: "page"; blocks: Block[]; form: PageForm }) ? { ...a, slug: b.slug, blocks: b.blocks, form: b.form, style: b.style, description: b.description } : a;
   const ids = p.blocks.flatMap((b) => (b.type === "booking" && b.bookingId ? [b.bookingId] : []));
   const books = ids.length ? await systemDb().select({ id: outboundBookingTypes.id, slug: outboundBookingTypes.slug }).from(outboundBookingTypes).where(and(eq(outboundBookingTypes.organizationId, org.id), eq(outboundBookingTypes.active, true), inArray(outboundBookingTypes.id, ids))) : [];
   // The address people go to afterwards stays on the server until they've sent the form.
   const { fields, button, consent } = p.form;
-  return { id: p.id, kind: p.kind as "page" | "form", name: p.name, slug: p.slug, blocks: p.blocks, form: { fields, button, consent }, style: p.style, listed: p.listed, description: p.description, pixelId: p.pixelId, books: Object.fromEntries(books.map((b) => [b.id, b.slug])) as Record<string, string>, org: { id: org.id, name: org.name, phone: org.phone, timezone: org.timezone, logoUrl: org.logoData ? `/api/logo/${org.id}` : org.logoUrl } };
+  return { id: p.id, kind: p.kind as "page" | "form", name: p.name, slug: p.slug, blocks: p.blocks, form: { fields, button, consent }, style: p.style, listed: p.listed, description: p.description, pixelId: p.pixelId, test: t ? { id: t.id, side: (p === a ? "a" : "b") as Side } : null, books: Object.fromEntries(books.map((b) => [b.id, b.slug])) as Record<string, string>, org: { id: org.id, name: org.name, phone: org.phone, timezone: org.timezone, logoUrl: org.logoData ? `/api/logo/${org.id}` : org.logoUrl } };
 }
 export type PublicPage = NonNullable<Awaited<ReturnType<typeof publicPage>>>;
 
-export async function countView(pageId: string, organizationId: string, timezone: string) {
+export async function countView(pageId: string, organizationId: string, timezone: string, test: { id: string; side: Side } | null = null) {
+  if (test) await systemDb().update(T).set(test.side === "a" ? { viewsA: sql`${T.viewsA} + 1` } : { viewsB: sql`${T.viewsB} + 1` }).where(and(eq(T.id, test.id), isNull(T.endedAt)));
   const day = new Intl.DateTimeFormat("en-CA", { timeZone: timezone }).format(new Date());
   await systemDb().insert(outboundPageDays).values({ organizationId, pageId, day, views: 1 }).onConflictDoUpdate({ target: [outboundPageDays.pageId, outboundPageDays.day], set: { views: sql`${outboundPageDays.views} + 1` } });
 }
@@ -209,12 +305,33 @@ const submitInput = z.object({
 
 export type AfterForm = { thanks: { title: string; body: string } } | { go: string };
 
+const DAY = 86400_000;
+/**
+ * Which page a form belongs to, and which version it was on. Version B's form counts for the page it stands in for,
+ * also for a day after the test ends, because someone may still have it open.
+ */
+async function formAt(slug: string) {
+  const db = systemDb() as unknown as Tx;
+  const f = await livePage(slug);
+  if (f) {
+    const [t] = await db.select({ id: T.id }).from(T).where(and(eq(T.pageId, f.page.id), isNotNull(T.startedAt), isNull(T.endedAt)));
+    return { ...f, words: f.page, test: t ? { testId: t.id, side: "a" as Side } : null };
+  }
+  const [x] = await db.select({ t: T, b: G }).from(T).innerJoin(G, eq(G.id, T.otherId)).where(and(eq(G.slug, slug), isNotNull(T.startedAt), or(isNull(T.endedAt), gt(T.endedAt, new Date(Date.now() - DAY))))).orderBy(desc(T.startedAt)).limit(1);
+  const [a] = x ? await db.select({ slug: G.slug }).from(G).where(eq(G.id, x.t.pageId)) : [];
+  const home = a ? await livePage(a.slug) : null;
+  // Once version B was kept, its words moved to the page itself.
+  return home && { ...home, words: x.t.kept === "b" ? home.page : x.b, test: x.t.endedAt ? null : { testId: x.t.id, side: "b" as Side } };
+}
+
 /** Somebody sent in a form. */
 export async function submitPage(slug: string, raw: z.input<typeof submitInput>, affiliate: string | null = null): Promise<AfterForm> {
   const v = submitInput.parse(raw);
-  const f = await livePage(slug);
-  if (!f || (f.page.kind === "page" && !showsForm(f.page.blocks))) throw notFound("Page");
-  const { page, org } = f;
+  const f = await formAt(slug);
+  if (!f || (f.page.kind === "page" && !showsForm(f.words.blocks))) throw notFound("Page");
+  const { org, test } = f;
+  // The answers, tag, list and owner are the page's own. Only the questions and what comes next follow the version.
+  const page = { ...f.page, form: f.words.form };
   const errors: Record<string, string[]> = {};
   for (const q of page.form.fields) {
     const bad = answerProblem(q, v.answers[q.id]);
@@ -251,7 +368,7 @@ export async function submitPage(slug: string, raw: z.input<typeof submitInput>,
     if (isNew && (page.listId || page.ownerId || page.createdBy)) await tx.update(outboundProspects).set({ listId: page.listId, ownerId: page.ownerId ?? page.createdBy }).where(eq(outboundProspects.id, p.id));
     if (page.tag) await changeTags(ctx, p, [page.tag]).catch(() => null);
     const answers = page.form.fields.map((q) => ({ label: q.label, answer: said(q) })).filter((a) => a.answer);
-    const [s] = await tx.insert(S).values({ organizationId: org.id, pageId: page.id, prospectId: p.id, answers, from: JSON.parse(JSON.stringify(v.from)), isNew }).returning({ id: S.id });
+    const [s] = await tx.insert(S).values({ organizationId: org.id, pageId: page.id, prospectId: p.id, answers, from: JSON.parse(JSON.stringify(v.from)), isNew, ...(test ?? {}) }).returning({ id: S.id });
     await recordActivity(tx, { organizationId: org.id, userId: null }, p.id, { kind: "form", title: `Filled in ${page.name}`, detail: answers.map((a) => `${a.label}: ${a.answer}`).join("\n"), link: `/outbound/pages/${page.id}` });
     await ctx.emit({ type: "outbound.form", entityType: "outbound_prospect", entityId: p.id, payload: { formId: page.id, submissionId: s.id } });
     const [next] = page.form.after === "page" && page.form.nextPageId ? await tx.select({ slug: G.slug }).from(G).where(and(eq(G.id, page.form.nextPageId), eq(G.organizationId, org.id), eq(G.live, true))) : [];

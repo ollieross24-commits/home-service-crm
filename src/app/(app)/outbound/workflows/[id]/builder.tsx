@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Copy, MoreHorizontal, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -22,9 +23,9 @@ import { StepList, type StepCtx } from "./steps";
 
 type Named = { id: string; name: string };
 type Form = { name: string; trigger: Trigger; steps: Step[]; again: boolean; stopOnReply: boolean; stopOnBooked: boolean };
-const OPTION_LABEL = { source: "From", form: "Form", tag: "Tag", outcome: "Result", link: "Link", booking: "Booking page", stage: "Stage", course: "Course" } as const;
+const OPTION_LABEL = { source: "From", form: "Form", tag: "Tag", outcome: "Result", link: "Link", booking: "Booking page", stage: "Stage", course: "Course", app: "App" } as const;
 
-export function Builder({ id, on, start, here, runs, canEdit, tz, lists, owners, tags, fields, names, templates, extras }: { id: string | null; on: boolean; start: Form; here: Record<string, number>; runs: RunRow[]; canEdit: boolean; tz: string; lists: Named[]; owners: Named[]; tags: string[]; fields: FieldDef[]; names: Names; templates: Template[]; extras: Extras }) {
+export function Builder({ id, on, start, here, runs, canEdit, tz, lists, owners, tags, fields, names, templates, extras, sendTo }: { id: string | null; on: boolean; start: Form; here: Record<string, number>; runs: RunRow[]; canEdit: boolean; tz: string; lists: Named[]; owners: Named[]; tags: string[]; fields: FieldDef[]; names: Names; templates: Template[]; extras: Extras; sendTo: Named[] }) {
   const router = useRouter();
   const { pending, run } = useRun();
   const [v, setV] = useState(start);
@@ -58,7 +59,7 @@ export function Builder({ id, on, start, here, runs, canEdit, tz, lists, owners,
     if (to && (dirty || !id)) save(go);
     else go(id!);
   };
-  const ctx: StepCtx = { all, tags, owners, lists, stages: names.stages, templates, extras, here, readOnly: !canEdit };
+  const ctx: StepCtx = { all, tags, owners, lists, stages: names.stages, apps: sendTo, templates, extras, here, readOnly: !canEdit };
 
   return (
     <>
@@ -125,6 +126,14 @@ export function Builder({ id, on, start, here, runs, canEdit, tz, lists, owners,
                   </Field>
                 )}
               </div>
+              {v.trigger.type === "app" && !names.apps.length && (
+                <p className="text-[13px] text-muted-foreground">
+                  No app sends you people yet.{" "}
+                  <Link href="/outbound/apps" className="text-foreground underline underline-offset-4">
+                    Connect one
+                  </Link>
+                </p>
+              )}
               {v.trigger.type === "manual" && <p className="text-[13px] text-muted-foreground">Tick people on the Prospects page and choose Add to a workflow, or add one person from their own page.</p>}
               {v.trigger.type === "added" && v.trigger.value !== SOURCES[0].value && <p className="text-[13px] text-muted-foreground">A CSV import doesn&apos;t start this. After an import, tick the people you want and add them yourself.</p>}
               {v.trigger.rules.length > 0 && (

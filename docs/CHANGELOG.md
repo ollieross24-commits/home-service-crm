@@ -8,6 +8,8 @@ The outbound part is only for the platform owner's own agency business. Reviews,
 - **Outbound → Meetings**: booking pages with your hours, notice, buffers, questions, reminders, and links to move or cancel.
 - **Outbound → Workflows**: start on a new prospect, a form, a missed meeting, a reply, a stage and more, then text, email, wait, check something, tag or add a to-do. Ready-made ones are included.
 - **Outbound → Pages and forms**: landing pages and forms you can put on any site, with the ad or campaign each answer came from.
+- **Outbound → Pages and forms → Test**: two versions of a page, half the visitors each, with a result that waits until it's more than luck. Nothing is stored on the visitor's device.
+- **Outbound → Connected apps**: other apps send prospects in through a private address, and a workflow step sends them on, both through Make or Zapier.
 - **Outbound → Proposals**: one-time and monthly prices, optional extras, online signing, then a customer and draft invoice in one step.
 - **Outbound → Reports**: activity, how far prospects get, sources, ads, team, messages, meetings and lost reasons.
 - **Outbound → Clients**: sell Squall on your own plans. Open accounts for clients from a template, share a sign-up page, and see who is on a trial or paying.
