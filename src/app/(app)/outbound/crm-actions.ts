@@ -1,4 +1,6 @@
 "use server";
+import { after } from "next/server";
+import { revalidatePath } from "next/cache";
 import { requireActor } from "@/server/auth/context";
 import * as o from "@/server/domain/outbound";
 import { fromResult, safeAction } from "@/server/actions/run";
@@ -33,10 +35,19 @@ export async function setConsentAction(id: string, v: { basis: string; note: str
 }
 export async function bulkAction(target: o.Target, change: o.BulkChange): Promise<ActionState> {
   return safeAction(async () => {
-    const res = await o.bulkUpdate(await requireActor(), { target, change });
+    const actor = await requireActor();
+    const res = await o.bulkUpdate(actor, { target, change });
     const st = fromResult(res, undefined, LISTS);
+    if (res.ok && change.do === "delete") after(() => o.clearLooseFiles(actor.organizationId));
     if (res.ok) st.message = change.do === "delete" ? `${res.data.changed} deleted` : `${res.data.changed} changed${res.data.matched > res.data.changed ? `, ${res.data.matched - res.data.changed} already were` : ""}`;
     return st;
+  });
+}
+export async function deleteProspectFileAction(prospectId: string, id: string): Promise<ActionState> {
+  return safeAction(async () => {
+    await o.deleteProspectFile(await requireActor(), id);
+    revalidatePath(`/outbound/prospects/${prospectId}`);
+    return { ok: true, message: "File deleted", at: Date.now() };
   });
 }
 export async function addNoteAction(prospectId: string, body: string): Promise<ActionState> {

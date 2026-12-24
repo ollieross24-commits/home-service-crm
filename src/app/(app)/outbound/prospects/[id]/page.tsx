@@ -38,6 +38,7 @@ export default async function ProspectPage({ params }: { params: Promise<{ id: s
         allTags={tags.map((t) => t.tag)}
         ai={ai}
         client={client}
+        files={d.files.map((f) => ({ ...f, at: f.at.toISOString() }))}
         fields={d.fields}
         messages={{ conversationId: d.messages.conversationId, items: d.messages.items.map(iso), waiting: d.messages.waiting.map(iso) }}
         templates={scripts.filter((s) => s.kind === "email" || s.kind === "text").map((s) => ({ id: s.id, kind: s.kind, title: s.title, body: s.body }))}

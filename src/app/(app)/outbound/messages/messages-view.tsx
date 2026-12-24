@@ -1,12 +1,13 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
-import { Copy, Mail, MessageSquare, Plus } from "lucide-react";
+import { Copy, FileText, Mail, MessageSquare, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Dialog, DialogBody, DialogContent, DialogFooter } from "@/components/ui/dialog";
+import { UploadButton } from "@/components/crm/file-upload";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { EmptyState } from "@/components/ui/misc";
@@ -14,13 +15,14 @@ import { formatInTz } from "@/lib/dates";
 import type { EmailLook } from "@/lib/outbound-email";
 import { MESSAGE_STATUS } from "@/lib/outbound-messages";
 import { ENOUGH_VIEWS, verdict } from "@/lib/split-test";
+import { LINK_TYPES } from "@/lib/shared-files";
 import { useRun } from "@/lib/use-run";
 import { cancelBulkAction, deleteLinkAction, saveLinkAction } from "../message-actions";
 import { LookDialog } from "./look-dialog";
 
 type Bulk = { subjectB: string | null; sentB: number; openedB: number; clickedB: number; id: string; name: string; channel: string; subject: string | null; body: string; sendAt: string; canceledAt: string | null; waiting: number; sent: number; opened: number; clicked: number; failed: number; skipped: number };
 type Person = { variant: string | null; id: string; prospectId: string; company: string; status: string; error: string | null; opened: boolean; clicked: boolean };
-type TLink = { id: string; name: string; key: string; url: string; code: string; tag: string | null; clicks: number };
+type TLink = { /** Set when it opens a file instead of an address. */ fileId: string | null; fileName: string | null; id: string; name: string; key: string; url: string; code: string; tag: string | null; clicks: number };
 
 const pct = (n: number, of: number) => (of ? `${Math.round((n / of) * 100)}%` : "0%");
 
@@ -113,14 +115,14 @@ export function MessagesView({ bulk, people, links, tags, openId, base, tz, canE
           description="Put one in a message to see who tapped it, tag them, or start a workflow."
           actions={
             canEdit ? (
-              <Button size="sm" variant="secondary" onClick={() => setLink({ name: "", url: "", tag: "" })}>
+              <Button size="sm" variant="secondary" onClick={() => setLink({ name: "", url: "", tag: "", fileId: null, fileName: null })}>
                 <Plus /> New link
               </Button>
             ) : undefined
           }
         />
         {links.length === 0 ? (
-          <CardBody className="text-[13.5px] text-muted-foreground">No links yet. Try one for your price list or your booking page.</CardBody>
+          <CardBody className="text-[13.5px] text-muted-foreground">No links yet. Try one for your price list, as a web page or a PDF.</CardBody>
         ) : (
           <ul className="divide-y divide-border">
             {links.map((l) => (
@@ -128,7 +130,7 @@ export function MessagesView({ bulk, people, links, tags, openId, base, tz, canE
                 <span className="min-w-0 flex-1 basis-48">
                   <span className="block font-medium">{l.name}</span>
                   <span className="block truncate text-[12.5px] text-muted-foreground">
-                    {l.url}
+                    {l.fileId ? `Opens ${l.fileName}` : l.url || "Its file is gone. Edit it to choose another."}
                     {l.tag ? `, tags them ${l.tag}` : ""}
                   </span>
                 </span>
@@ -140,7 +142,7 @@ export function MessagesView({ bulk, people, links, tags, openId, base, tz, canE
                     <Copy />
                   </Button>
                   {canEdit && (
-                    <Button size="sm" variant="ghost" onClick={() => setLink({ id: l.id, name: l.name, url: l.url, tag: l.tag })}>
+                    <Button size="sm" variant="ghost" onClick={() => setLink({ id: l.id, name: l.name, url: l.url, tag: l.tag, fileId: l.fileId, fileName: l.fileName })}>
                       Edit
                     </Button>
                   )}
@@ -158,9 +160,26 @@ export function MessagesView({ bulk, people, links, tags, openId, base, tz, canE
               <Field label="Name" htmlFor="tl-name" required>
                 <Input id="tl-name" value={link.name} onChange={(e) => setLink({ ...link, name: e.target.value })} placeholder="Price list" maxLength={60} />
               </Field>
-              <Field label="Where it goes" htmlFor="tl-url" required>
-                <Input id="tl-url" inputMode="url" value={link.url} onChange={(e) => setLink({ ...link, url: e.target.value })} placeholder="yoursite.com/prices" />
-              </Field>
+              {link.fileId ? (
+                <div className="space-y-1.5">
+                  <p className="text-[13px] font-medium">The file it opens</p>
+                  <div className="flex items-center gap-2 rounded-lg border border-border py-1.5 pl-3 pr-1.5 text-[13.5px]">
+                    <FileText className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+                    <span className="min-w-0 flex-1 truncate">{link.fileName}</span>
+                    <Button size="icon-sm" variant="ghost" aria-label="Take the file off" onClick={() => setLink({ ...link, fileId: null, fileName: null })}>
+                      <X />
+                    </Button>
+                  </div>
+                  <p className="text-[12.5px] text-muted-foreground">Anyone with the link can open it. Deleting the link closes it.</p>
+                </div>
+              ) : (
+                <>
+                  <Field label="Where it goes" htmlFor="tl-url" required>
+                    <Input id="tl-url" inputMode="url" value={link.url} onChange={(e) => setLink({ ...link, url: e.target.value })} placeholder="yoursite.com/prices" />
+                  </Field>
+                  <UploadButton kind="document" entityType="outbound_link" label="Open a file instead" accept={LINK_TYPES} multiple={false} size="sm" onUploaded={([f]) => setLink((l) => l && { ...l, fileId: f.id, fileName: f.name })} />
+                </>
+              )}
               <Field label="Tag whoever taps it" htmlFor="tl-tag" hint="Optional.">
                 <Input id="tl-tag" list="tl-tags" value={link.tag ?? ""} onChange={(e) => setLink({ ...link, tag: e.target.value })} maxLength={40} />
               </Field>
@@ -179,7 +198,7 @@ export function MessagesView({ bulk, people, links, tags, openId, base, tz, canE
               <Button variant="secondary" onClick={() => setLink(null)}>
                 Cancel
               </Button>
-              <Button loading={pending} disabled={!link.name.trim() || !link.url.trim()} onClick={() => run(() => saveLinkAction({ id: link.id, name: link.name, url: link.url, tag: link.tag ?? "" }), () => setLink(null))}>
+              <Button loading={pending} disabled={!link.name.trim() || !(link.fileId || link.url.trim())} onClick={() => run(() => saveLinkAction({ id: link.id, name: link.name, url: link.fileId ? "" : link.url, fileId: link.fileId, tag: link.tag ?? "" }), () => setLink(null))}>
                 Save link
               </Button>
             </DialogFooter>

@@ -6,7 +6,7 @@ import { fromResult, safeAction } from "@/server/actions/run";
 import { revalidatePath } from "next/cache";
 import type { ActionState } from "@/lib/action-state";
 
-export type MessageForm = { channel: "email" | "sms"; subject: string; body: string; sendAt: string | null };
+export type MessageForm = { channel: "email" | "sms"; subject: string; body: string; sendAt: string | null; /** Files of the prospect that go along with an email. */ fileIds?: string[] };
 const MESSAGES = "/outbound/messages";
 
 export async function sendToProspectAction(prospectId: string, v: MessageForm): Promise<ActionState> {
@@ -39,7 +39,7 @@ export async function sendBulkAction(target: o.Target, v: MessageForm & { name: 
 export async function cancelBulkAction(id: string): Promise<ActionState> {
   return safeAction(async () => fromResult(await o.cancelBulk(await requireActor(), { id }), "Stopped", [MESSAGES]));
 }
-export async function saveLinkAction(v: { id?: string; name: string; url: string; tag: string }): Promise<ActionState> {
+export async function saveLinkAction(v: { id?: string; name: string; url: string; fileId?: string | null; tag: string }): Promise<ActionState> {
   return safeAction(async () => fromResult(await o.saveLink(await requireActor(), v), "Link saved", [MESSAGES]));
 }
 export async function deleteLinkAction(id: string): Promise<ActionState> {

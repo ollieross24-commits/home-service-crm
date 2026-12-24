@@ -14,6 +14,7 @@ import { OUTCOMES, STARTER_SCRIPTS, afterCall, callStats, bestHour, inCallingWin
 import { agencyQuery, assertAgency, assertList, getProspect } from "./gate";
 import { prospectDeals, setLifecycle } from "./deals";
 import { prospectMeetings } from "./bookings";
+import { prospectFiles } from "./files";
 import { prospectThread } from "./messages";
 import { prospectRuns } from "./workflows";
 import { prospectProposals } from "./proposals";
@@ -28,6 +29,7 @@ export * from "./gate";
 export * from "./deals";
 export * from "./contacts";
 export * from "./messages";
+export * from "./files";
 export * from "./mail-look";
 export * from "./blog";
 export * from "./bookings";
@@ -295,7 +297,7 @@ export const prospectDetail = (actor: Actor, id: string) =>
   agencyQuery(actor, "leads.view", async (tx) => {
     const prospect = await getProspect(tx, actor, id);
     const org = actor.organizationId;
-    return { prospect, messages: await prospectThread(tx, org, id), meetings: await prospectMeetings(tx, org, id), runs: await prospectRuns(tx, org, id), proposals: await prospectProposals(tx, actor, id), deals: await prospectDeals(tx, actor, id), timeline: await timeline(tx, org, id), tasks: await prospectTasks(tx, org, id), report: await prospectReport(tx, prospect), fields: await fieldsIn(tx, org) };
+    return { prospect, files: await prospectFiles(tx, org, id), messages: await prospectThread(tx, org, id), meetings: await prospectMeetings(tx, org, id), runs: await prospectRuns(tx, org, id), proposals: await prospectProposals(tx, actor, id), deals: await prospectDeals(tx, actor, id), timeline: await timeline(tx, org, id), tasks: await prospectTasks(tx, org, id), report: await prospectReport(tx, prospect), fields: await fieldsIn(tx, org) };
   });
 
 /**

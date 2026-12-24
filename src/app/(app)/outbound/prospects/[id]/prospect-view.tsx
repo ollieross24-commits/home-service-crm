@@ -19,6 +19,7 @@ import { LogPanel } from "../../log-panel";
 import type { FieldDef } from "../../rule-rows";
 import { ProspectFields } from "../prospect-tools";
 import type { Extras, Template } from "../../message-fields";
+import { FilesCard, type ProspectFile } from "./files-card";
 import { MeetingsCard } from "./meetings-card";
 import { ProposalsCard, type ProspectProposal } from "./proposals-card";
 import { ReportCard, type ProspectReport } from "./report-card";
@@ -30,7 +31,7 @@ import { Timeline, type Item } from "./timeline";
 type P = ProspectForm & { id: string; stage: string; dnc: boolean; attempts: number; lostReason: string | null; nextCallAt: string | null; tags: string[]; score: number; custom: Record<string, unknown>; consentBasis: string; consentNote: string; consentAt: string; dndEmail: boolean; dndSms: boolean };
 type Named = { id: string; name: string };
 
-export function ProspectView({ p, items, deals, tasks, fields, lists, owners, pipelines, allTags, tz, currency, canEdit, canDelete, ai, client, messages, templates, links, meetings, types, courses, runs, workflows, proposals, report }: { report: ProspectReport | null; courses: { key: string; name: string }[]; proposals: ProspectProposal[]; runs: ProspectRun[]; workflows: Named[]; meetings: { id: string; title: string; startsAt: string; host: string | null }[]; types: { id: string; key: string; name: string; priced: boolean }[]; ai: boolean; messages: { conversationId: string | null; items: Line[]; waiting: Line[] }; templates: Template[]; links: Extras["links"]; client: { can: boolean; account: { name: string; planName: string } | null }; p: P; items: Item[]; deals: DealLite[]; tasks: { id: string; title: string; who: string | null; dueAt: string | null }[]; fields: FieldDef[]; lists: Named[]; owners: Named[]; pipelines: PipelineLite[]; allTags: string[]; tz: string; currency: string; canEdit: boolean; canDelete: boolean }) {
+export function ProspectView({ p, items, deals, tasks, fields, lists, owners, pipelines, allTags, tz, currency, canEdit, canDelete, ai, client, messages, templates, links, meetings, types, courses, runs, workflows, proposals, report, files }: { files: ProspectFile[]; report: ProspectReport | null; courses: { key: string; name: string }[]; proposals: ProspectProposal[]; runs: ProspectRun[]; workflows: Named[]; meetings: { id: string; title: string; startsAt: string; host: string | null }[]; types: { id: string; key: string; name: string; priced: boolean }[]; ai: boolean; messages: { conversationId: string | null; items: Line[]; waiting: Line[] }; templates: Template[]; links: Extras["links"]; client: { can: boolean; account: { name: string; planName: string } | null }; p: P; items: Item[]; deals: DealLite[]; tasks: { id: string; title: string; who: string | null; dueAt: string | null }[]; fields: FieldDef[]; lists: Named[]; owners: Named[]; pipelines: PipelineLite[]; allTags: string[]; tz: string; currency: string; canEdit: boolean; canDelete: boolean }) {
   const [deal, setDeal] = useState<DealLite | "new" | null>(null);
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -130,7 +131,7 @@ export function ProspectView({ p, items, deals, tasks, fields, lists, owners, pi
           )}
         </Card>
 
-        <MessagesCard p={{ id: p.id, phone: p.phone, email: p.email, dndEmail: p.dndEmail, dndSms: p.dndSms, consentBasis: p.consentBasis }} {...messages} templates={templates} extras={{ fields, links, books: types, courses }} tz={tz} canEdit={canEdit} ai={ai} />
+        <MessagesCard p={{ id: p.id, phone: p.phone, email: p.email, dndEmail: p.dndEmail, dndSms: p.dndSms, consentBasis: p.consentBasis }} {...messages} files={files} templates={templates} extras={{ fields, links, books: types, courses }} tz={tz} canEdit={canEdit} ai={ai} />
 
         <div className="max-lg:order-last">
           <Timeline id={p.id} items={items} tz={tz} canEdit={canEdit} ai={ai} />
@@ -159,6 +160,7 @@ export function ProspectView({ p, items, deals, tasks, fields, lists, owners, pi
         )}
         <ReportCard id={p.id} website={p.website} report={report} canEdit={canEdit} tz={tz} />
         <ProposalsCard id={p.id} proposals={proposals} canEdit={canEdit} />
+        <FilesCard id={p.id} files={files} canEdit={canEdit} tz={tz} />
         <MeetingsCard id={p.id} meetings={meetings} types={types} tz={tz} theirTz={p.timezone || null} canEdit={canEdit} />
         <WorkflowsCard id={p.id} runs={runs} workflows={workflows} tz={tz} canEdit={canEdit && !p.dnc} />
         <Todos id={p.id} tasks={tasks} owners={owners} tz={tz} canEdit={canEdit} />

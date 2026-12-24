@@ -16,6 +16,7 @@ The outbound part is only for the platform owner's own agency business. Reviews,
 - **Outbound → Prospects → Website report**: checks the front page of a prospect's website for up to 13 things and makes a page to send them, with your name, their Google preview, and what to fix first. The dialer shows the top three problems. A landing page template lets visitors check their own site.
 - **Outbound → Pages and forms → Form**: questions in steps, and follow-up questions that only show after certain answers.
 - **Outbound → Pages and forms, Meetings**: a QR code to print for each page, form and booking page.
+- **Outbound → Prospects, files**: photos and PDFs on each prospect, up to five attached to an email (3.5 MB together), and trigger links that open a file for as long as the link exists.
 - **Outbound → Messages, ready-made**: 13 emails and 7 texts to start from in every message box, with your booking page filled in, and a button that saves your own words to use again.
 - **Outbound → Messages**: a bulk email can have two subjects. Half the people get each, and the results sit side by side.
 - **Outbound → Messages → How emails look**: emails to many, workflow emails and meeting confirmations can carry your logo and brand color. Any email can have buttons, a preview, and a test sent to yourself. Emails to one person stay personal.

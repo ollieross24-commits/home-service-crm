@@ -26,7 +26,7 @@ export default async function MessagesPage({ searchParams }: { searchParams: Pro
         openId={chosen?.id ?? null}
         bulk={bulk.map((b) => ({ ...b, body: plainWords(b.body), sendAt: b.sendAt.toISOString(), canceledAt: b.canceledAt?.toISOString() ?? null }))}
         people={people.map((p) => ({ id: p.id, variant: p.variant, prospectId: p.prospectId, company: p.company, status: p.status, error: p.error, opened: !!p.openedAt, clicked: !!p.clickedAt }))}
-        links={links.map((l) => ({ id: l.id, name: l.name, key: l.key, url: l.url, code: l.code, tag: l.tag, clicks: l.clicks }))}
+        links={links.map((l) => ({ fileId: l.fileId, fileName: l.fileName, id: l.id, name: l.name, key: l.key, url: l.url, code: l.code, tag: l.tag, clicks: l.clicks }))}
         tags={tags.map((t) => t.tag)}
       />
     </>

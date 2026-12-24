@@ -416,4 +416,5 @@ Maps every requirement in the Master Build Prompt to a status. Statuses: Not sta
 | OB32 | Outbound (agency only) | Subscriptions: products paid monthly or yearly, or in a fixed number of payments, with receipts, declined cards, changing the card or stopping from the order page, courses that close and reopen, a list with monthly income | Tested (Stripe and email simulated) |
 | OB33 | Outbound (agency only) | Meetings with several hosts: times when everybody is free, one meeting on the list, all of them alerted, paid holds, moves and cancellations for everybody | Tested (email simulated) |
 | OB34 | Outbound (agency only) | Ready-made emails and texts in every message box, with the booking page filled in; undo when one replaces your own words; save your own to use again | Tested |
+| OB35 | Outbound (agency only) | Files: photos and PDFs on a prospect, attached to an email, never without its file; trigger links that open a file until the link is deleted | Tested (email simulated) |
 | OB12 | AI drafts | Free reply drafts and prospect summaries through the business's own Cloudflare account | Tested |

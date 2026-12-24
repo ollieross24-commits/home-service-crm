@@ -1,8 +1,8 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
-import { and, asc, desc, eq, inArray, lte, sql } from "drizzle-orm";
-import { conversations, messages, organizations, outboundBookingTypes, outboundCampaigns, outboundLinks, outboundMessages, outboundProspects, user } from "@/server/db/schema";
+import { and, asc, desc, eq, getTableColumns, inArray, lte, sql } from "drizzle-orm";
+import { conversations, files, messages, organizations, outboundBookingTypes, outboundCampaigns, outboundLinks, outboundMessages, outboundProspects, user } from "@/server/db/schema";
 import { systemDb, withSystemTenant, type Tx } from "@/server/db/client";
 import { sendEmail } from "@/server/integrations/email";
 import { courseVars, liveCourseKeys } from "../courses";
@@ -19,6 +19,7 @@ import { invalid, notFound, precondition } from "../_core/errors";
 import { sendSms } from "../inbox";
 import { agencyQuery, assertAgency, getProspect, isLiveAgency, recordActivity, visitorCtx, type Prospect } from "./gate";
 import { changeTags, targetIds, targetInput } from "./contacts";
+import { assertLinkFile, attachable, readAttached, sharedFileUrl, type FileRef } from "./files";
 import { reportLink } from "./site-checks";
 
 /**
@@ -76,12 +77,12 @@ export async function checkWords(tx: Tx, organizationId: string, v: Words) {
 // ---- Queue ----
 
 /** Writes one message down to be sent at `sendAt`. Returns the reason instead when this person can't get it. */
-export async function queueMessage(ctx: Ctx, p: Prospect, v: Words & { source: MessageSource; sendAt?: Date; campaignId?: string; bookingId?: string; runId?: string }): Promise<{ id: string } | { skipped: string }> {
+export async function queueMessage(ctx: Ctx, p: Prospect, v: Words & { source: MessageSource; sendAt?: Date; campaignId?: string; bookingId?: string; runId?: string; files?: FileRef[] }): Promise<{ id: string } | { skipped: string }> {
   const gate = mayMessage(v.channel, v.source, p);
   if (!gate.ok) return { skipped: gate.reason };
   const [row] = await ctx.tx
     .insert(M)
-    .values({ organizationId: ctx.actor.organizationId, prospectId: p.id, channel: v.channel, source: v.source, subject: v.channel === "email" ? v.subject : null, body: v.body, sendAt: v.sendAt ?? new Date(), campaignId: v.campaignId, bookingId: v.bookingId, runId: v.runId, userId: ctx.actor.userId })
+    .values({ organizationId: ctx.actor.organizationId, prospectId: p.id, channel: v.channel, source: v.source, subject: v.channel === "email" ? v.subject : null, body: v.body, files: v.files ?? [], sendAt: v.sendAt ?? new Date(), campaignId: v.campaignId, bookingId: v.bookingId, runId: v.runId, userId: ctx.actor.userId })
     .returning({ id: M.id });
   return row;
 }
@@ -93,7 +94,7 @@ function assertWhen(d: Date | null) {
 }
 
 /** Checks a message somebody wrote to one prospect and writes it down to go out. */
-export async function writeTo(ctx: Ctx, prospectId: string, v: Words & { source: "manual" | "proposal"; sendAt?: Date }) {
+export async function writeTo(ctx: Ctx, prospectId: string, v: Words & { source: "manual" | "proposal"; sendAt?: Date; fileIds?: string[] }) {
   const { tx, actor } = ctx;
   const p = await getProspect(tx, actor, prospectId);
   const org = await orgOf(tx, actor.organizationId);
@@ -101,7 +102,8 @@ export async function writeTo(ctx: Ctx, prospectId: string, v: Words & { source:
   await checkWords(tx, actor.organizationId, v);
   const { missing } = fillMessage(`${v.subject ?? ""}\n${v.body}`, await varsFor(tx, org, p, actor.userId, "preview", `${v.subject ?? ""} ${v.body}`));
   if (missing.length) throw invalid(`There's nothing saved for ${missing.map((m) => `{{${m}}}`).join(", ")}. Fill it in on their record or take it out.`);
-  const r = await queueMessage(ctx, p, v);
+  if (v.fileIds?.length && v.channel !== "email") throw invalid("Files can only go with an email. For a text, use a trigger link that opens the file.");
+  const r = await queueMessage(ctx, p, { ...v, files: await attachable(tx, actor.organizationId, p.id, v.fileIds ?? []) });
   if ("skipped" in r) throw precondition(r.skipped === "No consent recorded" ? "Record why you can message them first, under Email and text consent." : `${r.skipped}, so this can't go out.`);
   return r;
 }
@@ -109,7 +111,7 @@ export async function writeTo(ctx: Ctx, prospectId: string, v: Words & { source:
 const writeMessage = defineCommand({
   name: "outbound.message",
   permission: "leads.edit",
-  input: z.object({ prospectId: z.uuid(), ...words, sendAt: when }),
+  input: z.object({ prospectId: z.uuid(), ...words, sendAt: when, fileIds: z.array(z.uuid()).max(20).default([]) }),
   run: async (ctx, { prospectId, ...v }) => {
     await assertAgency(ctx.tx, ctx.actor);
     assertWhen(v.sendAt);
@@ -213,6 +215,8 @@ export async function deliverMessage(id: string, now = new Date()): Promise<Sent
       const links = linksIn(body.text);
       const own = `${appUrl()}/go/`;
       await db.update(M).set({ links }).where(eq(M.id, m.id));
+      const attachments = await readAttached(org.id, p.id, m.files);
+      if (!attachments) return end("failed", "A file on it was deleted, so it didn't go out");
       const pitch = m.source !== "booking";
       const href = (u: string) => (u.startsWith(own) || !links.includes(u) ? u : `${own}m/${shortId(m.id)}/${links.indexOf(u)}`);
       const r = await sendEmail({
@@ -222,6 +226,7 @@ export async function deliverMessage(id: string, now = new Date()): Promise<Sent
         category: "outbound",
         entityType: "outbound_message",
         entityId: m.id,
+        attachments: attachments.length ? attachments : undefined,
         html: emailHtml(org, { look: lookOf(org, automatic || m.source === "booking"), body: body.text, href, ask: pitch, stop: stopUrl(p.id), end: `<img src="${own}o/${shortId(m.id)}" width="1" height="1" alt="">` }),
         text: `${text}\n\n${signature(org).join(", ")}${pitch ? `\nStop these emails: ${stopUrl(p.id)}` : ""}`,
         headers: pitch ? { "List-Unsubscribe": `<${stopUrl(p.id)}/now>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } : undefined,
@@ -358,15 +363,15 @@ export const bulkPeople = (actor: Actor, campaignId: string) =>
 
 // ---- The conversation ----
 
-export type ThreadItem = { id: string; channel: Channel; out: boolean; subject: string | null; body: string; status: string; error: string | null; at: Date; who: string | null; opened: boolean; clicked: boolean };
+export type ThreadItem = { id: string; channel: Channel; out: boolean; subject: string | null; body: string; status: string; error: string | null; at: Date; who: string | null; opened: boolean; clicked: boolean; files: string[] };
 
 /** Texts both ways and emails out, oldest first, then what's waiting to go. */
 export async function prospectThread(tx: Tx, organizationId: string, prospectId: string): Promise<{ conversationId: string | null; items: ThreadItem[]; waiting: ThreadItem[] }> {
   const [conv] = await tx.select({ id: conversations.id }).from(conversations).where(and(eq(conversations.organizationId, organizationId), eq(conversations.prospectId, prospectId), eq(conversations.channel, "sms"))).orderBy(desc(conversations.lastMessageAt)).limit(1);
   const sms = conv ? await tx.select({ m: messages, who: user.name }).from(messages).leftJoin(user, eq(user.id, messages.sentBy)).where(eq(messages.conversationId, conv.id)).orderBy(desc(messages.createdAt)).limit(50) : [];
   const rows = await tx.select({ m: M, who: user.name }).from(M).leftJoin(user, eq(user.id, M.userId)).where(and(eq(M.organizationId, organizationId), eq(M.prospectId, prospectId), sql`(${M.status} in ('scheduled','sending') or (${M.channel} = 'email' and ${M.status} in ('sent','failed')))`)).orderBy(desc(M.createdAt)).limit(50);
-  const mine = rows.map(({ m, who }): ThreadItem => ({ id: m.id, channel: m.channel as Channel, out: true, subject: m.subject, body: plainWords(m.body), status: m.status, error: m.error, at: m.sentAt ?? m.sendAt, who, opened: !!m.openedAt, clicked: !!m.clickedAt }));
-  const texts = sms.map(({ m, who }): ThreadItem => ({ id: m.id, channel: "sms", out: m.direction === "outbound", subject: null, body: m.body || (m.media.length ? "Sent a photo" : ""), status: m.status, error: m.error, at: m.createdAt, who, opened: false, clicked: false }));
+  const mine = rows.map(({ m, who }): ThreadItem => ({ id: m.id, channel: m.channel as Channel, out: true, subject: m.subject, body: plainWords(m.body), status: m.status, error: m.error, at: m.sentAt ?? m.sendAt, who, opened: !!m.openedAt, clicked: !!m.clickedAt, files: m.files.map((f) => f.name) }));
+  const texts = sms.map(({ m, who }): ThreadItem => ({ id: m.id, channel: "sms", out: m.direction === "outbound", subject: null, body: m.body || (m.media.length ? "Sent a photo" : ""), status: m.status, error: m.error, at: m.createdAt, who, opened: false, clicked: false, files: [] }));
   const time = (a: ThreadItem, b: ThreadItem) => a.at.getTime() - b.at.getTime();
   return { conversationId: conv?.id ?? null, items: [...texts, ...mine.filter((m) => !["scheduled", "sending"].includes(m.status))].sort(time).slice(-50), waiting: mine.filter((m) => ["scheduled", "sending"].includes(m.status)).sort(time) };
 }
@@ -435,7 +440,7 @@ export async function stopEmails(token: string): Promise<boolean> {
 
 // ---- Trigger links ----
 
-export const listLinks = (actor: Actor) => agencyQuery(actor, "leads.view", (tx) => tx.select().from(outboundLinks).where(eq(outboundLinks.organizationId, actor.organizationId)).orderBy(asc(outboundLinks.name)));
+export const listLinks = (actor: Actor) => agencyQuery(actor, "leads.view", (tx) => tx.select({ ...getTableColumns(outboundLinks), fileName: files.filename }).from(outboundLinks).leftJoin(files, eq(files.id, outboundLinks.fileId)).where(eq(outboundLinks.organizationId, actor.organizationId)).orderBy(asc(outboundLinks.name)));
 
 export const saveLink = defineCommand({
   name: "outbound.saveLink",
@@ -443,13 +448,18 @@ export const saveLink = defineCommand({
   input: z.object({
     id: z.uuid().optional(),
     name: z.string().trim().min(1, "Name the link").max(60),
-    url: z.string().trim().max(2000).transform((u) => (/^[a-z][a-z0-9+.-]*:/i.test(u) ? u : `https://${u}`)).refine((u) => URL.canParse(u) && ["http:", "https:"].includes(new URL(u).protocol) && new URL(u).hostname.includes("."), "Enter a web address"),
+    /** The file it opens, instead of an address. */
+    fileId: z.uuid().nullish(),
+    url: z.string().trim().max(2000).transform((u) => (!u || /^[a-z][a-z0-9+.-]*:/i.test(u) ? u : `https://${u}`)).refine((u) => !u || (URL.canParse(u) && ["http:", "https:"].includes(new URL(u).protocol) && new URL(u).hostname.includes(".")), "Enter a web address"),
     tag: z.string().trim().max(40).optional().transform((t) => t?.replace(/,/g, "") || null),
   }),
   run: async ({ tx, actor }, v) => {
     await assertAgency(tx, actor);
+    if (!v.fileId && !v.url) throw invalid("Enter a web address or choose a file", { url: ["Enter a web address or choose a file"] });
+    if (v.fileId) await assertLinkFile(tx, actor.organizationId, v.fileId);
+    const to = v.fileId ? { url: "", fileId: v.fileId } : { url: v.url, fileId: null };
     if (v.id) {
-      const [r] = await tx.update(outboundLinks).set({ name: v.name, url: v.url, tag: v.tag }).where(and(eq(outboundLinks.id, v.id), eq(outboundLinks.organizationId, actor.organizationId))).returning({ id: outboundLinks.id });
+      const [r] = await tx.update(outboundLinks).set({ name: v.name, ...to, tag: v.tag }).where(and(eq(outboundLinks.id, v.id), eq(outboundLinks.organizationId, actor.organizationId))).returning({ id: outboundLinks.id });
       if (!r) throw notFound("Link");
       return r;
     }
@@ -457,7 +467,7 @@ export const saveLink = defineCommand({
     const base = slugify(v.name).replaceAll("-", "_").slice(0, 40) || "link";
     let key = base;
     for (let i = 2; taken.has(key); i++) key = `${base}_${i}`;
-    const [r] = await tx.insert(outboundLinks).values({ organizationId: actor.organizationId, name: v.name, url: v.url, tag: v.tag, key, code: randomBytes(6).toString("base64url") }).returning({ id: outboundLinks.id });
+    const [r] = await tx.insert(outboundLinks).values({ organizationId: actor.organizationId, name: v.name, ...to, tag: v.tag, key, code: randomBytes(6).toString("base64url") }).returning({ id: outboundLinks.id });
     return r;
   },
 });
@@ -506,10 +516,11 @@ export async function followEmailLink(messageId: string, index: number, count: b
 export async function followTriggerLink(code: string, messageId: string | null, count: boolean): Promise<string | null> {
   const db = systemDb();
   const [l] = await db.select().from(outboundLinks).where(eq(outboundLinks.code, code));
-  if (!l) return null;
-  if (!count) return l.url;
+  const url = l && (l.fileId ? sharedFileUrl(l.fileId) : l.url);
+  if (!url) return null;
+  if (!count) return url;
   await db.update(outboundLinks).set({ clicks: sql`${outboundLinks.clicks} + 1` }).where(eq(outboundLinks.id, l.id));
   const [m] = messageId ? await db.select().from(M).where(and(eq(M.id, messageId), eq(M.organizationId, l.organizationId))) : [];
-  if (m) await clicked(m, { title: `Tapped "${l.name}"`, linkId: l.id, tag: l.tag, url: l.url }).catch((e) => console.error(e));
-  return l.url;
+  if (m) await clicked(m, { title: `Tapped "${l.name}"`, linkId: l.id, tag: l.tag, url: l.fileId ? l.name : l.url }).catch((e) => console.error(e));
+  return url;
 }

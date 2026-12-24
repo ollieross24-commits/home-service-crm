@@ -13,6 +13,7 @@ import { toCsv } from "@/lib/csv";
 import { slugify } from "@/lib/utils";
 import { agencyQuery, assertAgency, assertList, assertMember, getProspect, recordActivity, type Emit, type Prospect } from "./gate";
 import { insertDeal } from "./deals";
+import { moveFiles } from "./files";
 
 /** Contacts: own fields, tags, smart lists, bulk changes, notes, to-dos, duplicates and the timeline. */
 
@@ -446,6 +447,7 @@ export const mergeProspects = defineCommand({
     await tx.execute(sql`update outbound_workflow_runs r set status = 'stopped', detail = 'Merged with another record', ended_at = now() where r.organization_id = ${org} and r.prospect_id = ${drop.id} and r.status = 'active' and exists (select 1 from outbound_workflow_runs k where k.workflow_id = r.workflow_id and k.prospect_id = ${keep.id} and k.status = 'active')`);
     for (const t of PROSPECT_TABLES) await tx.execute(sql`update ${sql.identifier(t)} set prospect_id = ${keep.id} where prospect_id = ${drop.id} and organization_id = ${org}`);
     await tx.update(tasks).set({ entityId: keep.id }).where(and(eq(tasks.organizationId, org), eq(tasks.entityType, "outbound_prospect"), eq(tasks.entityId, drop.id)));
+    await moveFiles(tx, org, drop.id, keep.id);
     const fill = <K extends keyof Prospect>(k: K) => ({ [k]: keep[k] ?? drop[k] });
     const rank = (s: string) => ({ new: 0, contacted: 1, lost: 2, meeting: 3, proposal: 4, won: 5 })[s] ?? 0;
     const later = (a: Date | null, b: Date | null) => (a && b ? (a > b ? a : b) : a ?? b);

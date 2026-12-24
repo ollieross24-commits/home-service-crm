@@ -5,6 +5,7 @@ import { id, timestamps, tstz } from "./_helpers";
 import { user } from "./auth";
 import { outboundBookings } from "./bookings";
 import { organizations } from "./core";
+import { files } from "./ops";
 import { outboundProspects } from "./outbound";
 import { outboundWorkflowRuns } from "./workflows";
 
@@ -63,6 +64,8 @@ export const outboundMessages = pgTable(
     error: text("error"),
     /** Addresses in the message, in order. The click page only ever sends people to one of these. */
     links: jsonb("links").$type<string[]>().notNull().default([]),
+    /** Files of this prospect that go along with an email. The names stay when a file is deleted later. */
+    files: jsonb("files").$type<{ id: string; name: string }[]>().notNull().default([]),
     openedAt: tstz("opened_at"),
     openCount: integer("open_count").notNull().default(0),
     clickedAt: tstz("clicked_at"),
@@ -90,7 +93,9 @@ export const outboundLinks = pgTable(
     /** Used in a message as {{link.price_list}}. */
     key: text("key").notNull(),
     code: text("code").notNull(),
+    /** Empty when the link opens a file. */
     url: text("url").notNull(),
+    fileId: uuid("file_id").references(() => files.id, { onDelete: "set null" }),
     /** Added to whoever taps it. */
     tag: text("tag"),
     clicks: integer("clicks").notNull().default(0),

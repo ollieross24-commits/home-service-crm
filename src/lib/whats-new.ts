@@ -20,6 +20,18 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-prospect-files",
+    date: "2026-12-24",
+    title: "Files for prospects",
+    summary: "Keep photos and PDFs with a prospect, attach them to an email, or share one with a link.",
+    items: [
+      "Quotes, contracts and photos have their own place on each prospect.",
+      "Attach up to five of them to an email, now or for later.",
+      "A trigger link can open a price list or brochure, so you see who looked at it.",
+    ],
+    href: "/outbound/prospects",
+  },
+  {
     id: "2026-12-ready-messages",
     date: "2026-12-24",
     title: "Emails and texts to start from",

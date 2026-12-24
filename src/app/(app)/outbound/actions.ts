@@ -1,6 +1,7 @@
 "use server";
+import { after } from "next/server";
 import { requireActor } from "@/server/auth/context";
-import { addProspect, archiveList, createList, deleteProspect, deleteScript, importProspects, logCall, saveScript, seedScriptsIfEmpty, setProspectDnc, setProspectStage, updateProspect } from "@/server/domain/outbound";
+import { addProspect, archiveList, clearLooseFiles, createList, deleteProspect, deleteScript, importProspects, logCall, saveScript, seedScriptsIfEmpty, setProspectDnc, setProspectStage, updateProspect } from "@/server/domain/outbound";
 import { fromResult, safeAction } from "@/server/actions/run";
 import type { ActionState } from "@/lib/action-state";
 import type { Outcome, Stage } from "@/lib/outbound";
@@ -16,7 +17,12 @@ export async function updateProspectAction(id: string, f: ProspectForm): Promise
 }
 
 export async function deleteProspectAction(id: string): Promise<ActionState> {
-  return safeAction(async () => fromResult(await deleteProspect(await requireActor(), { id }), "Deleted", ["/outbound", "/outbound/prospects", "/outbound/pipeline"]));
+  return safeAction(async () => {
+    const actor = await requireActor();
+    const res = await deleteProspect(actor, { id });
+    if (res.ok) after(() => clearLooseFiles(actor.organizationId));
+    return fromResult(res, "Deleted", ["/outbound", "/outbound/prospects", "/outbound/pipeline"]);
+  });
 }
 
 export async function setStageAction(id: string, stage: Stage, deal?: { setupFee?: string; monthly?: string; lostReason?: string }): Promise<ActionState> {
