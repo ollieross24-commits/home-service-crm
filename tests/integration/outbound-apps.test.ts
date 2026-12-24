@@ -62,6 +62,16 @@ describe("people coming in", () => {
     expect(await people(a.organizationId)).toHaveLength(0);
   });
 
+  it("leaves out web addresses a stranger typed, but keeps them in the history", async () => {
+    const a = await createAgency(`Apps ${rnd()}`);
+    await saveField.orThrow(a.actor, { label: "Wants", type: "text", options: [] });
+    const { url } = await source(a);
+    expect(await give(url, { email: "ad@x.test", company: "Win ht[tps://evil.test/x", wants: "A roof, see https://evil.test/y" })).toEqual({ ok: true });
+    const [p] = await people(a.organizationId);
+    expect(p).toMatchObject({ company: "Win", custom: { wants: "A roof, see" } });
+    expect(JSON.stringify((await prospectDetail(a.actor, p.id)).timeline)).toContain("https://evil.test/y");
+  });
+
   it("copes with odd characters and huge lists, and doesn't hand people to someone who left", async () => {
     const a = await createAgency(`Apps ${rnd()}`);
     await saveField.orThrow(a.actor, { label: "Constructor", type: "text", options: [] });

@@ -178,7 +178,11 @@ export async function appIn(token: string, read: () => Promise<unknown>): Promis
     for (const x of rest) {
       const to = fields.find((f) => f.key === x.key);
       if (!to || Object.hasOwn(custom, to.key)) continue;
-      if (to.type === "text" || (to.type === "select" && to.options.includes(x.value))) custom[to.key] = x.value;
+      // Often a stranger's answer to an ad, and your messages can use these words. What came in is kept whole in the history.
+      if (to.type === "text") {
+        const plain = plainName(x.value, 1000);
+        if (plain) custom[to.key] = plain;
+      } else if (to.type === "select" && to.options.includes(x.value)) custom[to.key] = x.value;
       else if (to.type === "number" && Number.isFinite(Number(x.value))) custom[to.key] = Number(x.value);
     }
     const { prospect: p, isNew } = await intakeProspect(ctx, {

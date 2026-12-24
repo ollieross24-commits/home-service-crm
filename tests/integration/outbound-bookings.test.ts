@@ -160,6 +160,9 @@ describe("booking", () => {
 describe("what visitors type", () => {
   it("can't put a web address or fill-ins in an email to someone else", () => {
     expect(plainName("Win now https://evil.test/x <b>{{my_phone}}</b>")).toBe("Win now bmy_phone/b");
+    // Characters that are taken out can't be used to hide an address from the check, on their own or joined up.
+    for (const hidden of ["ht[tps://evil.test/x", "https:\u200b//evil.test/x", "w{w}w.evil.test/x", "ht\u0000tps://evil.test/x", "hthttps://a.test tps://evil.test/x", "[Prize](ht<tps://evil.test/x)"]) expect(plainName(hidden)).not.toMatch(/https?:\/\/|www\./i);
+    expect(plainName("roof\nleak\tnow")).toBe("roof leak now");
     expect(prospectVars({ contactName: "evil.com is great", company: "x", city: null, niche: null, custom: {} }, { name: null, company: "A", phone: null }).first_name).toBe("there");
     expect(prospectVars({ contactName: "J.P. Smith", company: "x", city: null, niche: null, custom: {} }, { name: null, company: "A", phone: null }).first_name).toBe("J.P.");
   });

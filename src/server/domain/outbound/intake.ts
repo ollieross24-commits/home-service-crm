@@ -12,11 +12,15 @@ import type { Emit, Prospect } from "./gate";
 /** People who write to us first: a booking page, a form, a landing page. */
 export type Visitor = { name?: string | null; company?: string | null; email?: string | null; phone?: string | null; website?: string | null; city?: string | null; region?: string | null; timezone?: string | null; source: string; consentNote: string; /** null: they never asked to hear from us, so nothing is recorded. */ consent?: "express" | "inquiry" | null; custom?: Record<string, unknown>; /** The affiliate link they came from, if any. Only counts for somebody new. */ affiliate?: string | null };
 
-/** Plain words only. A name is later put in an email, so it can't carry an address or markup. */
+/**
+ * Plain words only. A name is later put in an email, so it can't carry an address or markup. Addresses go last: taking
+ * other characters out first means none of them can hide one ("ht[tps://").
+ */
 export const plainName = (s: string | null | undefined, max = 80) =>
   (s ?? "")
+    .replace(/\s+/g, " ")
+    .replace(/[<>{}[\]\\|\u0000-\u001f\u007f-\u009f\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u206f]/g, "")
     .replace(/(?:https?:\/\/|www\.)\S*/gi, "")
-    .replace(/[<>{}[\]\\|\u0000-\u001f\u200b-\u200f\u202a-\u202e]/g, "")
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, max);
