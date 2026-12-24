@@ -1,7 +1,7 @@
 import "server-only";
 import { randomBytes, randomUUID } from "node:crypto";
 import { z } from "zod";
-import { and, asc, count, desc, eq, gt, gte, inArray, lt, lte, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, gte, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
 import { invoices, memberships, organizations, outboundBookingTypes, outboundBookings, outboundMessages, outboundOrders, outboundProducts, outboundProspects, user } from "@/server/db/schema";
 import { systemDb, withSystemTenant, type Tx } from "@/server/db/client";
 import { scheduleEventProcessing } from "@/server/events/schedule";
@@ -13,7 +13,7 @@ import { formatMoney } from "@/lib/money";
 import { formatPhone, normalizePhone } from "@/lib/phone";
 import { MAX_PRICE, MIN_CHARGE, orderSum } from "@/lib/shop";
 import { DAYS, MEET_HOW, dayKey, isFree, openStarts, validZone, type Hours, type SlotRules } from "@/lib/booking-slots";
-import { slugify } from "@/lib/utils";
+import { andList, slugify } from "@/lib/utils";
 import { defineCommand } from "../_core/command";
 import type { Actor } from "../_core/actor";
 import { conflict, DomainError, invalid, notFound, precondition } from "../_core/errors";
@@ -60,6 +60,7 @@ export const bookingTypeInput = z.object({
   how: z.enum(["phone", "video", "in_person"]),
   place: z.string().trim().max(500).optional().transform((v) => v || null),
   hostIds: z.array(z.uuid()).min(1, "Choose who takes these").max(20),
+  together: z.boolean().default(false),
   hours: hoursInput,
   bufferMinutes: z.coerce.number().int().min(0).max(240).default(0),
   noticeHours: z.coerce.number().int().min(0).max(720).default(4),
@@ -91,7 +92,9 @@ export const saveBookingType = defineCommand({
       const [p] = id ? await tx.select({ name: outboundProducts.name }).from(outboundProducts).where(and(eq(outboundProducts.bookingId, id), eq(outboundProducts.organizationId, actor.organizationId))).limit(1) : [];
       if (p) throw invalid(`People who buy "${p.name}" in your shop pick a time here, so it can't have a price of its own.`, { priceCents: [`It comes with "${p.name}" in your shop`] });
     }
-    const values = { ...v, hostIds: [...new Set(v.hostIds)] };
+    const hostIds = [...new Set(v.hostIds)];
+    // A group has one host, and one person is never "everybody together".
+    const values = { ...v, hostIds, together: v.together && hostIds.length > 1 && v.seats === 1 };
     if (id) {
       const [r] = await tx.update(T).set(values).where(and(eq(T.id, id), eq(T.organizationId, actor.organizationId))).returning({ id: T.id, slug: T.slug });
       if (!r) throw notFound("Meeting type");
@@ -139,7 +142,7 @@ async function busyTimes(tx: Tx, organizationId: string, hostIds: string[], tz: 
   const busy = new Map(hostIds.map((h) => [h, [] as { start: Date; end: Date }[]]));
   const wide = { from: new Date(from.getTime() - 86400_000), to: new Date(to.getTime() + 86400_000) };
   // A person can work for more than one business; their meetings anywhere count.
-  for (const b of await tx.select({ id: B.id, hostId: B.hostId, start: B.startsAt, end: B.endsAt }).from(B).where(and(inArray(B.hostId, hostIds), inUse(now), lt(B.startsAt, wide.to), gt(B.endsAt, wide.from)))) if (b.id !== except) busy.get(b.hostId!)?.push(b);
+  for (const b of await tx.select({ id: B.id, withId: B.withId, hostId: B.hostId, start: B.startsAt, end: B.endsAt }).from(B).where(and(inArray(B.hostId, hostIds), inUse(now), lt(B.startsAt, wide.to), gt(B.endsAt, wide.from)))) if (!except || (b.id !== except && b.withId !== except)) busy.get(b.hostId!)?.push(b);
   for (const j of await tx.execute<{ user_id: string; a: string; b: string }>(sql`select user_id, lower(during) as a, upper(during) as b from job_assignments where active and during && tstzrange(${wide.from.toISOString()}, ${wide.to.toISOString()}) and user_id in (${sql.join(hostIds.map((h) => sql`${h}`), sql`, `)})`)) busy.get(j.user_id)?.push({ start: new Date(j.a), end: new Date(j.b) });
   for (const o of await tx.execute<{ user_id: string; a: string; b: string }>(sql`select user_id, (starts_on::timestamp at time zone ${tz}) as a, ((ends_on + 1)::timestamp at time zone ${tz}) as b from time_off where organization_id = ${organizationId} and status = 'approved' and ends_on >= ${wide.from.toISOString()}::date and starts_on <= ${wide.to.toISOString()}::date and user_id in (${sql.join(hostIds.map((h) => sql`${h}`), sql`, `)})`)) busy.get(o.user_id)?.push({ start: new Date(o.a), end: new Date(o.b) });
   for (const c of await calendarBusy(tx, hostIds)) for (const [a, b] of c.busy) if (a < wide.to.getTime() && b > wide.from.getTime()) busy.get(c.userId)?.push({ start: new Date(a), end: new Date(b) });
@@ -162,13 +165,18 @@ async function freeTimes(tx: Tx, t: BookingType, tz: string, from: Date, to: Dat
     const rows = await tx.select({ id: B.id, hostId: B.hostId, at: B.startsAt, slot: B.slot }).from(B).where(and(eq(B.organizationId, t.organizationId), eq(B.typeId, t.id), coming(now), gte(B.startsAt, new Date(starts[0].getTime() - 86400_000)), lt(B.startsAt, new Date(starts.at(-1)!.getTime() + 86400_000))));
     for (const b of rows) {
       if (b.id === opts.except) continue;
-      const day = `${b.hostId}|${dayKey(b.at, tz)}`;
+      const day = `${t.together ? "" : b.hostId}|${dayKey(b.at, tz)}`;
       // A group counts as one meeting, however many come.
       perDay.set(day, (perDay.get(day) ?? new Set()).add(b.slot));
       taken.set(`${b.hostId}|${b.slot}`, (taken.get(`${b.hostId}|${b.slot}`) ?? 0) + 1);
     }
   }
   for (const s of starts) {
+    if (t.together) {
+      const full = !!t.dailyMax && (perDay.get(`|${dayKey(s, tz)}`)?.size ?? 0) >= t.dailyMax;
+      if (!full && hosts.every((h) => isFree(s, r, busy.get(h)!))) out.set(s.getTime(), { who: hosts, on: [], left: 1 });
+      continue;
+    }
     const has = (h: string) => taken.get(`${h}|${slotKey(t.id, s)}`) ?? 0;
     // Somebody already hosting this group is there anyway, so only the places count.
     const on = hosts.filter((h) => has(h) > 0 && has(h) < t.seats);
@@ -296,7 +304,14 @@ async function takeTime(ctx: Ctx, typeId: string, org: typeof organizations.$inf
     .insert(B)
     .values({ organizationId: org.id, typeId: t.id, prospectId: p.id, hostId: host, startsAt: v.at, ...meeting, guestTimezone: v.timezone, answers: v.answers, guestPhone: v.phone, textOk: v.textOk, source: v.source, status: heldUntil ? "held" : "booked", heldUntil })
     .returning();
+  if (t.together) await seatOthers(ctx.tx, b, could);
   return { b, t };
+}
+
+/** Takes the time of everybody else who's in this meeting. The database refuses when one of them just got another one. */
+async function seatOthers(tx: Tx, b: Booking, hostIds: string[]) {
+  const others = hostIds.filter((h) => h !== b.hostId);
+  if (others.length) await tx.insert(B).values(others.map((hostId) => ({ organizationId: b.organizationId, withId: b.id, hostId, title: b.title, startsAt: b.startsAt, endsAt: b.endsAt, how: b.how, place: b.place, source: b.source, status: b.status === "held" ? "held" : "blocked", heldUntil: b.heldUntil })));
 }
 
 /** The time is theirs: their record moves on, and workflows can start. */
@@ -329,13 +344,22 @@ async function queueNotices(ctx: Ctx, b: Booking, p: Prospect, reminders: Bookin
 }
 
 const dropReminders = (tx: Tx, bookingId: string) => tx.update(outboundMessages).set({ status: "canceled", error: "The meeting changed" }).where(and(eq(outboundMessages.bookingId, bookingId), eq(outboundMessages.status, "scheduled")));
-const nameOf = async (tx: Tx, userId: string | null) => (userId ? ((await tx.select({ name: user.name }).from(user).where(eq(user.id, userId)))[0]?.name ?? null) : null);
+/** Everybody hosting it, whoever leads it first. */
+const hostsOf = async (tx: Tx, b: Pick<Booking, "id" | "organizationId">) =>
+  tx.select({ id: user.id, name: user.name }).from(B).innerJoin(user, eq(user.id, B.hostId)).where(and(or(eq(B.id, b.id), eq(B.withId, b.id)), eq(B.organizationId, b.organizationId))).orderBy(sql`${B.withId} is not null`, asc(user.name));
+const namesOf = async (tx: Tx, b: Pick<Booking, "id" | "organizationId">) => andList((await hostsOf(tx, b)).map((h) => h.name)) || null;
 
 /** Sending happens after the booking is saved, and a mail problem never undoes a booking. */
 async function sendNow(ids: string[]) {
   for (const id of ids) await deliverMessage(id).catch((e) => console.error(e));
 }
-const tellHost = (b: Booking, title: string, body: string) => (b.hostId ? notifyUser(b.organizationId, b.hostId, { type: "outbound.booked", title, body, link: b.prospectId ? `/outbound/prospects/${b.prospectId}` : "/outbound/bookings" }).catch((e) => console.error(e)) : null);
+async function tellHosts(b: Booking, title: string, body: string, /** Whoever did it already knows. */ except?: string | null) {
+  try {
+    for (const h of await hostsOf(systemDb() as unknown as Tx, b)) if (h.id !== except) await notifyUser(b.organizationId, h.id, { type: "outbound.booked", title, body, link: b.prospectId ? `/outbound/prospects/${b.prospectId}` : "/outbound/bookings" });
+  } catch (e) {
+    console.error(e);
+  }
+}
 
 export const publicBookingInput = z.object({
   at: z.iso.datetime({ offset: true }).transform((v) => new Date(v)),
@@ -379,12 +403,16 @@ function typedNote(p: Prospect, v: { name: string; email: string; phone: string 
   return typed.length ? `Typed on the booking page, different from this record: ${typed.join(", ")}` : null;
 }
 
-/** The database had the last word on a time: somebody else got the same person on another page a moment before. */
-const lostRace = (e: unknown) => ((e as { cause?: { code?: string } })?.cause?.code ?? (e as { code?: string })?.code) === "23P01";
+/**
+ * The database had the last word on a time: somebody else got the same person on another page a moment before. Two
+ * meetings with the same people can also each be waiting for the other. Then the database picks one of them (40P01).
+ */
+const lostRace = (e: unknown) => ["23P01", "40P01"].includes((e as { cause?: { code?: string } })?.cause?.code ?? (e as { code?: string })?.code ?? "");
+const taken = (e: unknown): never => {
+  throw lostRace(e) ? precondition(TAKEN) : e;
+};
 const racing = <R>(organizationId: string, fn: (tx: Tx) => Promise<R>) =>
-  withSystemTenant({ organizationId, userId: null }, fn).catch((e): never => {
-    throw lostRace(e) ? precondition(TAKEN) : e;
-  });
+  withSystemTenant({ organizationId, userId: null }, fn).catch(taken);
 
 /** Someone books on the public page. */
 export async function bookPublic(slug: string, raw: z.input<typeof publicBookingInput>, affiliate: string | null = null): Promise<{ token: string }> {
@@ -396,10 +424,10 @@ export async function bookPublic(slug: string, raw: z.input<typeof publicBooking
     // Looked at under the lock, so a price that was just added counts.
     if (t.priceCents) throw conflict(PRICED);
     await settle(ctx, b, org, p, typedNote(p, { name: g.v.name, email: g.v.email, phone: g.phone }));
-    return { b, p, ids: await queueNotices(ctx, b, p, t.reminders, await nameOf(tx, b.hostId), "booked") };
+    return { b, p, ids: await queueNotices(ctx, b, p, t.reminders, await namesOf(tx, b), "booked") };
   });
   scheduleEventProcessing();
-  await tellHost(done.b, `${done.p.contactName ?? done.p.company} booked ${done.b.title}`, whenWords(done.b.startsAt, org.timezone));
+  await tellHosts(done.b, `${done.p.contactName ?? done.p.company} booked ${done.b.title}`, whenWords(done.b.startsAt, org.timezone));
   await sendNow(done.ids);
   return { token: signId("meeting", done.b.id) };
 }
@@ -433,7 +461,8 @@ export async function confirmTime(ctx: Ctx, org: typeof organizations.$inferSele
   if (!b || !["held", "lapsed"].includes(b.status)) return null;
   if (b.status === "lapsed") {
     if (b.startsAt <= new Date() || !b.hostId) return null;
-    await letLapse(ctx.tx, [b.hostId], new Date());
+    const others = await ctx.tx.select({ hostId: B.hostId }).from(B).where(eq(B.withId, b.id));
+    await letLapse(ctx.tx, [b.hostId, ...others.flatMap((o) => o.hostId ?? [])], new Date());
     const [{ n }] = await ctx.tx.select({ n: count() }).from(B).where(and(eq(B.slot, b.slot), eq(B.hostId, b.hostId), eq(B.organizationId, org.id), coming(new Date())));
     if (n >= (t?.seats ?? 1)) return null;
   }
@@ -446,11 +475,11 @@ export async function confirmTime(ctx: Ctx, org: typeof organizations.$inferSele
     throw e;
   }
   await settle(ctx, row, org, p, typedNote(p, typed));
-  return { b: row, ids: await queueNotices(ctx, row, p, t?.reminders ?? [], await nameOf(ctx.tx, row.hostId), "booked") };
+  return { b: row, ids: await queueNotices(ctx, row, p, t?.reminders ?? [], await namesOf(ctx.tx, row), "booked") };
 }
 /** After it's saved: the person taking the meeting hears about it, and the confirmation goes out. */
 export async function announcePaid(b: Booking, ids: string[], who: string, paid: string, timezone: string) {
-  await tellHost(b, `${who} booked and paid for ${b.title}`, `${whenWords(b.startsAt, timezone)}. ${paid}.`);
+  await tellHosts(b, `${who} booked and paid for ${b.title}`, `${whenWords(b.startsAt, timezone)}. ${paid}.`);
   await sendNow(ids);
 }
 
@@ -466,12 +495,12 @@ const teamBook = defineCommand({
     // Booked by the team, so nobody is charged, even when the page has a price.
     const { b, t } = await takeTime(ctx, v.typeId, org, p, { at: v.at, timezone: p.timezone ?? org.timezone, answers: [], phone: p.phone, textOk: v.textOk && !!p.phone, source: "team", anyNotice: true });
     await settle(ctx, b, org, p);
-    return { b, name: p.contactName ?? p.company, ids: await queueNotices(ctx, b, p, t.reminders, await nameOf(ctx.tx, b.hostId), "booked") };
+    return { b, name: p.contactName ?? p.company, ids: await queueNotices(ctx, b, p, t.reminders, await namesOf(ctx.tx, b), "booked") };
   },
 });
 export async function bookForProspect(actor: Actor, raw: Parameters<typeof teamBook.orThrow>[1]) {
-  const r = await teamBook.orThrow(actor, raw);
-  if (r.b.hostId !== actor.userId) await tellHost(r.b, `${actor.userName} booked you with ${r.name}`, whenWords(r.b.startsAt, actor.timezone));
+  const r = await teamBook.orThrow(actor, raw).catch(taken);
+  await tellHosts(r.b, `${actor.userName} booked you with ${r.name}`, whenWords(r.b.startsAt, actor.timezone), actor.userId);
   await sendNow(r.ids);
   return { id: r.b.id };
 }
@@ -482,12 +511,12 @@ export async function meetingByToken(token: string) {
   const id = readSignedId("meeting", token);
   if (!id) return null;
   const db = systemDb();
-  const [r] = await db.select({ b: B, org: organizations, host: user.name }).from(B).innerJoin(organizations, eq(organizations.id, B.organizationId)).leftJoin(user, eq(user.id, B.hostId)).where(and(eq(B.id, id), inArray(B.status, ["booked", "done", "no_show", "canceled"])));
+  const [r] = await db.select({ b: B, org: organizations }).from(B).innerJoin(organizations, eq(organizations.id, B.organizationId)).where(and(eq(B.id, id), inArray(B.status, ["booked", "done", "no_show", "canceled"])));
   if (!r || r.org.deletedAt) return null;
   const [paid] = await db.select({ cents: outboundOrders.totalCents, currency: outboundOrders.currency, lines: outboundOrders.lines, refunded: invoices.amountRefundedCents }).from(outboundOrders).leftJoin(invoices, eq(invoices.id, outboundOrders.invoiceId)).where(and(eq(outboundOrders.bookingId, r.b.id), eq(outboundOrders.organizationId, r.b.organizationId), eq(outboundOrders.status, "paid")));
   const [t] = r.b.typeId ? await db.select({ active: T.active, slug: T.slug }).from(T).where(eq(T.id, r.b.typeId)) : [];
   const { b } = r;
-  return { id: b.id, title: b.title, startsAt: b.startsAt, endsAt: b.endsAt, how: b.how as keyof typeof MEET_HOW, place: b.place, status: b.status, timezone: b.guestTimezone ?? r.org.timezone, host: r.host, orgName: r.org.name, orgPhone: r.org.phone, logoUrl: r.org.logoData ? `/api/logo/${r.org.id}` : r.org.logoUrl, phone: b.guestPhone, canMove: !!t && b.status === "booked" && b.startsAt > new Date(), again: t?.active ? t.slug : null, paid: paid ? { total: formatMoney(paid.cents, paid.currency), refunded: paid.refunded ? formatMoney(paid.refunded, paid.currency) : null, terms: paid.lines[0]?.meeting?.terms ?? null } : null };
+  return { id: b.id, title: b.title, startsAt: b.startsAt, endsAt: b.endsAt, how: b.how as keyof typeof MEET_HOW, place: b.place, status: b.status, timezone: b.guestTimezone ?? r.org.timezone, host: await namesOf(db as unknown as Tx, b), orgName: r.org.name, orgPhone: r.org.phone, logoUrl: r.org.logoData ? `/api/logo/${r.org.id}` : r.org.logoUrl, phone: b.guestPhone, canMove: !!t && b.status === "booked" && b.startsAt > new Date(), again: t?.active ? t.slug : null, paid: paid ? { total: formatMoney(paid.cents, paid.currency), refunded: paid.refunded ? formatMoney(paid.refunded, paid.currency) : null, terms: paid.lines[0]?.meeting?.terms ?? null } : null };
 }
 
 export async function meetingIcs(token: string): Promise<string | null> {
@@ -522,9 +551,12 @@ async function changeMeeting(ctx: Ctx, id: string, change: { cancel: string | nu
   const hostId = b.hostId && could.includes(b.hostId) ? b.hostId : could[0];
   // Moving a one-to-one meeting keeps its name and place. Joining a group means taking the group's.
   const { slot, endsAt, ...rest } = await meetingAt(ctx.tx, t, change.moveTo, hostId);
+  // Who's in it can have changed since they booked, so the others are seated again for the new time.
+  await ctx.tx.delete(B).where(and(eq(B.withId, b.id), eq(B.organizationId, b.organizationId)));
   const [row] = await ctx.tx.update(B).set({ startsAt: change.moveTo, endsAt, slot, ...(t.seats > 1 ? rest : {}), hostId, moved: b.moved + 1 }).where(eq(B.id, b.id)).returning();
+  if (t.together) await seatOthers(ctx.tx, row, could);
   await recordActivity(ctx.tx, ctx.actor, p.id, { kind: "booking", title: `${by ? "Moved" : "They moved"} ${b.title}`, detail: `${whenWords(b.startsAt, org.timezone)}\nNow ${whenWords(change.moveTo, org.timezone)}` });
-  return { b: row, p, org, ids: await queueNotices(ctx, row, p, t.reminders, await nameOf(ctx.tx, hostId), "moved") };
+  return { b: row, p, org, ids: await queueNotices(ctx, row, p, t.reminders, await namesOf(ctx.tx, row), "moved") };
 }
 
 async function guestChange(token: string, change: { cancel: string | null } | { moveTo: Date; anyNotice: false }) {
@@ -534,11 +566,11 @@ async function guestChange(token: string, change: { cancel: string | null } | { 
   if (!b) throw notFound("Meeting");
   if (b.startsAt <= new Date()) throw precondition("This meeting has already started. Call us instead.");
   if ("moveTo" in change && b.typeId) await freshCalendars((await systemDb().select({ hostIds: T.hostIds }).from(T).where(eq(T.id, b.typeId)))[0]?.hostIds ?? [], TAKING);
-  const r = await withSystemTenant({ organizationId: b.organizationId, userId: null }, (tx) => changeMeeting(visitorCtx(tx, b.organizationId), id, change, null));
+  const r = await racing(b.organizationId, (tx) => changeMeeting(visitorCtx(tx, b.organizationId), id, change, null));
   scheduleEventProcessing();
   const who = r.p.contactName ?? r.p.company;
   const [paid] = "cancel" in change ? await systemDb().select({ cents: outboundOrders.totalCents, currency: outboundOrders.currency, number: outboundOrders.number }).from(outboundOrders).where(and(eq(outboundOrders.bookingId, r.b.id), eq(outboundOrders.organizationId, r.org.id), eq(outboundOrders.status, "paid"))) : [];
-  await tellHost(r.b, "cancel" in change ? `${who} canceled ${r.b.title}` : `${who} moved ${r.b.title}`, "cancel" in change ? [whenWords(r.b.startsAt, r.org.timezone), change.cancel, paid && `They paid ${formatMoney(paid.cents, paid.currency)} (order ${paid.number}). A refund doesn't go out by itself`].filter(Boolean).join(". ") : `Now ${whenWords(r.b.startsAt, r.org.timezone)}`);
+  await tellHosts(r.b, "cancel" in change ? `${who} canceled ${r.b.title}` : `${who} moved ${r.b.title}`, "cancel" in change ? [whenWords(r.b.startsAt, r.org.timezone), change.cancel, paid && `They paid ${formatMoney(paid.cents, paid.currency)} (order ${paid.number}). A refund doesn't go out by itself`].filter(Boolean).join(". ") : `Now ${whenWords(r.b.startsAt, r.org.timezone)}`);
   await sendNow(r.ids);
 }
 export const guestCancel = (token: string, reason: string) => guestChange(token, { cancel: reason.trim().slice(0, 500) || null });
@@ -559,7 +591,7 @@ const teamChange = defineCommand({
   },
 });
 export async function changeMeetingByTeam(actor: Actor, raw: Parameters<typeof teamChange.orThrow>[1]) {
-  await sendNow((await teamChange.orThrow(actor, raw)).ids);
+  await sendNow((await teamChange.orThrow(actor, raw).catch(taken)).ids);
 }
 
 /** Calls off a whole group meeting. Everybody in it gets the same email as when one person is canceled. */
@@ -654,17 +686,17 @@ export const unblockTime = defineCommand({
   input: z.object({ id: z.uuid() }),
   run: async ({ tx, actor }, { id }) => {
     await assertAgency(tx, actor);
-    await tx.delete(B).where(and(eq(B.id, id), eq(B.organizationId, actor.organizationId), eq(B.status, "blocked")));
+    await tx.delete(B).where(and(eq(B.id, id), eq(B.organizationId, actor.organizationId), eq(B.status, "blocked"), isNull(B.withId)));
   },
 });
 
 // ---- Lists ----
 
-const listed = { id: B.id, title: B.title, startsAt: B.startsAt, endsAt: B.endsAt, how: B.how, place: B.place, status: B.status, answers: B.answers, cancelReason: B.cancelReason, typeId: B.typeId, slot: B.slot, hostId: B.hostId, host: user.name, /** Paid for online when it was booked. */ paid: sql<{ orderId: string; cents: number; currency: string } | null>`(select json_build_object('orderId', o.id, 'cents', o.total_cents, 'currency', o.currency) from outbound_orders o where o.booking_id = ${B}.id and o.organization_id = ${B}.organization_id and o.status = 'paid' limit 1)`, prospectId: B.prospectId, company: outboundProspects.company, contactName: outboundProspects.contactName, phone: sql<string | null>`coalesce(${B.guestPhone}, ${outboundProspects.phone})` };
+const listed = { id: B.id, title: B.title, startsAt: B.startsAt, endsAt: B.endsAt, how: B.how, place: B.place, status: B.status, answers: B.answers, cancelReason: B.cancelReason, typeId: B.typeId, slot: B.slot, hostId: B.hostId, host: user.name, /** Who else hosts it. */ others: sql<{ id: string; name: string }[]>`(select coalesce(json_agg(json_build_object('id', u.id, 'name', u.name) order by u.name), '[]') from outbound_bookings w join "user" u on u.id = w.host_id where w.with_id = ${B}.id)`, /** Paid for online when it was booked. */ paid: sql<{ orderId: string; cents: number; currency: string } | null>`(select json_build_object('orderId', o.id, 'cents', o.total_cents, 'currency', o.currency) from outbound_orders o where o.booking_id = ${B}.id and o.organization_id = ${B}.organization_id and o.status = 'paid' limit 1)`, prospectId: B.prospectId, company: outboundProspects.company, contactName: outboundProspects.contactName, phone: sql<string | null>`coalesce(${B.guestPhone}, ${outboundProspects.phone})` };
 export const listBookings = (actor: Actor) =>
   agencyQuery(actor, "leads.view", async (tx) => {
     const base = () => tx.select(listed).from(B).leftJoin(outboundProspects, eq(outboundProspects.id, B.prospectId)).leftJoin(user, eq(user.id, B.hostId));
-    const mine = eq(B.organizationId, actor.organizationId);
+    const mine = and(eq(B.organizationId, actor.organizationId), isNull(B.withId));
     const now = new Date();
     return {
       upcoming: await base().where(and(mine, inArray(B.status, ["booked", "blocked"]), gt(B.endsAt, now))).orderBy(asc(B.startsAt), asc(B.createdAt)).limit(1000),
@@ -676,6 +708,6 @@ export const prospectMeetings = (tx: Tx, organizationId: string, prospectId: str
 
 /** One person's meetings, for the calendar link on their phone. */
 export const meetingsForFeed = (userId: string, organizationId: string, from: Date, to: Date) =>
-  systemDb().select(listed).from(B).leftJoin(outboundProspects, eq(outboundProspects.id, B.prospectId)).leftJoin(user, eq(user.id, B.hostId)).where(and(eq(B.organizationId, organizationId), eq(B.hostId, userId), eq(B.status, "booked"), gte(B.startsAt, from), lt(B.startsAt, to))).orderBy(asc(B.startsAt), asc(B.createdAt)).limit(2000);
+  systemDb().select(listed).from(B).leftJoin(outboundProspects, eq(outboundProspects.id, B.prospectId)).leftJoin(user, eq(user.id, B.hostId)).where(and(eq(B.organizationId, organizationId), or(eq(B.hostId, userId), sql`exists (select 1 from outbound_bookings w where w.with_id = ${B}.id and w.host_id = ${userId})`), eq(B.status, "booked"), gte(B.startsAt, from), lt(B.startsAt, to))).orderBy(asc(B.startsAt), asc(B.createdAt)).limit(2000);
 
 export const isTaken = (e: unknown) => e instanceof DomainError && e.message === TAKEN;

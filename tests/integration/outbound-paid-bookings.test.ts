@@ -7,6 +7,7 @@ import { handleProviderEvent } from "@/server/domain/payments";
 import { setPaymentProviderForTests, type OrderCheckoutRequest, type PaymentProvider } from "@/server/integrations/payments";
 import { signId } from "@/server/security/signed";
 import { createAgency } from "../support/agency";
+import { addMember } from "../support/factories";
 
 const mail = vi.hoisted(() => ({ sent: [] as { to: string | string[]; subject: string; html: string; text: string }[] }));
 vi.mock("resend", () => ({ Resend: class { emails = { send: async (m: (typeof mail.sent)[number]) => (mail.sent.push(m), { data: { id: `re_${Math.random()}` }, error: null }) }; } }));
@@ -366,5 +367,46 @@ describe("after it's booked", () => {
     expect((await held(x)).status).toBe("booked");
     await pay(y);
     expect(await row(y)).toMatchObject({ status: "paid", bookingId: null, problem: expect.stringMatching(/given to somebody else/) });
+  });
+});
+
+describe("paying for a meeting with several hosts", () => {
+  const seats = async (id: string) => (await systemDb().select().from(outboundBookings).where(eq(outboundBookings.withId, (await held(id)).id))).map((s) => s.status);
+  const setup = async () => {
+    const a = await agency();
+    const moe = await addMember(a.actor, "sales", "Moe Rep");
+    const t = await type(a, { hostIds: [a.owner.id, moe.actor.userId], together: true });
+    const solo = await type(a, { name: "Moe only", hostIds: [moe.actor.userId], priceCents: 0 });
+    return { a, moe, t, solo, at: (await times(t.slug))[3] };
+  };
+
+  it("holds everybody's time, then takes it", async () => {
+    const { a, t, solo, at } = await setup();
+    const id = await start(t.slug, guest(at));
+    expect(await seats(id)).toEqual(["held"]);
+    expect(await times(solo.slug)).not.toContain(at);
+    await pay(id);
+    expect(await seats(id)).toEqual(["blocked"]);
+    expect(await times(solo.slug)).not.toContain(at);
+    expect((await alerts(a)).filter((n) => /booked and paid/.test(n.title))).toHaveLength(2);
+  });
+
+  it("gives it back when they leave, and a late payment only counts while all of them are still free", async () => {
+    const { t, solo, at } = await setup();
+    const id = await start(t.slug, guest(at));
+    await runOut(id);
+    await sweepOrders();
+    expect(await seats(id)).toEqual(["lapsed"]);
+    await bookPublic(solo.slug, guest(at));
+    await pay(id);
+    expect((await held(id)).status).toBe("lapsed");
+    expect((await row(id)).problem).toMatch(/given to somebody else/);
+
+    const later = (await times(t.slug))[5];
+    const two = await start(t.slug, guest(later));
+    await runOut(two);
+    await sweepOrders();
+    await pay(two);
+    expect([(await held(two)).status, ...(await seats(two))]).toEqual(["booked", "blocked"]);
   });
 });

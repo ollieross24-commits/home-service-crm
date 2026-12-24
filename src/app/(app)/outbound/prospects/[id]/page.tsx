@@ -1,3 +1,4 @@
+import { andList } from "@/lib/utils";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
@@ -40,7 +41,7 @@ export default async function ProspectPage({ params }: { params: Promise<{ id: s
         fields={d.fields}
         messages={{ conversationId: d.messages.conversationId, items: d.messages.items.map(iso), waiting: d.messages.waiting.map(iso) }}
         templates={scripts.filter((s) => s.kind === "email" || s.kind === "text").map((s) => ({ id: s.id, kind: s.kind, title: s.title, body: s.body }))}
-        meetings={d.meetings.map((m) => ({ id: m.id, title: m.title, startsAt: m.startsAt.toISOString(), host: m.host }))}
+        meetings={d.meetings.map((m) => ({ id: m.id, title: m.title, startsAt: m.startsAt.toISOString(), host: andList([m.host, ...m.others.map((o) => o.name)].flatMap((n) => n ?? [])) }))}
         courses={taught.filter((c) => c.live)}
         types={types.filter((t) => t.active).map((t) => ({ id: t.id, key: t.key, name: t.name, priced: t.priceCents > 0 }))}
         proposals={d.proposals.map((x) => ({ id: x.id, number: x.number, title: x.title, shown: shownStatus(x, formatInTz(new Date(), actor.timezone, "yyyy-MM-dd")) }))}

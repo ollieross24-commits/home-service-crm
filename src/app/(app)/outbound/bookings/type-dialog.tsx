@@ -12,7 +12,7 @@ import { parseMoneyToCents } from "@/lib/money";
 import { useRun } from "@/lib/use-run";
 import { deleteTypeAction, saveTypeAction } from "./actions";
 
-export type TypeRow = { id: string | undefined; slug: string; name: string; description: string; minutes: number; stepMinutes: number; how: MeetHow; place: string; hostIds: string[]; hours: Hours; bufferMinutes: number; noticeHours: number; horizonDays: number; dailyMax: number | null; seats: number; questions: Question[]; reminders: Reminder[]; /** As typed. Empty means free. */ price: string; taxable: boolean; terms: string; active: boolean };
+export type TypeRow = { id: string | undefined; slug: string; name: string; description: string; minutes: number; stepMinutes: number; how: MeetHow; place: string; hostIds: string[]; /** All of them in every meeting. */ together: boolean; hours: Hours; bufferMinutes: number; noticeHours: number; horizonDays: number; dailyMax: number | null; seats: number; questions: Question[]; reminders: Reminder[]; /** As typed. Empty means free. */ price: string; taxable: boolean; terms: string; active: boolean };
 export type Charging = { currency: string; canCharge: boolean; chargesTax: boolean };
 
 const NOTICE = [[0, "No notice"], [1, "1 hour"], [4, "4 hours"], [24, "1 day"], [48, "2 days"], [168, "1 week"]] as const;
@@ -74,7 +74,17 @@ export function TypeDialog({ value, owners, money, onClose }: { value: TypeRow; 
                   </label>
                 ))}
               </div>
-              {v.hostIds.length > 1 && <p className="mt-1.5 text-[12.5px] text-muted-foreground">{v.seats > 1 ? "Each person holds their own group. One fills up before the next one starts." : "Each meeting goes to whoever is free and has the fewest coming up."}</p>}
+              {v.hostIds.length > 1 && v.seats === 1 && (
+                <div className="mt-3">
+                  <Field label="In each meeting" htmlFor="ty-together" hint={v.together ? "Times show only when all of them are free, and everybody's time is taken." : "Each meeting goes to whoever is free and has the fewest coming up."}>
+                    <Select id="ty-together" value={v.together ? "all" : "one"} onChange={(e) => set("together", e.target.value === "all")}>
+                      <option value="one">One of them</option>
+                      <option value="all">All of them together</option>
+                    </Select>
+                  </Field>
+                </div>
+              )}
+              {v.hostIds.length > 1 && v.seats > 1 && <p className="mt-1.5 text-[12.5px] text-muted-foreground">Each person holds their own group. One fills up before the next one starts.</p>}
               {owners.some((o) => v.hostIds.includes(o.id) && !o.connected) && <p className="mt-1.5 text-[12.5px] text-muted-foreground">No outside calendar connected: {owners.filter((o) => v.hostIds.includes(o.id) && !o.connected).map((o) => o.name).join(", ")}. Each person connects their own on this page.</p>}
             </fieldset>
           )}

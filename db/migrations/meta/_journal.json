@@ -750,6 +750,13 @@
       "when": 1798131326307,
       "tag": "0106_subscriptions",
       "breakpoints": true
+    },
+    {
+      "idx": 107,
+      "version": "7",
+      "when": 1798133062948,
+      "tag": "0107_meeting_together",
+      "breakpoints": true
     }
   ]
 }

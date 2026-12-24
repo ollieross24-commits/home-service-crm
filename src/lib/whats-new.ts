@@ -20,6 +20,18 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-meeting-together",
+    date: "2026-12-24",
+    title: "Meetings with several of you",
+    summary: "A booking page can put everyone you pick in the same meeting.",
+    items: [
+      "People only see times when all of you are free.",
+      "The meeting takes everybody's time, shows in each person's calendar, and everybody gets the alert.",
+      "Moving or canceling it does the same for all of you.",
+    ],
+    href: "/outbound/bookings",
+  },
+  {
     id: "2026-12-subscriptions",
     date: "2026-12-24",
     title: "Get paid every month",

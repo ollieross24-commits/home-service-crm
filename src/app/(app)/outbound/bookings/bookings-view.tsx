@@ -23,7 +23,7 @@ import { blockAction, cancelBookingAction, cancelGroupAction, finishGroupAction,
 import { BusyCard, type MyCalendar } from "./busy-card";
 import { TypeDialog, type Charging, type TypeRow } from "./type-dialog";
 
-type Row = { id: string; title: string; startsAt: string; endsAt: string; how: string; place: string | null; status: string; answers: { label: string; answer: string }[]; cancelReason: string | null; /** Shared by everybody in the same group meeting. */ group: string | null; seats: number | null; host: string | null; mine: boolean; prospectId: string | null; who: string | null; company: string | null; phone: string | null; /** Online, when they booked it. */ paid: { orderId: string; total: string } | null };
+type Row = { id: string; title: string; startsAt: string; endsAt: string; how: string; place: string | null; status: string; answers: { label: string; answer: string }[]; cancelReason: string | null; /** Shared by everybody in the same group meeting. */ group: string | null; seats: number | null; host: string | null; /** More than one of us is in it. */ several: boolean; prospectId: string | null; who: string | null; company: string | null; phone: string | null; /** Online, when they booked it. */ paid: { orderId: string; total: string } | null };
 const HOW_ICON: Record<string, typeof Phone> = { phone: Phone, video: Video, in_person: MapPin };
 const STATE: Record<string, { label: string; tone: "success" | "danger" | "neutral" }> = { done: { label: "Showed up", tone: "success" }, no_show: { label: "No-show", tone: "danger" }, canceled: { label: "Canceled", tone: "neutral" } };
 
@@ -47,7 +47,7 @@ export function BookingsView({ types, upcoming, past, owners, calendars, base, m
   const [qr, setQr] = useState<TypeRow | null>(null);
   const [block, setBlock] = useState<{ title: string; startsAt: string; endsAt: string } | null>(null);
   const [cancel, setCancel] = useState<{ row: Row; why: string; /** Everybody in the group. */ all?: number; /** Don't offer the time again. */ close?: boolean } | null>(null);
-  const fresh = (): TypeRow => ({ id: undefined, slug: "", name: "", description: "", minutes: 30, stepMinutes: 30, how: "phone", place: "", hostIds: [me], hours: OFFICE_HOURS, bufferMinutes: 0, noticeHours: 4, horizonDays: 30, dailyMax: null, seats: 1, questions: [], reminders: [{ minutes: 1440, channel: "email" }, { minutes: 60, channel: "sms" }], price: "", taxable: true, terms: "", active: true });
+  const fresh = (): TypeRow => ({ id: undefined, slug: "", name: "", description: "", minutes: 30, stepMinutes: 30, how: "phone", place: "", hostIds: [me], together: false, hours: OFFICE_HOURS, bufferMinutes: 0, noticeHours: 4, horizonDays: 30, dailyMax: null, seats: 1, questions: [], reminders: [{ minutes: 1440, channel: "email" }, { minutes: 60, channel: "sms" }], price: "", taxable: true, terms: "", active: true });
   const ask = past.filter((b) => b.status === "booked");
   const old = past.filter((b) => b.status !== "booked");
   const days = [...new Set(upcoming.map((b) => formatInTz(b.startsAt, tz, "yyyy-MM-dd")))];
@@ -76,7 +76,8 @@ export function BookingsView({ types, upcoming, past, owners, calendars, base, m
           ) : (
             <span className="font-medium">{b.title}</span>
           )}
-          <span className="block truncate text-[12.5px] text-muted-foreground">{[b.paid ? `Paid ${b.paid.total}` : null, b.prospectId && !inGroup ? b.title : null, b.company !== b.who ? b.company : null, !b.mine && !inGroup ? b.host : null, b.cancelReason].filter(Boolean).join(", ")}</span>
+          <span className="block truncate text-[12.5px] text-muted-foreground">{[b.paid ? `Paid ${b.paid.total}` : null, b.prospectId && !inGroup ? b.title : null, b.company !== b.who ? b.company : null, !inGroup && !b.several ? b.host : null, b.cancelReason].filter(Boolean).join(", ")}</span>
+          {b.several && <span className="block text-[12.5px] text-muted-foreground">{b.host}</span>}
         </span>
         {extra}
       </li>
@@ -93,7 +94,7 @@ export function BookingsView({ types, upcoming, past, owners, calendars, base, m
           <Icon className="size-4 shrink-0 text-muted-foreground" aria-label={MEET_HOW[b.how as MeetHow]} />
           <span className="min-w-0 flex-1 basis-40">
             <span className="font-medium">{b.title}</span>
-            {!b.mine && b.host && <span className="block text-[12.5px] text-muted-foreground">{b.host}</span>}
+            {b.host && <span className="block text-[12.5px] text-muted-foreground">{b.host}</span>}
           </span>
           {actions}
         </div>
@@ -247,7 +248,7 @@ export function BookingsView({ types, upcoming, past, owners, calendars, base, m
                     <div className="min-w-0">
                       <p className="text-[14px] font-medium">{t.name}</p>
                       <p className="text-[12.5px] text-muted-foreground">
-                        {t.minutes} minutes, {MEET_HOW[t.how].toLowerCase()}{t.seats > 1 ? `, up to ${t.seats} people` : ""}. {span(t)}.{t.price && ` ${formatMoney(parseMoneyToCents(t.price), money.currency)}${t.taxable && money.chargesTax ? " plus tax" : ""}.`}
+                        {t.minutes} minutes, {MEET_HOW[t.how].toLowerCase()}{t.seats > 1 ? `, up to ${t.seats} people` : t.together ? `, ${t.hostIds.length} hosts together` : ""}. {span(t)}.{t.price && ` ${formatMoney(parseMoneyToCents(t.price), money.currency)}${t.taxable && money.chargesTax ? " plus tax" : ""}.`}
                       </p>
                     </div>
                     {!t.active && <Badge>Off</Badge>}

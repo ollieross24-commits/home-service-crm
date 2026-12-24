@@ -20,3 +20,6 @@ export function slugify(s: string): string {
     .replace(/(^-|-$)/g, "")
     .slice(0, 48);
 }
+
+/** "Ann, Moe and Sal" */
+export const andList = (names: string[]) => (names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { systemDb } from "@/server/db/client";
-import { outboundBookings, outboundDeals, outboundMessages, outboundProspects } from "@/server/db/schema";
+import { notifications, outboundBookings, outboundBookingTypes, outboundDeals, outboundMessages, outboundProspects } from "@/server/db/schema";
 import { addProspect, blockTime, bookForProspect, bookPublic, cancelGroup, finishGroup, finishMeeting, guestCancel, guestMove, listBookings, meetingByToken, meetingIcs, meetingsForFeed, moveSlots, publicBookingPage, publicPlaces, publicSlots, saveBookingType, unblockTime } from "@/server/domain/outbound";
 import { intakeProspect, plainName } from "@/server/domain/outbound/intake";
 import { visitorCtx } from "@/server/domain/outbound/gate";
@@ -343,5 +343,108 @@ describe("groups", () => {
     const a = await createAgency();
     await expect(group(a, { how: "phone" })).rejects.toThrow(/video or in person/);
     for (const seats of [0, 101, 2.5]) await expect(group(a, { seats })).rejects.toThrow();
+  });
+});
+
+describe("everybody in one meeting", () => {
+  const seats = (id: string) => systemDb().select().from(outboundBookings).where(eq(outboundBookings.withId, id));
+  const main = async (org: string) => (await systemDb().select().from(outboundBookings).where(eq(outboundBookings.organizationId, org))).filter((b) => !b.withId);
+  const three = async () => {
+    const a = await createAgency();
+    const moe = await addMember(a.actor, "sales", "Moe Rep");
+    const ann = await addMember(a.actor, "sales", "Ann Rep");
+    const ids = [a.owner.id, moe.actor.userId!, ann.actor.userId!];
+    return { a, moe, ann, ids, t: await type(a, { name: "Pitch", hostIds: ids, together: true }) };
+  };
+
+  it("offers a time only when all of them are free, and takes it for all of them", async () => {
+    const { a, moe, ann, ids, t } = await three();
+    const slots = await publicSlots(t.slug, ...window());
+    const [busy, at] = [slots.at(-1)!, slots.at(-5)!];
+    await blockTime.orThrow(moe.actor, { startsAt: busy, endsAt: new Date(new Date(busy).getTime() + 1800_000).toISOString() });
+    expect(await publicSlots(t.slug, ...window())).not.toContain(busy);
+    await expect(bookPublic(t.slug, guest(busy))).rejects.toThrow(/took that time/);
+
+    const g = guest(at);
+    const { token } = await bookPublic(t.slug, g);
+    const [b] = await main(a.organizationId).then((all) => all.filter((x) => x.prospectId));
+    expect((await seats(b.id)).map((s) => s.status)).toEqual(["blocked", "blocked"]);
+    // Each of them is taken on their own pages too.
+    for (const id of ids) expect(await publicSlots((await type(a, { name: `Solo ${id}`, hostIds: [id] })).slug, ...window())).not.toContain(at);
+    // The guest hears every name, and all of them hear about the guest.
+    const lead = ids.indexOf(b.hostId!) === 0 ? a.owner.name : b.hostId === ids[1] ? "Moe Rep" : "Ann Rep";
+    const host = (await meetingByToken(token))!.host!;
+    expect(host.startsWith(lead)).toBe(true);
+    for (const n of [a.owner.name, "Moe Rep", "Ann Rep"]) expect(host).toContain(n);
+    expect(mail.sent.find((m) => m.to === g.email)!.text).toContain(host);
+    const told = await systemDb().select().from(notifications).where(and(eq(notifications.organizationId, a.organizationId), eq(notifications.type, "outbound.booked")));
+    expect(new Set(told.map((n) => n.userId))).toEqual(new Set(ids));
+    // One meeting on the list and in the reports, with everybody's name, and in each calendar.
+    const up = (await listBookings(a.actor)).upcoming.filter((x) => x.typeId);
+    expect(up).toHaveLength(1);
+    expect(up[0].others).toHaveLength(2);
+    for (const id of ids) expect(await meetingsForFeed(id, a.organizationId, new Date(), new Date(Date.now() + 30 * 86400_000))).toHaveLength(1);
+    expect(ann.actor.organizationId).toBe(a.organizationId);
+  });
+
+  it("can't be opened up for one of them by hand, moves and cancels as one", async () => {
+    const { a, moe, t } = await three();
+    const slots = await publicSlots(t.slug, ...window());
+    const { token } = await bookPublic(t.slug, guest(slots[4]));
+    const [b] = await main(a.organizationId);
+    const [s] = await seats(b.id);
+    await unblockTime.orThrow(a.actor, { id: s.id });
+    expect(await seats(b.id)).toHaveLength(2);
+    await expect(guestCancel(signId("meeting", s.id), "")).rejects.toThrow();
+
+    // Half an hour later overlaps nothing but itself.
+    expect(await moveSlots(token, ...window())).toContain(slots[4]);
+    await guestMove(token, slots[5]);
+    expect((await seats(b.id)).map((x) => x.startsAt.toISOString())).toEqual([slots[5], slots[5]]);
+    expect(await publicSlots(t.slug, ...window())).toContain(slots[4]);
+    // One of them gets busy at the time they want.
+    await blockTime.orThrow(moe.actor, { startsAt: slots[8], endsAt: new Date(new Date(slots[8]).getTime() + 1800_000).toISOString() });
+    await expect(guestMove(token, slots[8])).rejects.toThrow(/took that time/);
+    expect((await seats(b.id)).map((x) => x.startsAt.toISOString())).toEqual([slots[5], slots[5]]);
+    // The page now has two people, so the next move lets the third go.
+    await systemDb().update(outboundBookingTypes).set({ hostIds: [a.owner.id, moe.actor.userId!] }).where(eq(outboundBookingTypes.id, t.id));
+    await guestMove(token, slots[6]);
+    expect(await seats(b.id)).toHaveLength(1);
+    await guestCancel(token, "");
+    expect((await seats(b.id)).map((x) => x.status)).toEqual(["lapsed"]);
+    expect(await publicSlots(t.slug, ...window())).toContain(slots[6]);
+  });
+
+  it("loses the race when one of them is taken on another page at the same moment", async () => {
+    const { a, moe, t } = await three();
+    const solo = await type(a, { name: "Moe only", hostIds: [moe.actor.userId!] });
+    const at = (await publicSlots(t.slug, ...window()))[7];
+    const r = await Promise.allSettled([bookPublic(t.slug, guest(at)), bookPublic(solo.slug, guest(at)), bookPublic(t.slug, guest(at))]);
+    expect(r.filter((x) => x.status === "fulfilled")).toHaveLength(1);
+    for (const x of r) if (x.status === "rejected") expect(String(x.reason.message)).toMatch(/took that time/);
+    expect((await systemDb().select().from(outboundBookings).where(eq(outboundBookings.organizationId, a.organizationId))).filter((b) => b.hostId === moe.actor.userId)).toHaveLength(1);
+  });
+
+  it("never gets stuck when two pages want the same people at once", async () => {
+    const { a, ids, t } = await three();
+    const other = await type(a, { name: "Review", hostIds: [...ids].reverse(), together: true });
+    for (const at of (await publicSlots(t.slug, ...window())).filter((_, i) => i % 3 === 0).slice(0, 6)) {
+      const r = await Promise.allSettled([bookPublic(t.slug, guest(at)), bookPublic(other.slug, guest(at))]);
+      expect(r.filter((x) => x.status === "fulfilled")).toHaveLength(1);
+      for (const x of r) if (x.status === "rejected") expect(String(x.reason.message)).toMatch(/took that time/);
+    }
+  }, 30_000);
+
+  it("counts a day's meetings for all of them, and is never a group", async () => {
+    const { a, ids } = await three();
+    const t = await type(a, { name: "Once a day", hostIds: ids, together: true, dailyMax: 1 });
+    const at = (await publicSlots(t.slug, ...window())).at(-2)!;
+    await bookPublic(t.slug, guest(at));
+    const day = dayKey(new Date(at), a.actor.timezone);
+    expect((await publicSlots(t.slug, ...window())).filter((s) => dayKey(new Date(s), a.actor.timezone) === day)).toEqual([]);
+    const [g] = await systemDb().select().from(outboundBookingTypes).where(eq(outboundBookingTypes.id, (await type(a, { name: "Demo", how: "video", place: "https://meet.test/x", hostIds: ids, together: true, seats: 5 })).id));
+    expect(g.together).toBe(false);
+    const [one] = await systemDb().select().from(outboundBookingTypes).where(eq(outboundBookingTypes.id, (await type(a, { name: "Alone", together: true })).id));
+    expect(one.together).toBe(false);
   });
 });

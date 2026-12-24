@@ -1,6 +1,6 @@
 // Booking pages: meeting types prospects can pick a time for, and the meetings themselves.
 import { sql } from "drizzle-orm";
-import { bigint, boolean, index, integer, jsonb, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { bigint, boolean, index, integer, jsonb, pgTable, text, uniqueIndex, uuid, type AnyPgColumn } from "drizzle-orm/pg-core";
 import type { Hours, Question, Reminder } from "@/lib/booking-slots";
 import { id, timestamps, tstz } from "./_helpers";
 import { user } from "./auth";
@@ -29,8 +29,10 @@ export const outboundBookingTypes = pgTable(
     how: text("how").notNull().default("phone"),
     /** The video link or the address. Only shown to someone who has booked. */
     place: text("place"),
-    /** Who takes these meetings. With several, they go to whoever has the fewest coming up. */
+    /** Who takes these meetings. With several, they go to whoever has the fewest coming up, unless they're all in it together. */
     hostIds: uuid("host_ids").array().notNull(),
+    /** Everybody in hostIds is in every meeting, so all of them have to be free. */
+    together: boolean("together").notNull().default(false),
     hours: jsonb("hours").$type<Hours>().notNull(),
     bufferMinutes: integer("buffer_minutes").notNull().default(0),
     noticeHours: integer("notice_hours").notNull().default(4),
@@ -63,6 +65,11 @@ export const outboundBookings = pgTable(
     typeId: uuid("type_id").references(() => outboundBookingTypes.id, { onDelete: "set null" }),
     prospectId: uuid("prospect_id").references(() => outboundProspects.id, { onDelete: "cascade" }),
     hostId: uuid("host_id").references(() => user.id, { onDelete: "set null" }),
+    /**
+     * Set on a row that only keeps somebody else's time for a meeting they're in too. The database moves it, frees it and
+     * holds it along with that meeting (0107), so nothing here has to.
+     */
+    withId: uuid("with_id").references((): AnyPgColumn => outboundBookings.id, { onDelete: "cascade" }),
     title: text("title").notNull(),
     startsAt: tstz("starts_at").notNull(),
     endsAt: tstz("ends_at").notNull(),
@@ -87,7 +94,7 @@ export const outboundBookings = pgTable(
     moved: integer("moved").notNull().default(0),
     ...timestamps(),
   },
-  (t) => [index("outbound_bookings_org_idx").on(t.organizationId, t.startsAt), index("outbound_bookings_host_idx").on(t.hostId, t.startsAt), index("outbound_bookings_prospect_idx").on(t.prospectId), index("outbound_bookings_slot_idx").on(t.slot)],
+  (t) => [index("outbound_bookings_org_idx").on(t.organizationId, t.startsAt), index("outbound_bookings_host_idx").on(t.hostId, t.startsAt), index("outbound_bookings_prospect_idx").on(t.prospectId), index("outbound_bookings_slot_idx").on(t.slot), index("outbound_bookings_with_idx").on(t.withId)],
 );
 
 /**
