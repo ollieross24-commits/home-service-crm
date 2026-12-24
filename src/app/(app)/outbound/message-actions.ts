@@ -45,3 +45,17 @@ export async function saveLinkAction(v: { id?: string; name: string; url: string
 export async function deleteLinkAction(id: string): Promise<ActionState> {
   return safeAction(async () => fromResult(await o.deleteLink(await requireActor(), { id }), "Link deleted", [MESSAGES]));
 }
+
+export type EmailDraft = { subject: string; body: string; auto: boolean; look?: "plain" | "logo" };
+export async function previewEmailAction(v: EmailDraft): Promise<ActionState> {
+  return safeAction(async () => ({ ok: true, at: Date.now(), data: await o.previewEmail(await requireActor(), v) }));
+}
+export async function testEmailAction(v: EmailDraft): Promise<ActionState> {
+  return safeAction(async () => {
+    const { to } = await o.sendTestEmail(await requireActor(), v);
+    return { ok: true, message: `Test sent to ${to}`, at: Date.now() };
+  });
+}
+export async function setEmailLookAction(look: "plain" | "logo"): Promise<ActionState> {
+  return safeAction(async () => fromResult(await o.setEmailLook(await requireActor(), { look }), "Saved", [MESSAGES]));
+}

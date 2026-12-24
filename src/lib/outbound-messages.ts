@@ -39,36 +39,68 @@ export function fillMessage(text: string, vars: MessageVars): { text: string; mi
 
 export const tagsUsed = (text: string) => [...new Set([...text.matchAll(TAG)].map((m) => m[1].toLowerCase()))];
 
-const URL_RE = /https?:\/\/[^\s<>"']+/gi;
-const trimUrl = (u: string) => u.replace(/[.,;:!?)\]]+$/, "");
+/** A web address on its own, or words with an address behind them: [Book a call](https://…). */
+const LINK_RE = /\[([^[\]\n]{1,80})\]\((https?:\/\/[^\s<>"'()]+)\)|https?:\/\/[^\s<>"']+/gi;
+type Piece = string | { url: string; words: string | null };
+
+function pieces(text: string): Piece[] {
+  const out: Piece[] = [];
+  let at = 0;
+  for (const m of text.matchAll(LINK_RE)) {
+    const url = m[2] ?? m[0].replace(/[.,;:!?)\]]+$/, "");
+    if (!URL.canParse(url)) continue;
+    if (m.index > at) out.push(text.slice(at, m.index));
+    out.push({ url, words: m[1]?.trim() || null });
+    at = m.index + (m[2] ? m[0].length : url.length);
+  }
+  if (at < text.length) out.push(text.slice(at));
+  return out;
+}
 
 /** Web addresses in a message, in order and without repeats. */
 export function linksIn(body: string): string[] {
-  const out: string[] = [];
-  for (const m of body.matchAll(URL_RE)) {
-    const u = trimUrl(m[0]);
-    if (URL.canParse(u) && !out.includes(u)) out.push(u);
-  }
-  return out.slice(0, 20);
+  const urls = pieces(body).flatMap((p) => (typeof p === "string" ? [] : [p.url]));
+  return [...new Set(urls)].slice(0, 20);
 }
 
-/** A plain, personal-looking email. `href` turns each address into the one that counts taps. */
-export function emailBodyHtml(body: string, href: (url: string) => string): string {
-  const line = (s: string) => {
-    let html = "";
-    let at = 0;
-    for (const m of s.matchAll(URL_RE)) {
-      const u = trimUrl(m[0]);
-      if (!URL.canParse(u)) continue;
-      html += `${escapeHtml(s.slice(at, m.index))}<a href="${escapeHtml(href(u))}">${escapeHtml(u)}</a>`;
-      at = m.index + u.length;
+const NAMED = /\[([^[\]\n]{1,80})\]\(([^()\n]*)\)/g;
+/** "[Book a call](address)" written out as "Book a call: address", for texts, the plain version of an email and lists. */
+export const plainWords = (body: string) => body.replace(NAMED, (m, words: string, to: string) => (/^(https?:\/\/|\{\{)/i.test(to) ? `${words.trim()}: ${to}` : m));
+
+/** The words of the first button whose address wouldn't work, if any. */
+export function brokenButton(body: string): string | null {
+  for (const [, words, to] of body.matchAll(NAMED)) if (!/^\{\{\s*(website_report|(link|book|course|custom)\.[a-z0-9_]+)\s*\}\}$/i.test(to) && !(/^https?:\/\/[^\s<>"']+$/i.test(to) && URL.canParse(to))) return words;
+  return null;
+}
+
+/** How a button is written in a message. Both parts are cleaned, so it always reads back as one button. */
+export const buttonText = (words: string, to: string) => `[${words.replace(/[[\]\s]+/g, " ").trim().slice(0, 80)}](${to.replaceAll("(", "%28").replaceAll(")", "%29")})`;
+
+export type ButtonColors = { fill: string; ink: string };
+
+/**
+ * A plain, personal-looking email. `href` turns each address into the one that counts taps. Named links on a line of
+ * their own become buttons, built from a table because Outlook ignores padding on links.
+ */
+export function emailBodyHtml(body: string, href: (url: string) => string, button: ButtonColors = { fill: "#0f766e", ink: "#ffffff" }): string {
+  const line = (list: Piece[]) => list.map((p) => (typeof p === "string" ? escapeHtml(p) : `<a href="${escapeHtml(href(p.url))}">${escapeHtml(p.words ?? p.url)}</a>`)).join("");
+  let html = "";
+  for (const part of body.split(/\n{2,}/)) {
+    let lines: string[] = [];
+    const flush = () => {
+      if (lines.length) html += `<p style="margin:0 0 14px">${lines.join("<br>")}</p>`;
+      lines = [];
+    };
+    for (const l of part.split("\n")) {
+      const [only, ...more] = pieces(l.trim());
+      if (typeof only === "object" && only.words && !more.length) {
+        flush();
+        html += `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:4px 0 18px"><tr><td bgcolor="${button.fill}" style="border-radius:8px;background:${button.fill}"><a href="${escapeHtml(href(only.url))}" style="display:inline-block;padding:12px 22px;color:${button.ink};font-weight:600;text-decoration:none">${escapeHtml(only.words)}</a></td></tr></table>`;
+      } else lines.push(line(pieces(l)));
     }
-    return html + escapeHtml(s.slice(at));
-  };
-  return body
-    .split(/\n{2,}/)
-    .map((p) => `<p style="margin:0 0 14px">${p.split("\n").map(line).join("<br>")}</p>`)
-    .join("");
+    flush();
+  }
+  return html;
 }
 
 /** When an automatic text may go: now between 8 AM and 9 PM their time, otherwise the next 9 AM. */

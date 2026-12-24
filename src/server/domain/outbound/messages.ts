@@ -9,7 +9,8 @@ import { courseVars, liveCourseKeys } from "../courses";
 import { readSignedId, shortId, signId } from "@/server/security/signed";
 import { appUrl } from "@/lib/app-url";
 import { escapeHtml } from "@/lib/html";
-import { emailBodyHtml, fillMessage, linksIn, prospectVars, tagsUsed, textingTime, type MessageVars } from "@/lib/outbound-messages";
+import { brokenButton, fillMessage, linksIn, plainWords, prospectVars, tagsUsed, textingTime, type MessageVars } from "@/lib/outbound-messages";
+import { emailPage, type EmailFace, type EmailLook } from "@/lib/outbound-email";
 import { maySendAutomatically } from "@/lib/outbound-filters";
 import { slugify } from "@/lib/utils";
 import { defineCommand } from "../_core/command";
@@ -60,6 +61,8 @@ export const words = { channel: z.enum(["email", "sms"]), subject: z.string().tr
 type Words = { channel: Channel; subject?: string; body: string };
 export async function checkWords(tx: Tx, organizationId: string, v: Words) {
   if (v.channel === "email" && !v.subject) throw invalid("Add a subject", { subject: ["Add a subject"] });
+  const broken = v.channel === "email" ? brokenButton(v.body) : null;
+  if (broken) throw invalid(`The button “${broken}” needs a full web address, starting with https://`, { body: [`The button “${broken}” needs a full web address, starting with https://`] });
   if (v.channel === "sms" && v.body.length > 1000) throw invalid("Keep a text under 1,000 characters", { body: ["Keep a text under 1,000 characters"] });
   const keys = tagsUsed(`${v.subject ?? ""} ${v.body}`).filter((t) => /^(link|book|course)\./.test(t));
   if (!keys.length) return;
@@ -139,7 +142,7 @@ export const stopWaiting = (tx: Tx, organizationId: string, prospectId: string, 
 
 // ---- Send ----
 
-async function varsFor(tx: Tx, org: Org, p: Prospect, userId: string | null, messageId: string, words: string): Promise<MessageVars> {
+export async function varsFor(tx: Tx, org: Org, p: Prospect, userId: string | null, messageId: string, words: string): Promise<MessageVars> {
   const [me] = userId ? await tx.select({ name: user.name }).from(user).where(eq(user.id, userId)) : [];
   const links = await tx.select({ key: outboundLinks.key, code: outboundLinks.code }).from(outboundLinks).where(eq(outboundLinks.organizationId, org.id));
   const books = await tx.select({ key: outboundBookingTypes.key, slug: outboundBookingTypes.slug }).from(outboundBookingTypes).where(and(eq(outboundBookingTypes.organizationId, org.id), eq(outboundBookingTypes.active, true)));
@@ -152,9 +155,15 @@ async function varsFor(tx: Tx, org: Org, p: Prospect, userId: string | null, mes
 
 export const stopUrl = (prospectId: string) => `${appUrl()}/stop/${signId("stop", prospectId)}`;
 
-function footer(org: Org, prospectId: string, ask: boolean) {
-  const who = [org.legalName ?? org.name, mailingAddress(org), org.phone].filter(Boolean).map((x) => escapeHtml(x!)).join(", ");
-  return `<p style="margin:28px 0 0;padding-top:12px;border-top:1px solid #e5e7eb;color:#6b7280;font-size:12px;line-height:1.5">${who}${ask ? `<br><a href="${stopUrl(prospectId)}" style="color:#6b7280">Stop these emails</a>` : ""}</p>`;
+const signature = (org: Org) => [org.legalName ?? org.name, mailingAddress(org), org.phone].filter((x) => x);
+export const emailFace = (o: Org): EmailFace => ({ name: o.name, logoUrl: /^https?:\/\//.test(o.logoUrl ?? "") ? o.logoUrl : null, color: o.branding.primaryColor ?? "#0f766e" });
+/** Emails a person writes to one prospect always look personal. The rest follow what the business picked. */
+export const lookOf = (org: Org, auto: boolean): EmailLook => (auto ? (org.branding.emailLook ?? "plain") : "plain");
+
+/** An email as it leaves. Used for the real thing, the preview and a test to yourself, so all three match. `stop` is null where nobody can stop anything. */
+export function emailHtml(org: Org, v: { look: EmailLook; body: string; href: (url: string) => string; ask: boolean; stop: string | null; end?: string }) {
+  const stop = !v.ask ? "" : v.stop ? `<br><a href="${escapeHtml(v.stop)}" style="color:inherit">Stop these emails</a>` : "<br><u>Stop these emails</u>";
+  return emailPage({ look: v.look, face: emailFace(org), body: v.body, href: v.href, foot: `${signature(org).map((x) => escapeHtml(x!)).join(", ")}${stop}`, end: v.end });
 }
 
 type Sent = { status: string; error: string | null };
@@ -189,16 +198,19 @@ export async function deliverMessage(id: string, now = new Date()): Promise<Sent
     const subject = fillMessage(m.subject ?? "", vars);
     const missing = [...body.missing, ...subject.missing];
     if (missing.length) return end("skipped", `Nothing saved for ${missing.map((x) => `{{${x}}}`).join(", ")}`);
+    const broken = m.channel === "email" ? brokenButton(body.text) : null;
+    if (broken) return end("skipped", `The button “${broken}” has no web address for them`);
 
     let error: string | null = null;
-    let text = body.text;
+    // What's kept and shown afterwards. Buttons are written out, because a text or a list can't show one.
+    let text = plainWords(body.text);
     if (m.channel === "sms") {
       if (automatic) text = `${text}\n${text.toLowerCase().includes(org.name.toLowerCase()) ? "" : `${org.name}. `}Reply STOP to opt out.`;
       const r = await sendSms({ ...systemActor(org), userId: m.userId }, { phone: p.phone!, body: text, category: "outbound" });
       if (!r.ok) error = r.error.message;
       else if (r.data.status === "failed" || r.data.status === "not_sent") error = r.data.error ?? "It didn't go out";
     } else {
-      const links = linksIn(text);
+      const links = linksIn(body.text);
       const own = `${appUrl()}/go/`;
       await db.update(M).set({ links }).where(eq(M.id, m.id));
       const pitch = m.source !== "booking";
@@ -210,8 +222,8 @@ export async function deliverMessage(id: string, now = new Date()): Promise<Sent
         category: "outbound",
         entityType: "outbound_message",
         entityId: m.id,
-        html: `<!doctype html><html><body style="margin:0;padding:16px;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.55;color:#111827"><div style="max-width:600px">${emailBodyHtml(text, href)}${footer(org, p.id, pitch)}</div><img src="${own}o/${shortId(m.id)}" width="1" height="1" alt=""></body></html>`,
-        text: `${text}\n\n${[org.legalName ?? org.name, mailingAddress(org), org.phone].filter(Boolean).join(", ")}${pitch ? `\nStop these emails: ${stopUrl(p.id)}` : ""}`,
+        html: emailHtml(org, { look: lookOf(org, automatic || m.source === "booking"), body: body.text, href, ask: pitch, stop: stopUrl(p.id), end: `<img src="${own}o/${shortId(m.id)}" width="1" height="1" alt="">` }),
+        text: `${text}\n\n${signature(org).join(", ")}${pitch ? `\nStop these emails: ${stopUrl(p.id)}` : ""}`,
         headers: pitch ? { "List-Unsubscribe": `<${stopUrl(p.id)}/now>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } : undefined,
       });
       if (r.status !== "sent") error = r.error ?? "It didn't go out";
@@ -353,7 +365,7 @@ export async function prospectThread(tx: Tx, organizationId: string, prospectId:
   const [conv] = await tx.select({ id: conversations.id }).from(conversations).where(and(eq(conversations.organizationId, organizationId), eq(conversations.prospectId, prospectId), eq(conversations.channel, "sms"))).orderBy(desc(conversations.lastMessageAt)).limit(1);
   const sms = conv ? await tx.select({ m: messages, who: user.name }).from(messages).leftJoin(user, eq(user.id, messages.sentBy)).where(eq(messages.conversationId, conv.id)).orderBy(desc(messages.createdAt)).limit(50) : [];
   const rows = await tx.select({ m: M, who: user.name }).from(M).leftJoin(user, eq(user.id, M.userId)).where(and(eq(M.organizationId, organizationId), eq(M.prospectId, prospectId), sql`(${M.status} in ('scheduled','sending') or (${M.channel} = 'email' and ${M.status} in ('sent','failed')))`)).orderBy(desc(M.createdAt)).limit(50);
-  const mine = rows.map(({ m, who }): ThreadItem => ({ id: m.id, channel: m.channel as Channel, out: true, subject: m.subject, body: m.body, status: m.status, error: m.error, at: m.sentAt ?? m.sendAt, who, opened: !!m.openedAt, clicked: !!m.clickedAt }));
+  const mine = rows.map(({ m, who }): ThreadItem => ({ id: m.id, channel: m.channel as Channel, out: true, subject: m.subject, body: plainWords(m.body), status: m.status, error: m.error, at: m.sentAt ?? m.sendAt, who, opened: !!m.openedAt, clicked: !!m.clickedAt }));
   const texts = sms.map(({ m, who }): ThreadItem => ({ id: m.id, channel: "sms", out: m.direction === "outbound", subject: null, body: m.body || (m.media.length ? "Sent a photo" : ""), status: m.status, error: m.error, at: m.createdAt, who, opened: false, clicked: false }));
   const time = (a: ThreadItem, b: ThreadItem) => a.at.getTime() - b.at.getTime();
   return { conversationId: conv?.id ?? null, items: [...texts, ...mine.filter((m) => !["scheduled", "sending"].includes(m.status))].sort(time).slice(-50), waiting: mine.filter((m) => ["scheduled", "sending"].includes(m.status)).sort(time) };

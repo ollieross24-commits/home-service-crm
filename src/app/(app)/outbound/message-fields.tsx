@@ -1,11 +1,16 @@
 "use client";
-import { useRef } from "react";
+import { useRef, useState } from "react";
+import { SquareMousePointer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input, Select, Textarea } from "@/components/ui/input";
-import { MESSAGE_TAGS } from "@/lib/outbound-messages";
+import { MESSAGE_TAGS, buttonText } from "@/lib/outbound-messages";
 import { isoToLocalInput, localInputToIso } from "@/lib/tz-input";
+import { useRun } from "@/lib/use-run";
 import { cn } from "@/lib/utils";
+import type { EmailPreview } from "@/server/domain/outbound";
+import { previewEmailAction } from "./message-actions";
+import { SeenEmail } from "./seen-email";
 
 export type Words = { channel: "email" | "sms"; subject: string; body: string };
 export type Template = { id: string; kind: string; title: string; body: string };
@@ -24,21 +29,31 @@ export function ChannelTabs({ value, onChange, allow = ["sms", "email"] }: { val
   );
 }
 
-/** Saved message, subject, words and fill-ins. Used wherever a message to prospects is written. */
-export function MessageFields({ id, v, set, templates, extras, rows = 5, actions, underSubject }: { underSubject?: React.ReactNode; id: string; v: Words; set: (v: Words) => void; templates: Template[]; extras: Extras; rows?: number; actions?: React.ReactNode }) {
+/** Saved message, subject, words, buttons and fill-ins, and how an email will look. `auto` is for emails that go out by themselves, which follow the business's look. */
+export function MessageFields({ id, v, set, templates, extras, rows = 5, actions, underSubject, auto = false }: { auto?: boolean; underSubject?: React.ReactNode; id: string; v: Words; set: (v: Words) => void; templates: Template[]; extras: Extras; rows?: number; actions?: React.ReactNode }) {
   const body = useRef<HTMLTextAreaElement>(null);
   const mine = templates.filter((t) => t.kind === (v.channel === "email" ? "email" : "text"));
-  const insert = (tag: string) => {
-    const el = body.current;
-    const at = el?.selectionStart ?? v.body.length;
-    const end = el?.selectionEnd ?? at;
-    const text = `{{${tag}}}`;
-    set({ ...v, body: v.body.slice(0, at) + text + v.body.slice(end) });
+  const [making, setMaking] = useState(false);
+  /** The preview, and the words it was made from: once those change it's out of date. */
+  const [seen, setSeen] = useState<(EmailPreview & { of: string }) | null>(null);
+  const now = `${v.subject}\n${v.body}`;
+  const { pending, run } = useRun();
+  const put = (text: string, before = v.body.slice(0, body.current?.selectionStart ?? v.body.length), after = v.body.slice(body.current?.selectionEnd ?? v.body.length)) => {
+    set({ ...v, body: before + text + after });
+    const at = before.length + text.length;
     requestAnimationFrame(() => {
-      el?.focus();
-      el?.setSelectionRange(at + text.length, at + text.length);
+      body.current?.focus();
+      body.current?.setSelectionRange(at, at);
     });
   };
+  // A button needs a line of its own.
+  const putButton = (text: string) => {
+    const before = v.body.slice(0, body.current?.selectionEnd ?? v.body.length).trimEnd();
+    const after = v.body.slice(body.current?.selectionEnd ?? v.body.length).trimStart();
+    put(text, before && `${before}\n\n`, `\n\n${after}`);
+    setMaking(false);
+  };
+  if (seen?.of === now && v.channel === "email") return <SeenEmail id={id} seen={seen} draft={{ subject: v.subject, body: v.body, auto }} onBack={() => setSeen(null)} />;
   return (
     <div className="space-y-3">
       {v.channel === "email" && (
@@ -69,7 +84,7 @@ export function MessageFields({ id, v, set, templates, extras, rows = 5, actions
             ))}
           </Select>
         )}
-        <Select aria-label="Insert a detail" className="h-8 w-auto max-w-48 text-[13px]" value="" onChange={(e) => e.target.value && insert(e.target.value)}>
+        <Select aria-label="Insert a detail" className="h-8 w-auto max-w-48 text-[13px]" value="" onChange={(e) => e.target.value && put(`{{${e.target.value}}}`)}>
           <option value="">Insert a detail</option>
           {MESSAGE_TAGS.map((t) => (
             <option key={t} value={t}>
@@ -85,36 +100,100 @@ export function MessageFields({ id, v, set, templates, extras, rows = 5, actions
               ))}
             </optgroup>
           )}
-          {extras.books.length > 0 && (
-            <optgroup label="Booking pages">
-              {extras.books.map((b) => (
-                <option key={b.key} value={`book.${b.key}`}>
-                  {b.name}
-                </option>
-              ))}
-            </optgroup>
-          )}
-          {extras.courses.length > 0 && (
-            <optgroup label="Courses, as their own link">
-              {extras.courses.map((c) => (
-                <option key={c.key} value={`course.${c.key}`}>
-                  {c.name}
-                </option>
-              ))}
-            </optgroup>
-          )}
-          {extras.links.length > 0 && (
-            <optgroup label="Trigger links">
-              {extras.links.map((l) => (
-                <option key={l.key} value={`link.${l.key}`}>
-                  {l.name}
-                </option>
-              ))}
-            </optgroup>
-          )}
+          <LinkOptions extras={extras} />
         </Select>
+        {v.channel === "email" && (
+          <>
+            <Button type="button" size="sm" variant="ghost" aria-expanded={making} onClick={() => setMaking(!making)}>
+              <SquareMousePointer /> Add a button
+            </Button>
+            <Button type="button" size="sm" variant="ghost" loading={pending} disabled={!v.body.trim()} onClick={() => run(() => previewEmailAction({ subject: v.subject, body: v.body, auto }), (r) => setSeen({ ...(r.data as EmailPreview), of: now }))}>
+              Preview
+            </Button>
+          </>
+        )}
         {actions}
         {v.channel === "sms" && v.body.length > 0 && <span className="ml-auto text-[12.5px] tabular-nums text-muted-foreground">{v.body.length} characters</span>}
+      </div>
+      {making && v.channel === "email" && <ButtonMaker id={id} extras={extras} onAdd={putButton} onClose={() => setMaking(false)} />}
+    </div>
+  );
+}
+
+function LinkOptions({ extras }: { extras: Extras }) {
+  return (
+    <>
+      {extras.books.length > 0 && (
+        <optgroup label="Booking pages">
+          {extras.books.map((b) => (
+            <option key={b.key} value={`book.${b.key}`}>
+              {b.name}
+            </option>
+          ))}
+        </optgroup>
+      )}
+      {extras.courses.length > 0 && (
+        <optgroup label="Courses, as their own link">
+          {extras.courses.map((c) => (
+            <option key={c.key} value={`course.${c.key}`}>
+              {c.name}
+            </option>
+          ))}
+        </optgroup>
+      )}
+      {extras.links.length > 0 && (
+        <optgroup label="Trigger links">
+          {extras.links.map((l) => (
+            <option key={l.key} value={`link.${l.key}`}>
+              {l.name}
+            </option>
+          ))}
+        </optgroup>
+      )}
+    </>
+  );
+}
+
+/** Words and where they lead. Written into the message as [words](address), on a line of its own. */
+function ButtonMaker({ id, extras, onAdd, onClose }: { id: string; extras: Extras; onAdd: (text: string) => void; onClose: () => void }) {
+  const [words, setWords] = useState("");
+  const [to, setTo] = useState(extras.books[0] ? `book.${extras.books[0].key}` : "web");
+  const [url, setUrl] = useState("");
+  const full = /^https?:\/\//i.test(url.trim()) ? url.trim() : `https://${url.trim()}`;
+  const web = URL.canParse(full) && new URL(full).hostname.includes(".") ? new URL(full).href : null;
+  const add = () => onAdd(buttonText(words, to === "web" ? web! : `{{${to}}}`));
+  const ready = !!words.trim() && (to !== "web" || !!web);
+  return (
+    <div role="group" aria-label="Add a button" className="space-y-3 rounded-lg bg-surface-2 p-3">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="Words on it" htmlFor={`${id}-bw`}>
+          <Input id={`${id}-bw`} autoFocus value={words} onChange={(e) => setWords(e.target.value)} placeholder="Book a call" maxLength={60} />
+        </Field>
+        <Field label="Where it goes" htmlFor={`${id}-bt`}>
+          <Select id={`${id}-bt`} value={to} onChange={(e) => setTo(e.target.value)}>
+            <option value="web">A web address</option>
+            <option value="website_report">Their website report</option>
+            <LinkOptions extras={extras} />
+          </Select>
+        </Field>
+      </div>
+      {to === "web" && (
+        <Field label="Web address" htmlFor={`${id}-bu`}>
+          <Input id={`${id}-bu`} inputMode="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="yoursite.com/offer" maxLength={1000} onKeyDown={(e) => {
+            // The message's own form must not send when someone presses Enter here.
+            if (e.key !== "Enter") return;
+            e.preventDefault();
+            if (ready) add();
+          }} />
+        </Field>
+      )}
+      <div className="flex gap-2">
+        <Button type="button" size="sm" variant="secondary" disabled={!ready} onClick={add}>
+          Add it
+        </Button>
+        <Button type="button" size="sm" variant="ghost" onClick={onClose}>
+          Cancel
+        </Button>
       </div>
     </div>
   );

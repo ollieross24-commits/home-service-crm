@@ -20,6 +20,19 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-outbound-email-look",
+    date: "2026-12-24",
+    title: "Outbound: buttons and your logo in emails",
+    summary: "Put a button like Book a call in an email, see it before it goes out, and add your logo if you want it.",
+    items: [
+      "Tap Add a button while writing an email, then pick a booking page, a link or any web address.",
+      "Preview shows the email the way it arrives, and Send me a test puts one in your own inbox.",
+      "How emails look, on the Messages page, puts your logo and brand color on emails to many, workflow emails and meeting confirmations.",
+      "Emails you write to one person still look like a personal email.",
+    ],
+    href: "/outbound/messages",
+  },
+  {
     id: "2026-12-outbound-report-mail",
     date: "2026-12-24",
     title: "Outbound: your numbers by email",

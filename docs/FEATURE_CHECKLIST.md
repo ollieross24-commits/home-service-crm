@@ -405,4 +405,5 @@ Maps every requirement in the Master Build Prompt to a status. Statuses: Not sta
 | OB21 | Outbound (agency only) | Bulk emails with two subjects, half each, opens and taps side by side | Tested (email simulated) |
 | OB22 | Outbound (agency only) | Booking pages leave out times people are busy in their own Google, Apple or Outlook calendar | Tested (calendar files simulated) |
 | OB23 | Outbound (agency only) | Outbound report by email, every Monday or once a month, for each person who turns it on | Tested (email simulated) |
+| OB24 | Outbound (agency only) | Buttons in emails, a preview and a test to yourself, and a look with your logo for emails that go out by themselves | Tested (email simulated) |
 | OB12 | AI drafts | Free reply drafts and prospect summaries through the business's own Cloudflare account | Tested |

@@ -14,6 +14,7 @@ The outbound part is only for the platform owner's own agency business. Reviews,
 - **Outbound → Pages and forms → Form**: questions in steps, and follow-up questions that only show after certain answers.
 - **Outbound → Pages and forms, Meetings**: a QR code to print for each page, form and booking page.
 - **Outbound → Messages**: a bulk email can have two subjects. Half the people get each, and the results sit side by side.
+- **Outbound → Messages → How emails look**: emails to many, workflow emails and meeting confirmations can carry your logo and brand color. Any email can have buttons, a preview, and a test sent to yourself. Emails to one person stay personal.
 - **Outbound → Connected apps**: other apps send prospects in through a private address, and a workflow step sends them on, both through Make or Zapier.
 - **Outbound → Proposals**: one-time and monthly prices, optional extras, online signing, then a customer and draft invoice in one step.
 - **Outbound → Reports**: activity, how far prospects get, sources, ads, team, messages, meetings and lost reasons.

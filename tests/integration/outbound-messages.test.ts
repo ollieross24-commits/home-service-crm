@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { systemDb } from "@/server/db/client";
 import { conversations, organizations, outboundEmails, outboundMessages, outboundProspects } from "@/server/db/schema";
-import { addProspect, bulkPeople, cancelBulk, cancelMessage, followEmailLink, followTriggerLink, listBulk, markOpened, mayMessage, messageProspect, previewBulk, processDueMessages, prospectDetail, saveLink, sendBulk, setConsent, stopEmails, stopInfo, stopUrl } from "@/server/domain/outbound";
+import { addProspect, bulkPeople, cancelBulk, cancelMessage, emailLook, followEmailLink, followTriggerLink, listBulk, markOpened, mayMessage, messageProspect, previewBulk, processDueMessages, previewEmail, prospectDetail, saveLink, sendBulk, sendTestEmail, setConsent, setEmailLook, stopEmails, stopInfo, stopUrl } from "@/server/domain/outbound";
 import { handleSmsEvent, saveNumber, sendSms } from "@/server/domain/inbox";
 import { setSmsProviderForTests, type SmsEvent, type SmsProvider } from "@/server/integrations/sms";
 import { emailBodyHtml, fillMessage, linksIn, textingTime } from "@/lib/outbound-messages";
@@ -233,6 +233,65 @@ describe("many at once", () => {
     expect(texts).toHaveLength(0);
     await processDueMessages(new Date("2027-01-05T14:00:00Z"));
     expect(texts[0].body).toMatch(/^Hi\nAgency \d+\. Reply STOP to opt out\.$/);
+  });
+});
+
+describe("how emails look", () => {
+  const body = "Hi {{first_name}},\n\n[See our prices](https://example.com/p)\n\nBye";
+  it("the logo look is for emails that go out by themselves, never for one a person writes", async () => {
+    const a = await setup();
+    const id = await a.add();
+    await systemDb().update(organizations).set({ logoUrl: "https://agency.test/logo.png", branding: { primaryColor: "#123456" } }).where(eq(organizations.id, a.organizationId));
+    expect(await emailLook(a.actor)).toEqual({ look: "plain", hasLogo: true });
+    await setEmailLook.orThrow(a.actor, { look: "logo" });
+    expect((await systemDb().select().from(organizations).where(eq(organizations.id, a.organizationId)))[0].branding).toEqual({ primaryColor: "#123456", emailLook: "logo" });
+    const one = await messageProspect(a.actor, { prospectId: id, channel: "email", subject: "Hi", body });
+    await sendBulk.orThrow(a.actor, { target: { ids: [id] }, name: "All", channel: "email", subject: "Hi all", body });
+    await processDueMessages();
+    const [mine, bulk] = mail.sent;
+    expect(mine.html).not.toContain("logo.png");
+    expect(bulk.html).toContain('src="https://agency.test/logo.png"');
+    for (const m of [mine, bulk]) {
+      expect(m.html).toMatch(/href="[^"]*\/go\/m\/[^"]*\/0" style="display:inline-block[^"]*">See our prices<\/a>/);
+      expect(m.html).toContain("Stop these emails");
+      expect(m.html).toContain("1 Main St");
+    }
+    expect(await followEmailLink(one.id, 0, true)).toBe("https://example.com/p");
+    expect((await msg(one.id)).body).toBe("Hi Dana,\n\nSee our prices: https://example.com/p\n\nBye");
+  });
+  it("won't send a button that leads nowhere", async () => {
+    const a = await setup();
+    const id = await a.add();
+    await expect(messageProspect(a.actor, { prospectId: id, channel: "email", subject: "Hi", body: "[Book](agency.test)" })).rejects.toThrow(/“Book” needs a full web address/);
+    // Their own field was meant to hold an address, but holds something else.
+    await systemDb().update(outboundProspects).set({ custom: { offer: "ask me" } }).where(eq(outboundProspects.id, id));
+    const m = await messageProspect(a.actor, { prospectId: id, channel: "email", subject: "Hi", body: "[Offer]({{custom.offer}})" });
+    expect(m).toMatchObject({ status: "skipped", error: "The button “Offer” has no web address for them" });
+    expect(mail.sent).toHaveLength(0);
+  });
+  it("previews for a made-up prospect without touching anyone, and a test goes only to the writer", async () => {
+    const a = await setup();
+    const p = await previewEmail(a.actor, { subject: "For {{company}}", body: `${body} {{website_report}} {{nope}}`, auto: true, look: "logo" });
+    expect(p).toMatchObject({ subject: "For Northside Heating", missing: ["nope"] });
+    expect(p.html).toContain("Hi Dana");
+    expect(p.html).not.toMatch(/href="(?!#)/);
+    expect(p.html).not.toContain("/stop/");
+    const r = await sendTestEmail(a.actor, { subject: "Hi", body, auto: false });
+    expect(mail.sent).toHaveLength(1);
+    expect(mail.sent[0]).toMatchObject({ to: r.to, subject: "Test: Hi" });
+    expect(mail.sent[0].html).toContain('href="https://example.com/p"');
+    expect(mail.sent[0].html).not.toContain("/stop/");
+    expect(await systemDb().select().from(outboundMessages).where(eq(outboundMessages.organizationId, a.organizationId))).toHaveLength(0);
+    for (let i = 0; i < 9; i++) await sendTestEmail(a.actor, { subject: "Hi", body, auto: false });
+    await expect(sendTestEmail(a.actor, { subject: "Hi", body, auto: false })).rejects.toThrow(/10 tests/);
+  });
+  it("is only for the agency, and only for people who can write", async () => {
+    const a = await setup();
+    await systemDb().update(organizations).set({ billingStatus: "active" }).where(eq(organizations.id, a.organizationId));
+    await expect(previewEmail(a.actor, { body: "x", auto: true })).rejects.toThrow();
+    await expect(sendTestEmail(a.actor, { subject: "x", body: "x", auto: true })).rejects.toThrow();
+    await expect(setEmailLook.orThrow(a.actor, { look: "logo" })).rejects.toThrow();
+    expect(mail.sent).toHaveLength(0);
   });
 });
 

@@ -155,7 +155,7 @@ export function readableOn(hex: string, bg: string, want = 4.5): string {
 }
 
 /** Black or white, whichever reads better. One of the two always passes on any color. */
-const textOn = (hex: string) => (contrast("#ffffff", hex) >= contrast("#000000", hex) ? "#ffffff" : "#000000");
+export const textOn = (hex: string) => (contrast("#ffffff", hex) >= contrast("#000000", hex) ? "#ffffff" : "#000000");
 
 /** Color tokens for a page, set on its wrapper so the visitor's own dark mode doesn't change your design. */
 export function pageTokens(s: PageStyle): Record<string, string> {

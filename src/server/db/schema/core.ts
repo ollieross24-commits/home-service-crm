@@ -113,7 +113,12 @@ export type OrgSettings = {
   trades?: { lightingMode?: "seasonal" | "permanent" | "both"; binArea?: string; detailingMode?: "mobile" | "shop" | "both" };
 };
 
-export type Branding = { primaryColor?: string; accentColor?: string };
+export type Branding = {
+  primaryColor?: string;
+  accentColor?: string;
+  /** How emails to prospects that go out by themselves look. Missing means plain. */
+  emailLook?: "plain" | "logo";
+};
 
 export const organizations = pgTable("organizations", {
   id: id(),

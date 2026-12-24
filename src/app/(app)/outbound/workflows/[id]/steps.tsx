@@ -220,7 +220,7 @@ function StepFields({ s, set, ctx }: { s: Step; set: (s: Step) => void; ctx: Ste
   switch (s.type) {
     case "text":
     case "email":
-      return <MessageFields id={id} v={{ channel: s.type === "text" ? "sms" : "email", subject: s.type === "email" ? s.subject : "", body: s.body }} set={(w) => set(s.type === "text" ? { ...s, body: w.body } : { ...s, subject: w.subject, body: w.body })} templates={ctx.templates} extras={ctx.extras} />;
+      return <MessageFields id={id} auto v={{ channel: s.type === "text" ? "sms" : "email", subject: s.type === "email" ? s.subject : "", body: s.body }} set={(w) => set(s.type === "text" ? { ...s, body: w.body } : { ...s, subject: w.subject, body: w.body })} templates={ctx.templates} extras={ctx.extras} />;
     case "wait":
       return <Duration id={id} label="Wait for" minutes={s.minutes} onChange={(minutes) => set({ ...s, minutes })} />;
     case "wait_reply":

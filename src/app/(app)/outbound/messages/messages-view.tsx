@@ -11,10 +11,12 @@ import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { EmptyState } from "@/components/ui/misc";
 import { formatInTz } from "@/lib/dates";
+import type { EmailLook } from "@/lib/outbound-email";
 import { MESSAGE_STATUS } from "@/lib/outbound-messages";
 import { ENOUGH_VIEWS, verdict } from "@/lib/split-test";
 import { useRun } from "@/lib/use-run";
 import { cancelBulkAction, deleteLinkAction, saveLinkAction } from "../message-actions";
+import { LookDialog } from "./look-dialog";
 
 type Bulk = { subjectB: string | null; sentB: number; openedB: number; clickedB: number; id: string; name: string; channel: string; subject: string | null; body: string; sendAt: string; canceledAt: string | null; waiting: number; sent: number; opened: number; clicked: number; failed: number; skipped: number };
 type Person = { variant: string | null; id: string; prospectId: string; company: string; status: string; error: string | null; opened: boolean; clicked: boolean };
@@ -22,19 +24,26 @@ type TLink = { id: string; name: string; key: string; url: string; code: string;
 
 const pct = (n: number, of: number) => (of ? `${Math.round((n / of) * 100)}%` : "0%");
 
-export function MessagesView({ bulk, people, links, tags, openId, base, tz, canEdit }: { bulk: Bulk[]; people: Person[]; links: TLink[]; tags: string[]; openId: string | null; base: string; tz: string; canEdit: boolean }) {
+export function MessagesView({ bulk, people, links, tags, openId, base, tz, canEdit, look }: { look: { look: EmailLook; hasLogo: boolean }; bulk: Bulk[]; people: Person[]; links: TLink[]; tags: string[]; openId: string | null; base: string; tz: string; canEdit: boolean }) {
   const { pending, run } = useRun();
+  const [looks, setLooks] = useState(false);
   const [link, setLink] = useState<(Omit<TLink, "id" | "key" | "code" | "clicks"> & { id?: string }) | null>(null);
   return (
     <div className="space-y-4">
+      {looks && <LookDialog {...look} onClose={() => setLooks(false)} />}
       <Card>
         <CardHeader
           title="Sent to many"
           actions={
             canEdit ? (
-              <Link href="/outbound/prospects" className={buttonVariants({ size: "sm", variant: "secondary" })}>
-                Choose prospects
-              </Link>
+              <>
+                <Button size="sm" variant="ghost" onClick={() => setLooks(true)}>
+                  How emails look
+                </Button>
+                <Link href="/outbound/prospects" className={buttonVariants({ size: "sm", variant: "secondary" })}>
+                  Choose prospects
+                </Link>
+              </>
             ) : undefined
           }
         />

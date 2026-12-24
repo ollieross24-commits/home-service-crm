@@ -54,7 +54,7 @@ export function BulkMessage({ target, who, templates, extras, tz, onClose, onSen
           <Field label="Name" htmlFor="bm-name" hint="Only you see this.">
             <Input id="bm-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="January roofers follow-up" maxLength={100} />
           </Field>
-          <MessageFields id="bm" v={v} set={setV} templates={templates} extras={extras} rows={6} underSubject={
+          <MessageFields id="bm" auto v={v} set={setV} templates={templates} extras={extras} rows={6} underSubject={
             second === null ? (
               <Button type="button" size="sm" variant="ghost" className="-ml-2 -mt-1.5" onClick={() => setSecond("")}>
                 <Plus /> Try a second subject

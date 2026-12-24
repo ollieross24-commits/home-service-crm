@@ -28,6 +28,7 @@ export * from "./gate";
 export * from "./deals";
 export * from "./contacts";
 export * from "./messages";
+export * from "./mail-look";
 export * from "./bookings";
 export * from "./calendars";
 export * from "./workflows";
