@@ -394,4 +394,5 @@ Maps every requirement in the Master Build Prompt to a status. Statuses: Not sta
 | OB9 | Outbound (agency only) | Client accounts: own plans and prices, templates, sign-up page, trials | Tested |
 | OB10 | Reviews | Star rating first, reasons and an alert below four stars, Google link always shown | Tested |
 | OB11 | Lead response | Missed call text back | Tested |
+| OB13 | Inbox | Chat button for the business's own website, answered from the Inbox | Tested |
 | OB12 | AI drafts | Free reply drafts and prospect summaries through the business's own Cloudflare account | Tested |

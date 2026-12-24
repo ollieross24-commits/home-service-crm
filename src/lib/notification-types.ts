@@ -3,6 +3,7 @@ export type NotificationType = { key: string; label: string; group: string; perm
 
 export const NOTIFICATION_TYPES: NotificationType[] = [
   { key: "sms.received", label: "A customer texts in", group: "Inbox", perm: ["inbox.send"] },
+  { key: "chat.received", label: "Someone writes in the website chat", group: "Inbox", perm: ["inbox.send"] },
   { key: "conversation.assigned", label: "A conversation is assigned to me", group: "Inbox", perm: ["inbox.view"] },
   { key: "chat.message", label: "Direct messages and @mentions in team chat", group: "Inbox", perm: ["inbox.team_chat"] },
   { key: "review.low", label: "A customer gives fewer than 4 stars", group: "Sales", perm: ["marketing.manage"], defaultEmail: true },

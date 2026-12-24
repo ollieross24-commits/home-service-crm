@@ -127,6 +127,9 @@ export async function scheduleFromEvent(e: { organizationId: string; type: strin
   if (map.recipe === "new_lead_reply") {
     const [o] = await systemDb().select({ settings: organizations.settings }).from(organizations).where(eq(organizations.id, e.organizationId));
     if (o?.settings.leadResponse?.speed?.enabled) return "skipped" as const;
+    // Somebody in the website chat is already being answered there.
+    const [l] = await systemDb().select({ from: leads.utmSource }).from(leads).where(eq(leads.id, e.entityId));
+    if (l?.from === "website-chat") return "skipped" as const;
   }
   const a = await enabled(e.organizationId, map.recipe);
   if (!a) return "skipped" as const;

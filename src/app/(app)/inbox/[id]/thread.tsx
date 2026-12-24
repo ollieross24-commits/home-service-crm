@@ -10,11 +10,14 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
 import { Alert } from "@/components/ui/misc";
 import { cn } from "@/lib/utils";
+import { MAX_CHAT_LENGTH } from "@/lib/web-chat";
 import { draftReplyAction } from "../../ai-actions";
 import { markReadAction, sendAction, updateConversationAction } from "../actions";
 
 type Msg = { id: string; direction: "inbound" | "outbound"; body: string; media: { url: string; type?: string }[]; status: string; error: string | null; sender: string | null; at: string; day: string };
-type Conv = { id: string; name: string; phone: string; status: string; unread: number; assignedTo: string | null; customerId: string | null; optedOut: boolean; leadId: string | null; prospectId: string | null };
+/** Somebody writing from the business's website. What they typed about themselves is unproven. */
+type Web = { email: string | null; phone: string | null; textOk: boolean; page: string | null; here: boolean; looksLike: string | null };
+type Conv = { id: string; name: string; phone: string; status: string; unread: number; assignedTo: string | null; customerId: string | null; optedOut: boolean; leadId: string | null; prospectId: string | null; web: Web | null };
 
 const STATUS_ICON: Record<string, React.ReactNode> = {
   queued: <Clock className="size-3" />,
@@ -44,9 +47,11 @@ export function Thread({ conv, messages, canSend, ai, members, templates }: { co
         <Link href="/inbox" className={cn(buttonVariants({ variant: "ghost", size: "icon-sm" }), "md:hidden")} aria-label="Back to conversations">
           <ArrowLeft />
         </Link>
-        <div className="min-w-0 flex-1">
+        <div className="min-w-[60%] flex-1 sm:min-w-0">
           <h2 className="truncate text-[15px] font-semibold">{conv.name}</h2>
-          <p className="whitespace-nowrap text-[12.5px] text-muted-foreground">{conv.phone}</p>
+          <p className="truncate whitespace-nowrap text-[12.5px] text-muted-foreground">
+            {conv.web?.email ? <a href={`mailto:${conv.web.email}`} className="hover:underline">{conv.phone}</a> : conv.web?.phone ? <a href={`tel:+1${conv.web.phone}`} className="hover:underline">{conv.phone}</a> : conv.phone}
+          </p>
         </div>
         {conv.customerId ? (
           <Link href={`/customers/${conv.customerId}`} className={buttonVariants({ variant: "ghost", size: "sm" })}>
@@ -83,6 +88,12 @@ export function Thread({ conv, messages, canSend, ai, members, templates }: { co
           </>
         )}
       </header>
+      {conv.web && (
+        <p className="border-b border-border bg-surface-2 px-3 py-2 text-[12.5px] text-muted-foreground sm:px-6">
+          {conv.web.page ? `Writing from ${conv.web.page.replace(/^https?:\/\//, "").replace(/\/$/, "")}. ` : "Website chat. "}
+          {conv.web.looksLike ? `The ${conv.web.email ? "email" : "number"} matches ${conv.web.looksLike}, but anyone can type it. Check it's them before sharing anything private.` : "Anyone can type any name here, so check who it is before sharing anything private."}
+        </p>
+      )}
       <div className="min-h-0 flex-1 space-y-2 overflow-y-auto px-3 py-4 sm:px-6" aria-label="Messages">
         {messages.map((m, i) => {
           const showDay = i === 0 || messages[i - 1].day !== m.day;
@@ -123,13 +134,13 @@ export function Thread({ conv, messages, canSend, ai, members, templates }: { co
             <Alert tone="warning">They asked not to be texted. You can text them again once they text START.</Alert>
           </div>
         ) : (
-          <Composer conversationId={conv.id} templates={templates} ai={ai && messages.length > 0} />
+          <Composer conversationId={conv.id} templates={templates} ai={ai && messages.length > 0} web={conv.web} phone={conv.phone} />
         ))}
     </div>
   );
 }
 
-function Composer({ conversationId, templates, ai }: { conversationId: string; templates: { id: string; name: string; body: string }[]; ai: boolean }) {
+function Composer({ conversationId, templates, ai, web, phone }: { web: Web | null; phone: string; conversationId: string; templates: { id: string; name: string; body: string }[]; ai: boolean }) {
   const ref = useRef<HTMLTextAreaElement>(null);
   const [drafting, startDraft] = useTransition();
   const draft = () =>
@@ -145,20 +156,40 @@ function Composer({ conversationId, templates, ai }: { conversationId: string; t
     <ActionForm action={sendAction} resetOnSuccess successToast={false} className="border-t border-border bg-surface p-3">
       <FormError />
       <input type="hidden" name="conversationId" value={conversationId} />
+      {web && (
+        <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12.5px]">
+          <span className="flex items-center gap-1.5">
+            <span className={cn("size-2 rounded-full", web.here ? "bg-success" : "bg-border-strong")} />
+            {web.here ? "They have the chat open" : "They've closed the chat. They'll see this if they come back"}
+          </span>
+          {web.textOk && web.phone ? (
+            // Starts ticked when they've gone. The key makes it follow along as they come and go.
+            <label key={String(web.here)} className="flex items-center gap-1.5">
+              <input type="checkbox" name="alsoText" value="1" defaultChecked={!web.here} className="size-4 accent-[var(--primary)]" />
+              Also text it to {phone}
+            </label>
+          ) : !web.here && web.email ? (
+            <a href={`mailto:${web.email}`} className="text-primary hover:underline">Email them</a>
+          ) : !web.here && web.phone ? (
+            <a href={`tel:+1${web.phone}`} className="text-primary hover:underline">Call them</a>
+          ) : null}
+        </div>
+      )}
       <div className="flex items-end gap-2">
         <Textarea
           ref={ref}
           name="body"
           aria-label="Message"
           rows={2}
-          placeholder="Write a text…"
+          placeholder={web ? "Write a reply" : "Write a text…"}
+          maxLength={web ? MAX_CHAT_LENGTH : undefined}
           className="min-h-[44px] flex-1 resize-none"
           onChange={(e) => setLen(e.target.value.length)}
           onKeyDown={(e) => {
             if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) e.currentTarget.form?.requestSubmit();
           }}
         />
-        <SubmitButton size="lg" aria-label="Send text">
+        <SubmitButton size="lg" aria-label={web ? "Send reply" : "Send text"}>
           <Send />
         </SubmitButton>
       </div>
@@ -194,7 +225,7 @@ function Composer({ conversationId, templates, ai }: { conversationId: string; t
           <MessageSquarePlus className="size-3.5" /> Manage replies
         </Link>
         <SendResult />
-        <span className={cn("ml-auto tabular", len > 160 && "text-warning")}>{len > 0 ? `${len} · ${Math.max(1, Math.ceil(len / 153))} SMS` : "Ctrl+Enter to send"}</span>
+        <span className={cn("ml-auto tabular", !web && len > 160 && "text-warning")}>{web ? (len > 1000 ? `${len} of ${MAX_CHAT_LENGTH}` : "Ctrl+Enter to send") : len > 0 ? `${len} · ${Math.max(1, Math.ceil(len / 153))} SMS` : "Ctrl+Enter to send"}</span>
       </div>
     </ActionForm>
   );
@@ -204,5 +235,6 @@ function Composer({ conversationId, templates, ai }: { conversationId: string; t
 function SendResult() {
   const { state } = useFormState();
   if (!state.at || !state.message) return null;
+  if ((state.data as { warn?: boolean } | undefined)?.warn) return <span className="text-warning">{state.message}</span>;
   return state.ok ? <Badge tone="success">{state.message}</Badge> : <Badge tone="danger">{state.message.split(":")[0]}</Badge>;
 }

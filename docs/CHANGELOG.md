@@ -14,6 +14,7 @@ The outbound part is only for the platform owner's own agency business. Reviews,
 - **Growth → Reviews**: customers tap a star. Four or five leads with Google. Three or fewer asks what went wrong and alerts you. The Google link is always on the page, because Google doesn't allow asking only happy customers.
 - **Settings → Lead response**: text back after a missed call, in your own words, one text a day per caller.
 - **Settings → Integrations → AI drafts**: free drafts for replies and prospect summaries through your own Cloudflare account. Nothing is sent until a person presses send.
+- **Settings → Website chat**: a chat button for the business's own website, one line of code. Messages land in the Inbox and new people become leads (prospects for the agency). Replies show in the visitor's window, and can also go by text if they asked for that.
 - **Safety**: a number that replied STOP can't be texted until it replies START, even without a customer record.
 
 ## 2026-12-05 — Email estimates and invoices from your own Gmail

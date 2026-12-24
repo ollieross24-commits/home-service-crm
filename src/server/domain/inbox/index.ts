@@ -16,7 +16,7 @@ import { notifyMembersWithPermission, notifyUser } from "../notifications";
 
 export const STOP_WORDS = /^\s*(stop|stopall|unsubscribe|cancel|end|quit|arret|arrêt)\s*[.!]*\s*$/i;
 export const START_WORDS = /^\s*(start|unstop|yes)\s*[.!]*\s*$/i;
-const preview = (s: string) => (s.length > 140 ? `${s.slice(0, 137)}…` : s);
+export const preview = (s: string) => (s.length > 140 ? `${s.slice(0, 137)}…` : s);
 
 // ---------- Numbers (settings) ----------
 
@@ -61,7 +61,7 @@ export async function listConversations(actor: Actor, f: { filter?: Conversation
           f.filter === "closed" ? eq(conversations.status, "closed") : f.filter === "all" ? undefined : eq(conversations.status, "open"),
           f.filter === "unread" ? gt(conversations.unreadCount, 0) : undefined,
           f.filter === "mine" ? eq(conversations.assignedTo, actor.userId!) : undefined,
-          q ? or(ilike(customers.displayName, `%${q}%`), ilike(conversations.contactName, `%${q}%`), digits.length >= 3 ? ilike(conversations.contactPhone, `%${digits}%`) : undefined, ilike(conversations.lastMessagePreview, `%${q}%`)) : undefined,
+          q ? or(ilike(customers.displayName, `%${q}%`), ilike(conversations.contactName, `%${q}%`), digits.length >= 3 ? or(and(eq(conversations.channel, "sms"), ilike(conversations.contactPhone, `%${digits}%`)), ilike(conversations.visitorPhone, `%${digits}%`)) : undefined, ilike(conversations.visitorEmail, `%${q}%`), ilike(conversations.lastMessagePreview, `%${q}%`)) : undefined,
         ),
       )
       .orderBy(sql`${conversations.lastMessageAt} desc nulls last`)
@@ -128,7 +128,7 @@ export const updateConversation = defineCommand({
     if (Object.keys(set).length) await tx.update(conversations).set(set).where(eq(conversations.id, c.id));
     if (set.assignedTo && set.assignedTo !== actor.userId && set.assignedTo !== c.assignedTo) {
       await emit({ type: "conversation.assigned", entityType: "conversation", entityId: c.id, payload: { assignedTo: set.assignedTo } });
-      await notifyUser(actor.organizationId, set.assignedTo, { type: "conversation.assigned", title: `${actor.userName} assigned you a conversation`, body: c.contactName ?? c.contactPhone, link: `/inbox/${c.id}` });
+      await notifyUser(actor.organizationId, set.assignedTo, { type: "conversation.assigned", title: `${actor.userName} assigned you a conversation`, body: c.contactName ?? (c.channel === "web" ? "Website chat" : c.contactPhone), link: `/inbox/${c.id}` });
     }
   },
 });
@@ -209,6 +209,7 @@ const recordOutbound = defineCommand({
       if (!phone) throw invalid("That isn't a valid mobile number", { phone: ["Enter a 10-digit number"] });
       conv = await ensureConversation(tx, actor.organizationId, phone, { customerId: input.customerId, name });
     }
+    if (conv.channel !== "sms") throw invalid("This is a website chat. Answer it in the chat, or start a text to their number.");
     if (conv.customerId) {
       const [cust] = await tx.select({ smsOptIn: customers.smsOptIn }).from(customers).where(eq(customers.id, conv.customerId));
       if (cust && !cust.smsOptIn) throw precondition("This customer has opted out of texts (replied STOP). They need to text START to opt back in.");

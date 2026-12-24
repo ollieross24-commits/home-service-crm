@@ -44,6 +44,8 @@ export type OrgSettings = {
   googleReviewUrl?: string;
   /** Review requests: whether to ask for stars on our own page first. */
   reviews?: import("@/lib/reviews").ReviewSettings;
+  /** The chat bubble on the business's own website. */
+  webChat?: import("@/lib/web-chat").WebChatSettings;
   confirmationTerms?: string;
   invoiceDueDays?: number;
   estimateValidDays?: number;

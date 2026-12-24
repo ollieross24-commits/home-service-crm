@@ -146,6 +146,8 @@ export async function onNewLead(e: { organizationId: string; entityId: string | 
     }
   }
 
+  // Somebody writing in the website chat is already talking to the business, and may not have agreed to texts.
+  if (lead.utmSource === "website-chat") return;
   if (cfg.speed.enabled && !toE164(lead.phone)) await note(org.id, lead.id, "The lead gave no mobile number");
   else if (cfg.speed.enabled && cfg.speed.message.trim()) {
     await claim(org.id, "speed_to_lead", lead.id, new Date(at.getTime() + cfg.speed.delayMinutes * 60_000), { leadId: lead.id });

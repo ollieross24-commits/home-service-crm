@@ -68,7 +68,9 @@ export async function InboxShell({ actor, activeId, filter, q, children }: { act
         <ul className="flex-1 overflow-y-auto" aria-label="Conversations">
           {rows.length === 0 && <li className="p-6 text-center text-[13.5px] text-muted-foreground">No conversations</li>}
           {rows.map(({ c, customerName, assigneeName }) => {
-            const name = customerName ?? c.contactName ?? formatPhone(c.contactPhone);
+            const web = c.channel === "web";
+            // In a website chat the name is only what somebody typed, so it never shows as one of your customers.
+            const name = web ? (c.contactName ?? "Website chat") : (customerName ?? c.contactName ?? formatPhone(c.contactPhone));
             const at = c.lastMessageAt ? fmtTz(c.lastMessageAt, actor.timezone, fmtTz(c.lastMessageAt, actor.timezone, "yyyy-MM-dd") === today ? "h:mm a" : "MMM d") : "";
             return (
               <li key={c.id}>
@@ -81,7 +83,7 @@ export async function InboxShell({ actor, activeId, filter, q, children }: { act
                     <span className={cn("min-w-0 flex-1 truncate text-[13px]", c.unreadCount > 0 ? "text-foreground" : "text-muted-foreground")}>{c.lastMessagePreview}</span>
                     {c.unreadCount > 0 && <span className="rounded-full bg-primary px-1.5 text-[11px] font-medium text-primary-foreground">{c.unreadCount}</span>}
                   </div>
-                  {assigneeName && <p className="text-[11.5px] text-subtle-foreground">→ {assigneeName}</p>}
+                  {(web || assigneeName) && <p className="text-[11.5px] text-subtle-foreground">{[web && "Website chat", assigneeName && `→ ${assigneeName}`].filter(Boolean).join(" ")}</p>}
                 </Link>
               </li>
             );

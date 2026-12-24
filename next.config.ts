@@ -34,12 +34,13 @@ const nextConfig: NextConfig = {
         ],
       },
       // The app itself must never be shown inside another site (clickjacking).
-      { source: "/((?!f/|q/|g/|b/|l/|embed\\.js).*)", headers: [{ key: "Content-Security-Policy", value: "frame-ancestors 'self'; base-uri 'self'; object-src 'self'" }, { key: "X-Frame-Options", value: "SAMEORIGIN" }] },
+      { source: "/((?!f/|q/|g/|b/|l/|chat/|embed\\.js|chat\\.js).*)", headers: [{ key: "Content-Security-Policy", value: "frame-ancestors 'self'; base-uri 'self'; object-src 'self'" }, { key: "X-Frame-Options", value: "SAMEORIGIN" }] },
       // Public website forms are made to be embedded anywhere.
       { source: "/f/:path*", headers: [{ key: "Content-Security-Policy", value: "frame-ancestors *" }] },
       { source: "/q/:path*", headers: [{ key: "Content-Security-Policy", value: "frame-ancestors *" }] },
       { source: "/g/:path*", headers: [{ key: "Content-Security-Policy", value: "frame-ancestors *" }] },
       { source: "/l/:path*", headers: [{ key: "Content-Security-Policy", value: "frame-ancestors *" }] },
+      { source: "/chat/:path*", headers: [{ key: "Content-Security-Policy", value: "frame-ancestors *" }] },
       { source: "/b/:path*", headers: [{ key: "Content-Security-Policy", value: "frame-ancestors *" }] },
       // A booked meeting is private, unlike the page to book one.
       { source: "/b/m/:path*", headers: [{ key: "Content-Security-Policy", value: "frame-ancestors 'self'" }, { key: "X-Frame-Options", value: "SAMEORIGIN" }] },

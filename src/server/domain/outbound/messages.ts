@@ -327,7 +327,7 @@ export type ThreadItem = { id: string; channel: Channel; out: boolean; subject: 
 
 /** Texts both ways and emails out, oldest first, then what's waiting to go. */
 export async function prospectThread(tx: Tx, organizationId: string, prospectId: string): Promise<{ conversationId: string | null; items: ThreadItem[]; waiting: ThreadItem[] }> {
-  const [conv] = await tx.select({ id: conversations.id }).from(conversations).where(and(eq(conversations.organizationId, organizationId), eq(conversations.prospectId, prospectId))).orderBy(desc(conversations.lastMessageAt)).limit(1);
+  const [conv] = await tx.select({ id: conversations.id }).from(conversations).where(and(eq(conversations.organizationId, organizationId), eq(conversations.prospectId, prospectId), eq(conversations.channel, "sms"))).orderBy(desc(conversations.lastMessageAt)).limit(1);
   const sms = conv ? await tx.select({ m: messages, who: user.name }).from(messages).leftJoin(user, eq(user.id, messages.sentBy)).where(eq(messages.conversationId, conv.id)).orderBy(desc(messages.createdAt)).limit(50) : [];
   const rows = await tx.select({ m: M, who: user.name }).from(M).leftJoin(user, eq(user.id, M.userId)).where(and(eq(M.organizationId, organizationId), eq(M.prospectId, prospectId), sql`(${M.status} in ('scheduled','sending') or (${M.channel} = 'email' and ${M.status} in ('sent','failed')))`)).orderBy(desc(M.createdAt)).limit(50);
   const mine = rows.map(({ m, who }): ThreadItem => ({ id: m.id, channel: m.channel as Channel, out: true, subject: m.subject, body: m.body, status: m.status, error: m.error, at: m.sentAt ?? m.sendAt, who, opened: !!m.openedAt, clicked: !!m.clickedAt }));

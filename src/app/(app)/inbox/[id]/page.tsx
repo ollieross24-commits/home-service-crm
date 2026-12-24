@@ -7,6 +7,7 @@ import { assignableMembers } from "@/server/domain/jobs";
 import { formatPhone } from "@/lib/phone";
 import { fmtTz } from "@/lib/tz-input";
 import { aiReady } from "@/server/domain/ai";
+import { visitorIsHere } from "@/lib/web-chat";
 import { InboxShell } from "../shell";
 import { Thread } from "./thread";
 
@@ -22,19 +23,30 @@ export default async function ConversationPage({ params, searchParams }: { param
   const [templates, members] = await Promise.all([listTemplates(actor), can(actor, "inbox.send") ? assignableMembers(actor) : Promise.resolve([])]);
   const filter = (["open", "unread", "mine", "closed", "all"].includes(sp.filter ?? "") ? sp.filter : "open") as ConversationFilter;
   const tz = actor.timezone;
+  const web = conv.c.channel === "web";
   return (
     <InboxShell actor={actor} activeId={id} filter={filter} q={sp.q}>
       <Thread
         key={id}
         conv={{
           id: conv.c.id,
-          name: conv.customer?.displayName ?? conv.c.contactName ?? conv.prospect?.company ?? formatPhone(conv.c.contactPhone),
-          phone: formatPhone(conv.c.contactPhone),
+          name: web ? (conv.c.contactName ?? "Website chat") : conv.customer?.displayName ?? conv.c.contactName ?? conv.prospect?.company ?? formatPhone(conv.c.contactPhone),
+          phone: web ? (conv.c.visitorPhone ? formatPhone(conv.c.visitorPhone) : (conv.c.visitorEmail ?? "")) : formatPhone(conv.c.contactPhone),
+          web: web
+            ? {
+                email: conv.c.visitorEmail,
+                phone: conv.c.visitorPhone,
+                textOk: conv.c.visitorTextOk,
+                page: conv.c.visitorPage,
+                here: visitorIsHere(conv.c.visitorSeenAt),
+                looksLike: conv.customer?.displayName ?? null,
+              }
+            : null,
           status: conv.c.status,
           unread: conv.c.unreadCount,
           assignedTo: conv.c.assignedTo,
           customerId: conv.customer?.id ?? null,
-          optedOut: conv.customer ? !conv.customer.smsOptIn : !!conv.prospect?.dndSms,
+          optedOut: web ? false : conv.customer ? !conv.customer.smsOptIn : !!conv.prospect?.dndSms,
           prospectId: conv.prospect?.id ?? null,
           leadId: conv.c.leadId,
         }}

@@ -15,6 +15,7 @@ const ITEMS = [
   { href: "/settings/lead-response", label: "Lead response" },
   { href: "/settings/documents", label: "Invoices & estimates" },
   { href: "/settings/forms", label: "Website forms" },
+  { href: "/settings/web-chat", label: "Website chat" },
   { href: "/settings/quote-form", label: "Quote form & QR" },
   { href: "/settings/taxes", label: "Tax" },
   { href: "/settings/gift-certificates", label: "Gift certificates" },

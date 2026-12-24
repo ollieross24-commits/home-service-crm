@@ -20,6 +20,20 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-website-chat",
+    date: "2026-12-24",
+    title: "Chat on your own website",
+    summary: "Add a chat button to your website with one line of code. Messages land in your Inbox.",
+    items: [
+      "Visitors leave their name, a phone number or email, and a message. New people become leads.",
+      "What you write back shows up on their screen, and the button shows when there's something new.",
+      "If they've left and asked for a text, you can send the same reply to their phone.",
+      "It says something different when you're closed, following your hours and holidays.",
+      "It's off until you switch it on. Pick the words, the colour and the corner.",
+    ],
+    href: "/settings/web-chat",
+  },
+  {
     id: "2026-12-stop-and-privacy",
     date: "2026-12-24",
     title: "STOP works for every number",

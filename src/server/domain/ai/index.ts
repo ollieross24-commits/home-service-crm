@@ -43,7 +43,7 @@ export async function draftReply(actor: Actor, conversationId: string) {
   const name = await orgName(actor.organizationId);
   const last = conv.messages.slice(-12).map(({ m }) => `${m.direction === "inbound" ? "Customer" : name}: ${m.body}`);
   if (!last.length) throw precondition("There's nothing to reply to yet.");
-  return write(actor, { system: `You draft the next text message from ${name} to a customer. Answer with the message only, under 300 characters.\n${VOICE}`, user: fence(last.join("\n")), maxTokens: 400 });
+  return write(actor, { system: `You draft the next ${conv.c.channel === "web" ? "website chat reply" : "text message"} from ${name} to a customer. Answer with the message only, under 300 characters.\n${VOICE}`, user: fence(last.join("\n")), maxTokens: 400 });
 }
 
 /** A message to someone who gave fewer than 4 stars. */
