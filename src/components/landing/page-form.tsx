@@ -159,7 +159,8 @@ export function PageFormView({ slug, name, form, orgName, uid, preview }: { slug
             Back
           </Button>
         )}
-        <Button type="submit" size="lg" loading={pending} disabled={!ready} className="h-12 min-w-0 flex-1 text-[16px]">
+        {/* The second tap of a double tap would press the next step's button, which sits in the same place. */}
+        <Button type="submit" size="lg" loading={pending} disabled={!ready} className="h-12 min-w-0 flex-1 text-[16px]" onClick={(e) => e.detail > 1 && e.preventDefault()}>
           {last ? form.button || "Send" : "Next"}
         </Button>
       </div>

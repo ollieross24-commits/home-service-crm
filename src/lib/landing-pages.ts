@@ -58,7 +58,7 @@ export function askedFields(fields: PageField[], answers: Answers): PageField[] 
     if (f.showIf && fields.some((x) => x.id === f.showIf!.id)) {
       const on = asked.find((x) => x.id === f.showIf!.id);
       const said = on ? [answers[on.id] ?? []].flat() : [];
-      if (!said.some((x) => f.showIf!.is.includes(x))) continue;
+      if (!said.some((x) => f.showIf!.is.some((o) => o.trim() === x.trim()))) continue;
     }
     asked.push(f);
   }

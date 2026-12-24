@@ -75,6 +75,8 @@ describe("forms with steps and follow-up questions", () => {
     expect(ids(askedFields(fields, { ads01: "Yes", site1: "Bad", pick1: ["C", "B"] }))).toEqual(ids(fields));
     // They went back and changed the first answer. What hung on it is gone, and what hung on that too.
     expect(ids(askedFields(fields, { ads01: "No", site1: "Bad", pick1: ["C"] }))).toEqual(["ads01", "pick1", "mail1"]);
+    // Spaces around an answer don't let anyone slip past what hangs on it.
+    expect(ids(askedFields(fields, { ads01: " Yes " }))).toEqual(ids(askedFields(fields, { ads01: "Yes" })));
     // Tied to a question that no longer exists, or that comes later.
     expect(ids(askedFields([q("lost1", "text", yes("gone1", "x"))], {}))).toEqual(["lost1"]);
     expect(ids(askedFields([q("early", "text", yes("ads01", "Yes")), fields[0]], { ads01: "Yes" }))).toEqual(["ads01"]);

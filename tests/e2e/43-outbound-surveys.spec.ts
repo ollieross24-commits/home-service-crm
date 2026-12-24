@@ -60,9 +60,21 @@ test("a form in steps asks only what fits, and a bulk email tries two subjects",
   await shot(g, "sv-step3");
   await g.getByRole("button", { name: "Send" }).click();
   await expect(g.getByText("Thanks, we got it")).toBeVisible();
+
+  // One question a step, so Next and Send sit in the same place. A double tap goes one step on and doesn't send too.
+  const one = (id: string, kind: string, label: string, required: boolean) => ({ id, kind, label, required, options: [], saveTo: "", step: true });
+  await db`update outbound_pages set form = form || ${db.json({ fields: [one("mail1", "email", "Email", true), one("note1", "text", "Anything else?", false)], consent: "" })} where organization_id = ${org}`;
+  await g.goto(`/l/${slug}`);
+  await g.getByLabel(/^Email/).fill("twice@survey.test");
+  await g.getByRole("button", { name: "Next" }).dblclick();
+  await expect(g.getByText("Step 2 of 2")).toBeVisible();
+  await g.waitForTimeout(1500);
+  await expect(g.getByText("Step 2 of 2")).toBeVisible();
   expect(errors).toEqual([]);
   await ctx.close();
-  const [s] = await db`select answers from outbound_submissions where organization_id = ${org}`;
+  const sent = await db`select answers from outbound_submissions where organization_id = ${org}`;
+  expect(sent).toHaveLength(1);
+  const [s] = sent;
   expect((s.answers as { label: string }[]).map((a) => a.label)).toEqual(["What would help you most right now?", "How many people work with you?", "Do you pay for ads now?", "Your name", "Email", "Website"]);
 
   // Two subjects.

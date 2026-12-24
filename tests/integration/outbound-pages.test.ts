@@ -42,7 +42,15 @@ describe("follow-up questions", () => {
     const [r] = await systemDb().select().from(outboundProspects).where(eq(outboundProspects.email, email));
     expect(r).toMatchObject({ website: null, custom: {} });
     expect(JSON.stringify((await pageDetail(s.actor, p.id)).people)).not.toContain("sneaked");
+    // A web address a stranger typed isn't kept where your messages pick up words from. It's still in the answers.
+    const typed = `yes${rnd()}@x.test`;
+    await submitPage(p.slug, { answers: { ads01: "Yes", much1: "500 https://bad.example/pay\nnow", site1: "ok.example.com", mail1: typed } });
+    const [t] = await systemDb().select().from(outboundProspects).where(eq(outboundProspects.email, typed));
+    expect(t.custom).toEqual({ budget: "500 now" });
+    expect(JSON.stringify((await pageDetail(s.actor, p.id)).people)).toContain("bad.example");
     const live = (await publicPage(p.slug))!;
+    // Which of your own fields an answer goes to is nobody else's business.
+    expect(JSON.stringify(live)).not.toContain("budget");
     expect(live.form.fields.map((f) => [f.id, !!f.step, f.showIf?.is ?? null])).toEqual([["ads01", false, null], ["much1", false, ["Yes"]], ["site1", false, ["Yes"]], ["mail1", true, null]]);
   });
 });

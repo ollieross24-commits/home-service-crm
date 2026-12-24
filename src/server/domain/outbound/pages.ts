@@ -286,7 +286,9 @@ export async function publicPage(slug: string, visitor: string | null = null) {
   const ids = p.blocks.flatMap((b) => (b.type === "booking" && b.bookingId ? [b.bookingId] : []));
   const books = ids.length ? await systemDb().select({ id: outboundBookingTypes.id, slug: outboundBookingTypes.slug }).from(outboundBookingTypes).where(and(eq(outboundBookingTypes.organizationId, org.id), eq(outboundBookingTypes.active, true), inArray(outboundBookingTypes.id, ids))) : [];
   // The address people go to afterwards stays on the server until they've sent the form.
-  const { fields, button, consent } = p.form;
+  const { button, consent } = p.form;
+  // So does which of your own fields an answer is saved to.
+  const fields = p.form.fields.map((q) => ({ ...q, saveTo: "" }));
   return { id: p.id, kind: p.kind as "page" | "form", name: p.name, slug: p.slug, blocks: p.blocks, form: { fields, button, consent }, style: p.style, listed: p.listed, description: p.description, pixelId: p.pixelId, test: t ? { id: t.id, side: (p === a ? "a" : "b") as Side } : null, books: Object.fromEntries(books.map((b) => [b.id, b.slug])) as Record<string, string>, org: { id: org.id, name: org.name, phone: org.phone, timezone: org.timezone, logoUrl: org.logoData ? `/api/logo/${org.id}` : org.logoUrl } };
 }
 export type PublicPage = NonNullable<Awaited<ReturnType<typeof publicPage>>>;
@@ -358,7 +360,11 @@ export async function submitPage(slug: string, raw: z.input<typeof submitInput>,
       const to = q.saveTo ? fields.find((x) => x.key === q.saveTo) : null;
       const a = said(q);
       if (!to || !a) continue;
-      if (to.type === "text" || (to.type === "select" && to.options.includes(a))) custom[to.key] = a.slice(0, 1000);
+      // Your messages can use these words, so a web address a stranger typed is left out, the same as in names.
+      if (to.type === "text") {
+        const plain = plainName(a, 1000);
+        if (plain) custom[to.key] = plain;
+      } else if (to.type === "select" && to.options.includes(a)) custom[to.key] = a;
       else if (to.type === "number" && Number.isFinite(Number(a))) custom[to.key] = Number(a);
     }
     const site = own("website");
