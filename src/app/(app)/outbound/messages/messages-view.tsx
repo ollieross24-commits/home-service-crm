@@ -194,21 +194,21 @@ function Subjects({ b }: { b: Bulk }) {
         <table className="w-full">
           <thead className="text-left text-[12.5px] text-muted-foreground">
             <tr className="border-b border-border">
-              <th scope="col" className="px-3 py-2 font-normal">Subject</th>
-              <th scope="col" className="px-3 py-2 text-right font-normal">Sent</th>
-              <th scope="col" className="px-3 py-2 text-right font-normal">Opened</th>
-              <th scope="col" className="px-3 py-2 text-right font-normal">Tapped</th>
+              <th scope="col" className="px-2.5 py-2 font-normal sm:px-3">Subject</th>
+              <th scope="col" className="px-2 py-2 text-right sm:px-3 font-normal">Sent</th>
+              <th scope="col" className="px-2 py-2 text-right sm:px-3 font-normal">Opened</th>
+              <th scope="col" className="px-2 py-2 text-right sm:px-3 font-normal">Tapped</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border tabular-nums">
             {rows.map((r) => (
               <tr key={r.side}>
-                <th scope="row" className="min-w-40 px-3 py-2 text-left font-medium">
+                <th scope="row" className="px-2.5 py-2 sm:px-3 text-left font-medium">
                   {r.side}. {r.subject}
                 </th>
-                <td className="px-3 py-2 text-right">{r.sent}</td>
-                <td className="px-3 py-2 text-right">{pct(r.opened, r.sent)}</td>
-                <td className="px-3 py-2 text-right">{pct(r.clicked, r.sent)}</td>
+                <td className="px-2 py-2 text-right sm:px-3">{r.sent}</td>
+                <td className="px-2 py-2 text-right sm:px-3">{pct(r.opened, r.sent)}</td>
+                <td className="px-2 py-2 text-right sm:px-3">{pct(r.clicked, r.sent)}</td>
               </tr>
             ))}
           </tbody>

@@ -18,8 +18,6 @@ test("a form in steps asks only what fits, and a bulk email tries two subjects",
   await page.getByRole("checkbox", { name: "A better website" }).click();
   await expect(page.getByText("Before it goes live")).toBeHidden();
   await shot(page, "sv-editor");
-  await page.getByRole("tab", { name: "Settings" }).click();
-  await page.getByLabel("Address", { exact: true }).fill("few-questions");
   await page.getByRole("switch", { name: "Live" }).click();
   await expect(page.getByText("It's live", { exact: true })).toBeVisible();
 
@@ -30,11 +28,12 @@ test("a form in steps asks only what fits, and a bulk email tries two subjects",
   await shot(page, "sv-qr");
   await page.keyboard.press("Escape");
 
+  const [{ slug }] = await db`select slug from outbound_pages where organization_id = ${org}`;
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   const g = await ctx.newPage();
   const errors: string[] = [];
   g.on("pageerror", (e) => errors.push(e.message));
-  await g.goto("/l/few-questions");
+  await g.goto(`/l/${slug}`);
   await expect(g.getByText("Step 1 of 3")).toBeVisible();
   await g.getByRole("button", { name: "Next" }).click();
   await expect(g.getByText("Pick one")).toBeVisible();
@@ -76,7 +75,7 @@ test("a form in steps asks only what fits, and a bulk email tries two subjects",
   await page.getByLabel("Name", { exact: true }).fill("January offer");
   await page.getByLabel("Subject", { exact: true }).fill("A quieter January?");
   await page.getByRole("button", { name: "Try a second subject" }).click();
-  await page.getByLabel("Second subject").fill("Fill your January, {{first_name}}");
+  await page.getByRole("textbox", { name: "Second subject" }).fill("Fill your January, {{first_name}}");
   await page.getByLabel("Message", { exact: true }).fill("Hi {{first_name}}, we have two spots left this month.");
   await shot(page, "sv-two-subjects");
   await page.getByRole("button", { name: "Send to 6" }).click();
