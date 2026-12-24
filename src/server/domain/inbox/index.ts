@@ -9,7 +9,7 @@ import { chatChannels, chatMembers, chatMessages, conversations, customers, lead
 import { smsProvider, type SmsEvent } from "@/server/integrations/sms";
 import { scheduleEventProcessing } from "@/server/events/schedule";
 import { normalizePhone, toE164 } from "@/lib/phone";
-import { defineCommand, query } from "../_core/command";
+import { assertTheirs, defineCommand, query } from "../_core/command";
 import { assertCan, can, type Actor } from "../_core/actor";
 import { forbidden, invalid, notFound, precondition, type Result } from "../_core/errors";
 import { notifyMembersWithPermission, notifyUser } from "../notifications";
@@ -220,6 +220,7 @@ const recordOutbound = defineCommand({
     }
     const { prospectByPhone } = await import("../outbound/messages");
     const prospect = await prospectByPhone(tx, actor.organizationId, normalizePhone(conv.contactPhone)!);
+    await assertTheirs(tx, actor, [conv.prospectId, prospect?.id], "Somebody else on your team is working with that number.");
     if (prospect?.dndSms) throw precondition("This prospect asked not to be texted. They need to text START to change that.");
     // Somebody who is neither a customer nor a prospect has no record to mark, so what they last asked for is read from the conversation.
     if (!conv.customerId && !prospect) {
@@ -366,7 +367,7 @@ export async function handleSmsEvent(provider: string, ev: SmsEvent, payload: un
   if (!out) return done("duplicate", num.organizationId);
   const who = out.conv.contactName ?? out.conv.contactPhone;
   if (out.conv.assignedTo) await notifyUser(num.organizationId, out.conv.assignedTo, { type: "sms.received", title: `Text from ${who}`, body: preview(ev.body), link: `/inbox/${out.conv.id}` });
-  else await notifyMembersWithPermission(num.organizationId, "inbox.send", { type: "sms.received", title: `Text from ${who}`, body: preview(ev.body), link: `/inbox/${out.conv.id}` });
+  else await notifyMembersWithPermission(num.organizationId, "inbox.send", { type: "sms.received", title: `Text from ${who}`, body: preview(ev.body), link: `/inbox/${out.conv.id}` }, { aboutProspect: out.conv.prospectId });
   return done(out.consent ?? "received", num.organizationId);
 }
 

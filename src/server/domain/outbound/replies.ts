@@ -7,7 +7,7 @@ import type { OrgEmailDomain } from "@/server/integrations/email";
 import { codeIn, fetchReply, testArrived, type ReplyEvent } from "@/server/integrations/email/replies";
 import { scheduleEventProcessing } from "@/server/events/schedule";
 import { asksToStop, cleanLine, isAutomatic, newWords, sameSubject, textFromHtml } from "@/lib/email-reply";
-import { notifyMembersWithPermission, notifyUser } from "../notifications";
+import { notifyAboutProspect } from "../notifications";
 import { liveAgency, recordActivity, visitorCtx } from "./gate";
 import { stopAddress } from "./messages";
 import { mailKey } from "./people";
@@ -108,7 +108,7 @@ export async function takeReply(ev: ReplyEvent): Promise<string> {
     // Whoever wrote it, as long as they still work here.
     const to = out.sent.userId ?? out.p.ownerId;
     const [still] = to ? await db.select({ id: memberships.userId }).from(memberships).where(and(eq(memberships.organizationId, org.id), eq(memberships.userId, to), eq(memberships.status, "active"))) : [];
-    await (still ? notifyUser(org.id, still.id, note) : notifyMembersWithPermission(org.id, "leads.edit", note)).catch((e) => console.error(e));
+    await notifyAboutProspect(org.id, out.p.id, still?.id, "leads.edit", note).catch((e) => console.error(e));
   }
   return done(own ? "ours" : automatic ? "automatic" : stop ? "stopped" : "received", org.id);
 }

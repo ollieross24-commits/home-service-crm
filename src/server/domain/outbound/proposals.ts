@@ -15,7 +15,7 @@ import { conflict, notFound, precondition } from "../_core/errors";
 import { nextNumber } from "../_core/sequences";
 import { createCustomerInTx, findDuplicatesTx } from "../customers";
 import { createInvoice } from "../invoices";
-import { notifyUser } from "../notifications";
+import { notifyAboutProspect } from "../notifications";
 import { agencyQuery, assertAgency, getProspect, liveAgency, recordActivity, visitorCtx } from "./gate";
 import { mainDeal, moveDealTx, setLifecycle } from "./deals";
 import { deliverMessage, words, writeTo } from "./messages";
@@ -269,7 +269,7 @@ export async function publicProposal(token: string) {
 }
 export type PublicProposal = NonNullable<Awaited<ReturnType<typeof publicProposal>>>;
 
-const tell = (p: Row, title: string, body: string) => (p.ownerId ? notifyUser(p.organizationId, p.ownerId, { type: "outbound.proposal", title, body, link: `/outbound/proposals/${p.id}` }).catch((e) => console.error(e)) : undefined);
+const tell = (p: Row, title: string, body: string) => (p.ownerId ? notifyAboutProspect(p.organizationId, p.prospectId, p.ownerId, "leads.edit", { type: "outbound.proposal", title, body, link: `/outbound/proposals/${p.id}` }).catch((e) => console.error(e)) : undefined);
 
 /** Their browser showed it for a few seconds. Mail scanners fetch links too, but they don't stay and read. */
 export async function proposalOpened(token: string) {

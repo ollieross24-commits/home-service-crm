@@ -10,7 +10,7 @@ import { rateLimit } from "@/server/security/rate-limit";
 import { scheduleEventProcessing } from "@/server/events/schedule";
 import type { Actor } from "../_core/actor";
 import { invalid, notFound, precondition } from "../_core/errors";
-import { notifyUser } from "../notifications";
+import { notifyAboutProspect } from "../notifications";
 import { changeTags } from "../outbound/contacts";
 import { liveAgency, recordActivity, visitorCtx } from "../outbound/gate";
 import { intakeProspect, plainName } from "../outbound/intake";
@@ -233,7 +233,7 @@ async function finish(p: Place, lessonId: string, quiz: { percent: number; passe
   if (r.first) {
     scheduleEventProcessing();
     const who = r.owner ?? p.c.createdBy;
-    if (who) await notifyUser(p.org.id, who, { type: "course.finished", title: `${r.m.name} finished ${p.c.title}`, body: "A good moment to ask how it's going.", link: r.m.prospectId ? `/outbound/prospects/${r.m.prospectId}` : `/outbound/courses/${p.c.id}?tab=people` }).catch((e) => console.error(e));
+    if (who) await notifyAboutProspect(p.org.id, r.m.prospectId, who, "leads.edit", { type: "course.finished", title: `${r.m.name} finished ${p.c.title}`, body: "A good moment to ask how it's going.", link: r.m.prospectId ? `/outbound/prospects/${r.m.prospectId}` : `/outbound/courses/${p.c.id}?tab=people` }).catch((e) => console.error(e));
   }
   return { next: r.next, finished: r.finished, certificate: r.finished && p.c.certificate };
 }

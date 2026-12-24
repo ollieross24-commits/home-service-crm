@@ -13,7 +13,7 @@ import { emailLayout } from "@/server/integrations/email/templates";
 import type { Actor } from "../_core/actor";
 import { defineCommand } from "../_core/command";
 import { notFound, precondition } from "../_core/errors";
-import { notifyMembersWithPermission, notifyUser } from "../notifications";
+import { notifyAboutProspect, notifyUser } from "../notifications";
 import { agencyQuery, assertAgency, liveAgency } from "../outbound/gate";
 import { plainName } from "../outbound/intake";
 import { mailStopped } from "../outbound/people";
@@ -142,7 +142,7 @@ async function tellAgency(p: Place, m: Member, postId: string, what: { reply: bo
   try {
     // Whoever made the course, unless they've left the team since.
     const [maker] = p.c.createdBy ? await systemDb().select({ id: memberships.userId }).from(memberships).where(and(eq(memberships.organizationId, p.org.id), eq(memberships.userId, p.c.createdBy), eq(memberships.status, "active"))) : [];
-    await (maker ? notifyUser(p.org.id, maker.id, n) : notifyMembersWithPermission(p.org.id, "leads.edit", n));
+    await notifyAboutProspect(p.org.id, m.prospectId, maker?.id, "leads.edit", n);
   } catch (e) {
     console.error(e);
   }
@@ -273,7 +273,7 @@ const forAgency = (c: Pick<Course, "sections">, r: Row) => ({
   id: r.p.id,
   title: r.p.title,
   body: r.p.body,
-  by: r.p.byAgency ? (r.staff ?? "Your team") : (r.member?.name ?? (r.p.goneAt ? null : "Someone who left")),
+  by: r.p.byAgency ? (r.staff ?? "Your team") : (r.member?.name ?? (r.p.goneAt ? null : r.p.memberId ? "Someone a colleague works with" : "Someone who left")),
   agency: r.p.byAgency,
   member: r.member?.id ? { id: r.member.id, prospectId: r.member.prospectId, muted: !!r.member.mutedAt } : null,
   lesson: lessonOf(c, r.p.lessonId)?.title ?? null,

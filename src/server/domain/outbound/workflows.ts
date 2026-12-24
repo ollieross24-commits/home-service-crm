@@ -16,6 +16,7 @@ import { changeTags, cleanTag, fieldsIn, mergeCustom, ruleSql, targetIds, target
 import { appPayload, outApp, sendToApp, type AppSend } from "./apps";
 import { freshReport, reportFor } from "./site-checks";
 import { insertDeal, moveDealTx } from "./deals";
+import { assertTeam, giveTo, takeTurn } from "./sharing";
 import { assertAddress, checkWords, orgOf, queueMessage } from "./messages";
 
 /**
@@ -50,7 +51,8 @@ async function assertRefs(tx: Tx, actor: Pick<Actor, "organizationId">, trigger:
   if (trigger.type === "quiet" && trigger.value) await stageOf(tx, actor.organizationId, trigger.value);
   if (trigger.type === "date" && trigger.value && trigger.value !== CLOSE_DATE && !(await dateField(tx, actor.organizationId, trigger.value))) throw notFound("Date");
   for (const s of flat(steps)) {
-    if (s.type === "owner" || s.type === "todo" || s.type === "notify") await assertMember(tx, actor, s.userId);
+    if (s.type === "todo" || s.type === "notify") await assertMember(tx, actor, s.userId);
+    else if (s.type === "owner" && s.userIds.length) await assertTeam(tx, actor, s.userIds);
     else if (s.type === "list") await assertList(tx, actor, s.listId);
     else if (s.type === "field" && s.key) await filledIn(tx, actor.organizationId, {}, s, new Date());
     else if (s.type === "flow" && s.workflowId) {
@@ -106,12 +108,18 @@ async function assertReady(tx: Tx, organizationId: string, trigger: Trigger, ste
   if (flat(steps).some((s) => s.type === "email")) assertAddress(await orgOf(tx, organizationId));
 }
 
+/** A workflow works on everybody's prospects, so it's not for somebody who only sees their own. */
+function assertMayChange(actor: Pick<Actor, "ownProspectsOnly">) {
+  if (actor.ownProspectsOnly) throw precondition("Workflows run for everybody's prospects. Ask somebody who sees all of them to change one.");
+}
+
 export const saveWorkflow = defineCommand({
   name: "outbound.saveWorkflow",
   permission: "leads.edit",
   input: workflowInput,
   run: async ({ tx, actor }, { id, ...v }) => {
     await assertAgency(tx, actor);
+    assertMayChange(actor);
     const org = actor.organizationId;
     // Every year means going through again.
     if (v.trigger.type === "date" && v.trigger.yearly) v.again = true;
@@ -135,6 +143,7 @@ export const copyWorkflow = defineCommand({
   input: z.object({ id: z.uuid() }),
   run: async ({ tx, actor }, { id }) => {
     await assertAgency(tx, actor);
+    assertMayChange(actor);
     const w = await getWorkflowRow(tx, actor.organizationId, id);
     const [row] = await tx.insert(W).values({ organizationId: w.organizationId, name: `${w.name.slice(0, 90)} (copy)`, trigger: w.trigger, steps: w.steps, again: w.again, stopOnReply: w.stopOnReply, stopOnBooked: w.stopOnBooked, createdBy: actor.userId }).returning({ id: W.id });
     return row;
@@ -148,6 +157,7 @@ export const switchWorkflow = defineCommand({
   input: z.object({ id: z.uuid(), on: z.boolean() }),
   run: async ({ tx, actor }, { id, on }) => {
     await assertAgency(tx, actor);
+    assertMayChange(actor);
     const w = await getWorkflowRow(tx, actor.organizationId, id);
     if (on === !!w.enabledAt) return { stopped: 0 };
     if (on) {
@@ -165,6 +175,7 @@ export const deleteWorkflow = defineCommand({
   input: z.object({ id: z.uuid() }),
   run: async ({ tx, actor }, { id }) => {
     await assertAgency(tx, actor);
+    assertMayChange(actor);
     await getWorkflowRow(tx, actor.organizationId, id);
     await endRuns(tx, actor.organizationId, and(eq(R.workflowId, id), eq(R.status, "active"))!, "The workflow was deleted");
     await tx.delete(W).where(eq(W.id, id));
@@ -198,7 +209,7 @@ export const addToWorkflow = defineCommand({
     await assertAgency(tx, actor);
     const w = await getWorkflowRow(tx, actor.organizationId, v.workflowId);
     if (!w.enabledAt) throw precondition("Turn the workflow on first.");
-    const ids = await targetIds(tx, actor.organizationId, v.target);
+    const ids = await targetIds(tx, actor, v.target);
     let added = 0;
     for (let i = 0; i < ids.length; i += 500) {
       const open = await tx
@@ -509,10 +520,13 @@ async function doStep(tx: Tx, s: Exclude<Step, { type: "wait" | "window" | "wait
       if (started) next.push(started);
       return started ? `Started ${w.name}` : `Not started. They've already been through ${w.name}`;
     }
-    case "owner":
-      await assertMember(tx, { organizationId: org }, s.userId);
-      await tx.update(P).set({ ownerId: s.userId }).where(eq(P.id, p.id));
-      return "Owner set";
+    case "owner": {
+      if (s.free && p.ownerId) return "Kept their owner";
+      const to = await takeTurn(tx, org, { workflowId: workflow.id, stepId: s.id }, s.userIds);
+      if (!to) return "Not given to anybody. Nobody chosen for this works here any more";
+      await giveTo(tx, org, [p.id], to.id);
+      return `Given to ${to.name}`;
+    }
     case "list":
       await assertList(tx, { organizationId: org }, s.listId);
       await tx.update(P).set({ listId: s.listId }).where(eq(P.id, p.id));

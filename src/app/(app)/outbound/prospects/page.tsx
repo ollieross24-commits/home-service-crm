@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { courseNames } from "@/server/domain/courses";
-import { listBookingTypes, listFields, listLinks, listOutboundLists, listOwners, listPipelines, listProspects, listScripts, listTags, listViews, listWorkflows } from "@/server/domain/outbound";
+import { listBookingTypes, listFields, listLinks, listOutboundLists, listOwners, listPipelines, listProspects, listScripts, listTags, listViews, listWorkflows, whoSeesWhat } from "@/server/domain/outbound";
 import { can } from "@/server/domain/_core/actor";
 import { Card } from "@/components/ui/card";
 import { EmptyState, PageHeader } from "@/components/ui/misc";
@@ -19,7 +19,7 @@ export default async function ProspectsPage({ searchParams }: { searchParams: Pr
   const actor = await requireOutboundPage("leads.view");
   const sp = await searchParams;
   const page = Math.max(1, Number(sp.page) || 1);
-  const [lists, views, fields, tags, owners, pipelines, scripts, links, types, workflows, taught] = await Promise.all([listOutboundLists(actor), listViews(actor), listFields(actor), listTags(actor), listOwners(actor), listPipelines(actor), listScripts(actor), listLinks(actor), listBookingTypes(actor), listWorkflows(actor), courseNames(actor)]);
+  const [lists, views, fields, tags, owners, pipelines, scripts, links, types, workflows, taught, sees] = await Promise.all([listOutboundLists(actor), listViews(actor), listFields(actor), listTags(actor), listOwners(actor), listPipelines(actor), listScripts(actor), listLinks(actor), listBookingTypes(actor), listWorkflows(actor), courseNames(actor), can(actor, "settings.manage") ? whoSeesWhat(actor) : null]);
   const view = views.find((v) => v.id === sp.view);
   const rules = view?.rules ?? rulesFromParam(sp.f);
   const audience = { q: sp.q, listId: sp.list, rules };
@@ -36,7 +36,7 @@ export default async function ProspectsPage({ searchParams }: { searchParams: Pr
   const filtered = Boolean(sp.q || sp.list || rules.length);
   return (
     <>
-      <PageHeader title="Prospects" description="Every business you're selling to. Save a filter as a smart list and it keeps itself up to date." actions={<ProspectTools lists={named(lists)} fields={fields} canCreate={can(actor, "leads.create")} canEdit={can(actor, "leads.edit")} exportHref={can(actor, "leads.export") ? `/api/export/prospects?${exportQs}` : null} />} />
+      <PageHeader title="Prospects" description="Every business you're selling to. Save a filter as a smart list and it keeps itself up to date." actions={<ProspectTools lists={named(lists)} fields={fields} canCreate={can(actor, "leads.create")} canEdit={can(actor, "leads.edit")} exportHref={can(actor, "leads.export") ? `/api/export/prospects?${exportQs}` : null} sees={sees} />} />
       <FilterBar key={`${sp.view ?? ""}|${sp.f ?? ""}`} views={views} viewId={view?.id ?? null} rules={rules} lists={named(lists)} owners={owners} fields={fields} tags={tags.map((t) => t.tag)} canEdit={can(actor, "leads.edit")} />
       <div className="mb-3 flex flex-wrap gap-2">
         <UrlSearchInput placeholder="Search business, person, city, email or phone" className="w-full sm:w-80" />
@@ -56,7 +56,7 @@ export default async function ProspectsPage({ searchParams }: { searchParams: Pr
               total={total}
               audience={audience}
               lists={named(lists)}
-              owners={owners}
+              owners={actor.ownProspectsOnly ? owners.filter((o) => o.id === actor.userId) : owners}
               tags={tags.map((t) => t.tag)}
               workflows={workflows.filter((w) => w.enabledAt).map((w) => ({ id: w.id, name: w.name }))}
               pipelines={pipelines.map((p) => ({ id: p.id, name: p.name, stages: named(p.stages) }))}

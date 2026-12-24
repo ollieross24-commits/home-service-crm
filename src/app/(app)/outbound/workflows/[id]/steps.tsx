@@ -7,10 +7,12 @@ import { Button } from "@/components/ui/button";
 import { Dropdown, DropdownContent, DropdownGroup, DropdownItem, DropdownLabel, DropdownTrigger } from "@/components/ui/dropdown";
 import { Field } from "@/components/ui/field";
 import { Input, Select, Textarea } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/switch";
 import type { FilterField } from "@/lib/outbound-filters";
 import { MAX_DEPTH, OWN_DETAILS, STEP_INFO, STEP_TYPES, WEEK, branches, clockText, dayNames, isFork, newId, newStep, stepProblem, waitLabel, type Step, type StepOf, type StepType } from "@/lib/outbound-workflows";
 import { cn } from "@/lib/utils";
 import { MessageFields, type Extras, type Template } from "../../message-fields";
+import { People } from "../../people-picker";
 import { RuleRows, rulesText, type FieldDef } from "../../rule-rows";
 
 type Named = { id: string; name: string };
@@ -57,7 +59,7 @@ function sentence(s: Step, c: StepCtx): string {
     case "deal":
       return `Move or add a deal in ${nameOf(c.stages, s.stageId)}`;
     case "owner":
-      return `Give them to ${nameOf(c.owners, s.userId)}`;
+      return `Give them to ${s.userIds.length > 3 ? `${s.userIds.length} people in turn` : `${s.userIds.map((u) => nameOf(c.owners, u)).join(s.userIds.length === 2 ? " and " : ", ") || "someone"}${s.userIds.length > 1 ? " in turn" : ""}`}`;
     case "list":
       return `Move to ${nameOf(c.lists, s.listId)}`;
     case "todo":
@@ -315,7 +317,15 @@ function StepFields({ s, set, ctx }: { s: Step; set: (s: Step) => void; ctx: Ste
     case "deal":
       return pick("Stage", s.stageId, ctx.stages, (stageId) => set({ ...s, stageId }), "Choose a stage");
     case "owner":
-      return pick("New owner", s.userId, ctx.owners, (userId) => set({ ...s, userId }), "Choose someone");
+      return (
+        <>
+          <People id={id} label="Give them to" owners={ctx.owners} picked={s.userIds} onChange={(userIds) => set({ ...s, userIds })} />
+          {s.userIds.length > 1 && <p className="text-[12.5px] leading-5 text-muted-foreground">They take turns. Whoever got somebody longest ago is next.</p>}
+          <label className="flex items-center gap-2 text-[13.5px]">
+            <Checkbox checked={s.free} onCheckedChange={(free) => set({ ...s, free: free === true })} /> Leave prospects alone that already have an owner
+          </label>
+        </>
+      );
     case "list":
       return pick("Call list", s.listId, ctx.lists, (listId) => set({ ...s, listId }), "Choose a call list");
     case "todo":

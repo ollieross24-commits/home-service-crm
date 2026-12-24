@@ -7,6 +7,7 @@ import type { Tx } from "@/server/db/client";
 import { CONNECT_OUTCOMES } from "@/lib/outbound";
 import { bucketsOf, type ReportDays } from "@/lib/outbound-reports";
 import { can, type Actor } from "../_core/actor";
+import { countingEverybody } from "../_core/command";
 import { agencyQuery } from "./gate";
 
 /** The numbers behind outbound. Everything is counted from what was logged, for the days asked and the same stretch before. */
@@ -46,10 +47,10 @@ export function teamNumbers(tx: Tx, o: { org: string; tz: string; from: Date; to
 
 /** `lastDay` is the last day counted, today unless said otherwise. */
 export const outboundReport = (actor: Actor, days: ReportDays, who: string | null, lastDay = new Date()) =>
-  agencyQuery(actor, "leads.view", async (tx) => {
+  agencyQuery(actor, "leads.view", (tx) => countingEverybody(tx, actor, async () => {
     const org = actor.organizationId;
     const tz = actor.timezone;
-    // Everyone's numbers are for people who may see reports. A caller sees their own.
+    // Everyone's numbers are for people who may see reports. A caller sees their own, also for prospects somebody else has now.
     const mine = !can(actor, "reports.view") ? actor.userId ?? "none" : who && z.uuid().safeParse(who).success ? who : null;
     const tomorrow = addDays(startOfDay(new TZDate(lastDay.getTime(), tz)), 1);
     const from = addDays(tomorrow, -days);
@@ -107,5 +108,5 @@ export const outboundReport = (actor: Actor, days: ReportDays, who: string | nul
       meetings: { showed: n("done"), missed: n("no_show"), canceled: n("canceled"), ahead: n("booked") },
       daysToWin: speed?.days == null ? null : Math.max(0, Math.round(Number(speed.days))),
     };
-  });
+  }));
 export type OutboundReport = Awaited<ReturnType<typeof outboundReport>>;

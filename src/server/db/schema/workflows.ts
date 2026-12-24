@@ -32,6 +32,20 @@ export const outboundWorkflows = pgTable(
   (t) => [index("outbound_workflows_org_idx").on(t.organizationId, t.createdAt)],
 );
 
+/** When each person last got somebody from a step that shares new prospects out in turn. */
+export const outboundTurns = pgTable(
+  "outbound_turns",
+  {
+    id: id(),
+    organizationId: org(),
+    workflowId: uuid("workflow_id").notNull().references(() => outboundWorkflows.id, { onDelete: "cascade" }),
+    stepId: text("step_id").notNull(),
+    userId: uuid("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+    lastAt: tstz("last_at").notNull(),
+  },
+  (t) => [uniqueIndex("outbound_turns_one_uq").on(t.workflowId, t.stepId, t.userId)],
+);
+
 /** One prospect going through one workflow. */
 export const outboundWorkflowRuns = pgTable(
   "outbound_workflow_runs",

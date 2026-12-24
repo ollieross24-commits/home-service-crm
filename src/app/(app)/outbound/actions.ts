@@ -1,7 +1,7 @@
 "use server";
 import { after } from "next/server";
 import { requireActor } from "@/server/auth/context";
-import { addProspect, archiveList, clearLooseFiles, createList, deleteProspect, deleteScript, logCall, nothingToAnswer, saveGoals, saveScript, seedScriptsIfEmpty, setProspectDnc, setProspectStage, updateProspect } from "@/server/domain/outbound";
+import { addProspect, archiveList, clearLooseFiles, createList, deleteProspect, deleteScript, logCall, nothingToAnswer, saveGoals, saveScript, setOwner, setOwnProspectsOnly, seedScriptsIfEmpty, setProspectDnc, setProspectStage, updateProspect } from "@/server/domain/outbound";
 import { fromResult, safeAction } from "@/server/actions/run";
 import type { ActionState } from "@/lib/action-state";
 import type { Outcome, Stage } from "@/lib/outbound";
@@ -35,6 +35,14 @@ export async function setDncAction(id: string, dnc: boolean): Promise<ActionStat
 
 export async function logCallAction(prospectId: string, outcome: Outcome, note: string, callbackAt: string | null, deal?: { setupFee?: string; monthly?: string }): Promise<ActionState> {
   return safeAction(async () => fromResult(await logCall(await requireActor(), { prospectId, outcome, note, callbackAt, ...deal }), "Logged", ["/outbound", "/outbound/prospects", `/outbound/prospects/${prospectId}`, "/outbound/pipeline", "/dashboard"]));
+}
+
+export async function setOwnProspectsOnlyAction(on: boolean): Promise<ActionState> {
+  return safeAction(async () => fromResult(await setOwnProspectsOnly(await requireActor(), { on }), on ? "Callers only see their own prospects now" : "Everybody sees every prospect now", ["/outbound", "/outbound/prospects"]));
+}
+
+export async function setOwnerAction(id: string, ownerId: string): Promise<ActionState> {
+  return safeAction(async () => fromResult(await setOwner(await requireActor(), { id, ownerId }), ownerId ? "Owner changed" : "No owner now", ["/outbound", "/outbound/prospects", "/outbound/pipeline", `/outbound/prospects/${id}`]));
 }
 
 export async function nothingToAnswerAction(id: string): Promise<ActionState> {

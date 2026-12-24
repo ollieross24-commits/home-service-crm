@@ -14,7 +14,7 @@ import { brokenButton, fillMessage, linksIn, plainWords, prospectVars, tagsUsed,
 import { emailPage, type EmailFace, type EmailLook } from "@/lib/outbound-email";
 import { maySendAutomatically } from "@/lib/outbound-filters";
 import { slugify } from "@/lib/utils";
-import { defineCommand } from "../_core/command";
+import { assertTheirs, defineCommand } from "../_core/command";
 import { systemActor, type Actor } from "../_core/actor";
 import { invalid, notFound, precondition } from "../_core/errors";
 import { sendSms } from "../inbox";
@@ -274,8 +274,9 @@ export async function processDueMessages(now = new Date(), limit = 40) {
 
 // ---- Many at once ----
 
-async function sortAudience(tx: Tx, organizationId: string, target: z.output<typeof targetInput>, channel: Channel) {
-  const ids = await targetIds(tx, organizationId, target);
+async function sortAudience(tx: Tx, actor: Parameters<typeof targetIds>[1], target: z.output<typeof targetInput>, channel: Channel) {
+  const { organizationId } = actor;
+  const ids = await targetIds(tx, actor, target);
   const rows = ids.length ? await tx.select().from(outboundProspects).where(and(eq(outboundProspects.organizationId, organizationId), inArray(outboundProspects.id, ids))) : [];
   const seen = new Set<string>();
   const ok: Prospect[] = [];
@@ -296,7 +297,7 @@ async function sortAudience(tx: Tx, organizationId: string, target: z.output<typ
 /** How many of these prospects can get an email or a text, and why the others can't. */
 export const previewBulk = (actor: Actor, raw: z.input<typeof targetInput>, channel: Channel) =>
   agencyQuery(actor, "leads.edit", async (tx) => {
-    const { ok, skipped } = await sortAudience(tx, actor.organizationId, targetInput.parse(raw), z.enum(["email", "sms"]).parse(channel));
+    const { ok, skipped } = await sortAudience(tx, actor, targetInput.parse(raw), z.enum(["email", "sms"]).parse(channel));
     const why = new Map<string, number>();
     for (const s of skipped) why.set(s.reason, (why.get(s.reason) ?? 0) + 1);
     return { ok: ok.length, skipped: [...why].map(([reason, n]) => ({ reason, n })).sort((a, b) => b.n - a.n) };
@@ -325,7 +326,7 @@ export const sendBulk = defineCommand({
       if (second === v.subject) throw invalid("The two subjects are the same", { subjectB: ["Write a different one"] });
       await checkWords(tx, actor.organizationId, { ...v, subject: second });
     }
-    const { ok, skipped } = await sortAudience(tx, actor.organizationId, v.target, v.channel);
+    const { ok, skipped } = await sortAudience(tx, actor, v.target, v.channel);
     if (!ok.length) throw precondition("Nobody here can get this. Record consent for them first.");
     if (second && ok.length < 2) throw precondition("Two subjects need at least two people.");
     const sendAt = v.sendAt ?? new Date();
@@ -347,6 +348,10 @@ export const cancelBulk = defineCommand({
     await assertAgency(tx, actor);
     const [c] = await tx.update(outboundCampaigns).set({ canceledAt: new Date() }).where(and(eq(outboundCampaigns.id, id), eq(outboundCampaigns.organizationId, actor.organizationId))).returning({ id: outboundCampaigns.id });
     if (!c) throw notFound("Message");
+    if (actor.ownProspectsOnly) {
+      const open = await tx.select({ id: M.prospectId }).from(M).where(and(eq(M.campaignId, id), eq(M.organizationId, actor.organizationId), eq(M.status, "scheduled")));
+      await assertTheirs(tx, actor, open, "This also goes to other people's prospects. Ask whoever sent it to stop it.");
+    }
     const gone = await tx.update(M).set({ status: "canceled" }).where(and(eq(M.campaignId, id), eq(M.organizationId, actor.organizationId), eq(M.status, "scheduled"))).returning({ id: M.id });
     return { stopped: gone.length };
   },

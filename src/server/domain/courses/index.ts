@@ -13,7 +13,7 @@ import { signId } from "@/server/security/signed";
 import { emailStatus, sendEmail } from "@/server/integrations/email";
 import { emailLayout } from "@/server/integrations/email/templates";
 import { can, type Actor } from "../_core/actor";
-import { defineCommand } from "../_core/command";
+import { assertTheirs, defineCommand } from "../_core/command";
 import { invalid, notFound, precondition } from "../_core/errors";
 import { cleanTag } from "../outbound/contacts";
 import { agencyQuery, assertAgency, getProspect, recordActivity, type Prospect } from "../outbound/gate";
@@ -190,6 +190,7 @@ export const addCourseMember = defineCommand({
     const c = await courseRow(tx, actor.organizationId, v.courseId);
     // Someone already in the list is the same person here, so their record shows how the course went.
     const [known] = !v.prospectId && v.email ? await tx.select({ id: outboundProspects.id }).from(outboundProspects).where(and(eq(outboundProspects.organizationId, actor.organizationId), sql`lower(${outboundProspects.email}) = ${v.email}`)).orderBy(asc(outboundProspects.createdAt)).limit(1) : [];
+    if (known) await assertTheirs(tx, actor, known.id, "Somebody else on your team is working with them.");
     const prospectId = v.prospectId ?? known?.id ?? null;
     const p = prospectId ? await getProspect(tx, actor, prospectId) : null;
     const name = plainName(v.name) || plainName(p?.contactName) || plainName(p?.company);

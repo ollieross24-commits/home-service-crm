@@ -120,7 +120,8 @@ export type StepOf = {
   field: { key: string; value: string };
   deal: { stageId: string };
   close: { status: "won" | "lost"; reason: string };
-  owner: { userId: string };
+  /** With several people they take turns. `free` leaves prospects alone that already belong to somebody. */
+  owner: { userIds: string[]; free: boolean };
   list: { listId: string };
   todo: { title: string; hours: number; userId: string };
   call_back: { hours: number };
@@ -150,7 +151,7 @@ export const STEP_INFO: Record<StepType, { label: string; group: "Message" | "Ti
   field: { label: "Fill in a detail", group: "Update" },
   deal: { label: "Move or add a deal", group: "Update" },
   close: { label: "Close their deal", group: "Update" },
-  owner: { label: "Set the owner", group: "Update" },
+  owner: { label: "Give them to someone", group: "Your team" },
   list: { label: "Move to a call list", group: "Update" },
   note: { label: "Add a note", group: "Update" },
   todo: { label: "Add a to-do", group: "Your team" },
@@ -181,7 +182,7 @@ export const stepInput: z.ZodType<Step> = z.lazy(() =>
     z.object({ id, type: z.literal("field"), key: z.string().trim().max(80), value: z.string().trim().max(1000) }),
     z.object({ id, type: z.literal("deal"), stageId: ref }),
     z.object({ id, type: z.literal("close"), status: z.enum(["won", "lost"]), reason: z.string().trim().max(200) }),
-    z.object({ id, type: z.literal("owner"), userId: ref }),
+    z.object({ id, type: z.literal("owner"), userIds: z.array(z.uuid()).max(50), free: z.boolean() }),
     z.object({ id, type: z.literal("list"), listId: ref }),
     z.object({ id, type: z.literal("todo"), title: z.string().trim().max(200), hours, userId: ref }),
     z.object({ id, type: z.literal("call_back"), hours }),
@@ -199,7 +200,7 @@ export function newStep(type: StepType): Step {
   const base = { id: newId() };
   const make: { [K in StepType]: StepOf[K] } = {
     text: { body: "" }, email: { subject: "", body: "" }, wait: { minutes: 1440 }, window: { days: [1, 2, 3, 4, 5], from: "09:00", to: "17:00" }, split: { percent: 50, yes: [], no: [] }, field: { key: "", value: "" }, close: { status: "lost", reason: "" }, flow: { workflowId: "", leave: false }, wait_reply: { minutes: 2880, yes: [], no: [] }, if: { rules: [], yes: [], no: [] },
-    tag: { add: "", remove: "" }, deal: { stageId: "" }, owner: { userId: "" }, list: { listId: "" }, todo: { title: "", hours: 24, userId: "" }, call_back: { hours: 0 }, notify: { title: "", userId: "" }, note: { body: "" }, app: { appId: "" }, report: {}, stop: {},
+    tag: { add: "", remove: "" }, deal: { stageId: "" }, owner: { userIds: [], free: false }, list: { listId: "" }, todo: { title: "", hours: 24, userId: "" }, call_back: { hours: 0 }, notify: { title: "", userId: "" }, note: { body: "" }, app: { appId: "" }, report: {}, stop: {},
   };
   return { ...base, type, ...make[type] } as Step;
 }
@@ -250,7 +251,7 @@ export function stepProblem(s: Step): string | null {
     case "flow":
       return s.workflowId ? null : "Choose a workflow";
     case "owner":
-      return s.userId ? null : "Choose who";
+      return s.userIds.length ? null : "Choose who";
     case "list":
       return s.listId ? null : "Choose a call list";
     case "todo":

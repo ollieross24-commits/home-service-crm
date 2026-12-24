@@ -2,7 +2,7 @@ import "server-only";
 import { and, eq } from "drizzle-orm";
 import { domainEvents, memberships, organizations, outboundActivity, outboundLists, outboundProspects } from "@/server/db/schema";
 import type { Tx } from "@/server/db/client";
-import { query } from "../_core/command";
+import { assertTheirs, query } from "../_core/command";
 import type { Actor } from "../_core/actor";
 import { invalid, notFound } from "../_core/errors";
 
@@ -38,9 +38,11 @@ export async function agencyEnabled(actor: Actor): Promise<boolean> {
 
 export type Prospect = typeof outboundProspects.$inferSelect;
 
-export async function getProspect(tx: Tx, actor: Pick<Actor, "organizationId">, id: string): Promise<Prospect> {
+export async function getProspect(tx: Tx, actor: Pick<Actor, "organizationId"> & Partial<Pick<Actor, "userId" | "ownProspectsOnly">>, id: string): Promise<Prospect> {
   const [p] = await tx.select().from(outboundProspects).where(and(eq(outboundProspects.id, id), eq(outboundProspects.organizationId, actor.organizationId)));
   if (!p) throw notFound("Prospect");
+  // Also for one that was found by something typed, like an email, instead of by its id.
+  if (actor.ownProspectsOnly) await assertTheirs(tx, { ownProspectsOnly: true, userId: actor.userId ?? null }, p.id);
   return p;
 }
 

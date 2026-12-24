@@ -7,7 +7,7 @@ import type { Tx } from "@/server/db/client";
 import { timezoneForRegion } from "@/lib/outbound";
 import { type ImportCounts, MAX_CELL, MAX_COLUMNS, MAX_ROWS, readImportRow, targetProblem, TARGETS, type ImportRow, type Target } from "@/lib/prospect-import";
 import { assertCan, type Actor } from "../_core/actor";
-import { defineCommand } from "../_core/command";
+import { assertTheirs, defineCommand } from "../_core/command";
 import { invalid, notFound, precondition } from "../_core/errors";
 import { addField, cleanTag, fieldsIn, PROSPECT_TABLES } from "./contacts";
 import { PROSPECT_FILE } from "./files";
@@ -109,6 +109,10 @@ export const importRows = defineCommand({
     const theirs = matched.map((e) => e.prospectId);
     const found = await tx.select().from(P).where(and(eq(P.organizationId, org), sql`(${phones.length ? inArray(P.phone, phones) : sql`false`} or ${mails.length ? inArray(sql`md5(${P.organizationId}::text || ':' || lower(${P.email}))`, mails) : sql`false`} or ${theirs.length ? inArray(P.id, theirs) : sql`false`} or ${names.length ? and(eq(P.importId, imp.id), sql`(${inArray(P.company, names)} or ${inArray(sql`lower(${P.company})`, names)})`) : sql`false`})`));
 
+    // Somebody who only sees their own prospects doesn't fill in other people's. A stop in the file still counts for them.
+    const seen = actor.ownProspectsOnly && found.length ? new Set((await tx.execute<{ id: string }>(sql`select app_prospects_of(${org}, ${actor.userId}) as id`)).map((r) => r.id)) : null;
+    const hidden = new Set(seen ? found.flatMap((p) => (seen.has(p.id) ? [] : [p.id])) : []);
+
     const people = found.length ? await tx.select().from(E).where(and(eq(E.organizationId, org), inArray(E.prospectId, found.map((p) => p.id)))) : [];
 
     const prospects = new Map<string, Known<NewProspect>>(found.map((p) => [p.id, { row: { ...p }, fresh: false, patch: {} }]));
@@ -157,7 +161,7 @@ export const importRows = defineCommand({
           else change(hit.p, { ...s, ...(r.dnc ? { nextCallAt: null, ...(["new", "contacted"].includes(hit.p.row.stage ?? "new") ? lost(r) : {}) } : {}) });
         }
         let filled = false;
-        if (imp.fill) {
+        if (imp.fill && !hidden.has(hit.p.row.id!)) {
           const p = hit.p.row;
           const custom = Object.fromEntries(Object.entries(r.custom).filter(([k]) => ((p.custom as Record<string, unknown>)?.[k] ?? "") === ""));
           const tags = tagged(r, p.tags ?? []);
@@ -248,6 +252,7 @@ export const undoImport = defineCommand({
       sql`select entity_id as id from files where organization_id = ${org} and entity_type = ${PROSPECT_FILE} and deleted_at is null and entity_id = ${ids}`,
     ];
     if (idle.size) for (const q of looks) for (const r of await tx.execute<{ id: string }>(q)) idle.delete(r.id);
+    await assertTheirs(tx, actor, [...idle], "Some of these belong to other people on your team now. Ask somebody who sees all prospects to undo it.");
     if (idle.size) await tx.delete(P).where(and(eq(P.organizationId, org), eq(P.importId, id), sql`${P.id} = any(string_to_array(${[...idle].join(",")}, ',')::uuid[])`));
     const removed = (imp.counts.removed ?? 0) + idle.size;
     const next = part.length === PART ? part.at(-1)!.id : null;

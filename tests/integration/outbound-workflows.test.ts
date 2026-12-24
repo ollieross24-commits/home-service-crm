@@ -152,7 +152,7 @@ describe("moving along", () => {
     const p = await s.add();
     const { actor: mate } = await addMember(s.actor, "sales", "Sam Rep");
     const [pipe] = await listPipelines(s.actor);
-    const w = await s.make({}, [step("deal", { stageId: pipe.stages[0].id }), step("deal", { stageId: pipe.stages[1].id }), step("owner", { userId: mate.userId! }), step("todo", { title: "Ring them", hours: 2 }), step("call_back", { hours: 1 }), step("notify", { title: "Look at this one" })]);
+    const w = await s.make({}, [step("deal", { stageId: pipe.stages[0].id }), step("deal", { stageId: pipe.stages[1].id }), step("owner", { userIds: [mate.userId!] }), step("todo", { title: "Ring them", hours: 2 }), step("call_back", { hours: 1 }), step("notify", { title: "Look at this one" })]);
     await addToWorkflow.orThrow(s.actor, { workflowId: w, target: { ids: [p] } });
     await processDueRuns();
     const deals = await systemDb().select().from(outboundDeals).where(eq(outboundDeals.prospectId, p));
@@ -237,7 +237,7 @@ describe("limits", () => {
     const other = await createAgency(`Other ${rnd()}`);
     const [theirs] = await listPipelines(other.actor);
     await expect(s.make({}, [step("deal", { stageId: theirs.stages[0].id })])).rejects.toThrow(/Stage/);
-    await expect(s.make({}, [step("owner", { userId: other.actor.userId! })])).rejects.toThrow(/team member/);
+    await expect(s.make({}, [step("owner", { userIds: [other.actor.userId!] })])).rejects.toThrow(/team member/);
     for (const f of [() => switchWorkflow.orThrow(other.actor, { id: w, on: true }), () => deleteWorkflow.orThrow(other.actor, { id: w }), () => workflowDetail(other.actor, w)]) await expect(f()).rejects.toThrow(/not found/i);
     const plain = await createOrgWithOwner(`Plumber ${rnd()}`);
     await expect(listWorkflows(plain.actor)).rejects.toThrow(/not found/i);

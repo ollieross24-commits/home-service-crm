@@ -17,7 +17,8 @@ export const metadata: Metadata = { title: "Workflows" };
 export default async function WorkflowsPage() {
   const actor = await requireOutboundPage("leads.view");
   const [rows, pipelines, links, types, pages, courses, products, apps, fields] = await Promise.all([listWorkflows(actor), listPipelines(actor), listLinks(actor), listBookingTypes(actor), listPages(actor), courseNames(actor), listProducts(actor), listApps(actor), listFields(actor)]);
-  const canEdit = can(actor, "leads.edit");
+  // They run for everybody's prospects, so not for somebody who only sees their own.
+  const canEdit = can(actor, "leads.edit") && !actor.ownProspectsOnly;
   const names = { stages: pipelines.flatMap((p) => p.stages.map((s) => ({ id: s.id, name: `${p.name}: ${s.name}` }))), links, books: types, forms: pages, courses, products, apps, dates: dateFields(fields) };
   return (
     <>

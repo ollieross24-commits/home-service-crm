@@ -2,7 +2,7 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Download, FileUp, ListPlus, MoreHorizontal, Plus, SlidersHorizontal, Users } from "lucide-react";
+import { Download, Eye, FileUp, ListPlus, MoreHorizontal, Plus, SlidersHorizontal, Users } from "lucide-react";
 import { toast } from "sonner";
 import { Alert } from "@/components/ui/misc";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -13,6 +13,7 @@ import { Input, Select, Textarea } from "@/components/ui/input";
 import { TIMEZONE_OPTIONS } from "@/lib/timezones";
 import { addProspectAction, createListAction, type ProspectForm } from "../actions";
 import { FieldsDialog } from "./fields-dialog";
+import { SeesDialog, type Sees } from "./sees-dialog";
 import type { FieldDef } from "../rule-rows";
 
 type List = { id: string; name: string };
@@ -79,12 +80,13 @@ export function ProspectFields({ v, set, lists, errs }: { v: ProspectForm; set: 
   );
 }
 
-export function ProspectTools({ lists, fields, canCreate, canEdit, exportHref }: { lists: List[]; fields: FieldDef[]; canCreate: boolean; canEdit: boolean; exportHref: string | null }) {
+export function ProspectTools({ lists, fields, canCreate, canEdit, exportHref, sees }: { /** Only for whoever may change it. */ sees: Sees | null; lists: List[]; fields: FieldDef[]; canCreate: boolean; canEdit: boolean; exportHref: string | null }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [adding, setAdding] = useState(false);
   const [listing, setListing] = useState(false);
   const [managing, setManaging] = useState(false);
+  const [seeing, setSeeing] = useState(false);
   const [draft, setDraft] = useState<ProspectForm>(EMPTY);
   const [errs, setErrs] = useState<Record<string, string[] | undefined>>({});
   const [msg, setMsg] = useState<string | null>(null);
@@ -149,6 +151,11 @@ export function ProspectTools({ lists, fields, canCreate, canEdit, exportHref }:
                 </DropdownItem>
               </>
             )}
+            {sees && (
+              <DropdownItem onSelect={() => setSeeing(true)}>
+                <Eye /> Who sees which prospects
+              </DropdownItem>
+            )}
             {exportHref && (
               <DropdownItem asChild>
                 <a href={exportHref} download>
@@ -160,6 +167,7 @@ export function ProspectTools({ lists, fields, canCreate, canEdit, exportHref }:
         </Dropdown>
       </div>
 
+      {sees && <SeesDialog open={seeing} onOpenChange={setSeeing} sees={sees} />}
       <FieldsDialog open={managing} onOpenChange={setManaging} fields={fields} />
 
       <Dialog open={adding} onOpenChange={setAdding}>

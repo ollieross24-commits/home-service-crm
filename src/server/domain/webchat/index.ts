@@ -150,14 +150,14 @@ export async function startChat(slug: unknown, raw: unknown, ip: string | null):
       ? (await intakeProspect(ctx, { name: v.name, email: who.email, phone: who.phone, source: "Website chat", consentNote: "Wrote in the website chat" })).prospect
       : null;
     if (p) await theyWrote(tx, org.id, p.id);
-    const [c] = await tx.insert(C).values({ ...base, ...link, prospectId: p?.id ?? null }).returning({ id: C.id });
+    const [c] = await tx.insert(C).values({ ...base, ...link, prospectId: p?.id ?? null }).returning({ id: C.id, prospectId: C.prospectId });
     await tx.insert(messages).values({ organizationId: org.id, conversationId: c.id, direction: "inbound", body: v.body, status: "received", provider: "web", category: "web_chat" });
     if (p) await recordActivity(tx, { organizationId: org.id, userId: null }, p.id, { kind: "form", title: "Wrote in the website chat", detail: v.body, link: `/inbox/${c.id}` });
     await ctx.emit({ type: "chat.received", entityType: "conversation", entityId: c.id, payload: { first: true } });
     return c;
   });
   scheduleEventProcessing();
-  await notifyMembersWithPermission(org.id, "inbox.send", { type: "chat.received", title: `${v.name} is writing on your website`, body: preview(v.body), link: `/inbox/${conv.id}` });
+  await notifyMembersWithPermission(org.id, "inbox.send", { type: "chat.received", title: `${v.name} is writing on your website`, body: preview(v.body), link: `/inbox/${conv.id}` }, { aboutProspect: conv.prospectId });
   return { key };
 }
 
@@ -190,7 +190,7 @@ export async function visitorWrites(key: unknown, raw: unknown): Promise<ChatLin
   if (out.first) {
     const n = { type: "chat.received", title: `${r.c.contactName ?? "Someone"} wrote in the website chat`, body: preview(body), link: `/inbox/${r.c.id}` };
     if (r.c.assignedTo) await notifyUser(org, r.c.assignedTo, n);
-    else await notifyMembersWithPermission(org, "inbox.send", n);
+    else await notifyMembersWithPermission(org, "inbox.send", n, { aboutProspect: r.c.prospectId });
   }
   return { id: out.m.id, mine: true, body: out.m.body, at: out.m.createdAt.toISOString() };
 }

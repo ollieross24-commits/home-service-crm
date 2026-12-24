@@ -4,7 +4,7 @@ import { TZDate } from "@date-fns/tz";
 import { addDays, startOfDay, subDays } from "date-fns";
 import { and, asc, desc, eq, gte, inArray, isNull, like, lte, ne, or, sql } from "drizzle-orm";
 import { outboundCalls, outboundDeals, outboundLists, outboundProposals, outboundProspects, outboundScripts, outboundStages, tasks, user } from "@/server/db/schema";
-import { defineCommand, query } from "../_core/command";
+import { assertTheirs, countingEverybody, defineCommand, query } from "../_core/command";
 import { can, type Actor } from "../_core/actor";
 import { notFound, precondition } from "../_core/errors";
 import { moneyInput, optText } from "../_core/schemas";
@@ -35,6 +35,7 @@ export * from "./files";
 export * from "./people";
 export * from "./waiting";
 export * from "./goals";
+export { setOwner, setOwnProspectsOnly, whoSeesWhat } from "./sharing";
 export * from "./prospect-imports";
 export * from "./mail-look";
 export * from "./blog";
@@ -88,7 +89,10 @@ export const addProspect = defineCommand({
     if (v.phone && !phone) throw precondition("That phone number needs 10 digits.");
     const dup = phone ? await tx.select({ id: outboundProspects.id, company: outboundProspects.company }).from(outboundProspects).where(and(eq(outboundProspects.organizationId, actor.organizationId), eq(outboundProspects.phone, phone))) : [];
     const taken = dup[0] ?? (phone ? await personByPhone(tx, actor.organizationId, phone) : null);
-    if (taken) throw precondition(`${taken.company} already has that number.`);
+    if (taken) {
+      await assertTheirs(tx, actor, taken.id, "Somebody on your team already has that number.");
+      throw precondition(`${taken.company} already has that number.`);
+    }
     const [row] = await tx
       .insert(outboundProspects)
       .values({ organizationId: actor.organizationId, ...v, phone, timezone: v.timezone ?? timezoneForRegion(v.region), ownerId: actor.userId })
@@ -314,10 +318,14 @@ export const outboundHome = (actor: Actor) =>
     const tz = actor.timezone;
     const dayStart = startOfDay(new TZDate(now.getTime(), tz));
     const weekStart = subDays(dayStart, 6);
-    const calls = await tx
-      .select({ outcome: outboundCalls.outcome, localHour: outboundCalls.localHour, createdAt: outboundCalls.createdAt })
-      .from(outboundCalls)
-      .where(and(eq(outboundCalls.organizationId, actor.organizationId), gte(outboundCalls.createdAt, subDays(dayStart, 29))));
+    // Somebody who only sees their own prospects gets their own calls, also to people who were given to someone else since.
+    const byWhom = actor.ownProspectsOnly && actor.userId ? eq(outboundCalls.userId, actor.userId) : undefined;
+    const calls = await countingEverybody(tx, actor, async () =>
+      tx
+        .select({ outcome: outboundCalls.outcome, localHour: outboundCalls.localHour, createdAt: outboundCalls.createdAt })
+        .from(outboundCalls)
+        .where(and(eq(outboundCalls.organizationId, actor.organizationId), byWhom, gte(outboundCalls.createdAt, subDays(dayStart, 29)))),
+    );
     const today = callStats(calls.filter((c) => c.createdAt >= dayStart));
     const week = callStats(calls.filter((c) => c.createdAt >= weekStart));
     const days = Array.from({ length: 7 }, (_, i) => {
@@ -326,7 +334,7 @@ export const outboundHome = (actor: Actor) =>
       return { day: from, dials: calls.filter((c) => c.createdAt >= from && c.createdAt < to).length };
     });
     const waiting = await waitingFor(tx, actor.organizationId);
-    const team = await teamProgress(tx, actor, now);
+    const team = await countingEverybody(tx, actor, () => teamProgress(tx, actor, now));
     // Who a goal can be set for, for somebody who may.
     const goals = can(actor, "leads.edit") && can(actor, "reports.view") ? await goalsOf(tx, actor.organizationId) : null;
     const due = await tx

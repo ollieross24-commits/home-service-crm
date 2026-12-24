@@ -14,7 +14,7 @@ import { formatPhone, normalizePhone } from "@/lib/phone";
 import { MAX_PRICE, MIN_CHARGE, orderSum } from "@/lib/shop";
 import { DAYS, MEET_HOW, dayKey, isFree, openStarts, validZone, type Hours, type SlotRules } from "@/lib/booking-slots";
 import { andList, slugify } from "@/lib/utils";
-import { defineCommand } from "../_core/command";
+import { assertTheirs, countingEverybody, defineCommand } from "../_core/command";
 import type { Actor } from "../_core/actor";
 import { conflict, DomainError, invalid, notFound, precondition } from "../_core/errors";
 import { notifyUser } from "../notifications";
@@ -255,7 +255,7 @@ export const teamSlots = (actor: Actor, typeId: string, from: string, to: string
     const [a, b] = range(from, to);
     const [t] = await tx.select().from(T).where(and(eq(T.id, typeId), eq(T.organizationId, actor.organizationId)));
     if (!t) throw notFound("Meeting type");
-    return [...(await freeTimes(tx, t, actor.timezone, a, b, new Date(), { anyNotice: true })).keys()].map((x) => new Date(x).toISOString());
+    return [...(await countingEverybody(tx, actor, () => freeTimes(tx, t, actor.timezone, a, b, new Date(), { anyNotice: true }))).keys()].map((x) => new Date(x).toISOString());
   });
 
 // ---- Booking ----
@@ -596,6 +596,8 @@ export async function changeMeetingByTeam(actor: Actor, raw: Parameters<typeof t
   await sendNow((await teamChange.orThrow(actor, raw).catch(taken)).ids);
 }
 
+const NOT_ALL = "Other people's prospects are in this meeting too. Ask whoever hosts it.";
+
 /** Calls off a whole group meeting. Everybody in it gets the same email as when one person is canceled. */
 const sessionCancel = defineCommand({
   name: "outbound.cancelGroup",
@@ -610,6 +612,7 @@ const sessionCancel = defineCommand({
     if (one.typeId) await ctx.tx.select({ id: T.id }).from(T).where(eq(T.id, one.typeId)).for("update");
     const all = await ctx.tx.select({ id: B.id }).from(B).where(and(eq(B.slot, one.slot), eq(B.hostId, one.hostId), eq(B.organizationId, org), eq(B.status, "booked"))).orderBy(asc(B.createdAt)).for("update");
     if (!all.length) throw precondition("This meeting was already canceled.");
+    await assertTheirs(ctx.tx, ctx.actor, all, NOT_ALL);
     // Somebody paying for a place right now can't have one any more.
     const paying = await ctx.tx.update(B).set({ status: "lapsed" }).where(and(eq(B.slot, one.slot), eq(B.hostId, one.hostId), eq(B.organizationId, org), eq(B.status, "held"))).returning({ id: B.id });
     const ids: string[] = [];
@@ -660,6 +663,7 @@ export const finishGroup = defineCommand({
     if (!one || !isGroupSlot(one.slot) || !one.hostId) throw notFound("Meeting");
     if (one.startsAt > new Date()) throw precondition("It hasn't started yet.");
     const rest = await ctx.tx.select().from(B).where(and(eq(B.slot, one.slot), eq(B.hostId, one.hostId), eq(B.organizationId, org), eq(B.status, "booked"))).for("update");
+    await assertTheirs(ctx.tx, ctx.actor, rest.map((b) => b.id), NOT_ALL);
     for (const b of rest) await markMeeting(ctx, b, "done");
     return { people: rest.length };
   },

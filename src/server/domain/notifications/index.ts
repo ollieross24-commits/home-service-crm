@@ -11,6 +11,7 @@ import { hasPermission, type Permission } from "@/server/auth/permissions";
 import { defineCommand, query } from "../_core/command";
 import type { Actor } from "../_core/actor";
 import { appUrl } from "@/lib/app-url";
+import { teamThatSees } from "../outbound/seen-by";
 
 type Note = { type: string; title: string; body?: string; link?: string };
 
@@ -48,16 +49,23 @@ async function deliver(organizationId: string, userIds: string[], n: Note) {
 }
 
 /** System-side: notify every active member who has a permission. */
-export async function notifyMembersWithPermission(organizationId: string, permission: Permission | Permission[], n: Note, opts: { excludeUserId?: string | null } = {}) {
+export async function notifyMembersWithPermission(organizationId: string, permission: Permission | Permission[], n: Note, opts: { excludeUserId?: string | null; /** Leaves out people who don't see this prospect. */ aboutProspect?: string | null } = {}) {
   const db = systemDb();
+  const sees = await teamThatSees(organizationId, opts.aboutProspect);
   const members = await db
     .select({ userId: memberships.userId, permissions: roles.permissions })
     .from(memberships)
     .innerJoin(roles, eq(roles.id, memberships.roleId))
     .where(and(eq(memberships.organizationId, organizationId), eq(memberships.status, "active")));
   const perms = [permission].flat();
-  const targets = members.filter((m) => perms.some((p) => hasPermission(m.permissions, p)) && m.userId !== opts.excludeUserId).map((m) => m.userId);
+  const targets = members.filter((m) => perms.some((p) => hasPermission(m.permissions, p)) && m.userId !== opts.excludeUserId && sees(m.userId)).map((m) => m.userId);
   return deliver(organizationId, targets, n);
+}
+
+/** System-side: tells one person about a prospect, or everybody with the permission when that person doesn't see it (any more). */
+export async function notifyAboutProspect(organizationId: string, prospectId: string | null, userId: string | null | undefined, permission: Permission, n: Note) {
+  if (userId && (await teamThatSees(organizationId, prospectId))(userId)) return deliver(organizationId, [userId], n);
+  return notifyMembersWithPermission(organizationId, permission, n, { aboutProspect: prospectId });
 }
 
 export async function notifyUser(organizationId: string, userId: string, n: Note) {

@@ -17,7 +17,7 @@ import { systemActor, type Actor } from "../_core/actor";
 import type { CommandContext } from "../_core/command";
 import { notFound, precondition } from "../_core/errors";
 import { nextNumber } from "../_core/sequences";
-import { notifyMembersWithPermission, notifyUser } from "../notifications";
+import { notifyAboutProspect } from "../notifications";
 import { agencyQuery, recordActivity, visitorCtx } from "./gate";
 import { NO_RECEIPT, bill, orderUrl, sendOrderEmail, type Order, type Subscription } from "./orders";
 
@@ -168,7 +168,7 @@ const tellLink = (s: Subscription) => `/outbound/shop/orders/${s.orderId}`;
 async function tell(org: Org, s: Subscription, title: string, body: string, link = tellLink(s)) {
   const [p] = s.prospectId ? await systemDb().select({ owner: outboundProspects.ownerId }).from(outboundProspects).where(eq(outboundProspects.id, s.prospectId)) : [];
   const n = { type: "outbound.order", title: title.slice(0, 200), body, link };
-  await (p?.owner ? notifyUser(org.id, p.owner, n) : notifyMembersWithPermission(org.id, "leads.edit", n)).catch((e) => console.error("subscription alert", e));
+  await notifyAboutProspect(org.id, s.prospectId, p?.owner, "leads.edit", n).catch((e) => console.error("subscription alert", e));
 }
 
 /** A note to the buyer about their own payments. Never an offer. */

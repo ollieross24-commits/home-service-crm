@@ -59,7 +59,8 @@ export async function signUpAgency(page: Page, who: { name: string; email: strin
   await page.getByRole("button", { name: "End the guide" }).click();
   await page.waitForURL(/\/welcome\?plans=1|\/vending$/);
   await db`insert into platform_staff (user_id, role) select id, 'owner' from "user" where email = ${who.email} on conflict do nothing`;
-  const [org] = await db`update organizations set industries = '{agency}', billing_status = 'exempt' where name = ${business} returning id`;
+  // By who signed up: two tests in one run can use the same business name.
+  const [org] = await db`update organizations set industries = '{agency}', billing_status = 'exempt' where id = (select m.organization_id from memberships m join "user" u on u.id = m.user_id where u.email = ${who.email}) returning id`;
   return org.id as string;
 }
 

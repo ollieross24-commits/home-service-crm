@@ -24,7 +24,7 @@ import { nextNumber } from "../_core/sequences";
 import { enroll, learnUrl, sendCourseLink } from "../courses";
 import { createCustomerInTx, findDuplicatesTx } from "../customers";
 import { createInvoice, invoicePublicUrl, issueInTx } from "../invoices";
-import { notifyMembersWithPermission, notifyUser } from "../notifications";
+import { notifyAboutProspect } from "../notifications";
 import { cardAccountFor, recordPaidCheckout } from "../payments";
 import { announcePaid, confirmTime, holdTime, manageUrl, priceOf, releaseTime, type publicBookingInput } from "./bookings";
 import { changeTags } from "./contacts";
@@ -350,7 +350,7 @@ async function finish(orderId: string, ev: Paid | null, at: Date, sub: Subscript
   const tell = (title: string, body: string) => {
     const n = { type: "outbound.order", title, body, link: `/outbound/shop/orders/${done.o.id}` };
     const owner = done.mismatch ? null : done.who.ownerId ?? done.products.find((p) => p.createdBy)?.createdBy;
-    return (owner ? notifyUser(done.org.id, owner, n) : notifyMembersWithPermission(done.org.id, "leads.edit", n)).catch((e) => console.error("order alert", e));
+    return notifyAboutProspect(done.org.id, done.mismatch ? done.o.prospectId : done.who.id, owner, "leads.edit", n).catch((e) => console.error("order alert", e));
   };
   if (done.mismatch) return void (await tell("A payment doesn't match its order", done.o.problem!));
   const unsent = await sendOrderEmail(done.org, done.o, done.invoice?.token ?? null, done.plan).catch((e) => (console.error("order email", e), "It didn't go out."));

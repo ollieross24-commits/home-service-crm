@@ -35,6 +35,8 @@ export type OrgSettings = {
   onboardingSigner?: { name: string; title?: string };
   /** Secret in the URL card-reader platforms (Nayax, Cantaloupe, via Zapier/Make…) post live vending sales to. */
   vendingFeedToken?: string;
+  /** Outbound: people who can't see reports only see their own prospects. */
+  ownProspectsOnly?: boolean;
   /** Pages each role sees in its menu, by role key. Missing = every page the role is allowed. */
   roleMenus?: Record<string, string[]>;
   bookingIntervalMinutes?: number;

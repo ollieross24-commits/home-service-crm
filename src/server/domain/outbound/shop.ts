@@ -8,7 +8,7 @@ import { DEFAULT_STYLE, styleInput } from "@/lib/landing-pages";
 import { MAX_PAYMENTS, MAX_PRICE, MIN_CHARGE, cleanCode, productProblem, type Every } from "@/lib/shop";
 import { TAX_RATE_BPS } from "@/lib/tax";
 import { slugify } from "@/lib/utils";
-import { defineCommand } from "../_core/command";
+import { countingEverybody, defineCommand } from "../_core/command";
 import type { Actor } from "../_core/actor";
 import { invalid, notFound, precondition } from "../_core/errors";
 import { moneyInput } from "../_core/schemas";
@@ -271,7 +271,7 @@ export const shopHome = (actor: Actor) =>
     const org = actor.organizationId;
     const shop = await ownShop(tx, org);
     const [o] = await tx.select().from(organizations).where(eq(organizations.id, org));
-    const products = await tx.select({ id: P.id, name: P.name, slug: P.slug, priceCents: P.priceCents, every: P.every, payments: P.payments, live: P.live, listed: P.listed, stock: P.stock, imageId: P.imageId, sold }).from(P).where(eq(P.organizationId, org)).orderBy(asc(P.sortOrder), asc(P.createdAt));
+    const products = await countingEverybody(tx, actor, async () => tx.select({ id: P.id, name: P.name, slug: P.slug, priceCents: P.priceCents, every: P.every, payments: P.payments, live: P.live, listed: P.listed, stock: P.stock, imageId: P.imageId, sold }).from(P).where(eq(P.organizationId, org)).orderBy(asc(P.sortOrder), asc(P.createdAt)));
     const coupons = await tx.select({ id: C.id, code: C.code, percent: C.percent, amountCents: C.amountCents, productId: C.productId, maxUses: C.maxUses, endsOn: C.endsOn, active: C.active, used }).from(C).where(eq(C.organizationId, org)).orderBy(desc(C.active), desc(C.createdAt));
     return { shop, products, coupons, currency: o.currency, canCharge: cardAccountFor(o) !== null, chargesTax: o.settings.chargeTax !== false, canEmail: (await emailStatus(org)).connected };
   });
@@ -292,7 +292,7 @@ export const productDetail = (actor: Actor, id: string) =>
   agencyQuery(actor, "leads.view", async (tx) => {
     const [product] = await tx.select().from(P).where(and(eq(P.id, id), eq(P.organizationId, actor.organizationId)));
     if (!product) throw notFound("Product");
-    const [n] = await tx.select({ sold }).from(P).where(eq(P.id, id));
+    const [n] = await countingEverybody(tx, actor, async () => tx.select({ sold }).from(P).where(eq(P.id, id)));
     return { product, sold: n.sold };
   });
 

@@ -20,6 +20,19 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-sharing-leads",
+    date: "2026-12-24",
+    title: "Share prospects out across your team",
+    summary: "Hand new prospects round in turn, split a group evenly, and choose whether callers see everybody's.",
+    items: [
+      "In a workflow, \"Give them to someone\" can take several people. They take turns, and anybody who left is passed over.",
+      "Tick prospects, or everybody who matches a filter, and choose \"Share out between people\" to split them evenly. Their open deals go along.",
+      "A prospect's page shows whose it is, and you can change it there.",
+      "Under the three dots on Prospects, \"Who sees which prospects\" can limit callers to their own. It's off until you turn it on.",
+    ],
+    href: "/outbound/prospects",
+  },
+  {
     id: "2026-12-waiting-goals",
     date: "2026-12-24",
     title: "See who's waiting for an answer, and set goals",

@@ -14,6 +14,7 @@ import { slugify } from "@/lib/utils";
 import { agencyQuery, assertAgency, assertList, assertMember, getProspect, recordActivity, type Emit, type Prospect } from "./gate";
 import { insertDeal } from "./deals";
 import { moveFiles } from "./files";
+import { assertMayGive, assertTeam, dealOut, giveTo } from "./sharing";
 import { mergeContacts, peopleOf, personLine } from "./people";
 
 /** Contacts: own fields, tags, smart lists, bulk changes, notes, to-dos, duplicates and the timeline. */
@@ -284,9 +285,11 @@ export type Target = z.input<typeof targetInput>;
 export const BULK_MAX = 5000;
 
 /** The prospects a bulk change is about: the ticked ones, or everyone matching the filters. */
-export async function targetIds(tx: Tx, organizationId: string, t: z.output<typeof targetInput>): Promise<string[]> {
-  const where = t.ids?.length ? and(eq(P.organizationId, organizationId), inArray(P.id, t.ids))! : audienceSql(organizationId, t.audience!);
-  const rows = await tx.select({ id: P.id }).from(P).where(where).orderBy(asc(P.createdAt)).limit(BULK_MAX + 1);
+export async function targetIds(tx: Tx, actor: Pick<Actor, "organizationId" | "userId" | "ownProspectsOnly">, t: z.output<typeof targetInput>): Promise<string[]> {
+  const org = actor.organizationId;
+  const where = t.ids?.length ? and(eq(P.organizationId, org), inArray(P.id, t.ids))! : audienceSql(org, t.audience!);
+  const theirs = actor.ownProspectsOnly ? sql`${P.id} in (select app_prospects_of(${org}, ${actor.userId}))` : undefined;
+  const rows = await tx.select({ id: P.id }).from(P).where(and(where, theirs)).orderBy(asc(P.createdAt)).limit(BULK_MAX + 1);
   if (rows.length > BULK_MAX) throw precondition(`That's more than ${BULK_MAX.toLocaleString("en")} prospects. Narrow the filter and do it in parts.`);
   return rows.map((r) => r.id);
 }
@@ -296,6 +299,7 @@ const bulkChange = z.discriminatedUnion("do", [
   z.object({ do: z.literal("untag"), tag: z.string().min(1) }),
   z.object({ do: z.literal("list"), listId: uuidOrNull }),
   z.object({ do: z.literal("owner"), ownerId: uuidOrNull }),
+  z.object({ do: z.literal("share"), userIds: z.array(z.uuid()).max(50) }),
   z.object({ do: z.literal("dnc") }),
   z.object({ do: z.literal("deal"), pipelineId: z.uuid(), stageId: z.uuid() }),
   z.object({ do: z.literal("delete") }),
@@ -310,9 +314,14 @@ export const bulkUpdate = defineCommand({
     const { tx, actor } = ctx;
     await assertAgency(tx, actor);
     if (c.do === "list") await assertList(tx, actor, c.listId);
-    if (c.do === "owner") await assertMember(tx, actor, c.ownerId);
+    if (c.do === "owner") {
+      await assertMember(tx, actor, c.ownerId);
+      assertMayGive(actor, c.ownerId ?? null);
+    }
+    if (c.do === "share") assertMayGive(actor, undefined);
+    const team = c.do === "share" ? await assertTeam(tx, actor, c.userIds) : [];
     if (c.do === "delete") assertCan(actor, "leads.delete");
-    const ids = await targetIds(tx, actor.organizationId, target);
+    const ids = await targetIds(tx, actor, target);
     if (c.do === "deal" && ids.length > 500) throw precondition("Add deals for up to 500 prospects at a time.");
     let changed = 0;
     for (let i = 0; i < ids.length; i += 500) {
@@ -325,12 +334,16 @@ export const bulkUpdate = defineCommand({
         const rows = await tx.select({ id: P.id }).from(P).where(and(where, sql`not ${hasOpenDeal}`));
         for (const r of rows) await insertDeal(ctx, { prospectId: r.id, pipelineId: c.pipelineId, stageId: c.stageId });
         changed += rows.length;
+      } else if (c.do === "owner") {
+        changed += await giveTo(tx, actor.organizationId, ids.slice(i, i + 500), c.ownerId ?? null);
+      } else if (c.do === "share") {
+        changed += await dealOut(tx, actor.organizationId, ids.slice(i, i + 500), team, i);
       } else if (c.do === "delete") {
         // Same as deleting one: a signed proposal is a record of what was agreed, so it stays.
         await tx.delete(outboundProposals).where(and(eq(outboundProposals.organizationId, actor.organizationId), inArray(outboundProposals.prospectId, ids.slice(i, i + 500)), ne(outboundProposals.status, "signed")));
         changed += (await tx.delete(P).where(where).returning({ id: P.id })).length;
       } else {
-        const set = c.do === "list" ? { listId: c.listId } : c.do === "owner" ? { ownerId: c.ownerId } : { dnc: true, nextCallAt: null, waitingSince: null };
+        const set = c.do === "list" ? { listId: c.listId } : { dnc: true, nextCallAt: null, waitingSince: null };
         changed += (await tx.update(P).set(set).where(where).returning({ id: P.id })).length;
       }
     }

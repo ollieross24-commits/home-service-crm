@@ -38,7 +38,7 @@ export default async function WorkflowPage({ params, searchParams }: { params: P
         key={w?.id ?? `new-${recipe?.key ?? ""}`}
         id={w?.id ?? null}
         on={!!w?.enabledAt}
-        canEdit={can(actor, "leads.edit")}
+        canEdit={can(actor, "leads.edit") && !actor.ownProspectsOnly}
         tz={actor.timezone}
         start={{
           name: w?.name ?? recipe?.name ?? "",

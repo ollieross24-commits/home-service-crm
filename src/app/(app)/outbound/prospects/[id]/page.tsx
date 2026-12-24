@@ -1,6 +1,8 @@
 import { andList } from "@/lib/utils";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { notFound } from "next/navigation";
+import { z } from "zod";
 import { ChevronLeft } from "lucide-react";
 import { courseNames } from "@/server/domain/courses";
 import { listBookingTypes, listLinks, listOutboundLists, listOwners, listPipelines, listScripts, listTags, listWorkflows, prospectDetail } from "@/server/domain/outbound";
@@ -8,6 +10,7 @@ import { aiReady } from "@/server/domain/ai";
 import { clientOfProspect } from "@/server/domain/clients";
 import { replySettings } from "@/server/integrations/email/replies";
 import { can } from "@/server/domain/_core/actor";
+import { DomainError } from "@/server/domain/_core/errors";
 import { PageHeader } from "@/components/ui/misc";
 import { formatInTz } from "@/lib/dates";
 import { shownStatus } from "@/lib/proposals";
@@ -19,7 +22,13 @@ export const metadata: Metadata = { title: "Prospect" };
 export default async function ProspectPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const actor = await requireOutboundPage("leads.view");
-  const [d, lists, owners, pipelines, tags, ai, client, scripts, links, types, workflows, taught, replies] = await Promise.all([prospectDetail(actor, id), listOutboundLists(actor), listOwners(actor), listPipelines(actor), listTags(actor), aiReady(actor.organizationId), clientOfProspect(actor, id), listScripts(actor), listLinks(actor), listBookingTypes(actor), listWorkflows(actor), courseNames(actor), replySettings()]);
+  if (!z.uuid().safeParse(id).success) notFound();
+  // Gone, or somebody else's: old links and alerts can still point here.
+  const missing = (e: unknown): never => {
+    if (e instanceof DomainError && e.code === "NOT_FOUND") notFound();
+    throw e;
+  };
+  const [d, lists, owners, pipelines, tags, ai, client, scripts, links, types, workflows, taught, replies] = await Promise.all([prospectDetail(actor, id).catch(missing), listOutboundLists(actor), listOwners(actor), listPipelines(actor), listTags(actor), aiReady(actor.organizationId), clientOfProspect(actor, id), listScripts(actor), listLinks(actor), listBookingTypes(actor), listWorkflows(actor), courseNames(actor), replySettings()]);
   const p = d.prospect;
   const iso = <T extends { at: Date }>(m: T) => ({ ...m, at: m.at.toISOString() });
   return (
@@ -35,6 +44,7 @@ export default async function ProspectPage({ params }: { params: Promise<{ id: s
         canDelete={can(actor, "leads.delete")}
         lists={lists.map((l) => ({ id: l.id, name: l.name }))}
         owners={owners}
+        mayGiveTo={actor.ownProspectsOnly ? [actor.userId!] : null}
         pipelines={pipelines}
         allTags={tags.map((t) => t.tag)}
         ai={ai}
@@ -57,7 +67,7 @@ export default async function ProspectPage({ params }: { params: Promise<{ id: s
         tasks={d.tasks.map((t) => ({ id: t.id, title: t.title, who: t.who, dueAt: t.dueAt?.toISOString() ?? null }))}
         items={d.timeline.map((t) => ({ ...t, at: t.at.toISOString(), callbackAt: t.callbackAt?.toISOString() ?? null }))}
         p={{
-          id: p.id, company: p.company, contactName: p.contactName ?? "", title: p.title ?? "", phone: p.phone ?? "", email: p.email ?? "", website: p.website ?? "", city: p.city ?? "", region: p.region ?? "",
+          id: p.id, ownerId: p.ownerId, company: p.company, contactName: p.contactName ?? "", title: p.title ?? "", phone: p.phone ?? "", email: p.email ?? "", website: p.website ?? "", city: p.city ?? "", region: p.region ?? "",
           timezone: p.timezone ?? "", niche: p.niche ?? "", listId: p.listId ?? "", notes: p.notes ?? "", stage: p.stage, dnc: p.dnc, attempts: p.attempts, lostReason: p.lostReason, nextCallAt: p.nextCallAt?.toISOString() ?? null,
           tags: p.tags, score: p.score, custom: p.custom, consentBasis: p.consentBasis ?? "", consentNote: p.consentNote ?? "", consentAt: p.consentAt?.toISOString().slice(0, 10) ?? "", dndEmail: p.dndEmail, dndSms: p.dndSms,
         }}

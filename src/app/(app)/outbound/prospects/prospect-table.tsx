@@ -15,12 +15,13 @@ import { bulkAction } from "../crm-actions";
 import { addToWorkflowAction } from "../workflows/actions";
 import { BulkMessage } from "../messages/bulk-message";
 import type { Extras, Template } from "../message-fields";
+import { People } from "../people-picker";
 import { useRun } from "@/lib/use-run";
 
 export type Row = { id: string; company: string; contactName: string | null; city: string | null; niche: string | null; phone: string | null; local: string | null; stage: string; dnc: boolean; attempts: number; score: number; tags: string[]; owner: string | null };
 type Named = { id: string; name: string };
 type Pipeline = Named & { stages: Named[] };
-type Kind = "message" | "workflow" | "tag" | "untag" | "list" | "owner" | "deal" | "dnc" | "delete";
+type Kind = "message" | "workflow" | "tag" | "untag" | "list" | "owner" | "share" | "deal" | "dnc" | "delete";
 const KIND: Record<Kind, { label: string; button: string }> = {
   message: { label: "Send an email or text", button: "Send" },
   workflow: { label: "Add to a workflow", button: "Add" },
@@ -28,6 +29,7 @@ const KIND: Record<Kind, { label: string; button: string }> = {
   untag: { label: "Remove a tag", button: "Remove tag" },
   list: { label: "Move to a call list", button: "Move" },
   owner: { label: "Change owner", button: "Change owner" },
+  share: { label: "Share out between people", button: "Share out" },
   deal: { label: "Add a deal", button: "Add deals" },
   dnc: { label: "Mark do not call", button: "Mark do not call" },
   delete: { label: "Delete", button: "Delete" },
@@ -39,6 +41,7 @@ export function ProspectTable({ rows, total, audience, lists, owners, tags, pipe
   const [everyone, setEveryone] = useState(false);
   const [doing, setDoing] = useState<Kind | null>(null);
   const [value, setValue] = useState("");
+  const [team, setTeam] = useState<string[]>([]);
   const onPage = rows.filter((r) => picked.has(r.id)).length;
   const count = everyone ? total : picked.size;
   const clear = () => { setPicked(new Set()); setEveryone(false); };
@@ -56,7 +59,7 @@ export function ProspectTable({ rows, total, audience, lists, owners, tags, pipe
     const finish = () => { setDoing(null); clear(); };
     if (doing === "workflow") return run(() => addToWorkflowAction(value, target), finish);
     const [pipelineId, stageId] = value.split("|");
-    const change = doing === "tag" || doing === "untag" ? { do: doing, tag: value } : doing === "list" ? { do: doing, listId: value } : doing === "owner" ? { do: doing, ownerId: value } : doing === "deal" ? { do: doing, pipelineId, stageId } : { do: doing };
+    const change = doing === "tag" || doing === "untag" ? { do: doing, tag: value } : doing === "list" ? { do: doing, listId: value } : doing === "owner" ? { do: doing, ownerId: value } : doing === "share" ? { do: doing, userIds: team } : doing === "deal" ? { do: doing, pipelineId, stageId } : { do: doing };
     run(() => bulkAction(target, change), finish);
   };
   const start = (k: Kind) => { setValue(k === "deal" && pipelines[0] ? `${pipelines[0].id}|${pipelines[0].stages[0]?.id}` : ""); setDoing(k); };
@@ -79,7 +82,7 @@ export function ProspectTable({ rows, total, audience, lists, owners, tags, pipe
             <option value="" disabled>
               Change…
             </option>
-            {(Object.keys(KIND) as Kind[]).filter((k) => (k !== "delete" || canDelete) && (k !== "workflow" || workflows.length)).map((k) => (
+            {(Object.keys(KIND) as Kind[]).filter((k) => (k !== "delete" || canDelete) && (k !== "workflow" || workflows.length) && (k !== "share" || owners.length > 1)).map((k) => (
               <option key={k} value={k}>
                 {KIND[k].label}
               </option>
@@ -141,7 +144,17 @@ export function ProspectTable({ rows, total, audience, lists, owners, tags, pipe
       <Dialog open={doing !== null && doing !== "message"} onOpenChange={(o) => !o && setDoing(null)}>
         {doing && doing !== "message" && (
           <DialogContent size="sm" title={KIND[doing].label} description={doing === "delete" ? `This deletes ${who} with their calls, notes and deals. It can't be undone.` : doing === "dnc" ? `The dialer will never offer ${who} again.` : doing === "deal" ? `Adds a deal to each of the ${who} that doesn't have an open one.` : `For ${who}.`}>
-            {doing !== "delete" && doing !== "dnc" && (
+            {doing === "share" && (
+              <DialogBody>
+                <People id="bulk-team" label="Between" owners={owners} picked={team} onChange={setTeam} />
+                {team.length > 1 && (
+                  <p className="text-[13px] text-muted-foreground">
+                    {count % team.length ? `About ${Math.floor(count / team.length)} or ${Math.ceil(count / team.length)}` : count / team.length} each. Their open deals go along.
+                  </p>
+                )}
+              </DialogBody>
+            )}
+            {doing !== "delete" && doing !== "dnc" && doing !== "share" && (
               <DialogBody>
                 <Field label={doing === "tag" || doing === "untag" ? "Tag" : doing === "list" ? "Call list" : doing === "owner" ? "Owner" : doing === "workflow" ? "Workflow" : "Pipeline and stage"} htmlFor="bulk-value">
                   {doing === "tag" ? (
@@ -160,7 +173,7 @@ export function ProspectTable({ rows, total, audience, lists, owners, tags, pipe
               <Button variant="secondary" onClick={() => setDoing(null)}>
                 Cancel
               </Button>
-              <Button variant={doing === "delete" ? "danger" : "primary"} loading={pending} disabled={(doing === "tag" || doing === "untag" || doing === "workflow") && !value.trim()} onClick={apply}>
+              <Button variant={doing === "delete" ? "danger" : "primary"} loading={pending} disabled={(doing === "share" && team.length < 2) || (doing === "tag" || doing === "untag" || doing === "workflow") && !value.trim()} onClick={apply}>
                 {KIND[doing].button}
               </Button>
             </DialogFooter>

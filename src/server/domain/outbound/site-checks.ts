@@ -12,7 +12,7 @@ import { hostOf, lines, profileKind, readSite, siteAddress, tally } from "@/lib/
 import { defineCommand } from "../_core/command";
 import type { Actor } from "../_core/actor";
 import { invalid, notFound, precondition } from "../_core/errors";
-import { notifyUser } from "../notifications";
+import { notifyAboutProspect } from "../notifications";
 import { assertAgency, getProspect, liveAgency, recordActivity, visitorCtx, type Prospect } from "./gate";
 
 /**
@@ -170,5 +170,5 @@ export async function reportOpened(token: string) {
   if (!first) return;
   scheduleEventProcessing();
   const who = p.ownerId ?? c.createdBy;
-  if (who) await notifyUser(org.id, who, { type: "outbound.report", title: `${p.company} is reading their website report`, body: "Call while it's on their screen.", link: `/outbound/prospects/${p.id}` }).catch((e) => console.error(e));
+  if (who) await notifyAboutProspect(org.id, p.id, who, "leads.edit", { type: "outbound.report", title: `${p.company} is reading their website report`, body: "Call while it's on their screen.", link: `/outbound/prospects/${p.id}` }).catch((e) => console.error(e));
 }

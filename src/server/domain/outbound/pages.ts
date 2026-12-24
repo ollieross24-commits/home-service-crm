@@ -14,7 +14,7 @@ import { slugify } from "@/lib/utils";
 import { defineCommand } from "../_core/command";
 import type { Actor } from "../_core/actor";
 import { invalid, notFound, precondition } from "../_core/errors";
-import { notifyUser } from "../notifications";
+import { notifyAboutProspect } from "../notifications";
 import { agencyQuery, assertAgency, assertList, assertMember, liveAgency, recordActivity, visitorCtx } from "./gate";
 import { changeTags, cleanTag, fieldsIn } from "./contacts";
 import { intakeProspect, plainName } from "./intake";
@@ -391,7 +391,7 @@ export async function submitPage(slug: string, raw: z.input<typeof submitInput>,
   });
   scheduleEventProcessing();
   const who = done.isNew ? page.ownerId ?? page.createdBy : done.p.ownerId ?? page.ownerId ?? page.createdBy;
-  if (who) await notifyUser(org.id, who, { type: "outbound.form", title: `${done.p.contactName ?? done.p.company} filled in ${page.name}`, body: normalizePhone(done.p.phone) ? "Call while they're still thinking about it." : "Open their record to answer them.", link: `/outbound/prospects/${done.p.id}` }).catch((e) => console.error(e));
+  if (who) await notifyAboutProspect(org.id, done.p.id, who, "leads.edit", { type: "outbound.form", title: `${done.p.contactName ?? done.p.company} filled in ${page.name}`, body: normalizePhone(done.p.phone) ? "Call while they're still thinking about it." : "Open their record to answer them.", link: `/outbound/prospects/${done.p.id}` }).catch((e) => console.error(e));
   if (page.form.after === "url" && page.form.url) return { go: page.form.url };
   const site = page.form.after === "report" ? own("website") : null;
   const report = site ? await visitorReport(org.id, done.p, site, done.isNew ? done.p.city : own("city")).catch((e) => (console.error("website report", e), null)) : null;

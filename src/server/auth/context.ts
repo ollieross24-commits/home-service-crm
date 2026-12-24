@@ -8,7 +8,7 @@ import { systemDb } from "@/server/db/client";
 import { memberships, organizations, roles, user } from "@/server/db/schema";
 import type { Actor } from "@/server/domain/_core/actor";
 import { can } from "@/server/domain/_core/actor";
-import type { Permission } from "./permissions";
+import { hasPermission, type Permission } from "./permissions";
 
 export const ACTIVE_ORG_COOKIE = "active_org";
 
@@ -27,6 +27,7 @@ export async function loadActor(userId: string, preferredOrgId?: string | null):
       timezone: organizations.timezone,
       currency: organizations.currency,
       industries: organizations.industries,
+      settings: organizations.settings,
       roleKey: roles.key,
       roleName: roles.name,
       permissions: roles.permissions,
@@ -54,6 +55,7 @@ export async function loadActor(userId: string, preferredOrgId?: string | null):
     roleName: chosen.roleName,
     permissions: chosen.permissions,
     industries: chosen.industries,
+    ownProspectsOnly: !!chosen.settings.ownProspectsOnly && !hasPermission(chosen.permissions, "reports.view"),
   };
 }
 
