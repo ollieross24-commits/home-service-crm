@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { SlotPicker } from "@/components/slot-picker";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -8,9 +8,10 @@ import { Input } from "@/components/ui/input";
 import { formatInTz } from "@/lib/dates";
 import { formatPhone } from "@/lib/phone";
 import { useRun } from "@/lib/use-run";
+import { forgetTyped } from "../../[slug]/booking-flow";
 import { cancelMeetingAction, moveMeetingAction, moveSlotsAction } from "../../actions";
 
-type M = { title: string; startsAt: string; past: boolean; how: "phone" | "video" | "in_person"; place: string | null; status: string; timezone: string; host: string | null; phone: string | null; canMove: boolean; again: string | null; orgPhone: string | null };
+type M = { title: string; startsAt: string; past: boolean; how: "phone" | "video" | "in_person"; place: string | null; status: string; timezone: string; host: string | null; phone: string | null; canMove: boolean; again: string | null; orgName: string; orgPhone: string | null; paid: { total: string; refunded: string | null; terms: string | null } | null };
 
 export function Meeting({ token, m }: { token: string; m: M }) {
   const { pending, run } = useRun();
@@ -18,6 +19,7 @@ export function Meeting({ token, m }: { token: string; m: M }) {
   const [at, setAt] = useState<string | null>(null);
   const [why, setWhy] = useState("");
   const load = useCallback((from: string, to: string) => moveSlotsAction(token, from, to), [token]);
+  useEffect(forgetTyped, []);
   const off = m.status === "canceled";
   return (
     <div className="space-y-6">
@@ -43,6 +45,7 @@ export function Meeting({ token, m }: { token: string; m: M }) {
             )}
           </p>
         )}
+        {m.paid && <p className="mt-4 text-[15px] text-muted-foreground">{m.paid.refunded ? `You paid ${m.paid.total}, and ${m.paid.refunded === m.paid.total ? "all of it" : m.paid.refunded} was refunded.` : `You paid ${m.paid.total}.`}</p>}
       </div>
       {off || m.past ? (
         m.again && (
@@ -75,6 +78,12 @@ export function Meeting({ token, m }: { token: string; m: M }) {
       )}
       {mode === "cancel" && (
         <form className="max-w-md space-y-3" onSubmit={(e) => { e.preventDefault(); run(() => cancelMeetingAction(token, why), () => setMode(null)); }}>
+          {m.paid && !m.paid.refunded && (
+            <div className="text-[14.5px]">
+              <p>Canceling doesn&apos;t send your money back by itself. Ask {m.orgName} about a refund.</p>
+              {m.paid.terms && <p className="mt-1.5 whitespace-pre-wrap text-muted-foreground">{m.paid.terms}</p>}
+            </div>
+          )}
           <Field label="Anything we should know?" htmlFor="mc-why" hint="Optional.">
             <Input id="mc-why" value={why} onChange={(e) => setWhy(e.target.value)} maxLength={500} />
           </Field>

@@ -20,6 +20,19 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-paid-bookings",
+    date: "2026-12-24",
+    title: "Get paid when they book",
+    summary: "Put a price on a booking page, and people pay by card before the time is theirs.",
+    items: [
+      "The time is held for half an hour while they pay. If they leave, it opens up again.",
+      "Write what happens if they cancel. They see it before they pay and again when they cancel.",
+      "Each paid meeting makes an invoice and a receipt, and shows as Paid on your list.",
+      "Canceling never sends money back by itself. You do that from the order.",
+    ],
+    href: "/outbound/bookings",
+  },
+  {
     id: "2026-12-shop",
     date: "2026-12-24",
     title: "Sell things online",

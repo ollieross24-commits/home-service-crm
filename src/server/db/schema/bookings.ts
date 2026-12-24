@@ -1,6 +1,6 @@
 // Booking pages: meeting types prospects can pick a time for, and the meetings themselves.
 import { sql } from "drizzle-orm";
-import { boolean, index, integer, jsonb, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { bigint, boolean, index, integer, jsonb, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import type { Hours, Question, Reminder } from "@/lib/booking-slots";
 import { id, timestamps, tstz } from "./_helpers";
 import { user } from "./auth";
@@ -40,6 +40,11 @@ export const outboundBookingTypes = pgTable(
     seats: integer("seats").notNull().default(1),
     questions: jsonb("questions").$type<Question[]>().notNull().default([]),
     reminders: jsonb("reminders").$type<Reminder[]>().notNull().default([]),
+    /** Before tax. Above 0 it's paid by card before the time is theirs. */
+    priceCents: bigint("price_cents", { mode: "number" }).notNull().default(0),
+    taxable: boolean("taxable").notNull().default(true),
+    /** What happens to the money when somebody cancels, in the agency's own words. */
+    terms: text("terms"),
     active: boolean("active").notNull().default(true),
     ...timestamps(),
   },
@@ -65,7 +70,7 @@ export const outboundBookings = pgTable(
     place: text("place"),
     /** The time zone the prospect booked in, for the times in their emails. */
     guestTimezone: text("guest_timezone"),
-    /** booked | done | no_show | canceled | blocked */
+    /** booked | done | no_show | canceled | blocked | held (somebody is paying for it) | lapsed (they never did) */
     status: text("status").notNull().default("booked"),
     answers: jsonb("answers").$type<{ label: string; answer: string }[]>().notNull().default([]),
     /** The number they typed for this meeting. The prospect's own record can hold a different one. */
@@ -76,6 +81,8 @@ export const outboundBookings = pgTable(
     source: text("source").notNull().default("page"),
     /** "<type>|<start>" for a group meeting, otherwise its own random value. */
     slot: text("slot").notNull().default(sql`gen_random_uuid()::text`),
+    /** While it's held: until then nobody else can have it. */
+    heldUntil: tstz("held_until"),
     cancelReason: text("cancel_reason"),
     moved: integer("moved").notNull().default(0),
     ...timestamps(),

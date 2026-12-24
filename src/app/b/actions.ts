@@ -1,7 +1,8 @@
 "use server";
 import { bookPublic, guestCancel, guestMove, isTaken, moveSlots, publicPlaces } from "@/server/domain/outbound/bookings";
+import { bookAndPay } from "@/server/domain/outbound/orders";
 import { safeAction } from "@/server/actions/run";
-import { precondition } from "@/server/domain/_core/errors";
+import { DomainError, precondition } from "@/server/domain/_core/errors";
 import { viaCode } from "@/server/security/affiliate-cookie";
 import { clientIp, rateLimit } from "@/server/security/rate-limit";
 import { revalidatePath } from "next/cache";
@@ -21,7 +22,7 @@ export async function moveSlotsAction(token: string, from: string, to: string): 
 }
 
 type Guest = Parameters<typeof bookPublic>[1];
-export async function bookAction(slug: string, v: Guest & { site?: string }): Promise<ActionState> {
+export async function bookAction(slug: string, v: Guest & { site?: string; /** What the page said it costs. Left out when it's free. */ total?: number }): Promise<ActionState> {
   return safeAction(async () => {
     // Only a robot fills in the hidden box.
     if (v.site) return { ok: true, at: Date.now(), data: { token: null } };
@@ -29,10 +30,15 @@ export async function bookAction(slug: string, v: Guest & { site?: string }): Pr
     const phone = String(v.phone ?? "").replace(/\D/g, "").slice(-10);
     const ok = (await rateLimit(`book:${await ip()}`, 10, 3600)) && (await rateLimit(`book:to:${email.slice(0, 200)}`, 5, 86400)) && (!phone || (await rateLimit(`book:to:${phone}`, 5, 86400))) && (await rateLimit(`book:all:${String(slug).slice(0, 80)}`, 120, 3600));
     if (!ok) throw precondition("That's a lot of bookings. Try again later, or call us.");
+    const paying = typeof v.total === "number";
+    // Each try keeps a time from everybody else for a while, so nobody gets to hold a whole week.
+    if (paying && !(await rateLimit(`book:hold:${await ip()}`, 6, 3600))) throw precondition("That's a lot of tries. Try again in an hour, or call us.");
     try {
-      return { ok: true, at: Date.now(), data: await bookPublic(String(slug), v, await viaCode()) };
+      const via = await viaCode();
+      return { ok: true, at: Date.now(), data: paying ? await bookAndPay(String(slug), v, v.total!, via) : await bookPublic(String(slug), v, via) };
     } catch (e) {
       if (isTaken(e)) return { ok: false, at: Date.now(), message: (e as Error).message, data: { taken: true } };
+      if (e instanceof DomainError && e.code === "CONFLICT") return { ok: false, at: Date.now(), message: e.message, data: { stale: true } };
       throw e;
     }
   });

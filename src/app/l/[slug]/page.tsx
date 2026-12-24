@@ -3,6 +3,7 @@ import { cache } from "react";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { after } from "next/server";
+import { CantPay, PriceLine } from "@/components/booking-price";
 import { BookingFlow } from "@/app/b/[slug]/booking-flow";
 import { MetaPixel } from "@/app/f/[publicId]/meta-pixel";
 import { PageView } from "@/components/landing/page-view";
@@ -43,7 +44,13 @@ export default async function LandingPage({ params }: Props) {
         page={p}
         booking={(id) => {
           const f = books[id];
-          return f ? <BookingFlow type={f.type} orgName={f.org.name} orgTimezone={f.org.timezone} known={null} prospect={null} /> : <p className="text-[16px] text-muted-foreground">Booking is closed right now. {p.org.phone ? "Call us instead." : ""}</p>;
+          if (f?.price && !f.price.open) return <CantPay org={f.org} />;
+          return f ? (
+            <>
+              <PriceLine price={f.price} className="mb-5" />
+              <BookingFlow type={f.type} price={f.price} orgName={f.org.name} orgTimezone={f.org.timezone} known={null} prospect={null} />
+            </>
+          ) : <p className="text-[16px] text-muted-foreground">Booking is closed right now. {p.org.phone ? "Call us instead." : ""}</p>;
         }}
       />
       {p.pixelId && <MetaPixel id={p.pixelId} />}

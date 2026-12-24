@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import Link from "next/link";
 import { Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogContent, DialogFooter } from "@/components/ui/dialog";
@@ -7,18 +8,22 @@ import { Field } from "@/components/ui/field";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { Checkbox, Switch } from "@/components/ui/switch";
 import { DAYS, DAY_LABEL, MEET_HOW, REMINDER_TIMES, type Hours, type MeetHow, type Question, type Reminder } from "@/lib/booking-slots";
+import { parseMoneyToCents } from "@/lib/money";
 import { useRun } from "@/lib/use-run";
 import { deleteTypeAction, saveTypeAction } from "./actions";
 
-export type TypeRow = { id: string | undefined; slug: string; name: string; description: string; minutes: number; stepMinutes: number; how: MeetHow; place: string; hostIds: string[]; hours: Hours; bufferMinutes: number; noticeHours: number; horizonDays: number; dailyMax: number | null; seats: number; questions: Question[]; reminders: Reminder[]; active: boolean };
+export type TypeRow = { id: string | undefined; slug: string; name: string; description: string; minutes: number; stepMinutes: number; how: MeetHow; place: string; hostIds: string[]; hours: Hours; bufferMinutes: number; noticeHours: number; horizonDays: number; dailyMax: number | null; seats: number; questions: Question[]; reminders: Reminder[]; /** As typed. Empty means free. */ price: string; taxable: boolean; terms: string; active: boolean };
+export type Charging = { currency: string; canCharge: boolean; chargesTax: boolean };
 
 const NOTICE = [[0, "No notice"], [1, "1 hour"], [4, "4 hours"], [24, "1 day"], [48, "2 days"], [168, "1 week"]] as const;
 const AHEAD = [[7, "1 week"], [14, "2 weeks"], [30, "30 days"], [60, "60 days"], [90, "90 days"]] as const;
 const BREATHER = [0, 5, 10, 15, 30, 60];
 
-export function TypeDialog({ value, owners, onClose }: { value: TypeRow; owners: { id: string; name: string; connected: boolean }[]; onClose: () => void }) {
+export function TypeDialog({ value, owners, money, onClose }: { value: TypeRow; money: Charging; owners: { id: string; name: string; connected: boolean }[]; onClose: () => void }) {
   const { pending, run } = useRun();
   const [v, setV] = useState(value);
+  const cents = v.price.trim() ? parseMoneyToCents(v.price) : 0;
+  const badPrice = cents === null || cents < 0 || (cents > 0 && cents < 50);
   const set = <K extends keyof TypeRow>(k: K, x: TypeRow[K]) => setV((s) => ({ ...s, [k]: x }));
   const setDay = (d: (typeof DAYS)[number], spans: [string, string][] | undefined) => setV((s) => ({ ...s, hours: { ...s.hours, [d]: spans } }));
   const has = (r: Reminder) => v.reminders.some((x) => x.minutes === r.minutes && x.channel === r.channel);
@@ -108,7 +113,7 @@ export function TypeDialog({ value, owners, onClose }: { value: TypeRow; owners:
             </div>
           </fieldset>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Least notice" htmlFor="ty-notice">
+            <Field label="Least notice" htmlFor="ty-notice" hint={cents && !v.noticeHours ? "At least an hour when it has a price, so there's time to pay." : undefined}>
               <Select id="ty-notice" value={v.noticeHours} onChange={(e) => set("noticeHours", Number(e.target.value))}>
                 {options(NOTICE, v.noticeHours, "hours").map(([n, l]) => <option key={n} value={n}>{l}</option>)}
               </Select>
@@ -127,6 +132,29 @@ export function TypeDialog({ value, owners, onClose }: { value: TypeRow; owners:
               <Input id="ty-max" type="number" min={1} max={50} value={v.dailyMax ?? ""} placeholder="No limit" onChange={(e) => set("dailyMax", e.target.value ? Number(e.target.value) : null)} />
             </Field>
           </div>
+          <fieldset className="space-y-3">
+            <legend className="sr-only">Price</legend>
+            <Field label={`Price (${money.currency.toUpperCase()})`} htmlFor="ty-price" error={badPrice ? ["Enter at least 0.50, or leave it empty"] : undefined} hint={cents ? "They pay by card before the time is theirs. It's held for them for half an hour." : "Leave it empty when it's free."}>
+              <Input id="ty-price" inputMode="decimal" className="w-32" value={v.price} onChange={(e) => set("price", e.target.value)} placeholder="Free" maxLength={12} disabled={!money.canCharge && !v.price} />
+            </Field>
+            {!money.canCharge && (
+              <p className="text-[13px] text-muted-foreground">
+                To charge for a meeting, connect Stripe under <Link href="/settings/billing" className="text-primary underline underline-offset-2">Settings, Billing</Link>.
+              </p>
+            )}
+            {!!cents && !badPrice && (
+              <>
+                {money.chargesTax && (
+                  <label className="flex items-center gap-2 text-[13.5px]">
+                    <Checkbox checked={v.taxable} onCheckedChange={(c) => set("taxable", c === true)} /> Charge tax on it
+                  </label>
+                )}
+                <Field label="If they cancel" htmlFor="ty-terms" hint="Shown before they pay. Refunds never go out by themselves: you send them from the order.">
+                  <Textarea id="ty-terms" rows={2} value={v.terms} onChange={(e) => set("terms", e.target.value)} placeholder="Cancel a day before and you get everything back." maxLength={1500} />
+                </Field>
+              </>
+            )}
+          </fieldset>
           <fieldset>
             <legend className="mb-1.5 text-[13px] font-medium">Reminders</legend>
             <div className="grid grid-cols-[1fr_auto_auto] items-center gap-x-6 gap-y-2 text-[13.5px]">
@@ -179,7 +207,7 @@ export function TypeDialog({ value, owners, onClose }: { value: TypeRow; owners:
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button loading={pending} disabled={!v.name.trim() || (v.seats > 1 && v.how === "phone")} onClick={() => run(() => saveTypeAction({ ...v, hours: Object.fromEntries(DAYS.filter((d) => v.hours[d]?.length).map((d) => [d, v.hours[d]!])) }), onClose)}>
+          <Button loading={pending} disabled={!v.name.trim() || badPrice || (v.seats > 1 && v.how === "phone")} onClick={() => run(() => saveTypeAction({ ...v, priceCents: cents ?? 0, hours: Object.fromEntries(DAYS.filter((d) => v.hours[d]?.length).map((d) => [d, v.hours[d]!])) }), onClose)}>
             Save
           </Button>
         </DialogFooter>

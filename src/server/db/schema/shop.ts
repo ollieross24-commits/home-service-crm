@@ -4,7 +4,7 @@ import type { PageStyle } from "@/lib/landing-pages";
 import type { OrderLine } from "@/lib/shop";
 import { id, timestamps, tstz } from "./_helpers";
 import { user } from "./auth";
-import { outboundBookingTypes } from "./bookings";
+import { outboundBookingTypes, outboundBookings } from "./bookings";
 import { organizations } from "./core";
 import { courses } from "./courses";
 import { invoices } from "./money";
@@ -126,6 +126,8 @@ export const outboundOrders = pgTable(
     shipTo: jsonb("ship_to").$type<{ line1: string; line2?: string; city: string; region: string; postalCode: string; country: string } | null>(),
     prospectId: uuid("prospect_id").references(() => outboundProspects.id, { onDelete: "set null" }),
     invoiceId: uuid("invoice_id").references(() => invoices.id, { onDelete: "set null" }),
+    /** The meeting this pays for. */
+    bookingId: uuid("booking_id").references(() => outboundBookings.id, { onDelete: "set null" }),
     /** Courses opened by this order, and whether the place was new. Only a new place is shown on screen. */
     places: jsonb("places").$type<{ courseId: string; memberId: string; isNew: boolean }[]>().notNull().default([]),
     checkoutRef: text("checkout_ref"),
@@ -139,5 +141,5 @@ export const outboundOrders = pgTable(
     problem: text("problem"),
     ...timestamps(),
   },
-  (t) => [index("outbound_orders_org_idx").on(t.organizationId, t.createdAt), index("outbound_orders_waiting_idx").on(t.status, t.expiresAt), index("outbound_orders_prospect_idx").on(t.prospectId), index("outbound_orders_coupon_idx").on(t.couponId), index("outbound_orders_invoice_idx").on(t.invoiceId)],
+  (t) => [index("outbound_orders_org_idx").on(t.organizationId, t.createdAt), index("outbound_orders_waiting_idx").on(t.status, t.expiresAt), index("outbound_orders_prospect_idx").on(t.prospectId), index("outbound_orders_coupon_idx").on(t.couponId), index("outbound_orders_invoice_idx").on(t.invoiceId), index("outbound_orders_booking_idx").on(t.bookingId)],
 );

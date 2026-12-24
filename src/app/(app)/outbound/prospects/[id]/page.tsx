@@ -42,7 +42,7 @@ export default async function ProspectPage({ params }: { params: Promise<{ id: s
         templates={scripts.filter((s) => s.kind === "email" || s.kind === "text").map((s) => ({ id: s.id, kind: s.kind, title: s.title, body: s.body }))}
         meetings={d.meetings.map((m) => ({ id: m.id, title: m.title, startsAt: m.startsAt.toISOString(), host: m.host }))}
         courses={taught.filter((c) => c.live)}
-        types={types.filter((t) => t.active).map((t) => ({ id: t.id, key: t.key, name: t.name }))}
+        types={types.filter((t) => t.active).map((t) => ({ id: t.id, key: t.key, name: t.name, priced: t.priceCents > 0 }))}
         proposals={d.proposals.map((x) => ({ id: x.id, number: x.number, title: x.title, shown: shownStatus(x, formatInTz(new Date(), actor.timezone, "yyyy-MM-dd")) }))}
         report={d.report && { ...d.report, openedAt: d.report.openedAt?.toISOString() ?? null, createdAt: d.report.createdAt.toISOString() }}
         runs={d.runs.map((r) => ({ ...r, dueAt: r.dueAt.toISOString(), createdAt: r.createdAt.toISOString() }))}

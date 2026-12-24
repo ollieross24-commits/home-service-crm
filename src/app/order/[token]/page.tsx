@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { cache } from "react";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { HEADLINE } from "@/components/landing/fonts";
 import { RichText } from "@/components/learn/rich-text";
 import { EmptyCart } from "@/components/shop/cart";
@@ -28,6 +28,8 @@ const go = "inline-flex min-h-12 items-center justify-center rounded-md bg-prima
 export default async function OrderPageView({ params }: Props) {
   const o = await load((await params).token);
   if (!o) notFound();
+  // Booked and paid: the meeting has a page of its own.
+  if (o.state === "paid" && o.meeting?.url) redirect(new URL(o.meeting.url).pathname);
   const h = HEADLINE[o.style.type];
   const contact = o.org.email ? (
     <a href={`mailto:${o.org.email}`} className="underline underline-offset-4">
@@ -37,15 +39,15 @@ export default async function OrderPageView({ params }: Props) {
   return (
     <div className="[&>div]:min-h-dvh">
       <ShopFrame shop={{ title: o.org.name, slug: o.slug, intro: null, style: o.style, live: o.shop !== null }} org={o.org}>
-        {o.state === "paid" && <EmptyCart shopId={o.shopId} />}
+        {o.state === "paid" && !o.meeting && <EmptyCart shopId={o.shopId} />}
         <div className={cn(shopWrap, "grid gap-x-14 gap-y-10 pb-16 pt-10 @3xl:grid-cols-[1.35fr_1fr] @3xl:pb-24 @3xl:pt-16")}>
           <div className="min-w-0">
-            <h1 className={cn(h.face, "text-balance text-[34px] leading-[1.08] @3xl:text-[46px]", o.style.type === "sign" && "text-[44px] leading-none @3xl:text-[60px]")}>{TITLE[o.state]}</h1>
+            <h1 className={cn(h.face, "text-balance text-[34px] leading-[1.08] @3xl:text-[46px]", o.style.type === "sign" && "text-[44px] leading-none @3xl:text-[60px]")}>{o.state === "paid" && o.meeting ? "We got your payment" : TITLE[o.state]}</h1>
             {o.state === "pending" && <StillChecking email={o.org.email} />}
-            {o.state === "paid" && <p className="mt-4 max-w-[56ch] text-[17.5px] leading-relaxed text-muted-foreground">{o.receipt ? "Your receipt is on its way by email, with a link back to this page." : "Save this page. It has everything that comes with your order."}</p>}
+            {o.state === "paid" && <p className="mt-4 max-w-[56ch] text-[17.5px] leading-relaxed text-muted-foreground">{o.meeting ? <>The time you picked was given to somebody else before your payment came through, so you don&apos;t have a time yet. {o.org.name} knows.{contact && <> Write to {contact} to pick another time or get your money back.</>}</> : o.receipt ? "Your receipt is on its way by email, with a link back to this page." : "Save this page. It has everything that comes with your order."}</p>}
             {o.state === "left" && (
               <p className="mt-4 max-w-[56ch] text-[17.5px] leading-relaxed text-muted-foreground">
-                Nothing was charged, and what you picked is for sale again.{contact && <> If you think you did pay, write to {contact}.</>}
+                Nothing was charged, and {o.meeting ? "your time is open to others again" : "what you picked is for sale again"}.{contact && <> If you think you did pay, write to {contact}.</>}
               </p>
             )}
             {o.state === "refunded" && (
@@ -53,7 +55,12 @@ export default async function OrderPageView({ params }: Props) {
                 The money goes back to the card you paid with. Banks can take a few days to show it.{contact && <> Questions? Write to {contact}.</>}
               </p>
             )}
-            {o.state === "left" && o.shop && (
+            {o.state === "left" && o.meeting?.again && (
+              <Link href={o.meeting.again} prefetch={false} className={cn(go, "mt-7")}>
+                Pick a time
+              </Link>
+            )}
+            {o.state === "left" && !o.meeting && o.shop && (
               <Link href={`/shop/${o.shop}`} prefetch={false} className={cn(go, "mt-7")}>
                 Back to the shop
               </Link>

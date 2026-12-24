@@ -1,10 +1,12 @@
 import "server-only";
 import { z } from "zod";
-import { and, asc, count, desc, eq, gt, ilike, inArray, lt, ne, or, sql } from "drizzle-orm";
-import { courseMembers, courses, invoices, organizations, outboundBookingTypes, outboundCoupons, outboundEmails, outboundOrders, outboundProducts, outboundProspects, outboundShops } from "@/server/db/schema";
+import { and, asc, count, desc, eq, gt, ilike, inArray, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm";
+import { courseMembers, courses, invoices, organizations, outboundBookingTypes, outboundBookings, outboundCoupons, outboundEmails, outboundOrders, outboundProducts, outboundProspects, outboundShops } from "@/server/db/schema";
 import { systemDb, withSystemTenant, type Tx } from "@/server/db/client";
 import { appUrl } from "@/lib/app-url";
+import { formatInTz } from "@/lib/dates";
 import { escapeHtml } from "@/lib/html";
+import { DEFAULT_STYLE } from "@/lib/landing-pages";
 import { formatMoney } from "@/lib/money";
 import { normalizePhone } from "@/lib/phone";
 import { firstNameOf } from "@/lib/outbound";
@@ -24,6 +26,7 @@ import { createCustomerInTx, findDuplicatesTx } from "../customers";
 import { createInvoice, invoicePublicUrl, issueInTx } from "../invoices";
 import { notifyMembersWithPermission, notifyUser } from "../notifications";
 import { cardAccountFor, recordPaidCheckout } from "../payments";
+import { announcePaid, confirmTime, holdTime, manageUrl, priceOf, releaseTime, type publicBookingInput } from "./bookings";
 import { changeTags } from "./contacts";
 import { agencyQuery, assertAgency, liveAgency, recordActivity, visitorCtx } from "./gate";
 import { intakeProspect, plainName } from "./intake";
@@ -112,7 +115,7 @@ export async function startOrder(raw: OrderInput, affiliate: string | null = nul
   if (!shop) throw notFound("Shop");
   const provider = paymentProvider();
   // Somebody trying again gets back what their last try was holding, and can't pay for both.
-  const mine = await systemDb().select().from(O).where(and(eq(O.organizationId, shop.organizationId), eq(O.email, v.email), eq(O.status, "pending"), gt(O.expiresAt, now))).limit(10);
+  const mine = await systemDb().select().from(O).where(and(eq(O.organizationId, shop.organizationId), eq(O.email, v.email), eq(O.status, "pending"), isNull(O.bookingId), gt(O.expiresAt, now))).limit(10);
   for (const o of mine) await letGo(o, now);
 
   const { org, order, acct } = await withSystemTenant({ organizationId: shop.organizationId, userId: null }, async (tx) => {
@@ -172,18 +175,52 @@ export async function startOrder(raw: OrderInput, affiliate: string | null = nul
     await finish(order.id, null, now);
     return { url: `/order/${orderToken(order.id)}` };
   }
+  return payPage(order, `Order from ${org.name}`, `${itemsText(order.lines)}${order.shippingCents ? ", shipping" : ""}${order.taxCents ? `, and ${formatMoney(order.taxCents, order.currency)} tax` : ""}`, acct!.account, v.back);
+}
+
+/** Stripe's page for an order. When it can't be opened there's no order. */
+async function payPage(order: Order, description: string, details: string, account: string | null, back: string): Promise<{ url: string }> {
   try {
-    const session = await provider.createOrderCheckout!({
-      organizationId: org.id, orderId: order.id, buyerEmail: order.email, amountCents: order.totalCents, currency: order.currency, description: `Order from ${org.name}`.slice(0, 200),
-      details: `${itemsText(order.lines)}${order.shippingCents ? ", shipping" : ""}${order.taxCents ? `, and ${formatMoney(order.taxCents, order.currency)} tax` : ""}`.slice(0, 480),
-      successUrl: orderUrl(order.id), cancelUrl: `${orderUrl(order.id)}/cancel?to=${encodeURIComponent(v.back)}`, expiresAt: order.expiresAt, stripeAccount: acct!.account,
+    const session = await paymentProvider().createOrderCheckout!({
+      organizationId: order.organizationId, orderId: order.id, buyerEmail: order.email, amountCents: order.totalCents, currency: order.currency, description: description.slice(0, 200), details: details.slice(0, 480),
+      successUrl: orderUrl(order.id), cancelUrl: `${orderUrl(order.id)}/cancel?to=${encodeURIComponent(back)}`, expiresAt: order.expiresAt, stripeAccount: account,
     });
     await systemDb().update(O).set({ checkoutRef: session.ref }).where(eq(O.id, order.id));
     return { url: session.url };
   } catch (e) {
-    await systemDb().delete(O).where(and(eq(O.id, order.id), eq(O.status, "pending")));
+    const db = systemDb() as unknown as Tx;
+    if (order.bookingId) await releaseTime(db, order.organizationId, order.bookingId);
+    await db.delete(O).where(and(eq(O.id, order.id), eq(O.status, "pending")));
     throw e;
   }
+}
+
+/** Stripe closes the payment page when the hold ends. A little longer covers a payment made in the last second. */
+const GRACE = 5 * 60_000;
+
+/** Books a meeting that has a price: the time is held while they pay, and theirs once Stripe says they did. */
+export async function bookAndPay(slug: string, raw: z.input<typeof publicBookingInput>, seen: number, affiliate: string | null = null, now = new Date()): Promise<{ url: string }> {
+  const email = String(raw.email ?? "").trim().toLowerCase();
+  const expiresAt = new Date(now.getTime() + HOLD_MINUTES * 60_000);
+  const [type] = await systemDb().select({ org: outboundBookingTypes.organizationId }).from(outboundBookingTypes).where(eq(outboundBookingTypes.slug, slug));
+  if (!type) throw notFound("Booking page");
+  // Somebody trying again gets the time from their last try back, and can't pay for both.
+  for (const o of await systemDb().select().from(O).where(and(eq(O.organizationId, type.org), eq(O.email, email), eq(O.status, "pending"), isNotNull(O.bookingId), gt(O.expiresAt, now))).limit(10)) await letGo(o, now);
+  const r = await holdTime(slug, raw, affiliate, new Date(expiresAt.getTime() + GRACE), async ({ tx, org, t, b, p, phone }) => {
+    const price = priceOf(t, org);
+    if (!price || price.sum.totalCents !== seen) throw conflict(price ? `The price changed while you were here. It's now ${formatMoney(price.sum.totalCents, org.currency)}. Look it over and press the button again.` : "This one is free now. Press the button again.");
+    const acct = cardAccountFor(org);
+    if (!acct || !paymentProvider().createOrderCheckout) throw precondition("Card payments aren't switched on yet. Please get in touch instead.");
+    const [order] = await tx
+      .insert(O)
+      .values({
+        organizationId: org.id, lines: [{ ...price.line, meeting: { at: b.startsAt.toISOString(), terms: t.terms } }], currency: org.currency, ...price.sum, name: plainName(raw.name), email, phone, company: plainName(raw.company ?? "", 120) || null,
+        prospectId: p.id, bookingId: b.id, providerAccount: acct.account, expiresAt,
+      })
+      .returning();
+    return { org, order, account: acct.account, when: formatInTz(b.startsAt, b.guestTimezone ?? org.timezone, "EEEE, MMMM d 'at' h:mm a") };
+  });
+  return payPage(r.order, `${itemsText(r.order.lines)} with ${r.org.name}`, `${r.when}${r.order.taxCents ? `, including ${formatMoney(r.order.taxCents, r.order.currency)} tax` : ""}`, r.account, `/b/${slug}`);
 }
 
 /** Closes the payment page of an order nobody paid yet, so what it was holding is for sale again. False when it can't be closed, like when it was just paid. */
@@ -196,7 +233,13 @@ async function letGo(o: Order, now = new Date()): Promise<boolean> {
     return false;
   }
   await systemDb().update(O).set({ expiresAt: now }).where(and(eq(O.id, o.id), eq(O.status, "pending"), gt(O.expiresAt, now)));
+  if (o.bookingId) await releaseTime(systemDb() as unknown as Tx, o.organizationId, o.bookingId);
   return true;
+}
+
+/** The meetings these were for are off, so nobody should still be able to pay. */
+export async function closePayPages(organizationId: string, bookingIds: string[]) {
+  for (const o of await systemDb().select().from(O).where(and(eq(O.organizationId, organizationId), inArray(O.bookingId, bookingIds), eq(O.status, "pending")))) await letGo(o);
 }
 
 /** They pressed "back" on the payment page. */
@@ -270,11 +313,14 @@ async function finish(orderId: string, ev: Paid | null, at: Date) {
       if (!isNew) mail.push({ c, m: member });
     }
 
-    const problem = short.length ? `Sold more than you had of ${short.join(", ")}.` : null;
+    // Last, because a booking page is always locked after the person.
+    const meeting = o.lines.find((l) => l.meeting)?.meeting;
+    const booked = meeting && o.bookingId ? await confirmTime(visitor, org, o.bookingId, who, { name: o.name, email: o.email, phone: o.phone }) : null;
+    const problem = meeting && !booked ? `They paid for ${formatInTz(new Date(meeting.at), org.timezone, "EEEE, MMMM d 'at' h:mm a")}, but that time was given to somebody else before the payment came through. Book them another time, or refund them.` : short.length ? `Sold more than you had of ${short.join(", ")}.` : null;
     const [paid] = await tx.update(O).set({ status: "paid", number, paidAt: at, invoiceId: invoice?.id ?? null, prospectId: who.id, places, problem }).where(eq(O.id, o.id)).returning();
-    await recordActivity(tx, visitor.actor, who.id, { kind: "order", title: `Bought ${what}`.slice(0, 200), detail: `${formatMoney(o.totalCents, o.currency)}, order ${number}`, link: `/outbound/shop/orders/${o.id}` });
-    await visitor.emit({ type: "outbound.order_paid", entityType: "outbound_prospect", entityId: who.id, payload: { prospectId: who.id, orderId: o.id, productIds: ids, totalCents: o.totalCents } });
-    return { org, o: paid, mismatch: false as const, who, mail, invoice, products };
+    await recordActivity(tx, visitor.actor, who.id, { kind: "order", title: `${meeting ? "Paid for" : "Bought"} ${what}`.slice(0, 200), detail: `${formatMoney(o.totalCents, o.currency)}, order ${number}`, link: `/outbound/shop/orders/${o.id}` });
+    await visitor.emit({ type: "outbound.order_paid", entityType: "outbound_prospect", entityId: who.id, payload: { prospectId: who.id, orderId: o.id, productIds: meeting ? [] : ids, totalCents: o.totalCents } });
+    return { org, o: paid, mismatch: false as const, who, mail, invoice, products, booked };
   });
   scheduleEventProcessing();
   if (!done) return;
@@ -291,7 +337,10 @@ async function finish(orderId: string, ev: Paid | null, at: Date) {
     done.o.problem = [done.o.problem, NO_RECEIPT].filter(Boolean).join(" ");
     await systemDb().update(O).set({ problem: done.o.problem }).where(eq(O.id, done.o.id));
   }
+  if (done.booked) await announcePaid(done.booked.b, done.booked.ids, done.who.contactName ?? done.who.company, `${formatMoney(done.o.totalCents, done.o.currency)}, order ${done.o.number}`, done.org.timezone);
   for (const { c, m } of done.mail) if (c.live) await sendCourseLink(done.org, c, m).catch((e) => console.error("course link", e));
+  // Whoever takes the meeting just heard about it.
+  if (done.booked && !done.o.problem) return;
   await tell(`${formatMoney(done.o.totalCents, done.o.currency)} order from ${done.who.contactName ?? done.who.company}`, [`${itemsText(done.o.lines)}.`, done.o.shipTo ? "It needs to be sent." : null, done.o.problem].filter(Boolean).join(" "));
 }
 
@@ -330,10 +379,16 @@ async function sendOrderEmail(org: Org, o: Order, invoiceToken: string | null): 
   const first = firstNameOf(o.name);
   const hi = /[:/@<>{}]|\w\.\w{2}/.test(first) ? "Hi there" : `Hi ${first}`;
   const invoice = invoiceToken ? invoicePublicUrl(invoiceToken) : null;
+  const m = await meetingOf(systemDb() as unknown as Tx, o);
+  const say = !m
+    ? { subject: `Your order from ${org.name}`, thanks: "thanks for your order.", more: "Everything that comes with it is on your order page.", button: "Open your order", url: orderUrl(o.id), keep: "Keep this email. Anyone with the link can open your order." }
+    : m.url
+      ? { subject: `Your receipt from ${org.name}`, thanks: "thanks, that's paid.", more: "The details of your meeting are in a separate email.", button: "See your meeting", url: m.url, keep: "Keep this email. Anyone with the link can move or cancel your meeting." }
+      : { subject: `Your receipt from ${org.name}`, thanks: "we got your payment.", more: `The time you picked was taken before it came through, so you don't have a time yet. ${org.name} knows. Reply to this email to pick another one or get your money back.`, button: "Open your order", url: orderUrl(o.id), keep: "Keep this email. Anyone with the link can open your order." };
   const r = await sendEmail({
     organizationId: org.id,
     to: o.email,
-    subject: `Your order from ${org.name}`,
+    subject: say.subject,
     category: "order.receipt",
     entityType: "outbound_order",
     entityId: o.id,
@@ -341,11 +396,11 @@ async function sendOrderEmail(org: Org, o: Order, invoiceToken: string | null): 
     html: emailLayout({
       businessName: org.name,
       heading: `Order ${o.number}`,
-      bodyHtml: `<p>${escapeHtml(hi)}, thanks for your order. Everything that comes with it is on your order page.</p><table width="100%" cellpadding="0" cellspacing="0" style="font-size:14px;margin:16px 0">${lines.map(([a, b]) => row(a, b)).join("")}${row(o.totalCents ? "Total paid" : "Total", money(o.totalCents), true)}</table>${invoice ? `<p><a href="${escapeHtml(invoice)}">See the invoice</a></p>` : ""}`,
-      action: { label: "Open your order", url: orderUrl(o.id) },
-      footer: "Keep this email. Anyone with the link can open your order.",
+      bodyHtml: `<p>${escapeHtml(`${hi}, ${say.thanks} ${say.more}`)}</p><table width="100%" cellpadding="0" cellspacing="0" style="font-size:14px;margin:16px 0">${lines.map(([a, b]) => row(a, b)).join("")}${row(o.totalCents ? "Total paid" : "Total", money(o.totalCents), true)}</table>${invoice ? `<p><a href="${escapeHtml(invoice)}">See the invoice</a></p>` : ""}`,
+      action: { label: say.button, url: say.url },
+      footer: say.keep,
     }),
-    text: [`${hi}, thanks for your order from ${org.name}.`, "", ...lines.map(([a, b]) => `${a}: ${b}`), `${o.totalCents ? "Total paid" : "Total"}: ${money(o.totalCents)}`, "", `Open your order: ${orderUrl(o.id)}`, ...(invoice ? [`Invoice: ${invoice}`] : [])].join("\n"),
+    text: [`${hi}, ${say.thanks} ${say.more}`, "", ...lines.map(([a, b]) => `${a}: ${b}`), `${o.totalCents ? "Total paid" : "Total"}: ${money(o.totalCents)}`, "", `${say.button}: ${say.url}`, ...(invoice ? [`Invoice: ${invoice}`] : [])].join("\n"),
   });
   return r.status === "sent" ? null : r.error ?? "It didn't go out.";
 }
@@ -354,20 +409,21 @@ async function sendOrderEmail(org: Org, o: Order, invoiceToken: string | null): 
 
 /** People who started to pay and didn't finish. What they picked is for sale again, and a workflow can follow up. */
 export async function sweepOrders(now = new Date()): Promise<number> {
-  const late = await systemDb().select({ id: O.id, org: O.organizationId }).from(O).where(and(eq(O.status, "pending"), lt(O.expiresAt, new Date(now.getTime() - 5 * 60_000)))).orderBy(asc(O.expiresAt)).limit(200);
+  const late = await systemDb().select({ id: O.id, org: O.organizationId }).from(O).where(and(eq(O.status, "pending"), lt(O.expiresAt, new Date(now.getTime() - GRACE)))).orderBy(asc(O.expiresAt)).limit(200);
   let n = 0;
   for (const x of late)
     await withSystemTenant({ organizationId: x.org, userId: null }, async (tx) => {
       const [o] = await tx.update(O).set({ status: "left" }).where(and(eq(O.id, x.id), eq(O.status, "pending"))).returning();
       if (!o) return;
       n++;
+      if (o.bookingId) await releaseTime(tx, x.org, o.bookingId);
       // Stripe did report something for this one, so nobody is told they didn't pay.
       if (!o.prospectId || o.problem) return;
       // They tried again, so the later order speaks for them.
       if ((await tx.select({ id: O.id }).from(O).where(and(eq(O.prospectId, o.prospectId), eq(O.organizationId, x.org), ne(O.id, o.id), gt(O.createdAt, o.createdAt))).limit(1)).length) return;
       const ctx = visitorCtx(tx, x.org);
       await recordActivity(tx, ctx.actor, o.prospectId, { kind: "order", title: `Started to pay for ${itemsText(o.lines)}, didn't finish`.slice(0, 200), detail: formatMoney(o.totalCents, o.currency), link: `/outbound/shop/orders/${o.id}` });
-      await ctx.emit({ type: "outbound.order_left", entityType: "outbound_prospect", entityId: o.prospectId, payload: { prospectId: o.prospectId, orderId: o.id, productIds: o.lines.map((l) => l.productId) } });
+      await ctx.emit({ type: "outbound.order_left", entityType: "outbound_prospect", entityId: o.prospectId, payload: { prospectId: o.prospectId, orderId: o.id, productIds: o.lines.filter((l) => !l.meeting).map((l) => l.productId) } });
     }).catch((e) => console.error("order sweep", e));
   if (n) scheduleEventProcessing();
   return n;
@@ -386,7 +442,7 @@ export async function publicOrder(token: string) {
   const [inv] = o.invoiceId ? await db.select({ refunded: invoices.amountRefundedCents }).from(invoices).where(eq(invoices.id, o.invoiceId)) : [];
   const refunded = !!inv && o.totalCents > 0 && inv.refunded >= o.totalCents;
   const base = {
-    org: { ...shopFace(org), email: org.email }, style: shop.style, shopId: shop.id, slug: shop.slug, shop: shop.live ? shop.slug : null,
+    org: { ...shopFace(org), email: org.email }, style: shop?.style ?? DEFAULT_STYLE, shopId: shop?.id ?? "", slug: shop?.slug ?? "", shop: shop?.live ? shop.slug : null,
     // A payment that didn't match is looked at by a person, so the buyer isn't told that nothing was charged.
     state: (refunded ? "refunded" : o.status !== "paid" && o.problem ? "pending" : o.status) as "pending" | "paid" | "left" | "refunded",
     number: o.number, lines: o.lines, itemsCents: o.itemsCents, discountCents: o.discountCents, couponCode: o.couponCode, shippingCents: o.shippingCents, taxCents: o.taxCents, totalCents: o.totalCents, currency: o.currency,
@@ -394,6 +450,7 @@ export async function publicOrder(token: string) {
     ship: o.shipTo ? { city: o.shipTo.city, sentAt: o.shippedAt } : null,
     receipt: true,
     due: [] as Due[],
+    meeting: await meetingOf(db, o),
   };
   if (base.state !== "paid") return base;
   // Never promise an email that didn't go out.
@@ -407,6 +464,13 @@ export async function publicOrder(token: string) {
   base.due = base.due.filter((d) => d.thanks || d.link || d.course || d.booking);
   return base;
 }
+/** The meeting an order pays for: where to see it once it's booked, and where to pick a time again. */
+async function meetingOf(db: Tx, o: Order): Promise<{ at: string; url: string | null; again: string | null } | null> {
+  const m = o.lines.find((l) => l.meeting)?.meeting;
+  if (!m) return null;
+  const [b] = o.bookingId ? await db.select({ id: outboundBookings.id, status: outboundBookings.status, slug: outboundBookingTypes.slug, active: outboundBookingTypes.active }).from(outboundBookings).leftJoin(outboundBookingTypes, eq(outboundBookingTypes.id, outboundBookings.typeId)).where(and(eq(outboundBookings.id, o.bookingId), eq(outboundBookings.organizationId, o.organizationId))) : [];
+  return { at: m.at, url: b && !["held", "lapsed"].includes(b.status) ? manageUrl(b.id) : null, again: b?.active ? `/b/${b.slug}` : null };
+}
 export type OrderPage = NonNullable<Awaited<ReturnType<typeof publicOrder>>>;
 export type Due = { name: string; thanks: string | null; link: { url: string; label: string } | null; /** No link here: it was emailed, because this address already had a place, or the course isn't open yet. */ course: { title: string; url: string | null; open: boolean } | null; booking: { url: string; name: string } | null };
 
@@ -418,7 +482,7 @@ async function whatsDue(db: Tx, org: Org, o: Order, p: Product): Promise<Due> {
     if (f) due.course = { title: f.c.title, url: place.isNew && f.c.live ? learnUrl(f.m) : null, open: f.c.live };
   }
   if (p.bookingId) {
-    const [t] = await db.select({ slug: outboundBookingTypes.slug, name: outboundBookingTypes.name }).from(outboundBookingTypes).where(and(eq(outboundBookingTypes.id, p.bookingId), eq(outboundBookingTypes.organizationId, org.id), eq(outboundBookingTypes.active, true)));
+    const [t] = await db.select({ slug: outboundBookingTypes.slug, name: outboundBookingTypes.name }).from(outboundBookingTypes).where(and(eq(outboundBookingTypes.id, p.bookingId), eq(outboundBookingTypes.organizationId, org.id), eq(outboundBookingTypes.active, true), eq(outboundBookingTypes.priceCents, 0)));
     if (t) due.booking = { url: `/b/${t.slug}`, name: t.name };
   }
   return due;
@@ -467,7 +531,8 @@ export const orderDetail = (actor: Actor, id: string) =>
       .leftJoin(outboundProspects, eq(outboundProspects.id, O.prospectId))
       .where(and(eq(O.id, id), eq(O.organizationId, actor.organizationId)));
     if (!r) throw notFound("Order");
-    return { ...r, url: r.order.status === "paid" ? orderUrl(r.order.id) : null };
+    const [b] = r.order.bookingId ? await tx.select({ startsAt: outboundBookings.startsAt, status: outboundBookings.status }).from(outboundBookings).where(and(eq(outboundBookings.id, r.order.bookingId), eq(outboundBookings.organizationId, actor.organizationId))) : [];
+    return { ...r, meeting: b ?? null, url: r.order.status === "paid" ? orderUrl(r.order.id) : null };
   });
 
 async function ownOrder(tx: Tx, actor: Pick<Actor, "organizationId">, id: string): Promise<Order> {

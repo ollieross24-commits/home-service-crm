@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import { notFound } from "next/navigation";
 import { MEET_HOW, type MeetHow } from "@/lib/booking-slots";
+import { CantPay, PriceLine } from "@/components/booking-price";
 import { publicBookingPage } from "@/server/domain/outbound/bookings";
 import { BookingFlow } from "./booking-flow";
 
@@ -28,9 +29,14 @@ export default async function BookingPage({ params, searchParams }: Props) {
         <p className="mt-1.5 text-[15px] text-muted-foreground">
           {f.type.minutes} minutes, {MEET_HOW[f.type.how as MeetHow].toLowerCase()}{f.type.group && ", with other people"}
         </p>
+        <PriceLine price={f.price} className="mt-3" />
         {f.type.description && <p className="mt-3 max-w-prose whitespace-pre-wrap text-[15px]">{f.type.description}</p>}
       </header>
-      <BookingFlow type={f.type} orgName={f.org.name} orgTimezone={f.org.timezone} known={f.known} prospect={f.known ? p! : null} />
+      {f.price && !f.price.open ? (
+        <CantPay org={f.org} />
+      ) : (
+        <BookingFlow type={f.type} price={f.price} orgName={f.org.name} orgTimezone={f.org.timezone} known={f.known} prospect={f.known ? p! : null} />
+      )}
     </main>
   );
 }

@@ -11,12 +11,12 @@ export const MIN_CHARGE = 50;
 /** Nor more than this. */
 export const MAX_CHARGE = 99_999_999;
 export const MAX_PRICE = 5_000_000;
-/** The only places a buyer can be sent back to: the shop and landing pages. */
-export const BACK = /^\/(shop|l)\/[a-z0-9-]{1,80}(\/[a-z0-9-]{1,80})?$/;
+/** The only places a buyer can be sent back to: the shop, landing pages and booking pages. */
+export const BACK = /^\/(shop|l|b)\/[a-z0-9-]{1,80}(\/[a-z0-9-]{1,80})?$/;
 /** How long somebody has to pay before what they picked is up for sale again. Stripe's shortest is 30 minutes. */
 export const HOLD_MINUTES = 35;
 
-export type OrderLine = { productId: string; name: string; unitCents: number; quantity: number; taxBps: number | null };
+export type OrderLine = { productId: string; name: string; unitCents: number; quantity: number; taxBps: number | null; /** Paying for a meeting: the time they picked, and what was said about canceling. */ meeting?: { at: string; terms: string | null } };
 export type Coupon = { code: string; percent: number | null; amountCents: number | null; productId: string | null };
 /** Percent or money off. Only off what it's for, and never off the shipping. */
 export function couponOff(lines: OrderLine[], c: Coupon | null): number {

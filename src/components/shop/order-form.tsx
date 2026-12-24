@@ -7,6 +7,7 @@ import { Field } from "@/components/ui/field";
 import { Input, Select } from "@/components/ui/input";
 import { Alert } from "@/components/ui/misc";
 import { Checkbox } from "@/components/ui/switch";
+import { goPay } from "@/lib/go-pay";
 import { formatMoney } from "@/lib/money";
 import { MAX_EACH, couponWords, orderSum, type CartItem, type Coupon, type OrderLine } from "@/lib/shop";
 import { cn } from "@/lib/utils";
@@ -73,7 +74,7 @@ export function OrderForm({ till, products, items, onItems, onStale, onLeave, or
       const r = await startOrderAction({ shopId: till.shopId, items: rows.map((x) => ({ id: x.p.id, quantity: x.quantity })), coupon: coupon?.code ?? "", ...who, shipTo: ships ? { line1, line2, city, region, postalCode, country } : null, agreed, total: sum.totalCents, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, back, site });
       if (r.ok) {
         onLeave?.();
-        return window.location.assign((r.data as { url: string }).url);
+        return goPay((r.data as { url: string }).url);
       }
       setErrs(r.fieldErrors ?? {});
       setMsg(r.message ?? "That didn't go through. Nothing was charged.");

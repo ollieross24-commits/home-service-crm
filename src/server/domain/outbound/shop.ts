@@ -119,7 +119,7 @@ async function productRow(tx: Tx, organizationId: string, id: string): Promise<P
 async function assertRefs(tx: Tx, org: string, v: { imageId: string | null; courseId: string | null; bookingId: string | null; addonId: string | null }) {
   if (v.imageId && !(await tx.select({ id: outboundImages.id }).from(outboundImages).where(and(eq(outboundImages.id, v.imageId), eq(outboundImages.organizationId, org)))).length) throw notFound("Picture");
   if (v.courseId && !(await tx.select({ id: courses.id }).from(courses).where(and(eq(courses.id, v.courseId), eq(courses.organizationId, org)))).length) throw notFound("Course");
-  if (v.bookingId && !(await tx.select({ id: outboundBookingTypes.id }).from(outboundBookingTypes).where(and(eq(outboundBookingTypes.id, v.bookingId), eq(outboundBookingTypes.organizationId, org)))).length) throw notFound("Booking page");
+  if (v.bookingId && !(await tx.select({ id: outboundBookingTypes.id }).from(outboundBookingTypes).where(and(eq(outboundBookingTypes.id, v.bookingId), eq(outboundBookingTypes.organizationId, org), eq(outboundBookingTypes.priceCents, 0)))).length) throw invalid("Pick a booking page without a price. They've already paid here.", { bookingId: ["Pick a booking page without a price"] });
   if (v.addonId && !(await tx.select({ id: P.id }).from(P).where(and(eq(P.id, v.addonId), eq(P.organizationId, org)))).length) throw notFound("Product");
 }
 

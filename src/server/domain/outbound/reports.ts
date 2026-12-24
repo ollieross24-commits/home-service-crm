@@ -21,7 +21,7 @@ const all = async <T extends Record<string, unknown>>(tx: Tx, q: SQL) => [...(aw
 const LEVEL = sql`case
   when exists (select 1 from outbound_deals d where d.prospect_id = p.id and d.status = 'won') then 5
   when exists (select 1 from outbound_proposals r where r.prospect_id = p.id and r.sent_at is not null) or exists (select 1 from outbound_deals d join outbound_stages s on s.id = d.stage_id where d.prospect_id = p.id and s.role = 'proposal') then 4
-  when exists (select 1 from outbound_bookings b where b.prospect_id = p.id and b.status <> 'blocked') or exists (select 1 from outbound_calls c where c.prospect_id = p.id and c.outcome = 'meeting') or exists (select 1 from outbound_deals d join outbound_stages s on s.id = d.stage_id where d.prospect_id = p.id and s.role = 'meeting') then 3
+  when exists (select 1 from outbound_bookings b where b.prospect_id = p.id and b.status not in ('blocked', 'held', 'lapsed')) or exists (select 1 from outbound_calls c where c.prospect_id = p.id and c.outcome = 'meeting') or exists (select 1 from outbound_deals d join outbound_stages s on s.id = d.stage_id where d.prospect_id = p.id and s.role = 'meeting') then 3
   when exists (select 1 from outbound_calls c where c.prospect_id = p.id and c.outcome in (${list(CONNECT_OUTCOMES)})) or exists (select 1 from conversations v join messages m on m.conversation_id = v.id where v.prospect_id = p.id and m.direction = 'inbound') then 2
   when exists (select 1 from outbound_calls c where c.prospect_id = p.id) or exists (select 1 from outbound_messages m where m.prospect_id = p.id and m.status = 'sent') then 1
   else 0 end`;
@@ -42,7 +42,7 @@ export const outboundReport = (actor: Actor, days: ReportDays, who: string | nul
     const by = (col: SQL) => (mine ? sql` and ${col} = ${mine}` : sql``);
     const day = (col: SQL) => sql`to_char(${col} at time zone ${tz}, 'YYYY-MM-DD')`;
     // A meeting can be logged on a call and booked in the calendar. The same person on the same day is one meeting.
-    const meetings = sql`(select c.prospect_id, c.created_at, c.user_id as who from outbound_calls c where c.organization_id = ${org} and c.outcome = 'meeting' union all select b.prospect_id, b.created_at, b.host_id from outbound_bookings b where b.organization_id = ${org} and b.status <> 'blocked' and b.prospect_id is not null) x`;
+    const meetings = sql`(select c.prospect_id, c.created_at, c.user_id as who from outbound_calls c where c.organization_id = ${org} and c.outcome = 'meeting' union all select b.prospect_id, b.created_at, b.host_id from outbound_bookings b where b.organization_id = ${org} and b.status not in ('blocked', 'held', 'lapsed') and b.prospect_id is not null) x`;
 
     const calls = await all<{ day: string; n: number; reached: number }>(tx, sql`select ${day(sql`c.created_at`)} as day, count(*)::int as n, count(*) filter (where c.outcome in (${list(CONNECT_OUTCOMES)}))::int as reached from outbound_calls c where c.organization_id = ${org} and ${within(sql`c.created_at`, before)}${by(sql`c.user_id`)} group by 1`);
     const met = await all<{ day: string; n: number }>(tx, sql`select ${day(sql`x.created_at`)} as day, count(distinct x.prospect_id)::int as n from ${meetings} where ${within(sql`x.created_at`, before)}${by(sql`x.who`)} group by 1`);
@@ -81,7 +81,7 @@ export const outboundReport = (actor: Actor, days: ReportDays, who: string | nul
     const outcomes = await all<{ outcome: string; n: number }>(tx, sql`select outcome, count(*)::int as n from outbound_calls where organization_id = ${org} and ${within(sql`created_at`)}${by(sql`user_id`)} group by 1`);
     const messages = await all<{ source: string; channel: string; sent: number; opened: number; tapped: number }>(tx, sql`select source, channel, count(*)::int as sent, count(*) filter (where opened_at is not null)::int as opened, count(*) filter (where clicked_at is not null)::int as tapped from outbound_messages where organization_id = ${org} and status = 'sent' and ${within(sql`sent_at`)}${by(sql`user_id`)} group by 1, 2 order by sent desc`);
     const [replies] = await all<{ n: number }>(tx, sql`select count(*)::int as n from messages m join conversations v on v.id = m.conversation_id join outbound_prospects p on p.id = v.prospect_id where v.organization_id = ${org} and m.direction = 'inbound' and ${within(sql`m.created_at`)}${by(sql`p.owner_id`)}`);
-    const bookings = await all<{ status: string; n: number }>(tx, sql`select status, count(*)::int as n from outbound_bookings where organization_id = ${org} and status <> 'blocked' and prospect_id is not null and ${within(sql`starts_at`)}${by(sql`host_id`)} group by 1`);
+    const bookings = await all<{ status: string; n: number }>(tx, sql`select status, count(*)::int as n from outbound_bookings where organization_id = ${org} and status not in ('blocked', 'held', 'lapsed') and prospect_id is not null and ${within(sql`starts_at`)}${by(sql`host_id`)} group by 1`);
     const lost = await all<{ reason: string; n: number }>(tx, sql`select coalesce(nullif(trim(lost_reason), ''), 'No reason given') as reason, count(*)::int as n from outbound_deals where organization_id = ${org} and status = 'lost' and ${within(sql`closed_at`)}${by(sql`owner_id`)} group by 1 order by n desc limit 8`);
     const pages = mine
       ? []

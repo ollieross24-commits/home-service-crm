@@ -736,6 +736,13 @@
       "when": 1798123083815,
       "tag": "0104_shop",
       "breakpoints": true
+    },
+    {
+      "idx": 105,
+      "version": "7",
+      "when": 1798129914866,
+      "tag": "0105_paid_bookings",
+      "breakpoints": true
     }
   ]
 }

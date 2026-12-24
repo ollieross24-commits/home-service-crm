@@ -12,7 +12,7 @@ import { useRun } from "@/lib/use-run";
 import { bookMeetingAction, teamSlotsAction } from "../../bookings/actions";
 
 /** Meetings coming up with this prospect, and booking one while they're on the phone. */
-export function MeetingsCard({ id, meetings, types, tz, theirTz, canEdit }: { id: string; meetings: { id: string; title: string; startsAt: string; host: string | null }[]; types: { id: string; name: string }[]; tz: string; theirTz: string | null; canEdit: boolean }) {
+export function MeetingsCard({ id, meetings, types, tz, theirTz, canEdit }: { id: string; meetings: { id: string; title: string; startsAt: string; host: string | null }[]; types: { id: string; name: string; priced?: boolean }[]; tz: string; theirTz: string | null; canEdit: boolean }) {
   const { pending, run } = useRun();
   const [open, setOpen] = useState(false);
   const [type, setType] = useState(types[0]?.id ?? "");
@@ -62,6 +62,7 @@ export function MeetingsCard({ id, meetings, types, tz, theirTz, canEdit }: { id
               </Field>
             )}
             <SlotPicker key={type} load={load} timezone={tz} value={at} onPick={setAt} />
+            {types.find((t) => t.id === type)?.priced && <p className="text-[13.5px] text-muted-foreground">You&apos;re booking this for them, so they aren&apos;t charged. Send them the booking page if they should pay.</p>}
             {at && theirTz && theirTz !== tz && <p className="text-[13.5px]">{formatInTz(at, theirTz, "EEE h:mm a")} for them.</p>}
           </DialogBody>
           <DialogFooter>

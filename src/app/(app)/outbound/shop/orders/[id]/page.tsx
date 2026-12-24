@@ -21,7 +21,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
   const { id } = await params;
   const actor = await requireOutboundPage("leads.view");
   if (!z.uuid().safeParse(id).success) notFound();
-  const { order: o, invoice, prospect, url } = await orderDetail(actor, id).catch((e) => {
+  const { order: o, invoice, prospect, meeting, url } = await orderDetail(actor, id).catch((e) => {
     if (e instanceof DomainError && e.code === "NOT_FOUND") notFound();
     throw e;
   });
@@ -58,13 +58,19 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
                 </li>
               ))}
             </ul>
+            {meeting && (
+              <p>
+                {meeting.status === "held" ? "Holding " : meeting.status === "canceled" ? "Canceled, it was on " : meeting.status === "lapsed" ? "The time they picked was " : "Booked for "}
+                {at(meeting.startsAt)}. {["booked", "canceled"].includes(meeting.status) && <Link href="/outbound/bookings" className="text-primary hover:underline">See your meetings</Link>}
+              </p>
+            )}
             <dl className="space-y-2">
               {o.discountCents > 0 && row(`Code ${o.couponCode ?? ""}`.trim(), `-${money(o.discountCents)}`)}
               {o.shippingCents > 0 && row("Shipping", money(o.shippingCents))}
               {o.taxCents > 0 && row("Tax", money(o.taxCents))}
               {row("Total", money(o.totalCents), true)}
             </dl>
-            {invoice && o.status === "paid" && !refunded && <p className="text-[12.5px] text-muted-foreground">To give the money back, refund the payment on the invoice. Their order page then stops showing what they bought.{o.places.length > 0 && " Their place in the course stays, so take that away in the course if they shouldn't keep it."}</p>}
+            {invoice && o.status === "paid" && !refunded && <p className="text-[12.5px] text-muted-foreground">To give the money back, refund the payment on the invoice. {meeting ? "The meeting stays booked until you cancel it." : "Their order page then stops showing what they bought."}{o.places.length > 0 && " Their place in the course stays, so take that away in the course if they shouldn't keep it."}</p>}
           </CardBody>
         </Card>
         <Card>

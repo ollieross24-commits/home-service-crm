@@ -14,15 +14,16 @@ import { Checkbox } from "@/components/ui/switch";
 import { DAYS, DAY_LABEL, MEET_HOW, OFFICE_HOURS, type MeetHow } from "@/lib/booking-slots";
 import { formatInTz, timeRangeInTz } from "@/lib/dates";
 import { QrDialog } from "@/components/crm/qr-dialog";
+import { formatMoney, parseMoneyToCents } from "@/lib/money";
 import { formatPhone } from "@/lib/phone";
 import { isoToLocalInput, localInputToIso } from "@/lib/tz-input";
 import { useRun } from "@/lib/use-run";
 import { cn } from "@/lib/utils";
 import { blockAction, cancelBookingAction, cancelGroupAction, finishGroupAction, finishMeetingAction, unblockAction } from "./actions";
 import { BusyCard, type MyCalendar } from "./busy-card";
-import { TypeDialog, type TypeRow } from "./type-dialog";
+import { TypeDialog, type Charging, type TypeRow } from "./type-dialog";
 
-type Row = { id: string; title: string; startsAt: string; endsAt: string; how: string; place: string | null; status: string; answers: { label: string; answer: string }[]; cancelReason: string | null; /** Shared by everybody in the same group meeting. */ group: string | null; seats: number | null; host: string | null; mine: boolean; prospectId: string | null; who: string | null; company: string | null; phone: string | null };
+type Row = { id: string; title: string; startsAt: string; endsAt: string; how: string; place: string | null; status: string; answers: { label: string; answer: string }[]; cancelReason: string | null; /** Shared by everybody in the same group meeting. */ group: string | null; seats: number | null; host: string | null; mine: boolean; prospectId: string | null; who: string | null; company: string | null; phone: string | null; /** Online, when they booked it. */ paid: { orderId: string; total: string } | null };
 const HOW_ICON: Record<string, typeof Phone> = { phone: Phone, video: Video, in_person: MapPin };
 const STATE: Record<string, { label: string; tone: "success" | "danger" | "neutral" }> = { done: { label: "Showed up", tone: "success" }, no_show: { label: "No-show", tone: "danger" }, canceled: { label: "Canceled", tone: "neutral" } };
 
@@ -40,17 +41,19 @@ const span = (t: TypeRow) => {
   return same && t.hours[open[0]]?.length === 1 ? `${days}, ${clock(t.hours[open[0]]![0][0])} to ${clock(t.hours[open[0]]![0][1])}` : days;
 };
 
-export function BookingsView({ types, upcoming, past, owners, calendars, base, me, tz, canEdit }: { types: TypeRow[]; upcoming: Row[]; past: Row[]; owners: { id: string; name: string; connected: boolean }[]; calendars: MyCalendar[]; base: string; me: string; tz: string; canEdit: boolean }) {
+export function BookingsView({ types, upcoming, past, owners, calendars, base, money, me, tz, canEdit }: { money: Charging; types: TypeRow[]; upcoming: Row[]; past: Row[]; owners: { id: string; name: string; connected: boolean }[]; calendars: MyCalendar[]; base: string; me: string; tz: string; canEdit: boolean }) {
   const { pending, run } = useRun();
   const [type, setType] = useState<TypeRow | null>(null);
   const [qr, setQr] = useState<TypeRow | null>(null);
   const [block, setBlock] = useState<{ title: string; startsAt: string; endsAt: string } | null>(null);
   const [cancel, setCancel] = useState<{ row: Row; why: string; /** Everybody in the group. */ all?: number; /** Don't offer the time again. */ close?: boolean } | null>(null);
-  const fresh = (): TypeRow => ({ id: undefined, slug: "", name: "", description: "", minutes: 30, stepMinutes: 30, how: "phone", place: "", hostIds: [me], hours: OFFICE_HOURS, bufferMinutes: 0, noticeHours: 4, horizonDays: 30, dailyMax: null, seats: 1, questions: [], reminders: [{ minutes: 1440, channel: "email" }, { minutes: 60, channel: "sms" }], active: true });
+  const fresh = (): TypeRow => ({ id: undefined, slug: "", name: "", description: "", minutes: 30, stepMinutes: 30, how: "phone", place: "", hostIds: [me], hours: OFFICE_HOURS, bufferMinutes: 0, noticeHours: 4, horizonDays: 30, dailyMax: null, seats: 1, questions: [], reminders: [{ minutes: 1440, channel: "email" }, { minutes: 60, channel: "sms" }], price: "", taxable: true, terms: "", active: true });
   const ask = past.filter((b) => b.status === "booked");
   const old = past.filter((b) => b.status !== "booked");
   const days = [...new Set(upcoming.map((b) => formatInTz(b.startsAt, tz, "yyyy-MM-dd")))];
   const copy = (text: string, what: string) => void navigator.clipboard.writeText(text).then(() => toast.success(`${what} copied`), () => toast.error("Couldn't copy. Select the address instead."));
+
+  const paidIn = (c: { row: Row; all?: number }) => (c.all ? upcoming.filter((b) => b.group === c.row.group) : [c.row]).filter((b) => b.paid);
 
   /** In a group's own list the time, title and place are said once above it. */
   const line = (b: Row, extra?: React.ReactNode, inGroup = false) => {
@@ -61,7 +64,7 @@ export function BookingsView({ types, upcoming, past, owners, calendars, base, m
       <li key={b.id} className={cn("flex flex-wrap items-center gap-x-4 gap-y-2 text-[13.5px]", inGroup ? "py-2" : "px-5 py-3")}>
         {!inGroup && (
           <>
-            <span className="w-32 shrink-0 tabular-nums">{when}</span>
+            <span className="w-36 shrink-0 whitespace-nowrap tabular-nums">{when}</span>
             <Icon className="size-4 shrink-0 text-muted-foreground" aria-label={b.status === "blocked" ? "Blocked" : MEET_HOW[b.how as MeetHow]} />
           </>
         )}
@@ -73,7 +76,7 @@ export function BookingsView({ types, upcoming, past, owners, calendars, base, m
           ) : (
             <span className="font-medium">{b.title}</span>
           )}
-          <span className="block truncate text-[12.5px] text-muted-foreground">{[b.prospectId && !inGroup ? b.title : null, b.company !== b.who ? b.company : null, !b.mine && !inGroup ? b.host : null, b.cancelReason].filter(Boolean).join(", ")}</span>
+          <span className="block truncate text-[12.5px] text-muted-foreground">{[b.paid ? `Paid ${b.paid.total}` : null, b.prospectId && !inGroup ? b.title : null, b.company !== b.who ? b.company : null, !b.mine && !inGroup ? b.host : null, b.cancelReason].filter(Boolean).join(", ")}</span>
         </span>
         {extra}
       </li>
@@ -86,7 +89,7 @@ export function BookingsView({ types, upcoming, past, owners, calendars, base, m
     return (
       <li key={b.group} className="px-5 py-3 text-[13.5px]">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <span className="w-32 shrink-0 tabular-nums">{when}</span>
+          <span className="w-36 shrink-0 whitespace-nowrap tabular-nums">{when}</span>
           <Icon className="size-4 shrink-0 text-muted-foreground" aria-label={MEET_HOW[b.how as MeetHow]} />
           <span className="min-w-0 flex-1 basis-40">
             <span className="font-medium">{b.title}</span>
@@ -244,7 +247,7 @@ export function BookingsView({ types, upcoming, past, owners, calendars, base, m
                     <div className="min-w-0">
                       <p className="text-[14px] font-medium">{t.name}</p>
                       <p className="text-[12.5px] text-muted-foreground">
-                        {t.minutes} minutes, {MEET_HOW[t.how].toLowerCase()}{t.seats > 1 ? `, up to ${t.seats} people` : ""}. {span(t)}.
+                        {t.minutes} minutes, {MEET_HOW[t.how].toLowerCase()}{t.seats > 1 ? `, up to ${t.seats} people` : ""}. {span(t)}.{t.price && ` ${formatMoney(parseMoneyToCents(t.price), money.currency)}${t.taxable && money.chargesTax ? " plus tax" : ""}.`}
                       </p>
                     </div>
                     {!t.active && <Badge>Off</Badge>}
@@ -278,7 +281,7 @@ export function BookingsView({ types, upcoming, past, owners, calendars, base, m
       </div>
 
       {qr && <QrDialog url={`${base}/b/${qr.slug}`} name={qr.name} hint="Scanning it opens this booking page." onClose={() => setQr(null)} />}
-      {type && <TypeDialog key={type.id ?? "new"} value={type} owners={owners} onClose={() => setType(null)} />}
+      {type && <TypeDialog key={type.id ?? "new"} value={type} owners={owners} money={money} onClose={() => setType(null)} />}
 
       <Dialog open={!!block} onOpenChange={(o) => !o && setBlock(null)}>
         {block && (
@@ -313,6 +316,11 @@ export function BookingsView({ types, upcoming, past, owners, calendars, base, m
               <Field label="A line for them" htmlFor="cb-why" hint="Optional.">
                 <Input id="cb-why" value={cancel.why} onChange={(e) => setCancel({ ...cancel, why: e.target.value })} maxLength={500} />
               </Field>
+              {paidIn(cancel).length > 0 && (
+                <p className="mt-4 text-[13.5px]">
+                  {cancel.all ? `${paidIn(cancel).length === 1 ? "1 person" : `${paidIn(cancel).length} people`} paid for this.` : `They paid ${cancel.row.paid!.total}.`} Canceling doesn&apos;t give the money back. Do that from {cancel.all ? <Link href="/outbound/shop?tab=orders" className="text-primary underline underline-offset-2">their orders</Link> : <Link href={`/outbound/shop/orders/${cancel.row.paid!.orderId}`} className="text-primary underline underline-offset-2">their order</Link>}.
+                </p>
+              )}
               {cancel.all && (
                 <label className="mt-4 flex items-start gap-2 text-[13.5px]">
                   <Checkbox className="mt-0.5" checked={cancel.close} onCheckedChange={(c) => setCancel({ ...cancel, close: c === true })} />

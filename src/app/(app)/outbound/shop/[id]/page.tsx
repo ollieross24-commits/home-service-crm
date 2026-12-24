@@ -45,7 +45,7 @@ export default async function ProductEditorPage({ params }: { params: Promise<{ 
         org={{ name: org.name, phone: org.phone, logoUrl: org.logoData ? `/api/logo/${org.id}` : org.logoUrl }}
         till={{ shopId: shop.id, currency: home.currency, shippingCents: shop.shippingCents, terms: shop.terms }}
         courses={courses.map((c) => ({ id: c.id, name: c.live ? c.title : `${c.title} (not open)` }))}
-        bookings={bookings.map((b) => ({ id: b.id, name: b.active ? b.name : `${b.name} (off)` }))}
+        bookings={bookings.filter((b) => !b.priceCents).map((b) => ({ id: b.id, name: b.active ? b.name : `${b.name} (off)` }))}
         others={home.products.filter((x) => x.id !== p?.id).map((x) => ({ id: x.id, name: x.live ? x.name : `${x.name} (off sale)` }))}
         tags={tags.map((t) => t.tag)}
         start={{
