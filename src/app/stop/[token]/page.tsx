@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Stop emails", robots: { index: false
 
 export default async function StopPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
-  const info = await stopInfo(decodeURIComponent(token));
+  const info = await stopInfo(token);
   if (!info) notFound();
   return (
     <main className="min-h-dvh bg-background px-3 py-10">
@@ -21,7 +21,7 @@ export default async function StopPage({ params }: { params: Promise<{ token: st
           ) : (
             <>
               <p className="text-muted-foreground">Stop all emails from {info.orgName}?</p>
-              <form action={stopAction.bind(null, decodeURIComponent(token))}>
+              <form action={stopAction.bind(null, token)}>
                 <Button size="lg" type="submit">
                   Stop emails
                 </Button>

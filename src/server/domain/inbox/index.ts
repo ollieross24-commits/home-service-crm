@@ -214,7 +214,14 @@ const recordOutbound = defineCommand({
       if (cust && !cust.smsOptIn) throw precondition("This customer has opted out of texts (replied STOP). They need to text START to opt back in.");
     }
     const { prospectByPhone } = await import("../outbound/messages");
-    if ((await prospectByPhone(tx, actor.organizationId, normalizePhone(conv.contactPhone)!))?.dndSms) throw precondition("This prospect asked not to be texted. They need to text START to change that.");
+    const prospect = await prospectByPhone(tx, actor.organizationId, normalizePhone(conv.contactPhone)!);
+    if (prospect?.dndSms) throw precondition("This prospect asked not to be texted. They need to text START to change that.");
+    // Somebody who is neither a customer nor a prospect has no record to mark, so what they last asked for is read from the conversation.
+    if (!conv.customerId && !prospect) {
+      const said = await tx.select({ body: messages.body }).from(messages).where(and(eq(messages.conversationId, conv.id), eq(messages.direction, "inbound"))).orderBy(desc(messages.createdAt)).limit(100);
+      const last = said.find((m) => STOP_WORDS.test(m.body) || START_WORDS.test(m.body));
+      if (last && STOP_WORDS.test(last.body)) throw precondition("They replied STOP, so they can't be texted. They need to text START to change that.");
+    }
     // The number this conversation already uses, when it's still active; otherwise the business's first active number
     // (a conversation can point at a number that was later disconnected or re-added).
     const activeNumbers = await tx

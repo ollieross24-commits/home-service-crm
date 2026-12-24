@@ -23,8 +23,14 @@ export function longId(short: string): string | null {
 
 export const signId = (purpose: string, uuid: string) => `${shortId(uuid)}.${mac(purpose, uuid)}`;
 
+const hour = (now: number) => Math.floor(now / 3600_000);
+/** A signed id that stops working within one to two hours, for a step that follows straight on from another. */
+export const signBrief = (purpose: string, uuid: string, now = Date.now()) => signId(`${purpose}@${hour(now)}`, uuid);
+export const readBrief = (purpose: string, token: unknown, now = Date.now()) => readSignedId(`${purpose}@${hour(now)}`, token) ?? readSignedId(`${purpose}@${hour(now) - 1}`, token);
+
 /** The id inside a signed link, or null when it was changed or made for something else. */
-export function readSignedId(purpose: string, token: string): string | null {
+export function readSignedId(purpose: string, token: unknown): string | null {
+  if (typeof token !== "string") return null;
   const [s, sig, extra] = token.split(".");
   const id = extra === undefined && s ? longId(s) : null;
   if (!id || !sig) return null;

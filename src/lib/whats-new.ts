@@ -20,6 +20,18 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-stop-and-privacy",
+    date: "2026-12-24",
+    title: "STOP works for every number",
+    summary: "Someone who replies STOP can't be texted again until they reply START, even if they aren't saved as a customer.",
+    items: [
+      "Trying to text them shows why it was held back.",
+      "Missed call texts leave out any web address left in a voicemail, so nobody can use your number to pass on a link.",
+      "If a rating changes several times, you're told about a low one once.",
+    ],
+    href: "/inbox",
+  },
+  {
     id: "2026-12-outbound-reports",
     date: "2026-12-24",
     title: "Outbound reports",
@@ -29,6 +41,7 @@ export const WHATS_NEW: WhatsNewEntry[] = [
       "How far new prospects got, and where the ones who became clients came from.",
       "Which ads and campaigns brought people who bought, not only people who clicked.",
       "Your team side by side, how messages did, who showed up to meetings, and why deals were lost.",
+      "People who can't see reports elsewhere in Squall see only their own numbers here.",
     ],
     href: "/outbound/reports",
   },

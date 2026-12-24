@@ -1,0 +1,1 @@
+ALTER TABLE "outbound_bookings" ADD COLUMN "guest_phone" text;

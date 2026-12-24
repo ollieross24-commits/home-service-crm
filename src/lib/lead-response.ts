@@ -58,9 +58,17 @@ export function matchMissedTemplate(transcript: string | null | undefined): Miss
   return best?.tpl ?? MISSED_TEMPLATES[1];
 }
 
+/** A caller's number can be faked, so what they said is never a way to text somebody else a link from this business. */
+const noLinks = (s: string | null | undefined) =>
+  (s ?? "")
+    .replace(/(?:https?:\/\/|www\.)\S*/gi, "")
+    .replace(/\b[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}(?:\/\S*)?/gi, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
 /** First sentence-ish chunk of a transcript, short enough to quote in a text. */
 export function voicemailExcerpt(transcript: string | null | undefined, max = 140): string {
-  const t = (transcript ?? "").replace(/\s+/g, " ").trim();
+  const t = noLinks(transcript);
   if (!t) return "";
   if (t.length <= max) return t;
   const cut = t.slice(0, max);
@@ -71,7 +79,7 @@ export function voicemailExcerpt(transcript: string | null | undefined, max = 14
 /** The text to send for a missed call. A template that quotes the voicemail falls back to "general" when there isn't one. */
 export function composeMissedText(s: NonNullable<LeadResponseSettings["missed"]>, vars: { company: string; transcript?: string | null; summary?: string | null }) {
   const excerpt = s.useVoicemail ? voicemailExcerpt(vars.transcript) : "";
-  const summary = s.useVoicemail ? (vars.summary ?? "").replace(/\s+/g, " ").trim().slice(0, 160) : "";
+  const summary = s.useVoicemail ? noLinks(vars.summary).slice(0, 160) : "";
   let body: string;
   let used: string;
   if (s.template === "custom" && s.custom.trim()) {

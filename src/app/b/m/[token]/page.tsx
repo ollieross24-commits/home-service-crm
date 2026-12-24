@@ -8,7 +8,7 @@ import { Meeting } from "./meeting";
 export const metadata: Metadata = { title: "Your meeting", robots: { index: false }, referrer: "no-referrer" };
 
 export default async function MeetingPage({ params }: { params: Promise<{ token: string }> }) {
-  const token = decodeURIComponent((await params).token);
+  const token = (await params).token;
   const m = await meetingByToken(token);
   if (!m) notFound();
   return (

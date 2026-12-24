@@ -62,6 +62,8 @@ export const outboundBookings = pgTable(
     /** booked | done | no_show | canceled | blocked */
     status: text("status").notNull().default("booked"),
     answers: jsonb("answers").$type<{ label: string; answer: string }[]>().notNull().default([]),
+    /** The number they typed for this meeting. The prospect's own record can hold a different one. */
+    guestPhone: text("guest_phone"),
     /** They ticked the box to get reminders by text. */
     textOk: boolean("text_ok").notNull().default(false),
     /** page | team */

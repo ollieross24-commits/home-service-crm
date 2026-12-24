@@ -10,6 +10,7 @@ import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { formatMoney } from "@/lib/money";
 import { OUTCOMES, OUTCOME_INFO, type Outcome } from "@/lib/outbound";
 import { REPORT_DAYS, readDays } from "@/lib/outbound-reports";
+import { can } from "@/server/domain/_core/actor";
 import { requireOutboundPage } from "../gate";
 import { Overview } from "./overview";
 
@@ -22,7 +23,8 @@ const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : "�
 export default async function OutboundReportsPage({ searchParams }: { searchParams: Promise<{ days?: string; who?: string }> }) {
   const [sp, actor] = await Promise.all([searchParams, requireOutboundPage("leads.view")]);
   const days = readDays(sp.days);
-  const owners = await listOwners(actor);
+  const all = can(actor, "reports.view");
+  const owners = all ? await listOwners(actor) : [];
   const who = owners.find((o) => o.id === sp.who) ?? null;
   const r = await outboundReport(actor, days, who?.id ?? null);
   const money = (c: number) => formatMoney(c, actor.currency, { showCents: false });
@@ -33,6 +35,7 @@ export default async function OutboundReportsPage({ searchParams }: { searchPara
     <>
       <PageHeader
         title="Outbound reports"
+        description={all ? undefined : "These are your own numbers."}
         actions={
           <Suspense>
             <UrlSelect param="days" label="Days" options={REPORT_DAYS.map((d) => ({ value: d === 30 ? "" : String(d), label: d === 365 ? "Last 12 months" : `Last ${d} days` }))} />
@@ -72,7 +75,7 @@ export default async function OutboundReportsPage({ searchParams }: { searchPara
             <Numbers head={["Campaign", "People", "Meetings", "Won", "Monthly value"]} rows={r.ads.map((a) => ({ key: `${a.source}|${a.campaign}`, cells: [[a.campaign || "No campaign name", a.source].filter(Boolean).join(", "), a.people, a.meetings, a.won, Number(a.monthly) ? money(Number(a.monthly)) : "–"] }))} />
           </Card>
         )}
-        {r.team.length > 0 && (
+        {all && r.team.length > 0 && (
           <Card>
             <CardHeader title="Your team" />
             <Numbers head={["Person", "Calls", "Reached", "Meetings", "Won", "Monthly value"]} rows={r.team.map((t) => ({ key: t.id, cells: [t.name, t.calls, pct(t.reached, t.calls), t.meetings, t.won, t.monthly ? money(t.monthly) : "–"] }))} />

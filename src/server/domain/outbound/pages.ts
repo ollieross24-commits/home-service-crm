@@ -6,7 +6,7 @@ import { outboundBookingTypes, outboundImages, outboundPageDays, outboundPages, 
 import { systemDb, withSystemTenant, type Tx } from "@/server/db/client";
 import { scheduleEventProcessing } from "@/server/events/schedule";
 import { sniffType } from "@/server/integrations/storage";
-import { signId } from "@/server/security/signed";
+import { signBrief } from "@/server/security/signed";
 import { RECORD_KINDS, answerProblem, blockInput, formInput, pageProblem, showsForm, styleInput, type Block, type PageForm } from "@/lib/landing-pages";
 import { normalizePhone } from "@/lib/phone";
 import { slugify } from "@/lib/utils";
@@ -264,7 +264,8 @@ export async function submitPage(slug: string, raw: z.input<typeof submitInput>)
   if (page.form.after === "url" && page.form.url) return { go: page.form.url };
   if (done.next) return { go: `/l/${done.next.slug}` };
   // The booking page fills in what we know about a person. Only somebody we just met can be sent there known:
-  // otherwise typing a stranger's email here would show that stranger's details.
-  if (done.book) return { go: `/b/${done.book.slug}${done.isNew ? `?p=${signId("book", done.p.id)}` : ""}` };
+  // otherwise typing a stranger's email here would show that stranger's details. The link soon stops working, because
+  // the record can fill up later with things this visitor never typed.
+  if (done.book) return { go: `/b/${done.book.slug}${done.isNew ? `?p=${signBrief("book-next", done.p.id)}` : ""}` };
   return { thanks: { title: page.form.thanksTitle || "Thanks, we got it", body: page.form.thanksBody } };
 }

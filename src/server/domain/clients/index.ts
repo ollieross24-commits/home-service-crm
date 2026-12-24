@@ -373,7 +373,7 @@ export async function publicPlan(slug: string) {
     .select({ p: clientPlans, agency: organizations.name, logoUrl: organizations.logoUrl, color: organizations.branding })
     .from(clientPlans)
     .innerJoin(organizations, eq(organizations.id, clientPlans.organizationId))
-    .where(and(eq(clientPlans.slug, slug), eq(clientPlans.selfServe, true), isNull(clientPlans.archivedAt), isNull(organizations.deletedAt)));
+    .where(and(eq(clientPlans.slug, slug), eq(clientPlans.selfServe, true), isNull(clientPlans.archivedAt), isNull(organizations.deletedAt), isNull(organizations.suspendedAt), eq(organizations.billingStatus, "exempt"), sql`'agency' = any(${organizations.industries})`));
   return p ?? null;
 }
 

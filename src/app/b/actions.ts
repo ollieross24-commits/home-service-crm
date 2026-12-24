@@ -25,7 +25,9 @@ export async function bookAction(slug: string, v: Guest & { site?: string }): Pr
     // Only a robot fills in the hidden box.
     if (v.site) return { ok: true, at: Date.now(), data: { token: null } };
     const email = String(v.email ?? "").trim().toLowerCase();
-    if (!(await rateLimit(`book:${await ip()}`, 10, 3600)) || !(await rateLimit(`book:to:${email.slice(0, 200)}`, 5, 86400))) throw precondition("That's a lot of bookings. Try again later, or call us.");
+    const phone = String(v.phone ?? "").replace(/\D/g, "").slice(-10);
+    const ok = (await rateLimit(`book:${await ip()}`, 10, 3600)) && (await rateLimit(`book:to:${email.slice(0, 200)}`, 5, 86400)) && (!phone || (await rateLimit(`book:to:${phone}`, 5, 86400))) && (await rateLimit(`book:all:${String(slug).slice(0, 80)}`, 60, 3600));
+    if (!ok) throw precondition("That's a lot of bookings. Try again later, or call us.");
     try {
       return { ok: true, at: Date.now(), data: await bookPublic(String(slug), v) };
     } catch (e) {

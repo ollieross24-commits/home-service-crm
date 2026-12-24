@@ -6,7 +6,7 @@ import { z } from "zod";
 import type { Tx } from "@/server/db/client";
 import { CONNECT_OUTCOMES } from "@/lib/outbound";
 import { bucketsOf, type ReportDays } from "@/lib/outbound-reports";
-import type { Actor } from "../_core/actor";
+import { can, type Actor } from "../_core/actor";
 import { agencyQuery } from "./gate";
 
 /** The numbers behind outbound. Everything is counted from what was logged, for the days asked and the same stretch before. */
@@ -31,7 +31,8 @@ export const outboundReport = (actor: Actor, days: ReportDays, who: string | nul
   agencyQuery(actor, "leads.view", async (tx) => {
     const org = actor.organizationId;
     const tz = actor.timezone;
-    const mine = who && z.uuid().safeParse(who).success ? who : null;
+    // Everyone's numbers are for people who may see reports. A caller sees their own.
+    const mine = !can(actor, "reports.view") ? actor.userId ?? "none" : who && z.uuid().safeParse(who).success ? who : null;
     const tomorrow = addDays(startOfDay(new TZDate(new Date().getTime(), tz)), 1);
     const from = addDays(tomorrow, -days);
     const before = addDays(from, -days);

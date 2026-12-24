@@ -1,7 +1,7 @@
 import "server-only";
 import { z } from "zod";
-import { and, asc, desc, eq, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
-import { memberships, outboundActivity, outboundCalls, outboundDeals, outboundFields, outboundLists, outboundNotes, outboundProspects, outboundViews, tasks, user } from "@/server/db/schema";
+import { and, asc, desc, eq, inArray, isNull, ne, or, sql, type SQL } from "drizzle-orm";
+import { memberships, outboundActivity, outboundCalls, outboundDeals, outboundFields, outboundLists, outboundNotes, outboundProposals, outboundProspects, outboundViews, tasks, user } from "@/server/db/schema";
 import type { Tx } from "@/server/db/client";
 import { defineCommand } from "../_core/command";
 import { assertCan, type Actor } from "../_core/actor";
@@ -315,8 +315,11 @@ export const bulkUpdate = defineCommand({
         const rows = await tx.select({ id: P.id }).from(P).where(and(where, sql`not ${hasOpenDeal}`));
         for (const r of rows) await insertDeal(ctx, { prospectId: r.id, pipelineId: c.pipelineId, stageId: c.stageId });
         changed += rows.length;
-      } else if (c.do === "delete") changed += (await tx.delete(P).where(where).returning({ id: P.id })).length;
-      else {
+      } else if (c.do === "delete") {
+        // Same as deleting one: a signed proposal is a record of what was agreed, so it stays.
+        await tx.delete(outboundProposals).where(and(eq(outboundProposals.organizationId, actor.organizationId), inArray(outboundProposals.prospectId, ids.slice(i, i + 500)), ne(outboundProposals.status, "signed")));
+        changed += (await tx.delete(P).where(where).returning({ id: P.id })).length;
+      } else {
         const set = c.do === "list" ? { listId: c.listId } : c.do === "owner" ? { ownerId: c.ownerId } : { dnc: true, nextCallAt: null };
         changed += (await tx.update(P).set(set).where(where).returning({ id: P.id })).length;
       }

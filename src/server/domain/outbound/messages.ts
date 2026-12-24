@@ -15,7 +15,7 @@ import { defineCommand } from "../_core/command";
 import { systemActor, type Actor } from "../_core/actor";
 import { invalid, notFound, precondition } from "../_core/errors";
 import { sendSms } from "../inbox";
-import { agencyQuery, assertAgency, getProspect, recordActivity, visitorCtx, type Prospect } from "./gate";
+import { agencyQuery, assertAgency, getProspect, isLiveAgency, recordActivity, visitorCtx, type Prospect } from "./gate";
 import { changeTags, targetIds, targetInput } from "./contacts";
 
 /**
@@ -166,7 +166,7 @@ export async function deliverMessage(id: string, now = new Date()): Promise<Sent
   try {
     const found = await db.select({ p: outboundProspects, org: organizations }).from(outboundProspects).innerJoin(organizations, eq(organizations.id, outboundProspects.organizationId)).where(eq(outboundProspects.id, m.prospectId));
     const { p, org } = found[0] ?? {};
-    if (!p || !org || org.deletedAt || org.suspendedAt) return end("skipped", "The prospect or business is gone");
+    if (!p || !org || !isLiveAgency(org)) return end("skipped", "The prospect or business is gone");
     // They may have said stop since this was written.
     const gate = mayMessage(m.channel as Channel, m.source as MessageSource, p, now);
     if (!gate.ok) return end("skipped", gate.reason);

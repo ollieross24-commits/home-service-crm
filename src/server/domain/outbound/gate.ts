@@ -71,8 +71,10 @@ export function visitorCtx(tx: Tx, organizationId: string, userId: string | null
   return { tx, actor: { organizationId, userId }, emit: async (e) => void (await tx.insert(domainEvents).values({ organizationId, type: e.type, entityType: e.entityType, entityId: e.entityId, payload: e.payload ?? {}, actorUserId: userId })) };
 }
 
+export const isLiveAgency = (o: typeof organizations.$inferSelect) => !o.deletedAt && !o.suspendedAt && o.industries.includes("agency") && o.billingStatus === "exempt";
+
 /** The live agency behind a public page, or null when it's closed, suspended or not an agency. */
 export async function liveAgency(tx: Tx, organizationId: string) {
   const [o] = await tx.select().from(organizations).where(eq(organizations.id, organizationId));
-  return o && !o.deletedAt && !o.suspendedAt && o.industries.includes("agency") && o.billingStatus === "exempt" ? o : null;
+  return o && isLiveAgency(o) ? o : null;
 }

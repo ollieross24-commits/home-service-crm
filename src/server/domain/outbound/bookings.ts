@@ -5,11 +5,11 @@ import { and, asc, desc, eq, gt, gte, inArray, lt, ne, sql } from "drizzle-orm";
 import { memberships, organizations, outboundBookingTypes, outboundBookings, outboundMessages, outboundProspects, user } from "@/server/db/schema";
 import { systemDb, withSystemTenant, type Tx } from "@/server/db/client";
 import { scheduleEventProcessing } from "@/server/events/schedule";
-import { readSignedId, signId } from "@/server/security/signed";
+import { readBrief, readSignedId, signId } from "@/server/security/signed";
 import { appUrl } from "@/lib/app-url";
 import { formatInTz } from "@/lib/dates";
 import { buildIcs } from "@/lib/ics";
-import { formatPhone } from "@/lib/phone";
+import { formatPhone, normalizePhone } from "@/lib/phone";
 import { DAYS, MEET_HOW, dayKey, isFree, openStarts, validZone, type Hours, type SlotRules } from "@/lib/booking-slots";
 import { slugify } from "@/lib/utils";
 import { defineCommand } from "../_core/command";
@@ -18,7 +18,7 @@ import { DomainError, invalid, notFound, precondition } from "../_core/errors";
 import { notifyUser } from "../notifications";
 import { agencyQuery, assertAgency, assertMember, getProspect, liveAgency, recordActivity, visitorCtx, type Emit, type Prospect } from "./gate";
 import { setLifecycle } from "./deals";
-import { intakeProspect } from "./intake";
+import { intakeProspect, plainName } from "./intake";
 import { deliverMessage, queueMessage } from "./messages";
 
 /** Booking pages. A prospect picks a time, a person who is free gets the meeting, and both are told. */
@@ -148,12 +148,15 @@ const range = (from: string, to: string) => {
   return [a, b] as const;
 };
 
+/** Who a personal booking link is for: one from our message, or the short-lived one a form hands on. */
+const whoFrom = (token: string | null | undefined) => (token ? (readSignedId("book", token) ?? readBrief("book-next", token)) : null);
+
 /** The booking page, and what we already know about the person when they came from our message. */
 export async function publicBookingPage(slug: string, prospectToken?: string | null) {
   const db = systemDb() as unknown as Tx;
   const f = await typeBySlug(db, slug);
   if (!f) return null;
-  const pid = prospectToken ? readSignedId("book", prospectToken) : null;
+  const pid = whoFrom(prospectToken);
   const [p] = pid ? await db.select({ name: outboundProspects.contactName, email: outboundProspects.email, phone: outboundProspects.phone, company: outboundProspects.company }).from(outboundProspects).where(and(eq(outboundProspects.id, pid), eq(outboundProspects.organizationId, f.org.id))) : [];
   return { type: { slug: f.t.slug, name: f.t.name, description: f.t.description, minutes: f.t.minutes, how: f.t.how, questions: f.t.questions, texts: f.t.reminders.some((r) => r.channel === "sms"), horizonDays: f.t.horizonDays }, org: { name: f.org.name, timezone: f.org.timezone, logoUrl: f.org.logoData ? `/api/logo/${f.org.id}` : f.org.logoUrl }, known: p ?? null };
 }
@@ -195,14 +198,14 @@ const whenWords = (d: Date, tz: string) => `${formatInTz(d, tz, "EEEE, MMMM d 'a
 const flat = (s: string | null) => (s ?? "").replaceAll("{{", "{ {");
 const TAKEN = "Someone just took that time. Pick another one.";
 
-function whereLine(b: Pick<Booking, "how" | "place">, p: Pick<Prospect, "phone">) {
+function whereLine(b: Pick<Booking, "how" | "place" | "guestPhone">) {
   if (b.how === "video") return `Join here: ${flat(b.place)}`;
   if (b.how === "in_person") return `Where: ${flat(b.place)}`;
-  return p.phone ? `We'll call you at ${formatPhone(p.phone)}.` : "We'll call you.";
+  return b.guestPhone ? `We'll call you at ${formatPhone(b.guestPhone)}.` : "We'll call you.";
 }
 
 /** Books a time that has just been checked. Two people racing for it: the database lets one through. */
-async function insertBooking(ctx: Ctx, t: BookingType, org: typeof organizations.$inferSelect, p: Prospect, v: { at: Date; hostId?: string; timezone: string; answers: { label: string; answer: string }[]; textOk: boolean; source: "page" | "team"; anyNotice?: boolean }): Promise<Booking> {
+async function insertBooking(ctx: Ctx, t: BookingType, org: typeof organizations.$inferSelect, p: Prospect, v: { at: Date; hostId?: string; timezone: string; answers: { label: string; answer: string }[]; phone: string | null; textOk: boolean; source: "page" | "team"; anyNotice?: boolean; note?: string }): Promise<Booking> {
   await ctx.tx.select({ id: T.id }).from(T).where(eq(T.id, t.id)).for("update");
   const free = (await freeTimes(ctx.tx, t, org.timezone, v.at, new Date(v.at.getTime() + 60_000), new Date(), { anyNotice: v.anyNotice })).get(v.at.getTime()) ?? [];
   const could = v.hostId ? free.filter((h) => h === v.hostId) : free;
@@ -212,11 +215,11 @@ async function insertBooking(ctx: Ctx, t: BookingType, org: typeof organizations
   const host = p.ownerId && could.includes(p.ownerId) ? p.ownerId : [...could].sort((a, b) => (load.get(a) ?? 0) - (load.get(b) ?? 0))[0];
   const [b] = await ctx.tx
     .insert(B)
-    .values({ organizationId: org.id, typeId: t.id, prospectId: p.id, hostId: host, title: t.name, startsAt: v.at, endsAt: new Date(v.at.getTime() + t.minutes * 60_000), how: t.how, place: t.place, guestTimezone: v.timezone, answers: v.answers, textOk: v.textOk, source: v.source })
+    .values({ organizationId: org.id, typeId: t.id, prospectId: p.id, hostId: host, title: t.name, startsAt: v.at, endsAt: new Date(v.at.getTime() + t.minutes * 60_000), how: t.how, place: t.place, guestTimezone: v.timezone, answers: v.answers, guestPhone: v.phone, textOk: v.textOk, source: v.source })
     .returning();
   await setLifecycle(ctx, p.id, "meeting");
   await ctx.tx.update(outboundProspects).set({ nextCallAt: null, ...(p.ownerId ? {} : { ownerId: host }) }).where(eq(outboundProspects.id, p.id));
-  await recordActivity(ctx.tx, ctx.actor, p.id, { kind: "booking", title: `Booked ${t.name}`, detail: [whenWords(v.at, org.timezone), ...v.answers.map((a) => `${a.label}: ${a.answer}`)].join("\n"), link: "/outbound/bookings" });
+  await recordActivity(ctx.tx, ctx.actor, p.id, { kind: "booking", title: `Booked ${t.name}`, detail: [whenWords(v.at, org.timezone), ...v.answers.map((a) => `${a.label}: ${a.answer}`), v.note].filter(Boolean).join("\n"), link: "/outbound/bookings" });
   await ctx.emit({ type: "outbound.booked", entityType: "outbound_prospect", entityId: p.id, payload: { bookingId: b.id, typeId: t.id } });
   return b;
 }
@@ -230,13 +233,13 @@ async function queueNotices(ctx: Ctx, b: Booking, p: Prospect, reminders: Bookin
   const link = manageUrl(b.id);
   const mine = { source: "booking" as const, bookingId: b.id };
   const now: string[] = [];
-  const first = await queueMessage(ctx, p, { ...mine, channel: "email", subject: `${kind === "booked" ? "Booked" : "Moved"}: ${title}, ${formatInTz(b.startsAt, tz, "EEE MMM d, h:mm a")}`, body: `Hi {{first_name}},\n\n${kind === "booked" ? "You're booked" : "Your new time is set"}: ${title}${withWho}.\n${at}\n\n${whereLine(b, p)}\n\nMove or cancel it, or add it to your calendar: ${link}` });
+  const first = await queueMessage(ctx, p, { ...mine, channel: "email", subject: `${kind === "booked" ? "Booked" : "Moved"}: ${title}, ${formatInTz(b.startsAt, tz, "EEE MMM d, h:mm a")}`, body: `Hi {{first_name}},\n\n${kind === "booked" ? "You're booked" : "Your new time is set"}: ${title}${withWho}.\n${at}\n\n${whereLine(b)}\n\nMove or cancel it, or add it to your calendar: ${link}` });
   if ("id" in first) now.push(first.id);
   for (const r of reminders) {
     const sendAt = new Date(b.startsAt.getTime() - r.minutes * 60_000);
     // Booked closer than the reminder: the confirmation is the reminder.
     if (sendAt.getTime() < Date.now() + 10 * 60_000 || (r.channel === "sms" && !b.textOk)) continue;
-    if (r.channel === "email") await queueMessage(ctx, p, { ...mine, channel: "email", sendAt, subject: `Reminder: ${title}, ${formatInTz(b.startsAt, tz, "EEE h:mm a")}`, body: `Hi {{first_name}},\n\nA reminder of ${title}${withWho}.\n${at}\n\n${whereLine(b, p)}\n\nNeed to move or cancel it? ${link}` });
+    if (r.channel === "email") await queueMessage(ctx, p, { ...mine, channel: "email", sendAt, subject: `Reminder: ${title}, ${formatInTz(b.startsAt, tz, "EEE h:mm a")}`, body: `Hi {{first_name}},\n\nA reminder of ${title}${withWho}.\n${at}\n\n${whereLine(b)}\n\nNeed to move or cancel it? ${link}` });
     else await queueMessage(ctx, p, { ...mine, channel: "sms", sendAt, body: `Reminder from {{my_company}}: ${title}, ${formatInTz(b.startsAt, tz, "EEE MMM d 'at' h:mm a")}. Move or cancel: ${link}` });
   }
   return now;
@@ -275,12 +278,16 @@ export async function bookPublic(slug: string, raw: z.input<typeof publicBooking
   const gap = answers.find((a) => a.q.required && !a.answer);
   if (gap) throw invalid(`Answer "${gap.label}"`, { [`q_${gap.q.id}`]: ["This one is needed"] });
   const tz = validZone(v.timezone) ? v.timezone : org.timezone;
-  const pid = v.prospect ? readSignedId("book", v.prospect) : null;
+  const pid = whoFrom(v.prospect);
+  const phone = normalizePhone(v.phone);
   const done = await withSystemTenant({ organizationId: org.id, userId: null }, async (tx) => {
     const ctx = visitorCtx(tx, org.id);
     const [known] = pid ? await tx.select().from(outboundProspects).where(and(eq(outboundProspects.id, pid), eq(outboundProspects.organizationId, org.id))).for("update") : [];
     const { prospect: p } = await intakeProspect(ctx, { name: v.name, company: v.company, email: v.email, phone: v.phone, timezone: tz, source: `Booking page: ${t.name}`, consentNote: `Booked ${t.name}` }, known);
-    const b = await insertBooking(ctx, t, org, p, { at: v.at, timezone: tz, answers: answers.filter((a) => a.answer).map(({ label, answer }) => ({ label, answer })), textOk: v.textOk && !!p.phone, source: "page" });
+    // What they typed never replaces the record, so the person taking the meeting is told where the two differ.
+    const typed = [plainName(v.name) !== p.contactName ? plainName(v.name) : null, v.email.toLowerCase() !== p.email?.toLowerCase() ? v.email : null, phone && phone !== p.phone ? formatPhone(phone) : null].filter(Boolean);
+    // Reminders go to the number on record. Somebody else's number never said yes to them.
+    const b = await insertBooking(ctx, t, org, p, { at: v.at, timezone: tz, answers: answers.filter((a) => a.answer).map(({ label, answer }) => ({ label, answer })), phone, textOk: v.textOk && !!phone && phone === p.phone, source: "page", note: typed.length ? `Typed on the booking page, different from this record: ${typed.join(", ")}` : undefined });
     return { b, p, ids: await queueNotices(ctx, b, p, t.reminders, await nameOf(tx, b.hostId), "booked") };
   });
   scheduleEventProcessing();
@@ -300,7 +307,7 @@ const teamBook = defineCommand({
     const [t] = await ctx.tx.select().from(T).where(and(eq(T.id, v.typeId), eq(T.organizationId, ctx.actor.organizationId)));
     if (!t) throw notFound("Meeting type");
     const [org] = await ctx.tx.select().from(organizations).where(eq(organizations.id, ctx.actor.organizationId));
-    const b = await insertBooking(ctx, t, org, p, { at: v.at, timezone: p.timezone ?? org.timezone, answers: [], textOk: v.textOk && !!p.phone, source: "team", anyNotice: true });
+    const b = await insertBooking(ctx, t, org, p, { at: v.at, timezone: p.timezone ?? org.timezone, answers: [], phone: p.phone, textOk: v.textOk && !!p.phone, source: "team", anyNotice: true });
     return { b, name: p.contactName ?? p.company, ids: await queueNotices(ctx, b, p, t.reminders, await nameOf(ctx.tx, b.hostId), "booked") };
   },
 });
@@ -317,11 +324,11 @@ export async function meetingByToken(token: string) {
   const id = readSignedId("meeting", token);
   if (!id) return null;
   const db = systemDb();
-  const [r] = await db.select({ b: B, org: organizations, host: user.name, p: { name: outboundProspects.contactName, phone: outboundProspects.phone } }).from(B).innerJoin(organizations, eq(organizations.id, B.organizationId)).leftJoin(user, eq(user.id, B.hostId)).leftJoin(outboundProspects, eq(outboundProspects.id, B.prospectId)).where(and(eq(B.id, id), ne(B.status, "blocked")));
+  const [r] = await db.select({ b: B, org: organizations, host: user.name }).from(B).innerJoin(organizations, eq(organizations.id, B.organizationId)).leftJoin(user, eq(user.id, B.hostId)).where(and(eq(B.id, id), ne(B.status, "blocked")));
   if (!r || r.org.deletedAt) return null;
   const [t] = r.b.typeId ? await db.select({ active: T.active, slug: T.slug }).from(T).where(eq(T.id, r.b.typeId)) : [];
   const { b } = r;
-  return { id: b.id, title: b.title, startsAt: b.startsAt, endsAt: b.endsAt, how: b.how as keyof typeof MEET_HOW, place: b.place, status: b.status, timezone: b.guestTimezone ?? r.org.timezone, host: r.host, orgName: r.org.name, orgPhone: r.org.phone, logoUrl: r.org.logoData ? `/api/logo/${r.org.id}` : r.org.logoUrl, phone: r.p?.phone ?? null, canMove: !!t && b.status === "booked" && b.startsAt > new Date(), again: t?.active ? t.slug : null };
+  return { id: b.id, title: b.title, startsAt: b.startsAt, endsAt: b.endsAt, how: b.how as keyof typeof MEET_HOW, place: b.place, status: b.status, timezone: b.guestTimezone ?? r.org.timezone, host: r.host, orgName: r.org.name, orgPhone: r.org.phone, logoUrl: r.org.logoData ? `/api/logo/${r.org.id}` : r.org.logoUrl, phone: b.guestPhone, canMove: !!t && b.status === "booked" && b.startsAt > new Date(), again: t?.active ? t.slug : null };
 }
 
 export async function meetingIcs(token: string): Promise<string | null> {
@@ -433,7 +440,7 @@ export const unblockTime = defineCommand({
 
 // ---- Lists ----
 
-const listed = { id: B.id, title: B.title, startsAt: B.startsAt, endsAt: B.endsAt, how: B.how, place: B.place, status: B.status, answers: B.answers, cancelReason: B.cancelReason, typeId: B.typeId, hostId: B.hostId, host: user.name, prospectId: B.prospectId, company: outboundProspects.company, contactName: outboundProspects.contactName, phone: outboundProspects.phone };
+const listed = { id: B.id, title: B.title, startsAt: B.startsAt, endsAt: B.endsAt, how: B.how, place: B.place, status: B.status, answers: B.answers, cancelReason: B.cancelReason, typeId: B.typeId, hostId: B.hostId, host: user.name, prospectId: B.prospectId, company: outboundProspects.company, contactName: outboundProspects.contactName, phone: sql<string | null>`coalesce(${B.guestPhone}, ${outboundProspects.phone})` };
 export const listBookings = (actor: Actor) =>
   agencyQuery(actor, "leads.view", async (tx) => {
     const base = () => tx.select(listed).from(B).leftJoin(outboundProspects, eq(outboundProspects.id, B.prospectId)).leftJoin(user, eq(user.id, B.hostId));

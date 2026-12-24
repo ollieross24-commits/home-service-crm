@@ -84,7 +84,7 @@ export function LeadResponseForm({ initial, canEdit, textingReady, receivingCall
               <Switch checked={c.alert.email} onCheckedChange={(v) => set("alert", { email: v })} disabled={!canEdit} aria-label="Email me" />
             </label>
             {c.alert.email && <Input type="email" placeholder="you@yourbusiness.com" value={c.alert.emailTo} onChange={(e) => set("alert", { emailTo: e.target.value })} disabled={!canEdit} aria-label="Your email" />}
-            {c.alert.email && !emailReady && <p className="text-[12.5px] text-muted-foreground">Email isn't connected yet, so these are logged but not delivered. Set it up under Integrations.</p>}
+            {c.alert.email && !emailReady && <p className="text-[12.5px] text-muted-foreground">Email isn&apos;t connected yet, so these are logged but not delivered. Set it up under Integrations.</p>}
           </Row>
 
           <hr className="border-border" />
@@ -115,7 +115,7 @@ export function LeadResponseForm({ initial, canEdit, textingReady, receivingCall
             <p className="text-[12.5px] text-muted-foreground">Does Quo already send its own auto-reply to missed calls? Turn that off in Quo first, or callers get two texts.</p>
             {!receivingCalls && (
               <div className="space-y-2 rounded-md bg-surface-2 px-3 py-2 text-[12.5px]">
-                <p>Squall hears about missed calls through Quo, and call events aren't on yet. Voicemail and Sona transcripts need a Quo Business or Scale plan.</p>
+                <p>Squall hears about missed calls through Quo, and call events aren&apos;t on yet. Voicemail and Sona transcripts need a Quo Business or Scale plan.</p>
                 {quoOwn ? <Button type="button" size="sm" onClick={enableCalls} disabled={pending || !canEdit}>Turn on call events</Button> : <Link href="/settings/integrations" className="text-primary hover:underline">Connect your Quo account under Integrations</Link>}
               </div>
             )}
@@ -150,10 +150,10 @@ export function LeadResponseForm({ initial, canEdit, textingReady, receivingCall
               </Select>
             </label>
             <div className="rounded-md bg-surface-2 px-3 py-2 text-[13px]">
-              <p className="mb-1 flex items-center gap-1.5 text-[12px] font-medium text-muted-foreground"><Phone className="size-3.5" /> Example, if they said "{SAMPLE_VOICEMAIL}"</p>
+              <p className="mb-1 flex items-center gap-1.5 text-[12px] font-medium text-muted-foreground"><Phone className="size-3.5" /> Example, if they said &ldquo;{SAMPLE_VOICEMAIL}&rdquo;</p>
               {preview.text}
             </div>
-            <p className="text-[12.5px] text-muted-foreground">Each caller gets one text a day. Nothing is sent if you already texted or called them back, or if it's one of your own numbers.</p>
+            <p className="text-[12.5px] text-muted-foreground">Each caller gets one text a day. Nothing is sent if you already texted or called them back, or if it&apos;s one of your own numbers.</p>
           </Row>
         </CardBody>
         {canEdit && (

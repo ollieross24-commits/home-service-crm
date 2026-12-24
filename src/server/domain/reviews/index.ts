@@ -77,7 +77,7 @@ export async function rateFromLink(slug: string, rawRating: number, opts: { ip?:
   const rating = stars.parse(rawRating);
   const org = await getRatingShop(slug);
   if (!org) throw notFound("Rating page");
-  if (!(await rateLimit(`rate-new:${org.id}:${opts.ip ?? "?"}`, 8, 3600))) throw precondition("Too many ratings from here. Please try again later.");
+  if (!(await rateLimit(`rate-new:${org.id}:${opts.ip ?? "?"}`, 8, 3600)) || !(await rateLimit(`rate-new:${org.id}`, 120, 3600))) throw precondition("Too many ratings from here. Please try again later.");
   const token = newToken();
   const now = new Date();
   const [r] = await systemDb().insert(reviewRequests).values({ organizationId: org.id, token, source: "link", rating, openedAt: now, answeredAt: now }).returning({ id: reviewRequests.id });
@@ -122,10 +122,13 @@ async function alertLow(id: string) {
   const [r] = await db.select().from(reviewRequests).where(eq(reviewRequests.id, id));
   const who = await whoIs(id);
   const title = `${who} gave you ${r.rating} ${r.rating === 1 ? "star" : "stars"}`;
-  await db
+  const [added] = await db
     .insert(tasks)
     .values({ organizationId: r.organizationId, title: `Make it right with ${who}`, description: title, dueAt: new Date(Date.now() + 86_400_000), entityType: r.customerId ? "customer" : null, entityId: r.customerId, sourceKey: `review:${id}` })
-    .onConflictDoNothing();
+    .onConflictDoNothing()
+    .returning({ id: tasks.id });
+  // Tapping back and forth between stars alerts once.
+  if (!added) return;
   await notifyMembersWithPermission(r.organizationId, "marketing.manage", { type: "review.low", title, body: "They're being asked what went wrong.", link: "/reviews" });
 }
 
