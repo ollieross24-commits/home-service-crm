@@ -23,7 +23,7 @@ import { Timeline, type Item } from "./timeline";
 type P = ProspectForm & { id: string; stage: string; dnc: boolean; attempts: number; lostReason: string | null; nextCallAt: string | null; tags: string[]; score: number; custom: Record<string, unknown>; consentBasis: string; consentNote: string; consentAt: string; dndEmail: boolean; dndSms: boolean };
 type Named = { id: string; name: string };
 
-export function ProspectView({ p, items, deals, tasks, fields, lists, owners, pipelines, allTags, tz, currency, canEdit, canDelete }: { p: P; items: Item[]; deals: DealLite[]; tasks: { id: string; title: string; who: string | null; dueAt: string | null }[]; fields: FieldDef[]; lists: Named[]; owners: Named[]; pipelines: PipelineLite[]; allTags: string[]; tz: string; currency: string; canEdit: boolean; canDelete: boolean }) {
+export function ProspectView({ p, items, deals, tasks, fields, lists, owners, pipelines, allTags, tz, currency, canEdit, canDelete, ai }: { ai: boolean; p: P; items: Item[]; deals: DealLite[]; tasks: { id: string; title: string; who: string | null; dueAt: string | null }[]; fields: FieldDef[]; lists: Named[]; owners: Named[]; pipelines: PipelineLite[]; allTags: string[]; tz: string; currency: string; canEdit: boolean; canDelete: boolean }) {
   const [deal, setDeal] = useState<DealLite | "new" | null>(null);
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -129,7 +129,7 @@ export function ProspectView({ p, items, deals, tasks, fields, lists, owners, pi
         </Card>
 
         <div className="max-lg:order-last">
-          <Timeline id={p.id} items={items} tz={tz} canEdit={canEdit} />
+          <Timeline id={p.id} items={items} tz={tz} canEdit={canEdit} ai={ai} />
         </div>
       </div>
 

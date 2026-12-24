@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import QRCode from "qrcode";
 import { requirePagePermission } from "@/server/auth/context";
+import { aiReady } from "@/server/domain/ai";
 import { can } from "@/server/domain/_core/actor";
 import { reviewOverview, shareUrl } from "@/server/domain/reviews";
 import { ReviewsView } from "./reviews-view";
@@ -28,6 +29,8 @@ export default async function ReviewsPage({ searchParams }: { searchParams: Prom
         id: r.id, who: customer ?? r.name ?? "Someone", customerId: r.customerId, jobId: r.jobId, jobNumber, rating: r.rating, comment: r.comment, wantsContact: r.wantsContact, contact: r.contact, wentToGoogle: !!r.googleAt,
         at: (r.answeredAt ?? r.createdAt).toISOString(), handledAt: r.handledAt?.toISOString() ?? null, handledBy: handledByName,
       }))}
+      ai={can(actor, "marketing.manage") && (await aiReady(actor.organizationId))}
+      canText={can(actor, "inbox.send")}
       canSend={can(actor, "marketing.send")}
       canManage={can(actor, "marketing.manage")}
       canSet={can(actor, "settings.manage")}

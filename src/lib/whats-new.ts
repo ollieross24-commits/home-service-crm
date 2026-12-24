@@ -20,6 +20,19 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-free-ai-drafts",
+    date: "2026-12-24",
+    title: "Free AI drafts",
+    summary: "Connect a free Cloudflare account and Squall can write the first draft for you. You read, change and send every one.",
+    items: [
+      "Draft a reply to a customer's text from the inbox.",
+      "Draft a text to someone who gave you fewer than 4 stars.",
+      "Sum up a prospect's history in a few sentences before you call.",
+      "On Cloudflare's free plan it stops for the day when the free allowance runs out, so there's nothing to pay.",
+    ],
+    href: "/settings/integrations",
+  },
+  {
     id: "2026-12-star-reviews",
     date: "2026-12-24",
     title: "Reviews with stars first",

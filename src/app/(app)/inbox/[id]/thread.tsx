@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, ArrowLeft, Check, CheckCheck, Clock, MessageSquarePlus, RotateCcw, Send, UserRound } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Check, CheckCheck, Clock, Loader2, MessageSquarePlus, PenLine, RotateCcw, Send, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { ActionForm, FormError, SubmitButton, useFormState } from "@/components/action-form";
 import { Badge } from "@/components/ui/badge";
@@ -10,6 +10,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
 import { Alert } from "@/components/ui/misc";
 import { cn } from "@/lib/utils";
+import { draftReplyAction } from "../../ai-actions";
 import { markReadAction, sendAction, updateConversationAction } from "../actions";
 
 type Msg = { id: string; direction: "inbound" | "outbound"; body: string; media: { url: string; type?: string }[]; status: string; error: string | null; sender: string | null; at: string; day: string };
@@ -21,7 +22,7 @@ const STATUS_ICON: Record<string, React.ReactNode> = {
   delivered: <CheckCheck className="size-3" />,
 };
 
-export function Thread({ conv, messages, canSend, members, templates }: { conv: Conv; messages: Msg[]; canSend: boolean; members: { userId: string; name: string }[]; templates: { id: string; name: string; body: string }[] }) {
+export function Thread({ conv, messages, canSend, ai, members, templates }: { conv: Conv; messages: Msg[]; canSend: boolean; ai: boolean; members: { userId: string; name: string }[]; templates: { id: string; name: string; body: string }[] }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const end = useRef<HTMLDivElement>(null);
@@ -118,14 +119,23 @@ export function Thread({ conv, messages, canSend, members, templates }: { conv: 
             <Alert tone="warning">This customer replied STOP. You can&apos;t text them until they text START.</Alert>
           </div>
         ) : (
-          <Composer conversationId={conv.id} templates={templates} />
+          <Composer conversationId={conv.id} templates={templates} ai={ai && messages.length > 0} />
         ))}
     </div>
   );
 }
 
-function Composer({ conversationId, templates }: { conversationId: string; templates: { id: string; name: string; body: string }[] }) {
+function Composer({ conversationId, templates, ai }: { conversationId: string; templates: { id: string; name: string; body: string }[]; ai: boolean }) {
   const ref = useRef<HTMLTextAreaElement>(null);
+  const [drafting, startDraft] = useTransition();
+  const draft = () =>
+    startDraft(async () => {
+      const r = await draftReplyAction(conversationId);
+      if (!r.ok || !ref.current) return void toast.error(r.message ?? "Couldn't write a draft.");
+      ref.current.value = (r.data as { text: string }).text;
+      setLen(ref.current.value.length);
+      ref.current.focus();
+    });
   const [len, setLen] = useState(0);
   return (
     <ActionForm action={sendAction} resetOnSuccess successToast={false} className="border-t border-border bg-surface p-3">
@@ -170,6 +180,11 @@ function Composer({ conversationId, templates }: { conversationId: string; templ
               </option>
             ))}
           </select>
+        )}
+        {ai && (
+          <button type="button" onClick={draft} disabled={drafting} className="inline-flex items-center gap-1 hover:text-foreground disabled:opacity-60">
+            {drafting ? <Loader2 className="size-3.5 animate-spin" /> : <PenLine className="size-3.5" />} {drafting ? "Writing" : "Draft with AI"}
+          </button>
         )}
         <Link href="/inbox/new?templates=1" className="inline-flex items-center gap-1 hover:text-foreground">
           <MessageSquarePlus className="size-3.5" /> Manage replies

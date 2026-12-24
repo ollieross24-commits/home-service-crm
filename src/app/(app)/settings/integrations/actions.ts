@@ -4,11 +4,12 @@ import { requireActor } from "@/server/auth/context";
 import { saveNumber } from "@/server/domain/inbox";
 import { setMetaPixel } from "@/server/domain/organizations";
 import { can } from "@/server/domain/_core/actor";
-import { forbidden } from "@/server/domain/_core/errors";
+import { forbidden, precondition } from "@/server/domain/_core/errors";
 import { formObject, fromResult, safeAction } from "@/server/actions/run";
 import { connectQuo, connectQuoFromSibling, disconnectQuo, saveQuoWebhookSecret } from "@/server/integrations/sms/quo-connect";
 import { checkOrgEmailDomain, removeOrgEmailDomain, setOrgEmailDomain } from "@/server/integrations/email/connect";
 import { disconnectGmail } from "@/server/integrations/email/gmail-oauth";
+import { AiError, connectAi, disconnectAi } from "@/server/integrations/ai";
 import { sendEmail } from "@/server/integrations/email";
 import { appUrl } from "@/lib/app-url";
 import type { ActionState } from "@/lib/action-state";
@@ -119,5 +120,23 @@ export async function sendBusinessTestEmailAction(): Promise<ActionState> {
     revalidatePath(PATH);
     if (r.status === "sent") return { ok: true, message: `Sent to ${a.userEmail}. Check your inbox.`, at: Date.now() };
     return { ok: false, message: r.error ?? "It wasn't sent", at: Date.now() };
+  });
+}
+
+export async function connectAiAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return safeAction(async () => {
+    const a = await manager();
+    const o = formObject(fd);
+    await connectAi(a.organizationId, a.userId, { accountId: String(o.accountId ?? ""), token: String(o.token ?? "") }).catch((e) => {
+      throw e instanceof AiError ? precondition(e.message) : e;
+    });
+    return done("AI drafts are on");
+  });
+}
+
+export async function disconnectAiAction(): Promise<ActionState> {
+  return safeAction(async () => {
+    await disconnectAi((await manager()).organizationId);
+    return done("AI drafts are off");
   });
 }

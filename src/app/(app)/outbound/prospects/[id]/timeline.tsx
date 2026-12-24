@@ -1,5 +1,6 @@
 "use client";
-import { useState } from "react";
+import { useState, useTransition } from "react";
+import { toast } from "sonner";
 import { Briefcase, CalendarCheck2, FileSignature, FileText, Link2, Mail, Merge, MessageSquare, Phone, Pin, ShieldCheck, StickyNote, Tag, Trash2, Workflow } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
@@ -7,13 +8,22 @@ import { Textarea } from "@/components/ui/input";
 import { formatInTz } from "@/lib/dates";
 import { OUTCOME_INFO, type Outcome } from "@/lib/outbound";
 import { cn } from "@/lib/utils";
+import { summarizeProspectAction } from "../../../ai-actions";
 import { addNoteAction, changeNoteAction } from "../../crm-actions";
 import { useRun } from "@/lib/use-run";
 
 export type Item = { id: string; type: "call" | "note" | "activity"; kind: string; title: string; body: string | null; who: string | null; at: string; pinned?: boolean; callbackAt?: string | null };
 const ICON: Record<string, typeof Phone> = { note: StickyNote, stage: Briefcase, deal: Briefcase, client: Briefcase, tag: Tag, consent: ShieldCheck, email: Mail, sms: MessageSquare, form: FileText, booking: CalendarCheck2, workflow: Workflow, proposal: FileSignature, click: Link2, merge: Merge };
 
-export function Timeline({ id, items, tz, canEdit }: { id: string; items: Item[]; tz: string; canEdit: boolean }) {
+export function Timeline({ id, items, tz, canEdit, ai }: { id: string; items: Item[]; tz: string; canEdit: boolean; ai: boolean }) {
+  const [brief, setBrief] = useState<string | null>(null);
+  const [reading, startRead] = useTransition();
+  const sumUp = () =>
+    startRead(async () => {
+      const r = await summarizeProspectAction(id);
+      if (r.ok) setBrief((r.data as { text: string }).text);
+      else toast.error(r.message ?? "Couldn't sum it up.");
+    });
   const { pending, run } = useRun();
   const [note, setNote] = useState("");
   const [only, setOnly] = useState<"all" | "call" | "note">("all");
@@ -29,9 +39,20 @@ export function Timeline({ id, items, tz, canEdit }: { id: string; items: Item[]
                 {l}
               </Button>
             ))}
+            {ai && items.length > 0 && (
+              <Button size="sm" variant="secondary" loading={reading} onClick={sumUp}>
+                Sum up
+              </Button>
+            )}
           </div>
         }
       />
+      {brief && (
+        <CardBody className="border-b border-border">
+          <p className="max-w-prose whitespace-pre-wrap text-[13.5px]">{brief}</p>
+          <p className="mt-1 text-[12.5px] text-muted-foreground">Written by AI from the history below. It isn&apos;t saved, so copy anything you want to keep.</p>
+        </CardBody>
+      )}
       {canEdit && (
         <CardBody className="border-b border-border">
           <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); run(() => addNoteAction(id, note), () => setNote("")); }}>

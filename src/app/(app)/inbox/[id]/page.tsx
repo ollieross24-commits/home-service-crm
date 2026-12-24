@@ -6,6 +6,7 @@ import { getConversation, listTemplates, type ConversationFilter } from "@/serve
 import { assignableMembers } from "@/server/domain/jobs";
 import { formatPhone } from "@/lib/phone";
 import { fmtTz } from "@/lib/tz-input";
+import { aiReady } from "@/server/domain/ai";
 import { InboxShell } from "../shell";
 import { Thread } from "./thread";
 
@@ -37,6 +38,7 @@ export default async function ConversationPage({ params, searchParams }: { param
           leadId: conv.c.leadId,
         }}
         canSend={can(actor, "inbox.send")}
+        ai={can(actor, "inbox.send") && (await aiReady(actor.organizationId))}
         members={members.map((m) => ({ userId: m.userId, name: m.name }))}
         templates={templates.map((t) => ({ id: t.id, name: t.name, body: t.body }))}
         messages={conv.messages.map(({ m, senderName }) => ({

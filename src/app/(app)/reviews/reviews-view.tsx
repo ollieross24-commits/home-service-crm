@@ -1,8 +1,8 @@
 "use client";
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, Copy, Download, QrCode, Send, Settings2, Star } from "lucide-react";
+import { Check, Copy, Download, MessageSquare, PenLine, QrCode, Send, Settings2, Star } from "lucide-react";
 import { toast } from "sonner";
 import { CustomerPicker, type CustomerOption } from "@/components/crm/customer-picker";
 import { Badge } from "@/components/ui/badge";
@@ -10,14 +10,15 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Dialog, DialogBody, DialogContent, DialogFooter } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
+import { Input, Textarea } from "@/components/ui/input";
 import { Alert, EmptyState, PageHeader } from "@/components/ui/misc";
 import { Checkbox, Switch } from "@/components/ui/switch";
 import { formatInTz } from "@/lib/dates";
 import { RATING_WORDS, isGood } from "@/lib/reviews";
 import { cn } from "@/lib/utils";
 import { useRun } from "@/lib/use-run";
-import { askAction, handledAction, saveReviewSettingsAction } from "./actions";
+import { draftReviewReplyAction } from "../ai-actions";
+import { askAction, handledAction, replyAction, saveReviewSettingsAction } from "./actions";
 
 type Row = { id: string; who: string; customerId: string | null; jobId: string | null; jobNumber: number | null; rating: number | null; comment: string | null; wantsContact: boolean; contact: string | null; wentToGoogle: boolean; at: string; handledAt: string | null; handledBy: string | null };
 type Show = "all" | "low" | "waiting";
@@ -30,6 +31,9 @@ type Props = {
   summary: { total: number; average: number | null; goodShare: number | null; by: { star: number; count: number }[] };
   sent: { asked: number; answered: number; google: number; open: number };
   rows: Row[];
+  /** Free AI is connected, so it can write the first draft. */
+  ai: boolean;
+  canText: boolean;
   canSend: boolean;
   canManage: boolean;
   canSet: boolean;
@@ -45,9 +49,10 @@ export function StarRow({ rating, size = "size-4" }: { rating: number; size?: st
   );
 }
 
-export function ReviewsView({ show, tz, link, qr, settings, summary, sent, rows, canSend, canManage, canSet }: Props) {
+export function ReviewsView({ show, tz, link, qr, settings, summary, sent, rows, ai, canText, canSend, canManage, canSet }: Props) {
   const { pending, run } = useRun();
   const [open, setOpen] = useState<"ask" | "share" | "settings" | null>(null);
+  const [replying, setReplying] = useState<Row | null>(null);
   const max = Math.max(1, ...summary.by.map((b) => b.count));
   const tabs: { key: Show; label: string }[] = [
     { key: "all", label: "All ratings" },
@@ -173,6 +178,11 @@ export function ReviewsView({ show, tz, link, qr, settings, summary, sent, rows,
                       {r.contact && <p className="mt-1 text-[13px]">Reach them at {r.contact}</p>}
                       {r.handledAt && <p className="mt-1 text-[12.5px] text-muted-foreground">Sorted {formatInTz(r.handledAt, tz, "MMM d")}{r.handledBy ? ` by ${r.handledBy}` : ""}</p>}
                     </div>
+                    {low && !r.handledAt && r.customerId && canText && (
+                      <Button size="sm" variant="secondary" onClick={() => setReplying(r)}>
+                        <MessageSquare /> Text back
+                      </Button>
+                    )}
                     {low && canManage && (
                       <Button size="sm" variant={r.handledAt ? "ghost" : "secondary"} disabled={pending} onClick={() => run(() => handledAction(r.id, !r.handledAt))}>
                         {r.handledAt ? "Reopen" : <><Check /> Sorted</>}
@@ -185,10 +195,47 @@ export function ReviewsView({ show, tz, link, qr, settings, summary, sent, rows,
           )}
         </Card>
       </div>
+      {replying && <ReplyDialog row={replying} ai={ai} onClose={() => setReplying(null)} />}
       {open === "ask" && <AskDialog onClose={() => setOpen(null)} />}
       {open === "share" && <ShareDialog link={link} qr={qr} onClose={() => setOpen(null)} />}
       {open === "settings" && <SettingsDialog initial={settings} onClose={() => setOpen(null)} />}
     </>
+  );
+}
+
+function ReplyDialog({ row, ai, onClose }: { row: Row; ai: boolean; onClose: () => void }) {
+  const { pending, run } = useRun();
+  const [body, setBody] = useState("");
+  const [drafting, startDraft] = useTransition();
+  const draft = () =>
+    startDraft(async () => {
+      const r = await draftReviewReplyAction(row.id);
+      if (r.ok) setBody((r.data as { text: string }).text);
+      else toast.error(r.message ?? "Couldn't write a draft.");
+    });
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent title={`Text ${row.who}`} description={row.comment ? `They said: ${row.comment}` : undefined}>
+        <DialogBody>
+          <Field label="Message" htmlFor="rr-body" required>
+            <Textarea id="rr-body" rows={5} value={body} onChange={(e) => setBody(e.target.value)} maxLength={1600} />
+          </Field>
+          {ai && (
+            <Button size="sm" variant="secondary" loading={drafting} onClick={draft}>
+              <PenLine /> Draft with AI
+            </Button>
+          )}
+        </DialogBody>
+        <DialogFooter>
+          <Button variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button loading={pending} disabled={!body.trim() || drafting} onClick={() => run(() => replyAction(row.id, body), onClose)}>
+            Send text
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 

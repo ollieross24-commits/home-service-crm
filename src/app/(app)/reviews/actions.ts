@@ -1,6 +1,6 @@
 "use server";
 import { requireActor } from "@/server/auth/context";
-import { askForReview, markHandled, saveReviewSettings } from "@/server/domain/reviews";
+import { askForReview, markHandled, replyToReview, saveReviewSettings } from "@/server/domain/reviews";
 import { fromResult, safeAction } from "@/server/actions/run";
 import { revalidatePath } from "next/cache";
 import type { ActionState } from "@/lib/action-state";
@@ -17,4 +17,10 @@ export async function handledAction(id: string, handled: boolean): Promise<Actio
 }
 export async function saveReviewSettingsAction(v: { googleReviewUrl: string; starsFirst: boolean }): Promise<ActionState> {
   return safeAction(async () => fromResult(await saveReviewSettings(await requireActor(), v), "Saved", ["/reviews", "/automations"]));
+}
+export async function replyAction(id: string, body: string): Promise<ActionState> {
+  return safeAction(async () => {
+    await replyToReview(await requireActor(), id, body);
+    return { ok: true, message: "Text sent", at: Date.now() };
+  });
 }

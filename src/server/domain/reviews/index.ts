@@ -237,3 +237,12 @@ export async function askForReview(actor: Actor, raw: z.input<typeof askInput>) 
   await db.update(reviewRequests).set({ sentAt: new Date() }).where(eq(reviewRequests.id, id));
   return { id };
 }
+
+/** A text back to someone who rated you. Goes into the inbox like any other. */
+export async function replyToReview(actor: Actor, id: string, body: string) {
+  const customerId = await query(actor, "marketing.view", async (tx) => (await tx.select({ c: reviewRequests.customerId }).from(reviewRequests).where(and(eq(reviewRequests.id, id), eq(reviewRequests.organizationId, actor.organizationId))))[0]?.c);
+  if (!customerId) throw notFound("Customer");
+  const r = await sendSms(actor, { customerId, body, category: "review_reply" });
+  if (!r.ok) throw precondition(r.error.message);
+  if (r.data.status !== "sent" && r.data.status !== "queued") throw precondition(r.data.error ?? "The text couldn't be sent");
+}

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
 import { listOutboundLists, listOwners, listPipelines, listTags, prospectDetail } from "@/server/domain/outbound";
+import { aiReady } from "@/server/domain/ai";
 import { can } from "@/server/domain/_core/actor";
 import { PageHeader } from "@/components/ui/misc";
 import { requireOutboundPage } from "../../gate";
@@ -12,7 +13,7 @@ export const metadata: Metadata = { title: "Prospect" };
 export default async function ProspectPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const actor = await requireOutboundPage("leads.view");
-  const [d, lists, owners, pipelines, tags] = await Promise.all([prospectDetail(actor, id), listOutboundLists(actor), listOwners(actor), listPipelines(actor), listTags(actor)]);
+  const [d, lists, owners, pipelines, tags, ai] = await Promise.all([prospectDetail(actor, id), listOutboundLists(actor), listOwners(actor), listPipelines(actor), listTags(actor), aiReady(actor.organizationId)]);
   const p = d.prospect;
   return (
     <>
@@ -29,6 +30,7 @@ export default async function ProspectPage({ params }: { params: Promise<{ id: s
         owners={owners}
         pipelines={pipelines}
         allTags={tags.map((t) => t.tag)}
+        ai={ai}
         fields={d.fields}
         deals={d.deals.map((x) => ({ ...x, prospectId: p.id }))}
         tasks={d.tasks.map((t) => ({ id: t.id, title: t.title, who: t.who, dueAt: t.dueAt?.toISOString() ?? null }))}

@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Dialog, DialogBody, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import type { QuoCarryOver } from "@/server/integrations/sms/quo-connect";
-import { carryOverQuoAction, checkEmailDomainAction, connectQuoAction, metaPixelAction, disconnectQuoAction, emailDomainAction, quoSecretAction, removeEmailDomainAction, disconnectGmailAction, sendBusinessTestEmailAction } from "./actions";
+import { carryOverQuoAction, checkEmailDomainAction, connectQuoAction, metaPixelAction, connectAiAction, disconnectAiAction, disconnectQuoAction, emailDomainAction, quoSecretAction, removeEmailDomainAction, disconnectGmailAction, sendBusinessTestEmailAction } from "./actions";
 
 type Quo = { connected: boolean; own: boolean; receiving: boolean; numbers: number; webhookUrl: string | null };
 
@@ -94,6 +94,61 @@ export function QuoConnect({ quo, canManage, carry }: { quo: Quo; canManage: boo
             </Dialog>
             {quo.own && (
               <RunButton run={disconnectQuoAction} variant="danger-ghost" confirm="Disconnect Quo? Texts stop sending from your numbers.">
+                Disconnect
+              </RunButton>
+            )}
+          </div>
+        )}
+      </CardBody>
+    </Card>
+  );
+}
+
+/** Free writing help. Each business uses its own Cloudflare account, so each has its own free allowance. */
+export function AiConnect({ connected, canManage }: { connected: boolean; canManage: boolean }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Card>
+      <CardHeader
+        title="AI drafts"
+        description="Drafts replies to texts and unhappy customers, and sums up a prospect before a call. You read and send every one."
+        actions={connected ? <Badge tone="success">Connected</Badge> : <Badge tone="neutral">Off</Badge>}
+      />
+      <CardBody className="space-y-3 text-[13.5px]">
+        <p className="text-muted-foreground">Runs on a free Cloudflare account. On the Workers Free plan it stops for the day when the free allowance runs out, so there&apos;s nothing to pay. What you ask it to read is sent to Cloudflare, which says it doesn&apos;t keep it or train on it.</p>
+        {canManage && (
+          <div className="flex flex-wrap gap-2">
+            <Dialog open={open} onOpenChange={setOpen}>
+              <DialogTrigger asChild>
+                <Button variant={connected ? "secondary" : "primary"}>{connected ? "Change the key" : "Connect free AI"}</Button>
+              </DialogTrigger>
+              <DialogContent title="Connect free AI" description="Takes about 3 minutes. No card needed.">
+                <ActionForm action={connectAiAction} onSuccess={() => setOpen(false)}>
+                  <DialogBody className="space-y-4 text-[13.5px]">
+                    <FormError />
+                    <ol className="list-decimal space-y-1.5 pl-5">
+                      <li>
+                        Make a free account at{" "}
+                        <a href="https://dash.cloudflare.com/sign-up" target="_blank" rel="noreferrer" className="text-primary underline">
+                          dash.cloudflare.com
+                        </a>{" "}
+                        and stay on the free plan.
+                      </li>
+                      <li>Open Workers AI, then choose Use REST API.</li>
+                      <li>Choose Create a Workers AI API Token, then Create API Token, and copy it.</li>
+                      <li>Copy the Account ID from the same page.</li>
+                    </ol>
+                    <TextField name="accountId" label="Account ID" autoComplete="off" spellCheck={false} required />
+                    <TextField name="token" label="API token" type="password" autoComplete="off" spellCheck={false} required />
+                    <div className="flex justify-end">
+                      <SubmitButton>Connect</SubmitButton>
+                    </div>
+                  </DialogBody>
+                </ActionForm>
+              </DialogContent>
+            </Dialog>
+            {connected && (
+              <RunButton run={disconnectAiAction} variant="danger-ghost" confirm="Turn off AI drafts? The key is deleted from Squall.">
                 Disconnect
               </RunButton>
             )}
