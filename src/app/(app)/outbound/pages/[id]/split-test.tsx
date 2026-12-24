@@ -27,6 +27,7 @@ export function SplitTest({ pageId, live, dirty, canEdit, tz, test, past }: { pa
       Open version B
     </Link>
   );
+  const best = test?.startedAt ? verdict({ views: test.viewsA, sent: test.sentA }, { views: test.viewsB, sent: test.sentB }) : null;
   const end = (side: Side, said: string) => run(() => endTestAction(pageId, side, said), () => { setKeep(null); setDropping(false); });
 
   return (
@@ -70,11 +71,11 @@ export function SplitTest({ pageId, live, dirty, canEdit, tz, test, past }: { pa
             {test.otherId && open(test.otherId)}
             {canEdit && (
               <>
-                <Button size="sm" variant="secondary" onClick={() => setKeep("a")}>
+                <Button size="sm" variant={best === "a" ? "primary" : "secondary"} onClick={() => setKeep("a")}>
                   Keep version A
                 </Button>
                 {test.otherId && (
-                  <Button size="sm" variant="secondary" disabled={dirty} onClick={() => setKeep("b")}>
+                  <Button size="sm" variant={best === "b" ? "primary" : "secondary"} disabled={dirty} onClick={() => setKeep("b")}>
                     Keep version B
                   </Button>
                 )}

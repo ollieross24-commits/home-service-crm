@@ -27,7 +27,7 @@ type Named = { id: string; name: string };
 type Draft = { kind: "page" | "form"; name: string; slug: string; blocks: Block[]; form: PageForm; style: PageStyle; listed: boolean; description: string; pixelId: string; tag: string; listId: string; ownerId: string };
 type Person = { id: string; prospectId: string | null; company: string | null; name: string | null; answers: { label: string; answer: string }[]; from: { source?: string; medium?: string; campaign?: string }; isNew: boolean; createdAt: string };
 
-export function Editor({ id, live, savedSlug, start, base, tz, canEdit, org, lists, owners, tags, fields, bookings, pages, stats, people, test, past, versionOf }: { id: string | null; live: boolean; savedSlug: string | null; start: Draft; base: string; tz: string; canEdit: boolean; org: ViewData["org"]; lists: Named[]; owners: Named[]; tags: string[]; fields: { key: string; label: string }[]; bookings: Named[]; pages: Named[]; stats: { views: number; sentIn: number }; people: Person[]; test: Test | null; past: PastTest[]; versionOf: Named | null }) {
+export function Editor({ id, live, savedSlug, start, base, tz, canEdit, org, lists, owners, tags, fields, bookings, pages, stats, people, test, past, versionOf }: { id: string | null; live: boolean; savedSlug: string | null; start: Draft; base: string; tz: string; canEdit: boolean; org: ViewData["org"]; lists: Named[]; owners: Named[]; tags: string[]; fields: { key: string; label: string }[]; bookings: Named[]; pages: Named[]; stats: { views: number; sentIn: number }; people: Person[]; test: Test | null; past: PastTest[]; versionOf: (Named & { running: boolean }) | null }) {
   const router = useRouter();
   const { pending, run } = useRun();
   const [v, setV] = useState(start);
@@ -156,7 +156,7 @@ export function Editor({ id, live, savedSlug, start, base, tz, canEdit, org, lis
           <Link href={`/outbound/pages/${versionOf.id}`} className="font-medium underline underline-offset-4">
             {versionOf.name}
           </Link>
-          . Change its sections, form and look here, then start the test on that page. Everything else, like the address, tag and owner, comes from there.
+          {versionOf.running ? ". Half the visitors see it now, so changing it mixes up the numbers." : ". Change its sections, form and look here, then start the test on that page. Everything else, like the address, tag and owner, comes from there."}
         </Alert>
       )}
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)]">

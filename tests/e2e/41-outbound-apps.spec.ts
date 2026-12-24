@@ -34,7 +34,7 @@ test("an app sends someone in, a workflow picks them up, and people can be sent 
 
   await page.goto("/outbound/apps");
   await expect(page.getByText(/1 came in, last .* Tag: ad lead/)).toBeVisible();
-  await expect(page.getByText("Last try failed. Send at least an email or a phone number.")).toBeVisible();
+  await expect(page.getByText("The last person had no email or phone number, so they weren't added.")).toBeVisible();
   await page.getByRole("button", { name: "Add a destination" }).click();
   await page.getByLabel("Name").fill("Lead spreadsheet");
   await page.getByLabel("Webhook address").fill("https://example.com/hook");

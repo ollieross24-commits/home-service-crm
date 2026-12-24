@@ -58,7 +58,7 @@ describe("people coming in", () => {
     const a = await createAgency(`Apps ${rnd()}`);
     const { url } = await source(a);
     for (const bad of [null, "text", [], {}, { name: "Only a name" }, { email: "not-an-email" }]) expect(await give(url, bad)).toMatchObject({ ok: false, status: 400 });
-    expect((await listApps(a.actor))[0].problem).toMatch(/email or a phone/);
+    expect((await listApps(a.actor))[0].problem).toMatch(/no email or phone/);
     expect(await people(a.organizationId)).toHaveLength(0);
   });
 

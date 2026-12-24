@@ -164,14 +164,13 @@ export async function appIn(token: string, read: () => Promise<unknown>): Promis
   const [a] = await systemDb().select().from(A).where(and(eq(A.id, id), eq(A.direction, "in")));
   if (!a || readSignedId(purpose(a.keyVersion), token) !== a.id || !(await liveAgency(systemDb() as unknown as Tx, a.organizationId))) return gone;
   if (!(await rateLimit(`app-in:${a.id}`, 120, 60)) || !(await rateLimit(`app-in:day:${a.id}`, 5000, 86400))) return { ok: false, status: 429, error: "Too many at once. Try again in a minute." };
-  const refuse = async (error: string): Promise<AppIn> => {
-    await systemDb().update(A).set({ lastAt: new Date(), problem: error }).where(eq(A.id, a.id));
-    return { ok: false, status: 400, error };
-  };
   const { known: k, rest } = readPerson(await read().catch(() => null));
   const email = k.email && z.email().max(200).safeParse(k.email.toLowerCase()).success ? k.email.toLowerCase() : null;
   const phone = normalizePhone(k.phone);
-  if (!email && !phone) return refuse("Send at least an email or a phone number.");
+  if (!email && !phone) {
+    await systemDb().update(A).set({ lastAt: new Date(), problem: "The last person had no email or phone number, so they weren't added." }).where(eq(A.id, a.id));
+    return { ok: false, status: 400, error: "Send at least an email or a phone number." };
+  }
   await withSystemTenant({ organizationId: a.organizationId, userId: null }, async (tx) => {
     const ctx = visitorCtx(tx, a.organizationId);
     const fields = await fieldsIn(tx, a.organizationId);

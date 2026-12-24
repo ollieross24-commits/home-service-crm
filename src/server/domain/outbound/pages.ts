@@ -259,8 +259,9 @@ export const pageDetail = (actor: Actor, id: string) =>
       .orderBy(desc(T.createdAt))
       .limit(10);
     const mine = tests.filter((t) => t.pageId === id);
-    const [home] = tests.some((t) => t.otherId === id) ? await tx.select({ id: G.id, name: G.name }).from(G).where(eq(G.id, tests.find((t) => t.otherId === id)!.pageId)) : [];
-    return { page, ...n, people, test: mine.find((t) => !t.endedAt) ?? null, past: mine.filter((t) => t.endedAt), versionOf: home ?? null };
+    const other = tests.find((t) => t.otherId === id);
+    const [home] = other ? await tx.select({ id: G.id, name: G.name }).from(G).where(eq(G.id, other.pageId)) : [];
+    return { page, ...n, people, test: mine.find((t) => !t.endedAt) ?? null, past: mine.filter((t) => t.endedAt), versionOf: home ? { ...home, running: !!other?.startedAt } : null };
   });
 
 // ---- What visitors see ----
