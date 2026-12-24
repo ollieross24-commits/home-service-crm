@@ -1,6 +1,6 @@
 import "server-only";
 import { and, eq } from "drizzle-orm";
-import { memberships, organizations, outboundActivity, outboundLists, outboundProspects } from "@/server/db/schema";
+import { domainEvents, memberships, organizations, outboundActivity, outboundLists, outboundProspects } from "@/server/db/schema";
 import type { Tx } from "@/server/db/client";
 import { query } from "../_core/command";
 import type { Actor } from "../_core/actor";
@@ -62,4 +62,17 @@ export type ActivityKind = "stage" | "deal" | "tag" | "consent" | "email" | "sms
 /** Adds a line to a prospect's timeline. */
 export async function recordActivity(tx: Tx, actor: Pick<Actor, "organizationId" | "userId">, prospectId: string, a: { kind: ActivityKind; title: string; detail?: string | null; link?: string | null }) {
   await tx.insert(outboundActivity).values({ organizationId: actor.organizationId, prospectId, kind: a.kind, title: a.title.slice(0, 200), detail: a.detail?.slice(0, 2000) ?? null, link: a.link ?? null, userId: actor.userId });
+}
+
+export type Emit = (e: { type: string; entityType?: string; entityId?: string; payload?: Record<string, unknown> }) => Promise<void>;
+
+/** What a command's `run` gets, for work nobody signed in started (a visitor booked, a link was tapped). */
+export function visitorCtx(tx: Tx, organizationId: string, userId: string | null = null): { tx: Tx; actor: { organizationId: string; userId: string | null }; emit: Emit } {
+  return { tx, actor: { organizationId, userId }, emit: async (e) => void (await tx.insert(domainEvents).values({ organizationId, type: e.type, entityType: e.entityType, entityId: e.entityId, payload: e.payload ?? {}, actorUserId: userId })) };
+}
+
+/** The live agency behind a public page, or null when it's closed, suspended or not an agency. */
+export async function liveAgency(tx: Tx, organizationId: string) {
+  const [o] = await tx.select().from(organizations).where(eq(organizations.id, organizationId));
+  return o && !o.deletedAt && !o.suspendedAt && o.industries.includes("agency") && o.billingStatus === "exempt" ? o : null;
 }

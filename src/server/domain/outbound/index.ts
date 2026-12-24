@@ -13,6 +13,7 @@ import { parseCsv } from "@/lib/csv";
 import { OUTCOMES, STAGES, STARTER_SCRIPTS, afterCall, callStats, bestHour, inCallingWindow, localHour, readProspectRows, timezoneForRegion, type Outcome, type Stage } from "@/lib/outbound";
 import { agencyQuery, assertAgency, assertList, getProspect } from "./gate";
 import { prospectDeals, setLifecycle } from "./deals";
+import { prospectMeetings } from "./bookings";
 import { prospectThread } from "./messages";
 import { audienceSql, fieldsIn, prospectTasks, timeline, type Audience } from "./contacts";
 
@@ -24,6 +25,7 @@ export * from "./gate";
 export * from "./deals";
 export * from "./contacts";
 export * from "./messages";
+export * from "./bookings";
 
 const phoneField = z
   .string()
@@ -274,7 +276,7 @@ export const prospectDetail = (actor: Actor, id: string) =>
   agencyQuery(actor, "leads.view", async (tx) => {
     const prospect = await getProspect(tx, actor, id);
     const org = actor.organizationId;
-    return { prospect, messages: await prospectThread(tx, org, id), deals: await prospectDeals(tx, actor, id), timeline: await timeline(tx, org, id), tasks: await prospectTasks(tx, org, id), fields: await fieldsIn(tx, org) };
+    return { prospect, messages: await prospectThread(tx, org, id), meetings: await prospectMeetings(tx, org, id), deals: await prospectDeals(tx, actor, id), timeline: await timeline(tx, org, id), tasks: await prospectTasks(tx, org, id), fields: await fieldsIn(tx, org) };
   });
 
 /**

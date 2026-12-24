@@ -12,7 +12,8 @@ export const MESSAGE_TAGS = ["first_name", "company", "city", "niche", "my_name"
 
 export const prospectVars = (p: { contactName: string | null; company: string; city: string | null; niche: string | null; custom: Record<string, unknown> }, me: { name: string | null; company: string; phone: string | null }): MessageVars => ({
   // "Hi there" reads fine when nobody knows the name. Every other gap stops the message instead.
-  first_name: firstNameOf(p.contactName) || "there",
+  // Names can come from a public form, so anything that looks like a web address isn't used either.
+  first_name: /[:/@<>{}]|\w\.\w{2}/.test(firstNameOf(p.contactName)) ? "there" : firstNameOf(p.contactName) || "there",
   company: p.company,
   city: p.city,
   niche: p.niche,

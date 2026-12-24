@@ -83,5 +83,9 @@ export async function calendarFeedFor(token: string, now: Date = new Date()): Pr
       url: `${appUrl()}/jobs/${j.id}`,
     });
   }
+  // Meetings booked on the outbound agency's booking pages. Empty for everyone else.
+  const { meetingsForFeed } = await import("../outbound/bookings");
+  for (const b of await meetingsForFeed(m.userId, m.organizationId, addDays(now, -14), addDays(now, 180)))
+    events.push({ uid: `meeting-${b.id}@squall`, start: b.startsAt, end: b.endsAt, summary: `${b.title}: ${b.contactName ?? b.company ?? "Prospect"}`, location: b.how === "phone" ? null : b.place, description: [b.company, b.phone ? `Phone: ${b.phone}` : null, `${appUrl()}/outbound/prospects/${b.prospectId}`].filter(Boolean).join("\n"), url: `${appUrl()}/outbound/prospects/${b.prospectId}` });
   return buildIcs(`${actor.organizationName} jobs`, events, now);
 }

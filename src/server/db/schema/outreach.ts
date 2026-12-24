@@ -3,6 +3,7 @@ import { index, integer, jsonb, pgTable, text, uniqueIndex, uuid } from "drizzle
 import type { ProspectRule } from "@/lib/outbound-filters";
 import { id, timestamps, tstz } from "./_helpers";
 import { user } from "./auth";
+import { outboundBookings } from "./bookings";
 import { organizations } from "./core";
 import { outboundProspects } from "./outbound";
 
@@ -40,6 +41,8 @@ export const outboundMessages = pgTable(
     organizationId: org(),
     prospectId: uuid("prospect_id").notNull().references(() => outboundProspects.id, { onDelete: "cascade" }),
     campaignId: uuid("campaign_id").references(() => outboundCampaigns.id, { onDelete: "set null" }),
+    /** The meeting a reminder is about. */
+    bookingId: uuid("booking_id").references(() => outboundBookings.id, { onDelete: "cascade" }),
     /** email | sms */
     channel: text("channel").notNull(),
     /** manual | bulk | workflow | booking | proposal. Anything but manual and booking is checked against the strict consent rules. */
@@ -64,6 +67,7 @@ export const outboundMessages = pgTable(
     index("outbound_messages_due_idx").on(t.status, t.sendAt),
     index("outbound_messages_prospect_idx").on(t.prospectId, t.createdAt),
     index("outbound_messages_campaign_idx").on(t.campaignId, t.status),
+    index("outbound_messages_booking_idx").on(t.bookingId),
     index("outbound_messages_org_sent_idx").on(t.organizationId, t.channel, t.sentAt),
   ],
 );

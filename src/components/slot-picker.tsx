@@ -1,0 +1,134 @@
+"use client";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { dayKey } from "@/lib/booking-slots";
+import { cn } from "@/lib/utils";
+
+/**
+ * A month of days, then the free times on the chosen day. `load` returns every free start between two moments; days
+ * are grouped in the time zone of the person looking, so a late call never lands on the wrong date.
+ */
+export function SlotPicker({ load, timezone, value, onPick, horizonDays = 60 }: { load: (from: string, to: string) => Promise<string[]>; timezone: string; value: string | null; onPick: (iso: string) => void; horizonDays?: number }) {
+  const today = dayKey(new Date(), timezone);
+  const [month, setMonth] = useState(today.slice(0, 7));
+  const [day, setDay] = useState<string | null>(null);
+  const [got, setGot] = useState<Record<string, string[] | "error">>({});
+  const slots = got[month];
+  const [y, m] = month.split("-").map(Number);
+  const shift = (n: number) => {
+    const d = new Date(Date.UTC(y, m - 1 + n, 1));
+    return d.toISOString().slice(0, 7);
+  };
+  const last = dayKey(new Date(Date.now() + horizonDays * 86400_000), timezone).slice(0, 7);
+
+  const fetchMonth = useCallback(async () => {
+    try {
+      // A day of slack on each side covers every time zone.
+      const from = new Date(Math.max(Date.now(), Date.UTC(y, m - 1, 0)));
+      const found = await load(from.toISOString(), new Date(Date.UTC(y, m, 2)).toISOString());
+      return found.filter((s) => dayKey(new Date(s), timezone).startsWith(month));
+    } catch {
+      return "error" as const;
+    }
+  }, [load, month, y, m, timezone]);
+  useEffect(() => {
+    let live = true;
+    void fetchMonth().then((r) => {
+      if (!live) return;
+      setGot((g) => ({ ...g, [month]: r }));
+      // Nothing left this month: open the next one instead of an empty grid.
+      if (Array.isArray(r) && !r.length && month === today.slice(0, 7) && month < last) setMonth(shift(1));
+      else if (Array.isArray(r) && r.length) setDay((d) => d ?? dayKey(new Date(r[0]), timezone));
+    });
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fetchMonth]);
+
+  const byDay = useMemo(() => {
+    const map = new Map<string, string[]>();
+    if (Array.isArray(slots)) for (const s of slots) map.set(dayKey(new Date(s), timezone), [...(map.get(dayKey(new Date(s), timezone)) ?? []), s]);
+    return map;
+  }, [slots, timezone]);
+  const lead = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7;
+  const count = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const name = new Intl.DateTimeFormat("en", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(y, m - 1, 1)));
+  const times = day ? byDay.get(day) : undefined;
+  const label = (d: string, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en", { ...o, timeZone: "UTC" }).format(new Date(`${d}T12:00:00Z`));
+
+  return (
+    <div className="grid gap-6 sm:grid-cols-[minmax(0,1fr)_11rem]">
+      <div>
+        <div className="mb-2 flex items-center justify-between">
+          <p className="text-[15px] font-medium" aria-live="polite">
+            {name}
+          </p>
+          <div className="flex">
+            <Button type="button" size="icon-sm" variant="ghost" aria-label="Previous month" disabled={month <= today.slice(0, 7)} onClick={() => { setDay(null); setMonth(shift(-1)); }}>
+              <ChevronLeft />
+            </Button>
+            <Button type="button" size="icon-sm" variant="ghost" aria-label="Next month" disabled={month >= last} onClick={() => { setDay(null); setMonth(shift(1)); }}>
+              <ChevronRight />
+            </Button>
+          </div>
+        </div>
+        <div className="grid grid-cols-7 gap-1 text-center">
+          {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => (
+            <span key={d} className="pb-1 text-[12px] text-muted-foreground">
+              {d}
+            </span>
+          ))}
+          {Array.from({ length: lead }, (_, i) => (
+            <span key={`b${i}`} />
+          ))}
+          {Array.from({ length: count }, (_, i) => {
+            const d = `${month}-${String(i + 1).padStart(2, "0")}`;
+            const open = byDay.has(d);
+            return (
+              <button
+                key={d}
+                type="button"
+                disabled={!open}
+                aria-pressed={d === day}
+                aria-label={`${label(d, { weekday: "long", month: "long", day: "numeric" })}${open ? "" : ", no times"}`}
+                onClick={() => setDay(d)}
+                className={cn("mx-auto grid size-10 place-items-center rounded-lg text-[14px] tabular-nums transition-colors", open ? "bg-primary-soft font-medium text-primary-soft-foreground hover:bg-primary hover:text-primary-foreground" : "text-muted-foreground/50", d === day && "bg-primary text-primary-foreground")}
+              >
+                {i + 1}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      <div className="min-h-40">
+        {slots === undefined ? (
+          <p className="text-[13.5px] text-muted-foreground">Looking for free times…</p>
+        ) : slots === "error" ? (
+          <div className="space-y-2 text-[13.5px]">
+            <p>Couldn&apos;t load the times.</p>
+            <Button type="button" size="sm" variant="secondary" onClick={() => { setGot(({ [month]: _, ...rest }) => rest); void fetchMonth().then((r) => setGot((g) => ({ ...g, [month]: r }))); }}>
+              Try again
+            </Button>
+          </div>
+        ) : !byDay.size ? (
+          <p className="text-[13.5px] text-muted-foreground">No free times this month.{month < last ? " Try the next one." : ""}</p>
+        ) : !times ? (
+          <p className="text-[13.5px] text-muted-foreground">Pick a day to see its times.</p>
+        ) : (
+          <>
+            <p className="mb-2 text-[14px] font-medium">{label(day!, { weekday: "long", month: "short", day: "numeric" })}</p>
+            <div className="grid max-h-72 grid-cols-3 gap-2 overflow-y-auto pr-1 sm:grid-cols-1" role="group" aria-label="Free times">
+              {times.map((s) => (
+                <button key={s} type="button" aria-pressed={s === value} onClick={() => onPick(s)} className={cn("h-10 rounded-lg border border-border-strong text-[14px] tabular-nums transition-colors hover:border-primary", s === value && "border-primary bg-primary text-primary-foreground")}>
+                  {new Intl.DateTimeFormat("en", { hour: "numeric", minute: "2-digit", timeZone: timezone }).format(new Date(s))}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

@@ -2,7 +2,7 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { and, asc, desc, eq, inArray, lte, sql } from "drizzle-orm";
-import { conversations, messages, organizations, outboundCampaigns, outboundLinks, outboundMessages, outboundProspects, user } from "@/server/db/schema";
+import { conversations, messages, organizations, outboundBookingTypes, outboundCampaigns, outboundLinks, outboundMessages, outboundProspects, user } from "@/server/db/schema";
 import { systemDb, withSystemTenant, type Tx } from "@/server/db/client";
 import { sendEmail } from "@/server/integrations/email";
 import { readSignedId, shortId, signId } from "@/server/security/signed";
@@ -11,11 +11,11 @@ import { escapeHtml } from "@/lib/html";
 import { emailBodyHtml, fillMessage, linksIn, prospectVars, tagsUsed, textingTime, type MessageVars } from "@/lib/outbound-messages";
 import { maySendAutomatically } from "@/lib/outbound-filters";
 import { slugify } from "@/lib/utils";
-import { defineCommand, type CommandContext } from "../_core/command";
+import { defineCommand } from "../_core/command";
 import { systemActor, type Actor } from "../_core/actor";
 import { invalid, notFound, precondition } from "../_core/errors";
 import { sendSms } from "../inbox";
-import { agencyQuery, assertAgency, getProspect, recordActivity, type Prospect } from "./gate";
+import { agencyQuery, assertAgency, getProspect, recordActivity, visitorCtx, type Prospect } from "./gate";
 import { changeTags, targetIds, targetInput } from "./contacts";
 
 /**
@@ -59,22 +59,23 @@ type Words = { channel: Channel; subject?: string; body: string };
 export async function checkWords(tx: Tx, organizationId: string, v: Words) {
   if (v.channel === "email" && !v.subject) throw invalid("Add a subject", { subject: ["Add a subject"] });
   if (v.channel === "sms" && v.body.length > 1000) throw invalid("Keep a text under 1,000 characters", { body: ["Keep a text under 1,000 characters"] });
-  const keys = tagsUsed(`${v.subject ?? ""} ${v.body}`).filter((t) => t.startsWith("link."));
+  const keys = tagsUsed(`${v.subject ?? ""} ${v.body}`).filter((t) => /^(link|book)\./.test(t));
   if (!keys.length) return;
   const have = new Set((await tx.select({ key: outboundLinks.key }).from(outboundLinks).where(eq(outboundLinks.organizationId, organizationId))).map((l) => `link.${l.key}`));
+  for (const b of await tx.select({ key: outboundBookingTypes.key }).from(outboundBookingTypes).where(and(eq(outboundBookingTypes.organizationId, organizationId), eq(outboundBookingTypes.active, true)))) have.add(`book.${b.key}`);
   const bad = keys.find((k) => !have.has(k));
-  if (bad) throw invalid(`There's no trigger link called ${bad.slice(5)}.`, { body: [`There's no trigger link called ${bad.slice(5)}.`] });
+  if (bad) throw invalid(`There's no ${bad.startsWith("link.") ? "trigger link" : "open booking page"} called ${bad.slice(5)}.`, { body: ["Take out the link that no longer exists."] });
 }
 
 // ---- Queue ----
 
 /** Writes one message down to be sent at `sendAt`. Returns the reason instead when this person can't get it. */
-export async function queueMessage(ctx: Ctx, p: Prospect, v: Words & { source: MessageSource; sendAt?: Date; campaignId?: string }): Promise<{ id: string } | { skipped: string }> {
+export async function queueMessage(ctx: Ctx, p: Prospect, v: Words & { source: MessageSource; sendAt?: Date; campaignId?: string; bookingId?: string }): Promise<{ id: string } | { skipped: string }> {
   const gate = mayMessage(v.channel, v.source, p);
   if (!gate.ok) return { skipped: gate.reason };
   const [row] = await ctx.tx
     .insert(M)
-    .values({ organizationId: ctx.actor.organizationId, prospectId: p.id, channel: v.channel, source: v.source, subject: v.channel === "email" ? v.subject : null, body: v.body, sendAt: v.sendAt ?? new Date(), campaignId: v.campaignId, userId: ctx.actor.userId })
+    .values({ organizationId: ctx.actor.organizationId, prospectId: p.id, channel: v.channel, source: v.source, subject: v.channel === "email" ? v.subject : null, body: v.body, sendAt: v.sendAt ?? new Date(), campaignId: v.campaignId, bookingId: v.bookingId, userId: ctx.actor.userId })
     .returning({ id: M.id });
   return row;
 }
@@ -132,8 +133,9 @@ export const stopWaiting = (tx: Tx, organizationId: string, prospectId: string, 
 async function varsFor(tx: Tx, org: Org, p: Prospect, userId: string | null, messageId: string): Promise<MessageVars> {
   const [me] = userId ? await tx.select({ name: user.name }).from(user).where(eq(user.id, userId)) : [];
   const links = await tx.select({ key: outboundLinks.key, code: outboundLinks.code }).from(outboundLinks).where(eq(outboundLinks.organizationId, org.id));
+  const books = await tx.select({ key: outboundBookingTypes.key, slug: outboundBookingTypes.slug }).from(outboundBookingTypes).where(and(eq(outboundBookingTypes.organizationId, org.id), eq(outboundBookingTypes.active, true)));
   const m = messageId === "preview" ? "" : `?m=${shortId(messageId)}`;
-  return { ...prospectVars(p, { name: me?.name ?? null, company: org.name, phone: org.phone }), ...Object.fromEntries(links.map((l) => [`link.${l.key}`, `${appUrl()}/go/${l.code}${m}`])) };
+  return { ...prospectVars(p, { name: me?.name ?? null, company: org.name, phone: org.phone }), ...Object.fromEntries(links.map((l) => [`link.${l.key}`, `${appUrl()}/go/${l.code}${m}`])), ...Object.fromEntries(books.map((b) => [`book.${b.key}`, `${appUrl()}/b/${b.slug}?p=${signId("book", p.id)}`])) };
 }
 
 export const stopUrl = (prospectId: string) => `${appUrl()}/stop/${signId("stop", prospectId)}`;
@@ -442,8 +444,7 @@ async function clicked(m: typeof M.$inferSelect, what: { title: string; linkId: 
     await tx.update(M).set({ clickedAt: sql`coalesce(${M.clickedAt}, now())`, clickCount: sql`${M.clickCount} + 1` }).where(eq(M.id, m.id));
     const [p] = await tx.select().from(outboundProspects).where(eq(outboundProspects.id, m.prospectId)).for("update");
     if (!p) return;
-    const actor = { organizationId: m.organizationId, userId: null };
-    const emit: CommandContext["emit"] = async (e) => void (await tx.execute(sql`insert into domain_events (organization_id, type, entity_type, entity_id, payload) values (${m.organizationId}, ${e.type}, ${e.entityType ?? null}, ${e.entityId ?? null}, ${JSON.stringify(e.payload ?? {})}::jsonb)`));
+    const { actor, emit } = visitorCtx(tx, m.organizationId);
     if (what.tag) await changeTags({ tx, actor, emit }, p, [what.tag]);
     // One line per message, however often they tap.
     if (!before?.clickedAt) await recordActivity(tx, actor, p.id, { kind: "click", title: what.title, detail: what.url });

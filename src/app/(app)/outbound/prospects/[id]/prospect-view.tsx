@@ -19,6 +19,7 @@ import { LogPanel } from "../../log-panel";
 import type { FieldDef } from "../filter-bar";
 import { ProspectFields } from "../prospect-tools";
 import type { Extras, Template } from "../../message-fields";
+import { MeetingsCard } from "./meetings-card";
 import { MessagesCard, type Line } from "./messages-card";
 import { Consent, OwnFields, Tags, Todos } from "./side-panels";
 import { Timeline, type Item } from "./timeline";
@@ -26,7 +27,7 @@ import { Timeline, type Item } from "./timeline";
 type P = ProspectForm & { id: string; stage: string; dnc: boolean; attempts: number; lostReason: string | null; nextCallAt: string | null; tags: string[]; score: number; custom: Record<string, unknown>; consentBasis: string; consentNote: string; consentAt: string; dndEmail: boolean; dndSms: boolean };
 type Named = { id: string; name: string };
 
-export function ProspectView({ p, items, deals, tasks, fields, lists, owners, pipelines, allTags, tz, currency, canEdit, canDelete, ai, client, messages, templates, links }: { ai: boolean; messages: { conversationId: string | null; items: Line[]; waiting: Line[] }; templates: Template[]; links: Extras["links"]; client: { can: boolean; account: { name: string; planName: string } | null }; p: P; items: Item[]; deals: DealLite[]; tasks: { id: string; title: string; who: string | null; dueAt: string | null }[]; fields: FieldDef[]; lists: Named[]; owners: Named[]; pipelines: PipelineLite[]; allTags: string[]; tz: string; currency: string; canEdit: boolean; canDelete: boolean }) {
+export function ProspectView({ p, items, deals, tasks, fields, lists, owners, pipelines, allTags, tz, currency, canEdit, canDelete, ai, client, messages, templates, links, meetings, types }: { meetings: { id: string; title: string; startsAt: string; host: string | null }[]; types: { id: string; key: string; name: string }[]; ai: boolean; messages: { conversationId: string | null; items: Line[]; waiting: Line[] }; templates: Template[]; links: Extras["links"]; client: { can: boolean; account: { name: string; planName: string } | null }; p: P; items: Item[]; deals: DealLite[]; tasks: { id: string; title: string; who: string | null; dueAt: string | null }[]; fields: FieldDef[]; lists: Named[]; owners: Named[]; pipelines: PipelineLite[]; allTags: string[]; tz: string; currency: string; canEdit: boolean; canDelete: boolean }) {
   const [deal, setDeal] = useState<DealLite | "new" | null>(null);
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -126,7 +127,7 @@ export function ProspectView({ p, items, deals, tasks, fields, lists, owners, pi
           )}
         </Card>
 
-        <MessagesCard p={{ id: p.id, phone: p.phone, email: p.email, dndEmail: p.dndEmail, dndSms: p.dndSms, consentBasis: p.consentBasis }} {...messages} templates={templates} extras={{ fields, links }} tz={tz} canEdit={canEdit} ai={ai} />
+        <MessagesCard p={{ id: p.id, phone: p.phone, email: p.email, dndEmail: p.dndEmail, dndSms: p.dndSms, consentBasis: p.consentBasis }} {...messages} templates={templates} extras={{ fields, links, books: types }} tz={tz} canEdit={canEdit} ai={ai} />
 
         <div className="max-lg:order-last">
           <Timeline id={p.id} items={items} tz={tz} canEdit={canEdit} ai={ai} />
@@ -153,6 +154,7 @@ export function ProspectView({ p, items, deals, tasks, fields, lists, owners, pi
             </CardBody>
           </Card>
         )}
+        <MeetingsCard id={p.id} meetings={meetings} types={types} tz={tz} theirTz={p.timezone || null} canEdit={canEdit} />
         <Todos id={p.id} tasks={tasks} owners={owners} tz={tz} canEdit={canEdit} />
         <OwnFields key={JSON.stringify(p.custom)} id={p.id} fields={fields} values={p.custom} canEdit={canEdit} />
         <Consent id={p.id} value={{ basis: p.consentBasis, note: p.consentNote, at: p.consentAt, dndEmail: p.dndEmail, dndSms: p.dndSms }} canEdit={canEdit} />

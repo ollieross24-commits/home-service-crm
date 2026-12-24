@@ -9,8 +9,8 @@ import { cn } from "@/lib/utils";
 
 export type Words = { channel: "email" | "sms"; subject: string; body: string };
 export type Template = { id: string; kind: string; title: string; body: string };
-/** What a message can be filled in with: own fields and trigger links on top of the usual ones. */
-export type Extras = { fields: { key: string; label: string }[]; links: { key: string; name: string }[] };
+/** What a message can be filled in with: own fields, booking pages and trigger links on top of the usual ones. */
+export type Extras = { fields: { key: string; label: string }[]; links: { key: string; name: string }[]; books: { key: string; name: string }[] };
 
 export function ChannelTabs({ value, onChange, allow = ["sms", "email"] }: { value: "email" | "sms"; onChange: (c: "email" | "sms") => void; allow?: ("email" | "sms")[] }) {
   return (
@@ -80,6 +80,15 @@ export function MessageFields({ id, v, set, templates, extras, rows = 5, actions
               {extras.fields.map((f) => (
                 <option key={f.key} value={`custom.${f.key}`}>
                   {f.label}
+                </option>
+              ))}
+            </optgroup>
+          )}
+          {extras.books.length > 0 && (
+            <optgroup label="Booking pages">
+              {extras.books.map((b) => (
+                <option key={b.key} value={`book.${b.key}`}>
+                  {b.name}
                 </option>
               ))}
             </optgroup>

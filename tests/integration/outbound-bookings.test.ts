@@ -1,0 +1,172 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { and, eq } from "drizzle-orm";
+import { systemDb } from "@/server/db/client";
+import { outboundBookings, outboundDeals, outboundMessages, outboundProspects } from "@/server/db/schema";
+import { addProspect, blockTime, bookForProspect, bookPublic, finishMeeting, guestCancel, guestMove, listBookings, meetingByToken, meetingIcs, meetingsForFeed, moveSlots, publicBookingPage, publicSlots, saveBookingType, unblockTime } from "@/server/domain/outbound";
+import { intakeProspect, plainName } from "@/server/domain/outbound/intake";
+import { visitorCtx } from "@/server/domain/outbound/gate";
+import { withSystemTenant } from "@/server/db/client";
+import { signId } from "@/server/security/signed";
+import { OFFICE_HOURS, dayKey, isFree, openStarts, type SlotRules } from "@/lib/booking-slots";
+import { prospectVars } from "@/lib/outbound-messages";
+import { createAgency } from "../support/agency";
+import { addMember, createOrgWithOwner } from "../support/factories";
+
+const mail = vi.hoisted(() => ({ sent: [] as { to: string; subject: string; html: string; text?: string }[] }));
+vi.mock("resend", () => ({ Resend: class { emails = { send: async (m: (typeof mail.sent)[number]) => (mail.sent.push(m), { data: { id: `re_${Math.random()}` }, error: null }) }; } }));
+vi.mock("@/server/integrations/credentials", async (orig) => ({ ...(await orig<object>()), getConnection: async (_: string, p: string) => (p === "email_domain" ? { meta: { status: "verified", domain: "agency.test", local: "hi" }, secret: null } : null) }));
+beforeEach(() => { process.env.RESEND_API_KEY = "re_test"; mail.sent.length = 0; });
+afterEach(() => { delete process.env.RESEND_API_KEY; });
+
+const rules = (o: Partial<SlotRules> = {}): SlotRules => ({ minutes: 60, stepMinutes: 60, bufferMinutes: 0, noticeHours: 0, horizonDays: 30, dailyMax: null, hours: { mon: [["09:00", "12:00"]] }, timezone: "America/Toronto", ...o });
+const ALL: typeof OFFICE_HOURS = Object.fromEntries(["mon", "tue", "wed", "thu", "fri", "sat", "sun"].map((d) => [d, [["09:00", "17:00"]]]));
+
+describe("which times are offered", () => {
+  it("keeps local hours, the notice and the far end", () => {
+    const now = new Date("2026-12-27T12:00:00Z"); // Sunday
+    const all = openStarts(rules(), now, new Date("2027-01-10T00:00:00Z"), now).map((d) => d.toISOString());
+    expect(all).toEqual(["2026-12-28T14:00:00.000Z", "2026-12-28T15:00:00.000Z", "2026-12-28T16:00:00.000Z", "2027-01-04T14:00:00.000Z", "2027-01-04T15:00:00.000Z", "2027-01-04T16:00:00.000Z"]);
+    expect(openStarts(rules({ noticeHours: 27 }), now, new Date("2026-12-30T00:00:00Z"), now)).toHaveLength(2);
+    expect(openStarts(rules({ horizonDays: 3 }), now, new Date("2027-01-10T00:00:00Z"), now)).toHaveLength(3);
+  });
+  it("survives the clocks changing", () => {
+    const now = new Date("2027-03-12T12:00:00Z");
+    const spring = openStarts(rules({ hours: { sun: [["01:00", "05:00"]] } }), now, new Date("2027-03-15T00:00:00Z"), now).map((d) => d.toISOString());
+    // 2 AM doesn't exist that night.
+    expect(spring).toEqual(["2027-03-14T06:00:00.000Z", "2027-03-14T07:00:00.000Z", "2027-03-14T08:00:00.000Z"]);
+  });
+  it("keeps the breather on both sides", () => {
+    const busy = [{ start: new Date("2026-12-28T15:00:00Z"), end: new Date("2026-12-28T16:00:00Z") }];
+    expect(isFree(new Date("2026-12-28T16:00:00Z"), { minutes: 30, bufferMinutes: 0 }, busy)).toBe(true);
+    expect(isFree(new Date("2026-12-28T16:00:00Z"), { minutes: 30, bufferMinutes: 15 }, busy)).toBe(false);
+    expect(isFree(new Date("2026-12-28T14:30:00Z"), { minutes: 30, bufferMinutes: 15 }, busy)).toBe(false);
+  });
+});
+
+const type = async (a: Awaited<ReturnType<typeof createAgency>>, o: Record<string, unknown> = {}) => saveBookingType.orThrow(a.actor, { name: "Intro call", minutes: 30, how: "phone", hostIds: [a.owner.id], hours: ALL, noticeHours: 1, reminders: [{ minutes: 1440, channel: "email" }, { minutes: 60, channel: "sms" }], ...o } as never);
+const window = () => [new Date().toISOString(), new Date(Date.now() + 12 * 86400_000).toISOString()] as const;
+const guest = (at: string, o: Record<string, unknown> = {}) => ({ at, timezone: "America/Vancouver", name: "Gail Guest", company: "Gail's Gutters", email: `gail${Math.random().toString(36).slice(2)}@x.test`, phone: "902-555-0177", textOk: true, ...o });
+
+describe("booking", () => {
+  it("books, tells them, moves the prospect along, and offers the time to nobody else", async () => {
+    const a = await createAgency();
+    const { slug } = await type(a, { questions: [{ id: "q1", label: "What do you sell?", required: true }] });
+    const slots = await publicSlots(slug, ...window());
+    const at = slots.at(-1)!;
+    await expect(bookPublic(slug, guest(at))).rejects.toThrow(/What do you sell/);
+    await expect(bookPublic(slug, guest(at, { phone: "", answers: { q1: "Gutters" } }))).rejects.toThrow(/number to call/);
+    const g = guest(at, { answers: { q1: "Gutters" } });
+    const { token } = await bookPublic(slug, g);
+    const [p] = await systemDb().select().from(outboundProspects).where(eq(outboundProspects.organizationId, a.organizationId));
+    expect(p).toMatchObject({ company: "Gail's Gutters", email: g.email, stage: "meeting", consentBasis: "inquiry", ownerId: a.owner.id, timezone: "America/Vancouver" });
+    expect(await systemDb().select().from(outboundDeals).where(eq(outboundDeals.prospectId, p.id))).toHaveLength(1);
+    expect(mail.sent.find((m) => m.to === g.email)!.text).toMatch(/P[SD]T\)[\s\S]*call you at \(902\) 555-0177[\s\S]*\/b\/m\//);
+    const waiting = await systemDb().select().from(outboundMessages).where(and(eq(outboundMessages.prospectId, p.id), eq(outboundMessages.status, "scheduled")));
+    expect(waiting.map((w) => w.channel).sort()).toEqual(["email", "sms"]);
+    expect(await publicSlots(slug, ...window())).not.toContain(at);
+    await expect(bookPublic(slug, guest(at, { answers: { q1: "x" } }))).rejects.toThrow(/took that time/);
+    expect(await meetingByToken(token)).toMatchObject({ title: "Intro call", status: "booked", canMove: true });
+    expect(await meetingIcs(token)).toContain("SUMMARY:Intro call with");
+    expect(await meetingByToken(`${token}x`)).toBeNull();
+    expect((await meetingsForFeed(a.owner.id, a.organizationId, new Date(), new Date(Date.now() + 30 * 86400_000)))).toHaveLength(1);
+
+    const to = (await moveSlots(token, ...window()))[0];
+    await guestMove(token, to);
+    expect((await meetingByToken(token))!.startsAt.toISOString()).toBe(to);
+    expect(await publicSlots(slug, ...window())).toContain(at);
+    await expect(guestMove(token, "2020-01-01T10:00:00Z")).rejects.toThrow();
+    await guestCancel(token, "Changed my mind");
+    expect((await meetingByToken(token))!.status).toBe("canceled");
+    await expect(guestCancel(token, "")).rejects.toThrow(/already canceled/);
+    expect(await systemDb().select().from(outboundMessages).where(and(eq(outboundMessages.prospectId, p.id), eq(outboundMessages.status, "scheduled")))).toHaveLength(0);
+  });
+
+  it("two people racing for one time: one gets it", async () => {
+    const a = await createAgency();
+    const { slug } = await type(a);
+    const at = (await publicSlots(slug, ...window()))[3];
+    const r = await Promise.allSettled([bookPublic(slug, guest(at)), bookPublic(slug, guest(at)), bookPublic(slug, guest(at))]);
+    expect(r.filter((x) => x.status === "fulfilled")).toHaveLength(1);
+    expect(await systemDb().select().from(outboundBookings).where(eq(outboundBookings.organizationId, a.organizationId))).toHaveLength(1);
+  });
+
+  it("shares meetings between people, and blocked time counts", async () => {
+    const a = await createAgency();
+    const rep = await addMember(a.actor, "sales", "Rep Two");
+    const { slug } = await type(a, { hostIds: [a.owner.id, rep.actor.userId] });
+    const slots = await publicSlots(slug, ...window());
+    await bookPublic(slug, guest(slots[5], { email: "one@x.test", phone: "902-555-0101" }));
+    await bookPublic(slug, guest(slots[9], { email: "two@x.test", phone: "902-555-0102" }));
+    const rows = await systemDb().select().from(outboundBookings).where(eq(outboundBookings.organizationId, a.organizationId));
+    expect(new Set(rows.map((r) => r.hostId)).size).toBe(2);
+    const { slug: solo } = await type(a, { name: "Solo" });
+    const day = (await publicSlots(solo, ...window())).at(-1)!;
+    await blockTime.orThrow(a.actor, { startsAt: day, endsAt: new Date(new Date(day).getTime() + 3600_000).toISOString(), title: "Dentist" });
+    expect(await publicSlots(solo, ...window())).not.toContain(day);
+    const block = (await listBookings(a.actor)).upcoming.find((b) => b.status === "blocked")!;
+    await unblockTime.orThrow(a.actor, { id: block.id });
+    expect(await publicSlots(solo, ...window())).toContain(day);
+  });
+
+  it("keeps to the most meetings a day", async () => {
+    const a = await createAgency();
+    const { slug } = await type(a, { dailyMax: 1 });
+    const slots = await publicSlots(slug, ...window());
+    const at = slots.at(-2)!;
+    await bookPublic(slug, guest(at));
+    const day = dayKey(new Date(at), a.actor.timezone);
+    expect((await publicSlots(slug, ...window())).filter((s) => dayKey(new Date(s), a.actor.timezone) === day)).toEqual([]);
+  });
+
+  it("a link sent to a prospect books that prospect and never overwrites what's on record", async () => {
+    const a = await createAgency();
+    const { slug } = await type(a);
+    const { id } = await addProspect.orThrow(a.actor, { company: "Real Name Ltd", contactName: "Rae Real", email: "rae@real.test", phone: "902-555-0155" } as never);
+    const page = await publicBookingPage(slug, signId("book", id));
+    expect(page?.known).toMatchObject({ name: "Rae Real", email: "rae@real.test" });
+    expect((await publicBookingPage(slug, signId("meeting", id)))?.known).toBeNull();
+    const at = (await publicSlots(slug, ...window()))[0];
+    await bookPublic(slug, guest(at, { prospect: signId("book", id), name: "Somebody Else", company: "Other" }));
+    const all = await systemDb().select().from(outboundProspects).where(eq(outboundProspects.organizationId, a.organizationId));
+    expect(all).toHaveLength(1);
+    expect(all[0]).toMatchObject({ company: "Real Name Ltd", contactName: "Rae Real", email: "rae@real.test", stage: "meeting" });
+  });
+
+  it("the team can book, and mark who showed up", async () => {
+    const a = await createAgency();
+    const b = await createAgency("Other");
+    const t = await type(a);
+    const { id } = await addProspect.orThrow(a.actor, { company: "Team Booked", email: "tb@x.test", phone: "902-555-0166" } as never);
+    const at = (await publicSlots(t.slug, ...window()))[0];
+    await expect(bookForProspect(b.actor, { prospectId: id, typeId: t.id, at })).rejects.toThrow();
+    const m = await bookForProspect(a.actor, { prospectId: id, typeId: t.id, at });
+    expect((await finishMeeting(a.actor, { id: m.id, status: "no_show" })).ok).toBe(false);
+    await systemDb().update(outboundBookings).set({ startsAt: new Date(Date.now() - 3600_000), endsAt: new Date(Date.now() - 1800_000) }).where(eq(outboundBookings.id, m.id));
+    expect((await finishMeeting(b.actor, { id: m.id, status: "no_show" })).ok).toBe(false);
+    await finishMeeting.orThrow(a.actor, { id: m.id, status: "no_show" });
+    expect((await listBookings(a.actor)).past[0]).toMatchObject({ status: "no_show", company: "Team Booked" });
+  });
+
+  it("is closed to businesses that aren't the agency", async () => {
+    const o = await createOrgWithOwner();
+    expect((await saveBookingType(o.actor, { name: "x", minutes: 30, how: "phone", hostIds: [o.actor.userId!], hours: ALL })).ok).toBe(false);
+    const a = await createAgency();
+    expect((await saveBookingType(a.actor, { name: "x", minutes: 30, how: "phone", hostIds: [o.actor.userId!], hours: ALL })).ok).toBe(false);
+    expect((await saveBookingType(a.actor, { name: "x", minutes: 30, how: "video", place: "javascript:alert(1)", hostIds: [a.owner.id], hours: ALL })).ok).toBe(false);
+    expect((await saveBookingType(a.actor, { name: "x", minutes: 30, how: "phone", hostIds: [a.owner.id], hours: { mon: [["17:00", "09:00"]] } })).ok).toBe(false);
+  });
+});
+
+describe("what visitors type", () => {
+  it("can't put a web address or fill-ins in an email to someone else", () => {
+    expect(plainName("Win now https://evil.test/x <b>{{my_phone}}</b>")).toBe("Win now bmy_phone/b");
+    expect(prospectVars({ contactName: "evil.com is great", company: "x", city: null, niche: null, custom: {} }, { name: null, company: "A", phone: null }).first_name).toBe("there");
+    expect(prospectVars({ contactName: "J.P. Smith", company: "x", city: null, niche: null, custom: {} }, { name: null, company: "A", phone: null }).first_name).toBe("J.P.");
+  });
+  it("the same phone with another email is somebody new", async () => {
+    const a = await createAgency();
+    await addProspect.orThrow(a.actor, { company: "First", email: "first@x.test", phone: "902-555-0188" } as never);
+    const r = await withSystemTenant({ organizationId: a.organizationId }, (tx) => intakeProspect(visitorCtx(tx, a.organizationId), { name: "New", email: "second@x.test", phone: "902-555-0188", source: "t", consentNote: "t" }));
+    expect(r.isNew).toBe(true);
+  });
+});

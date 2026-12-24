@@ -1,0 +1,63 @@
+import "server-only";
+import { and, asc, eq, sql } from "drizzle-orm";
+import { outboundProspects } from "@/server/db/schema";
+import type { Tx } from "@/server/db/client";
+import { normalizePhone } from "@/lib/phone";
+import { timezoneForRegion } from "@/lib/outbound";
+import { validZone } from "@/lib/booking-slots";
+import type { Actor } from "../_core/actor";
+import type { Emit, Prospect } from "./gate";
+
+/** People who write to us first: a booking page, a form, a landing page. */
+export type Visitor = { name?: string | null; company?: string | null; email?: string | null; phone?: string | null; website?: string | null; city?: string | null; region?: string | null; timezone?: string | null; source: string; consentNote: string; consent?: "express" | "inquiry"; custom?: Record<string, unknown> };
+
+/** Plain words only. A name is later put in an email, so it can't carry an address or markup. */
+export const plainName = (s: string | null | undefined, max = 80) =>
+  (s ?? "")
+    .replace(/(?:https?:\/\/|www\.)\S*/gi, "")
+    .replace(/[<>{}[\]\\|\u0000-\u001f\u200b-\u200f\u202a-\u202e]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, max);
+
+/**
+ * Finds the prospect this visitor already is, or adds them. What a visitor types never replaces what's on record, it
+ * only fills gaps: anyone can type anyone's email address.
+ */
+export async function intakeProspect(ctx: { tx: Tx; actor: Pick<Actor, "organizationId" | "userId">; emit: Emit }, v: Visitor, known?: Prospect | null): Promise<{ prospect: Prospect; isNew: boolean }> {
+  const { tx, actor } = ctx;
+  const P = outboundProspects;
+  const org = actor.organizationId;
+  const email = v.email?.trim().toLowerCase() || null;
+  const phone = normalizePhone(v.phone);
+  const name = plainName(v.name) || null;
+  const company = plainName(v.company, 120) || null;
+  let p = known ?? null;
+  if (!p && email) [p] = await tx.select().from(P).where(and(eq(P.organizationId, org), sql`lower(${P.email}) = ${email}`)).orderBy(asc(P.createdAt)).limit(1).for("update");
+  // The same phone with a different email is somebody else until a person says otherwise.
+  if (!p && phone) [p] = await tx.select().from(P).where(and(eq(P.organizationId, org), eq(P.phone, phone), email ? sql`coalesce(${P.email}, '') = ''` : undefined)).orderBy(asc(P.createdAt)).limit(1).for("update");
+  const consent = v.consent ?? "inquiry";
+  const agreed = { consentBasis: consent, consentNote: v.consentNote.slice(0, 500), consentAt: new Date() };
+  if (p) {
+    const set: Partial<typeof P.$inferInsert> = {
+      ...(!p.email && email ? { email } : {}),
+      ...(!p.phone && phone ? { phone } : {}),
+      ...(!p.contactName && name ? { contactName: name } : {}),
+      ...(!p.website && v.website ? { website: v.website } : {}),
+      ...(!p.city && v.city ? { city: plainName(v.city) } : {}),
+      ...(!p.region && v.region ? { region: v.region } : {}),
+      ...(!p.timezone && validZone(v.timezone) ? { timezone: v.timezone } : {}),
+      ...(v.custom && Object.keys(v.custom).length ? { custom: { ...v.custom, ...p.custom } } : {}),
+      // Asking again starts the six months over. A clear yes already on file is stronger, so it stays.
+      ...(p.consentBasis !== "express" ? agreed : {}),
+    };
+    const [row] = Object.keys(set).length ? await tx.update(P).set(set).where(and(eq(P.id, p.id), eq(P.organizationId, org))).returning() : [p];
+    return { prospect: row, isNew: false };
+  }
+  const [row] = await tx
+    .insert(P)
+    .values({ organizationId: org, company: company ?? name ?? email ?? "Unknown business", contactName: name, email, phone, website: v.website ?? null, city: plainName(v.city) || null, region: v.region ?? null, timezone: validZone(v.timezone) ? v.timezone : timezoneForRegion(v.region), source: v.source, custom: v.custom ?? {}, ...agreed })
+    .returning();
+  await ctx.emit({ type: "outbound.prospect_added", entityType: "outbound_prospect", entityId: row.id, payload: { source: v.source } });
+  return { prospect: row, isNew: true };
+}

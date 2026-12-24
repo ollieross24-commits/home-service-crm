@@ -11,7 +11,7 @@ import { STAGES } from "@/lib/outbound";
 import { CONSENT_BASES, CONSENT_INFO, prospectRules, type ConsentBasis, type ProspectRule } from "@/lib/outbound-filters";
 import { toCsv } from "@/lib/csv";
 import { slugify } from "@/lib/utils";
-import { agencyQuery, assertAgency, assertList, assertMember, getProspect, recordActivity, type Prospect } from "./gate";
+import { agencyQuery, assertAgency, assertList, assertMember, getProspect, recordActivity, type Emit, type Prospect } from "./gate";
 import { insertDeal } from "./deals";
 
 /** Contacts: own fields, tags, smart lists, bulk changes, notes, to-dos, duplicates and the timeline. */
@@ -225,8 +225,6 @@ export const tagsIn = async (tx: Tx, organizationId: string) =>
 
 export const listTags = (actor: Actor) => agencyQuery(actor, "leads.view", (tx) => tagsIn(tx, actor.organizationId));
 
-type Emit = (e: { type: string; entityType?: string; entityId?: string; payload?: Record<string, unknown> }) => Promise<void>;
-
 export async function changeTags(ctx: { tx: Tx; actor: Pick<Actor, "organizationId" | "userId">; emit: Emit }, p: Pick<Prospect, "id" | "tags">, add: string[], remove: string[] = []) {
   const added = [...new Set(add)].filter((t) => !p.tags.includes(t));
   const removed = remove.filter((t) => p.tags.includes(t));
@@ -399,16 +397,17 @@ export async function timeline(tx: Tx, organizationId: string, prospectId: strin
 
 // ---- Duplicates ----
 
-/** Prospects that look like the same business: same email, same website, or same name in the same city. */
+/** Prospects that look like the same business: same email, same phone, same website, or same name in the same city. */
 export const findDuplicates = (actor: Actor) =>
   agencyQuery(actor, "leads.edit", async (tx) => {
     const rows = await tx.execute<{ why: string; ids: string[] }>(sql`
-      with p as (select id, created_at, nullif(lower(trim(email)), '') as email,
+      with p as (select id, created_at, nullif(lower(trim(email)), '') as email, phone,
           nullif(regexp_replace(lower(trim(website)), '^(https?://)?(www\\.)?|/.*$', '', 'g'), '') as site,
           nullif(regexp_replace(lower(company), '[^a-z0-9]', '', 'g'), '') as name, lower(coalesce(city, '')) as city
         from outbound_prospects where organization_id = ${actor.organizationId})
       select * from (
         select 'Same email' as why, array_agg(id order by created_at) as ids from p where email is not null group by email having count(*) > 1
+        union all select 'Same phone', array_agg(id order by created_at) from p where phone is not null group by phone having count(*) > 1
         union all select 'Same website', array_agg(id order by created_at) from p where site is not null group by site having count(*) between 2 and 20
         union all select 'Same name and city', array_agg(id order by created_at) from p where name is not null group by name, city having count(*) between 2 and 20
       ) g limit 100`);
@@ -425,7 +424,7 @@ export const findDuplicates = (actor: Actor) =>
   });
 
 /** Tables whose rows follow the prospect when two are merged. */
-export const PROSPECT_TABLES = ["outbound_calls", "outbound_notes", "outbound_activity", "outbound_deals", "outbound_messages", "client_accounts", "conversations"] as const;
+export const PROSPECT_TABLES = ["outbound_calls", "outbound_notes", "outbound_activity", "outbound_deals", "outbound_messages", "outbound_bookings", "client_accounts", "conversations"] as const;
 
 /** Folds one prospect into another. The kept one wins where both have a value; every "do not contact" survives. */
 export const mergeProspects = defineCommand({

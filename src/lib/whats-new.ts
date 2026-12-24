@@ -20,6 +20,20 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-booking-pages",
+    date: "2026-12-24",
+    title: "Booking pages",
+    summary: "For the outbound agency: prospects pick a time you're free, and reminders go out by themselves.",
+    items: [
+      "Share a link, put it in an email, or add the page to a website.",
+      "Meetings, jobs, time off and blocked time are never offered. With several people, meetings are shared out evenly.",
+      "Prospects get a confirmation and reminders, and can move or cancel the meeting themselves.",
+      "Book a meeting from a prospect's page while you're on the phone, and mark who showed up after.",
+      "Meetings also show in the calendar link on your phone.",
+    ],
+    href: "/outbound/bookings",
+  },
+  {
     id: "2026-12-prospect-messages",
     date: "2026-12-24",
     title: "Text and email prospects",

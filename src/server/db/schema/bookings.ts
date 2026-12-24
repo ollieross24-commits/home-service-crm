@@ -1,0 +1,74 @@
+// Booking pages: meeting types prospects can pick a time for, and the meetings themselves.
+import { boolean, index, integer, jsonb, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import type { Hours, Question, Reminder } from "@/lib/booking-slots";
+import { id, timestamps, tstz } from "./_helpers";
+import { user } from "./auth";
+import { organizations } from "./core";
+import { outboundProspects } from "./outbound";
+
+const org = () =>
+  uuid("organization_id")
+    .notNull()
+    .references(() => organizations.id, { onDelete: "cascade" });
+
+export const outboundBookingTypes = pgTable(
+  "outbound_booking_types",
+  {
+    id: id(),
+    organizationId: org(),
+    name: text("name").notNull(),
+    /** The address of the page: /b/<slug>. Unique across every business. */
+    slug: text("slug").notNull(),
+    /** Used in a message as {{book.intro_call}}. */
+    key: text("key").notNull(),
+    description: text("description"),
+    minutes: integer("minutes").notNull().default(30),
+    stepMinutes: integer("step_minutes").notNull().default(30),
+    /** phone | video | in_person */
+    how: text("how").notNull().default("phone"),
+    /** The video link or the address. Only shown to someone who has booked. */
+    place: text("place"),
+    /** Who takes these meetings. With several, they go to whoever has the fewest coming up. */
+    hostIds: uuid("host_ids").array().notNull(),
+    hours: jsonb("hours").$type<Hours>().notNull(),
+    bufferMinutes: integer("buffer_minutes").notNull().default(0),
+    noticeHours: integer("notice_hours").notNull().default(4),
+    horizonDays: integer("horizon_days").notNull().default(30),
+    dailyMax: integer("daily_max"),
+    questions: jsonb("questions").$type<Question[]>().notNull().default([]),
+    reminders: jsonb("reminders").$type<Reminder[]>().notNull().default([]),
+    active: boolean("active").notNull().default(true),
+    ...timestamps(),
+  },
+  (t) => [uniqueIndex("outbound_booking_types_slug_uq").on(t.slug), uniqueIndex("outbound_booking_types_key_uq").on(t.organizationId, t.key)],
+);
+
+/** One meeting, or a stretch of time someone blocked off. Two that overlap for the same person can't be saved. */
+export const outboundBookings = pgTable(
+  "outbound_bookings",
+  {
+    id: id(),
+    organizationId: org(),
+    typeId: uuid("type_id").references(() => outboundBookingTypes.id, { onDelete: "set null" }),
+    prospectId: uuid("prospect_id").references(() => outboundProspects.id, { onDelete: "cascade" }),
+    hostId: uuid("host_id").references(() => user.id, { onDelete: "set null" }),
+    title: text("title").notNull(),
+    startsAt: tstz("starts_at").notNull(),
+    endsAt: tstz("ends_at").notNull(),
+    how: text("how").notNull().default("phone"),
+    place: text("place"),
+    /** The time zone the prospect booked in, for the times in their emails. */
+    guestTimezone: text("guest_timezone"),
+    /** booked | done | no_show | canceled | blocked */
+    status: text("status").notNull().default("booked"),
+    answers: jsonb("answers").$type<{ label: string; answer: string }[]>().notNull().default([]),
+    /** They ticked the box to get reminders by text. */
+    textOk: boolean("text_ok").notNull().default(false),
+    /** page | team */
+    source: text("source").notNull().default("page"),
+    cancelReason: text("cancel_reason"),
+    moved: integer("moved").notNull().default(0),
+    ...timestamps(),
+  },
+  (t) => [index("outbound_bookings_org_idx").on(t.organizationId, t.startsAt), index("outbound_bookings_host_idx").on(t.hostId, t.startsAt), index("outbound_bookings_prospect_idx").on(t.prospectId)],
+);

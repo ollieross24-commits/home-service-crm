@@ -3,18 +3,18 @@ import { z } from "zod";
 import { and, asc, desc, eq, gte, inArray, or, sql } from "drizzle-orm";
 import { outboundDeals, outboundPipelines, outboundProspects, outboundStages, user } from "@/server/db/schema";
 import type { Tx } from "@/server/db/client";
-import { defineCommand, type CommandContext } from "../_core/command";
+import { defineCommand } from "../_core/command";
 import type { Actor } from "../_core/actor";
 import { notFound, precondition } from "../_core/errors";
 import { moneyInput, optText, uuidOrNull } from "../_core/schemas";
 import { DEFAULT_STAGES, STAGES, type Stage } from "@/lib/outbound";
-import { agencyQuery, assertAgency, assertMember, getProspect, recordActivity } from "./gate";
+import { agencyQuery, assertAgency, assertMember, getProspect, recordActivity, type Emit } from "./gate";
 
 /** Pipelines, their stages and the deals in them. The prospect's own `stage` always follows its deals. */
 
 const day = z.union([z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Pick a date"), z.literal(""), z.null()]).optional().transform((v) => (v === undefined ? undefined : v || null));
 type Deal = typeof outboundDeals.$inferSelect;
-type Ctx = Pick<CommandContext, "tx" | "actor" | "emit">;
+type Ctx = { tx: Tx; actor: Pick<Actor, "organizationId" | "userId">; emit: Emit };
 
 /** The first pipeline, made on the spot for a business that has none. */
 export async function defaultPipeline(tx: Tx, organizationId: string): Promise<string> {
