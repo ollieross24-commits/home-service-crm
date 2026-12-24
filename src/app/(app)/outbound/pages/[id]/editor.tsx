@@ -2,7 +2,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Copy, ExternalLink, MoreHorizontal, Trash2 } from "lucide-react";
+import { Copy, ExternalLink, MoreHorizontal, QrCode, Trash2 } from "lucide-react";
+import { QrDialog } from "@/components/crm/qr-dialog";
 import { toast } from "sonner";
 import { PageView, type ViewData } from "@/components/landing/page-view";
 import { Badge } from "@/components/ui/badge";
@@ -15,7 +16,7 @@ import { Input, Select, Textarea } from "@/components/ui/input";
 import { Alert, PageHeader } from "@/components/ui/misc";
 import { Switch, Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/switch";
 import { formatInTz } from "@/lib/dates";
-import { LOOKS, TYPES, pageProblem, showsForm, type Block, type PageForm, type PageStyle } from "@/lib/landing-pages";
+import { LOOKS, TYPES, pageProblem, showsForm, stepsOf, type Block, type PageForm, type PageStyle } from "@/lib/landing-pages";
 import { useRun } from "@/lib/use-run";
 import { cn } from "@/lib/utils";
 import { copyPageAction, deletePageAction, savePageAction, setPageLiveAction } from "../actions";
@@ -34,13 +35,16 @@ export function Editor({ id, live, savedSlug, start, base, tz, canEdit, org, lis
   const [saved, setSaved] = useState(id ? JSON.stringify(start) : "");
   const [phone, setPhone] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [qr, setQr] = useState(false);
   const set = (p: Partial<Draft>) => setV((x) => ({ ...x, ...p }));
   const dirty = JSON.stringify(v) !== saved;
   const problem = pageProblem(v);
   const isForm = v.kind === "form";
   const link = savedSlug ? `${base}/l/${savedSlug}` : null;
   const copy = (text: string, what: string) => void navigator.clipboard.writeText(text).then(() => toast.success(`${what} copied`), () => toast.error("Couldn't copy. Select the address instead."));
-  const code = `<iframe src="${link}" title="${v.name.replace(/["<>&]/g, "")}" style="width:100%;height:${220 + v.form.fields.reduce((n, f) => n + (f.kind === "long" ? 150 : f.kind === "checks" || f.kind === "choice" ? 60 + f.options.length * 36 : 92), 0)}px;border:0"></iframe>`;
+  // As tall as the longest step, so nothing scrolls inside the frame.
+  const steps = stepsOf(v.form.fields).map((s) => s.reduce((n, f) => n + (f.kind === "long" ? 150 : f.kind === "checks" || f.kind === "choice" ? 60 + f.options.length * 36 : 92), 0));
+  const code = `<iframe src="${link}" title="${v.name.replace(/["<>&]/g, "")}" style="width:100%;height:${220 + (steps.length > 1 ? 50 : 0) + Math.max(0, ...steps)}px;border:0"></iframe>`;
 
   const save = (then?: (id: string) => void) =>
     run(
@@ -133,6 +137,11 @@ export function Editor({ id, live, savedSlug, start, base, tz, canEdit, org, lis
                     {live && !isForm && (
                       <DropdownItem onSelect={() => copy(code.replace(/height:\d+px/, "height:900px"), "Code for your site")}>
                         <ExternalLink /> Copy code for a site
+                      </DropdownItem>
+                    )}
+                    {live && link && (
+                      <DropdownItem onSelect={() => setQr(true)}>
+                        <QrCode /> QR code
                       </DropdownItem>
                     )}
                     <DropdownItem onSelect={() => run(() => copyPageAction(id), (r) => router.push(`/outbound/pages/${(r.data as { id: string }).id}`))}>
@@ -272,6 +281,7 @@ export function Editor({ id, live, savedSlug, start, base, tz, canEdit, org, lis
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      {qr && link && <QrDialog url={`${link}?utm_source=QR%20code`} name={v.name} hint="Print it on a flyer, a truck or a door hanger. Answers that come in through it are marked QR code." onClose={() => setQr(false)} />}
       {live && link && (
         <a href={link} target="_blank" rel="noreferrer" className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "mt-3")}>
           <ExternalLink /> Open it

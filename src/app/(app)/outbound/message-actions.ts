@@ -26,7 +26,7 @@ export async function logReplyAction(prospectId: string, body: string): Promise<
 export async function previewBulkAction(target: o.Target, channel: "email" | "sms"): Promise<ActionState> {
   return safeAction(async () => ({ ok: true, at: Date.now(), data: await o.previewBulk(await requireActor(), target, channel) }));
 }
-export async function sendBulkAction(target: o.Target, v: MessageForm & { name: string }): Promise<ActionState> {
+export async function sendBulkAction(target: o.Target, v: MessageForm & { name: string; subjectB?: string }): Promise<ActionState> {
   return safeAction(async () => {
     const r = await o.sendBulk(await requireActor(), { target, ...v });
     // The first ones leave right away; the rest follow from the heartbeat.

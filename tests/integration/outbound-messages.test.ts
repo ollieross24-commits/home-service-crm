@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { systemDb } from "@/server/db/client";
 import { conversations, organizations, outboundEmails, outboundMessages, outboundProspects } from "@/server/db/schema";
-import { addProspect, cancelBulk, cancelMessage, followEmailLink, followTriggerLink, listBulk, markOpened, mayMessage, messageProspect, previewBulk, processDueMessages, prospectDetail, saveLink, sendBulk, setConsent, stopEmails, stopInfo, stopUrl } from "@/server/domain/outbound";
+import { addProspect, bulkPeople, cancelBulk, cancelMessage, followEmailLink, followTriggerLink, listBulk, markOpened, mayMessage, messageProspect, previewBulk, processDueMessages, prospectDetail, saveLink, sendBulk, setConsent, stopEmails, stopInfo, stopUrl } from "@/server/domain/outbound";
 import { handleSmsEvent, saveNumber, sendSms } from "@/server/domain/inbox";
 import { setSmsProviderForTests, type SmsEvent, type SmsProvider } from "@/server/integrations/sms";
 import { emailBodyHtml, fillMessage, linksIn, textingTime } from "@/lib/outbound-messages";
@@ -198,6 +198,30 @@ describe("many at once", () => {
     expect(await cancelBulk.orThrow(a.actor, { id: later.id })).toEqual({ stopped: 2 });
     const c = await setup();
     expect((await sendBulk(c.actor, { target: { ids }, name: "x", channel: "sms", body: "Hi" })).ok).toBe(false);
+  });
+
+  it("gives each half its own subject, and counts them apart", async () => {
+    const a = await setup();
+    const ids: string[] = [];
+    for (let i = 0; i < 5; i++) ids.push(await a.add());
+    const none = await a.add({}, null);
+    const go = (v: object) => sendBulk.orThrow(a.actor, { target: { ids: [...ids, none] }, name: "Two", channel: "email", subject: "First", subjectB: "Second for {{first_name}}", body: "Hi", ...v });
+    await expect(go({ subjectB: " First " })).rejects.toThrow(/the same/);
+    await expect(go({ subjectB: "See {{link.nope}}" })).rejects.toThrow(/no trigger link/i);
+    await expect(go({ target: { ids: [ids[0]] } })).rejects.toThrow(/at least two/);
+    const { id } = await go({});
+    await processDueMessages();
+    const sent = mail.sent.map((m) => m.subject).sort();
+    expect(sent.filter((x) => x === "First")).toHaveLength(3);
+    expect(sent.filter((x) => /^Second for (?!\{)/.test(x))).toHaveLength(2);
+    const people = await bulkPeople(a.actor, id);
+    expect(people.filter((p) => p.variant === "b")).toHaveLength(2);
+    expect(people.find((p) => p.prospectId === none)!.variant).toBeNull();
+    await markOpened(people.find((p) => p.variant === "b")!.id);
+    expect((await listBulk(a.actor))[0]).toMatchObject({ subject: "First", subjectB: "Second for {{first_name}}", sent: 5, sentB: 2, opened: 1, openedB: 1, clickedB: 0 });
+    // A text has no subject, so a second one means nothing.
+    await go({ channel: "sms" });
+    expect((await listBulk(a.actor))[0]).toMatchObject({ channel: "sms", subject: null, subjectB: null, sentB: 0 });
   });
 
   it("adds who it's from and how to stop, and waits for morning", async () => {

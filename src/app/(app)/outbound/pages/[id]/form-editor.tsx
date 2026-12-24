@@ -17,24 +17,34 @@ export function FormEditor({ form, onChange, fields, bookings, pages, readOnly }
   const [open, setOpen] = useState<string | null>(null);
   const set = (p: Partial<PageForm>) => onChange({ ...form, ...p });
   const change = (f: PageField) => set({ fields: form.fields.map((x) => (x.id === f.id ? f : x)) });
+  // Questions that wait for this answer keep waiting for it under its new words.
+  const rename = (f: PageField, j: number, to: string) => {
+    const was = f.options[j];
+    const twin = f.options.some((x, k) => k !== j && x === was);
+    set({ fields: form.fields.map((x) => (x.id === f.id ? { ...x, options: x.options.map((o, k) => (k === j ? to : o)) } : was && !twin && x.showIf?.id === f.id ? { ...x, showIf: { ...x.showIf, is: x.showIf.is.map((o) => (o === was ? to : o)) } } : x)) });
+  };
   const move = (i: number, by: number) => {
     const n = [...form.fields];
     [n[i], n[i + by]] = [n[i + by], n[i]];
     set({ fields: n });
   };
   const used = new Set(form.fields.map((f) => f.kind));
+  const stepped = form.fields.some((f, i) => i > 0 && f.step);
   return (
     <div className="space-y-5">
       <section aria-label="Questions" className="space-y-2">
         <ol className="space-y-2">
           {form.fields.map((f, i) => (
-            <li key={f.id} className={cn("rounded-md border", open === f.id ? "border-border-strong" : "border-border")}>
+            <li key={f.id}>
+              {stepped && (i === 0 || f.step) && <p className={cn("mb-1.5 text-[12.5px] font-medium text-muted-foreground", i > 0 && "mt-4")}>Step {form.fields.slice(1, i + 1).filter((x) => x.step).length + 1}</p>}
+              <div className={cn("rounded-md border", open === f.id ? "border-border-strong" : "border-border")}>
               <div className="flex items-center gap-1 pr-1.5">
                 <button type="button" aria-expanded={open === f.id} onClick={() => setOpen(open === f.id ? null : f.id)} className="min-w-0 flex-1 rounded-md px-3 py-2 text-left hover:bg-surface-2/60">
                   <span className="block truncate text-[13.5px] font-medium">{f.label || "No words yet"}</span>
                   <span className="block text-[12.5px] text-muted-foreground">
                     {KIND_INFO[f.kind].label}
                     {f.required ? ", required" : ""}
+                    {f.showIf ? ", only for some" : ""}
                   </span>
                 </button>
                 {!readOnly && (
@@ -68,7 +78,7 @@ export function FormEditor({ form, onChange, fields, bookings, pages, readOnly }
                       <legend className="mb-1.5 text-[13px] font-medium">Choices</legend>
                       {f.options.map((o, j) => (
                         <div key={j} className="flex gap-1.5">
-                          <Input aria-label={`Choice ${j + 1}`} value={o} maxLength={100} onChange={(e) => change({ ...f, options: f.options.map((x, k) => (k === j ? e.target.value : x)) })} />
+                          <Input aria-label={`Choice ${j + 1}`} value={o} maxLength={100} onChange={(e) => rename(f, j, e.target.value)} />
                           <Button type="button" variant="ghost" size="icon" aria-label={`Remove choice ${j + 1}`} onClick={() => change({ ...f, options: f.options.filter((_, k) => k !== j) })}>
                             <X />
                           </Button>
@@ -93,11 +103,18 @@ export function FormEditor({ form, onChange, fields, bookings, pages, readOnly }
                       </Select>
                     </Field>
                   )}
+                  <AskedWhen f={f} before={form.fields.slice(0, i)} change={change} />
                   <label className="flex items-center gap-2.5 text-[13.5px]">
                     <Checkbox checked={f.required} onCheckedChange={(c) => change({ ...f, required: c === true })} /> They have to answer it
                   </label>
+                  {i > 0 && (
+                    <label className="flex items-center gap-2.5 text-[13.5px]">
+                      <Checkbox checked={!!f.step} onCheckedChange={(c) => change({ ...f, step: c === true })} /> Start a new step here
+                    </label>
+                  )}
                 </div>
               )}
+              </div>
             </li>
           ))}
         </ol>
@@ -160,6 +177,38 @@ export function FormEditor({ form, onChange, fields, bookings, pages, readOnly }
         <Field label="Website address" htmlFor="fm-url">
           <Input id="fm-url" value={form.url} onChange={(e) => set({ url: e.target.value })} maxLength={500} placeholder="https://" />
         </Field>
+      )}
+    </div>
+  );
+}
+
+/** Who gets asked this: everyone, or only people who gave certain answers earlier on. */
+function AskedWhen({ f, before, change }: { f: PageField; before: PageField[]; change: (f: PageField) => void }) {
+  const choices = before.filter((x) => hasOptions(x.kind) && x.options.some(Boolean));
+  const on = choices.find((x) => x.id === f.showIf?.id);
+  if (!choices.length && !f.showIf) return null;
+  return (
+    <div className="space-y-2">
+      <Field label="Ask this" htmlFor={`qw-${f.id}`}>
+        <Select id={`qw-${f.id}`} value={f.showIf ? on?.id ?? "gone" : ""} onChange={(e) => change({ ...f, showIf: e.target.value ? { id: e.target.value, is: [] } : null })}>
+          <option value="">Always</option>
+          {f.showIf && !on && <option value="gone">After a question that comes later or is gone</option>}
+          {choices.map((x) => (
+            <option key={x.id} value={x.id}>
+              Only for some answers to: {x.label || "No words yet"}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      {on && (
+        <fieldset className="space-y-1.5 pl-0.5">
+          <legend className="mb-1.5 text-[13px] text-muted-foreground">When they picked</legend>
+          {on.options.filter(Boolean).map((o) => (
+            <label key={o} className="flex items-center gap-2.5 text-[13.5px]">
+              <Checkbox checked={f.showIf!.is.includes(o)} onCheckedChange={(c) => change({ ...f, showIf: { id: on.id, is: c === true ? [...f.showIf!.is, o] : f.showIf!.is.filter((x) => x !== o) } })} /> {o}
+            </label>
+          ))}
+        </fieldset>
       )}
     </div>
   );

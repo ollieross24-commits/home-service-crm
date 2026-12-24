@@ -24,7 +24,11 @@ export const hasOptions = (k: FieldKind) => k === "choice" || k === "checks";
 
 const id = z.string().regex(/^[a-z0-9]{4,12}$/);
 const line = (max: number) => z.string().trim().max(max);
-export const fieldInput = z.object({ id, kind: z.enum(FIELD_KINDS), label: line(200), required: z.boolean(), options: z.array(line(100)).max(30).default([]), saveTo: z.string().regex(/^[a-z0-9_]{0,40}$/).default("") });
+export const fieldInput = z.object({ id, kind: z.enum(FIELD_KINDS), label: line(200), required: z.boolean(), options: z.array(line(100)).max(30).default([]), saveTo: z.string().regex(/^[a-z0-9_]{0,40}$/).default(""),
+  /** Asked only when an earlier "pick" question was answered with one of these. */
+  showIf: z.object({ id, is: z.array(line(100)).max(30) }).nullish(),
+  /** Starts a new step of the form. */
+  step: z.boolean().optional() });
 export type PageField = z.infer<typeof fieldInput>;
 export const newField = (kind: FieldKind, rid: string): PageField => ({ id: rid, kind, label: KIND_INFO[kind].name, required: kind === "email" || kind === "name", options: hasOptions(kind) ? ["", ""] : [], saveTo: "" });
 
@@ -42,6 +46,30 @@ export const formInput = z.object({
   url: httpsUrl,
 });
 export type PageForm = z.infer<typeof formInput>;
+
+export type Answers = Record<string, string | string[] | undefined>;
+/**
+ * The questions somebody is asked, given their answers so far. Same rules in the browser and on the server. A question
+ * that hangs on one they weren't asked isn't asked either.
+ */
+export function askedFields(fields: PageField[], answers: Answers): PageField[] {
+  const asked: PageField[] = [];
+  for (const f of fields) {
+    if (f.showIf && fields.some((x) => x.id === f.showIf!.id)) {
+      const on = asked.find((x) => x.id === f.showIf!.id);
+      const said = on ? [answers[on.id] ?? []].flat() : [];
+      if (!said.some((x) => f.showIf!.is.includes(x))) continue;
+    }
+    asked.push(f);
+  }
+  return asked;
+}
+/** The form cut into its steps. */
+export function stepsOf(fields: PageField[]): PageField[][] {
+  const out: PageField[][] = [];
+  for (const f of fields) if (f.step || !out.length) out.push([f]); else out[out.length - 1].push(f);
+  return out;
+}
 
 /** What's wrong with one answer, or null. Same rules in the browser and on the server. */
 export function answerProblem(f: PageField, raw: string | string[] | undefined): string | null {
@@ -162,14 +190,20 @@ export function pageProblem(p: PageDraft): string | null {
   }
   if (!form) return null;
   if (!p.form.fields.some((f) => f.kind === "email" || f.kind === "phone")) return "The form needs an email or phone question, so you can answer them";
-  if (!p.form.fields.some((f) => (f.kind === "email" || f.kind === "phone") && f.required)) return "Make the email or phone question required";
+  if (!p.form.fields.some((f) => (f.kind === "email" || f.kind === "phone") && f.required && !f.showIf)) return p.form.fields.some((f) => (f.kind === "email" || f.kind === "phone") && f.required) ? "Ask everyone for an email or phone, not only some people" : "Make the email or phone question required";
   const bad = p.form.fields.find((f) => !f.label || (hasOptions(f.kind) && f.options.filter(Boolean).length < 2));
   if (bad) return bad.label ? `"${bad.label}" needs at least two choices` : "One of the form questions has no words";
+  for (const [i, f] of p.form.fields.entries()) {
+    if (!f.showIf) continue;
+    const on = p.form.fields.slice(0, i).find((x) => x.id === f.showIf!.id && hasOptions(x.kind));
+    if (!on) return `"${f.label}" depends on a question that comes later or is gone`;
+    if (!f.showIf.is.some((x) => x && on.options.includes(x))) return `Choose which answers to "${on.label}" lead to "${f.label}"`;
+  }
   for (const k of RECORD_KINDS) if (p.form.fields.filter((f) => f.kind === k).length > 1) return `Ask for ${KIND_INFO[k].label.toLowerCase()} only once`;
   if (p.form.after === "page" && !p.form.nextPageId) return "Choose the page they go to after the form";
   if (p.form.after === "book" && !p.form.bookingId) return "Choose the booking page they go to after the form";
   if (p.form.after === "url" && !p.form.url) return "Add the address they go to after the form";
-  if (p.form.after === "report" && !p.form.fields.some((f) => f.kind === "website" && f.required)) return "A website report needs a required question for their website";
+  if (p.form.after === "report" && !p.form.fields.some((f) => f.kind === "website" && f.required && !f.showIf)) return "A website report needs a required question for their website, asked to everyone";
   return null;
 }
 
@@ -241,5 +275,29 @@ export const TEMPLATES: PageTemplate[] = [
     name: "Contact form",
     what: "Only a form, to put on a website you already have.",
     make: (b) => ({ name: "Contact form", blocks: [], form: startForm(b, { fields: [f("fname1", "name", true), f("fcomp1", "company", false), f("femail", "email", true), f("fphone", "phone", false), f("fmsg01", "long", false, { label: "How can we help?" })] }) }),
+  },
+  {
+    key: "survey",
+    kind: "form",
+    name: "A few questions first",
+    what: "Three short steps. What they answer decides what they're asked next, and you learn who's a good fit before you call.",
+    make: (b) => ({
+      name: "A few questions first",
+      blocks: [],
+      form: startForm(b, {
+        fields: [
+          f("sneed1", "choice", true, { label: "What would help you most right now?", options: ["More calls", "A better website", "More reviews", "Something else"] }),
+          f("sneed2", "text", true, { label: "What is it?", showIf: { id: "sneed1", is: ["Something else"] } }),
+          f("ssize1", "choice", true, { label: "How many people work with you?", options: ["Just me", "2 to 5", "6 to 15", "More than 15"], step: true }),
+          f("sads01", "choice", true, { label: "Do you pay for ads now?", options: ["Yes", "No"] }),
+          f("sads02", "choice", false, { label: "About how much a month?", options: ["Under $500", "$500 to $2,000", "More than $2,000"], showIf: { id: "sads01", is: ["Yes"] } }),
+          f("fname1", "name", true, { step: true }),
+          f("fcomp1", "company", false),
+          f("femail", "email", true),
+          f("fphone", "phone", false),
+        ],
+        thanksBody: "We'll read your answers and get back to you within one business day.",
+      }),
+    }),
   },
 ];

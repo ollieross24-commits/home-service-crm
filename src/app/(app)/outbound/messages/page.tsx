@@ -23,7 +23,7 @@ export default async function MessagesPage({ searchParams }: { searchParams: Pro
         base={appUrl()}
         openId={chosen?.id ?? null}
         bulk={bulk.map((b) => ({ ...b, sendAt: b.sendAt.toISOString(), canceledAt: b.canceledAt?.toISOString() ?? null }))}
-        people={people.map((p) => ({ id: p.id, prospectId: p.prospectId, company: p.company, status: p.status, error: p.error, opened: !!p.openedAt, clicked: !!p.clickedAt }))}
+        people={people.map((p) => ({ id: p.id, variant: p.variant, prospectId: p.prospectId, company: p.company, status: p.status, error: p.error, opened: !!p.openedAt, clicked: !!p.clickedAt }))}
         links={links.map((l) => ({ id: l.id, name: l.name, key: l.key, url: l.url, code: l.code, tag: l.tag, clicks: l.clicks }))}
         tags={tags.map((t) => t.tag)}
       />

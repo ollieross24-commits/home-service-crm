@@ -10,6 +10,9 @@ The outbound part is only for the platform owner's own agency business. Reviews,
 - **Outbound → Pages and forms**: landing pages and forms you can put on any site, with the ad or campaign each answer came from.
 - **Outbound → Pages and forms → Test**: two versions of a page, half the visitors each, with a result that waits until it's more than luck. Nothing is stored on the visitor's device.
 - **Outbound → Prospects → Website report**: checks the front page of a prospect's website for up to 13 things and makes a page to send them, with your name, their Google preview, and what to fix first. The dialer shows the top three problems. A landing page template lets visitors check their own site.
+- **Outbound → Pages and forms → Form**: questions in steps, and follow-up questions that only show after certain answers.
+- **Outbound → Pages and forms, Meetings**: a QR code to print for each page, form and booking page.
+- **Outbound → Messages**: a bulk email can have two subjects. Half the people get each, and the results sit side by side.
 - **Outbound → Connected apps**: other apps send prospects in through a private address, and a workflow step sends them on, both through Make or Zapier.
 - **Outbound → Proposals**: one-time and monthly prices, optional extras, online signing, then a customer and draft invoice in one step.
 - **Outbound → Reports**: activity, how far prospects get, sources, ads, team, messages, meetings and lost reasons.

@@ -12,17 +12,19 @@ import { Input } from "@/components/ui/input";
 import { EmptyState } from "@/components/ui/misc";
 import { formatInTz } from "@/lib/dates";
 import { MESSAGE_STATUS } from "@/lib/outbound-messages";
+import { ENOUGH_VIEWS, verdict } from "@/lib/split-test";
 import { useRun } from "@/lib/use-run";
 import { cancelBulkAction, deleteLinkAction, saveLinkAction } from "../message-actions";
 
-type Bulk = { id: string; name: string; channel: string; subject: string | null; body: string; sendAt: string; canceledAt: string | null; waiting: number; sent: number; opened: number; clicked: number; failed: number; skipped: number };
-type Person = { id: string; prospectId: string; company: string; status: string; error: string | null; opened: boolean; clicked: boolean };
+type Bulk = { subjectB: string | null; sentB: number; openedB: number; clickedB: number; id: string; name: string; channel: string; subject: string | null; body: string; sendAt: string; canceledAt: string | null; waiting: number; sent: number; opened: number; clicked: number; failed: number; skipped: number };
+type Person = { variant: string | null; id: string; prospectId: string; company: string; status: string; error: string | null; opened: boolean; clicked: boolean };
 type TLink = { id: string; name: string; key: string; url: string; code: string; tag: string | null; clicks: number };
+
+const pct = (n: number, of: number) => (of ? `${Math.round((n / of) * 100)}%` : "0%");
 
 export function MessagesView({ bulk, people, links, tags, openId, base, tz, canEdit }: { bulk: Bulk[]; people: Person[]; links: TLink[]; tags: string[]; openId: string | null; base: string; tz: string; canEdit: boolean }) {
   const { pending, run } = useRun();
   const [link, setLink] = useState<(Omit<TLink, "id" | "key" | "code" | "clicks"> & { id?: string }) | null>(null);
-  const pct = (n: number, of: number) => (of ? `${Math.round((n / of) * 100)}%` : "0%");
   return (
     <div className="space-y-4">
       <Card>
@@ -64,7 +66,7 @@ export function MessagesView({ bulk, people, links, tags, openId, base, tz, canE
                     <div className="space-y-3 border-t border-border bg-surface-2/40 px-5 py-4">
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div className="min-w-0 max-w-prose text-[13.5px]">
-                          {b.subject && <p className="font-medium">{b.subject}</p>}
+                          {b.subject && !b.subjectB && <p className="font-medium">{b.subject}</p>}
                           <p className="whitespace-pre-wrap break-words">{b.body}</p>
                         </div>
                         {canEdit && b.waiting > 0 && (
@@ -73,12 +75,14 @@ export function MessagesView({ bulk, people, links, tags, openId, base, tz, canE
                           </Button>
                         )}
                       </div>
+                      {b.subjectB && <Subjects b={b} />}
                       <ul className="divide-y divide-border rounded-lg border border-border bg-surface text-[13.5px]">
                         {people.map((p) => (
                           <li key={p.id} className="flex items-center gap-3 px-3 py-2">
                             <Link href={`/outbound/prospects/${p.prospectId}`} className="min-w-0 flex-1 truncate hover:underline">
                               {p.company}
                             </Link>
+                            {p.variant && <span className="text-[12.5px] text-muted-foreground">Subject {p.variant.toUpperCase()}</span>}
                             {p.error && <span className="truncate text-[12.5px] text-muted-foreground">{p.error}</span>}
                             <Badge tone={p.clicked ? "success" : MESSAGE_STATUS[p.status]?.tone ?? "neutral"}>{p.clicked ? "Tapped" : p.opened ? "Opened" : MESSAGE_STATUS[p.status]?.label ?? p.status}</Badge>
                           </li>
@@ -173,6 +177,44 @@ export function MessagesView({ bulk, people, links, tags, openId, base, tz, canE
           </DialogContent>
         )}
       </Dialog>
+    </div>
+  );
+}
+
+/** Two subjects side by side, and whether one really gets opened more. */
+function Subjects({ b }: { b: Bulk }) {
+  const rows = [
+    { side: "A", subject: b.subject, sent: b.sent - b.sentB, opened: b.opened - b.openedB, clicked: b.clicked - b.clickedB },
+    { side: "B", subject: b.subjectB, sent: b.sentB, opened: b.openedB, clicked: b.clickedB },
+  ];
+  const v = verdict({ views: rows[0].sent, sent: rows[0].opened }, { views: rows[1].sent, sent: rows[1].opened });
+  return (
+    <div className="space-y-2 text-[13.5px]">
+      <div className="overflow-x-auto rounded-lg border border-border bg-surface">
+        <table className="w-full">
+          <thead className="text-left text-[12.5px] text-muted-foreground">
+            <tr className="border-b border-border">
+              <th scope="col" className="px-3 py-2 font-normal">Subject</th>
+              <th scope="col" className="px-3 py-2 text-right font-normal">Sent</th>
+              <th scope="col" className="px-3 py-2 text-right font-normal">Opened</th>
+              <th scope="col" className="px-3 py-2 text-right font-normal">Tapped</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border tabular-nums">
+            {rows.map((r) => (
+              <tr key={r.side}>
+                <th scope="row" className="min-w-40 px-3 py-2 text-left font-medium">
+                  {r.side}. {r.subject}
+                </th>
+                <td className="px-3 py-2 text-right">{r.sent}</td>
+                <td className="px-3 py-2 text-right">{pct(r.opened, r.sent)}</td>
+                <td className="px-3 py-2 text-right">{pct(r.clicked, r.sent)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p>{v === "early" ? `Too early to say. It takes about ${ENOUGH_VIEWS} emails with each subject.` : v === "even" ? "No clear winner. The difference could be luck." : `Subject ${v.toUpperCase()} gets opened more, and that's unlikely to be luck.`}</p>
     </div>
   );
 }

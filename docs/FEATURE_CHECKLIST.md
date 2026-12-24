@@ -401,4 +401,6 @@ Maps every requirement in the Master Build Prompt to a status. Statuses: Not sta
 | OB17 | Outbound (agency only) | Connected apps: private addresses for people coming in, a workflow step and trigger, Make and Zapier only for people going out | Tested (Make and Zapier simulated) |
 | OB18 | Outbound (agency only) | Split tests: two versions of a landing page, counts for each, a verdict, keep either one | Tested |
 | OB19 | Outbound (agency only) | Website reports: check a prospect's front page, a page to send them, talking points in the dialer, a visitor version, a workflow step and trigger | Tested |
+| OB20 | Outbound (agency only) | Forms in steps with follow-up questions that depend on earlier answers | Tested |
+| OB21 | Outbound (agency only) | Bulk emails with two subjects, half each, opens and taps side by side | Tested (email simulated) |
 | OB12 | AI drafts | Free reply drafts and prospect summaries through the business's own Cloudflare account | Tested |

@@ -23,6 +23,8 @@ export const outboundCampaigns = pgTable(
     /** email | sms */
     channel: text("channel").notNull(),
     subject: text("subject"),
+    /** A second subject. Half the people get this one, to see which gets opened more. */
+    subjectB: text("subject_b"),
     body: text("body").notNull(),
     /** Who it was for, as chosen at the time. Null when prospects were ticked by hand. */
     rules: jsonb("rules").$type<ProspectRule[]>(),
@@ -51,6 +53,8 @@ export const outboundMessages = pgTable(
     /** manual | bulk | workflow | booking | proposal. Anything but manual and booking is checked against the strict consent rules. */
     source: text("source").notNull().default("manual"),
     subject: text("subject"),
+    /** a | b: which subject of a bulk email with two. Null everywhere else. */
+    variant: text("variant"),
     body: text("body").notNull(),
     /** scheduled | sending | sent | failed | skipped | canceled */
     status: text("status").notNull().default("scheduled"),

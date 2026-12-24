@@ -25,6 +25,28 @@ async function setup() {
 }
 const row = async (id: string) => (await systemDb().select().from(outboundProspects).where(eq(outboundProspects.id, id)))[0];
 
+describe("follow-up questions", () => {
+  it("counts only what this person was asked, whatever is sent", async () => {
+    const s = await setup();
+    await saveField.orThrow(s.actor, { label: "Budget", type: "text", options: [] });
+    const fields = [
+      { ...newField("choice", "ads01"), label: "Ads now?", options: ["Yes", "No"], required: true },
+      { ...newField("text", "much1"), label: "How much?", required: true, saveTo: "budget", showIf: { id: "ads01", is: ["Yes"] } },
+      { ...newField("website", "site1"), required: true, showIf: { id: "ads01", is: ["Yes"] } },
+      { ...newField("email", "mail1"), step: true },
+    ];
+    const p = await s.make({ form: form({ fields }) });
+    await expect(submitPage(p.slug, { answers: { ads01: "Yes", mail1: "a@x.test" } })).rejects.toMatchObject({ fieldErrors: { much1: [expect.any(String)], site1: [expect.any(String)] } });
+    const email = `no${rnd()}@x.test`;
+    await submitPage(p.slug, { answers: { ads01: "No", much1: "sneaked in", site1: "sneaked.example.com", mail1: email } });
+    const [r] = await systemDb().select().from(outboundProspects).where(eq(outboundProspects.email, email));
+    expect(r).toMatchObject({ website: null, custom: {} });
+    expect(JSON.stringify((await pageDetail(s.actor, p.id)).people)).not.toContain("sneaked");
+    const live = (await publicPage(p.slug))!;
+    expect(live.form.fields.map((f) => [f.id, !!f.step, f.showIf?.is ?? null])).toEqual([["ads01", false, null], ["much1", false, ["Yes"]], ["site1", false, ["Yes"]], ["mail1", true, null]]);
+  });
+});
+
 describe("pages", () => {
   it("nobody sees one until it's live, and going live needs it finished", async () => {
     const s = await setup();

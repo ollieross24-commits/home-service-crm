@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogContent, DialogFooter } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
@@ -16,6 +17,8 @@ export function BulkMessage({ target, who, templates, extras, tz, onClose, onSen
   const { pending, run } = useRun();
   const [name, setName] = useState("");
   const [v, setV] = useState<Words>({ channel: "email", subject: "", body: "" });
+  /** null: only one subject. */
+  const [second, setSecond] = useState<string | null>(null);
   const [at, setAt] = useState<string | null>(null);
   const [reach, setReach] = useState<Reach | string | null>(null);
   const key = JSON.stringify(target);
@@ -51,12 +54,27 @@ export function BulkMessage({ target, who, templates, extras, tz, onClose, onSen
           <Field label="Name" htmlFor="bm-name" hint="Only you see this.">
             <Input id="bm-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="January roofers follow-up" maxLength={100} />
           </Field>
-          <MessageFields id="bm" v={v} set={setV} templates={templates} extras={extras} rows={6} />
+          <MessageFields id="bm" v={v} set={setV} templates={templates} extras={extras} rows={6} underSubject={
+            second === null ? (
+              <Button type="button" size="sm" variant="ghost" className="-ml-2 -mt-1.5" onClick={() => setSecond("")}>
+                <Plus /> Try a second subject
+              </Button>
+            ) : (
+              <Field label="Second subject" htmlFor="bm-second" hint="Half of them get this one. You'll see which gets opened more.">
+                <div className="flex gap-1.5">
+                  <Input id="bm-second" autoFocus value={second} onChange={(e) => setSecond(e.target.value)} maxLength={200} />
+                  <Button type="button" variant="ghost" size="icon" aria-label="Remove the second subject" onClick={() => setSecond(null)}>
+                    <X />
+                  </Button>
+                </div>
+              </Field>
+            )
+          } />
           <p className="text-[12.5px] text-muted-foreground">{v.channel === "email" ? "Your address and a link to stop emails are added at the bottom. Up to 400 go out a day so Gmail doesn't block you; the rest follow the next day." : "“Reply STOP to opt out” is added at the end. Texts only go between 8 AM and 9 PM their time."}</p>
         </DialogBody>
         <DialogFooter className="flex-wrap">
           <WhenField id="bm-at" value={at} onChange={setAt} tz={tz} />
-          <Button loading={pending} disabled={!n || !name.trim() || !v.body.trim() || (v.channel === "email" && !v.subject.trim())} onClick={() => run(() => sendBulkAction(target, { ...v, name, sendAt: at }), onSent)}>
+          <Button loading={pending} disabled={!n || !name.trim() || !v.body.trim() || (v.channel === "email" && (!v.subject.trim() || second?.trim() === v.subject.trim() || (!!second?.trim() && n < 2)))} onClick={() => run(() => sendBulkAction(target, { ...v, name, subjectB: v.channel === "email" ? second ?? "" : "", sendAt: at }), onSent)}>
             {n ? `${at ? "Schedule for" : "Send to"} ${n}` : "Send"}
           </Button>
         </DialogFooter>

@@ -7,7 +7,7 @@ import { systemDb, withSystemTenant, type Tx } from "@/server/db/client";
 import { scheduleEventProcessing } from "@/server/events/schedule";
 import { sniffType } from "@/server/integrations/storage";
 import { signBrief } from "@/server/security/signed";
-import { RECORD_KINDS, answerProblem, blockInput, formInput, pageProblem, showsForm, styleInput, type Block, type PageForm } from "@/lib/landing-pages";
+import { RECORD_KINDS, answerProblem, askedFields, blockInput, formInput, pageProblem, showsForm, styleInput, type Block, type PageForm } from "@/lib/landing-pages";
 import { normalizePhone } from "@/lib/phone";
 import type { Side } from "@/lib/split-test";
 import { slugify } from "@/lib/utils";
@@ -335,7 +335,9 @@ export async function submitPage(slug: string, raw: z.input<typeof submitInput>,
   // The answers, tag, list and owner are the page's own. Only the questions and what comes next follow the version.
   const page = { ...f.page, form: f.words.form };
   const errors: Record<string, string[]> = {};
-  for (const q of page.form.fields) {
+  // Answers to questions they weren't asked don't count, whatever was sent.
+  const asked = askedFields(page.form.fields, v.answers);
+  for (const q of asked) {
     const bad = answerProblem(q, v.answers[q.id]);
     if (bad) errors[q.id] = [bad];
   }
@@ -344,8 +346,8 @@ export async function submitPage(slug: string, raw: z.input<typeof submitInput>,
     const a = v.answers[q.id];
     return (Array.isArray(a) ? a.join(", ") : a ?? "").trim();
   };
-  const own = (kind: string) => page.form.fields.filter((q) => q.kind === kind).map(said)[0] || null;
-  const rest = page.form.fields.filter((q) => !RECORD_KINDS.includes(q.kind));
+  const own = (kind: string) => asked.filter((q) => q.kind === kind).map(said)[0] || null;
+  const rest = asked.filter((q) => !RECORD_KINDS.includes(q.kind));
 
   const done = await withSystemTenant({ organizationId: org.id, userId: null }, async (tx) => {
     const ctx = visitorCtx(tx, org.id);
@@ -369,7 +371,7 @@ export async function submitPage(slug: string, raw: z.input<typeof submitInput>,
     });
     if (isNew && (page.listId || page.ownerId || page.createdBy)) await tx.update(outboundProspects).set({ listId: page.listId, ownerId: page.ownerId ?? page.createdBy }).where(eq(outboundProspects.id, p.id));
     if (page.tag) await changeTags(ctx, p, [page.tag]).catch(() => null);
-    const answers = page.form.fields.map((q) => ({ label: q.label, answer: said(q) })).filter((a) => a.answer);
+    const answers = asked.map((q) => ({ label: q.label, answer: said(q) })).filter((a) => a.answer);
     const [s] = await tx.insert(S).values({ organizationId: org.id, pageId: page.id, prospectId: p.id, answers, from: JSON.parse(JSON.stringify(v.from)), isNew, ...(test ?? {}) }).returning({ id: S.id });
     await recordActivity(tx, { organizationId: org.id, userId: null }, p.id, { kind: "form", title: `Filled in ${page.name}`, detail: answers.map((a) => `${a.label}: ${a.answer}`).join("\n"), link: `/outbound/pages/${page.id}` });
     await ctx.emit({ type: "outbound.form", entityType: "outbound_prospect", entityId: p.id, payload: { formId: page.id, submissionId: s.id } });

@@ -1,11 +1,12 @@
 "use client";
-import { useState, useSyncExternalStore, useTransition } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { Alert } from "@/components/ui/misc";
 import { Checkbox } from "@/components/ui/switch";
-import { answerProblem, type PageField } from "@/lib/landing-pages";
+import { cn } from "@/lib/utils";
+import { answerProblem, askedFields, stepsOf, type PageField } from "@/lib/landing-pages";
 import { submitPageAction } from "@/app/l/actions";
 import { trackLead } from "@/app/f/[publicId]/meta-pixel";
 
@@ -23,6 +24,28 @@ export function PageFormView({ slug, name, form, orgName, uid, preview }: { slug
   // Buttons do nothing until the page is running, so a fast tap can't reload it and lose the answers.
   const ready = useSyncExternalStore(never, () => true, () => false);
 
+  // Steps nobody would see anything in are left out, so the count is right for this person.
+  const asked = askedFields(form.fields, values);
+  const steps = stepsOf(form.fields).map((s) => s.filter((f) => asked.includes(f))).filter((s) => s.length);
+  const [at, setAt] = useState(0);
+  const step = Math.min(at, Math.max(0, steps.length - 1));
+  const last = step >= steps.length - 1;
+  const top = useRef<HTMLDivElement>(null);
+  const moved = useRef(false);
+  useEffect(() => {
+    if (!moved.current) return;
+    moved.current = false;
+    top.current?.focus({ preventScroll: true });
+    const y = top.current?.getBoundingClientRect().top ?? 0;
+    if (y < 0) top.current?.scrollIntoView({ block: "start" });
+  }, [step]);
+  const go = (to: number) => {
+    moved.current = true;
+    setErrs({});
+    setMsg(null);
+    setAt(to);
+  };
+
   if (thanks)
     return (
       <div role="status" className="space-y-1.5">
@@ -33,12 +56,13 @@ export function PageFormView({ slug, name, form, orgName, uid, preview }: { slug
 
   const submit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (preview) return;
-    const bad = Object.fromEntries(form.fields.flatMap((f) => { const p = answerProblem(f, values[f.id]); return p ? [[f.id, [p]]] : []; }));
+    if (preview) return last ? undefined : go(step + 1);
+    const bad = Object.fromEntries((steps[step] ?? []).flatMap((f) => { const p = answerProblem(f, values[f.id]); return p ? [[f.id, [p]]] : []; }));
     setErrs(bad);
     setMsg(null);
     const first = Object.keys(bad)[0];
     if (first) return document.getElementById(`${uid}-${first}`)?.focus();
+    if (!last) return go(step + 1);
     const site = String(new FormData(e.currentTarget).get("site_url") ?? "");
     const q = new URLSearchParams(window.location.search);
     const utm = (k: string) => q.get(`utm_${k}`) ?? undefined;
@@ -46,6 +70,9 @@ export function PageFormView({ slug, name, form, orgName, uid, preview }: { slug
       const r = await submitPageAction(slug, { answers: values, agreed, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, from: { source: utm("source"), medium: utm("medium"), campaign: utm("campaign") }, site });
       if (!r.ok) {
         setErrs(r.fieldErrors ?? {});
+        // Shown on the step it's about.
+        const where = steps.findIndex((s) => s.some((f) => r.fieldErrors?.[f.id]));
+        if (where >= 0) setAt(where);
         return setMsg(r.message ?? "That didn't go through. Try again.");
       }
       trackLead(name);
@@ -57,8 +84,20 @@ export function PageFormView({ slug, name, form, orgName, uid, preview }: { slug
 
   return (
     <form onSubmit={submit} noValidate className="space-y-4 [&_input]:h-11 [&_input]:text-[16px] [&_label]:text-[14.5px] [&_select]:h-11 [&_select]:text-[16px] [&_textarea]:text-[16px]">
+      {steps.length > 1 && (
+        <div ref={top} tabIndex={-1} className="scroll-mt-6 outline-none">
+          <p className="text-[14px] text-muted-foreground" aria-live="polite">
+            Step {step + 1} of {steps.length}
+          </p>
+          <div aria-hidden className="mt-2 flex gap-1.5">
+            {steps.map((_, i) => (
+              <span key={i} className={cn("h-1 flex-1 rounded-full", i <= step ? "bg-[var(--page-ink)]" : "bg-border")} />
+            ))}
+          </div>
+        </div>
+      )}
       {msg && <Alert tone="danger">{msg}</Alert>}
-      {form.fields.map((f) => {
+      {(steps[step] ?? []).map((f) => {
         const id = `${uid}-${f.id}`;
         const set = (v: string | string[]) => setValues((x) => ({ ...x, [f.id]: v }));
         const v = values[f.id] ?? "";
@@ -109,15 +148,22 @@ export function PageFormView({ slug, name, form, orgName, uid, preview }: { slug
           Leave this empty <input name="site_url" tabIndex={-1} autoComplete="off" />
         </label>
       </div>
-      {form.consent && (
+      {last && form.consent && (
         <label className="flex items-start gap-2.5 text-[14px] leading-snug">
           <Checkbox checked={agreed} onCheckedChange={(c) => setAgreed(c === true)} className="mt-0.5" /> {form.consent}
         </label>
       )}
-      <Button type="submit" size="lg" loading={pending} disabled={!ready} className="h-12 w-full text-[16px]">
-        {form.button || "Send"}
-      </Button>
-      <p className="text-[13px] leading-snug text-muted-foreground">{orgName} gets these details and may reply about your request.</p>
+      <div className="flex gap-2.5">
+        {step > 0 && (
+          <Button type="button" size="lg" variant="secondary" disabled={pending} className="h-12 px-5 text-[16px]" onClick={() => go(step - 1)}>
+            Back
+          </Button>
+        )}
+        <Button type="submit" size="lg" loading={pending} disabled={!ready} className="h-12 min-w-0 flex-1 text-[16px]">
+          {last ? form.button || "Send" : "Next"}
+        </Button>
+      </div>
+      {last && <p className="text-[13px] leading-snug text-muted-foreground">{orgName} gets these details and may reply about your request.</p>}
     </form>
   );
 }

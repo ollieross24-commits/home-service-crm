@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { TEMPLATES, answerProblem, blockInput, contrast, formInput, newBlock, newField, pageProblem, pageTokens, readableOn, startForm, videoEmbed, type Block } from "@/lib/landing-pages";
+import { TEMPLATES, answerProblem, askedFields, blockInput, contrast, formInput, newBlock, newField, pageProblem, pageTokens, readableOn, startForm, stepsOf, videoEmbed, type Block, type PageField } from "@/lib/landing-pages";
 
 describe("videos", () => {
   it("only ever makes a YouTube or Vimeo player", () => {
@@ -60,5 +60,38 @@ describe("before it goes live", () => {
     expect(pageProblem({ kind: "form", blocks: [], form })).toMatch(/email or phone/);
     const hero = { ...newBlock("hero", "hero1"), heading: "Hi", side: "none" } as Block;
     expect(pageProblem({ kind: "page", blocks: [hero], form })).toBeNull();
+  });
+});
+
+describe("forms with steps and follow-up questions", () => {
+  const q = (id: string, kind: PageField["kind"], over: Partial<PageField> = {}) => ({ ...newField(kind, id), label: id, ...over });
+  const yes = (id: string, ...is: string[]) => ({ showIf: { id, is } });
+  const mail = q("mail1", "email");
+  const ids = (f: PageField[]) => f.map((x) => x.id);
+  const fields = [q("ads01", "choice", { options: ["Yes", "No"] }), q("site1", "choice", { options: ["Good", "Bad"], ...yes("ads01", "Yes") }), q("why01", "text", yes("site1", "Bad")), q("pick1", "checks", { options: ["A", "B", "C"], step: true }), q("ab001", "text", yes("pick1", "A", "B")), { ...mail, step: true }];
+
+  it("asks only what fits the answers so far, all the way down", () => {
+    expect(ids(askedFields(fields, {}))).toEqual(["ads01", "pick1", "mail1"]);
+    expect(ids(askedFields(fields, { ads01: "Yes", site1: "Bad", pick1: ["C", "B"] }))).toEqual(ids(fields));
+    // They went back and changed the first answer. What hung on it is gone, and what hung on that too.
+    expect(ids(askedFields(fields, { ads01: "No", site1: "Bad", pick1: ["C"] }))).toEqual(["ads01", "pick1", "mail1"]);
+    // Tied to a question that no longer exists, or that comes later.
+    expect(ids(askedFields([q("lost1", "text", yes("gone1", "x"))], {}))).toEqual(["lost1"]);
+    expect(ids(askedFields([q("early", "text", yes("ads01", "Yes")), fields[0]], { ads01: "Yes" }))).toEqual(["ads01"]);
+  });
+
+  it("cuts a form into steps", () => {
+    expect(stepsOf(fields).map(ids)).toEqual([["ads01", "site1", "why01"], ["pick1", "ab001"], ["mail1"]]);
+    expect(stepsOf([{ ...mail, step: true }])).toHaveLength(1);
+    expect(stepsOf([])).toEqual([]);
+  });
+
+  it("stays offline until every follow-up makes sense and everyone leaves a way to be reached", () => {
+    const check = (f: PageField[]) => pageProblem({ kind: "form", blocks: [], form: startForm("X", { fields: f }) });
+    expect(check(fields)).toBeNull();
+    expect(check([fields[0], { ...mail, ...yes("ads01", "Yes") }])).toMatch(/Ask everyone/);
+    expect(check([fields[1], fields[0], mail])).toMatch(/"site1" depends on a question/);
+    expect(check([fields[0], q("next1", "text", yes("ads01")), mail])).toMatch(/Choose which answers to "ads01"/);
+    expect(check([fields[0], q("next1", "text", yes("ads01", "Maybe")), mail])).toMatch(/Choose which answers/);
   });
 });

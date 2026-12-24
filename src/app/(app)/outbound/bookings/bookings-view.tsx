@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { EmptyState, PageHeader } from "@/components/ui/misc";
 import { DAYS, DAY_LABEL, MEET_HOW, OFFICE_HOURS, type MeetHow } from "@/lib/booking-slots";
 import { formatInTz, timeRangeInTz } from "@/lib/dates";
+import { QrDialog } from "@/components/crm/qr-dialog";
 import { formatPhone } from "@/lib/phone";
 import { isoToLocalInput, localInputToIso } from "@/lib/tz-input";
 import { useRun } from "@/lib/use-run";
@@ -39,6 +40,7 @@ const span = (t: TypeRow) => {
 export function BookingsView({ types, upcoming, past, owners, base, me, tz, canEdit }: { types: TypeRow[]; upcoming: Row[]; past: Row[]; owners: { id: string; name: string }[]; base: string; me: string; tz: string; canEdit: boolean }) {
   const { pending, run } = useRun();
   const [type, setType] = useState<TypeRow | null>(null);
+  const [qr, setQr] = useState<TypeRow | null>(null);
   const [block, setBlock] = useState<{ title: string; startsAt: string; endsAt: string } | null>(null);
   const [cancel, setCancel] = useState<{ row: Row; why: string } | null>(null);
   const fresh = (): TypeRow => ({ id: undefined, slug: "", name: "", description: "", minutes: 30, stepMinutes: 30, how: "phone", place: "", hostIds: [me], hours: OFFICE_HOURS, bufferMinutes: 0, noticeHours: 4, horizonDays: 30, dailyMax: null, questions: [], reminders: [{ minutes: 1440, channel: "email" }, { minutes: 60, channel: "sms" }], active: true });
@@ -196,6 +198,9 @@ export function BookingsView({ types, upcoming, past, owners, base, me, tz, canE
                     <Button size="sm" variant="ghost" disabled={!t.active} onClick={() => copy(`<iframe src="${base}/b/${t.slug}" title="Book a time" style="width:100%;height:720px;border:0"></iframe>`, "Code for your site")}>
                       Copy code for a site
                     </Button>
+                    <Button size="sm" variant="ghost" disabled={!t.active} onClick={() => setQr(t)}>
+                      QR code
+                    </Button>
                   </div>
                 </li>
               ))}
@@ -204,6 +209,7 @@ export function BookingsView({ types, upcoming, past, owners, base, me, tz, canE
         </Card>
       </div>
 
+      {qr && <QrDialog url={`${base}/b/${qr.slug}`} name={qr.name} hint="Scanning it opens this booking page." onClose={() => setQr(null)} />}
       {type && <TypeDialog key={type.id ?? "new"} value={type} owners={owners} onClose={() => setType(null)} />}
 
       <Dialog open={!!block} onOpenChange={(o) => !o && setBlock(null)}>

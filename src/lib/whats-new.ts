@@ -20,6 +20,20 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-outbound-surveys",
+    date: "2026-12-24",
+    title: "Outbound: forms in steps, and two subjects for one email",
+    summary: "Ask a few questions at a time, with follow-ups that depend on the answer. And see which subject line gets opened more.",
+    items: [
+      "Any question can start a new step. Visitors see how far along they are and can go back.",
+      "Ask a question only after certain answers, like a budget only for people who run ads.",
+      "A ready-made form, A few questions first, shows how it works.",
+      "Landing pages, forms and booking pages have a QR code to print.",
+      "When you email many prospects, add a second subject. Half get each one, and Messages shows which did better.",
+    ],
+    href: "/outbound/pages",
+  },
+  {
     id: "2026-12-outbound-site-reports",
     date: "2026-12-24",
     title: "Outbound: website reports",

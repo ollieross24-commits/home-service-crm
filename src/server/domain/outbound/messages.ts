@@ -272,21 +272,38 @@ export const previewBulk = (actor: Actor, raw: z.input<typeof targetInput>, chan
     return { ok: ok.length, skipped: [...why].map(([reason, n]) => ({ reason, n })).sort((a, b) => b.n - a.n) };
   });
 
+function shuffled<T>(list: T[]): T[] {
+  const a = [...list];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
 export const sendBulk = defineCommand({
   name: "outbound.sendBulk",
   permission: "leads.edit",
-  input: z.object({ target: targetInput, name: z.string().trim().min(1, "Name it").max(100), ...words, sendAt: when }),
+  input: z.object({ target: targetInput, name: z.string().trim().min(1, "Name it").max(100), ...words, /** Half the people get this one instead. */ subjectB: z.string().trim().max(200).default(""), sendAt: when }),
   run: async ({ tx, actor }, v) => {
     await assertAgency(tx, actor);
     assertWhen(v.sendAt);
     if (v.channel === "email") assertAddress(await orgOf(tx, actor.organizationId));
     await checkWords(tx, actor.organizationId, v);
+    const second = v.channel === "email" && v.subjectB ? v.subjectB : null;
+    if (second) {
+      if (second === v.subject) throw invalid("The two subjects are the same", { subjectB: ["Write a different one"] });
+      await checkWords(tx, actor.organizationId, { ...v, subject: second });
+    }
     const { ok, skipped } = await sortAudience(tx, actor.organizationId, v.target, v.channel);
     if (!ok.length) throw precondition("Nobody here can get this. Record consent for them first.");
+    if (second && ok.length < 2) throw precondition("Two subjects need at least two people.");
     const sendAt = v.sendAt ?? new Date();
-    const [c] = await tx.insert(outboundCampaigns).values({ organizationId: actor.organizationId, name: v.name, channel: v.channel, subject: v.channel === "email" ? v.subject : null, body: v.body, rules: v.target.audience?.rules ?? null, sendAt, createdBy: actor.userId }).returning({ id: outboundCampaigns.id });
+    const [c] = await tx.insert(outboundCampaigns).values({ organizationId: actor.organizationId, name: v.name, channel: v.channel, subject: v.channel === "email" ? v.subject : null, subjectB: second, body: v.body, rules: v.target.audience?.rules ?? null, sendAt, createdBy: actor.userId }).returning({ id: outboundCampaigns.id });
     const base = { organizationId: actor.organizationId, campaignId: c.id, channel: v.channel, source: "bulk", subject: v.channel === "email" ? v.subject : null, body: v.body, sendAt, userId: actor.userId };
-    const rows = [...ok.map((p) => ({ ...base, prospectId: p.id, status: "scheduled", error: null as string | null })), ...skipped.map((s) => ({ ...base, prospectId: s.p.id, status: "skipped", error: s.reason }))];
+    // Who gets which is drawn by lot, then they take turns, so both halves are the same size and go out side by side.
+    const mixed = second ? shuffled(ok) : ok;
+    const rows = [...mixed.map((p, i) => ({ ...base, ...(second && i % 2 ? { subject: second, variant: "b" } : { variant: second ? "a" : null }), prospectId: p.id, status: "scheduled", error: null as string | null })), ...skipped.map((s) => ({ ...base, prospectId: s.p.id, status: "skipped", error: s.reason }))];
     for (let i = 0; i < rows.length; i += 500) await tx.insert(M).values(rows.slice(i, i + 500));
     return { id: c.id, count: ok.length, skipped: skipped.length };
   },
@@ -309,7 +326,7 @@ export const listBulk = (actor: Actor) =>
   agencyQuery(actor, "leads.view", async (tx) => {
     const n = (cond: string) => sql<number>`(select count(*)::int from outbound_messages m where m.campaign_id = "outbound_campaigns"."id" and ${sql.raw(cond)})`;
     return tx
-      .select({ id: outboundCampaigns.id, name: outboundCampaigns.name, channel: outboundCampaigns.channel, subject: outboundCampaigns.subject, body: outboundCampaigns.body, sendAt: outboundCampaigns.sendAt, canceledAt: outboundCampaigns.canceledAt, waiting: n("m.status in ('scheduled','sending')"), sent: n("m.status = 'sent'"), opened: n("m.opened_at is not null"), clicked: n("m.clicked_at is not null"), failed: n("m.status = 'failed'"), skipped: n("m.status = 'skipped'") })
+      .select({ id: outboundCampaigns.id, name: outboundCampaigns.name, channel: outboundCampaigns.channel, subject: outboundCampaigns.subject, subjectB: outboundCampaigns.subjectB, body: outboundCampaigns.body, sendAt: outboundCampaigns.sendAt, canceledAt: outboundCampaigns.canceledAt, waiting: n("m.status in ('scheduled','sending')"), sent: n("m.status = 'sent'"), opened: n("m.opened_at is not null"), clicked: n("m.clicked_at is not null"), failed: n("m.status = 'failed'"), skipped: n("m.status = 'skipped'"), sentB: n("m.status = 'sent' and m.variant = 'b'"), openedB: n("m.opened_at is not null and m.variant = 'b'"), clickedB: n("m.clicked_at is not null and m.variant = 'b'") })
       .from(outboundCampaigns)
       .where(eq(outboundCampaigns.organizationId, actor.organizationId))
       .orderBy(desc(outboundCampaigns.createdAt))
@@ -319,7 +336,7 @@ export const listBulk = (actor: Actor) =>
 export const bulkPeople = (actor: Actor, campaignId: string) =>
   agencyQuery(actor, "leads.view", (tx) =>
     tx
-      .select({ id: M.id, prospectId: M.prospectId, company: outboundProspects.company, status: M.status, error: M.error, sentAt: M.sentAt, openedAt: M.openedAt, clickedAt: M.clickedAt })
+      .select({ id: M.id, prospectId: M.prospectId, company: outboundProspects.company, variant: M.variant, status: M.status, error: M.error, sentAt: M.sentAt, openedAt: M.openedAt, clickedAt: M.clickedAt })
       .from(M)
       .innerJoin(outboundProspects, eq(outboundProspects.id, M.prospectId))
       .where(and(eq(M.organizationId, actor.organizationId), eq(M.campaignId, campaignId)))

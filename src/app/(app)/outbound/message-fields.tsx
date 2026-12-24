@@ -25,7 +25,7 @@ export function ChannelTabs({ value, onChange, allow = ["sms", "email"] }: { val
 }
 
 /** Saved message, subject, words and fill-ins. Used wherever a message to prospects is written. */
-export function MessageFields({ id, v, set, templates, extras, rows = 5, actions }: { id: string; v: Words; set: (v: Words) => void; templates: Template[]; extras: Extras; rows?: number; actions?: React.ReactNode }) {
+export function MessageFields({ id, v, set, templates, extras, rows = 5, actions, underSubject }: { underSubject?: React.ReactNode; id: string; v: Words; set: (v: Words) => void; templates: Template[]; extras: Extras; rows?: number; actions?: React.ReactNode }) {
   const body = useRef<HTMLTextAreaElement>(null);
   const mine = templates.filter((t) => t.kind === (v.channel === "email" ? "email" : "text"));
   const insert = (tag: string) => {
@@ -46,6 +46,7 @@ export function MessageFields({ id, v, set, templates, extras, rows = 5, actions
           <Input id={`${id}-subject`} value={v.subject} onChange={(e) => set({ ...v, subject: e.target.value })} maxLength={200} />
         </Field>
       )}
+      {v.channel === "email" && underSubject}
       <Field label="Message" htmlFor={`${id}-body`}>
         <Textarea ref={body} id={`${id}-body`} rows={rows} value={v.body} onChange={(e) => set({ ...v, body: e.target.value })} maxLength={v.channel === "sms" ? 1000 : 10_000} />
       </Field>
