@@ -11,6 +11,7 @@ import { emailLayout } from "@/server/integrations/email/templates";
 import { escapeHtml } from "@/lib/html";
 import { slugify } from "@/lib/utils";
 import { scheduleEventProcessing } from "@/server/events/schedule";
+import { assertSeat, startClient } from "../clients/plan";
 import { defineCommand, query } from "../_core/command";
 import type { Actor } from "../_core/actor";
 import { conflict, forbidden, invalid, notFound, precondition } from "../_core/errors";
@@ -151,6 +152,8 @@ export const inviteMember = defineCommand({
       .set({ revokedAt: new Date() })
       .where(and(eq(invitations.organizationId, actor.organizationId), eq(invitations.email, input.email), isNull(invitations.acceptedAt), isNull(invitations.revokedAt)));
 
+    await assertSeat(actor.organizationId, { countInvites: true, exceptEmail: input.email });
+
     const token = generateToken();
     const [inv] = await tx
       .insert(invitations)
@@ -251,6 +254,8 @@ export async function acceptInvitation(userId: string, userEmail: string, token:
   if (!inv) throw precondition("This invitation is invalid or has expired.");
   if (inv.email !== userEmail.toLowerCase()) throw forbidden("This invitation was sent to a different email address.");
 
+  await assertSeat(inv.organizationId);
+
   await withSystemTenant({ organizationId: inv.organizationId, userId }, async (tx) => {
     const claimed = await tx
       .update(invitations)
@@ -270,6 +275,7 @@ export async function acceptInvitation(userId: string, userEmail: string, token:
     await tx.execute(sql`insert into domain_events (organization_id, type, entity_type, entity_id, actor_user_id, payload)
       values (${inv.organizationId}, 'member.joined', 'user', ${userId}, ${userId}, ${JSON.stringify({ email: inv.email })}::jsonb)`);
   });
+  await startClient(inv.organizationId);
   scheduleEventProcessing();
   return { organizationId: inv.organizationId };
 }
@@ -346,6 +352,7 @@ export const setMemberStatus = defineCommand({
       throw precondition("The business must keep at least one owner.");
     }
     if (m.status === input.status) return;
+    if (input.status === "active") await assertSeat(actor.organizationId);
     await tx
       .update(memberships)
       .set({ status: input.status, deactivatedAt: input.status === "deactivated" ? new Date() : null })

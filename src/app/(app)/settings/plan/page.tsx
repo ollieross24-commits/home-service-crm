@@ -63,9 +63,12 @@ export default async function PlanSettings() {
               </div>
               <ul className="space-y-1">
                 <li>
+                  {p.client?.maxPeople ? `Covers up to ${p.client.maxPeople} ${p.client.maxPeople === 1 ? "person" : "people"}. ` : ""}
                   {p.people} active {p.people === 1 ? "person" : "people"} on your team.
                   {p.next && ` The plan moves to ${p.next.name} at ${p.next.from} people.`}
                 </li>
+                {p.client && <li>Your plan comes from {p.client.agency}. To change it, contact them{p.client.email ? <> at <a href={`mailto:${p.client.email}`} className="text-primary hover:underline">{p.client.email}</a></> : null}.</li>}
+                {p.client && p.client.setupCents > 0 && <li>A one-time setup fee of {formatMoney(p.client.setupCents, "CAD")} is added to your first payment.</li>}
                 {p.status === "trialing" && p.trialEndsAt && <li>Free trial until {fmtTz(p.trialEndsAt, tz, "MMMM d, yyyy")}.{p.enforced && " Subscribe any time; you keep the days that are left."}</li>}
                 {sub?.cancelAtPeriodEnd && sub.periodEnd ? (
                   <li>Cancelled. You keep everything until {fmtTz(sub.periodEnd, tz, "MMMM d, yyyy")}, then it ends.</li>
@@ -94,6 +97,7 @@ export default async function PlanSettings() {
         </CardBody>
       </Card>
 
+      {!p.client && (
       <section aria-labelledby="plans" className="space-y-3">
         <div>
           <h2 id="plans" className="text-[15px] font-semibold">
@@ -135,6 +139,7 @@ export default async function PlanSettings() {
           </p>
         )}
       </section>
+      )}
 
       <IndustriesForm current={p.industries} canEdit={can(actor, "settings.manage")} canAdd={actor.roleKey === "owner"} />
     </div>

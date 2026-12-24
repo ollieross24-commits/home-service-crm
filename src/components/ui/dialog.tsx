@@ -60,7 +60,7 @@ export function DialogBody({ className, ...props }: ComponentProps<"div">) {
 
 export function DialogFooter({ className, ...props }: ComponentProps<"div">) {
   // Stays pinned to the bottom of a long form so the main action is always in reach.
-  return <div className={cn("sticky bottom-0 z-10 flex items-center justify-end gap-2 border-t border-border bg-surface px-5 py-3", className)} {...props} />;
+  return <div className={cn("sticky bottom-0 z-10 flex items-center justify-end gap-2 border-t border-border bg-surface px-5 py-3 sm:rounded-b-xl", className)} {...props} />;
 }
 
 export function Sheet({ children, ...props }: ComponentProps<typeof D.Root>) {

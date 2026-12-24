@@ -21,7 +21,7 @@ export type PaidInvoice = { id: string; customerId: string | null; amountCents: 
 export interface BillingProvider {
   isConfigured(): boolean;
   ensureCustomer(org: { id: string; name: string; email: string | null; customerId: string | null }): Promise<string>;
-  createCheckout(o: { customerId: string; organizationId: string; trialEnd: Date | null; successUrl: string; cancelUrl: string; plan?: string; couponId?: string | null; extraBusinesses?: number }): Promise<string>;
+  createCheckout(o: { customerId: string; organizationId: string; trialEnd: Date | null; successUrl: string; cancelUrl: string; plan?: string; /** A client on an agency's own plan: this price instead of a Squall plan, plus a one-time setup fee. */ custom?: { name: string; cents: number; setupCents: number } | null; couponId?: string | null; extraBusinesses?: number }): Promise<string>;
   /**
    * Makes a percent-off coupon (for a number of months, or for good) and puts it on the running subscription if
    * there is one. Returns the coupon id so a later checkout can use it. percent null removes the discount.
@@ -37,6 +37,8 @@ export interface BillingProvider {
   listPaidInvoices?(since: Date): Promise<PaidInvoice[]>;
   /** Moves a running subscription to another plan (when the team grows or shrinks past a size). */
   changePlan?(subscriptionId: string, plan: string): Promise<boolean>;
+  /** Moves a running subscription onto a price of its own (a client on an agency's plan). */
+  changeCustomPlan?(subscriptionId: string, plan: { name: string; cents: number }): Promise<void>;
   /** Whether a subscription is set to stop at the end of its period, and when that period ends. */
   getSubscription?(subscriptionId: string): Promise<{ cancelAtPeriodEnd: boolean; periodEnd: Date | null }>;
   /** Stops (or keeps) a subscription renewing at the end of the period it's in. */
@@ -133,7 +135,12 @@ export const stripeBilling: BillingProvider = {
       customer: o.customerId,
       client_reference_id: o.organizationId,
       line_items: [
-        { price: await priceId(o.plan), quantity: 1 },
+        ...(o.custom
+          ? [
+              { price_data: { currency: "cad", unit_amount: o.custom.cents, recurring: { interval: "month" as const }, product_data: { name: o.custom.name } }, quantity: 1 },
+              ...(o.custom.setupCents > 0 ? [{ price_data: { currency: "cad", unit_amount: o.custom.setupCents, product_data: { name: "Setup fee" } }, quantity: 1 }] : []),
+            ]
+          : [{ price: await priceId(o.plan), quantity: 1 }]),
         ...(o.extraBusinesses && process.env.STRIPE_BILLING_EXTRA_PRICE_ID ? [{ price: process.env.STRIPE_BILLING_EXTRA_PRICE_ID, quantity: o.extraBusinesses }] : []),
       ],
       subscription_data: { metadata: { organization_id: o.organizationId }, trial_end: trialEnd },
@@ -183,6 +190,15 @@ export const stripeBilling: BillingProvider = {
     if (!item || item.price.id === price) return false;
     await client().subscriptions.update(subscriptionId, { items: [{ id: item.id, price }], proration_behavior: "create_prorations" });
     return true;
+  },
+  async changeCustomPlan(subscriptionId, plan) {
+    const c = client();
+    const sub = await c.subscriptions.retrieve(subscriptionId);
+    // The plan line, not an extra-business line that may sit next to it.
+    const item = sub.items.data.find((i) => i.price.id !== process.env.STRIPE_BILLING_EXTRA_PRICE_ID);
+    if (!item) throw new Error("The subscription has no plan line");
+    const product = await c.products.create({ name: plan.name, metadata: { squall: "client_plan" } });
+    await c.subscriptions.update(subscriptionId, { items: [{ id: item.id, price_data: { currency: "cad", product: product.id, unit_amount: plan.cents, recurring: { interval: "month" } } }], proration_behavior: "none" });
   },
   async getSubscription(subscriptionId) {
     const sub = await client().subscriptions.retrieve(subscriptionId);

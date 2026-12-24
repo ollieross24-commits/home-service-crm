@@ -589,6 +589,13 @@
       "when": 1798088187116,
       "tag": "0083_reviews",
       "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "7",
+      "when": 1798088885987,
+      "tag": "0084_client_accounts",
+      "breakpoints": true
     }
   ]
 }

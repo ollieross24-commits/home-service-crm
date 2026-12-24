@@ -1,5 +1,6 @@
 "use client";
 import { useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Mail, PhoneCall, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -23,7 +24,7 @@ import { Timeline, type Item } from "./timeline";
 type P = ProspectForm & { id: string; stage: string; dnc: boolean; attempts: number; lostReason: string | null; nextCallAt: string | null; tags: string[]; score: number; custom: Record<string, unknown>; consentBasis: string; consentNote: string; consentAt: string; dndEmail: boolean; dndSms: boolean };
 type Named = { id: string; name: string };
 
-export function ProspectView({ p, items, deals, tasks, fields, lists, owners, pipelines, allTags, tz, currency, canEdit, canDelete, ai }: { ai: boolean; p: P; items: Item[]; deals: DealLite[]; tasks: { id: string; title: string; who: string | null; dueAt: string | null }[]; fields: FieldDef[]; lists: Named[]; owners: Named[]; pipelines: PipelineLite[]; allTags: string[]; tz: string; currency: string; canEdit: boolean; canDelete: boolean }) {
+export function ProspectView({ p, items, deals, tasks, fields, lists, owners, pipelines, allTags, tz, currency, canEdit, canDelete, ai, client }: { ai: boolean; client: { can: boolean; account: { name: string; planName: string } | null }; p: P; items: Item[]; deals: DealLite[]; tasks: { id: string; title: string; who: string | null; dueAt: string | null }[]; fields: FieldDef[]; lists: Named[]; owners: Named[]; pipelines: PipelineLite[]; allTags: string[]; tz: string; currency: string; canEdit: boolean; canDelete: boolean }) {
   const [deal, setDeal] = useState<DealLite | "new" | null>(null);
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -143,6 +144,16 @@ export function ProspectView({ p, items, deals, tasks, fields, lists, owners, pi
         </Card>
       )}
 
+        {client.can && (client.account || p.stage === "won") && (
+          <Card>
+            <CardHeader title="Squall account" description={client.account ? `${client.account.name} is on the ${client.account.planName} plan.` : "They said yes. Open their account and send them the link."} />
+            <CardBody>
+              <Link href={client.account ? "/outbound/clients" : `/outbound/clients?from=${p.id}`} className={buttonVariants({ variant: client.account ? "secondary" : "primary", size: "sm" })}>
+                {client.account ? "See clients" : "Open an account"}
+              </Link>
+            </CardBody>
+          </Card>
+        )}
         <Todos id={p.id} tasks={tasks} owners={owners} tz={tz} canEdit={canEdit} />
         <OwnFields key={JSON.stringify(p.custom)} id={p.id} fields={fields} values={p.custom} canEdit={canEdit} />
         <Consent id={p.id} value={{ basis: p.consentBasis, note: p.consentNote, at: p.consentAt, dndEmail: p.dndEmail, dndSms: p.dndSms }} canEdit={canEdit} />

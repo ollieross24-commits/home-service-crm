@@ -20,6 +20,20 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-sell-to-clients",
+    date: "2026-12-24",
+    title: "Sell Squall to clients",
+    summary: "For the outbound agency: make your own plans and prices, and open a ready-made account for each client.",
+    items: [
+      "Set a monthly price, a setup fee, a free trial and how many people a plan covers.",
+      "Copy one business's setup into a template, and every new account starts with it. Customers and money are never copied.",
+      "Open an account from a won prospect and send the owner their link.",
+      "Share a sign-up page for a plan, so people can join by themselves.",
+      "See what clients pay you each month, and change a price, pause an account or make it free.",
+    ],
+    href: "/outbound/clients",
+  },
+  {
     id: "2026-12-free-ai-drafts",
     date: "2026-12-24",
     title: "Free AI drafts",

@@ -1,7 +1,7 @@
 import "server-only";
-import { and, asc, gte, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 import { systemDb } from "@/server/db/client";
-import { organizations, platformMrrSnapshots } from "@/server/db/schema";
+import { clientAccounts, organizations, platformMrrSnapshots } from "@/server/db/schema";
 import { billingProvider, billingReady, type PaidInvoice } from "@/server/integrations/billing";
 import { SQUALL_PLANS, planFor } from "@/lib/squall-plans";
 import type { Actor } from "../_core/actor";
@@ -31,10 +31,14 @@ export async function currentMrr(now = new Date()) {
       trialEndsAt: organizations.trialEndsAt,
       customerId: organizations.billingCustomerId,
       people: activePeople,
+      clientCents: clientAccounts.priceCents,
     })
     .from(organizations)
+    .leftJoin(clientAccounts, eq(clientAccounts.clientOrgId, organizations.id))
     .where(and(real, isNull(organizations.deletedAt), inArray(organizations.billingStatus, ["active", "past_due", "trialing"])));
-  const byPlan = new Map(SQUALL_PLANS.map((p) => [p.key as string, { key: p.key as string, name: p.name as string, price: p.cents as number, count: 0, mrrCents: 0 }]));
+  const byPlan = new Map<string, { key: string; name: string; price: number | null; count: number; mrrCents: number }>(SQUALL_PLANS.map((p) => [p.key, { key: p.key, name: p.name, price: p.cents, count: 0, mrrCents: 0 }]));
+  // Clients on an agency's own plans each have their own price.
+  if (rows.some((o) => o.clientCents !== null)) byPlan.set("client", { key: "client", name: "Client plans", price: null, count: 0, mrrCents: 0 });
   let mrrCents = 0;
   let discountCents = 0;
   let paying = 0;
@@ -42,7 +46,7 @@ export async function currentMrr(now = new Date()) {
   let trialing = 0;
   let pastDue = 0;
   for (const o of rows) {
-    const plan = planFor(o.industries, o.people, o.chosenPlan);
+    const plan = o.clientCents !== null ? { key: "client", cents: o.clientCents } : planFor(o.industries, o.people, o.chosenPlan);
     if (o.status === "trialing") {
       if (!o.trialEndsAt || o.trialEndsAt > now) {
         trialing++;

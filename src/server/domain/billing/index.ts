@@ -1,13 +1,14 @@
 import "server-only";
 import { and, asc, count, eq, isNull } from "drizzle-orm";
 import { systemDb } from "@/server/db/client";
-import { memberships, organizations, roles, webhookEvents } from "@/server/db/schema";
+import { clientAccounts, memberships, organizations, roles, webhookEvents } from "@/server/db/schema";
 import { billingProvider, billingReady, type SubscriptionUpdate } from "@/server/integrations/billing";
 import { SQUALL_PLANS, planFor, smallestPlanFor } from "@/lib/squall-plans";
 import { connectProvider } from "@/server/integrations/payments/connect";
 import { assertCan, type Actor } from "../_core/actor";
 import { notFound, precondition } from "../_core/errors";
 import { appUrl } from "@/lib/app-url";
+import { clientPeople, clientPlanOf } from "../clients/plan";
 
 type OrgBilling = Pick<typeof organizations.$inferSelect, "billingStatus" | "trialEndsAt" | "billingPeriodEnd">;
 
@@ -33,7 +34,7 @@ export function billingState(org: OrgBilling, now = new Date(), enforced = billi
   if (freeStatus(s) || s === "active") return { status: s, allowed: true, enforced, trialDaysLeft: null, message: null };
   if (s === "trialing") {
     const live = !org.trialEndsAt || org.trialEndsAt > now;
-    return { status: s, allowed: live || !enforced, enforced, trialDaysLeft: days, message: live ? `${Math.max(days ?? 0, 0)} day${days === 1 ? "" : "s"} left in your free trial` : "Your free trial has ended" };
+    return { status: s, allowed: live || !enforced, enforced, trialDaysLeft: days, message: live && days === null ? "Free trial" : live ? `${Math.max(days ?? 0, 0)} day${days === 1 ? "" : "s"} left in your free trial` : "Your free trial has ended" };
   }
   if (s === "past_due") return { status: s, allowed: true, enforced, trialDaysLeft: null, message: "Your last payment didn't go through. Update your card to keep your account active." };
   return { status: s, allowed: !enforced, enforced, trialDaysLeft: null, message: "Your subscription has ended" };
@@ -102,8 +103,9 @@ export async function startSubscription(actor: Actor) {
   if (o.billingStatus === "addon") throw precondition("This business is billed as an extra business on your main business's subscription. Manage billing there.");
   const customerId = await p.ensureCustomer({ id: o.id, name: o.name, email: o.email ?? actor.userEmail, customerId: o.billingCustomerId });
   if (customerId !== o.billingCustomerId) await systemDb().update(organizations).set({ billingCustomerId: customerId }).where(eq(organizations.id, o.id));
+  const client = await clientPlanOf(o.id);
   const plan = planFor(o.industries, await activePeople(o.id), o.settings.plan);
-  return p.createCheckout({ customerId, organizationId: o.id, plan: plan.key, couponId: o.billingCouponId, trialEnd: o.billingStatus === "trialing" ? o.trialEndsAt : null, extraBusinesses: await extraBusinessCount(o.id), successUrl: `${appUrl()}/billing?done=1`, cancelUrl: `${appUrl()}/billing` });
+  return p.createCheckout({ customerId, organizationId: o.id, plan: plan.key, custom: client ? { name: client.name, cents: client.cents, setupCents: client.setupPaidAt ? 0 : client.setupCents } : null, couponId: o.billingCouponId, trialEnd: o.billingStatus === "trialing" ? o.trialEndsAt : null, extraBusinesses: await extraBusinessCount(o.id), successUrl: `${appUrl()}/billing?done=1`, cancelUrl: `${appUrl()}/billing` });
 }
 
 async function activePeople(orgId: string) {
@@ -120,6 +122,8 @@ export async function syncPlan(orgId: string) {
     const [o] = await systemDb().select().from(organizations).where(eq(organizations.id, orgId));
     if (!o?.billingSubscriptionId || freeStatus(o.billingStatus) || o.billingStatus === "canceled") return false;
     if (!(await billingReady())) return false;
+    // A client's price is agreed with their agency and doesn't follow the team size.
+    if (await clientPlanOf(orgId)) return false;
     const plan = planFor(o.industries, await activePeople(orgId), o.settings.plan);
     return (await billingProvider().changePlan?.(o.billingSubscriptionId, plan.key)) ?? false;
   } catch (e) {
@@ -147,15 +151,16 @@ const HOW_TO: Record<string, string> = { squall_service_solo: "With just you", s
 /** Everything the Plan settings page shows: the plan the business is on, what it costs, and the other plans. */
 export async function planOverview(actor: Actor, now = new Date()) {
   const o = await orgFor(actor);
-  const people = await activePeople(o.id);
-  const plan = planFor(o.industries, people, o.settings.plan);
+  const client = await clientPlanOf(o.id);
+  const people = client ? await clientPeople(o.id) : await activePeople(o.id);
+  const plan = client ? { key: "client", name: client.name, cents: client.cents } : planFor(o.industries, people, o.settings.plan);
   const enforced = await billingReady();
   const { parent } = await billingStateOf(o.id, now);
   const st = billingState(o, now, enforced, parent);
   const free = freeStatus(o.billingStatus);
   const vendingOnly = plan.key === "squall_vending";
   const idx = SQUALL_PLANS.findIndex((p) => p.key === plan.key);
-  const next = !vendingOnly && idx < 2 ? { name: SQUALL_PLANS[idx + 1].name, from: SQUALL_PLANS[idx].max + 1 } : null;
+  const next = !client && !vendingOnly && idx < 2 ? { name: SQUALL_PLANS[idx + 1].name, from: SQUALL_PLANS[idx].max + 1 } : null;
   const discountLive = o.discountPercent && (!o.discountUntil || o.discountUntil > now);
   let subscription: { cancelAtPeriodEnd: boolean; periodEnd: Date | null } | null = null;
   if (enforced && o.billingSubscriptionId && !free && o.billingStatus !== "canceled") {
@@ -180,6 +185,8 @@ export async function planOverview(actor: Actor, now = new Date()) {
     periodEnd: subscription?.periodEnd ?? o.billingPeriodEnd,
     customerId: o.billingCustomerId,
     people,
+    /** Sold by an agency: the plan is theirs, and only they change it. */
+    client: client ? { agency: client.agencyName, email: client.agencyEmail, includes: client.includes, maxPeople: client.maxPeople, setupCents: client.setupPaidAt ? 0 : client.setupCents } : null,
     plan: { key: plan.key as string, name: plan.name as string, cents: plan.cents as number },
     next,
     discountPercent: discountLive ? o.discountPercent : null,
@@ -203,6 +210,8 @@ export async function planOverview(actor: Actor, now = new Date()) {
 export async function choosePlan(actor: Actor, key: string) {
   assertCan(actor, "settings.billing");
   const o = await orgFor(actor);
+  const client = await clientPlanOf(o.id);
+  if (client) throw precondition(`Your plan comes from ${client.agencyName}. Ask them to change it.`);
   const people = await activePeople(o.id);
   const min = smallestPlanFor(o.industries, people);
   const pick = SQUALL_PLANS.find((p) => p.key === key);
@@ -251,6 +260,8 @@ export async function applyBillingUpdate(u: SubscriptionUpdate, payload: unknown
   if (u.periodEnd) set.billingPeriodEnd = u.periodEnd;
   if (u.status === "trialing" && u.trialEnd) set.trialEndsAt = u.trialEnd;
   await db.update(organizations).set(set).where(eq(organizations.id, org.id));
+  // The setup fee was on the first payment, so a later checkout leaves it out.
+  if (status === "active" || status === "trialing") await db.update(clientAccounts).set({ setupPaidAt: new Date() }).where(and(eq(clientAccounts.clientOrgId, org.id), isNull(clientAccounts.setupPaidAt)));
   // A subscription created after extra businesses were added picks them up once it exists.
   if (set.billingSubscriptionId && !org.billingSubscriptionId) await syncExtraBusinesses(org.id).catch(() => null);
   return done(status ?? "linked");

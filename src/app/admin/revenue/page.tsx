@@ -153,7 +153,7 @@ export default async function Revenue() {
                     <span>
                       <span className="font-medium">{p.name}</span>{" "}
                       <span className="text-muted-foreground">
-                        {p.count} × {formatMoney(p.price)}
+                        {p.price === null ? `${p.count} ${p.count === 1 ? "client" : "clients"}` : `${p.count} × ${formatMoney(p.price)}`}
                       </span>
                     </span>
                     <span className="tabular font-medium">

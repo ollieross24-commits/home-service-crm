@@ -1,5 +1,5 @@
 "use server";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { count, sql } from "drizzle-orm";
@@ -15,6 +15,8 @@ import { zodFieldErrors } from "@/server/domain/_core/command";
 import { readAddress } from "@/server/actions/address";
 import { SERVICE_CHOICES, isGoal, isTeamSize } from "@/lib/onboarding";
 import { homeFor, isIndustry } from "@/lib/industries";
+import { joinPlan } from "@/server/domain/clients";
+import { PLAN_COOKIE } from "@/app/join/cookie";
 
 const accountSchema = z.object({
   name: z.string().trim().min(2, "Enter your name").max(120),
@@ -57,7 +59,7 @@ export async function finishSignupAction(_: ActionState, fd: FormData): Promise<
       userId = res.user.id;
     }
     const list = (k: string) => ([o[k] ?? []].flat() as string[]).filter(Boolean);
-    await setupOrganization(userId, {
+    const { organizationId } = await setupOrganization(userId, {
       name: String(o.name ?? ""),
       ...addr.value,
       timezone: String(o.timezone ?? "America/Halifax"),
@@ -73,6 +75,13 @@ export async function finishSignupAction(_: ActionState, fd: FormData): Promise<
       },
       services: list("services").filter((x): x is (typeof SERVICE_CHOICES)[number] => (SERVICE_CHOICES as readonly string[]).includes(x)),
     });
+    // They came from an agency's plan page: that plan is theirs instead of a Squall one.
+    const jar = await cookies();
+    const slug = jar.get(PLAN_COOKIE)?.value;
+    if (slug) {
+      await joinPlan(organizationId, userId, slug);
+      jar.delete(PLAN_COOKIE);
+    }
     redirect(`${homeFor(list("industries"))}?guide=1`);
   });
 }

@@ -91,7 +91,7 @@ export const TRIAL_DAYS = Number(process.env.TRIAL_DAYS ?? 14);
  * second, completely separate one (e.g. a vending business next to a cleaning business). Each business has its own
  * customers, money, team and settings.
  */
-export async function setupOrganization(userId: string, raw: z.input<typeof setupOrganizationInput>, opts: { additional?: boolean; confirmCharge?: boolean } = {}) {
+export async function setupOrganization(userId: string, raw: z.input<typeof setupOrganizationInput>, opts: { additional?: boolean; confirmCharge?: boolean; /** An account an agency opens for a client: it pays like any business, even though a Squall owner made it. */ client?: boolean; /** Runs in the same transaction, once the business is set up. */ after?: (tx: Tx, organizationId: string) => Promise<void> } = {}) {
   const parsed = setupOrganizationInput.parse(raw);
   const industries = tradesFor(parsed.industries ?? (parsed.services?.length ? [] : ["exterior_cleaning"]), parsed.services) as Industry[];
   const input = { ...parsed, industries };
@@ -113,12 +113,13 @@ export async function setupOrganization(userId: string, raw: z.input<typeof setu
   // The platform owner's businesses aren't charged: the very first business on a fresh install, and any business a
   // Squall staff owner adds. (Comped and demo businesses are free too, but don't make their owners staff.)
   const [staff] = await db.select({ role: platformStaff.role }).from(platformStaff).where(eq(platformStaff.userId, userId));
-  const exempt = n === 0 || staff?.role === "owner";
+  const exempt = !opts.client && (n === 0 || staff?.role === "owner");
+  if (opts.client && staff?.role !== "owner") throw forbidden("Only a Squall owner can open client accounts.");
   // The outbound-agency business type is the platform owner's alone.
   if (input.industries.includes("agency") && staff?.role !== "owner") throw forbidden("That business type isn't available.");
   if (n === 0) await db.insert(platformStaff).values({ userId, role: "owner" }).onConflictDoNothing();
   // Anyone else's extra business is a secondary plan on the business that pays the main subscription.
-  const payer = opts.additional && !exempt ? await payingBusinessOf(userId) : null;
+  const payer = opts.additional && !exempt && !opts.client ? await payingBusinessOf(userId) : null;
   if (payer && (await billingReady()) && !opts.confirmCharge) throw precondition("Confirm the extra business charge to continue.");
 
   const orgId = crypto.randomUUID();
@@ -144,7 +145,8 @@ export async function setupOrganization(userId: string, raw: z.input<typeof setu
       // The first business on a fresh install is the platform owner's and never pays; everyone else starts a trial.
       billingStatus: exempt ? "exempt" : payer ? "addon" : "trialing",
       billingParentId: payer?.id ?? null,
-      trialEndsAt: exempt || payer ? null : new Date(Date.now() + TRIAL_DAYS * 86400_000),
+      // A client's trial starts when their owner first signs in.
+      trialEndsAt: exempt || payer || opts.client ? null : new Date(Date.now() + TRIAL_DAYS * 86400_000),
       businessHours: DEFAULT_BUSINESS_HOURS,
       settings: {
         bookingIntervalMinutes: 30,
@@ -169,6 +171,7 @@ export async function setupOrganization(userId: string, raw: z.input<typeof setu
     await (await import("../plans")).ensureRegionalTemplates(tx, orgId);
     await (await import("../staff-agreements")).ensureStaffTemplates(tx, orgId);
     await ensureLedger(tx, orgId);
+    await opts.after?.(tx, orgId);
   });
   if (payer) await syncExtraBusinesses(payer.id);
   return { organizationId: orgId };

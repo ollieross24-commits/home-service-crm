@@ -10,6 +10,7 @@ import type { Actor } from "../_core/actor";
 /** Staff pages only need to know who is signed in, not which business they have open. */
 type Who = Pick<Actor, "userId">;
 import { conflict, forbidden, invalid, notFound, precondition } from "../_core/errors";
+import { clientPlanOf } from "../clients/plan";
 import { requireStaff, roleAtLeast } from ".";
 import { currentMrr } from "./revenue";
 
@@ -131,7 +132,8 @@ export async function getBusiness(actor: Who, id: string) {
     auditFor("business", id),
   ]);
   const active = members.filter((m) => m.status === "active").length;
-  return { org: o, members, customers: Number(c), jobs: Number(j), plan: planFor(o.industries, active, o.settings?.plan), history };
+  const client = await clientPlanOf(id);
+  return { org: o, members, customers: Number(c), jobs: Number(j), plan: client ? { name: client.name, cents: client.cents } : planFor(o.industries, active, o.settings?.plan), history };
 }
 
 const businessEdit = z.object({
