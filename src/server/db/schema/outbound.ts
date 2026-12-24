@@ -232,7 +232,7 @@ export const outboundScripts = pgTable(
   {
     id: id(),
     organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
-    /** opener | voicemail | objection | email */
+    /** opener | voicemail | objection | email | text. For an email the title is the subject line. */
     kind: text("kind").notNull().default("opener"),
     /** For an objection this is what the prospect says ("We already have someone"). */
     title: text("title").notNull(),

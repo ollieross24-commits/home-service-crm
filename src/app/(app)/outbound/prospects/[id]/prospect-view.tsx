@@ -2,7 +2,7 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Mail, PhoneCall, Plus, Trash2 } from "lucide-react";
+import { PhoneCall, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Alert } from "@/components/ui/misc";
 import { Badge, Dot } from "@/components/ui/badge";
@@ -18,13 +18,15 @@ import { DealDialog, type DealLite, type PipelineLite } from "../../deal-dialog"
 import { LogPanel } from "../../log-panel";
 import type { FieldDef } from "../filter-bar";
 import { ProspectFields } from "../prospect-tools";
+import type { Extras, Template } from "../../message-fields";
+import { MessagesCard, type Line } from "./messages-card";
 import { Consent, OwnFields, Tags, Todos } from "./side-panels";
 import { Timeline, type Item } from "./timeline";
 
 type P = ProspectForm & { id: string; stage: string; dnc: boolean; attempts: number; lostReason: string | null; nextCallAt: string | null; tags: string[]; score: number; custom: Record<string, unknown>; consentBasis: string; consentNote: string; consentAt: string; dndEmail: boolean; dndSms: boolean };
 type Named = { id: string; name: string };
 
-export function ProspectView({ p, items, deals, tasks, fields, lists, owners, pipelines, allTags, tz, currency, canEdit, canDelete, ai, client }: { ai: boolean; client: { can: boolean; account: { name: string; planName: string } | null }; p: P; items: Item[]; deals: DealLite[]; tasks: { id: string; title: string; who: string | null; dueAt: string | null }[]; fields: FieldDef[]; lists: Named[]; owners: Named[]; pipelines: PipelineLite[]; allTags: string[]; tz: string; currency: string; canEdit: boolean; canDelete: boolean }) {
+export function ProspectView({ p, items, deals, tasks, fields, lists, owners, pipelines, allTags, tz, currency, canEdit, canDelete, ai, client, messages, templates, links }: { ai: boolean; messages: { conversationId: string | null; items: Line[]; waiting: Line[] }; templates: Template[]; links: Extras["links"]; client: { can: boolean; account: { name: string; planName: string } | null }; p: P; items: Item[]; deals: DealLite[]; tasks: { id: string; title: string; who: string | null; dueAt: string | null }[]; fields: FieldDef[]; lists: Named[]; owners: Named[]; pipelines: PipelineLite[]; allTags: string[]; tz: string; currency: string; canEdit: boolean; canDelete: boolean }) {
   const [deal, setDeal] = useState<DealLite | "new" | null>(null);
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -52,11 +54,6 @@ export function ProspectView({ p, items, deals, tasks, fields, lists, owners, pi
               {p.phone && !p.dnc && (
                 <a href={`tel:+1${p.phone}`} className={buttonVariants({ size: "lg" })}>
                   <PhoneCall /> {formatPhone(p.phone)}
-                </a>
-              )}
-              {p.email && (
-                <a href={`mailto:${p.email}`} className={buttonVariants({ variant: "secondary", size: "lg" })}>
-                  <Mail /> Email
                 </a>
               )}
               {local && <Badge>{local} for them</Badge>}
@@ -128,6 +125,8 @@ export function ProspectView({ p, items, deals, tasks, fields, lists, owners, pi
             </ul>
           )}
         </Card>
+
+        <MessagesCard p={{ id: p.id, phone: p.phone, email: p.email, dndEmail: p.dndEmail, dndSms: p.dndSms, consentBasis: p.consentBasis }} {...messages} templates={templates} extras={{ fields, links }} tz={tz} canEdit={canEdit} ai={ai} />
 
         <div className="max-lg:order-last">
           <Timeline id={p.id} items={items} tz={tz} canEdit={canEdit} ai={ai} />

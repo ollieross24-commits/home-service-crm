@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { listFields, listOutboundLists, listOwners, listPipelines, listProspects, listTags, listViews } from "@/server/domain/outbound";
+import { listFields, listLinks, listOutboundLists, listOwners, listPipelines, listProspects, listScripts, listTags, listViews } from "@/server/domain/outbound";
 import { can } from "@/server/domain/_core/actor";
 import { Card } from "@/components/ui/card";
 import { EmptyState, PageHeader } from "@/components/ui/misc";
@@ -18,7 +18,7 @@ export default async function ProspectsPage({ searchParams }: { searchParams: Pr
   const actor = await requireOutboundPage("leads.view");
   const sp = await searchParams;
   const page = Math.max(1, Number(sp.page) || 1);
-  const [lists, views, fields, tags, owners, pipelines] = await Promise.all([listOutboundLists(actor), listViews(actor), listFields(actor), listTags(actor), listOwners(actor), listPipelines(actor)]);
+  const [lists, views, fields, tags, owners, pipelines, scripts, links] = await Promise.all([listOutboundLists(actor), listViews(actor), listFields(actor), listTags(actor), listOwners(actor), listPipelines(actor), listScripts(actor), listLinks(actor)]);
   const view = views.find((v) => v.id === sp.view);
   const rules = view?.rules ?? rulesFromParam(sp.f);
   const audience = { q: sp.q, listId: sp.list, rules };
@@ -58,6 +58,9 @@ export default async function ProspectsPage({ searchParams }: { searchParams: Pr
               owners={owners}
               tags={tags.map((t) => t.tag)}
               pipelines={pipelines.map((p) => ({ id: p.id, name: p.name, stages: named(p.stages) }))}
+              templates={scripts.filter((s) => s.kind === "email" || s.kind === "text").map((s) => ({ id: s.id, kind: s.kind, title: s.title, body: s.body }))}
+              extras={{ fields: fields.map((f) => ({ key: f.key, label: f.label })), links: links.map((l) => ({ key: l.key, name: l.name })) }}
+              tz={actor.timezone}
               canEdit={can(actor, "leads.edit")}
               canDelete={can(actor, "leads.delete")}
               rows={rows.map((p) => ({ id: p.id, company: p.company, contactName: p.contactName, city: p.city, niche: p.niche, phone: p.phone, local: localTimeLabel(p.timezone, now), stage: p.stage, dnc: p.dnc, attempts: p.attempts, score: p.score, tags: p.tags, owner: p.owner }))}

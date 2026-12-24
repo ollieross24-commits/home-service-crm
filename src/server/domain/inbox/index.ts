@@ -5,7 +5,7 @@ import { and, asc, desc, eq, gt, ilike, inArray, isNull, or, sql } from "drizzle
 import { systemDb, withSystemTenant, type Tx } from "@/server/db/client";
 import { CARD_KINDS } from "@/lib/chat-cards";
 import { resolveCard } from "./cards";
-import { chatChannels, chatMembers, chatMessages, conversations, customers, leads, memberships, messageTemplates, messages, messagingNumbers, organizations, user, webhookEvents } from "@/server/db/schema";
+import { chatChannels, chatMembers, chatMessages, conversations, customers, leads, memberships, messageTemplates, messages, messagingNumbers, organizations, outboundProspects, user, webhookEvents } from "@/server/db/schema";
 import { smsProvider, type SmsEvent } from "@/server/integrations/sms";
 import { scheduleEventProcessing } from "@/server/events/schedule";
 import { normalizePhone, toE164 } from "@/lib/phone";
@@ -80,9 +80,10 @@ export async function unreadConversationCount(actor: Actor) {
 export async function getConversation(actor: Actor, id: string) {
   return query(actor, "inbox.view", async (tx) => {
     const [row] = await tx
-      .select({ c: conversations, customer: { id: customers.id, displayName: customers.displayName, smsOptIn: customers.smsOptIn, email: customers.email }, assigneeName: user.name })
+      .select({ c: conversations, customer: { id: customers.id, displayName: customers.displayName, smsOptIn: customers.smsOptIn, email: customers.email }, prospect: { id: outboundProspects.id, company: outboundProspects.company, dndSms: outboundProspects.dndSms }, assigneeName: user.name })
       .from(conversations)
       .leftJoin(customers, eq(customers.id, conversations.customerId))
+      .leftJoin(outboundProspects, eq(outboundProspects.id, conversations.prospectId))
       .leftJoin(user, eq(user.id, conversations.assignedTo))
       .where(and(eq(conversations.id, id), eq(conversations.organizationId, actor.organizationId)));
     if (!row) throw notFound("Conversation");
@@ -133,14 +134,19 @@ export const updateConversation = defineCommand({
 });
 
 async function ensureConversation(tx: Tx, orgId: string, phone: string, hints: { customerId?: string | null; name?: string | null }) {
+  const { prospectByPhone } = await import("../outbound/messages");
   const [existing] = await tx.select().from(conversations).where(and(eq(conversations.organizationId, orgId), eq(conversations.channel, "sms"), eq(conversations.contactPhone, phone)));
   if (existing) {
     if (!existing.customerId && hints.customerId) await tx.update(conversations).set({ customerId: hints.customerId }).where(eq(conversations.id, existing.id));
-    return { ...existing, customerId: existing.customerId ?? hints.customerId ?? null };
+    // A number first seen in the inbox can become a prospect later.
+    const late = existing.customerId || hints.customerId || existing.prospectId ? null : await prospectByPhone(tx, orgId, normalizePhone(phone)!);
+    if (late) await tx.update(conversations).set({ prospectId: late.id, contactName: existing.contactName ?? late.contactName ?? late.company }).where(eq(conversations.id, existing.id));
+    return { ...existing, customerId: existing.customerId ?? hints.customerId ?? null, prospectId: existing.prospectId ?? late?.id ?? null };
   }
   let customerId = hints.customerId ?? null;
   let name = hints.name ?? null;
   let leadId: string | null = null;
+  let prospectId: string | null = null;
   const digits = normalizePhone(phone)!;
   if (!customerId) {
     const [cust] = await tx
@@ -157,12 +163,16 @@ async function ensureConversation(tx: Tx, orgId: string, phone: string, hints: {
       if (lead) {
         leadId = lead.id;
         name ??= lead.name;
+      } else {
+        const p = await prospectByPhone(tx, orgId, digits);
+        prospectId = p?.id ?? null;
+        name ??= p?.contactName ?? p?.company ?? null;
       }
     }
   }
   const [c] = await tx
     .insert(conversations)
-    .values({ organizationId: orgId, channel: "sms", contactPhone: phone, contactName: name, customerId, leadId })
+    .values({ organizationId: orgId, channel: "sms", contactPhone: phone, contactName: name, customerId, leadId, prospectId })
     .onConflictDoUpdate({ target: [conversations.organizationId, conversations.channel, conversations.contactPhone], set: { updatedAt: new Date() } })
     .returning();
   return c;
@@ -203,6 +213,8 @@ const recordOutbound = defineCommand({
       const [cust] = await tx.select({ smsOptIn: customers.smsOptIn }).from(customers).where(eq(customers.id, conv.customerId));
       if (cust && !cust.smsOptIn) throw precondition("This customer has opted out of texts (replied STOP). They need to text START to opt back in.");
     }
+    const { prospectByPhone } = await import("../outbound/messages");
+    if ((await prospectByPhone(tx, actor.organizationId, normalizePhone(conv.contactPhone)!))?.dndSms) throw precondition("This prospect asked not to be texted. They need to text START to change that.");
     // The number this conversation already uses, when it's still active; otherwise the business's first active number
     // (a conversation can point at a number that was later disconnected or re-added).
     const activeNumbers = await tx
@@ -326,6 +338,8 @@ export async function handleSmsEvent(provider: string, ev: SmsEvent, payload: un
     if (conv.customerId && STOP_WORDS.test(ev.body)) consent = "opted_out";
     else if (conv.customerId && START_WORDS.test(ev.body)) consent = "opted_in";
     if (consent) await tx.update(customers).set({ smsOptIn: consent === "opted_in" }).where(eq(customers.id, conv.customerId!));
+    const { prospectTexted } = await import("../outbound/messages");
+    await prospectTexted(tx, num.organizationId, normalizePhone(from)!, ev.body, STOP_WORDS.test(ev.body) ? "stop" : START_WORDS.test(ev.body) ? "start" : null);
     await tx.execute(sql`insert into domain_events (organization_id, type, entity_type, entity_id, payload)
       values (${num.organizationId}, 'sms.received', 'conversation', ${conv.id}, ${JSON.stringify({ messageId: m.id, consent })}::jsonb)`);
     return { conv, consent };

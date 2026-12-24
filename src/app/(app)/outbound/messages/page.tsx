@@ -1,0 +1,32 @@
+import type { Metadata } from "next";
+import { bulkPeople, listBulk, listLinks, listTags } from "@/server/domain/outbound";
+import { can } from "@/server/domain/_core/actor";
+import { PageHeader } from "@/components/ui/misc";
+import { appUrl } from "@/lib/app-url";
+import { requireOutboundPage } from "../gate";
+import { MessagesView } from "./messages-view";
+
+export const metadata: Metadata = { title: "Messages" };
+
+export default async function MessagesPage({ searchParams }: { searchParams: Promise<{ open?: string }> }) {
+  const actor = await requireOutboundPage("leads.view");
+  const { open } = await searchParams;
+  const [bulk, links, tags] = await Promise.all([listBulk(actor), listLinks(actor), listTags(actor)]);
+  const chosen = bulk.find((b) => b.id === open);
+  const people = chosen ? await bulkPeople(actor, chosen.id) : [];
+  return (
+    <>
+      <PageHeader title="Messages" description="Emails and texts sent to many prospects at once, and the links that tell you who tapped them." />
+      <MessagesView
+        tz={actor.timezone}
+        canEdit={can(actor, "leads.edit")}
+        base={appUrl()}
+        openId={chosen?.id ?? null}
+        bulk={bulk.map((b) => ({ ...b, sendAt: b.sendAt.toISOString(), canceledAt: b.canceledAt?.toISOString() ?? null }))}
+        people={people.map((p) => ({ id: p.id, prospectId: p.prospectId, company: p.company, status: p.status, error: p.error, opened: !!p.openedAt, clicked: !!p.clickedAt }))}
+        links={links.map((l) => ({ id: l.id, name: l.name, key: l.key, url: l.url, code: l.code, tag: l.tag, clicks: l.clicks }))}
+        tags={tags.map((t) => t.tag)}
+      />
+    </>
+  );
+}

@@ -1,0 +1,88 @@
+// Texts and emails to outbound prospects: one at a time, on a timer, in bulk or from a workflow, plus trigger links.
+import { index, integer, jsonb, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import type { ProspectRule } from "@/lib/outbound-filters";
+import { id, timestamps, tstz } from "./_helpers";
+import { user } from "./auth";
+import { organizations } from "./core";
+import { outboundProspects } from "./outbound";
+
+const org = () =>
+  uuid("organization_id")
+    .notNull()
+    .references(() => organizations.id, { onDelete: "cascade" });
+
+/** The same email or text to many prospects. Each person gets their own row in outbound_messages. */
+export const outboundCampaigns = pgTable(
+  "outbound_campaigns",
+  {
+    id: id(),
+    organizationId: org(),
+    name: text("name").notNull(),
+    /** email | sms */
+    channel: text("channel").notNull(),
+    subject: text("subject"),
+    body: text("body").notNull(),
+    /** Who it was for, as chosen at the time. Null when prospects were ticked by hand. */
+    rules: jsonb("rules").$type<ProspectRule[]>(),
+    sendAt: tstz("send_at").notNull(),
+    canceledAt: tstz("canceled_at"),
+    createdBy: uuid("created_by").references(() => user.id, { onDelete: "set null" }),
+    ...timestamps(),
+  },
+  (t) => [index("outbound_campaigns_org_idx").on(t.organizationId, t.createdAt)],
+);
+
+/** One text or email to one prospect. Texts are also in the inbox; this row holds the timing, the reason and the result. */
+export const outboundMessages = pgTable(
+  "outbound_messages",
+  {
+    id: id(),
+    organizationId: org(),
+    prospectId: uuid("prospect_id").notNull().references(() => outboundProspects.id, { onDelete: "cascade" }),
+    campaignId: uuid("campaign_id").references(() => outboundCampaigns.id, { onDelete: "set null" }),
+    /** email | sms */
+    channel: text("channel").notNull(),
+    /** manual | bulk | workflow | booking | proposal. Anything but manual and booking is checked against the strict consent rules. */
+    source: text("source").notNull().default("manual"),
+    subject: text("subject"),
+    body: text("body").notNull(),
+    /** scheduled | sending | sent | failed | skipped | canceled */
+    status: text("status").notNull().default("scheduled"),
+    sendAt: tstz("send_at").notNull().defaultNow(),
+    sentAt: tstz("sent_at"),
+    error: text("error"),
+    /** Addresses in the message, in order. The click page only ever sends people to one of these. */
+    links: jsonb("links").$type<string[]>().notNull().default([]),
+    openedAt: tstz("opened_at"),
+    openCount: integer("open_count").notNull().default(0),
+    clickedAt: tstz("clicked_at"),
+    clickCount: integer("click_count").notNull().default(0),
+    userId: uuid("user_id").references(() => user.id, { onDelete: "set null" }),
+    ...timestamps(),
+  },
+  (t) => [
+    index("outbound_messages_due_idx").on(t.status, t.sendAt),
+    index("outbound_messages_prospect_idx").on(t.prospectId, t.createdAt),
+    index("outbound_messages_campaign_idx").on(t.campaignId, t.status),
+    index("outbound_messages_org_sent_idx").on(t.organizationId, t.channel, t.sentAt),
+  ],
+);
+
+/** A link that remembers who tapped it ("Price list"), and can tag them. */
+export const outboundLinks = pgTable(
+  "outbound_links",
+  {
+    id: id(),
+    organizationId: org(),
+    name: text("name").notNull(),
+    /** Used in a message as {{link.price_list}}. */
+    key: text("key").notNull(),
+    code: text("code").notNull(),
+    url: text("url").notNull(),
+    /** Added to whoever taps it. */
+    tag: text("tag"),
+    clicks: integer("clicks").notNull().default(0),
+    ...timestamps(),
+  },
+  (t) => [uniqueIndex("outbound_links_key_uq").on(t.organizationId, t.key), uniqueIndex("outbound_links_code_uq").on(t.code)],
+);

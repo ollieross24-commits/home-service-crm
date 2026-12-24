@@ -78,3 +78,17 @@ export async function summarizeProspect(actor: Actor, prospectId: string) {
     maxTokens: 500,
   });
 }
+
+/** A first message, or the next one, to a prospect. */
+export async function draftToProspect(actor: Actor, prospectId: string, channel: "email" | "sms") {
+  assertCan(actor, "leads.edit");
+  const { prospectDetail } = await import("../outbound");
+  const d = await prospectDetail(actor, prospectId);
+  const name = await orgName(actor.organizationId);
+  const lines = d.timeline.slice(0, 20).reverse().map((t) => `${t.at.toISOString().slice(0, 10)} ${t.type === "call" ? `call, ${t.kind.replaceAll("_", " ")}` : t.title}${t.body ? `: ${t.body}` : ""}`);
+  return write(actor, {
+    system: `You draft the next ${channel === "email" ? "email" : "text message"} from ${actor.userName} at ${name} to a business they hope to work with. Say one useful thing that follows from the history, and end with one easy question. ${channel === "email" ? "Answer with the email's words only, under 120 words, without a subject line or signature." : "Answer with the message only, under 300 characters."}\n${VOICE}`,
+    user: `Their business: ${d.prospect.company}${d.prospect.niche ? `, ${d.prospect.niche}` : ""}\nTheir first name: ${d.prospect.contactName?.split(" ")[0] ?? "not known"}\nStage: ${d.prospect.stage}\nHistory, oldest first:\n${fence(lines.join("\n") || "No contact yet.")}`,
+    maxTokens: 500,
+  });
+}

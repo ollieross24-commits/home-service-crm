@@ -4,6 +4,7 @@ import { id, softDelete, timestamps, tstz } from "./_helpers";
 import { organizations } from "./core";
 import { user } from "./auth";
 import { customers, leads } from "./crm";
+import { outboundProspects } from "./outbound";
 import type { ChatCard } from "@/lib/chat-cards";
 
 const org = () =>
@@ -41,6 +42,7 @@ export const conversations = pgTable(
     contactName: text("contact_name"),
     customerId: uuid("customer_id").references(() => customers.id, { onDelete: "set null" }),
     leadId: uuid("lead_id").references(() => leads.id, { onDelete: "set null" }),
+    prospectId: uuid("prospect_id").references(() => outboundProspects.id, { onDelete: "set null" }),
     numberId: uuid("number_id").references(() => messagingNumbers.id, { onDelete: "set null" }),
     assignedTo: uuid("assigned_to").references(() => user.id, { onDelete: "set null" }),
     status: conversationStatus("status").notNull().default("open"),
@@ -49,7 +51,7 @@ export const conversations = pgTable(
     lastMessagePreview: text("last_message_preview"),
     ...timestamps(),
   },
-  (t) => [uniqueIndex("conversations_org_channel_phone_uq").on(t.organizationId, t.channel, t.contactPhone), index("conversations_org_last_idx").on(t.organizationId, t.lastMessageAt)],
+  (t) => [uniqueIndex("conversations_org_channel_phone_uq").on(t.organizationId, t.channel, t.contactPhone), index("conversations_org_last_idx").on(t.organizationId, t.lastMessageAt), index("conversations_prospect_idx").on(t.prospectId)],
 );
 
 export const messageDirection = pgEnum("message_direction", ["inbound", "outbound"]);

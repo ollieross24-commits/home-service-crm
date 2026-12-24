@@ -25,3 +25,4 @@ export * from "./gift-certificates";
 export * from "./referral-cards";
 export * from "./reviews";
 export * from "./clients";
+export * from "./outreach";

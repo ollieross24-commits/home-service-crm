@@ -14,7 +14,7 @@ import { draftReplyAction } from "../../ai-actions";
 import { markReadAction, sendAction, updateConversationAction } from "../actions";
 
 type Msg = { id: string; direction: "inbound" | "outbound"; body: string; media: { url: string; type?: string }[]; status: string; error: string | null; sender: string | null; at: string; day: string };
-type Conv = { id: string; name: string; phone: string; status: string; unread: number; assignedTo: string | null; customerId: string | null; optedOut: boolean; leadId: string | null };
+type Conv = { id: string; name: string; phone: string; status: string; unread: number; assignedTo: string | null; customerId: string | null; optedOut: boolean; leadId: string | null; prospectId: string | null };
 
 const STATUS_ICON: Record<string, React.ReactNode> = {
   queued: <Clock className="size-3" />,
@@ -55,6 +55,10 @@ export function Thread({ conv, messages, canSend, ai, members, templates }: { co
         ) : conv.leadId ? (
           <Link href={`/leads/${conv.leadId}`} className={buttonVariants({ variant: "ghost", size: "sm" })}>
             <UserRound /> Lead
+          </Link>
+        ) : conv.prospectId ? (
+          <Link href={`/outbound/prospects/${conv.prospectId}`} className={buttonVariants({ variant: "ghost", size: "sm" })}>
+            <UserRound /> Prospect
           </Link>
         ) : null}
         {canSend && (
@@ -116,7 +120,7 @@ export function Thread({ conv, messages, canSend, ai, members, templates }: { co
       {canSend &&
         (conv.optedOut ? (
           <div className="border-t border-border p-3">
-            <Alert tone="warning">This customer replied STOP. You can&apos;t text them until they text START.</Alert>
+            <Alert tone="warning">They asked not to be texted. You can text them again once they text START.</Alert>
           </div>
         ) : (
           <Composer conversationId={conv.id} templates={templates} ai={ai && messages.length > 0} />

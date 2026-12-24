@@ -1,0 +1,22 @@
+import "server-only";
+import { rateLimit } from "@/server/security/rate-limit";
+
+/**
+ * Things that happen at a set time (scheduled messages, workflow waits, reminders). The host's own timer may only run
+ * once a day, so every page view and saved change also checks, at most once a minute between all of them. A free
+ * outside timer calling /api/cron/events every five minutes keeps it on time when nobody is using Squall.
+ */
+export async function runTimed(now = new Date()) {
+  const { processDueMessages } = await import("@/server/domain/outbound/messages");
+  return { messages: await processDueMessages(now) };
+}
+
+export async function heartbeat() {
+  try {
+    if (!(await rateLimit("heartbeat", 1, 60))) return null;
+    return await runTimed();
+  } catch (e) {
+    console.error("heartbeat", e);
+    return null;
+  }
+}

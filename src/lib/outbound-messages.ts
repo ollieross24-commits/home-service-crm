@@ -1,0 +1,94 @@
+import { TZDate } from "@date-fns/tz";
+import { addDays } from "date-fns";
+import { escapeHtml } from "./html";
+import { firstNameOf } from "./outbound";
+
+/** Words, links and timing of messages to prospects. No database code, so the composer previews exactly what is sent. */
+
+export type MessageVars = Record<string, string | null | undefined>;
+
+/** What can go between {{ }} in a message, besides own fields ({{custom.trucks}}) and trigger links ({{link.price_list}}). */
+export const MESSAGE_TAGS = ["first_name", "company", "city", "niche", "my_name", "my_company", "my_phone"] as const;
+
+export const prospectVars = (p: { contactName: string | null; company: string; city: string | null; niche: string | null; custom: Record<string, unknown> }, me: { name: string | null; company: string; phone: string | null }): MessageVars => ({
+  // "Hi there" reads fine when nobody knows the name. Every other gap stops the message instead.
+  first_name: firstNameOf(p.contactName) || "there",
+  company: p.company,
+  city: p.city,
+  niche: p.niche,
+  my_name: me.name ? firstNameOf(me.name) : me.company,
+  my_company: me.company,
+  my_phone: me.phone,
+  ...Object.fromEntries(Object.entries(p.custom).map(([k, v]) => [`custom.${k}`, v === null || v === undefined ? null : String(v)])),
+});
+
+const TAG = /\{\{\s*([a-z_]+(?:\.[a-z0-9_]+)?)\s*\}\}/gi;
+
+/** Fills a message in. `missing` lists what this prospect has no value for; such a message must not go out. */
+export function fillMessage(text: string, vars: MessageVars): { text: string; missing: string[] } {
+  const missing = new Set<string>();
+  const out = text.replace(TAG, (m, k: string) => {
+    const v = vars[k.toLowerCase()]?.trim();
+    if (v) return v;
+    missing.add(k.toLowerCase());
+    return m;
+  });
+  return { text: out, missing: [...missing] };
+}
+
+export const tagsUsed = (text: string) => [...new Set([...text.matchAll(TAG)].map((m) => m[1].toLowerCase()))];
+
+const URL_RE = /https?:\/\/[^\s<>"']+/gi;
+const trimUrl = (u: string) => u.replace(/[.,;:!?)\]]+$/, "");
+
+/** Web addresses in a message, in order and without repeats. */
+export function linksIn(body: string): string[] {
+  const out: string[] = [];
+  for (const m of body.matchAll(URL_RE)) {
+    const u = trimUrl(m[0]);
+    if (URL.canParse(u) && !out.includes(u)) out.push(u);
+  }
+  return out.slice(0, 20);
+}
+
+/** A plain, personal-looking email. `href` turns each address into the one that counts taps. */
+export function emailBodyHtml(body: string, href: (url: string) => string): string {
+  const line = (s: string) => {
+    let html = "";
+    let at = 0;
+    for (const m of s.matchAll(URL_RE)) {
+      const u = trimUrl(m[0]);
+      if (!URL.canParse(u)) continue;
+      html += `${escapeHtml(s.slice(at, m.index))}<a href="${escapeHtml(href(u))}">${escapeHtml(u)}</a>`;
+      at = m.index + u.length;
+    }
+    return html + escapeHtml(s.slice(at));
+  };
+  return body
+    .split(/\n{2,}/)
+    .map((p) => `<p style="margin:0 0 14px">${p.split("\n").map(line).join("<br>")}</p>`)
+    .join("");
+}
+
+/** When an automatic text may go: now between 8 AM and 9 PM their time, otherwise the next 9 AM. */
+export function textingTime(tz: string | null | undefined, now: Date): Date {
+  let t: TZDate;
+  try {
+    t = new TZDate(now.getTime(), tz || "America/Toronto");
+    if (Number.isNaN(t.getHours())) return now;
+  } catch {
+    return now;
+  }
+  if (t.getHours() >= 8 && t.getHours() < 21) return now;
+  const day = t.getHours() >= 21 ? addDays(t, 1) : t;
+  return new Date(new TZDate(day.getFullYear(), day.getMonth(), day.getDate(), 9, 0, 0, tz || "America/Toronto").getTime());
+}
+
+export const MESSAGE_STATUS: Record<string, { label: string; tone: "neutral" | "success" | "danger" | "warning" | "primary" }> = {
+  scheduled: { label: "Waiting", tone: "primary" },
+  sending: { label: "Sending", tone: "primary" },
+  sent: { label: "Sent", tone: "success" },
+  failed: { label: "Didn't send", tone: "danger" },
+  skipped: { label: "Skipped", tone: "neutral" },
+  canceled: { label: "Canceled", tone: "neutral" },
+};

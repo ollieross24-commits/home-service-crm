@@ -1,0 +1,473 @@
+import "server-only";
+import { randomBytes } from "node:crypto";
+import { z } from "zod";
+import { and, asc, desc, eq, inArray, lte, sql } from "drizzle-orm";
+import { conversations, messages, organizations, outboundCampaigns, outboundLinks, outboundMessages, outboundProspects, user } from "@/server/db/schema";
+import { systemDb, withSystemTenant, type Tx } from "@/server/db/client";
+import { sendEmail } from "@/server/integrations/email";
+import { readSignedId, shortId, signId } from "@/server/security/signed";
+import { appUrl } from "@/lib/app-url";
+import { escapeHtml } from "@/lib/html";
+import { emailBodyHtml, fillMessage, linksIn, prospectVars, tagsUsed, textingTime, type MessageVars } from "@/lib/outbound-messages";
+import { maySendAutomatically } from "@/lib/outbound-filters";
+import { slugify } from "@/lib/utils";
+import { defineCommand, type CommandContext } from "../_core/command";
+import { systemActor, type Actor } from "../_core/actor";
+import { invalid, notFound, precondition } from "../_core/errors";
+import { sendSms } from "../inbox";
+import { agencyQuery, assertAgency, getProspect, recordActivity, type Prospect } from "./gate";
+import { changeTags, targetIds, targetInput } from "./contacts";
+
+/**
+ * Texts and emails to prospects. Everything goes through one row in outbound_messages: written first, claimed once,
+ * checked again at the moment it goes out, and never retried when nobody can tell whether it left.
+ */
+
+const M = outboundMessages;
+export type Channel = "email" | "sms";
+export type MessageSource = "manual" | "bulk" | "workflow" | "booking" | "proposal";
+type Org = typeof organizations.$inferSelect;
+type Ctx = { tx: Tx; actor: Pick<Actor, "organizationId" | "userId"> };
+
+/** Gmail stops an account that sends about 500 a day. Bulk and workflow emails stay under that, with room for the rest. */
+export const DAILY_EMAILS = 400;
+
+// ---- Who may get what ----
+
+type Reach = Pick<Prospect, "email" | "phone" | "consentBasis" | "consentAt" | "dndEmail" | "dndSms">;
+export function mayMessage(channel: Channel, source: MessageSource, p: Reach, now = new Date()): { ok: true } | { ok: false; reason: string } {
+  if (channel === "email" ? !p.email : !p.phone) return { ok: false, reason: channel === "email" ? "No email address" : "No phone number" };
+  if (channel === "email" ? p.dndEmail : p.dndSms) return { ok: false, reason: channel === "email" ? "Asked not to be emailed" : "Asked not to be texted" };
+  // About a meeting they booked themselves: a reminder, not a pitch.
+  if (source === "booking") return { ok: true };
+  if (source === "bulk" || source === "workflow") return maySendAutomatically(channel, p, now);
+  return p.consentBasis ? { ok: true } : { ok: false, reason: "No consent recorded" };
+}
+
+const mailingAddress = (o: Org) => [o.addressLine1, o.city, o.province, o.postalCode].filter(Boolean).join(", ");
+async function orgOf(tx: Tx, organizationId: string): Promise<Org> {
+  const [o] = await tx.select().from(organizations).where(eq(organizations.id, organizationId));
+  if (!o) throw notFound("Business");
+  return o;
+}
+function assertAddress(o: Org) {
+  if (!o.addressLine1?.trim()) throw precondition("Emails to prospects must show your mailing address, by law. Add it under Settings, Company first.");
+}
+
+const words = { channel: z.enum(["email", "sms"]), subject: z.string().trim().max(200).optional(), body: z.string().trim().min(1, "Write a message").max(10_000) };
+type Words = { channel: Channel; subject?: string; body: string };
+export async function checkWords(tx: Tx, organizationId: string, v: Words) {
+  if (v.channel === "email" && !v.subject) throw invalid("Add a subject", { subject: ["Add a subject"] });
+  if (v.channel === "sms" && v.body.length > 1000) throw invalid("Keep a text under 1,000 characters", { body: ["Keep a text under 1,000 characters"] });
+  const keys = tagsUsed(`${v.subject ?? ""} ${v.body}`).filter((t) => t.startsWith("link."));
+  if (!keys.length) return;
+  const have = new Set((await tx.select({ key: outboundLinks.key }).from(outboundLinks).where(eq(outboundLinks.organizationId, organizationId))).map((l) => `link.${l.key}`));
+  const bad = keys.find((k) => !have.has(k));
+  if (bad) throw invalid(`There's no trigger link called ${bad.slice(5)}.`, { body: [`There's no trigger link called ${bad.slice(5)}.`] });
+}
+
+// ---- Queue ----
+
+/** Writes one message down to be sent at `sendAt`. Returns the reason instead when this person can't get it. */
+export async function queueMessage(ctx: Ctx, p: Prospect, v: Words & { source: MessageSource; sendAt?: Date; campaignId?: string }): Promise<{ id: string } | { skipped: string }> {
+  const gate = mayMessage(v.channel, v.source, p);
+  if (!gate.ok) return { skipped: gate.reason };
+  const [row] = await ctx.tx
+    .insert(M)
+    .values({ organizationId: ctx.actor.organizationId, prospectId: p.id, channel: v.channel, source: v.source, subject: v.channel === "email" ? v.subject : null, body: v.body, sendAt: v.sendAt ?? new Date(), campaignId: v.campaignId, userId: ctx.actor.userId })
+    .returning({ id: M.id });
+  return row;
+}
+
+const when = z.union([z.iso.datetime({ offset: true }), z.literal(""), z.null()]).optional().transform((v) => (v ? new Date(v) : null));
+function assertWhen(d: Date | null) {
+  if (d && d.getTime() < Date.now() - 60_000) throw invalid("Pick a time that hasn't passed", { sendAt: ["Pick a time that hasn't passed"] });
+  if (d && d.getTime() > Date.now() + 366 * 86400_000) throw invalid("Pick a time within a year", { sendAt: ["Pick a time within a year"] });
+}
+
+const writeMessage = defineCommand({
+  name: "outbound.message",
+  permission: "leads.edit",
+  input: z.object({ prospectId: z.uuid(), ...words, sendAt: when }),
+  run: async ({ tx, actor }, v) => {
+    await assertAgency(tx, actor);
+    assertWhen(v.sendAt);
+    const p = await getProspect(tx, actor, v.prospectId);
+    const org = await orgOf(tx, actor.organizationId);
+    if (v.channel === "email") assertAddress(org);
+    await checkWords(tx, actor.organizationId, v);
+    const { missing } = fillMessage(`${v.subject ?? ""}\n${v.body}`, await varsFor(tx, org, p, actor.userId, "preview"));
+    if (missing.length) throw invalid(`There's nothing saved for ${missing.map((m) => `{{${m}}}`).join(", ")}. Fill it in on their record or take it out.`);
+    const r = await queueMessage({ tx, actor }, p, { ...v, source: "manual", sendAt: v.sendAt ?? undefined });
+    if ("skipped" in r) throw precondition(r.skipped === "No consent recorded" ? "Record why you can message them first, under Email and text consent." : `${r.skipped}, so this can't go out.`);
+    return r;
+  },
+});
+
+/** One message from a person to a prospect, now or at a set time. */
+export async function messageProspect(actor: Actor, raw: Parameters<typeof writeMessage.orThrow>[1]) {
+  const { id } = await writeMessage.orThrow(actor, raw);
+  if (raw.sendAt) return { id, status: "scheduled", error: null as string | null };
+  return { id, ...(await deliverMessage(id)) };
+}
+
+export const cancelMessage = defineCommand({
+  name: "outbound.cancelMessage",
+  permission: "leads.edit",
+  input: z.object({ id: z.uuid() }),
+  run: async ({ tx, actor }, { id }) => {
+    await assertAgency(tx, actor);
+    const [r] = await tx.update(M).set({ status: "canceled" }).where(and(eq(M.id, id), eq(M.organizationId, actor.organizationId), eq(M.status, "scheduled"))).returning({ id: M.id });
+    if (!r) throw precondition("It has already gone out or been canceled.");
+    return r;
+  },
+});
+
+/** Stops everything still waiting for a prospect, for one channel or both. */
+export const stopWaiting = (tx: Tx, organizationId: string, prospectId: string, channel?: Channel) =>
+  tx.update(M).set({ status: "canceled", error: "They asked to stop" }).where(and(eq(M.organizationId, organizationId), eq(M.prospectId, prospectId), eq(M.status, "scheduled"), channel ? eq(M.channel, channel) : undefined));
+
+// ---- Send ----
+
+async function varsFor(tx: Tx, org: Org, p: Prospect, userId: string | null, messageId: string): Promise<MessageVars> {
+  const [me] = userId ? await tx.select({ name: user.name }).from(user).where(eq(user.id, userId)) : [];
+  const links = await tx.select({ key: outboundLinks.key, code: outboundLinks.code }).from(outboundLinks).where(eq(outboundLinks.organizationId, org.id));
+  const m = messageId === "preview" ? "" : `?m=${shortId(messageId)}`;
+  return { ...prospectVars(p, { name: me?.name ?? null, company: org.name, phone: org.phone }), ...Object.fromEntries(links.map((l) => [`link.${l.key}`, `${appUrl()}/go/${l.code}${m}`])) };
+}
+
+export const stopUrl = (prospectId: string) => `${appUrl()}/stop/${signId("stop", prospectId)}`;
+
+function footer(org: Org, prospectId: string, ask: boolean) {
+  const who = [org.legalName ?? org.name, mailingAddress(org), org.phone].filter(Boolean).map((x) => escapeHtml(x!)).join(", ");
+  return `<p style="margin:28px 0 0;padding-top:12px;border-top:1px solid #e5e7eb;color:#6b7280;font-size:12px;line-height:1.5">${who}${ask ? `<br><a href="${stopUrl(prospectId)}" style="color:#6b7280">Stop these emails</a>` : ""}</p>`;
+}
+
+type Sent = { status: string; error: string | null };
+
+/** Sends one waiting message, at most once, whoever calls. */
+export async function deliverMessage(id: string, now = new Date()): Promise<Sent> {
+  const db = systemDb();
+  const [m] = await db.update(M).set({ status: "sending" }).where(and(eq(M.id, id), eq(M.status, "scheduled"))).returning();
+  if (!m) return { status: "canceled", error: "It has already gone out or been canceled." };
+  const end = async (status: string, error: string | null, extra: Partial<typeof M.$inferInsert> = {}): Promise<Sent> => {
+    await db.update(M).set({ status, error, ...extra }).where(eq(M.id, id));
+    return { status, error };
+  };
+  const automatic = m.source === "bulk" || m.source === "workflow";
+  try {
+    const found = await db.select({ p: outboundProspects, org: organizations }).from(outboundProspects).innerJoin(organizations, eq(organizations.id, outboundProspects.organizationId)).where(eq(outboundProspects.id, m.prospectId));
+    const { p, org } = found[0] ?? {};
+    if (!p || !org || org.deletedAt || org.suspendedAt) return end("skipped", "The prospect or business is gone");
+    // They may have said stop since this was written.
+    const gate = mayMessage(m.channel as Channel, m.source as MessageSource, p, now);
+    if (!gate.ok) return end("skipped", gate.reason);
+    if (m.channel === "sms" && m.source !== "manual") {
+      const at = textingTime(p.timezone ?? org.timezone, now);
+      if (at > now) return end("scheduled", null, { sendAt: at });
+    }
+    if (m.channel === "email" && automatic) {
+      const [{ n }] = await db.select({ n: sql<number>`count(*)::int` }).from(M).where(and(eq(M.organizationId, org.id), eq(M.channel, "email"), sql`${M.sentAt} > ${new Date(now.getTime() - 86400_000).toISOString()}`));
+      if (n >= DAILY_EMAILS) return end("scheduled", null, { sendAt: new Date(now.getTime() + 3600_000) });
+    }
+    const vars = await varsFor(db as unknown as Tx, org, p, m.userId, m.id);
+    const body = fillMessage(m.body, vars);
+    const subject = fillMessage(m.subject ?? "", vars);
+    const missing = [...body.missing, ...subject.missing];
+    if (missing.length) return end("skipped", `Nothing saved for ${missing.map((x) => `{{${x}}}`).join(", ")}`);
+
+    let error: string | null = null;
+    let text = body.text;
+    if (m.channel === "sms") {
+      if (automatic) text = `${text}\n${text.toLowerCase().includes(org.name.toLowerCase()) ? "" : `${org.name}. `}Reply STOP to opt out.`;
+      const r = await sendSms({ ...systemActor(org), userId: m.userId }, { phone: p.phone!, body: text, category: "outbound" });
+      if (!r.ok) error = r.error.message;
+      else if (r.data.status === "failed" || r.data.status === "not_sent") error = r.data.error ?? "It didn't go out";
+    } else {
+      const links = linksIn(text);
+      const own = `${appUrl()}/go/`;
+      await db.update(M).set({ links }).where(eq(M.id, m.id));
+      const pitch = m.source !== "booking";
+      const href = (u: string) => (u.startsWith(own) || !links.includes(u) ? u : `${own}m/${shortId(m.id)}/${links.indexOf(u)}`);
+      const r = await sendEmail({
+        organizationId: org.id,
+        to: p.email!,
+        subject: subject.text,
+        category: "outbound",
+        entityType: "outbound_message",
+        entityId: m.id,
+        html: `<!doctype html><html><body style="margin:0;padding:16px;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.55;color:#111827"><div style="max-width:600px">${emailBodyHtml(text, href)}${footer(org, p.id, pitch)}</div><img src="${own}o/${shortId(m.id)}" width="1" height="1" alt=""></body></html>`,
+        text: `${text}\n\n${[org.legalName ?? org.name, mailingAddress(org), org.phone].filter(Boolean).join(", ")}${pitch ? `\nStop these emails: ${stopUrl(p.id)}` : ""}`,
+        headers: pitch ? { "List-Unsubscribe": `<${stopUrl(p.id)}/now>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } : undefined,
+      });
+      if (r.status !== "sent") error = r.error ?? "It didn't go out";
+    }
+    if (error) return end("failed", error.slice(0, 500));
+    await end("sent", null, { sentAt: new Date(), subject: m.channel === "email" ? subject.text : null, body: text });
+    await withSystemTenant({ organizationId: org.id, userId: null }, (tx) =>
+      recordActivity(tx, { organizationId: org.id, userId: m.userId }, p.id, { kind: m.channel as "sms", title: m.channel === "email" ? `Email: ${subject.text}` : "Text sent", detail: text }),
+    ).catch((e) => console.error(e));
+    return { status: "sent", error: null };
+  } catch (e) {
+    console.error(e);
+    return end("failed", "Something went wrong while sending. Check with them before sending it again.");
+  }
+}
+
+/** Sends what's due. Called from the heartbeat, so it stays short: whatever is left goes in the next round. */
+export async function processDueMessages(now = new Date(), limit = 40) {
+  const db = systemDb();
+  await db.update(M).set({ status: "failed", error: "Squall was cut off while sending this, so it may or may not have gone out." }).where(and(eq(M.status, "sending"), lte(M.updatedAt, new Date(now.getTime() - 15 * 60_000))));
+  const due = await db.select({ id: M.id }).from(M).where(and(eq(M.status, "scheduled"), lte(M.sendAt, now))).orderBy(asc(M.sendAt)).limit(limit);
+  const stopAt = Date.now() + 40_000;
+  let sent = 0;
+  for (const d of due) {
+    if (Date.now() > stopAt) break;
+    if ((await deliverMessage(d.id, now)).status === "sent") sent++;
+  }
+  return { due: due.length, sent };
+}
+
+// ---- Many at once ----
+
+async function sortAudience(tx: Tx, organizationId: string, target: z.output<typeof targetInput>, channel: Channel) {
+  const ids = await targetIds(tx, organizationId, target);
+  const rows = ids.length ? await tx.select().from(outboundProspects).where(and(eq(outboundProspects.organizationId, organizationId), inArray(outboundProspects.id, ids))) : [];
+  const seen = new Set<string>();
+  const ok: Prospect[] = [];
+  const skipped: { p: Prospect; reason: string }[] = [];
+  for (const p of rows) {
+    const gate = mayMessage(channel, "bulk", p);
+    const to = (channel === "email" ? p.email : p.phone)?.toLowerCase() ?? "";
+    if (!gate.ok) skipped.push({ p, reason: gate.reason });
+    else if (seen.has(to)) skipped.push({ p, reason: channel === "email" ? "Same email as someone else here" : "Same number as someone else here" });
+    else {
+      seen.add(to);
+      ok.push(p);
+    }
+  }
+  return { ok, skipped };
+}
+
+/** How many of these prospects can get an email or a text, and why the others can't. */
+export const previewBulk = (actor: Actor, raw: z.input<typeof targetInput>, channel: Channel) =>
+  agencyQuery(actor, "leads.edit", async (tx) => {
+    const { ok, skipped } = await sortAudience(tx, actor.organizationId, targetInput.parse(raw), z.enum(["email", "sms"]).parse(channel));
+    const why = new Map<string, number>();
+    for (const s of skipped) why.set(s.reason, (why.get(s.reason) ?? 0) + 1);
+    return { ok: ok.length, skipped: [...why].map(([reason, n]) => ({ reason, n })).sort((a, b) => b.n - a.n) };
+  });
+
+export const sendBulk = defineCommand({
+  name: "outbound.sendBulk",
+  permission: "leads.edit",
+  input: z.object({ target: targetInput, name: z.string().trim().min(1, "Name it").max(100), ...words, sendAt: when }),
+  run: async ({ tx, actor }, v) => {
+    await assertAgency(tx, actor);
+    assertWhen(v.sendAt);
+    if (v.channel === "email") assertAddress(await orgOf(tx, actor.organizationId));
+    await checkWords(tx, actor.organizationId, v);
+    const { ok, skipped } = await sortAudience(tx, actor.organizationId, v.target, v.channel);
+    if (!ok.length) throw precondition("Nobody here can get this. Record consent for them first.");
+    const sendAt = v.sendAt ?? new Date();
+    const [c] = await tx.insert(outboundCampaigns).values({ organizationId: actor.organizationId, name: v.name, channel: v.channel, subject: v.channel === "email" ? v.subject : null, body: v.body, rules: v.target.audience?.rules ?? null, sendAt, createdBy: actor.userId }).returning({ id: outboundCampaigns.id });
+    const base = { organizationId: actor.organizationId, campaignId: c.id, channel: v.channel, source: "bulk", subject: v.channel === "email" ? v.subject : null, body: v.body, sendAt, userId: actor.userId };
+    const rows = [...ok.map((p) => ({ ...base, prospectId: p.id, status: "scheduled", error: null as string | null })), ...skipped.map((s) => ({ ...base, prospectId: s.p.id, status: "skipped", error: s.reason }))];
+    for (let i = 0; i < rows.length; i += 500) await tx.insert(M).values(rows.slice(i, i + 500));
+    return { id: c.id, count: ok.length, skipped: skipped.length };
+  },
+});
+
+export const cancelBulk = defineCommand({
+  name: "outbound.cancelBulk",
+  permission: "leads.edit",
+  input: z.object({ id: z.uuid() }),
+  run: async ({ tx, actor }, { id }) => {
+    await assertAgency(tx, actor);
+    const [c] = await tx.update(outboundCampaigns).set({ canceledAt: new Date() }).where(and(eq(outboundCampaigns.id, id), eq(outboundCampaigns.organizationId, actor.organizationId))).returning({ id: outboundCampaigns.id });
+    if (!c) throw notFound("Message");
+    const gone = await tx.update(M).set({ status: "canceled" }).where(and(eq(M.campaignId, id), eq(M.organizationId, actor.organizationId), eq(M.status, "scheduled"))).returning({ id: M.id });
+    return { stopped: gone.length };
+  },
+});
+
+export const listBulk = (actor: Actor) =>
+  agencyQuery(actor, "leads.view", async (tx) => {
+    const n = (cond: string) => sql<number>`(select count(*)::int from outbound_messages m where m.campaign_id = "outbound_campaigns"."id" and ${sql.raw(cond)})`;
+    return tx
+      .select({ id: outboundCampaigns.id, name: outboundCampaigns.name, channel: outboundCampaigns.channel, subject: outboundCampaigns.subject, body: outboundCampaigns.body, sendAt: outboundCampaigns.sendAt, canceledAt: outboundCampaigns.canceledAt, waiting: n("m.status in ('scheduled','sending')"), sent: n("m.status = 'sent'"), opened: n("m.opened_at is not null"), clicked: n("m.clicked_at is not null"), failed: n("m.status = 'failed'"), skipped: n("m.status = 'skipped'") })
+      .from(outboundCampaigns)
+      .where(eq(outboundCampaigns.organizationId, actor.organizationId))
+      .orderBy(desc(outboundCampaigns.createdAt))
+      .limit(100);
+  });
+
+export const bulkPeople = (actor: Actor, campaignId: string) =>
+  agencyQuery(actor, "leads.view", (tx) =>
+    tx
+      .select({ id: M.id, prospectId: M.prospectId, company: outboundProspects.company, status: M.status, error: M.error, sentAt: M.sentAt, openedAt: M.openedAt, clickedAt: M.clickedAt })
+      .from(M)
+      .innerJoin(outboundProspects, eq(outboundProspects.id, M.prospectId))
+      .where(and(eq(M.organizationId, actor.organizationId), eq(M.campaignId, campaignId)))
+      .orderBy(desc(M.clickedAt), desc(M.openedAt), asc(outboundProspects.company))
+      .limit(500),
+  );
+
+// ---- The conversation ----
+
+export type ThreadItem = { id: string; channel: Channel; out: boolean; subject: string | null; body: string; status: string; error: string | null; at: Date; who: string | null; opened: boolean; clicked: boolean };
+
+/** Texts both ways and emails out, oldest first, then what's waiting to go. */
+export async function prospectThread(tx: Tx, organizationId: string, prospectId: string): Promise<{ conversationId: string | null; items: ThreadItem[]; waiting: ThreadItem[] }> {
+  const [conv] = await tx.select({ id: conversations.id }).from(conversations).where(and(eq(conversations.organizationId, organizationId), eq(conversations.prospectId, prospectId))).orderBy(desc(conversations.lastMessageAt)).limit(1);
+  const sms = conv ? await tx.select({ m: messages, who: user.name }).from(messages).leftJoin(user, eq(user.id, messages.sentBy)).where(eq(messages.conversationId, conv.id)).orderBy(desc(messages.createdAt)).limit(50) : [];
+  const rows = await tx.select({ m: M, who: user.name }).from(M).leftJoin(user, eq(user.id, M.userId)).where(and(eq(M.organizationId, organizationId), eq(M.prospectId, prospectId), sql`(${M.status} in ('scheduled','sending') or (${M.channel} = 'email' and ${M.status} in ('sent','failed')))`)).orderBy(desc(M.createdAt)).limit(50);
+  const mine = rows.map(({ m, who }): ThreadItem => ({ id: m.id, channel: m.channel as Channel, out: true, subject: m.subject, body: m.body, status: m.status, error: m.error, at: m.sentAt ?? m.sendAt, who, opened: !!m.openedAt, clicked: !!m.clickedAt }));
+  const texts = sms.map(({ m, who }): ThreadItem => ({ id: m.id, channel: "sms", out: m.direction === "outbound", subject: null, body: m.body || (m.media.length ? "Sent a photo" : ""), status: m.status, error: m.error, at: m.createdAt, who, opened: false, clicked: false }));
+  const time = (a: ThreadItem, b: ThreadItem) => a.at.getTime() - b.at.getTime();
+  return { conversationId: conv?.id ?? null, items: [...texts, ...mine.filter((m) => !["scheduled", "sending"].includes(m.status))].sort(time).slice(-50), waiting: mine.filter((m) => ["scheduled", "sending"].includes(m.status)).sort(time) };
+}
+
+/** Email replies land in the sender's own mailbox, which Squall can't read. This writes one down here. */
+export const logReply = defineCommand({
+  name: "outbound.logReply",
+  permission: "leads.edit",
+  input: z.object({ prospectId: z.uuid(), body: z.string().trim().max(5000).default("") }),
+  run: async (ctx, v) => {
+    await assertAgency(ctx.tx, ctx.actor);
+    const p = await getProspect(ctx.tx, ctx.actor, v.prospectId);
+    await recordActivity(ctx.tx, ctx.actor, p.id, { kind: "email", title: "They replied by email", detail: v.body || null });
+    await ctx.emit({ type: "outbound.replied", entityType: "outbound_prospect", entityId: p.id, payload: { channel: "email" } });
+  },
+});
+
+// ---- Texts coming in (called from the inbox, inside its transaction) ----
+
+/** Links a new conversation to the prospect with that number. */
+export async function prospectByPhone(tx: Tx, organizationId: string, digits: string) {
+  const [p] = await tx.select({ id: outboundProspects.id, company: outboundProspects.company, contactName: outboundProspects.contactName, dndSms: outboundProspects.dndSms }).from(outboundProspects).where(and(eq(outboundProspects.organizationId, organizationId), eq(outboundProspects.phone, digits))).orderBy(desc(outboundProspects.dndSms), desc(outboundProspects.updatedAt)).limit(1);
+  return p ?? null;
+}
+
+/** STOP and START change the prospect; anything else is a reply. Every prospect with the number is covered. */
+export async function prospectTexted(tx: Tx, organizationId: string, digits: string, body: string, word: "stop" | "start" | null) {
+  const all = await tx.select({ id: outboundProspects.id, consentBasis: outboundProspects.consentBasis, dndSms: outboundProspects.dndSms }).from(outboundProspects).where(and(eq(outboundProspects.organizationId, organizationId), eq(outboundProspects.phone, digits)));
+  const actor = { organizationId, userId: null };
+  for (const p of all) {
+    // "Yes" is also how people answer a question, so it only means START to someone who had stopped texts.
+    const consent = word === "stop" ? "opted_out" : word === "start" && p.dndSms ? "opted_in" : null;
+    if (consent) await tx.update(outboundProspects).set({ dndSms: consent === "opted_out" }).where(eq(outboundProspects.id, p.id));
+    if (consent === "opted_out") await stopWaiting(tx, organizationId, p.id, "sms");
+    // Writing first counts as asking (CASL gives six months), so a person can answer them.
+    else if (!p.consentBasis) await tx.update(outboundProspects).set({ consentBasis: "inquiry", consentNote: "They texted us", consentAt: new Date() }).where(eq(outboundProspects.id, p.id));
+    await recordActivity(tx, actor, p.id, { kind: "sms", title: consent === "opted_out" ? "Asked not to be texted" : consent === "opted_in" ? "Texts are allowed again" : "They texted", detail: body });
+    if (consent !== "opted_out") await tx.execute(sql`insert into domain_events (organization_id, type, entity_type, entity_id, payload) values (${organizationId}, 'outbound.replied', 'outbound_prospect', ${p.id}, '{"channel":"sms"}'::jsonb)`);
+  }
+}
+
+// ---- Stop link ----
+
+export async function stopInfo(token: string) {
+  const id = readSignedId("stop", token);
+  if (!id) return null;
+  const [r] = await systemDb().select({ stopped: outboundProspects.dndEmail, orgName: organizations.name }).from(outboundProspects).innerJoin(organizations, eq(organizations.id, outboundProspects.organizationId)).where(eq(outboundProspects.id, id));
+  return r ?? null;
+}
+
+export async function stopEmails(token: string): Promise<boolean> {
+  const id = readSignedId("stop", token);
+  if (!id) return false;
+  const [p] = await systemDb().select({ organizationId: outboundProspects.organizationId, email: outboundProspects.email }).from(outboundProspects).where(eq(outboundProspects.id, id));
+  if (!p) return false;
+  await withSystemTenant({ organizationId: p.organizationId, userId: null }, async (tx) => {
+    // The same address can be on more than one record.
+    const all = await tx.update(outboundProspects).set({ dndEmail: true }).where(and(eq(outboundProspects.organizationId, p.organizationId), eq(outboundProspects.dndEmail, false), p.email ? sql`(${outboundProspects.id} = ${id} or lower(${outboundProspects.email}) = ${p.email.toLowerCase()})` : eq(outboundProspects.id, id))).returning({ id: outboundProspects.id });
+    for (const x of all) {
+      await stopWaiting(tx, p.organizationId, x.id, "email");
+      await recordActivity(tx, { organizationId: p.organizationId, userId: null }, x.id, { kind: "consent", title: "Stopped emails with the link" });
+    }
+  });
+  return true;
+}
+
+// ---- Trigger links ----
+
+export const listLinks = (actor: Actor) => agencyQuery(actor, "leads.view", (tx) => tx.select().from(outboundLinks).where(eq(outboundLinks.organizationId, actor.organizationId)).orderBy(asc(outboundLinks.name)));
+
+export const saveLink = defineCommand({
+  name: "outbound.saveLink",
+  permission: "leads.edit",
+  input: z.object({
+    id: z.uuid().optional(),
+    name: z.string().trim().min(1, "Name the link").max(60),
+    url: z.string().trim().max(2000).transform((u) => (/^[a-z][a-z0-9+.-]*:/i.test(u) ? u : `https://${u}`)).refine((u) => URL.canParse(u) && ["http:", "https:"].includes(new URL(u).protocol) && new URL(u).hostname.includes("."), "Enter a web address"),
+    tag: z.string().trim().max(40).optional().transform((t) => t?.replace(/,/g, "") || null),
+  }),
+  run: async ({ tx, actor }, v) => {
+    await assertAgency(tx, actor);
+    if (v.id) {
+      const [r] = await tx.update(outboundLinks).set({ name: v.name, url: v.url, tag: v.tag }).where(and(eq(outboundLinks.id, v.id), eq(outboundLinks.organizationId, actor.organizationId))).returning({ id: outboundLinks.id });
+      if (!r) throw notFound("Link");
+      return r;
+    }
+    const taken = new Set((await tx.select({ key: outboundLinks.key }).from(outboundLinks).where(eq(outboundLinks.organizationId, actor.organizationId))).map((l) => l.key));
+    const base = slugify(v.name).replaceAll("-", "_").slice(0, 40) || "link";
+    let key = base;
+    for (let i = 2; taken.has(key); i++) key = `${base}_${i}`;
+    const [r] = await tx.insert(outboundLinks).values({ organizationId: actor.organizationId, name: v.name, url: v.url, tag: v.tag, key, code: randomBytes(6).toString("base64url") }).returning({ id: outboundLinks.id });
+    return r;
+  },
+});
+
+export const deleteLink = defineCommand({
+  name: "outbound.deleteLink",
+  permission: "leads.edit",
+  input: z.object({ id: z.uuid() }),
+  run: async ({ tx, actor }, { id }) => {
+    await assertAgency(tx, actor);
+    await tx.delete(outboundLinks).where(and(eq(outboundLinks.id, id), eq(outboundLinks.organizationId, actor.organizationId)));
+  },
+});
+
+// ---- Opens and taps (public, no sign-in) ----
+
+/** An emailed picture was loaded. Some mail apps load it for everyone, so an open is a hint and a tap is proof. */
+export async function markOpened(messageId: string) {
+  await systemDb().update(M).set({ openedAt: sql`coalesce(${M.openedAt}, now())`, openCount: sql`${M.openCount} + 1` }).where(and(eq(M.id, messageId), eq(M.status, "sent")));
+}
+
+async function clicked(m: typeof M.$inferSelect, what: { title: string; linkId: string | null; tag: string | null; url: string }) {
+  await withSystemTenant({ organizationId: m.organizationId, userId: null }, async (tx) => {
+    const [before] = await tx.select({ clickedAt: M.clickedAt }).from(M).where(eq(M.id, m.id)).for("update");
+    await tx.update(M).set({ clickedAt: sql`coalesce(${M.clickedAt}, now())`, clickCount: sql`${M.clickCount} + 1` }).where(eq(M.id, m.id));
+    const [p] = await tx.select().from(outboundProspects).where(eq(outboundProspects.id, m.prospectId)).for("update");
+    if (!p) return;
+    const actor = { organizationId: m.organizationId, userId: null };
+    const emit: CommandContext["emit"] = async (e) => void (await tx.execute(sql`insert into domain_events (organization_id, type, entity_type, entity_id, payload) values (${m.organizationId}, ${e.type}, ${e.entityType ?? null}, ${e.entityId ?? null}, ${JSON.stringify(e.payload ?? {})}::jsonb)`));
+    if (what.tag) await changeTags({ tx, actor, emit }, p, [what.tag]);
+    // One line per message, however often they tap.
+    if (!before?.clickedAt) await recordActivity(tx, actor, p.id, { kind: "click", title: what.title, detail: what.url });
+    await emit({ type: "outbound.clicked", entityType: "outbound_prospect", entityId: p.id, payload: { linkId: what.linkId, messageId: m.id } });
+  });
+}
+
+/** Where a tracked address in an email goes. Only addresses that were in that email are possible. */
+export async function followEmailLink(messageId: string, index: number, count: boolean): Promise<string | null> {
+  const [m] = await systemDb().select().from(M).where(eq(M.id, messageId));
+  const url = m?.links[index];
+  if (!url) return null;
+  if (count) await clicked(m, { title: "Tapped a link in an email", linkId: null, tag: null, url }).catch((e) => console.error(e));
+  return url;
+}
+
+/** Where a trigger link goes. Without a message id (posted on a web page, say) it only counts the tap. */
+export async function followTriggerLink(code: string, messageId: string | null, count: boolean): Promise<string | null> {
+  const db = systemDb();
+  const [l] = await db.select().from(outboundLinks).where(eq(outboundLinks.code, code));
+  if (!l) return null;
+  if (!count) return l.url;
+  await db.update(outboundLinks).set({ clicks: sql`${outboundLinks.clicks} + 1` }).where(eq(outboundLinks.id, l.id));
+  const [m] = messageId ? await db.select().from(M).where(and(eq(M.id, messageId), eq(M.organizationId, l.organizationId))) : [];
+  if (m) await clicked(m, { title: `Tapped "${l.name}"`, linkId: l.id, tag: l.tag, url: l.url }).catch((e) => console.error(e));
+  return l.url;
+}

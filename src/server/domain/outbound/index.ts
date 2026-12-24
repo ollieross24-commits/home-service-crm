@@ -13,6 +13,7 @@ import { parseCsv } from "@/lib/csv";
 import { OUTCOMES, STAGES, STARTER_SCRIPTS, afterCall, callStats, bestHour, inCallingWindow, localHour, readProspectRows, timezoneForRegion, type Outcome, type Stage } from "@/lib/outbound";
 import { agencyQuery, assertAgency, assertList, getProspect } from "./gate";
 import { prospectDeals, setLifecycle } from "./deals";
+import { prospectThread } from "./messages";
 import { audienceSql, fieldsIn, prospectTasks, timeline, type Audience } from "./contacts";
 
 /**
@@ -22,6 +23,7 @@ import { audienceSql, fieldsIn, prospectTasks, timeline, type Audience } from ".
 export * from "./gate";
 export * from "./deals";
 export * from "./contacts";
+export * from "./messages";
 
 const phoneField = z
   .string()
@@ -203,7 +205,7 @@ export const archiveList = defineCommand({
 
 // ---- Scripts ----
 
-export const SCRIPT_KINDS = ["opener", "voicemail", "objection", "email"] as const;
+export const SCRIPT_KINDS = ["opener", "voicemail", "objection", "email", "text"] as const;
 
 export const saveScript = defineCommand({
   name: "outbound.saveScript",
@@ -272,7 +274,7 @@ export const prospectDetail = (actor: Actor, id: string) =>
   agencyQuery(actor, "leads.view", async (tx) => {
     const prospect = await getProspect(tx, actor, id);
     const org = actor.organizationId;
-    return { prospect, deals: await prospectDeals(tx, actor, id), timeline: await timeline(tx, org, id), tasks: await prospectTasks(tx, org, id), fields: await fieldsIn(tx, org) };
+    return { prospect, messages: await prospectThread(tx, org, id), deals: await prospectDeals(tx, actor, id), timeline: await timeline(tx, org, id), tasks: await prospectTasks(tx, org, id), fields: await fieldsIn(tx, org) };
   });
 
 /**

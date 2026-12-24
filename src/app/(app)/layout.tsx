@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import type { ReactNode } from "react";
+import { after } from "next/server";
 import { billingReady } from "@/server/integrations/billing";
 import Link from "next/link";
 import { eq } from "drizzle-orm";
@@ -14,6 +15,7 @@ import { canAny } from "@/server/domain/_core/actor";
 import { listMyNotifications } from "@/server/domain/notifications";
 import { AppShell } from "@/components/shell/app-shell";
 import { staffRole } from "@/server/domain/platform";
+import { heartbeat } from "@/server/events/heartbeat";
 import { LIVE_MODULES, NAV, QUICK_ACTIONS } from "@/components/shell/nav";
 
 /** My day is for people out in the field; owners and office staff run things from the dashboard. */
@@ -21,6 +23,7 @@ const FIELD_ROLES = new Set(["technician", "sales"]);
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const actor = await requireActor();
+  after(heartbeat);
   const [org] = await systemDb().select({ billingStatus: organizations.billingStatus, trialEndsAt: organizations.trialEndsAt, billingPeriodEnd: organizations.billingPeriodEnd, settings: organizations.settings, suspendedAt: organizations.suspendedAt, suspendedReason: organizations.suspendedReason }).from(organizations).where(eq(organizations.id, actor.organizationId));
   const { state: billing } = await billingStateOf(actor.organizationId);
   // Past the trial without a plan the app stays open to look around; saving changes asks for the plan (billing/gate).

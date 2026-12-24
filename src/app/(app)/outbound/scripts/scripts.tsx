@@ -13,9 +13,9 @@ import { Input, Select, Textarea } from "@/components/ui/input";
 import { SCRIPT_VARIABLES } from "@/lib/outbound";
 import { deleteScriptAction, saveScriptAction, seedScriptsAction } from "../actions";
 
-type Kind = "opener" | "voicemail" | "objection" | "email";
+type Kind = "opener" | "voicemail" | "objection" | "email" | "text";
 type Script = { id: string; kind: Kind; title: string; body: string };
-const KIND: Record<Kind, string> = { opener: "Opener", voicemail: "Voicemail", objection: "Objection", email: "Email" };
+const KIND: Record<Kind, string> = { opener: "Opener", voicemail: "Voicemail", objection: "Objection", email: "Email", text: "Text" };
 
 export function Scripts({ scripts, canEdit }: { scripts: Script[]; canEdit: boolean }) {
   const router = useRouter();
@@ -93,10 +93,10 @@ export function Scripts({ scripts, canEdit }: { scripts: Script[]; canEdit: bool
                     ))}
                   </Select>
                 </Field>
-                <Field label={edit.kind === "objection" ? "What they say" : "Title"} htmlFor="sc-title" required>
+                <Field label={edit.kind === "objection" ? "What they say" : edit.kind === "email" ? "Subject" : "Title"} htmlFor="sc-title" required>
                   <Input id="sc-title" value={edit.title} onChange={(e) => setEdit({ ...edit, title: e.target.value })} placeholder={edit.kind === "objection" ? "We already have someone" : "Cold call opener"} />
                 </Field>
-                <Field label={edit.kind === "objection" ? "What you say back" : "Script"} htmlFor="sc-body">
+                <Field label={edit.kind === "objection" ? "What you say back" : edit.kind === "email" || edit.kind === "text" ? "Message" : "Script"} htmlFor="sc-body">
                   <Textarea id="sc-body" rows={8} value={edit.body} onChange={(e) => setEdit({ ...edit, body: e.target.value })} />
                 </Field>
               </>

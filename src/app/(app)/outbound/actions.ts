@@ -51,7 +51,7 @@ export async function archiveListAction(id: string): Promise<ActionState> {
   return safeAction(async () => fromResult(await archiveList(await requireActor(), { id }), "List archived", ["/outbound", "/outbound/prospects", "/outbound/dialer"]));
 }
 
-export async function saveScriptAction(id: string | null, kind: "opener" | "voicemail" | "objection" | "email", title: string, body: string): Promise<ActionState> {
+export async function saveScriptAction(id: string | null, kind: "opener" | "voicemail" | "objection" | "email" | "text", title: string, body: string): Promise<ActionState> {
   return safeAction(async () => fromResult(await saveScript(await requireActor(), { id: id ?? undefined, kind, title, body }), "Saved", ["/outbound/scripts", "/outbound/dialer"]));
 }
 

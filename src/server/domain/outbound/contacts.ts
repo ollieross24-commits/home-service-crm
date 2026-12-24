@@ -425,7 +425,7 @@ export const findDuplicates = (actor: Actor) =>
   });
 
 /** Tables whose rows follow the prospect when two are merged. */
-export const PROSPECT_TABLES = ["outbound_calls", "outbound_notes", "outbound_activity", "outbound_deals", "client_accounts"] as const;
+export const PROSPECT_TABLES = ["outbound_calls", "outbound_notes", "outbound_activity", "outbound_deals", "outbound_messages", "client_accounts", "conversations"] as const;
 
 /** Folds one prospect into another. The kept one wins where both have a value; every "do not contact" survives. */
 export const mergeProspects = defineCommand({

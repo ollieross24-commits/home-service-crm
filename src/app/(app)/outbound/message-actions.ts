@@ -1,0 +1,47 @@
+"use server";
+import { after } from "next/server";
+import { requireActor } from "@/server/auth/context";
+import * as o from "@/server/domain/outbound";
+import { fromResult, safeAction } from "@/server/actions/run";
+import { revalidatePath } from "next/cache";
+import type { ActionState } from "@/lib/action-state";
+
+export type MessageForm = { channel: "email" | "sms"; subject: string; body: string; sendAt: string | null };
+const MESSAGES = "/outbound/messages";
+
+export async function sendToProspectAction(prospectId: string, v: MessageForm): Promise<ActionState> {
+  return safeAction(async () => {
+    const r = await o.messageProspect(await requireActor(), { prospectId, ...v });
+    revalidatePath(`/outbound/prospects/${prospectId}`);
+    const ok = r.status === "sent" || r.status === "scheduled";
+    return { ok, message: r.status === "sent" ? "Sent" : r.status === "scheduled" ? "Scheduled" : `It didn't go out. ${r.error ?? ""}`, at: Date.now(), data: { id: r.id } };
+  });
+}
+export async function cancelMessageAction(prospectId: string, id: string): Promise<ActionState> {
+  return safeAction(async () => fromResult(await o.cancelMessage(await requireActor(), { id }), "Canceled", [`/outbound/prospects/${prospectId}`]));
+}
+export async function logReplyAction(prospectId: string, body: string): Promise<ActionState> {
+  return safeAction(async () => fromResult(await o.logReply(await requireActor(), { prospectId, body }), "Reply added", [`/outbound/prospects/${prospectId}`]));
+}
+export async function previewBulkAction(target: o.Target, channel: "email" | "sms"): Promise<ActionState> {
+  return safeAction(async () => ({ ok: true, at: Date.now(), data: await o.previewBulk(await requireActor(), target, channel) }));
+}
+export async function sendBulkAction(target: o.Target, v: MessageForm & { name: string }): Promise<ActionState> {
+  return safeAction(async () => {
+    const r = await o.sendBulk(await requireActor(), { target, ...v });
+    // The first ones leave right away; the rest follow from the heartbeat.
+    if (r.ok && !v.sendAt) after(() => o.processDueMessages().then(() => undefined));
+    const st = fromResult(r, undefined, [MESSAGES]);
+    if (r.ok) st.message = `${v.sendAt ? "Scheduled for" : "Sending to"} ${r.data.count}${r.data.skipped ? `, ${r.data.skipped} skipped` : ""}`;
+    return st;
+  });
+}
+export async function cancelBulkAction(id: string): Promise<ActionState> {
+  return safeAction(async () => fromResult(await o.cancelBulk(await requireActor(), { id }), "Stopped", [MESSAGES]));
+}
+export async function saveLinkAction(v: { id?: string; name: string; url: string; tag: string }): Promise<ActionState> {
+  return safeAction(async () => fromResult(await o.saveLink(await requireActor(), v), "Link saved", [MESSAGES]));
+}
+export async function deleteLinkAction(id: string): Promise<ActionState> {
+  return safeAction(async () => fromResult(await o.deleteLink(await requireActor(), { id }), "Link deleted", [MESSAGES]));
+}

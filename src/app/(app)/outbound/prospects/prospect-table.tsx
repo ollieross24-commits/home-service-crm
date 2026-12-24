@@ -12,13 +12,16 @@ import { STAGE_INFO, type Stage } from "@/lib/outbound";
 import type { ProspectRule } from "@/lib/outbound-filters";
 import { formatPhone } from "@/lib/phone";
 import { bulkAction } from "../crm-actions";
+import { BulkMessage } from "../messages/bulk-message";
+import type { Extras, Template } from "../message-fields";
 import { useRun } from "@/lib/use-run";
 
 export type Row = { id: string; company: string; contactName: string | null; city: string | null; niche: string | null; phone: string | null; local: string | null; stage: string; dnc: boolean; attempts: number; score: number; tags: string[]; owner: string | null };
 type Named = { id: string; name: string };
 type Pipeline = Named & { stages: Named[] };
-type Kind = "tag" | "untag" | "list" | "owner" | "deal" | "dnc" | "delete";
+type Kind = "message" | "tag" | "untag" | "list" | "owner" | "deal" | "dnc" | "delete";
 const KIND: Record<Kind, { label: string; button: string }> = {
+  message: { label: "Send an email or text", button: "Send" },
   tag: { label: "Add a tag", button: "Add tag" },
   untag: { label: "Remove a tag", button: "Remove tag" },
   list: { label: "Move to a call list", button: "Move" },
@@ -28,7 +31,7 @@ const KIND: Record<Kind, { label: string; button: string }> = {
   delete: { label: "Delete", button: "Delete" },
 };
 
-export function ProspectTable({ rows, total, audience, lists, owners, tags, pipelines, canEdit, canDelete }: { rows: Row[]; total: number; audience: { q?: string; stage?: string; listId?: string; rules: ProspectRule[] }; lists: Named[]; owners: Named[]; tags: string[]; pipelines: Pipeline[]; canEdit: boolean; canDelete: boolean }) {
+export function ProspectTable({ rows, total, audience, lists, owners, tags, pipelines, canEdit, canDelete, templates, extras, tz }: { templates: Template[]; extras: Extras; tz: string; rows: Row[]; total: number; audience: { q?: string; stage?: string; listId?: string; rules: ProspectRule[] }; lists: Named[]; owners: Named[]; tags: string[]; pipelines: Pipeline[]; canEdit: boolean; canDelete: boolean }) {
   const { pending, run } = useRun();
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [everyone, setEveryone] = useState(false);
@@ -46,7 +49,7 @@ export function ProspectTable({ rows, total, audience, lists, owners, tags, pipe
     });
   };
   const apply = () => {
-    if (!doing) return;
+    if (!doing || doing === "message") return;
     const [pipelineId, stageId] = value.split("|");
     const change = doing === "tag" || doing === "untag" ? { do: doing, tag: value } : doing === "list" ? { do: doing, listId: value } : doing === "owner" ? { do: doing, ownerId: value } : doing === "deal" ? { do: doing, pipelineId, stageId } : { do: doing };
     run(() => bulkAction(everyone ? { audience } : { ids: [...picked] }, change), () => { setDoing(null); clear(); });
@@ -129,8 +132,9 @@ export function ProspectTable({ rows, total, audience, lists, owners, tags, pipe
           ))}
         </TBody>
       </Table>
-      <Dialog open={doing !== null} onOpenChange={(o) => !o && setDoing(null)}>
-        {doing && (
+      {doing === "message" && <BulkMessage target={everyone ? { audience } : { ids: [...picked] }} who={who} templates={templates} extras={extras} tz={tz} onClose={() => setDoing(null)} onSent={() => { setDoing(null); clear(); }} />}
+      <Dialog open={doing !== null && doing !== "message"} onOpenChange={(o) => !o && setDoing(null)}>
+        {doing && doing !== "message" && (
           <DialogContent size="sm" title={KIND[doing].label} description={doing === "delete" ? `This deletes ${who} with their calls, notes and deals. It can't be undone.` : doing === "dnc" ? `The dialer will never offer ${who} again.` : doing === "deal" ? `Adds a deal to each of the ${who} that doesn't have an open one.` : `For ${who}.`}>
             {doing !== "delete" && doing !== "dnc" && (
               <DialogBody>

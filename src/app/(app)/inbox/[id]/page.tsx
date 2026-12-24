@@ -28,13 +28,14 @@ export default async function ConversationPage({ params, searchParams }: { param
         key={id}
         conv={{
           id: conv.c.id,
-          name: conv.customer?.displayName ?? conv.c.contactName ?? formatPhone(conv.c.contactPhone),
+          name: conv.customer?.displayName ?? conv.c.contactName ?? conv.prospect?.company ?? formatPhone(conv.c.contactPhone),
           phone: formatPhone(conv.c.contactPhone),
           status: conv.c.status,
           unread: conv.c.unreadCount,
           assignedTo: conv.c.assignedTo,
           customerId: conv.customer?.id ?? null,
-          optedOut: conv.customer ? !conv.customer.smsOptIn : false,
+          optedOut: conv.customer ? !conv.customer.smsOptIn : !!conv.prospect?.dndSms,
+          prospectId: conv.prospect?.id ?? null,
           leadId: conv.c.leadId,
         }}
         canSend={can(actor, "inbox.send")}

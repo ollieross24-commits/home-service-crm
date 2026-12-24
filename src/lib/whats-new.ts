@@ -20,6 +20,19 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-prospect-messages",
+    date: "2026-12-24",
+    title: "Text and email prospects",
+    summary: "For the outbound agency: write to one prospect or many, now or later, and see who opened and tapped.",
+    items: [
+      "Texts and emails sit on the prospect's page, with saved messages and details filled in for you.",
+      "Tick prospects or open a smart list to send the same message to everyone. You see who will be left out, and why, before it goes.",
+      "Only people with consent on record get bulk messages. STOP and the stop link in emails work by themselves.",
+      "Trigger links show who tapped them, and can tag them.",
+    ],
+    href: "/outbound/messages",
+  },
+  {
     id: "2026-12-sell-to-clients",
     date: "2026-12-24",
     title: "Sell Squall to clients",
