@@ -32,3 +32,4 @@ export * from "./pages";
 export * from "./proposals";
 export * from "./affiliates";
 export * from "./courses";
+export * from "./social";

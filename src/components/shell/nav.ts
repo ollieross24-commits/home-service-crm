@@ -30,7 +30,7 @@ export type NavGroup = {
 };
 
 // Which phases are live. Update as modules ship.
-export const LIVE_MODULES = new Set<string>(["dashboard", "team", "settings", "calendar", "leads", "customers", "estimates", "jobs", "field", "invoices", "payments", "gift-certificates", "expenses", "profit", "reports", "service-plans", "time", "availability", "team-chat", "payroll", "inbox", "automations", "marketing", "canvassing", "vending", "vending-machines", "vending-locations", "vending-products", "vending-routes", "vending-payouts", "vending-profit", "lighting", "lighting-installs", "bins", "detailing", "snow", "outbound", "outbound-dialer", "outbound-prospects", "outbound-pipeline", "outbound-messages", "outbound-workflows", "outbound-pages", "outbound-proposals", "outbound-reports", "outbound-bookings", "outbound-scripts", "outbound-clients", "outbound-affiliates", "outbound-courses", "training", "reviews"]);
+export const LIVE_MODULES = new Set<string>(["dashboard", "social", "team", "settings", "calendar", "leads", "customers", "estimates", "jobs", "field", "invoices", "payments", "gift-certificates", "expenses", "profit", "reports", "service-plans", "time", "availability", "team-chat", "payroll", "inbox", "automations", "marketing", "canvassing", "vending", "vending-machines", "vending-locations", "vending-products", "vending-routes", "vending-payouts", "vending-profit", "lighting", "lighting-installs", "bins", "detailing", "snow", "outbound", "outbound-dialer", "outbound-prospects", "outbound-pipeline", "outbound-messages", "outbound-workflows", "outbound-pages", "outbound-proposals", "outbound-reports", "outbound-bookings", "outbound-scripts", "outbound-clients", "outbound-affiliates", "outbound-courses", "training", "reviews"]);
 
 export const NAV: NavGroup[] = [
   {
@@ -163,6 +163,7 @@ export const NAV: NavGroup[] = [
     label: "Growth",
     items: [
       { key: "marketing", label: "Marketing", href: "/marketing", icon: "Megaphone", anyOf: ["marketing.view"], phase: 7, description: "Texts and emails to groups of customers." },
+      { key: "social", label: "Social posts", href: "/social", icon: "CalendarHeart", anyOf: ["marketing.view"], phase: 7, description: "Plan posts for Facebook, Instagram, Google and more, with a reminder when it's time." },
       { key: "reviews", label: "Reviews", href: "/reviews", icon: "Star", anyOf: ["marketing.view"], phase: 7, description: "Ask for ratings, send happy customers to Google and fix the bad ones." },
       { key: "automations", label: "Automations", href: "/automations", icon: "Workflow", anyOf: ["automations.view"], phase: 7, industry: "service", description: "Follow-ups and reminders that send themselves." },
     ],

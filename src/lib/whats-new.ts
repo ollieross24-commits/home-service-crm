@@ -20,6 +20,21 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-social-posts",
+    date: "2026-12-24",
+    title: "Social posts: plan them, then post in two taps",
+    summary: "A calendar for Facebook, Instagram, Google, Nextdoor, LinkedIn, TikTok and X, with a reminder when it's time.",
+    items: [
+      "Start from 12 ready-made posts, or plan a few weeks of them at once.",
+      "Turn a job's before and after photos into one picture for the post.",
+      "See how it looks on each page, and what to fix before it goes up.",
+      "When it's time, copy or share the words and pictures straight into the app.",
+      "Link to your quote form and see which page brings in requests and customers.",
+      "Want it to post by itself? Connect your own Make or Zapier account in the settings.",
+    ],
+    href: "/social",
+  },
+  {
     id: "2026-12-courses",
     date: "2026-12-24",
     title: "Courses for your clients and leads",

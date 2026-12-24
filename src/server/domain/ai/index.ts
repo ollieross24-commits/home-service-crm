@@ -92,3 +92,16 @@ export async function draftToProspect(actor: Actor, prospectId: string, channel:
     maxTokens: 500,
   });
 }
+
+/** The words for a social post, from a line or two about the job or the news. */
+export async function draftSocialPost(actor: Actor, about: string) {
+  assertCan(actor, "marketing.manage");
+  const what = about.trim();
+  if (what.length < 5) throw precondition("Say in a few words what the post is about first.");
+  const name = await orgName(actor.organizationId);
+  return write(actor, {
+    system: `You draft one social media post for ${name}, a local business, to put on its own page. Open with the most interesting fact, not with a greeting. Three to five short sentences with a blank line between ideas. No hashtags. End with one simple thing the reader can do. Answer with the post only.\n${VOICE}`,
+    user: `What it's about, in the owner's words:\n${fence(what)}`,
+    maxTokens: 500,
+  });
+}

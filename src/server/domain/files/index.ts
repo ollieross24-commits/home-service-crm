@@ -26,6 +26,7 @@ async function assertCanAttach(actor: Actor, entityType: string | null, entityId
   }
   if (entityType === "invoice" && entityId) return assertCan(actor, "invoices.edit");
   if (entityType === "expense" || entityType === null) return assertCan(actor, ["expenses.create", "jobs.edit", "customers.edit"]);
+  if (entityType === "social") return assertCan(actor, "marketing.manage");
   assertCan(actor, ["customers.edit", "jobs.edit"]);
 }
 
@@ -45,6 +46,7 @@ export async function uploadFile(actor: Actor, f: { name: string; bytes: Uint8Ar
     const [inv] = await query(actor, null, (tx) => tx.select({ id: invoices.id }).from(invoices).where(and(eq(invoices.id, f.entityId!), eq(invoices.organizationId, actor.organizationId))));
     if (!inv) throw notFound("Invoice");
   }
+  if (f.entityType === "social") await (await import("../social/pictures")).roomForPicture(actor.organizationId, type);
   const id = crypto.randomUUID();
   const key = `${actor.organizationId}/${new Date().toISOString().slice(0, 7)}/${id}.${EXT[type]}`;
   await storage().put(key, f.bytes, type);
@@ -92,6 +94,8 @@ async function canSeeFile(actor: Actor, f: typeof files.$inferSelect): Promise<b
       return can(actor, "leads.view");
     case "customer":
       return can(actor, "customers.view") || can(actor, "customers.view_assigned") || can(actor, "service_plans.view");
+    case "social":
+      return can(actor, "marketing.view");
     case "light_mockup":
       return can(actor, "estimates.view") || can(actor, "jobs.view");
     default:

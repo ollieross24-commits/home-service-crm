@@ -1,6 +1,6 @@
 # Changelog
 
-## 2026-12-24: Outbound sales, client accounts, star reviews and free AI drafts
+## 2026-12-24: Outbound sales, client accounts, star reviews, social posts and free AI drafts
 The outbound part is only for the platform owner's own agency business. Reviews, missed call texts and AI drafts are for every business. Everything that sends by itself starts switched off.
 - **Outbound → Prospects**: custom fields, tags, scores, notes, to-dos, smart lists that keep themselves up to date, changes to many people at once, duplicate merging, and a full history. Each person has a consent record for email and texts.
 - **Outbound → Pipeline**: several pipelines with your own stages, more than one deal per prospect, close dates and a forecast. Deals tracked before were moved into a pipeline called Sales.
@@ -13,6 +13,7 @@ The outbound part is only for the platform owner's own agency business. Reviews,
 - **Outbound → Clients**: sell Squall on your own plans. Open accounts for clients from a template, share a sign-up page, and see who is on a trial or paying.
 - **Outbound → Affiliates**: people who send you clients for a commission. Each gets a link, a private page with their numbers, and a record of payouts. Commission comes from what clients really paid in Stripe, before tax, and shrinks when a client is refunded. Squall never moves the money.
 - **Outbound → Courses**: lessons with video, text, pictures, links and quizzes. Share a page anyone can join from, show a course under Training in client accounts, or send it in a message. Each person has their own link and progress, and can earn a certificate.
+- **Growth → Social posts**: a calendar for Facebook, Instagram, Google Business Profile, Nextdoor, LinkedIn, TikTok and X. Ready-made posts, separate words for each page, before and after pictures made from job photos, repeats, and links to the quote form that count requests by page. At the planned time you get a reminder, then copy or share the post. Posting without anyone touching it is optional and goes through the business's own Make or Zapier.
 - **Growth → Reviews**: customers tap a star. Four or five leads with Google. Three or fewer asks what went wrong and alerts you. The Google link is always on the page, because Google doesn't allow asking only happy customers.
 - **Settings → Lead response**: text back after a missed call, in your own words, one text a day per caller.
 - **Settings → Integrations → AI drafts**: free drafts for replies and prospect summaries through your own Cloudflare account. Nothing is sent until a person presses send.

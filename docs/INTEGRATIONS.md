@@ -71,3 +71,10 @@ Claude vision on uploaded receipt → suggested vendor/date/amount/HST/category;
 - On the Workers Free plan it stops for the day when the free allowance runs out, so there's no charge.
 - Used for reply drafts and prospect summaries only. Customer text is passed as material to read, never as instructions, and nothing is sent without a person.
 - **Unverified against live Cloudflare**: covered by simulated tests only.
+
+## Make or Zapier (social posts)
+- Optional. A business pastes its own webhook address under Growth, Social posts, Settings. It is stored encrypted and never shown again.
+- Only `https://hook.<zone>.make.com/...` and `https://hooks.zapier.com/hooks/catch/...` are accepted, checked when it is saved and again before every send. Redirects are not followed.
+- One POST for each network: `event`, `test`, `post_id`, `network`, `network_name`, `business`, `text`, `link`, `picture`, `pictures`, `planned_for`. Picture addresses are signed.
+- Each network of a post is sent at most once. A clear refusal is shown as not posted. No answer is shown as "look at your page first".
+- **Unverified against live Make or Zapier**: covered by simulated tests only.
