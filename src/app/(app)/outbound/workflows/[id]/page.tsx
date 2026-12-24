@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { z } from "zod";
 import { ChevronLeft } from "lucide-react";
 import { courseNames } from "@/server/domain/courses";
-import { listApps, listBookingTypes, listFields, listLinks, listOutboundLists, listOwners, listPages, listPipelines, listScripts, listTags, listWorkflows, workflowDetail } from "@/server/domain/outbound";
+import { listApps, listBookingTypes, listFields, listLinks, listOutboundLists, listOwners, listPages, listPipelines, listProducts, listScripts, listTags, listWorkflows, workflowDetail } from "@/server/domain/outbound";
 import { DomainError } from "@/server/domain/_core/errors";
 import { can } from "@/server/domain/_core/actor";
 import { RECIPES } from "@/lib/outbound-workflows";
@@ -26,7 +26,7 @@ export default async function WorkflowPage({ params, searchParams }: { params: P
         throw e;
       });
   const recipe = fresh ? RECIPES.find((r) => r.key === from) : undefined;
-  const [lists, owners, pipelines, tags, fields, scripts, links, types, pages, taught, apps, flows] = await Promise.all([listOutboundLists(actor), listOwners(actor), listPipelines(actor), listTags(actor), listFields(actor), listScripts(actor), listLinks(actor), listBookingTypes(actor), listPages(actor), courseNames(actor), listApps(actor), listWorkflows(actor)]);
+  const [lists, owners, pipelines, tags, fields, scripts, links, types, pages, taught, products, apps, flows] = await Promise.all([listOutboundLists(actor), listOwners(actor), listPipelines(actor), listTags(actor), listFields(actor), listScripts(actor), listLinks(actor), listBookingTypes(actor), listPages(actor), courseNames(actor), listProducts(actor), listApps(actor), listWorkflows(actor)]);
   const w = found?.workflow;
   const named = <T extends { id: string; name: string }>(xs: T[]) => xs.map((x) => ({ id: x.id, name: x.name }));
   return (
@@ -54,7 +54,7 @@ export default async function WorkflowPage({ params, searchParams }: { params: P
         owners={owners}
         tags={tags.map((t) => t.tag)}
         fields={fields}
-        names={{ stages: pipelines.flatMap((p) => p.stages.map((s) => ({ id: s.id, name: `${p.name}: ${s.name}` }))), links: named(links), books: named(types), forms: named(pages), courses: named(taught), apps: named(apps.filter((a) => a.direction === "in")), dates: dateFields(fields) }}
+        names={{ stages: pipelines.flatMap((p) => p.stages.map((s) => ({ id: s.id, name: `${p.name}: ${s.name}` }))), links: named(links), books: named(types), forms: named(pages), courses: named(taught), products: named(products), apps: named(apps.filter((a) => a.direction === "in")), dates: dateFields(fields) }}
         sendTo={named(apps.filter((a) => a.direction === "out"))}
         flows={named(flows.filter((f) => f.id !== w?.id))}
         templates={scripts.filter((s) => s.kind === "email" || s.kind === "text").map((s) => ({ id: s.id, kind: s.kind, title: s.title, body: s.body }))}

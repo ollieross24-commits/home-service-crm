@@ -1,0 +1,143 @@
+// What the agency sells online: products, coupons and orders. Money and books stay in invoices and payments.
+import { bigint, boolean, date, index, integer, jsonb, pgTable, text, uniqueIndex, uuid, type AnyPgColumn } from "drizzle-orm/pg-core";
+import type { PageStyle } from "@/lib/landing-pages";
+import type { OrderLine } from "@/lib/shop";
+import { id, timestamps, tstz } from "./_helpers";
+import { user } from "./auth";
+import { outboundBookingTypes } from "./bookings";
+import { organizations } from "./core";
+import { courses } from "./courses";
+import { invoices } from "./money";
+import { outboundProspects } from "./outbound";
+import { outboundImages } from "./pages";
+
+const org = () =>
+  uuid("organization_id")
+    .notNull()
+    .references(() => organizations.id, { onDelete: "cascade" });
+const cents = (name: string) => bigint(name, { mode: "number" });
+
+/** One per business. */
+export const outboundShops = pgTable(
+  "outbound_shops",
+  {
+    id: id(),
+    organizationId: org(),
+    title: text("title").notNull(),
+    /** The address: /shop/<slug>. Unique across every business. */
+    slug: text("slug").notNull(),
+    intro: text("intro"),
+    style: jsonb("style").$type<PageStyle>().notNull(),
+    /** The shop page itself. A product can also be sold on a landing page or by its own link while this is off. */
+    live: boolean("live").notNull().default(false),
+    /** One price for sending things, whatever is in the box. */
+    shippingCents: cents("shipping_cents").notNull().default(0),
+    /** Refunds and delivery, in the agency's words. Shown before anybody pays. */
+    terms: text("terms"),
+    ...timestamps(),
+  },
+  (t) => [uniqueIndex("outbound_shops_org_uq").on(t.organizationId), uniqueIndex("outbound_shops_slug_uq").on(t.slug)],
+);
+
+export const outboundProducts = pgTable(
+  "outbound_products",
+  {
+    id: id(),
+    organizationId: org(),
+    name: text("name").notNull(),
+    /** The address inside the shop. */
+    slug: text("slug").notNull(),
+    summary: text("summary"),
+    body: text("body").notNull().default(""),
+    imageId: uuid("image_id").references(() => outboundImages.id, { onDelete: "set null" }),
+    imageAlt: text("image_alt"),
+    /** Before tax. */
+    priceCents: cents("price_cents").notNull(),
+    taxable: boolean("taxable").notNull().default(true),
+    /** Needs an address to send it to. */
+    ships: boolean("ships").notNull().default(false),
+    /** How many are left. Null: as many as people want. */
+    stock: integer("stock"),
+    /** Can be bought. */
+    live: boolean("live").notNull().default(false),
+    /** Shows in the shop. Off: only people with the link, or on a landing page. */
+    listed: boolean("listed").notNull().default(true),
+    /** What the buyer gets: words, a link, a place in a course, a time to meet. */
+    thanks: text("thanks"),
+    link: text("link"),
+    linkLabel: text("link_label"),
+    courseId: uuid("course_id").references(() => courses.id, { onDelete: "set null" }),
+    bookingId: uuid("booking_id").references(() => outboundBookingTypes.id, { onDelete: "set null" }),
+    tag: text("tag"),
+    /** Offered next to this one on the order form, never ticked beforehand. */
+    addonId: uuid("addon_id").references((): AnyPgColumn => outboundProducts.id, { onDelete: "set null" }),
+    addonText: text("addon_text"),
+    sortOrder: integer("sort_order").notNull().default(0),
+    createdBy: uuid("created_by").references(() => user.id, { onDelete: "set null" }),
+    ...timestamps(),
+  },
+  (t) => [uniqueIndex("outbound_products_slug_uq").on(t.organizationId, t.slug), index("outbound_products_org_idx").on(t.organizationId, t.sortOrder)],
+);
+
+export const outboundCoupons = pgTable(
+  "outbound_coupons",
+  {
+    id: id(),
+    organizationId: org(),
+    /** Capitals and digits only, so it doesn't matter how somebody types it. */
+    code: text("code").notNull(),
+    /** One of the two. */
+    percent: integer("percent"),
+    amountCents: cents("amount_cents"),
+    /** Null: everything in the order. */
+    productId: uuid("product_id").references(() => outboundProducts.id, { onDelete: "cascade" }),
+    maxUses: integer("max_uses"),
+    /** The last day it works, on the agency's own clock. */
+    endsOn: date("ends_on"),
+    active: boolean("active").notNull().default(true),
+    ...timestamps(),
+  },
+  (t) => [uniqueIndex("outbound_coupons_code_uq").on(t.organizationId, t.code)],
+);
+
+export const outboundOrders = pgTable(
+  "outbound_orders",
+  {
+    id: id(),
+    organizationId: org(),
+    /** Given once it's paid, so numbers have no gaps. */
+    number: integer("number"),
+    /** pending | paid | left. Left: they started to pay and didn't finish. */
+    status: text("status").notNull().default("pending"),
+    /** Names and prices as they were. Changing a product later doesn't change an order. */
+    lines: jsonb("lines").$type<OrderLine[]>().notNull(),
+    couponId: uuid("coupon_id").references(() => outboundCoupons.id, { onDelete: "set null" }),
+    couponCode: text("coupon_code"),
+    currency: text("currency").notNull(),
+    itemsCents: cents("items_cents").notNull(),
+    discountCents: cents("discount_cents").notNull().default(0),
+    shippingCents: cents("shipping_cents").notNull().default(0),
+    taxCents: cents("tax_cents").notNull().default(0),
+    totalCents: cents("total_cents").notNull(),
+    name: text("name").notNull(),
+    email: text("email").notNull(),
+    phone: text("phone"),
+    company: text("company"),
+    shipTo: jsonb("ship_to").$type<{ line1: string; line2?: string; city: string; region: string; postalCode: string; country: string } | null>(),
+    prospectId: uuid("prospect_id").references(() => outboundProspects.id, { onDelete: "set null" }),
+    invoiceId: uuid("invoice_id").references(() => invoices.id, { onDelete: "set null" }),
+    /** Courses opened by this order, and whether the place was new. Only a new place is shown on screen. */
+    places: jsonb("places").$type<{ courseId: string; memberId: string; isNew: boolean }[]>().notNull().default([]),
+    checkoutRef: text("checkout_ref"),
+    /** The Stripe account it's paid into. Only that account can say it was paid. */
+    providerAccount: text("provider_account"),
+    /** What they picked is held for them until then. */
+    expiresAt: tstz("expires_at").notNull(),
+    paidAt: tstz("paid_at"),
+    shippedAt: tstz("shipped_at"),
+    /** Something to look at: sold more than there was, or paid the wrong amount. */
+    problem: text("problem"),
+    ...timestamps(),
+  },
+  (t) => [index("outbound_orders_org_idx").on(t.organizationId, t.createdAt), index("outbound_orders_waiting_idx").on(t.status, t.expiresAt), index("outbound_orders_prospect_idx").on(t.prospectId), index("outbound_orders_coupon_idx").on(t.couponId), index("outbound_orders_invoice_idx").on(t.invoiceId)],
+);

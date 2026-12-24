@@ -18,4 +18,4 @@ export function paymentsStatus() {
   return { provider: p.name, connected: p.isConfigured(), mode: process.env.STRIPE_SECRET_KEY?.startsWith("sk_live") ? "live" : process.env.STRIPE_SECRET_KEY ? "test" : null };
 }
 
-export type { PaymentProvider, ProviderEvent, CheckoutRequest, GiftCheckoutRequest } from "./types";
+export type { PaymentProvider, ProviderEvent, CheckoutRequest, GiftCheckoutRequest, OrderCheckoutRequest } from "./types";

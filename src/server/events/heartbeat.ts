@@ -12,6 +12,8 @@ export async function runTimed(now = new Date()) {
   const { processDuePosts } = await import("@/server/domain/social/due");
   const { processReportMail } = await import("@/server/domain/outbound/report-mail");
   const { refreshCalendars } = await import("@/server/domain/outbound/calendars");
+  const { sweepOrders } = await import("@/server/domain/outbound/orders");
+  await sweepOrders(now);
   await startTimed(now);
   // Workflows first: what they write now goes out in the same round.
   const runs = await processDueRuns(now);

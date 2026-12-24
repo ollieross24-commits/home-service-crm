@@ -1,7 +1,7 @@
 "use client";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
-import { Briefcase, CalendarCheck2, FileSignature, FileText, Link2, Mail, Merge, MessageSquare, Phone, Pin, ShieldCheck, StickyNote, Tag, Trash2, Workflow, ScanSearch } from "lucide-react";
+import { Briefcase, CalendarCheck2, FileSignature, FileText, Link2, Mail, Merge, MessageSquare, Phone, Pin, ShieldCheck, StickyNote, Tag, Trash2, Workflow, ScanSearch, ShoppingBag } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/input";
@@ -13,7 +13,7 @@ import { addNoteAction, changeNoteAction } from "../../crm-actions";
 import { useRun } from "@/lib/use-run";
 
 export type Item = { id: string; type: "call" | "note" | "activity"; kind: string; title: string; body: string | null; who: string | null; at: string; pinned?: boolean; callbackAt?: string | null };
-const ICON: Record<string, typeof Phone> = { note: StickyNote, stage: Briefcase, deal: Briefcase, client: Briefcase, tag: Tag, consent: ShieldCheck, email: Mail, sms: MessageSquare, form: FileText, booking: CalendarCheck2, workflow: Workflow, proposal: FileSignature, click: Link2, merge: Merge, report: ScanSearch };
+const ICON: Record<string, typeof Phone> = { note: StickyNote, stage: Briefcase, deal: Briefcase, client: Briefcase, tag: Tag, consent: ShieldCheck, email: Mail, sms: MessageSquare, form: FileText, booking: CalendarCheck2, workflow: Workflow, proposal: FileSignature, click: Link2, merge: Merge, report: ScanSearch, order: ShoppingBag };
 
 export function Timeline({ id, items, tz, canEdit, ai }: { id: string; items: Item[]; tz: string; canEdit: boolean; ai: boolean }) {
   const [brief, setBrief] = useState<string | null>(null);

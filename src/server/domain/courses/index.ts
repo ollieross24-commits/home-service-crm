@@ -155,13 +155,13 @@ export const deleteCourse = defineCommand({
  * by email. A place that belongs to somebody signed in to a client account is never matched: it's theirs alone.
  * Someone joining from the public page is matched by email only, because anyone can type anyone's phone number.
  */
-export async function enroll(tx: Tx, c: Pick<Course, "id" | "organizationId">, who: { name: string; email: string | null; prospectId: string | null; source: "page" | "added" | "message" }): Promise<{ member: Member; isNew: boolean }> {
+export async function enroll(tx: Tx, c: Pick<Course, "id" | "organizationId">, who: { name: string; email: string | null; prospectId: string | null; source: "page" | "added" | "message" | "order" }): Promise<{ member: Member; isNew: boolean }> {
   const mine = and(eq(M.courseId, c.id), eq(M.organizationId, c.organizationId), sql`${M.userId} is null`);
   const find = async () => {
     const [byEmail] = who.email ? await tx.select().from(M).where(and(mine, eq(M.email, who.email))) : [];
     if (byEmail) return byEmail;
     // Someone with the same record but another address is a different person at that business.
-    const [byRecord] = who.prospectId && who.source !== "page" ? await tx.select().from(M).where(and(mine, eq(M.prospectId, who.prospectId), who.email ? sql`${M.email} is null` : undefined)).orderBy(asc(M.joinedAt)).limit(1) : [];
+    const [byRecord] = who.prospectId && who.source !== "page" && who.source !== "order" ? await tx.select().from(M).where(and(mine, eq(M.prospectId, who.prospectId), who.email ? sql`${M.email} is null` : undefined)).orderBy(asc(M.joinedAt)).limit(1) : [];
     return byRecord ?? null;
   };
   const old = await find();

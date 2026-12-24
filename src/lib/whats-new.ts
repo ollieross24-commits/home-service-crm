@@ -20,6 +20,19 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-shop",
+    date: "2026-12-24",
+    title: "Sell things online",
+    summary: "Put a price on a setup, a checklist or a course, and people pay by card from your shop or right on a landing page.",
+    items: [
+      "Each product can hand over a link, open a course or let the buyer pick a time as soon as they've paid.",
+      "Set how many you have, make discount codes, and suggest something else to go with it.",
+      "Every sale makes a paid invoice and shows in the buyer's history. You see what still has to be sent.",
+      "Workflows can start when somebody buys, or when they start to pay and don't finish.",
+    ],
+    href: "/outbound/shop",
+  },
+  {
     id: "2026-12-course-discussion",
     date: "2026-12-24",
     title: "A discussion in your courses",

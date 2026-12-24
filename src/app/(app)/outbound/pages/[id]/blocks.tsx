@@ -15,7 +15,7 @@ import { addPageImageAction } from "../actions";
 type Named = { id: string; name: string };
 
 /** The page as a list of sections. Tap one to change its words. */
-export function BlockList({ blocks, onChange, bookings, readOnly }: { blocks: Block[]; onChange: (b: Block[]) => void; bookings: Named[]; readOnly: boolean }) {
+export function BlockList({ blocks, onChange, bookings, products, readOnly }: { blocks: Block[]; onChange: (b: Block[]) => void; bookings: Named[]; products: Named[]; readOnly: boolean }) {
   const [open, setOpen] = useState<string | null>(blocks.length === 1 ? blocks[0].id : null);
   const move = (i: number, by: number) => {
     const n = [...blocks];
@@ -62,7 +62,7 @@ export function BlockList({ blocks, onChange, bookings, readOnly }: { blocks: Bl
             </div>
             {open === b.id && (
               <div className="space-y-3 border-t border-border px-3 py-3">
-                <BlockFields b={b} set={(x) => onChange(blocks.map((y) => (y.id === b.id ? x : y)))} bookings={bookings} />
+                <BlockFields b={b} set={(x) => onChange(blocks.map((y) => (y.id === b.id ? x : y)))} bookings={bookings} products={products} />
               </div>
             )}
           </li>
@@ -90,7 +90,7 @@ export function BlockList({ blocks, onChange, bookings, readOnly }: { blocks: Bl
 
 const gist = (b: Block): string => ("heading" in b && b.heading) || (b.type === "quote" ? b.body : b.type === "image" ? b.caption || b.alt : b.type === "video" ? b.url : b.type === "button" ? b.label : b.type === "text" ? b.body : "");
 
-function BlockFields({ b, set, bookings }: { b: Block; set: (b: Block) => void; bookings: Named[] }) {
+function BlockFields({ b, set, bookings, products }: { b: Block; set: (b: Block) => void; bookings: Named[]; products: Named[] }) {
   const id = `bk-${b.id}`;
   const input = (k: string, label: string, o: { max?: number; rows?: number; hint?: string; placeholder?: string } = {}) => {
     const value = String((b as unknown as Record<string, unknown>)[k] ?? "");
@@ -195,6 +195,23 @@ function BlockFields({ b, set, bookings }: { b: Block; set: (b: Block) => void; 
               ))}
             </Select>
           </Field>
+        </>
+      );
+    case "buy":
+      return (
+        <>
+          <Field label="Product" htmlFor={`${id}-product`} hint={products.length ? "People order and pay right here." : "Add one under Shop first."}>
+            <Select id={`${id}-product`} value={b.productId} onChange={(e) => set({ ...b, productId: e.target.value })}>
+              <option value="">Choose</option>
+              {products.map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          {input("heading", "Heading", { hint: "Leave it empty to use the product's name." })}
+          {input("body", "Under it", { rows: 3 })}
         </>
       );
     case "button":

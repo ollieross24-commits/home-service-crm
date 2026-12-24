@@ -2,7 +2,7 @@ import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import { z } from "zod";
 import { and, desc, eq, gt, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
-import { outboundBookingTypes, outboundImages, outboundPageDays, outboundPageTests, outboundPages, outboundProspects, outboundSubmissions } from "@/server/db/schema";
+import { outboundBookingTypes, outboundImages, outboundPageDays, outboundPageTests, outboundPages, outboundProducts, outboundProspects, outboundSubmissions } from "@/server/db/schema";
 import { systemDb, withSystemTenant, type Tx } from "@/server/db/client";
 import { scheduleEventProcessing } from "@/server/events/schedule";
 import { sniffType } from "@/server/integrations/storage";
@@ -18,6 +18,7 @@ import { notifyUser } from "../notifications";
 import { agencyQuery, assertAgency, assertList, assertMember, liveAgency, recordActivity, visitorCtx } from "./gate";
 import { changeTags, cleanTag, fieldsIn } from "./contacts";
 import { intakeProspect, plainName } from "./intake";
+import { productsForPage } from "./shop";
 import { visitorReport } from "./site-checks";
 
 const G = outboundPages;
@@ -56,6 +57,8 @@ async function assertRefs(tx: Tx, organizationId: string, blocks: Block[], form:
   if (pics.length && (await tx.select({ id: outboundImages.id }).from(outboundImages).where(and(eq(outboundImages.organizationId, organizationId), inArray(outboundImages.id, pics)))).length !== pics.length) throw notFound("Picture");
   const books = [...new Set([...blocks.flatMap((b) => (b.type === "booking" && b.bookingId ? [b.bookingId] : [])), ...(form.after === "book" && form.bookingId ? [form.bookingId] : [])])];
   if (books.length && (await tx.select({ id: outboundBookingTypes.id }).from(outboundBookingTypes).where(and(eq(outboundBookingTypes.organizationId, organizationId), inArray(outboundBookingTypes.id, books)))).length !== books.length) throw notFound("Booking page");
+  const sells = [...new Set(blocks.flatMap((b) => (b.type === "buy" && b.productId ? [b.productId] : [])))];
+  if (sells.length && (await tx.select({ id: outboundProducts.id }).from(outboundProducts).where(and(eq(outboundProducts.organizationId, organizationId), inArray(outboundProducts.id, sells)))).length !== sells.length) throw notFound("Product");
   if (form.after === "page" && form.nextPageId && !(await tx.select({ id: G.id }).from(G).where(and(eq(G.organizationId, organizationId), eq(G.id, form.nextPageId)))).length) throw notFound("Next page");
 }
 
@@ -215,10 +218,10 @@ export const addPageImage = defineCommand({
     const m = /^data:image\/(?:png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl);
     const type = m ? sniffType(Buffer.from(m[1].slice(0, 64), "base64")) : null;
     if (!m || !type || !["image/png", "image/jpeg", "image/webp"].includes(type)) throw invalid("Choose a PNG, JPG or WebP picture.");
-    // Pictures no page, course or post uses any more make room for new ones.
-    await tx.execute(sql`delete from outbound_images i where i.organization_id = ${actor.organizationId} and i.created_at < now() - interval '1 day' and not exists (select 1 from outbound_pages p where p.organization_id = i.organization_id and p.blocks::text like '%' || i.id::text || '%') and not exists (select 1 from courses c where c.organization_id = i.organization_id and (c.cover_id = i.id or c.sections::text like '%' || i.id::text || '%')) and not exists (select 1 from outbound_posts b where b.organization_id = i.organization_id and (b.cover_id = i.id or lower(b.body) like '%' || i.id::text || '%'))`);
+    // Pictures no page, product, course or post uses any more make room for new ones.
+    await tx.execute(sql`delete from outbound_images i where i.organization_id = ${actor.organizationId} and i.created_at < now() - interval '1 day' and not exists (select 1 from outbound_pages p where p.organization_id = i.organization_id and p.blocks::text like '%' || i.id::text || '%') and not exists (select 1 from courses c where c.organization_id = i.organization_id and (c.cover_id = i.id or c.sections::text like '%' || i.id::text || '%')) and not exists (select 1 from outbound_posts b where b.organization_id = i.organization_id and (b.cover_id = i.id or lower(b.body) like '%' || i.id::text || '%')) and not exists (select 1 from outbound_products s where s.organization_id = i.organization_id and s.image_id = i.id)`);
     const [{ n }] = await tx.select({ n: sql<number>`count(*)::int` }).from(outboundImages).where(eq(outboundImages.organizationId, actor.organizationId));
-    if (n >= 500) throw precondition("You have 500 pictures on your pages, courses and blog. Take some off first.");
+    if (n >= 500) throw precondition("You have 500 pictures on your pages, products, courses and blog. Take some off first.");
     const [r] = await tx.insert(outboundImages).values({ organizationId: actor.organizationId, type, data: m[1] }).returning({ id: outboundImages.id });
     return r;
   },
@@ -285,11 +288,12 @@ export async function publicPage(slug: string, visitor: string | null = null) {
   const p = b && !pageProblem(b as { kind: "page"; blocks: Block[]; form: PageForm }) ? { ...a, slug: b.slug, blocks: b.blocks, form: b.form, style: b.style, description: b.description } : a;
   const ids = p.blocks.flatMap((b) => (b.type === "booking" && b.bookingId ? [b.bookingId] : []));
   const books = ids.length ? await systemDb().select({ id: outboundBookingTypes.id, slug: outboundBookingTypes.slug }).from(outboundBookingTypes).where(and(eq(outboundBookingTypes.organizationId, org.id), eq(outboundBookingTypes.active, true), inArray(outboundBookingTypes.id, ids))) : [];
+  const sells = await productsForPage(org, p.blocks.flatMap((b) => (b.type === "buy" && b.productId ? [b.productId] : [])));
   // The address people go to afterwards stays on the server until they've sent the form.
   const { button, consent } = p.form;
   // So does which of your own fields an answer is saved to.
   const fields = p.form.fields.map((q) => ({ ...q, saveTo: "" }));
-  return { id: p.id, kind: p.kind as "page" | "form", name: p.name, slug: p.slug, blocks: p.blocks, form: { fields, button, consent }, style: p.style, listed: p.listed, description: p.description, pixelId: p.pixelId, test: t ? { id: t.id, side: (p === a ? "a" : "b") as Side } : null, books: Object.fromEntries(books.map((b) => [b.id, b.slug])) as Record<string, string>, org: { id: org.id, name: org.name, phone: org.phone, timezone: org.timezone, logoUrl: org.logoData ? `/api/logo/${org.id}` : org.logoUrl } };
+  return { id: p.id, kind: p.kind as "page" | "form", name: p.name, slug: p.slug, blocks: p.blocks, form: { fields, button, consent }, style: p.style, listed: p.listed, description: p.description, pixelId: p.pixelId, test: t ? { id: t.id, side: (p === a ? "a" : "b") as Side } : null, books: Object.fromEntries(books.map((b) => [b.id, b.slug])) as Record<string, string>, sells, org: { id: org.id, name: org.name, phone: org.phone, timezone: org.timezone, logoUrl: org.logoData ? `/api/logo/${org.id}` : org.logoUrl } };
 }
 export type PublicPage = NonNullable<Awaited<ReturnType<typeof publicPage>>>;
 

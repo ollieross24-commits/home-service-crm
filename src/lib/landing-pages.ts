@@ -84,9 +84,9 @@ export function answerProblem(f: PageField, raw: string | string[] | undefined):
 
 // ---- The page ----
 
-export const BLOCK_TYPES = ["hero", "text", "points", "steps", "quote", "faq", "image", "video", "form", "booking", "button"] as const;
+export const BLOCK_TYPES = ["hero", "text", "points", "steps", "quote", "faq", "image", "video", "form", "booking", "buy", "button"] as const;
 export type BlockType = (typeof BLOCK_TYPES)[number];
-export const BLOCK_INFO: Record<BlockType, string> = { hero: "Opening", text: "Text", points: "What they get", steps: "How it works", quote: "Quote", faq: "Questions", image: "Picture", video: "Video", form: "Form", booking: "Pick a time", button: "Button" };
+export const BLOCK_INFO: Record<BlockType, string> = { hero: "Opening", text: "Text", points: "What they get", steps: "How it works", quote: "Quote", faq: "Questions", image: "Picture", video: "Video", form: "Form", booking: "Pick a time", buy: "Buy", button: "Button" };
 
 const items = z.array(z.object({ title: line(160), body: line(600) })).max(12);
 const image = z.union([z.uuid(), z.literal("")]);
@@ -101,6 +101,7 @@ export const blockInput = z.discriminatedUnion("type", [
   z.object({ id, type: z.literal("video"), url: line(300).refine((v) => !v || !!videoEmbed(v), "Paste a YouTube or Vimeo link"), title: line(160) }),
   z.object({ id, type: z.literal("form"), heading: line(160), body: line(500) }),
   z.object({ id, type: z.literal("booking"), heading: line(160), bookingId: z.union([z.uuid(), z.literal("")]) }),
+  z.object({ id, type: z.literal("buy"), heading: line(160), body: line(500), productId: z.union([z.uuid(), z.literal("")]) }),
   z.object({ id, type: z.literal("button"), label: line(40), url: httpsUrl }),
 ]);
 export type Block = z.infer<typeof blockInput>;
@@ -108,7 +109,7 @@ export function newBlock(type: BlockType, rid: string): Block {
   const pair = [{ title: "", body: "" }, { title: "", body: "" }, { title: "", body: "" }];
   const make: Record<BlockType, object> = {
     hero: { heading: "", sub: "", button: "", side: "form", image: "", alt: "" }, text: { heading: "", body: "" }, points: { heading: "", items: pair }, steps: { heading: "", items: pair }, quote: { body: "", name: "", role: "" }, faq: { heading: "", items: pair },
-    image: { image: "", alt: "", caption: "" }, video: { url: "", title: "" }, form: { heading: "", body: "" }, booking: { heading: "", bookingId: "" }, button: { label: "", url: "" },
+    image: { image: "", alt: "", caption: "" }, video: { url: "", title: "" }, form: { heading: "", body: "" }, booking: { heading: "", bookingId: "" }, buy: { heading: "", body: "", productId: "" }, button: { label: "", url: "" },
   };
   return { id: rid, type, ...make[type] } as Block;
 }
@@ -185,6 +186,7 @@ export function pageProblem(p: PageDraft): string | null {
       if (b.type === "image" && !b.image) return `${what}: add the picture`;
       if (b.type === "video" && !b.url) return `${what}: paste the link`;
       if (b.type === "booking" && !b.bookingId) return `${what}: choose a booking page`;
+      if (b.type === "buy" && !b.productId) return `${what}: choose what you're selling`;
       if (b.type === "button" && (!b.label || !b.url)) return `${what}: add the words and the address`;
     }
   }

@@ -411,4 +411,5 @@ Maps every requirement in the Master Build Prompt to a status. Statuses: Not sta
 | OB27 | Outbound | Group bookings: several people per time, places left on the page, one list per group, cancel or finish for everyone | Tested |
 | OB28 | Outbound (agency only) | Blog: posts from an outline, now or on a date, pictures and videos, topics, a form or booking button after each post, RSS feed and sitemap | Tested |
 | OB29 | Outbound (agency only) | A discussion in each course: posts and replies, also about one lesson, a stranger's first post waits for an OK, pins, "This helped", replies by email only for people who ask | Tested (email simulated) |
+| OB30 | Outbound (agency only) | Shop: products, stock, shipping, tax and discount codes, a shop page and a Buy section on landing pages, card payment, an order page that hands over links, courses and booking pages, paid invoices, follow-up for people who leave | Tested (Stripe and email simulated) |
 | OB12 | AI drafts | Free reply drafts and prospect summaries through the business's own Cloudflare account | Tested |

@@ -60,7 +60,7 @@ export const courseMembers = pgTable(
     userId: uuid("user_id").references(() => user.id, { onDelete: "cascade" }),
     /** The client account they opened it from. */
     clientOrgId: uuid("client_org_id").references(() => organizations.id, { onDelete: "cascade" }),
-    /** page | added | message | client */
+    /** page | added | message | client | order */
     source: text("source").notNull(),
     /** Goes up when their link is replaced, which ends the old one. */
     keyVersion: integer("key_version").notNull().default(1),

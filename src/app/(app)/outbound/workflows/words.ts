@@ -2,7 +2,7 @@ import { OUTCOME_INFO, type Outcome } from "@/lib/outbound";
 import { CLOSE_DATE, SOURCES, TRIGGER_INFO, type Trigger } from "@/lib/outbound-workflows";
 
 type Named = { id: string; name: string };
-export type Names = { stages: Named[]; links: Named[]; books: Named[]; forms: Named[]; courses: Named[]; apps: Named[]; /** Your own date fields, by key. */ dates: Named[] };
+export type Names = { stages: Named[]; links: Named[]; books: Named[]; forms: Named[]; courses: Named[]; products: Named[]; apps: Named[]; /** Your own date fields, by key. */ dates: Named[] };
 
 export const dateFields = (fields: { key: string; label: string; type: string }[]): Named[] => fields.filter((f) => f.type === "date").map((f) => ({ id: f.key, name: f.label }));
 
@@ -24,6 +24,8 @@ export function triggerOptions(t: Trigger["type"], n: Names, tags: string[] = []
       return of(n.books);
     case "course":
       return of(n.courses);
+    case "product":
+      return of(n.products);
     case "app":
       return of(n.apps);
     case "stage":

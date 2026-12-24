@@ -46,7 +46,7 @@ async function setup(v: Partial<CourseInput> = {}) {
   return { ...a, courseId: id, slug, known, stranger, turn };
 }
 const ask = (token: string, title = "How do I start?", o: object = {}) => writePost(token, { title, body: "I'm stuck on the first step.", ...o });
-const notes = (organizationId: string, type: string) => systemDb().select().from(notifications).where(and(eq(notifications.organizationId, organizationId), eq(notifications.type, type)));
+const notes = (organizationId: string, type: string) => systemDb().select().from(notifications).where(and(eq(notifications.organizationId, organizationId), eq(notifications.type, type))).orderBy(notifications.createdAt);
 
 describe("words", () => {
   it("shortens names and tidies what people type", () => {

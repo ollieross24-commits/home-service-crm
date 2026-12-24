@@ -4,8 +4,9 @@ import { formatPhone } from "@/lib/phone";
 import { cn } from "@/lib/utils";
 import { HEADLINE } from "./fonts";
 import { PageFormView } from "./page-form";
+import { BuyNow, type FormProduct, type FormTill } from "@/components/shop/order-form";
 
-export type ViewData = { kind: "page" | "form"; name: string; slug: string; blocks: Block[]; form: { fields: PageField[]; button: string; consent: string }; style: PageStyle; org: { name: string; phone: string | null; logoUrl: string | null } };
+export type ViewData = { kind: "page" | "form"; name: string; slug: string; blocks: Block[]; form: { fields: PageField[]; button: string; consent: string }; style: PageStyle; org: { name: string; phone: string | null; logoUrl: string | null }; /** What its buy sections sell. */ sells?: { till: FormTill; products: FormProduct[] } | null };
 
 const pic = (id: string) => `/api/page-image/${id}`;
 const wrap = "mx-auto w-full max-w-[1080px] px-5 @3xl:px-8";
@@ -18,7 +19,7 @@ export function PageView({ page, booking, preview }: { page: ViewData; booking?:
   const h = HEADLINE[page.style.type];
   const heading = (text: string, more?: string) => text && <h2 className={cn(h.face, h.head, "max-w-[24ch] text-balance", more)}>{text}</h2>;
   const form = (uid: string) => <PageFormView slug={page.slug} name={page.name} form={page.form} orgName={page.org.name} uid={uid} preview={preview} />;
-  const target = page.blocks.some((b) => b.type === "booking") && !showsForm(page.blocks) ? "#book" : showsForm(page.blocks) ? "#form" : null;
+  const target = page.blocks.some((b) => b.type === "booking") && !showsForm(page.blocks) ? "#book" : showsForm(page.blocks) ? "#form" : page.blocks.some((b) => b.type === "buy") ? "#buy" : null;
   const go = "inline-flex h-12 items-center justify-center rounded-md px-6 text-[16px] font-medium";
   const tokens = pageTokens(page.style) as CSSProperties;
 
@@ -160,6 +161,26 @@ export function PageView({ page, booking, preview }: { page: ViewData; booking?:
             <div className="max-w-3xl">{booking?.(b.bookingId) ?? <p className="rounded-lg border border-dashed border-border-strong px-5 py-10 text-center text-[15px] text-muted-foreground">{b.bookingId ? "Your free times show here." : "Choose a booking page."}</p>}</div>
           </section>
         );
+      case "buy": {
+        const p = page.sells?.products.find((x) => x.id === b.productId);
+        return (
+          <section id={page.blocks.find((x) => x.type === "buy")?.id === b.id ? "buy" : undefined} className="scroll-mt-6 bg-surface-2">
+            <div className={cn(wrap, "grid gap-8 py-12 @3xl:grid-cols-[1fr_1.15fr] @3xl:gap-14 @3xl:py-16")}>
+              <div>
+                {heading(b.heading || (p?.name ?? ""))}
+                {b.body && <p className="mt-3 max-w-[44ch] whitespace-pre-wrap text-[16.5px] leading-relaxed text-muted-foreground">{b.body}</p>}
+              </div>
+              <div className="rounded-lg border border-border bg-surface p-5 @3xl:p-7">
+                {page.sells && p ? (
+                  <BuyNow till={page.sells.till} products={page.sells.products} productId={b.productId} orgName={page.org.name} back={`/l/${page.slug}`} uid={b.id} preview={preview} />
+                ) : (
+                  <p className="text-[16px] text-muted-foreground">{!preview ? "This isn't for sale right now." : b.productId ? "This product is off sale, so nobody can buy it here." : "Choose what you're selling."}</p>
+                )}
+              </div>
+            </div>
+          </section>
+        );
+      }
       case "button":
         return b.url ? (
           <section className={cn(wrap, "py-6")}>

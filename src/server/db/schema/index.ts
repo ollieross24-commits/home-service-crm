@@ -36,3 +36,4 @@ export * from "./social";
 export * from "./apps";
 export * from "./site-checks";
 export * from "./blog";
+export * from "./shop";

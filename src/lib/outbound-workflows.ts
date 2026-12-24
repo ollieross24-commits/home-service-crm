@@ -11,10 +11,10 @@ import { prospectRules, type ProspectRule } from "./outbound-filters";
 
 // ---- What starts one ----
 
-export const TRIGGERS = ["added", "form", "tag", "untag", "call", "replied", "clicked", "booked", "canceled", "showed", "no_show", "deal_added", "deal_stage", "quiet", "won", "lost", "proposal_sent", "proposal_opened", "signed", "declined", "course_started", "course_finished", "app", "report", "date", "manual"] as const;
+export const TRIGGERS = ["added", "form", "tag", "untag", "call", "replied", "clicked", "booked", "canceled", "showed", "no_show", "deal_added", "deal_stage", "quiet", "won", "lost", "proposal_sent", "proposal_opened", "signed", "declined", "course_started", "course_finished", "bought", "left_order", "app", "report", "date", "manual"] as const;
 export type TriggerType = (typeof TRIGGERS)[number];
-/** `option` is what narrows it down: a tag, a call result, a link, a booking page, a stage, a course, a date, or where they came from. */
-export type TriggerOption = "source" | "form" | "tag" | "outcome" | "link" | "booking" | "stage" | "course" | "app" | "date" | null;
+/** `option` is what narrows it down: a tag, a call result, a link, a booking page, a stage, a course, a product, a date, or where they came from. */
+export type TriggerOption = "source" | "form" | "tag" | "outcome" | "link" | "booking" | "stage" | "course" | "product" | "app" | "date" | null;
 export const TRIGGER_INFO: Record<TriggerType, { label: string; event: string | null; option: TriggerOption; any: string }> = {
   added: { label: "A prospect is added", event: "outbound.prospect_added", option: "source", any: "From anywhere" },
   form: { label: "A form is filled in", event: "outbound.form", option: "form", any: "Any form or landing page" },
@@ -38,6 +38,8 @@ export const TRIGGER_INFO: Record<TriggerType, { label: string; event: string | 
   declined: { label: "They turn a proposal down", event: "outbound.proposal_declined", option: null, any: "" },
   course_started: { label: "They start a course", event: "outbound.course_started", option: "course", any: "Any course" },
   course_finished: { label: "They finish a course", event: "outbound.course_finished", option: "course", any: "Any course" },
+  bought: { label: "They buy something", event: "outbound.order_paid", option: "product", any: "Any product" },
+  left_order: { label: "They start to pay but don't finish", event: "outbound.order_left", option: "product", any: "Any product" },
   app: { label: "Another app sends them in", event: "outbound.app_in", option: "app", any: "Any app" },
   report: { label: "They open their website report", event: "outbound.report_opened", option: null, any: "" },
   date: { label: "A date comes up", event: null, option: "date", any: "Choose a date" },
@@ -89,8 +91,10 @@ type Payload = Record<string, unknown>;
 export function triggerMatches(t: Trigger, type: string, payload: Payload): boolean {
   const info = TRIGGER_INFO[t.type];
   if (!info.event || info.event !== type) return false;
-  const has: Record<Exclude<TriggerOption, null | "date">, unknown> = { source: sourceOf(payload.source), form: payload.formId, tag: payload.tag, outcome: payload.outcome, link: payload.linkId, booking: payload.typeId, stage: payload.stageId, course: payload.courseId, app: payload.appId };
+  const has: Record<Exclude<TriggerOption, null | "date">, unknown> = { source: sourceOf(payload.source), form: payload.formId, tag: payload.tag, outcome: payload.outcome, link: payload.linkId, booking: payload.typeId, stage: payload.stageId, course: payload.courseId, product: payload.productIds, app: payload.appId };
   if (!info.option || info.option === "date" || !t.value) return true;
+  // An order can hold several products, and any of them counts.
+  if (info.option === "product") return Array.isArray(has.product) && has.product.includes(t.value);
   return info.option === "tag" ? String(has.tag ?? "").toLowerCase() === t.value.toLowerCase() : has[info.option] === t.value;
 }
 const sourceOf = (s: unknown) => (s === "manual" ? s : typeof s === "string" && /^booking/i.test(s) ? "booking" : typeof s === "string" && s.startsWith("App: ") ? "app" : "form");

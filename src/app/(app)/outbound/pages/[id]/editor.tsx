@@ -28,7 +28,7 @@ type Named = { id: string; name: string };
 type Draft = { kind: "page" | "form"; name: string; slug: string; blocks: Block[]; form: PageForm; style: PageStyle; listed: boolean; description: string; pixelId: string; tag: string; listId: string; ownerId: string };
 type Person = { id: string; prospectId: string | null; company: string | null; name: string | null; answers: { label: string; answer: string }[]; from: { source?: string; medium?: string; campaign?: string }; isNew: boolean; createdAt: string };
 
-export function Editor({ id, live, savedSlug, start, base, tz, canEdit, org, lists, owners, tags, fields, bookings, pages, stats, people, test, past, versionOf }: { id: string | null; live: boolean; savedSlug: string | null; start: Draft; base: string; tz: string; canEdit: boolean; org: ViewData["org"]; lists: Named[]; owners: Named[]; tags: string[]; fields: { key: string; label: string }[]; bookings: Named[]; pages: Named[]; stats: { views: number; sentIn: number }; people: Person[]; test: Test | null; past: PastTest[]; versionOf: (Named & { running: boolean }) | null }) {
+export function Editor({ id, live, savedSlug, start, base, tz, canEdit, org, lists, owners, tags, fields, bookings, products, sells, pages, stats, people, test, past, versionOf }: { id: string | null; live: boolean; savedSlug: string | null; start: Draft; base: string; tz: string; canEdit: boolean; org: ViewData["org"]; lists: Named[]; owners: Named[]; tags: string[]; fields: { key: string; label: string }[]; bookings: Named[]; products: Named[]; sells: ViewData["sells"]; pages: Named[]; stats: { views: number; sentIn: number }; people: Person[]; test: Test | null; past: PastTest[]; versionOf: (Named & { running: boolean }) | null }) {
   const router = useRouter();
   const { pending, run } = useRun();
   const [v, setV] = useState(start);
@@ -184,7 +184,7 @@ export function Editor({ id, live, savedSlug, start, base, tz, canEdit, org, lis
               <fieldset disabled={!canEdit} className="min-w-0">
                 {!isForm && (
                   <TabsContent value="content">
-                    <BlockList blocks={v.blocks} onChange={(blocks) => set({ blocks })} bookings={bookings} readOnly={!canEdit} />
+                    <BlockList blocks={v.blocks} onChange={(blocks) => set({ blocks })} bookings={bookings} products={products} readOnly={!canEdit} />
                   </TabsContent>
                 )}
                 <TabsContent value="form">
@@ -263,7 +263,7 @@ export function Editor({ id, live, savedSlug, start, base, tz, canEdit, org, lis
           )}
           <div className="max-h-[78dvh] overflow-auto rounded-lg border border-border bg-surface-2" role="img" aria-label="Preview of the page">
             <div inert className={cn("mx-auto", (phone || isForm) && "max-w-[390px]")} style={phone || isForm ? undefined : { width: 1080, zoom: 0.62 }}>
-              <PageView preview page={{ kind: v.kind, name: v.name, slug: v.slug, blocks: v.blocks, form: v.form, style: v.style, org }} />
+              <PageView preview page={{ kind: v.kind, name: v.name, slug: v.slug, blocks: v.blocks, form: v.form, style: v.style, org, sells }} />
             </div>
           </div>
         </div>

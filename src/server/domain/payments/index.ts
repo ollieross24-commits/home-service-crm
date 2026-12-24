@@ -227,6 +227,20 @@ export async function startCardCheckout(token: string, tipCents: number, opts: {
   return session.url;
 }
 
+/** Records a card payment that already went through, on an invoice made for it, and books it. Refunds then work as on any invoice. */
+export async function recordPaidCheckout(tx: Tx, orgId: string, v: { invoiceId: string; amountCents: number; paymentRef: string; checkoutRef: string | null; account: string | null; at: Date }) {
+  const [inv] = await tx.select().from(invoices).where(and(eq(invoices.id, v.invoiceId), eq(invoices.organizationId, orgId)));
+  if (!inv) throw notFound("Invoice");
+  const [p] = await tx
+    .insert(payments)
+    .values({ organizationId: orgId, invoiceId: inv.id, customerId: inv.customerId, provider: "stripe", method: "card", status: "succeeded", amountCents: v.amountCents, providerRef: v.paymentRef, providerCheckoutRef: v.checkoutRef, providerAccount: v.account, receivedAt: v.at })
+    .returning();
+  await postPayment(tx, orgId, p, inv.number);
+  await recomputeInvoice(tx, inv.id);
+  await emitRaw(tx, orgId, "payment.received", "payment", p.id, { invoiceId: inv.id, customerId: inv.customerId, amountCents: p.amountCents, tipCents: 0, method: "card" });
+  return p;
+}
+
 // ---------- Webhooks ----------
 
 /**
@@ -274,6 +288,12 @@ async function applyEvent(ev: ProviderEvent, account: string | null): Promise<st
     // A gift certificate bought on the business's website, not tied to an invoice.
     const { completeGiftPurchase } = await import("../gift-certificates/online");
     return completeGiftPurchase({ giftCertificateId: ev.giftCertificateId, account, paymentRef: ev.paymentRef, checkoutRef: ev.checkoutRef, amountCents: ev.amountCents, currency: ev.currency, at: ev.at });
+  }
+
+  if (ev.kind === "payment.succeeded" && ev.orderId) {
+    // Something bought in the agency's shop. Its invoice is made now that it's paid.
+    const { completeOrder } = await import("../outbound/orders");
+    return completeOrder({ orderId: ev.orderId, account, paymentRef: ev.paymentRef, checkoutRef: ev.checkoutRef, amountCents: ev.amountCents, currency: ev.currency, at: ev.at });
   }
 
   if (ev.kind === "payment.succeeded" || ev.kind === "payment.failed") {
