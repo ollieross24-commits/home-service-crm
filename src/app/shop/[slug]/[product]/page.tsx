@@ -38,7 +38,8 @@ export default async function ProductPage({ params }: Props) {
     name: p.name,
     ...(p.summary ? { description: p.summary } : {}),
     ...(p.imageId ? { image: `${appUrl()}/api/page-image/${p.imageId}` } : {}),
-    offers: { "@type": "Offer", price: (p.priceCents / 100).toFixed(2), priceCurrency: till.currency.toUpperCase(), availability: `https://schema.org/${p.left === 0 ? "OutOfStock" : "InStock"}`, url: `${appUrl()}/shop/${shop.slug}/${p.slug}`, seller: { "@type": "Organization", name: org.name } },
+    // A price without "every month" next to it would mislead somebody in a search result.
+    ...(p.every ? {} : { offers: { "@type": "Offer", price: (p.priceCents / 100).toFixed(2), priceCurrency: till.currency.toUpperCase(), availability: `https://schema.org/${p.left === 0 ? "OutOfStock" : "InStock"}`, url: `${appUrl()}/shop/${shop.slug}/${p.slug}`, seller: { "@type": "Organization", name: org.name } } }),
   };
   return (
     <div className="[&>div]:min-h-dvh">

@@ -166,7 +166,9 @@ export async function enroll(tx: Tx, c: Pick<Course, "id" | "organizationId">, w
   };
   const old = await find();
   if (old) {
-    const set = { ...(!old.prospectId && who.prospectId ? { prospectId: who.prospectId } : {}), ...(!old.email && who.email ? { email: who.email } : {}) };
+    const set = { ...(!old.prospectId && who.prospectId ? { prospectId: who.prospectId } : {}), ...(!old.email && who.email ? { email: who.email } : {}),
+      // They paid again, or the agency put them back.
+      ...(old.endedAt && (who.source === "order" || who.source === "added") ? { endedAt: null } : {}) };
     if (!Object.keys(set).length) return { member: old, isNew: false };
     const [m] = await tx.update(M).set(set).where(eq(M.id, old.id)).returning();
     return { member: m, isNew: false };
@@ -217,6 +219,7 @@ export const removeCourseMember = defineCommand({
 /** Someone in a client account has their own way in. The agency sees how far they got, and never gets a link as them. */
 const notInApp = (m: Member) => {
   if (m.userId) throw precondition("They open it from their own account, so there's no link to give out.");
+  if (m.endedAt) throw precondition("They stopped paying for it, so their link is off. Add them again to give them their place back.");
 };
 
 /** A new private link. The old one stops working. */
@@ -323,7 +326,8 @@ export const courseDetail = (actor: Actor, id: string) =>
         return {
           id: m.id, name: m.name, email: m.email, prospectId: m.prospectId, source: m.source,
           // Whoever has the link can take the course as them, so people who can only look don't get it.
-          url: m.userId || !can(actor, "leads.edit") ? null : learnUrl(m),
+          url: m.userId || m.endedAt || !can(actor, "leads.edit") ? null : learnUrl(m),
+          ended: !!m.endedAt,
           business: names.find((o) => o.id === m.clientOrgId)?.name ?? null,
           joinedAt: m.joinedAt, lastSeenAt: m.lastSeenAt, completedAt: m.completedAt,
           done: doneCount(course.sections, new Set(rows.filter((g) => g.doneAt).map((g) => g.lessonId))),

@@ -189,7 +189,8 @@ export const stripeBilling: BillingProvider = {
     for await (const inv of list) {
       // Only subscription bills: the platform account can hold other payments too.
       const sub = (inv as unknown as { subscription?: unknown }).subscription ?? inv.parent?.subscription_details?.subscription;
-      if (!sub || inv.amount_paid <= 0) continue;
+      // Nor what an agency's own customers pay for something in its shop.
+      if (!sub || inv.amount_paid <= 0 || inv.parent?.subscription_details?.metadata?.squall === "shop") continue;
       const paidAt = inv.status_transitions?.paid_at ?? inv.created;
       out.push({ id: inv.id!, customerId: typeof inv.customer === "string" ? inv.customer : (inv.customer?.id ?? null), amountCents: inv.amount_paid, currency: inv.currency, paidAt: new Date(paidAt * 1000),
         // Paid in part from a credit balance: the tax is taken off in the same proportion.
@@ -274,6 +275,7 @@ export const stripeBilling: BillingProvider = {
     const base = { eventId: e.id, type: e.type };
     if (e.type.startsWith("customer.subscription.")) {
       const sub = e.data.object as Stripe.Subscription;
+      if (sub.metadata?.squall === "shop") return null;
       const periodEnd = (sub as unknown as { current_period_end?: number }).current_period_end ?? sub.items?.data?.[0]?.current_period_end;
       return {
         ...base,
@@ -287,7 +289,7 @@ export const stripeBilling: BillingProvider = {
     }
     if (e.type === "checkout.session.completed") {
       const s = e.data.object as Stripe.Checkout.Session;
-      if (s.mode !== "subscription") return null;
+      if (s.mode !== "subscription" || s.metadata?.squall === "shop") return null;
       return { ...base, organizationId: s.client_reference_id ?? s.metadata?.organization_id ?? null, customerId: typeof s.customer === "string" ? s.customer : (s.customer?.id ?? null), subscriptionId: typeof s.subscription === "string" ? s.subscription : (s.subscription?.id ?? null), status: null, periodEnd: null, trialEnd: null };
     }
     return null;

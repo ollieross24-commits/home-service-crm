@@ -53,6 +53,10 @@ export const outboundProducts = pgTable(
     imageAlt: text("image_alt"),
     /** Before tax. */
     priceCents: cents("price_cents").notNull(),
+    /** month | year: their card is charged again every time. Null: paid once. */
+    every: text("every"),
+    /** Paid off after this many payments. Null: until somebody stops it. */
+    payments: integer("payments"),
     taxable: boolean("taxable").notNull().default(true),
     /** Needs an address to send it to. */
     ships: boolean("ships").notNull().default(false),
@@ -128,6 +132,12 @@ export const outboundOrders = pgTable(
     invoiceId: uuid("invoice_id").references(() => invoices.id, { onDelete: "set null" }),
     /** The meeting this pays for. */
     bookingId: uuid("booking_id").references(() => outboundBookings.id, { onDelete: "set null" }),
+    /** Set on the order that started a subscription and on every payment after it. */
+    subscriptionId: uuid("subscription_id").references((): AnyPgColumn => outboundSubscriptions.id, { onDelete: "set null" }),
+    /** A later payment, not something somebody ordered. */
+    renewal: boolean("renewal").notNull().default(false),
+    /** Stripe's own bill behind this payment, so none is ever written down twice. */
+    billRef: text("bill_ref"),
     /** Courses opened by this order, and whether the place was new. Only a new place is shown on screen. */
     places: jsonb("places").$type<{ courseId: string; memberId: string; isNew: boolean }[]>().notNull().default([]),
     checkoutRef: text("checkout_ref"),
@@ -141,5 +151,45 @@ export const outboundOrders = pgTable(
     problem: text("problem"),
     ...timestamps(),
   },
-  (t) => [index("outbound_orders_org_idx").on(t.organizationId, t.createdAt), index("outbound_orders_waiting_idx").on(t.status, t.expiresAt), index("outbound_orders_prospect_idx").on(t.prospectId), index("outbound_orders_coupon_idx").on(t.couponId), index("outbound_orders_invoice_idx").on(t.invoiceId), index("outbound_orders_booking_idx").on(t.bookingId)],
+  (t) => [index("outbound_orders_org_idx").on(t.organizationId, t.createdAt), index("outbound_orders_waiting_idx").on(t.status, t.expiresAt), index("outbound_orders_prospect_idx").on(t.prospectId), index("outbound_orders_coupon_idx").on(t.couponId), index("outbound_orders_invoice_idx").on(t.invoiceId), index("outbound_orders_booking_idx").on(t.bookingId), index("outbound_orders_subscription_idx").on(t.subscriptionId), uniqueIndex("outbound_orders_bill_uq").on(t.billRef)],
+);
+
+/** Something somebody pays for every month or year. Stripe charges the card; this is what it last said. */
+export const outboundSubscriptions = pgTable(
+  "outbound_subscriptions",
+  {
+    id: id(),
+    organizationId: org(),
+    /** The order that started it. Its page is where the buyer looks after it. */
+    orderId: uuid("order_id")
+      .notNull()
+      .references((): AnyPgColumn => outboundOrders.id, { onDelete: "cascade" }),
+    prospectId: uuid("prospect_id").references(() => outboundProspects.id, { onDelete: "set null" }),
+    /** What they agreed to. Changing the product later doesn't change it. */
+    line: jsonb("line").$type<OrderLine>().notNull(),
+    every: text("every").notNull(),
+    payments: integer("payments"),
+    currency: text("currency").notNull(),
+    /** One payment, before tax and with it. */
+    itemsCents: cents("items_cents").notNull(),
+    totalCents: cents("total_cents").notNull(),
+    /** active | late | ended */
+    status: text("status").notNull().default("active"),
+    paidCount: integer("paid_count").notNull().default(0),
+    /** When the time they've paid for runs out, and the next payment is due. */
+    paidUntil: tstz("paid_until"),
+    /** It stops at the end of the time they've paid for. */
+    stopping: boolean("stopping").notNull().default(false),
+    endedAt: tstz("ended_at"),
+    providerRef: text("provider_ref").notNull(),
+    providerCustomerRef: text("provider_customer_ref"),
+    providerAccount: text("provider_account"),
+    /** The unpaid bill they were last written to about, so it's one email per bill. */
+    toldBillRef: text("told_bill_ref"),
+    /** The yearly payment they were last reminded of. */
+    remindedFor: tstz("reminded_for"),
+    checkedAt: tstz("checked_at").notNull().defaultNow(),
+    ...timestamps(),
+  },
+  (t) => [uniqueIndex("outbound_subscriptions_ref_uq").on(t.providerRef), uniqueIndex("outbound_subscriptions_order_uq").on(t.orderId), index("outbound_subscriptions_org_idx").on(t.organizationId, t.status), index("outbound_subscriptions_check_idx").on(t.status, t.checkedAt), index("outbound_subscriptions_prospect_idx").on(t.prospectId)],
 );

@@ -41,6 +41,7 @@ export * from "./apps";
 export * from "./site-checks";
 export * from "./shop";
 export * from "./orders";
+export * from "./subscriptions";
 
 const phoneField = z
   .string()

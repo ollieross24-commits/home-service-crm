@@ -5,12 +5,13 @@ import { RichText } from "@/components/learn/rich-text";
 import { formatMoney } from "@/lib/money";
 import { pageTokens, type PageStyle } from "@/lib/landing-pages";
 import { formatPhone } from "@/lib/phone";
+import { repeatWords, type Every } from "@/lib/shop";
 import { cn } from "@/lib/utils";
 import { BuyButtons, CartLink } from "./cart";
 
 export type ShopFaceProps = { title: string; slug: string; intro: string | null; style: PageStyle; live: boolean };
 export type SellerFace = { name: string; phone: string | null; logoUrl: string | null };
-export type ViewProduct = { id: string; slug: string; name: string; summary: string | null; body: string; imageId: string | null; imageAlt: string; priceCents: number; taxBps: number | null; ships: boolean; left: number | null };
+export type ViewProduct = { id: string; slug: string; name: string; summary: string | null; body: string; imageId: string | null; imageAlt: string; priceCents: number; every: Every | null; payments: number | null; taxBps: number | null; ships: boolean; left: number | null };
 
 export const shopWrap = "mx-auto w-full max-w-[1080px] px-5 @3xl:px-8";
 const pic = (id: string) => `/api/page-image/${id}`;
@@ -79,6 +80,7 @@ export function PriceList({ shop, products, currency }: { shop: ShopFaceProps; p
           </div>
           <div className="text-right">
             <p className={cn("text-[20px] font-semibold tabular-nums leading-tight @3xl:text-[24px]", p.left === 0 && "text-muted-foreground")}>{formatMoney(p.priceCents, currency)}</p>
+            {p.every && <p className="mt-0.5 text-[14.5px] text-muted-foreground">{repeatWords(p)}</p>}
             {p.left === 0 && <p className="mt-1 text-[14.5px] text-muted-foreground">Sold out</p>}
           </div>
         </li>
@@ -90,7 +92,7 @@ export function PriceList({ shop, products, currency }: { shop: ShopFaceProps; p
 /** One product. The editor draws the same component. */
 export function ProductView({ shop, org, till, product: p, listed, preview }: { shop: ShopFaceProps; org: SellerFace; till: { shopId: string; currency: string; shippingCents: number; terms: string | null }; product: ViewProduct; listed: boolean; preview?: boolean }) {
   const h = HEADLINE[shop.style.type];
-  const extra = [p.taxBps ? "plus tax" : null, p.ships ? (till.shippingCents ? `plus ${formatMoney(till.shippingCents, till.currency)} shipping per order` : "free shipping") : null].filter(Boolean).join(", ");
+  const extra = [p.every ? (p.payments ? `${formatMoney(p.priceCents * p.payments, till.currency)} in all` : "stop any time") : null, p.taxBps ? "plus tax" : null, p.ships ? (till.shippingCents ? `plus ${formatMoney(till.shippingCents, till.currency)} shipping per order` : "free shipping") : null].filter(Boolean).join(", ");
   // With something to show or read, the price and button sit beside it and stay in view.
   const aside = !!(p.imageId || p.body);
   return (
@@ -99,7 +101,10 @@ export function ProductView({ shop, org, till, product: p, listed, preview }: { 
         <div className={cn(aside && "@3xl:sticky @3xl:top-8 @3xl:order-2 @3xl:self-start")}>
           <h1 className={cn(h.face, "text-balance text-[32px] leading-[1.1] @3xl:text-[42px]", shop.style.type === "sign" && "text-[42px] leading-none @3xl:text-[56px]")}>{p.name}</h1>
           {p.summary && <p className="mt-3 text-[17.5px] leading-relaxed text-muted-foreground">{p.summary}</p>}
-          <p className="mt-6 text-[30px] font-semibold tabular-nums leading-none">{formatMoney(p.priceCents, till.currency)}</p>
+          <p className="mt-6 text-[30px] font-semibold tabular-nums leading-none">
+            {formatMoney(p.priceCents, till.currency)}
+            {p.every && <span className="text-[17px] font-normal text-muted-foreground"> {repeatWords(p)}</span>}
+          </p>
           {extra && <p className="mt-2 text-[15px] text-muted-foreground first-letter:uppercase">{extra}</p>}
           {p.left !== null && p.left > 0 && p.left <= FEW && <p className="mt-2 text-[15px] font-medium">{p.left} left</p>}
           <div className="mt-6">

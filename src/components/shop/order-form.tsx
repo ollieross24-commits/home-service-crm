@@ -9,11 +9,11 @@ import { Alert } from "@/components/ui/misc";
 import { Checkbox } from "@/components/ui/switch";
 import { goPay } from "@/lib/go-pay";
 import { formatMoney } from "@/lib/money";
-import { MAX_EACH, couponWords, orderSum, type CartItem, type Coupon, type OrderLine } from "@/lib/shop";
+import { MAX_EACH, couponWords, laterSum, laterWords, orderSum, repeatWords, type CartItem, type Coupon, type Every, type OrderLine } from "@/lib/shop";
 import { cn } from "@/lib/utils";
 import { Stepper } from "./cart";
 
-export type FormProduct = { id: string; name: string; priceCents: number; taxBps: number | null; ships: boolean; left: number | null; addon: { id: string; text: string | null } | null };
+export type FormProduct = { id: string; name: string; priceCents: number; every: Every | null; payments: number | null; taxBps: number | null; ships: boolean; left: number | null; addon: { id: string; text: string | null } | null };
 export type FormTill = { shopId: string; currency: string; shippingCents: number; terms: string | null; open: boolean };
 const never = () => () => {};
 const EMPTY = { name: "", email: "", phone: "", company: "", line1: "", line2: "", city: "", region: "", postalCode: "", country: "CA" as "CA" | "US" };
@@ -42,14 +42,15 @@ export function OrderForm({ till, products, items, onItems, onStale, onLeave, or
     const p = products.find((x) => x.id === i.id);
     return p ? [{ p, quantity: i.quantity }] : [];
   });
-  const lines: OrderLine[] = rows.map(({ p, quantity }) => ({ productId: p.id, name: p.name, unitCents: p.priceCents, quantity, taxBps: p.taxBps }));
+  const lines: OrderLine[] = rows.map(({ p, quantity }) => ({ productId: p.id, name: p.name, unitCents: p.priceCents, quantity: p.every ? 1 : quantity, taxBps: p.taxBps, ...(p.every ? { every: p.every, payments: p.payments } : {}) }));
+  const later = laterSum(lines);
   const ships = rows.some((r) => r.p.ships);
   const sum = orderSum(lines, coupon, ships ? till.shippingCents : 0);
   const offers = rows.flatMap(({ p }) => {
-    const o = p.addon && !items.some((i) => i.id === p.addon!.id) ? products.find((x) => x.id === p.addon!.id && x.left !== 0) : null;
+    const o = p.addon && !items.some((i) => i.id === p.addon!.id) ? products.find((x) => x.id === p.addon!.id && x.left !== 0 && !(x.every && later)) : null;
     return o ? [{ o, text: p.addon!.text }] : [];
   });
-  const change = (id: string, quantity: number) => onItems(quantity < 1 ? items.filter((i) => i.id !== id) : items.map((i) => (i.id === id ? { id, quantity } : i)));
+  const change = (id: string, quantity: number) => onItems(quantity < 1 ? items.filter((i) => i.id !== id) : items.map((i) => (i.id === id ? { ...i, quantity } : i)));
 
   useEffect(() => {
     const first = Object.keys(errs).find((k) => errs[k]);
@@ -71,7 +72,7 @@ export function OrderForm({ till, products, items, onItems, onStale, onLeave, or
     setMsg(null);
     start(async () => {
       const { line1, line2, city, region, postalCode, country, ...who } = v;
-      const r = await startOrderAction({ shopId: till.shopId, items: rows.map((x) => ({ id: x.p.id, quantity: x.quantity })), coupon: coupon?.code ?? "", ...who, shipTo: ships ? { line1, line2, city, region, postalCode, country } : null, agreed, total: sum.totalCents, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, back, site });
+      const r = await startOrderAction({ shopId: till.shopId, items: rows.map((x) => ({ id: x.p.id, quantity: x.quantity })), coupon: coupon?.code ?? "", ...who, shipTo: ships ? { line1, line2, city, region, postalCode, country } : null, agreed, total: sum.totalCents, later: later?.totalCents ?? 0, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, back, site });
       if (r.ok) {
         onLeave?.();
         return goPay((r.data as { url: string }).url);
@@ -105,11 +106,14 @@ export function OrderForm({ till, products, items, onItems, onStale, onLeave, or
             <li key={p.id} className="py-4">
               <div className="flex items-baseline justify-between gap-4 text-[16px]">
                 <p className="min-w-0 font-medium">{p.name}</p>
-                <p className="shrink-0 tabular-nums">{money(p.priceCents * quantity)}</p>
+                <p className="shrink-0 text-right tabular-nums">
+                  {money(p.priceCents * (p.every ? 1 : quantity))}
+                  {p.every && <span className="block text-[14px] text-muted-foreground">{repeatWords(p)}</span>}
+                </p>
               </div>
               {p.left !== null && quantity > p.left && <p className="mt-1 text-[14px] text-danger">{p.left ? `Only ${p.left} left` : "Sold out"}</p>}
-              <div className="mt-2.5 flex items-center gap-4">
-                <Stepper value={quantity} max={max} onChange={(n) => change(p.id, n)} label={`How many of ${p.name}`} />
+              <div className={cn("flex items-center gap-4", !p.every && "mt-2.5")}>
+                {!p.every && <Stepper value={quantity} max={max} onChange={(n) => change(p.id, n)} label={`How many of ${p.name}`} />}
                 {(wide || rows.length > 1) && (
                   <button type="button" onClick={() => change(p.id, 0)} className="min-h-11 text-[14.5px] text-muted-foreground underline underline-offset-4 hover:text-foreground" aria-label={`Remove ${p.name}`}>
                     Remove
@@ -124,8 +128,8 @@ export function OrderForm({ till, products, items, onItems, onStale, onLeave, or
         <div key={o.id} className="rounded-md border border-dashed border-border-strong p-4">
           <p className="text-[15.5px] font-medium">{o.name}</p>
           {text && <p className="mt-1 text-[14.5px] leading-snug text-muted-foreground">{text}</p>}
-          <Button type="button" variant="secondary" size="lg" className="mt-3 text-[15px]" onClick={() => onItems([...items, { id: o.id, quantity: 1 }])}>
-            Add for {money(o.priceCents)}
+          <Button type="button" variant="secondary" size="lg" className="mt-3 text-[15px]" onClick={() => onItems([...items, { id: o.id, quantity: 1, ...(o.every ? { repeats: true as const } : {}) }])}>
+            Add for {money(o.priceCents)} {repeatWords(o)}
           </Button>
         </div>
       ))}
@@ -161,8 +165,9 @@ export function OrderForm({ till, products, items, onItems, onStale, onLeave, or
         {sum.discountCents > 0 && total("Code", `-${money(sum.discountCents)}`)}
         {ships && total("Shipping", sum.shippingCents ? money(sum.shippingCents) : "Free")}
         {sum.taxCents > 0 && total("Tax", money(sum.taxCents))}
-        {total("Total", money(sum.totalCents), true)}
+        {total(later ? "Total today" : "Total", money(sum.totalCents), true)}
       </dl>
+      {later && <p className="text-[15px] leading-relaxed">{laterWords(later, till.currency)}</p>}
     </section>
   );
 
@@ -210,10 +215,10 @@ export function OrderForm({ till, products, items, onItems, onStale, onLeave, or
             <p className="mt-1 whitespace-pre-wrap">{till.terms}</p>
           </div>
         )}
-        <Button type="submit" size="lg" loading={pending} disabled={!ready || !rows.length || (!till.open && sum.totalCents > 0 && !preview)} className="h-12 w-full text-[16px]">
-          {sum.totalCents ? `Pay ${money(sum.totalCents)}` : "Place the order"}
+        <Button type="submit" size="lg" loading={pending} disabled={!ready || !rows.length || (!till.open && (sum.totalCents > 0 || !!later) && !preview)} className="h-12 w-full text-[16px]">
+          {sum.totalCents ? `Pay ${money(sum.totalCents)}${later ? " today" : ""}` : later ? "Add your card" : "Place the order"}
         </Button>
-        {sum.totalCents > 0 && <p className="text-[13.5px] leading-snug text-muted-foreground">You type your card in on Stripe&apos;s page. {orgName} never sees the number.</p>}
+        {(sum.totalCents > 0 || later) && <p className="text-[13.5px] leading-snug text-muted-foreground">You type your card in on Stripe&apos;s page. {orgName} never sees the number.</p>}
       </div>
     </form>
   );

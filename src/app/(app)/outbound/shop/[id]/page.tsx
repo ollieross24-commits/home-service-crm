@@ -49,7 +49,7 @@ export default async function ProductEditorPage({ params }: { params: Promise<{ 
         others={home.products.filter((x) => x.id !== p?.id).map((x) => ({ id: x.id, name: x.live ? x.name : `${x.name} (off sale)` }))}
         tags={tags.map((t) => t.tag)}
         start={{
-          name: p?.name ?? "", slug: p?.slug ?? "", summary: p?.summary ?? "", body: p?.body ?? "", imageId: p?.imageId ?? "", imageAlt: p?.imageAlt ?? "", price: p ? (p.priceCents / 100).toFixed(2) : "", taxable: p?.taxable ?? true, ships: p?.ships ?? false,
+          name: p?.name ?? "", slug: p?.slug ?? "", summary: p?.summary ?? "", body: p?.body ?? "", imageId: p?.imageId ?? "", imageAlt: p?.imageAlt ?? "", price: p ? (p.priceCents / 100).toFixed(2) : "", every: (p?.every ?? "") as "" | "month" | "year", payments: p?.payments ? String(p.payments) : "", taxable: p?.taxable ?? true, ships: p?.ships ?? false,
           stock: p?.stock != null ? String(p.stock) : "", listed: p?.listed ?? true, thanks: p?.thanks ?? "", link: p?.link ?? "", linkLabel: p?.linkLabel ?? "", courseId: p?.courseId ?? "", bookingId: p?.bookingId ?? "", tag: p?.tag ?? "", addonId: p?.addonId ?? "", addonText: p?.addonText ?? "",
         }}
       />

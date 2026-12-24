@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Minus, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { MAX_EACH, MAX_LINES, readCart, type CartItem } from "@/lib/shop";
+import { MAX_EACH, MAX_LINES, readCart, type CartItem, type Every } from "@/lib/shop";
 
 const key = (shopId: string) => `shop:${shopId}`;
 const CHANGED = "shop-cart";
@@ -39,7 +39,9 @@ export function useCart(shopId: string) {
   };
   return { items, save };
 }
-const add = (items: CartItem[], id: string, quantity: number, max: number): CartItem[] => {
+const add = (items: CartItem[], id: string, quantity: number, max: number, repeats: boolean): CartItem[] => {
+  // Only one monthly or yearly thing fits in an order, so a new one takes the place of the last.
+  if (repeats) return [...items.filter((i) => !i.repeats && i.id !== id), { id, quantity: 1, repeats: true as const }].slice(-MAX_LINES);
   const had = items.find((i) => i.id === id)?.quantity ?? 0;
   const n = Math.min(max, had + quantity);
   return had ? items.map((i) => (i.id === id ? { id, quantity: n } : i)) : [...items, { id, quantity: n }].slice(-MAX_LINES);
@@ -96,17 +98,17 @@ export function Stepper({ value, max, onChange, label, disabled }: { value: numb
 }
 
 /** Buy it now, or keep looking around. */
-export function BuyButtons({ shopId, slug, product, browse, preview }: { shopId: string; slug: string; product: { id: string; name: string; left: number | null }; /** Whether there's a shop to go back to. */ browse: boolean; preview?: boolean }) {
+export function BuyButtons({ shopId, slug, product, browse, preview }: { shopId: string; slug: string; product: { id: string; name: string; every: Every | null; left: number | null }; /** Whether there's a shop to go back to. */ browse: boolean; preview?: boolean }) {
   const router = useRouter();
   const { items, save } = useCart(shopId);
   const [n, setN] = useState(1);
   const [added, setAdded] = useState(false);
   const max = Math.min(MAX_EACH, product.left ?? MAX_EACH);
   if (max < 1) return <p className="text-[17px] font-semibold">Sold out</p>;
-  const put = () => !preview && save(add(items, product.id, n, max));
+  const put = () => !preview && save(add(items, product.id, n, max, !!product.every));
   return (
     <div className="space-y-4">
-      <Stepper value={n} max={max} onChange={setN} label={`How many of ${product.name}`} />
+      {!product.every && <Stepper value={n} max={max} onChange={setN} label={`How many of ${product.name}`} />}
       <div className="flex flex-wrap gap-2.5">
         <Button size="lg" className="h-12 min-w-36 flex-1 text-[16px]" onClick={() => { put(); if (!preview) router.push(`/shop/${slug}/cart`); }}>
           Buy now

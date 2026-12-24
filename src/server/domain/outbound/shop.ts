@@ -5,7 +5,7 @@ import { and, asc, desc, eq, gt, inArray, ne, sql } from "drizzle-orm";
 import { courses, organizations, outboundBookingTypes, outboundCoupons, outboundImages, outboundOrders, outboundProducts, outboundShops } from "@/server/db/schema";
 import { systemDb, type Tx } from "@/server/db/client";
 import { DEFAULT_STYLE, styleInput } from "@/lib/landing-pages";
-import { MAX_PRICE, MIN_CHARGE, cleanCode, productProblem } from "@/lib/shop";
+import { MAX_PAYMENTS, MAX_PRICE, MIN_CHARGE, cleanCode, productProblem, type Every } from "@/lib/shop";
 import { TAX_RATE_BPS } from "@/lib/tax";
 import { slugify } from "@/lib/utils";
 import { defineCommand } from "../_core/command";
@@ -94,6 +94,8 @@ const productInput = z.object({
   imageId: orNull(z.uuid()),
   imageAlt: words(200),
   price: moneyInput.refine((v) => v >= MIN_CHARGE, "The price has to be at least $0.50").refine((v) => v <= MAX_PRICE, "The price can be up to $50,000"),
+  every: z.union([z.literal("").transform(() => null), z.null(), z.enum(["month", "year"])]).default(null),
+  payments: z.union([z.literal("").transform(() => null), z.null(), z.coerce.number().int("Enter a whole number").min(2, "Enter 2 or more, or leave it empty").max(MAX_PAYMENTS, `Enter ${MAX_PAYMENTS} or fewer`)]).default(null),
   taxable: z.boolean(),
   ships: z.boolean(),
   stock: z.union([z.literal("").transform(() => null), z.null(), z.coerce.number().int("Enter a whole number").min(0, "Enter 0 or more").max(1_000_000)]),
@@ -131,11 +133,12 @@ export const saveProduct = defineCommand({
     await assertAgency(tx, actor);
     const org = actor.organizationId;
     await assertRefs(tx, org, v);
+    if (v.every && v.ships) throw invalid("Something you send can't be paid every month or year. Untick one of the two.", { every: ["Something you send can't be paid every month or year"] });
     if (id && v.addonId === id) throw invalid("Pick a different product to offer with this one", { addonId: ["Pick a different product"] });
     // Also puts two saves at once in line, so they can't both take the same address.
     const shop = await ownShop(tx, org);
     await tx.select({ id: L.id }).from(L).where(eq(L.id, shop.id)).for("update");
-    const set = { ...v, priceCents: price };
+    const set = { ...v, payments: v.every ? v.payments : null, priceCents: price };
     const taken = async (slug: string) => RESERVED.includes(slug) || (await tx.select({ id: P.id }).from(P).where(and(eq(P.organizationId, org), eq(P.slug, slug), id ? ne(P.id, id) : undefined))).length > 0;
     let slug = address(raw);
     if (slug && (await taken(slug))) throw invalid("Another product has that address", { slug: ["Another product has that address"] });
@@ -260,7 +263,7 @@ export const deleteCoupon = defineCommand({
 
 // ---- The agency's side ----
 
-const sold = sql<number>`(select coalesce(sum((l->>'quantity')::int), 0)::int from outbound_orders o, jsonb_array_elements(o.lines) l where o.organization_id = "outbound_products"."organization_id" and o.status = 'paid' and l->>'productId' = "outbound_products"."id"::text)`;
+const sold = sql<number>`(select coalesce(sum((l->>'quantity')::int), 0)::int from outbound_orders o, jsonb_array_elements(o.lines) l where o.organization_id = "outbound_products"."organization_id" and o.status = 'paid' and not o.renewal and l->>'productId' = "outbound_products"."id"::text)`;
 const used = sql<number>`(select count(*)::int from outbound_orders o where o.coupon_id = "outbound_coupons"."id" and o.status = 'paid')`;
 
 export const shopHome = (actor: Actor) =>
@@ -268,7 +271,7 @@ export const shopHome = (actor: Actor) =>
     const org = actor.organizationId;
     const shop = await ownShop(tx, org);
     const [o] = await tx.select().from(organizations).where(eq(organizations.id, org));
-    const products = await tx.select({ id: P.id, name: P.name, slug: P.slug, priceCents: P.priceCents, live: P.live, listed: P.listed, stock: P.stock, imageId: P.imageId, sold }).from(P).where(eq(P.organizationId, org)).orderBy(asc(P.sortOrder), asc(P.createdAt));
+    const products = await tx.select({ id: P.id, name: P.name, slug: P.slug, priceCents: P.priceCents, every: P.every, payments: P.payments, live: P.live, listed: P.listed, stock: P.stock, imageId: P.imageId, sold }).from(P).where(eq(P.organizationId, org)).orderBy(asc(P.sortOrder), asc(P.createdAt));
     const coupons = await tx.select({ id: C.id, code: C.code, percent: C.percent, amountCents: C.amountCents, productId: C.productId, maxUses: C.maxUses, endsOn: C.endsOn, active: C.active, used }).from(C).where(eq(C.organizationId, org)).orderBy(desc(C.active), desc(C.createdAt));
     return { shop, products, coupons, currency: o.currency, canCharge: cardAccountFor(o) !== null, chargesTax: o.settings.chargeTax !== false, canEmail: (await emailStatus(org)).connected };
   });
@@ -305,7 +308,7 @@ export async function heldNow(tx: Tx, organizationId: string, now = new Date()):
 export const taxOn = (o: Pick<Org, "settings">, p: Pick<Product, "taxable">) => (p.taxable && o.settings.chargeTax !== false ? TAX_RATE_BPS : null);
 
 const shown = (o: Org, p: Product, held: Map<string, number>) => ({
-  id: p.id, slug: p.slug, name: p.name, summary: p.summary, body: p.body, imageId: p.imageId, imageAlt: p.imageAlt ?? "", priceCents: p.priceCents, taxBps: taxOn(o, p), ships: p.ships,
+  id: p.id, slug: p.slug, name: p.name, summary: p.summary, body: p.body, imageId: p.imageId, imageAlt: p.imageAlt ?? "", priceCents: p.priceCents, every: p.every as Every | null, payments: p.payments, taxBps: taxOn(o, p), ships: p.ships,
   left: p.stock === null ? null : Math.max(0, p.stock - (held.get(p.id) ?? 0)),
   addon: p.addonId ? { id: p.addonId, text: p.addonText } : null,
 });

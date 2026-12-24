@@ -743,6 +743,13 @@
       "when": 1798129914866,
       "tag": "0105_paid_bookings",
       "breakpoints": true
+    },
+    {
+      "idx": 106,
+      "version": "7",
+      "when": 1798131326307,
+      "tag": "0106_subscriptions",
+      "breakpoints": true
     }
   ]
 }

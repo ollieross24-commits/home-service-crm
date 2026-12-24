@@ -99,7 +99,7 @@ export async function placeOf(token: string): Promise<Place | null> {
   if (!id) return null;
   const db = systemDb() as unknown as Tx;
   const [m] = await db.select().from(M).where(eq(M.id, id));
-  if (!m || readSignedId(learnPurpose(m.keyVersion), token) !== m.id) return null;
+  if (!m || readSignedId(learnPurpose(m.keyVersion), token) !== m.id || m.endedAt) return null;
   const [c] = await db.select().from(C).where(and(eq(C.id, m.courseId), eq(C.live, true)));
   const org = c ? await liveAgency(db, c.organizationId) : null;
   if (!c || !org) return null;
@@ -107,6 +107,17 @@ export async function placeOf(token: string): Promise<Place | null> {
   if (m.userId && !(c.forClients && m.clientOrgId && (await stillThere(db, org.id, m.clientOrgId, m.userId)))) return null;
   const rows = await db.select().from(G).where(eq(G.memberId, m.id));
   return { m, c, org, rows, done: new Set(rows.filter((g) => g.doneAt).map((g) => g.lessonId)) };
+}
+
+/** Whether a link stopped working because they stopped paying, so they can be told that instead of nothing. */
+export async function endedPlace(token: string): Promise<{ org: ReturnType<typeof face>; title: string; email: string | null } | null> {
+  const id = longId(String(token).split(".")[0] ?? "");
+  if (!id) return null;
+  const db = systemDb() as unknown as Tx;
+  const [r] = await db.select({ m: M, c: C }).from(M).innerJoin(C, eq(C.id, M.courseId)).where(eq(M.id, id));
+  if (!r?.m.endedAt || readSignedId(learnPurpose(r.m.keyVersion), token) !== r.m.id) return null;
+  const org = await liveAgency(db, r.c.organizationId);
+  return org ? { org: face(org), title: r.c.title, email: org.email } : null;
 }
 
 export async function stillThere(db: Tx, agencyId: string, clientOrgId: string, userId: string) {

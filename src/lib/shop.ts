@@ -16,7 +16,11 @@ export const BACK = /^\/(shop|l|b)\/[a-z0-9-]{1,80}(\/[a-z0-9-]{1,80})?$/;
 /** How long somebody has to pay before what they picked is up for sale again. Stripe's shortest is 30 minutes. */
 export const HOLD_MINUTES = 35;
 
-export type OrderLine = { productId: string; name: string; unitCents: number; quantity: number; taxBps: number | null; /** Paying for a meeting: the time they picked, and what was said about canceling. */ meeting?: { at: string; terms: string | null } };
+export type Every = "month" | "year";
+export const MAX_PAYMENTS = 60;
+export type Repeat = { every: Every | null; payments: number | null };
+
+export type OrderLine = { productId: string; name: string; unitCents: number; quantity: number; taxBps: number | null; /** Paying for a meeting: the time they picked, and what was said about canceling. */ meeting?: { at: string; terms: string | null }; /** Charged again every month or year, for good or for a number of payments. */ every?: Every; payments?: number | null };
 export type Coupon = { code: string; percent: number | null; amountCents: number | null; productId: string | null };
 /** Percent or money off. Only off what it's for, and never off the shipping. */
 export function couponOff(lines: OrderLine[], c: Coupon | null): number {
@@ -39,10 +43,26 @@ export function orderSum(lines: OrderLine[], coupon: Coupon | null, shippingCent
 /** Shipping is a line of its own on the invoice, taxed the same way as what's in the box. */
 export const withShipping = (lines: OrderLine[], shippingCents: number): Omit<OrderLine, "productId">[] => (shippingCents > 0 ? [...lines, { name: "Shipping", unitCents: shippingCents, quantity: 1, taxBps: lines.find((l) => l.taxBps)?.taxBps ?? null }] : lines);
 
+/** What's charged each time after today: the line that repeats, with its tax. A code only counts for the first payment. */
+export function laterSum(lines: OrderLine[]): (OrderSum & { line: OrderLine; every: Every; payments: number | null }) | null {
+  const line = lines.find((l) => l.every);
+  return line ? { ...orderSum([line], null, 0), line, every: line.every!, payments: line.payments ?? null } : null;
+}
+/** Follows a price: "$49.00 every month", "$49.00 a month, 6 payments". */
+export const repeatWords = (r: Repeat) => (!r.every ? "" : r.payments ? `a ${r.every}, ${r.payments} payments` : `every ${r.every}`);
+/** What the order form says will happen after today. */
+export function laterWords(l: { totalCents: number; every: Every; payments: number | null }, currency: string): string {
+  const each = formatMoney(l.totalCents, currency);
+  if (!l.payments) return `Then ${each} every ${l.every} until you stop. You can stop any time from your order page.`;
+  const left = l.payments - 1;
+  return left === 1 ? `Then one more payment of ${each} in a ${l.every}.` : `Then ${left} more payments of ${each}, one a ${l.every}.`;
+}
+
 /** What stops a product from being sold, in plain words, or null. */
-export function productProblem(p: { name: string; priceCents: number; summary: string | null; body: string }): string | null {
+export function productProblem(p: { name: string; priceCents: number; summary: string | null; body: string; every?: string | null; ships?: boolean }): string | null {
   if (!p.name.trim()) return "Name it";
   if (p.priceCents < MIN_CHARGE) return "The price has to be at least $0.50";
+  if (p.every && p.ships) return "Something you send can't be paid every month or year. Untick one of the two";
   if (!p.summary?.trim() && !p.body.trim()) return "Say what they get";
   return null;
 }
@@ -51,12 +71,12 @@ export const ORDER_STATES = { pending: "Paying", paid: "Paid", left: "Didn't fin
 export type OrderState = keyof typeof ORDER_STATES;
 
 /** What sits in the visitor's own browser until they pay. */
-export type CartItem = { id: string; quantity: number };
+export type CartItem = { id: string; quantity: number; /** Paid every month or year. There can be one of those in an order. */ repeats?: true };
 export function readCart(raw: string | null): CartItem[] {
   try {
     const v: unknown = JSON.parse(raw ?? "[]");
     if (!Array.isArray(v)) return [];
-    return v.flatMap((x: { id?: unknown; quantity?: unknown }) => (typeof x?.id === "string" && Number.isInteger(x.quantity) && Number(x.quantity) > 0 ? [{ id: x.id, quantity: Math.min(MAX_EACH, Number(x.quantity)) }] : [])).slice(0, MAX_LINES);
+    return v.flatMap((x: { id?: unknown; quantity?: unknown; repeats?: unknown }) => (typeof x?.id === "string" && Number.isInteger(x.quantity) && Number(x.quantity) > 0 ? [{ id: x.id, quantity: x.repeats === true ? 1 : Math.min(MAX_EACH, Number(x.quantity)), ...(x.repeats === true ? { repeats: true as const } : {}) }] : [])).slice(0, MAX_LINES);
   } catch {
     return [];
   }

@@ -12,14 +12,14 @@ import { Field } from "@/components/ui/field";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { Alert, PageHeader } from "@/components/ui/misc";
 import { Checkbox } from "@/components/ui/switch";
-import { parseMoneyToCents } from "@/lib/money";
-import { productProblem } from "@/lib/shop";
+import { formatMoney, parseMoneyToCents } from "@/lib/money";
+import { MAX_PAYMENTS, productProblem, type Every } from "@/lib/shop";
 import { useRun } from "@/lib/use-run";
 import { Picture } from "../../pages/[id]/blocks";
 import { deleteProductAction, saveProductAction, setProductLiveAction } from "../actions";
 import { copyLink } from "../parts";
 
-type Draft = { name: string; slug: string; summary: string; body: string; imageId: string; imageAlt: string; price: string; taxable: boolean; ships: boolean; stock: string; listed: boolean; thanks: string; link: string; linkLabel: string; courseId: string; bookingId: string; tag: string; addonId: string; addonText: string };
+type Draft = { name: string; slug: string; summary: string; body: string; imageId: string; imageAlt: string; price: string; every: "" | Every; payments: string; taxable: boolean; ships: boolean; stock: string; listed: boolean; thanks: string; link: string; linkLabel: string; courseId: string; bookingId: string; tag: string; addonId: string; addonText: string };
 type Named = { id: string; name: string };
 type Props = { id: string | null; live: boolean; sold: number; base: string; canEdit: boolean; chargesTax: boolean; shop: ShopFaceProps; org: SellerFace; till: { shopId: string; currency: string; shippingCents: number; terms: string | null }; courses: Named[]; bookings: Named[]; others: Named[]; tags: string[]; start: Draft };
 
@@ -32,7 +32,8 @@ export function ProductEditor({ id, live, sold, base, canEdit, chargesTax, shop,
   const set = (p: Partial<Draft>) => setV((x) => ({ ...x, ...p }));
   const dirty = JSON.stringify(v) !== saved;
   const cents = parseMoneyToCents(v.price) ?? 0;
-  const problem = productProblem({ name: v.name, priceCents: cents, summary: v.summary, body: v.body });
+  const problem = productProblem({ name: v.name, priceCents: cents, summary: v.summary, body: v.body, every: v.every, ships: v.ships });
+  const times = v.every && /^\d+$/.test(v.payments.trim()) && Number(v.payments) > 1 ? Number(v.payments) : null;
   const link = `${base}/${v.slug}`;
   const gives = !!(v.thanks.trim() || v.link.trim() || v.courseId || v.bookingId || v.ships);
 
@@ -147,6 +148,21 @@ export function ProductEditor({ id, live, sold, base, canEdit, chargesTax, shop,
                   <Input id="pr-stock" inputMode="numeric" value={v.stock} onChange={(e) => set({ stock: e.target.value })} maxLength={7} />
                 </Field>
               </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="They pay" htmlFor="pr-every" hint={v.every ? "Their card is charged by itself each time." : undefined}>
+                  <Select id="pr-every" value={v.every} onChange={(e) => set({ every: e.target.value as Draft["every"], ...(e.target.value ? { ships: false } : {}) })}>
+                    <option value="">Once</option>
+                    <option value="month">Every month</option>
+                    <option value="year">Every year</option>
+                  </Select>
+                </Field>
+                {v.every && (
+                  <Field label="Number of payments" htmlFor="pr-payments" hint={times ? `${formatMoney(cents * times, till.currency)} in all. Buyers can't stop halfway on their own.` : "Empty means until they stop. They can do that themselves on their order page."}>
+                    <Input id="pr-payments" inputMode="numeric" value={v.payments} onChange={(e) => set({ payments: e.target.value })} maxLength={String(MAX_PAYMENTS).length} placeholder="Until they stop" />
+                  </Field>
+                )}
+              </div>
+              {live && sold > 0 && <p className="text-[13px] text-muted-foreground">A new price is only for new buyers. Whoever already pays every month or year keeps paying what they agreed to.</p>}
               <Field label="In one line" htmlFor="pr-sum">
                 <Textarea id="pr-sum" rows={2} value={v.summary} onChange={(e) => set({ summary: e.target.value })} maxLength={240} />
               </Field>
@@ -163,7 +179,7 @@ export function ProductEditor({ id, live, sold, base, canEdit, chargesTax, shop,
               </div>
               <div className="space-y-3">
                 {tick("taxable", chargesTax ? "Charge tax on it" : "Charge tax on it (your business doesn't charge tax right now, so nothing is added)")}
-                {tick("ships", "It has to be sent. Buyers give their address, and shipping is added")}
+                {!v.every && tick("ships", "It has to be sent. Buyers give their address, and shipping is added")}
                 {tick("listed", "Show it in the shop. Without this, only people with the link can buy it")}
               </div>
             </CardBody>
@@ -221,7 +237,7 @@ export function ProductEditor({ id, live, sold, base, canEdit, chargesTax, shop,
                 org={org}
                 till={till}
                 listed={v.listed}
-                product={{ id: id ?? "new", slug: v.slug, name: v.name || "Its name", summary: v.summary || null, body: v.body, imageId: v.imageId || null, imageAlt: v.imageAlt, priceCents: cents, taxBps: v.taxable && chargesTax ? 1 : null, ships: v.ships, left: /^\d+$/.test(v.stock.trim()) ? Number(v.stock) : null }}
+                product={{ id: id ?? "new", slug: v.slug, name: v.name || "Its name", summary: v.summary || null, body: v.body, imageId: v.imageId || null, imageAlt: v.imageAlt, priceCents: cents, every: v.every || null, payments: times, taxBps: v.taxable && chargesTax ? 1 : null, ships: v.ships, left: /^\d+$/.test(v.stock.trim()) ? Number(v.stock) : null }}
               />
             </div>
           </div>

@@ -44,6 +44,13 @@ export async function setOrderSentAction(id: string, sent: boolean): Promise<Act
 export async function clearOrderProblemAction(id: string): Promise<ActionState> {
   return safeAction(async () => (await o.clearOrderProblem.orThrow(await requireActor(), { id }), ok("Marked as sorted")));
 }
+const STOPPED = { end: "Stopped. They have it until the time they've paid for runs out", now: "Stopped right away", keep: "It goes on" };
+export async function stopSubscriptionAction(id: string, how: "end" | "now" | "keep"): Promise<ActionState> {
+  return safeAction(async () => (await o.stopSubscription(await requireActor(), { id, how }), ok(STOPPED[how])));
+}
+export async function checkSubscriptionAction(id: string): Promise<ActionState> {
+  return safeAction(async () => (await o.checkSubscription(await requireActor(), id), ok("Up to date with Stripe")));
+}
 export async function resendOrderAction(id: string): Promise<ActionState> {
   return safeAction(async () => (await o.resendOrder(await requireActor(), id), ok("Receipt sent again")));
 }

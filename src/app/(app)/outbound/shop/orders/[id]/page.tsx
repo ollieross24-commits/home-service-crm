@@ -21,7 +21,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
   const { id } = await params;
   const actor = await requireOutboundPage("leads.view");
   if (!z.uuid().safeParse(id).success) notFound();
-  const { order: o, invoice, prospect, meeting, url } = await orderDetail(actor, id).catch((e) => {
+  const { order: o, invoice, prospect, meeting, subscription: sub, url } = await orderDetail(actor, id).catch((e) => {
     if (e instanceof DomainError && e.code === "NOT_FOUND") notFound();
     throw e;
   });
@@ -70,7 +70,16 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
               {o.taxCents > 0 && row("Tax", money(o.taxCents))}
               {row("Total", money(o.totalCents), true)}
             </dl>
-            {invoice && o.status === "paid" && !refunded && <p className="text-[12.5px] text-muted-foreground">To give the money back, refund the payment on the invoice. {meeting ? "The meeting stays booked until you cancel it." : "Their order page then stops showing what they bought."}{o.places.length > 0 && " Their place in the course stays, so take that away in the course if they shouldn't keep it."}</p>}
+            {sub && (
+              <p>
+                {o.renewal ? "A repeat payment. " : ""}
+                {money(sub.totalCents)} every {sub.every}
+                {sub.payments ? `, ${Math.min(sub.paidCount, sub.payments)} of ${sub.payments} payments made` : ""}.{sub.status === "late" ? " The last payment didn't go through." : sub.status === "ended" ? " It has ended." : sub.stopping ? " It's stopping." : ""}{" "}
+                {o.renewal && <><Link href={`/outbound/shop/orders/${sub.orderId}`} className="text-primary hover:underline">See the first order</Link>{" or "}</>}
+                <Link href="/outbound/shop?tab=subscriptions" className="text-primary hover:underline">{o.renewal ? "all subscriptions" : "See all subscriptions"}</Link>.
+              </p>
+            )}
+            {invoice && o.status === "paid" && !refunded && <p className="text-[12.5px] text-muted-foreground">To give the money back, refund the payment on the invoice. {sub ? "That doesn't stop the payments after it. Stop those under Subscriptions." : meeting ? "The meeting stays booked until you cancel it." : "Their order page then stops showing what they bought."}{o.places.length > 0 && " Their place in the course stays, so take that away in the course if they shouldn't keep it."}</p>}
           </CardBody>
         </Card>
         <Card>

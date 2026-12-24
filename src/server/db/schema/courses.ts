@@ -67,6 +67,8 @@ export const courseMembers = pgTable(
     joinedAt: tstz("joined_at").notNull().defaultNow(),
     lastSeenAt: tstz("last_seen_at"),
     completedAt: tstz("completed_at"),
+    /** They stopped paying for it. What they did is kept, in case they come back. */
+    endedAt: tstz("ended_at"),
     /** Hears about answers to their own posts. Empty until they choose. */
     talkAlerts: boolean("talk_alerts"),
     /** Can read the discussion but not write in it. */

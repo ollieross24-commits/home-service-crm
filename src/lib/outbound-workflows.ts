@@ -11,7 +11,7 @@ import { prospectRules, type ProspectRule } from "./outbound-filters";
 
 // ---- What starts one ----
 
-export const TRIGGERS = ["added", "form", "tag", "untag", "call", "replied", "clicked", "booked", "canceled", "showed", "no_show", "deal_added", "deal_stage", "quiet", "won", "lost", "proposal_sent", "proposal_opened", "signed", "declined", "course_started", "course_finished", "bought", "left_order", "app", "report", "date", "manual"] as const;
+export const TRIGGERS = ["added", "form", "tag", "untag", "call", "replied", "clicked", "booked", "canceled", "showed", "no_show", "deal_added", "deal_stage", "quiet", "won", "lost", "proposal_sent", "proposal_opened", "signed", "declined", "course_started", "course_finished", "bought", "left_order", "pay_failed", "sub_ended", "app", "report", "date", "manual"] as const;
 export type TriggerType = (typeof TRIGGERS)[number];
 /** `option` is what narrows it down: a tag, a call result, a link, a booking page, a stage, a course, a product, a date, or where they came from. */
 export type TriggerOption = "source" | "form" | "tag" | "outcome" | "link" | "booking" | "stage" | "course" | "product" | "app" | "date" | null;
@@ -40,6 +40,8 @@ export const TRIGGER_INFO: Record<TriggerType, { label: string; event: string | 
   course_finished: { label: "They finish a course", event: "outbound.course_finished", option: "course", any: "Any course" },
   bought: { label: "They buy something", event: "outbound.order_paid", option: "product", any: "Any product" },
   left_order: { label: "They start to pay but don't finish", event: "outbound.order_left", option: "product", any: "Any product" },
+  pay_failed: { label: "Their monthly or yearly payment fails", event: "outbound.payment_late", option: "product", any: "Any product" },
+  sub_ended: { label: "Their subscription ends", event: "outbound.subscription_ended", option: "product", any: "Any product" },
   app: { label: "Another app sends them in", event: "outbound.app_in", option: "app", any: "Any app" },
   report: { label: "They open their website report", event: "outbound.report_opened", option: null, any: "" },
   date: { label: "A date comes up", event: null, option: "date", any: "Choose a date" },

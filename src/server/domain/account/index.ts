@@ -1,7 +1,7 @@
 import "server-only";
 import { and, eq, ne, sql } from "drizzle-orm";
 import { systemDb } from "@/server/db/client";
-import { account, files, memberships, organizations, platformAudit, roles, session, user } from "@/server/db/schema";
+import { account, files, memberships, organizations, outboundSubscriptions, platformAudit, roles, session, user } from "@/server/db/schema";
 import { billingProvider, billingReady } from "@/server/integrations/billing";
 import { storage } from "@/server/integrations/storage";
 import type { Actor } from "../_core/actor";
@@ -52,6 +52,9 @@ async function removeBusiness(orgId: string, byUserId: string, how: string) {
   const db = systemDb();
   const [o] = await db.select().from(organizations).where(eq(organizations.id, orgId));
   if (!o) return;
+  // The shop's own customers would go on paying Stripe with nothing left here to stop it.
+  const [{ paying }] = await db.select({ paying: sql<number>`count(*)::int` }).from(outboundSubscriptions).where(and(eq(outboundSubscriptions.organizationId, orgId), ne(outboundSubscriptions.status, "ended"), eq(outboundSubscriptions.stopping, false)));
+  if (paying) throw precondition(`${paying === 1 ? "Somebody still pays" : `${paying} people still pay`} ${o.name} every month or year through its shop. Stop that first, under Outbound, Shop, Subscriptions, so nobody is charged for something that's gone.`);
   // Stop the Squall subscription first, so nobody is charged for a business that's gone.
   if (o.billingSubscriptionId && (await billingReady())) {
     const p = billingProvider();

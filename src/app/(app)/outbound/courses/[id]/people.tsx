@@ -17,7 +17,7 @@ import { formatInTz } from "@/lib/dates";
 import { useRun } from "@/lib/use-run";
 import { addPersonAction, emailLinkAction, newLinkAction, removePersonAction } from "../actions";
 
-export type Person = { id: string; name: string; email: string | null; prospectId: string | null; source: string; url: string | null; business: string | null; joinedAt: string; lastSeenAt: string | null; completedAt: string | null; done: number; lessons: { id: string; doneAt: string | null; score: number | null; tries: number }[] };
+export type Person = { id: string; name: string; email: string | null; prospectId: string | null; source: string; url: string | null; /** They stopped paying, so their link is off. */ ended: boolean; business: string | null; joinedAt: string; lastSeenAt: string | null; completedAt: string | null; done: number; lessons: { id: string; doneAt: string | null; score: number | null; tries: number }[] };
 type Added = { id: string; name: string; url: string };
 
 export function People({ courseId, live, people, total, sections, tz, canEdit, canEmail }: { courseId: string; live: boolean; people: Person[]; total: number; sections: Section[]; tz: string; canEdit: boolean; canEmail: boolean }) {
@@ -68,6 +68,7 @@ export function People({ courseId, live, people, total, sections, tz, canEdit, c
                     <span className="block truncate font-medium">{p.name}</span>
                   )}
                   <span className="block truncate text-[12.5px] text-muted-foreground">{p.business ?? p.email ?? "No email"}</span>
+                  {p.ended && <span className="block text-[12.5px] text-muted-foreground">Stopped paying, so it&apos;s closed for them</span>}
                 </TD>
                 <TD className="w-full min-w-28">
                   <span className="flex items-center gap-2.5">

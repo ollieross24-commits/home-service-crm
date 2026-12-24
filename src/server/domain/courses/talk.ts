@@ -233,7 +233,7 @@ async function tellAuthor(rootId: string, by: string | null) {
   try {
     const db = systemDb() as unknown as Tx;
     const [r] = await db.select({ root: T, m: M, c: C }).from(T).innerJoin(M, eq(M.id, T.memberId)).innerJoin(C, eq(C.id, T.courseId)).where(eq(T.id, rootId));
-    if (!r || r.m.id === by || !r.root.shownAt || r.root.goneAt || !r.c.live || !r.c.talk) return;
+    if (!r || r.m.endedAt || r.m.id === by || !r.root.shownAt || r.root.goneAt || !r.c.live || !r.c.talk) return;
     if (!(r.m.talkAlerts ?? !!r.m.userId)) return;
     const org = await liveAgency(db, r.c.organizationId);
     if (!org) return;

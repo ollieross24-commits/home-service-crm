@@ -7,7 +7,7 @@ import { Outline } from "@/components/learn/outline";
 import { buttonVariants } from "@/components/ui/button";
 import { formatInTz } from "@/lib/dates";
 import { cn } from "@/lib/utils";
-import { learnerCourse } from "@/server/domain/courses/learn";
+import { endedPlace, learnerCourse } from "@/server/domain/courses/learn";
 import { BackToSquall, Seen } from "./parts";
 
 type Props = { params: Promise<{ token: string }> };
@@ -21,7 +21,21 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function LearnerCoursePage({ params }: Props) {
   const { token } = await params;
   const c = await learnerCourse(token);
-  if (!c) notFound();
+  if (!c) {
+    const e = await endedPlace(token);
+    if (!e) notFound();
+    return (
+      <LearnFrame org={e.org} aside={null}>
+        <main className="mx-auto w-full max-w-[1000px] px-5 py-10 sm:px-8 sm:py-14">
+          <LearnTitle big>{e.title}</LearnTitle>
+          <p className="mt-4 max-w-[40rem] text-[17px] leading-relaxed text-muted-foreground">
+            Your place ended when the payments for it stopped. What you did is kept, so you can go on where you left off if you order it again.
+            {e.email && <> Questions? Write to <a href={`mailto:${e.email}`} className="underline underline-offset-4">{e.email}</a>.</>}
+          </p>
+        </main>
+      </LearnFrame>
+    );
+  }
   const base = `/learn/c/${token}`;
   const all = c.sections.flatMap((s) => s.lessons);
   const next = all.find((l) => l.id === c.next);

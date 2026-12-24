@@ -20,6 +20,21 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-subscriptions",
+    date: "2026-12-24",
+    title: "Get paid every month",
+    summary: "Set a product to be paid every month or year, and the buyer's card is charged by itself each time.",
+    items: [
+      "Let it run until they stop, or split one price into a number of payments.",
+      "Buyers change their card or stop on their own order page, without writing to you.",
+      "Every payment makes its own invoice and receipt.",
+      "If a card is declined, the buyer gets an email with a link to change it, and you get an alert.",
+      "A course that's paid monthly closes when the payments end, and opens again where they left off if they come back.",
+      "See who pays, what comes in each month and who is late under Subscriptions in your shop.",
+    ],
+    href: "/outbound/shop",
+  },
+  {
     id: "2026-12-paid-bookings",
     date: "2026-12-24",
     title: "Get paid when they book",

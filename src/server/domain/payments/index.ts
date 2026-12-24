@@ -277,6 +277,11 @@ async function applyEvent(ev: ProviderEvent, account: string | null): Promise<st
     return o?.id ?? null;
   }
 
+  if (ev.kind === "subscription.changed") {
+    const { syncByRef } = await import("../outbound/subscriptions");
+    return syncByRef(ev.subscriptionRef, account);
+  }
+
   if (ev.kind === "terminal.sale") {
     const orgId = await orgForStripeAccount(account);
     if (!orgId) return null;
@@ -293,7 +298,7 @@ async function applyEvent(ev: ProviderEvent, account: string | null): Promise<st
   if (ev.kind === "payment.succeeded" && ev.orderId) {
     // Something bought in the agency's shop. Its invoice is made now that it's paid.
     const { completeOrder } = await import("../outbound/orders");
-    return completeOrder({ orderId: ev.orderId, account, paymentRef: ev.paymentRef, checkoutRef: ev.checkoutRef, amountCents: ev.amountCents, currency: ev.currency, at: ev.at });
+    return completeOrder({ orderId: ev.orderId, subscriptionRef: ev.subscriptionRef ?? null, account, paymentRef: ev.paymentRef, checkoutRef: ev.checkoutRef, amountCents: ev.amountCents, currency: ev.currency, at: ev.at });
   }
 
   if (ev.kind === "payment.succeeded" || ev.kind === "payment.failed") {

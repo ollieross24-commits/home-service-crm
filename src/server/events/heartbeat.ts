@@ -20,7 +20,9 @@ export async function runTimed(now = new Date()) {
   const messages = await processDueMessages(now);
   const posts = await processDuePosts(now);
   const reports = await processReportMail(now);
-  // Last, because it waits for other people's servers.
+  // Last, because these wait for other people's servers.
+  const { syncDue } = await import("@/server/domain/outbound/subscriptions");
+  await syncDue(now);
   return { runs, messages, posts, reports, calendars: await refreshCalendars({ olderThan: 10 * 60_000 }, now) };
 }
 
