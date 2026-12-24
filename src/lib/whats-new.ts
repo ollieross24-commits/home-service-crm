@@ -20,6 +20,18 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-ready-messages",
+    date: "2026-12-24",
+    title: "Emails and texts to start from",
+    summary: "Pick a ready-made message for a first contact, a follow-up, a no-show, a proposal or a new client.",
+    items: [
+      "You find them under Start from a message, wherever you write to prospects.",
+      "Your booking page is already in the ones that ask for a call.",
+      "Wrote a good one yourself? Save it to use again without leaving the message.",
+    ],
+    href: "/outbound/messages",
+  },
+  {
     id: "2026-12-meeting-together",
     date: "2026-12-24",
     title: "Meetings with several of you",

@@ -12,7 +12,7 @@ test("write to a prospect, schedule one, send to many and see a tap", async ({ p
 
   await page.goto(`/outbound/prospects/${p.id}`);
   await page.getByRole("button", { name: "Email", exact: true }).click();
-  await page.getByLabel("Use a saved message").selectOption({ label: "A quick idea for {{company}}" });
+  await page.getByLabel("Start from a message").selectOption({ label: "A quick idea for {{company}}" });
   await expect(page.getByLabel("Subject")).toHaveValue("A quick idea for {{company}}");
   await page.getByLabel("Insert a detail").selectOption({ label: "Their city" });
   await shot(page, "messages-compose");

@@ -415,4 +415,5 @@ Maps every requirement in the Master Build Prompt to a status. Statuses: Not sta
 | OB31 | Outbound (agency only) | Paid bookings: a price, tax and cancel terms on a booking page, the time held while somebody pays, receipt and paid invoice, late payments flagged, refunds by hand | Tested (Stripe and email simulated) |
 | OB32 | Outbound (agency only) | Subscriptions: products paid monthly or yearly, or in a fixed number of payments, with receipts, declined cards, changing the card or stopping from the order page, courses that close and reopen, a list with monthly income | Tested (Stripe and email simulated) |
 | OB33 | Outbound (agency only) | Meetings with several hosts: times when everybody is free, one meeting on the list, all of them alerted, paid holds, moves and cancellations for everybody | Tested (email simulated) |
+| OB34 | Outbound (agency only) | Ready-made emails and texts in every message box, with the booking page filled in; undo when one replaces your own words; save your own to use again | Tested |
 | OB12 | AI drafts | Free reply drafts and prospect summaries through the business's own Cloudflare account | Tested |

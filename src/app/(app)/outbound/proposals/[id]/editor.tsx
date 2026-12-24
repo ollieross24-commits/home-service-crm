@@ -354,7 +354,7 @@ function SendDialog({ id, prospect: who, url, title, status, templates, extras, 
       <DialogContent size="lg" title={status === "sent" ? "Send it again" : `Send to ${who.contactName ?? who.company}`} description={status === "sent" ? undefined : "Their deal moves to the proposal stage with this price on it."}>
         <DialogBody className="space-y-4">
           <ChannelTabs value={v.channel} onChange={(channel) => setV({ ...v, channel, body: channel === "sms" ? `Hi {{first_name}}, here's the proposal from {{my_company}}: ${url}` : v.body })} allow={["email", "sms"]} />
-          {block ? <Alert tone="info">{block} You can still copy the link and share it yourself.</Alert> : <MessageFields id="pp-msg" v={v} set={setV} templates={templates} extras={extras} rows={v.channel === "email" ? 10 : 4} />}
+          {block ? <Alert tone="info">{block} You can still copy the link and share it yourself.</Alert> : <MessageFields id="pp-msg" ready={false} v={v} set={setV} templates={templates} extras={extras} rows={v.channel === "email" ? 10 : 4} />}
         </DialogBody>
         <DialogFooter>
           <Button variant="secondary" loading={pending} onClick={() => run(() => sendProposalAction(id!, null), (r) => { void copyText(url, "Link"); done(r); })}>

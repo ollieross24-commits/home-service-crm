@@ -1,14 +1,17 @@
 "use client";
 import { useRef, useState } from "react";
 import { SquareMousePointer } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { MESSAGE_TAGS, buttonText } from "@/lib/outbound-messages";
+import { readyMessages } from "@/lib/ready-messages";
 import { isoToLocalInput, localInputToIso } from "@/lib/tz-input";
 import { useRun } from "@/lib/use-run";
 import { cn } from "@/lib/utils";
 import type { EmailPreview } from "@/server/domain/outbound";
+import { saveScriptAction } from "./actions";
 import { previewEmailAction } from "./message-actions";
 import { SeenEmail } from "./seen-email";
 
@@ -30,9 +33,10 @@ export function ChannelTabs({ value, onChange, allow = ["sms", "email"] }: { val
 }
 
 /** Saved message, subject, words, buttons and fill-ins, and how an email will look. `auto` is for emails that go out by themselves, which follow the business's look. */
-export function MessageFields({ id, v, set, templates, extras, rows = 5, actions, underSubject, auto = false }: { auto?: boolean; underSubject?: React.ReactNode; id: string; v: Words; set: (v: Words) => void; templates: Template[]; extras: Extras; rows?: number; actions?: React.ReactNode }) {
+export function MessageFields({ id, v, set, templates, extras, rows = 5, actions, underSubject, auto = false, ready: ready_ = true }: { auto?: boolean; /** Offer the ready-made ones, and saving this one. Not where the message has to carry a link of its own. */ ready?: boolean; underSubject?: React.ReactNode; id: string; v: Words; set: (v: Words) => void; templates: Template[]; extras: Extras; rows?: number; actions?: React.ReactNode }) {
   const body = useRef<HTMLTextAreaElement>(null);
   const mine = templates.filter((t) => t.kind === (v.channel === "email" ? "email" : "text"));
+  const ready = ready_ ? readyMessages(v.channel, extras.books[0]?.key ?? null) : [];
   const [making, setMaking] = useState(false);
   /** The preview, and the words it was made from: once those change it's out of date. */
   const [seen, setSeen] = useState<(EmailPreview & { of: string }) | null>(null);
@@ -46,6 +50,16 @@ export function MessageFields({ id, v, set, templates, extras, rows = 5, actions
       body.current?.setSelectionRange(at, at);
     });
   };
+  /** Puts a message in the box. What was there can come back. */
+  const start = (m: { subject: string; body: string }) => {
+    const before = v;
+    set({ ...v, subject: v.channel === "email" ? m.subject : v.subject, body: m.body });
+    if (before.body.trim() && before.body !== m.body && !mine.some((t) => t.body === before.body) && !ready.some((r) => r.body === before.body)) toast("Your own words were replaced", { action: { label: "Undo", onClick: () => set(before) } });
+  };
+  const saving = useRun();
+  const title = (v.channel === "email" ? v.subject : v.body.replace(/\s+/g, " ").slice(0, 60)).trim();
+  // Only words of their own, and only once.
+  const save = ready_ && !!title && !!v.body.trim() && !mine.some((t) => t.body.trim() === v.body.trim()) && !ready.some((r) => r.body === v.body);
   // A button needs a line of its own.
   const putButton = (text: string) => {
     const before = v.body.slice(0, body.current?.selectionEnd ?? v.body.length).trimEnd();
@@ -66,21 +80,36 @@ export function MessageFields({ id, v, set, templates, extras, rows = 5, actions
         <Textarea ref={body} id={`${id}-body`} rows={rows} value={v.body} onChange={(e) => set({ ...v, body: e.target.value })} maxLength={v.channel === "sms" ? 1000 : 10_000} />
       </Field>
       <div className="flex flex-wrap items-center gap-2">
-        {mine.length > 0 && (
+        {(mine.length > 0 || ready.length > 0) && (
           <Select
-            aria-label="Use a saved message"
-            className="h-8 w-auto max-w-48 text-[13px]"
+            aria-label="Start from a message"
+            className="h-8 w-52 text-[13px]"
             value=""
             onChange={(e) => {
               const t = mine.find((x) => x.id === e.target.value);
-              if (t) set({ ...v, subject: v.channel === "email" ? t.title : v.subject, body: t.body });
+              const r = ready.find((x) => x.name === e.target.value);
+              if (t) start({ subject: t.title, body: t.body });
+              else if (r) start(r);
             }}
           >
-            <option value="">Saved messages</option>
-            {mine.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.title}
-              </option>
+            <option value="">Start from a message</option>
+            {mine.length > 0 && (
+              <optgroup label="Saved by you">
+                {mine.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.title}
+                  </option>
+                ))}
+              </optgroup>
+            )}
+            {[...new Set(ready.map((r) => r.group))].map((g) => (
+              <optgroup key={g} label={g}>
+                {ready.filter((r) => r.group === g).map((r) => (
+                  <option key={r.name} value={r.name}>
+                    {r.name}
+                  </option>
+                ))}
+              </optgroup>
             ))}
           </Select>
         )}
@@ -111,6 +140,11 @@ export function MessageFields({ id, v, set, templates, extras, rows = 5, actions
               Preview
             </Button>
           </>
+        )}
+        {save && (
+          <Button type="button" size="sm" variant="ghost" loading={saving.pending} onClick={() => saving.run(() => saveScriptAction(null, v.channel === "email" ? "email" : "text", title, v.body))}>
+            Save to use again
+          </Button>
         )}
         {actions}
         {v.channel === "sms" && v.body.length > 0 && <span className="ml-auto text-[12.5px] tabular-nums text-muted-foreground">{v.body.length} characters</span>}
