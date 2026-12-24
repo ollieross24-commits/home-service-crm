@@ -43,6 +43,15 @@ export async function bulkAction(target: o.Target, change: o.BulkChange): Promis
     return st;
   });
 }
+export async function startImportAction(v: Parameters<typeof o.startImport>[1]): Promise<ActionState> {
+  return safeAction(async () => fromResult(await o.startImport(await requireActor(), v)));
+}
+export async function importRowsAction(id: string, from: number, rows: string[][]): Promise<ActionState> {
+  return safeAction(async () => fromResult(await o.importRows(await requireActor(), { id, from, rows })));
+}
+export async function undoImportAction(id: string): Promise<ActionState> {
+  return safeAction(async () => fromResult(await o.undoImport(await requireActor(), { id }), undefined, ["/outbound", "/outbound/prospects", "/outbound/prospects/import"]));
+}
 type PersonForm = { id?: string; prospectId: string; name: string; title: string; phone: string; email: string; dnc: boolean };
 export async function savePersonAction(v: PersonForm): Promise<ActionState> {
   return safeAction(async () => fromResult(await o.savePerson(await requireActor(), v), v.id ? "Saved" : `${v.name.trim()} added`, one(v.prospectId)));

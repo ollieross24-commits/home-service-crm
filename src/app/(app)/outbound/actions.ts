@@ -1,7 +1,7 @@
 "use server";
 import { after } from "next/server";
 import { requireActor } from "@/server/auth/context";
-import { addProspect, archiveList, clearLooseFiles, createList, deleteProspect, deleteScript, importProspects, logCall, saveScript, seedScriptsIfEmpty, setProspectDnc, setProspectStage, updateProspect } from "@/server/domain/outbound";
+import { addProspect, archiveList, clearLooseFiles, createList, deleteProspect, deleteScript, logCall, saveScript, seedScriptsIfEmpty, setProspectDnc, setProspectStage, updateProspect } from "@/server/domain/outbound";
 import { fromResult, safeAction } from "@/server/actions/run";
 import type { ActionState } from "@/lib/action-state";
 import type { Outcome, Stage } from "@/lib/outbound";
@@ -31,18 +31,6 @@ export async function setStageAction(id: string, stage: Stage, deal?: { setupFee
 
 export async function setDncAction(id: string, dnc: boolean): Promise<ActionState> {
   return safeAction(async () => fromResult(await setProspectDnc(await requireActor(), { id, dnc }), dnc ? "Marked do not call" : "Removed from do not call", ["/outbound", "/outbound/prospects", `/outbound/prospects/${id}`]));
-}
-
-export async function importAction(csv: string, listId: string): Promise<ActionState> {
-  return safeAction(async () => {
-    const res = await importProspects(await requireActor(), { csv, listId });
-    const st = fromResult(res, undefined, ["/outbound", "/outbound/prospects"]);
-    if (res.ok) {
-      const { added, duplicates, skipped } = res.data;
-      st.message = [`${added} added`, duplicates ? `${duplicates} already on your list` : null, skipped ? `${skipped} skipped (no business name)` : null].filter(Boolean).join(", ");
-    }
-    return st;
-  });
 }
 
 export async function logCallAction(prospectId: string, outcome: Outcome, note: string, callbackAt: string | null, deal?: { setupFee?: string; monthly?: string }): Promise<ActionState> {

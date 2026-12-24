@@ -24,6 +24,32 @@ export const outboundLists = pgTable(
   (t) => [index("outbound_lists_org_idx").on(t.organizationId, t.archived)],
 );
 
+/** A contact list somebody brought in: what its columns mean, and how it went. The rows arrive in batches. */
+export const outboundImports = pgTable(
+  "outbound_imports",
+  {
+    id: id(),
+    organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+    userId: uuid("user_id").references(() => user.id, { onDelete: "set null" }),
+    /** The file's name. */
+    name: text("name").notNull(),
+    /** Where each column goes, in order (src/lib/prospect-import.ts). "" leaves it out. */
+    columns: jsonb("columns").$type<string[]>().notNull(),
+    listId: uuid("list_id").references(() => outboundLists.id, { onDelete: "set null" }),
+    tags: text("tags").array().notNull().default([]),
+    /** Fill in what's missing on prospects already on file, instead of leaving them alone. */
+    fill: boolean("fill").notNull().default(false),
+    /** Rows with the same business name are people at one prospect. */
+    together: boolean("together").notNull().default(false),
+    counts: jsonb("counts").$type<Record<string, number>>().notNull().default({}),
+    /** When the last rows came in. Undoing leaves whatever happened after. */
+    rowsAt: tstz("rows_at").notNull().defaultNow(),
+    undoneAt: tstz("undone_at"),
+    ...timestamps(),
+  },
+  (t) => [index("outbound_imports_org_idx").on(t.organizationId, t.createdAt)],
+);
+
 export const outboundProspects = pgTable(
   "outbound_prospects",
   {
@@ -73,9 +99,12 @@ export const outboundProspects = pgTable(
     /** Do not call: the dialer never offers them and the call button is replaced by a warning. */
     dnc: boolean("dnc").notNull().default(false),
     ownerId: uuid("owner_id").references(() => user.id, { onDelete: "set null" }),
+    /** The contact list they came in with, so an import can be undone. */
+    importId: uuid("import_id").references(() => outboundImports.id, { onDelete: "set null" }),
     ...timestamps(),
   },
   (t) => [
+    index("outbound_prospects_import_idx").on(t.importId),
     index("outbound_prospects_org_stage_idx").on(t.organizationId, t.stage),
     index("outbound_prospects_next_idx").on(t.organizationId, t.nextCallAt),
     index("outbound_prospects_phone_idx").on(t.organizationId, t.phone),

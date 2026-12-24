@@ -1,17 +1,17 @@
 "use client";
-import { useRef, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Download, FileUp, ListPlus, MoreHorizontal, Plus, SlidersHorizontal, Users } from "lucide-react";
 import { toast } from "sonner";
 import { Alert } from "@/components/ui/misc";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogContent, DialogFooter } from "@/components/ui/dialog";
 import { Dropdown, DropdownContent, DropdownItem, DropdownTrigger } from "@/components/ui/dropdown";
 import { Field } from "@/components/ui/field";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { TIMEZONE_OPTIONS } from "@/lib/timezones";
-import { parseCsv } from "@/lib/csv";
-import { addProspectAction, createListAction, importAction, type ProspectForm } from "../actions";
+import { addProspectAction, createListAction, type ProspectForm } from "../actions";
 import { FieldsDialog } from "./fields-dialog";
 import type { FieldDef } from "../rule-rows";
 
@@ -83,17 +83,13 @@ export function ProspectTools({ lists, fields, canCreate, canEdit, exportHref }:
   const router = useRouter();
   const [pending, start] = useTransition();
   const [adding, setAdding] = useState(false);
-  const [importing, setImporting] = useState(false);
   const [listing, setListing] = useState(false);
   const [managing, setManaging] = useState(false);
   const [draft, setDraft] = useState<ProspectForm>(EMPTY);
   const [errs, setErrs] = useState<Record<string, string[] | undefined>>({});
   const [msg, setMsg] = useState<string | null>(null);
-  const [csv, setCsv] = useState("");
-  const [listId, setListId] = useState("");
   const [listName, setListName] = useState("");
   const [listNiche, setListNiche] = useState("");
-  const file = useRef<HTMLInputElement>(null);
   if (!canCreate) return null;
 
   const add = () =>
@@ -110,36 +106,6 @@ export function ProspectTools({ lists, fields, canCreate, canEdit, exportHref }:
         setErrs(r.fieldErrors ?? {});
         setMsg(r.message ?? null);
       }
-    });
-  // Big lists go up in batches so no single request is too large; each batch carries the header row.
-  const doImport = () =>
-    start(async () => {
-      const table = parseCsv(csv).filter((r) => r.some((c) => c.trim()));
-      if (table.length < 2) {
-        setMsg("Add a header row and at least one prospect.");
-        return;
-      }
-      const quote = (c: string) => `"${c.replace(/"/g, '""')}"`;
-      const [head, ...body] = table;
-      const total = { added: 0, duplicates: 0, skipped: 0 };
-      for (let i = 0; i < body.length; i += 1500) {
-        const text = [head, ...body.slice(i, i + 1500)].map((r) => r.map(quote).join(",")).join("\n");
-        const r = await importAction(text, listId);
-        if (!r.ok) {
-          setMsg(`${r.message ?? "Couldn't import that."}${total.added ? ` (${total.added} were added before it stopped.)` : ""}`);
-          if (total.added) router.refresh();
-          return;
-        }
-        const d = r.data as typeof total;
-        total.added += d.added;
-        total.duplicates += d.duplicates;
-        total.skipped += d.skipped;
-      }
-      toast.success([`${total.added} added`, total.duplicates ? `${total.duplicates} already on your list` : null, total.skipped ? `${total.skipped} skipped (no business name)` : null].filter(Boolean).join(", "));
-      setImporting(false);
-      setCsv("");
-      setMsg(null);
-      router.refresh();
     });
   const makeList = () =>
     start(async () => {
@@ -160,9 +126,9 @@ export function ProspectTools({ lists, fields, canCreate, canEdit, exportHref }:
         <Button onClick={() => { setMsg(null); setAdding(true); }}>
           <Plus /> Add prospect
         </Button>
-        <Button variant="secondary" onClick={() => { setMsg(null); setImporting(true); }}>
-          <FileUp /> Import CSV
-        </Button>
+        <Link href="/outbound/prospects/import" className={buttonVariants({ variant: "secondary" })}>
+          <FileUp /> Import a list
+        </Link>
         <Dropdown>
           <DropdownTrigger asChild>
             <Button variant="secondary" size="icon" aria-label="More">
@@ -208,51 +174,6 @@ export function ProspectTools({ lists, fields, canCreate, canEdit, exportHref }:
             </Button>
             <Button onClick={add} loading={pending}>
               Add prospect
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={importing} onOpenChange={setImporting}>
-        <DialogContent title="Import prospects" description="A CSV with a header row. Columns it understands: Company, Contact, Title, Phone, Email, Website, City, State or Province, Niche. Numbers you already have are skipped.">
-          <DialogBody>
-            {msg && <Alert tone="danger">{msg}</Alert>}
-            <Field label="Add to list" htmlFor="imp-list">
-              <Select id="imp-list" value={listId} onChange={(e) => setListId(e.target.value)}>
-                <option value="">No list</option>
-                {lists.map((l) => (
-                  <option key={l.id} value={l.id}>
-                    {l.name}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <input
-              ref={file}
-              type="file"
-              accept=".csv,text/csv,text/plain"
-              className="sr-only"
-              aria-label="Choose a CSV file"
-              onChange={async (e) => {
-                const f = e.target.files?.[0];
-                if (!f) return;
-                if (f.size > 20_000_000) setMsg("That file is over 20 MB. Split it into smaller files.");
-                else setCsv(await f.text());
-              }}
-            />
-            <Button type="button" variant="secondary" onClick={() => file.current?.click()}>
-              <FileUp /> Choose a file
-            </Button>
-            <Field label="Or paste the rows here" htmlFor="imp-csv">
-              <Textarea id="imp-csv" value={csv} onChange={(e) => setCsv(e.target.value)} rows={7} placeholder={"Company,Contact,Phone,City,State\nIsland HVAC,Dana Smith,902-555-0142,Charlottetown,PE"} />
-            </Field>
-          </DialogBody>
-          <DialogFooter>
-            <Button variant="secondary" onClick={() => setImporting(false)}>
-              Cancel
-            </Button>
-            <Button onClick={doImport} loading={pending} disabled={!csv.trim()}>
-              Import
             </Button>
           </DialogFooter>
         </DialogContent>

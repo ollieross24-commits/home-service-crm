@@ -149,6 +149,17 @@ export type OutboundField = Awaited<ReturnType<typeof fieldsIn>>[number];
 
 export const listFields = (actor: Actor) => agencyQuery(actor, "leads.view", (tx) => fieldsIn(tx, actor.organizationId));
 
+/** Makes one of the business's own fields and gives back its key, which never changes after. */
+export async function addField(tx: Tx, organizationId: string, v: { label: string; type: (typeof FIELD_TYPES)[number]; options: string[] }) {
+  const taken = new Set((await tx.select({ key: outboundFields.key }).from(outboundFields).where(eq(outboundFields.organizationId, organizationId))).map((r) => r.key));
+  if (taken.size >= 60) throw precondition("You have 60 fields. Remove one first.");
+  const base = slugify(v.label).replace(/-/g, "_").replace(/[^a-z0-9_]/g, "").slice(0, 32) || "field";
+  let key = base;
+  for (let i = 2; taken.has(key); i++) key = `${base}_${i}`;
+  const [row] = await tx.insert(outboundFields).values({ organizationId, key, label: v.label, type: v.type, options: v.type === "select" ? v.options : [], sortOrder: taken.size }).returning({ id: outboundFields.id, key: outboundFields.key });
+  return row;
+}
+
 export const saveField = defineCommand({
   name: "outbound.saveField",
   permission: "leads.edit",
@@ -162,13 +173,7 @@ export const saveField = defineCommand({
       if (!res.length) throw notFound("Field");
       return res[0];
     }
-    const taken = new Set((await tx.select({ key: outboundFields.key }).from(outboundFields).where(eq(outboundFields.organizationId, actor.organizationId))).map((r) => r.key));
-    if (taken.size >= 60) throw precondition("You have 60 fields. Remove one first.");
-    const base = slugify(v.label).replace(/-/g, "_").replace(/[^a-z0-9_]/g, "").slice(0, 32) || "field";
-    let key = base;
-    for (let i = 2; taken.has(key); i++) key = `${base}_${i}`;
-    const [row] = await tx.insert(outboundFields).values({ organizationId: actor.organizationId, key, label: v.label, type: v.type, options: v.type === "select" ? v.options : [], sortOrder: taken.size }).returning({ id: outboundFields.id });
-    return row;
+    return { id: (await addField(tx, actor.organizationId, v)).id };
   },
 });
 

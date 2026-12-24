@@ -1,6 +1,14 @@
 // Minimal RFC 4180 CSV reader/writer.
 
-export function parseCsv(text: string): string[][] {
+/** What separates the columns. Rows pasted from a spreadsheet have tabs, and some exports use semicolons. */
+export function guessDelimiter(text: string): "," | ";" | "\t" {
+  const head = text.replace(/^\uFEFF/, "").split(/\r?\n/).find((l) => l.trim()) ?? "";
+  const bare = head.replace(/"(?:[^"]|"")*"/g, "");
+  const n = (d: string) => bare.split(d).length;
+  return n("\t") > 1 ? "\t" : n(";") > n(",") ? ";" : ",";
+}
+
+export function parseCsv(text: string, delimiter = ","): string[][] {
   const rows: string[][] = [];
   let row: string[] = [];
   let field = "";
@@ -16,7 +24,7 @@ export function parseCsv(text: string): string[][] {
         } else inQuotes = false;
       } else field += c;
     } else if (c === '"') inQuotes = true;
-    else if (c === ",") {
+    else if (c === delimiter) {
       row.push(field);
       field = "";
     } else if (c === "\n" || c === "\r") {

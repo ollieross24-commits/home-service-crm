@@ -2,11 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { systemDb } from "@/server/db/client";
 import { conversations, domainEvents, organizations, outboundMessages, outboundPeople, outboundProspects } from "@/server/db/schema";
-import { addProspect, cancelMessage, deletePerson, dialerQueue, exportProspects, importProspects, makeMain, mergeProspects, messageProspect, prospectDetail, savePerson, setConsent, setProspectDnc, stopEmails, stopInfo } from "@/server/domain/outbound";
+import { addProspect, cancelMessage, deletePerson, dialerQueue, exportProspects, makeMain, mergeProspects, messageProspect, prospectDetail, savePerson, setConsent, setProspectDnc, stopEmails, stopInfo } from "@/server/domain/outbound";
 import { audienceSql } from "@/server/domain/outbound/contacts";
 import { handleSmsEvent, saveNumber, sendSms } from "@/server/domain/inbox";
 import { setSmsProviderForTests, type SmsEvent, type SmsProvider } from "@/server/integrations/sms";
 import { createAgency } from "../support/agency";
+import { bringIn } from "../support/import";
 
 const mail = vi.hoisted(() => ({ sent: [] as { to: string; text?: string; headers?: Record<string, string> }[] }));
 vi.mock("resend", () => ({ Resend: class { emails = { send: async (m: (typeof mail.sent)[number]) => (mail.sent.push(m), { data: { id: `re_${Math.random()}` }, error: null }) }; } }));
@@ -60,7 +61,7 @@ describe("other people at a prospect", () => {
     expect(q.others).toMatchObject([{ name: "Moe H", phone: moe.phone }]);
     // Their number is taken, for one more prospect and for an import.
     await expect(s.add({ company: "Twin", phone: moe.phone })).rejects.toThrow(/Harbour Roofing already has/);
-    expect(await importProspects.orThrow(s.actor, { csv: `Company,Phone\nTwin,${moe.phone}` })).toMatchObject({ added: 0, duplicates: 1 });
+    expect((await bringIn(s.actor, `Company,Phone\nTwin,${moe.phone}`)).counts).toMatchObject({ added: 0, already: 1 });
     await savePerson.orThrow(s.actor, { id: moe.id, prospectId: id, name: "Moe H", phone: moe.phone, dnc: true });
     expect((await dialerQueue(s.actor)).find((x) => x.id === id)!.others).toEqual([]);
     await deletePerson.orThrow(s.actor, { id: moe.id });

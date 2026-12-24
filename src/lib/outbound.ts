@@ -143,44 +143,6 @@ const REGION_TZ: Record<string, string> = {
 };
 export const timezoneForRegion = (region: string | null | undefined) => (region ? REGION_TZ[region.trim().toUpperCase()] ?? null : null);
 
-// ---- CSV import ----
-
-export type ImportRow = { company: string; contactName: string | null; title: string | null; phone: string | null; email: string | null; website: string | null; city: string | null; region: string | null; niche: string | null };
-
-const HEADERS: Record<keyof ImportRow, string[]> = {
-  company: ["company", "company name", "business", "business name", "name", "organization"],
-  contactName: ["contact", "contact name", "owner", "owner name", "decision maker", "full name", "person"],
-  title: ["title", "job title", "role", "position"],
-  phone: ["phone", "phone number", "mobile", "tel", "telephone", "cell"],
-  email: ["email", "email address", "e-mail"],
-  website: ["website", "url", "site", "web"],
-  city: ["city", "town"],
-  region: ["state", "province", "region", "prov", "st"],
-  niche: ["niche", "industry", "category", "type"],
-};
-
-/** Reads a CSV (header row first) into prospects. Rows with no company name are reported, not guessed at. */
-export function readProspectRows(table: string[][]): { rows: ImportRow[]; skipped: number; missing: string | null } {
-  if (!table.length) return { rows: [], skipped: 0, missing: "The file is empty." };
-  const head = table[0].map((h) => h.trim().toLowerCase());
-  const col = {} as Record<keyof ImportRow, number>;
-  for (const k of Object.keys(HEADERS) as (keyof ImportRow)[]) col[k] = head.findIndex((h) => HEADERS[k].includes(h));
-  if (col.company < 0) return { rows: [], skipped: 0, missing: "Add a header row with a Company (or Business name) column." };
-  const rows: ImportRow[] = [];
-  let skipped = 0;
-  for (const r of table.slice(1)) {
-    if (!r.some((c) => c.trim())) continue;
-    const get = (k: keyof ImportRow) => (col[k] >= 0 ? (r[col[k]] ?? "").trim() || null : null);
-    const company = get("company");
-    if (!company) {
-      skipped++;
-      continue;
-    }
-    rows.push({ company, contactName: get("contactName"), title: get("title"), phone: get("phone"), email: get("email"), website: get("website"), city: get("city"), region: get("region"), niche: get("niche") });
-  }
-  return { rows, skipped, missing: null };
-}
-
 export const phoneKey = (p: string | null | undefined) => normalizePhone(p);
 
 // ---- Stats ----

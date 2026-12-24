@@ -20,6 +20,20 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-import-any-list",
+    date: "2026-12-24",
+    title: "Import any contact list",
+    summary: "Bring in a list from GoHighLevel or a spreadsheet, whatever its columns are called.",
+    items: [
+      "Say what each column is, including tags and your own fields, or make a new field on the spot.",
+      "Prospects you already have are left alone, or get their blanks filled in.",
+      "People at the same business end up on one prospect.",
+      "Changed your mind? Undo an import. Anybody you've worked with since stays.",
+      "The search at the top now finds prospects and the people there.",
+    ],
+    href: "/outbound/prospects/import",
+  },
+  {
     id: "2026-12-prospect-people",
     date: "2026-12-24",
     title: "Several people at one company",

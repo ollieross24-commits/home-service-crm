@@ -3,14 +3,13 @@ import { z } from "zod";
 import { TZDate } from "@date-fns/tz";
 import { addDays, startOfDay, subDays } from "date-fns";
 import { and, asc, desc, eq, gte, inArray, isNull, like, lte, ne, or, sql } from "drizzle-orm";
-import { outboundCalls, outboundDeals, outboundLists, outboundPeople, outboundProposals, outboundProspects, outboundScripts, outboundStages, tasks, user } from "@/server/db/schema";
+import { outboundCalls, outboundDeals, outboundLists, outboundProposals, outboundProspects, outboundScripts, outboundStages, tasks, user } from "@/server/db/schema";
 import { defineCommand, query } from "../_core/command";
 import type { Actor } from "../_core/actor";
 import { notFound, precondition } from "../_core/errors";
 import { moneyInput, optText } from "../_core/schemas";
 import { normalizePhone } from "@/lib/phone";
-import { parseCsv } from "@/lib/csv";
-import { OUTCOMES, STARTER_SCRIPTS, afterCall, callStats, bestHour, inCallingWindow, localHour, readProspectRows, timezoneForRegion, type Outcome, type Stage } from "@/lib/outbound";
+import { OUTCOMES, STARTER_SCRIPTS, afterCall, callStats, bestHour, inCallingWindow, localHour, timezoneForRegion, type Outcome, type Stage } from "@/lib/outbound";
 import { agencyQuery, assertAgency, assertList, getProspect } from "./gate";
 import { prospectDeals, setLifecycle } from "./deals";
 import { prospectMeetings } from "./bookings";
@@ -32,6 +31,7 @@ export * from "./contacts";
 export * from "./messages";
 export * from "./files";
 export * from "./people";
+export * from "./prospect-imports";
 export * from "./mail-look";
 export * from "./blog";
 export * from "./bookings";
@@ -98,14 +98,15 @@ export const updateProspect = defineCommand({
   name: "outbound.updateProspect",
   permission: "leads.edit",
   input: z.object({ id: z.uuid(), ...prospectFields }),
-  run: async ({ tx, actor }, { id, ...v }) => {
+  run: async ({ tx, actor }, { id, source, ...v }) => {
     await assertAgency(tx, actor);
     await assertList(tx, actor, v.listId);
     const phone = cleanPhone(v.phone);
     if (v.phone && !phone) throw precondition("That phone number needs 10 digits.");
     const res = await tx
       .update(outboundProspects)
-      .set({ ...v, phone, timezone: v.timezone ?? timezoneForRegion(v.region) })
+      // The form doesn't show where they came from, so leaving it out must not wipe it.
+      .set({ ...v, ...(source ? { source } : {}), phone, timezone: v.timezone ?? timezoneForRegion(v.region) })
       .where(and(eq(outboundProspects.id, id), eq(outboundProspects.organizationId, actor.organizationId)))
       .returning({ id: outboundProspects.id });
     if (!res.length) throw notFound("Prospect");
@@ -133,34 +134,6 @@ export const setProspectDnc = defineCommand({
     const set = v.dnc ? { dnc: true, stage: "lost", lostReason: "Do not call", nextCallAt: null } : { dnc: false };
     const res = await tx.update(outboundProspects).set(set).where(and(eq(outboundProspects.id, v.id), eq(outboundProspects.organizationId, actor.organizationId))).returning({ id: outboundProspects.id });
     if (!res.length) throw notFound("Prospect");
-  },
-});
-
-export const importProspects = defineCommand({
-  name: "outbound.import",
-  permission: "leads.create",
-  input: z.object({ csv: z.string().min(1, "Paste or choose a CSV").max(3_000_000), listId: z.union([z.uuid(), z.literal(""), z.null()]).optional().transform((v) => v || null) }),
-  run: async ({ tx, actor }, v) => {
-    await assertAgency(tx, actor);
-    await assertList(tx, actor, v.listId);
-    const { rows, skipped, missing } = readProspectRows(parseCsv(v.csv));
-    if (missing) throw precondition(missing);
-    const existing = await tx.select({ phone: outboundProspects.phone }).from(outboundProspects).where(and(eq(outboundProspects.organizationId, actor.organizationId), sql`${outboundProspects.phone} is not null`));
-    const others = await tx.select({ phone: outboundPeople.phone }).from(outboundPeople).where(and(eq(outboundPeople.organizationId, actor.organizationId), sql`${outboundPeople.phone} is not null`));
-    const seen = new Set([...existing, ...others].map((e) => e.phone));
-    const toAdd: (typeof outboundProspects.$inferInsert)[] = [];
-    let duplicates = 0;
-    for (const r of rows) {
-      const phone = normalizePhone(r.phone);
-      if (phone && seen.has(phone)) {
-        duplicates++;
-        continue;
-      }
-      if (phone) seen.add(phone);
-      toAdd.push({ organizationId: actor.organizationId, listId: v.listId, company: r.company.slice(0, 160), contactName: r.contactName, title: r.title, phone, email: r.email, website: r.website, city: r.city, region: r.region, niche: r.niche, timezone: timezoneForRegion(r.region), source: "CSV import", ownerId: actor.userId });
-    }
-    for (let i = 0; i < toAdd.length; i += 500) await tx.insert(outboundProspects).values(toAdd.slice(i, i + 500));
-    return { added: toAdd.length, duplicates, skipped };
   },
 });
 
