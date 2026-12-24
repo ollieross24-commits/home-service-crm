@@ -22,12 +22,18 @@ type Row = { id: string; title: string; startsAt: string; endsAt: string; how: s
 const HOW_ICON: Record<string, typeof Phone> = { phone: Phone, video: Video, in_person: MapPin };
 const STATE: Record<string, { label: string; tone: "success" | "danger" | "neutral" }> = { done: { label: "Showed up", tone: "success" }, no_show: { label: "No-show", tone: "danger" }, canceled: { label: "Canceled", tone: "neutral" } };
 
+/** "17:30" as "5:30 PM", like the rest of Squall. */
+const clock = (time: string) => {
+  const [h, m] = time.split(":").map(Number);
+  return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h % 24 < 12 ? "AM" : "PM"}`;
+};
+
 const span = (t: TypeRow) => {
   const open = DAYS.filter((d) => t.hours[d]?.length);
   const same = open.every((d) => JSON.stringify(t.hours[d]) === JSON.stringify(t.hours[open[0]]));
   const run = open.length > 2 && DAYS.indexOf(open.at(-1)!) - DAYS.indexOf(open[0]) === open.length - 1;
   const days = run ? `${DAY_LABEL[open[0]].slice(0, 3)} to ${DAY_LABEL[open.at(-1)!].slice(0, 3)}` : open.map((d) => DAY_LABEL[d].slice(0, 3)).join(", ");
-  return same && t.hours[open[0]]?.length === 1 ? `${days}, ${t.hours[open[0]]![0][0]} to ${t.hours[open[0]]![0][1]}` : days;
+  return same && t.hours[open[0]]?.length === 1 ? `${days}, ${clock(t.hours[open[0]]![0][0])} to ${clock(t.hours[open[0]]![0][1])}` : days;
 };
 
 export function BookingsView({ types, upcoming, past, owners, base, me, tz, canEdit }: { types: TypeRow[]; upcoming: Row[]; past: Row[]; owners: { id: string; name: string }[]; base: string; me: string; tz: string; canEdit: boolean }) {

@@ -383,3 +383,15 @@ Maps every requirement in the Master Build Prompt to a status. Statuses: Not sta
 | L6 | Lighting (P11) | Install/takedown pairing, light storage per house carried to next season, permanent systems with warranty | Tested |
 | N1 | Bins (P11) | Import pickup schedule (GeoJSON/CSV/ICS) or draw zones; holiday changes; clean date after pickup day; book from the list | Tested |
 | D1 | Detailing (P11) | Vehicles with size guessed from make/model; prices per size with step-up; condition extras; quote a vehicle; check-in checklist | Tested |
+| OB1 | Outbound (agency only) | Prospects: custom fields, tags, score, notes, to-dos, smart lists, bulk changes, merge, consent record | Tested |
+| OB2 | Outbound (agency only) | Pipelines with own stages, several deals per prospect, forecast | Tested |
+| OB3 | Outbound (agency only) | Email and text to one or many, templates, scheduling, tap counts, consent and quiet hours | Tested |
+| OB4 | Outbound (agency only) | Booking pages: hours, buffers, questions, reminders, move and cancel links, calendar file | Tested |
+| OB5 | Outbound (agency only) | Workflows: triggers, waits, checks, messages, tags, to-dos, ready-made ones | Tested |
+| OB6 | Outbound (agency only) | Landing pages and forms, embed code, ad and campaign tracking | Tested |
+| OB7 | Outbound (agency only) | Proposals: one-time and monthly prices, extras, online signing, customer and draft invoice | Tested |
+| OB8 | Outbound (agency only) | Reports: activity, funnel, sources, ads, team, messages, meetings, lost reasons | Tested |
+| OB9 | Outbound (agency only) | Client accounts: own plans and prices, templates, sign-up page, trials | Tested |
+| OB10 | Reviews | Star rating first, reasons and an alert below four stars, Google link always shown | Tested |
+| OB11 | Lead response | Missed call text back | Tested |
+| OB12 | AI drafts | Free reply drafts and prospect summaries through the business's own Cloudflare account | Tested |

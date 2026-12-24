@@ -28,7 +28,7 @@ test("AI drafts stay hidden until a free Cloudflare account is connected", async
   await page.getByLabel("Account ID").fill("not-an-id");
   await page.getByLabel("API token").fill("x".repeat(40));
   await page.getByRole("button", { name: "Connect", exact: true }).click();
-  await expect(page.getByText(/Account ID is 32 letters and numbers/)).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "Account ID is 32 letters and numbers" })).toBeVisible();
   await shot(page, "ai-connect");
   await page.keyboard.press("Escape");
 

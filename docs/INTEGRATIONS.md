@@ -11,7 +11,7 @@ Every integration shows its real connection status in Settings → Integrations 
 | Resend (email) | Planned | 1 | Account + DNS records on rosswashespei.ca |
 | Google Maps Platform | Planned | 2 / 7 | API key with billing enabled |
 | Google review link | Planned | 7 | Review URL (exists: business Google page) |
-| Claude API | Not planned | — | Removed: no AI in the app for now (owner decision) |
+| Claude API | Not planned | — | Removed: AI in the app has to be free (owner decision) |
 | Sentry | Planned | 9 | Optional |
 | Meta Lead Ads | Deferred | — | — |
 | QuickBooks | Removed | — | Replaced by built-in bookkeeping |
@@ -65,3 +65,9 @@ Claude vision on uploaded receipt → suggested vendor/date/amount/HST/category;
 - Cost guard: the free tier is 2,000,000 tiles a month. Each map view counts as 60 tiles in the platform-wide `platform_usage` table; once `ESRI_MONTHLY_TILE_CAP` (default 1,800,000) is reached, the measure screen falls back to the OpenStreetMap street map until the next month. Measuring still works on the street map, just with less detail.
 - With no key set, the street map is used and the screen says satellite isn't set up.
 - Lengths are computed in the browser and again on the server from the traced points (haversine distance), then corrected for roof pitch and arch shape; see `src/lib/lighting.ts`.
+
+## Cloudflare Workers AI (AI drafts)
+- Each business connects its own free Cloudflare account under Settings, Integrations. The account ID and token are stored encrypted.
+- On the Workers Free plan it stops for the day when the free allowance runs out, so there's no charge.
+- Used for reply drafts and prospect summaries only. Customer text is passed as material to read, never as instructions, and nothing is sent without a person.
+- **Unverified against live Cloudflare**: covered by simulated tests only.

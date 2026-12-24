@@ -20,7 +20,7 @@ Status: **Draft — awaiting owner approval** · Last updated: 2026-11-30
 | SMS / calls | Quo API | Owner already uses it. |
 | Email | Resend | Simple API, domain verification, webhooks. |
 | PDFs | @react-pdf/renderer | Estimates, invoices, agreements, job sheets, pay stubs. |
-| AI | None — no AI features in the app (owner decision, Dec 2026). | |
+| AI | Drafts only, through a free Cloudflare Workers AI account each business connects itself. A person sends every draft. | Owner decision, 2026-12-23: AI is fine only if it's free. |
 | Errors | Sentry | |
 | Tests | Vitest, pgTAP, Playwright | |
 

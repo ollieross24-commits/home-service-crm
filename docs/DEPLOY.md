@@ -64,4 +64,7 @@ database belongs to the platform owner and never pays.
   event/automation job once a day. Events still run straight after each action;
   only reminders and scheduled campaigns wait for the daily run. On Vercel Pro, set
   `/api/cron/events` back to `* * * * *`.
+- To keep timed messages on time without paying, have a free outside scheduler
+  (for example cron-job.org) request `https://<your address>/api/cron/events` every
+  5 minutes with the header `Authorization: Bearer <CRON_SECRET>`.
 - To deploy again after changes, push to `main`; the database updates itself.

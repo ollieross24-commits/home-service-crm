@@ -13,7 +13,7 @@
 | 9 | Stripe processing fees aren't fetched from the balance transaction yet. | Fees missing from expenses for card payments. | Add balance-transaction lookup on payment webhooks. |
 | 10 | Reports export CSV/JSON; native Excel (.xlsx) not yet. | CSV opens in Excel. | Add xlsx writer later if needed. |
 | 11 | Bank statement import & reconciliation UI not built (table exists). | Reconcile manually for now. | Phase 9 or on request. |
-| 12 | No automatic receipt reading; AI features are out of scope for now (owner decision). | Amounts typed by hand. | Revisit only if the owner asks. |
+| 12 | No automatic receipt reading; AI is limited to free drafts (owner decision). | Amounts typed by hand. | Revisit only if the owner asks. |
 | 13 | Payroll gaps: stat holiday pay is a manual adjustment; tips aren't paid out through payroll; no PDF pay stubs, ROEs or electronic T4/PD7A filing; RRSP/union dues/taxable benefits not supported. | Some cases handled outside the app. | Add as needed. |
 | 14 | Shifts and weekly schedules exist in the backend only; no scheduling screen yet. | Use availability, time off and the job calendar. | Build the schedule view. |
 | 15 | Rule-set entry is a JSON editor with a template. | Error-prone typing. | A field-by-field form, or import from a published file. |
@@ -28,3 +28,5 @@
 | 24 | Subscriptions and Stripe Connect are built against Stripe's documented APIs but tested only with simulated Stripe; no live Stripe account here. | First live subscription/connection should be watched. | Run one test-mode subscription and one Connect onboarding before launch (docs/BILLING_AND_FORMS.md). |
 | 25 | Website forms don't support file/photo uploads or multi-step pages yet. | Customers describe the job in text. | Add uploads (storage exists). |
 | 26 | On the free Vercel plan, reminders, follow-ups and scheduled campaigns run once a day. | Automations can be up to a day late. | Vercel Pro (per-minute job) or a Supabase pg_cron call to /api/cron/events. |
+| 27 | Outbound messages, workflows and meeting reminders run when someone is using Squall, or once a day on the free Vercel plan. | Timed messages can be late, mostly overnight. | Have a free outside scheduler call `/api/cron/events` every 5 minutes (see DEPLOY.md), or move to Vercel Pro. |
+| 28 | Client plans with your own prices and setup fees, Quo texts and Cloudflare drafts were tested only with simulated services. | Watch the first real one of each. | Try one test client, one text and one draft after connecting. |

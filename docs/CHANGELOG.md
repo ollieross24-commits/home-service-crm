@@ -1,5 +1,21 @@
 # Changelog
 
+## 2026-12-24: Outbound sales, client accounts, star reviews and free AI drafts
+The outbound part is only for the platform owner's own agency business. Reviews, missed call texts and AI drafts are for every business. Everything that sends by itself starts switched off.
+- **Outbound → Prospects**: custom fields, tags, scores, notes, to-dos, smart lists that keep themselves up to date, changes to many people at once, duplicate merging, and a full history. Each person has a consent record for email and texts.
+- **Outbound → Pipeline**: several pipelines with your own stages, more than one deal per prospect, close dates and a forecast. Deals tracked before were moved into a pipeline called Sales.
+- **Outbound → Messages**: email and text one person or many, now or later, with saved templates and link tap counts. Texts need clear consent and go out only during the day where the person lives. Emails carry your mailing address and an unsubscribe link.
+- **Outbound → Meetings**: booking pages with your hours, notice, buffers, questions, reminders, and links to move or cancel.
+- **Outbound → Workflows**: start on a new prospect, a form, a missed meeting, a reply, a stage and more, then text, email, wait, check something, tag or add a to-do. Ready-made ones are included.
+- **Outbound → Pages and forms**: landing pages and forms you can put on any site, with the ad or campaign each answer came from.
+- **Outbound → Proposals**: one-time and monthly prices, optional extras, online signing, then a customer and draft invoice in one step.
+- **Outbound → Reports**: activity, how far prospects get, sources, ads, team, messages, meetings and lost reasons.
+- **Outbound → Clients**: sell Squall on your own plans. Open accounts for clients from a template, share a sign-up page, and see who is on a trial or paying.
+- **Growth → Reviews**: customers tap a star. Four or five leads with Google. Three or fewer asks what went wrong and alerts you. The Google link is always on the page, because Google doesn't allow asking only happy customers.
+- **Settings → Lead response**: text back after a missed call, in your own words, one text a day per caller.
+- **Settings → Integrations → AI drafts**: free drafts for replies and prospect summaries through your own Cloudflare account. Nothing is sent until a person presses send.
+- **Safety**: a number that replied STOP can't be texted until it replies START, even without a customer record.
+
 ## 2026-12-05 — Email estimates and invoices from your own Gmail
 - **Email** on an estimate, invoice or service plan opens a ready-written message in Gmail (or your phone or computer's mail app) with the customer's address, subject and link filled in. Press Send there: it comes from your own address and replies land in your inbox. Squall marks the estimate or invoice as sent; a draft invoice is issued first. Invoices with a balance get a payment reminder instead.
 - Businesses no longer email customers from Squall's shared address. Squall only sends customer emails itself (including automations and campaigns) once you add and verify your own domain in **Settings → Integrations → Email**. Until then, automatic emails are saved with "Connect your email domain" as the reason; texts still go out.
