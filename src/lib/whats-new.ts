@@ -20,6 +20,18 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-course-discussion",
+    date: "2026-12-24",
+    title: "A discussion in your courses",
+    summary: "People taking a course can ask questions and help each other, and you answer from Squall.",
+    items: [
+      "Turn it on in a course's settings. Each lesson then has a link to ask about it.",
+      "The first thing a stranger writes waits for your OK. Nobody sees more than a first name and an initial.",
+      "Pin a post to the top, take one down, or stop somebody writing.",
+    ],
+    href: "/outbound/courses",
+  },
+  {
     id: "2026-12-blog",
     date: "2026-12-24",
     title: "Your own blog",

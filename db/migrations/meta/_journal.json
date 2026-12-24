@@ -722,6 +722,13 @@
       "when": 1798120858418,
       "tag": "0102_blog",
       "breakpoints": true
+    },
+    {
+      "idx": 103,
+      "version": "7",
+      "when": 1798122035914,
+      "tag": "0103_course_talk",
+      "breakpoints": true
     }
   ]
 }

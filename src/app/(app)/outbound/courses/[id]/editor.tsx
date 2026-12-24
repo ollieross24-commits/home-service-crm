@@ -17,15 +17,17 @@ import { Switch, Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/u
 import { courseProblem, lessonsOf, sizeText, type Section } from "@/lib/courses";
 import { DEFAULT_STYLE, pageTokens, videoEmbed } from "@/lib/landing-pages";
 import { useRun } from "@/lib/use-run";
+import type { AgencyPost } from "@/server/domain/courses/talk";
 import { copyCourseAction, deleteCourseAction, saveCourseAction, setCourseLiveAction } from "../actions";
 import { Picture } from "../../pages/[id]/blocks";
 import { LessonsEditor } from "./lessons";
 import { People, type Person } from "./people";
+import { Talk } from "./talk";
 
-type Draft = { title: string; summary: string; slug: string; coverId: string; sections: Section[]; open: boolean; forClients: boolean; inOrder: boolean; passPercent: string; certificate: boolean; tag: string };
-type Props = { id: string | null; live: boolean; savedSlug: string | null; messageKey: string | null; start: Draft; base: string; tz: string; canEdit: boolean; tab: "lessons" | "people" | "settings"; accent: string | null; tags: string[]; doneByLesson: Record<string, number>; total: number; people: Person[]; canEmail: boolean };
+type Draft = { title: string; summary: string; slug: string; coverId: string; sections: Section[]; open: boolean; forClients: boolean; inOrder: boolean; passPercent: string; certificate: boolean; talk: boolean; tag: string };
+type Props = { id: string | null; live: boolean; savedSlug: string | null; messageKey: string | null; start: Draft; base: string; tz: string; canEdit: boolean; tab: "lessons" | "people" | "settings" | "talk"; accent: string | null; tags: string[]; doneByLesson: Record<string, number>; total: number; people: Person[]; canEmail: boolean; posts: AgencyPost[] };
 
-export function Editor({ id, live, savedSlug, messageKey, start, base, tz, canEdit, tab, accent, tags, doneByLesson, total, people, canEmail }: Props) {
+export function Editor({ id, live, savedSlug, messageKey, start, base, tz, canEdit, tab, accent, tags, doneByLesson, total, people, canEmail, posts }: Props) {
   const router = useRouter();
   const { pending, run } = useRun();
   const [v, setV] = useState(start);
@@ -35,6 +37,9 @@ export function Editor({ id, live, savedSlug, messageKey, start, base, tz, canEd
   const set = (p: Partial<Draft>) => setV((x) => ({ ...x, ...p }));
   const dirty = JSON.stringify(v) !== saved;
   const problem = courseProblem(v);
+  // Follows what's saved, not a switch somebody just touched.
+  const talkOn = saved ? !!(JSON.parse(saved) as Draft).talk : false;
+  const toAnswer = posts.filter((p) => p.waiting || p.waitingReplies || (!p.agency && !p.gone && !p.replies)).length;
   const link = savedSlug ? `${base}/learn/${savedSlug}` : null;
   const shown = lessonsOf(v.sections).find((l) => l.id === open);
   const hasQuiz = lessonsOf(v.sections).some((l) => l.quiz.length);
@@ -65,7 +70,7 @@ export function Editor({ id, live, savedSlug, messageKey, start, base, tz, canEd
     if (to && (dirty || !id)) save(go);
     else go(id!);
   };
-  const choice = (k: "open" | "forClients" | "inOrder" | "certificate", label: string, what: string) => (
+  const choice = (k: "open" | "forClients" | "inOrder" | "certificate" | "talk", label: string, what: string) => (
     <label className="flex items-start justify-between gap-4">
       <span>
         <span className="block text-[13.5px] font-medium">{label}</span>
@@ -140,6 +145,7 @@ export function Editor({ id, live, savedSlug, messageKey, start, base, tz, canEd
           <TabsTrigger value="lessons">Lessons</TabsTrigger>
           <TabsTrigger value="settings">Settings</TabsTrigger>
           {id && <TabsTrigger value="people">People{total ? ` ${total}` : ""}</TabsTrigger>}
+          {id && (talkOn || posts.length > 0) && <TabsTrigger value="talk">Discussion{toAnswer ? ` ${toAnswer}` : ""}</TabsTrigger>}
         </TabsList>
         {canEdit && !live && problem && <Alert tone="warning" title="Before you turn it on" className="mb-4">{problem}.</Alert>}
 
@@ -207,6 +213,7 @@ export function Editor({ id, live, savedSlug, messageKey, start, base, tz, canEd
                 </fieldset>
                 {choice("inOrder", "One lesson at a time", "Each lesson opens once the one before it is done.")}
                 {choice("certificate", "Give a certificate", "A page with their name on it, ready to print, once every lesson is done.")}
+                {choice("talk", "Open a discussion", "People taking it can ask questions and help each other. They see first names, also between different clients.")}
                 {hasQuiz && (
                   <Field label="Pass mark for quizzes" htmlFor="co-pass" hint="Percent of answers that have to be right.">
                     <Input id="co-pass" inputMode="numeric" className="w-24" value={v.passPercent} disabled={!canEdit} onChange={(e) => set({ passPercent: e.target.value.replace(/\D/g, "").slice(0, 3) })} />
@@ -222,6 +229,15 @@ export function Editor({ id, live, savedSlug, messageKey, start, base, tz, canEd
             <Card>
               <CardBody>
                 <People courseId={id} live={live} people={people} total={total} sections={v.sections} tz={tz} canEdit={canEdit} canEmail={canEmail} />
+              </CardBody>
+            </Card>
+          </TabsContent>
+        )}
+        {id && (talkOn || posts.length > 0) && (
+          <TabsContent value="talk">
+            <Card>
+              <CardBody>
+                <Talk courseId={id} on={talkOn} posts={posts} canEdit={canEdit} />
               </CardBody>
             </Card>
           </TabsContent>

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, MessagesSquare } from "lucide-react";
 import { LearnFrame, LearnTitle, Progress } from "@/components/learn/frame";
 import { LessonBody } from "@/components/learn/lesson-body";
 import { Outline } from "@/components/learn/outline";
@@ -36,6 +36,11 @@ export default async function LessonPage({ params }: Props) {
             </Link>
             <Progress done={p.done} total={p.total} className="mb-7 mt-3" />
             {outline}
+            {p.talk !== null && (
+              <Link href={`${base}/talk`} className="mt-7 flex items-center gap-2 border-t border-border pt-5 text-[14px] hover:underline">
+                <MessagesSquare className="size-4 text-muted-foreground" aria-hidden /> Discussion
+              </Link>
+            )}
           </div>
         </nav>
         <main className="min-w-0 pb-16 pt-6 lg:pt-12">
@@ -69,6 +74,13 @@ export default async function LessonPage({ params }: Props) {
                 <div className="mt-12 border-t border-border pt-8">
                   <DoneButton token={token} lessonId={lesson} />
                 </div>
+              )}
+              {p.talk !== null && (
+                <p className="mt-10 max-w-[68ch] border-t border-border pt-6 text-[16px]">
+                  <Link href={`${base}/talk?lesson=${lesson}`} className="underline underline-offset-4 hover:text-muted-foreground">
+                    {p.talk ? `Read ${p.talk === 1 ? "the post" : `${p.talk} posts`} about this lesson, or write one` : "Something not clear? Ask about this lesson"}
+                  </Link>
+                </p>
               )}
               <div className="mt-10 flex max-w-[68ch] flex-wrap justify-between gap-4 text-[15.5px]">
                 {p.before ? <Link href={`${base}/${p.before}`} className="underline underline-offset-4 hover:text-muted-foreground">Previous lesson</Link> : <span />}

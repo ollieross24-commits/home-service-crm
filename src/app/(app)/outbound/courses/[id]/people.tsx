@@ -192,7 +192,7 @@ export function People({ courseId, live, people, total, sections, tz, canEdit, c
       </Dialog>
 
       <Dialog open={!!removing} onOpenChange={(o) => !o && setRemoving(null)}>
-        <DialogContent size="sm" title={`Take ${removing?.name ?? "them"} out?`} description={removing?.url ? "Their link stops working and their progress is deleted." : "Their progress is deleted. While the course is shown to clients, they can open it again and start over."}>
+        <DialogContent size="sm" title={`Take ${removing?.name ?? "them"} out?`} description={removing?.url ? "Their link stops working and their progress is deleted. Posts they wrote stay, without their name." : "Their progress is deleted. While the course is shown to clients, they can open it again and start over. Posts they wrote stay, without their name."}>
           <DialogFooter>
             <Button variant="secondary" onClick={() => setRemoving(null)}>
               Cancel

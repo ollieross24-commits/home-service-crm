@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Award } from "lucide-react";
+import { Award, MessagesSquare } from "lucide-react";
 import { LearnFrame, LearnTitle, Progress } from "@/components/learn/frame";
 import { Outline } from "@/components/learn/outline";
 import { buttonVariants } from "@/components/ui/button";
@@ -44,6 +44,11 @@ export default async function LearnerCoursePage({ params }: Props) {
             {c.certificate && (
               <Link href={`${base}/certificate`} className={cn(buttonVariants({ size: "lg", variant: finished ? "primary" : "secondary" }))}>
                 <Award /> Your certificate
+              </Link>
+            )}
+            {c.talk !== null && (
+              <Link href={`${base}/talk`} className={buttonVariants({ size: "lg", variant: "secondary" })}>
+                <MessagesSquare /> Discussion{c.talk ? ` (${c.talk})` : ""}
               </Link>
             )}
           </div>

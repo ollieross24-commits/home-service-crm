@@ -1,9 +1,9 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
-import { and, asc, count, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { systemDb, type Tx } from "@/server/db/client";
-import { clientAccounts, courseMembers, courseProgress, courses, organizations, outboundImages, outboundProspects } from "@/server/db/schema";
+import { clientAccounts, courseMembers, coursePosts, courseProgress, courses, organizations, outboundImages, outboundProspects } from "@/server/db/schema";
 import { MAX_LESSONS, courseProblem, doneCount, lessonsOf, sectionsInput, type Section } from "@/lib/courses";
 import { appUrl } from "@/lib/app-url";
 import { escapeHtml } from "@/lib/html";
@@ -47,6 +47,8 @@ const courseInput = z.object({
   inOrder: z.boolean(),
   passPercent: z.coerce.number({ message: "Enter the pass mark as a percent" }).int("Enter the pass mark as a percent").min(1, "Enter a pass mark from 1 to 100").max(100, "Enter a pass mark from 1 to 100"),
   certificate: z.boolean(),
+  /** People taking it can write to each other. */
+  talk: z.boolean().default(false),
   tag: z.string().transform((v) => cleanTag(v) || null),
 });
 export type CourseInput = z.input<typeof courseInput>;
@@ -290,9 +292,11 @@ export const listCourses = (actor: Actor) =>
   agencyQuery(actor, "leads.view", async (tx) => {
     const rows = await tx.select().from(C).where(eq(C.organizationId, actor.organizationId)).orderBy(desc(C.live), desc(C.createdAt));
     const counts = await tx.select({ courseId: M.courseId, people: count(), started: count(M.lastSeenAt), finished: count(M.completedAt) }).from(M).where(eq(M.organizationId, actor.organizationId)).groupBy(M.courseId);
+    // Posts from people taking it that nobody has answered, or that wait for an OK.
+    const open = await tx.select({ courseId: coursePosts.courseId, n: count() }).from(coursePosts).where(and(eq(coursePosts.organizationId, actor.organizationId), eq(coursePosts.byAgency, false), isNull(coursePosts.goneAt), sql`(${coursePosts.shownAt} is null or (${coursePosts.parentId} is null and not exists (select 1 from course_posts r where r.parent_id = "course_posts"."id" and r.shown_at is not null)))`)).groupBy(coursePosts.courseId);
     return rows.map((c) => {
       const n = counts.find((x) => x.courseId === c.id);
-      return { id: c.id, key: c.key, title: c.title, slug: c.slug, live: c.live, open: c.open, forClients: c.forClients, sections: c.sections, people: n?.people ?? 0, started: n?.started ?? 0, finished: n?.finished ?? 0 };
+      return { id: c.id, key: c.key, title: c.title, slug: c.slug, live: c.live, open: c.open, forClients: c.forClients, sections: c.sections, people: n?.people ?? 0, started: n?.started ?? 0, finished: n?.finished ?? 0, toAnswer: c.talk ? (open.find((x) => x.courseId === c.id)?.n ?? 0) : 0 };
     });
   });
 

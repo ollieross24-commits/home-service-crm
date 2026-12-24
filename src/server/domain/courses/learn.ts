@@ -1,8 +1,8 @@
 import "server-only";
 import { z } from "zod";
-import { and, asc, eq, isNull, lt, or, sql } from "drizzle-orm";
+import { and, asc, count, eq, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import { systemDb, withSystemTenant, type Tx } from "@/server/db/client";
-import { clientAccounts, courseMembers, courseProgress, courses, memberships, organizations, outboundProspects } from "@/server/db/schema";
+import { clientAccounts, courseMembers, coursePosts, courseProgress, courses, memberships, organizations, outboundProspects } from "@/server/db/schema";
 import { doneCount, gradeQuiz, lessonsOf, lockOf, nextLesson, withoutAnswers, type Lesson, type Lock, type Section } from "@/lib/courses";
 import { videoEmbed } from "@/lib/landing-pages";
 import { longId, readSignedId } from "@/server/security/signed";
@@ -91,10 +91,10 @@ export async function joinCourse(slug: string, raw: z.input<typeof joinInput>, a
 
 // ---- Someone's own place ----
 
-type Place = { m: Member; c: Course; org: Org; done: Set<string>; rows: (typeof G.$inferSelect)[] };
+export type Place = { m: Member; c: Course; org: Org; done: Set<string>; rows: (typeof G.$inferSelect)[] };
 
 /** Whoever holds a private link, as long as the course is on and it's still theirs to take. */
-async function placeOf(token: string): Promise<Place | null> {
+export async function placeOf(token: string): Promise<Place | null> {
   const id = longId(String(token).split(".")[0] ?? "");
   if (!id) return null;
   const db = systemDb() as unknown as Tx;
@@ -109,7 +109,7 @@ async function placeOf(token: string): Promise<Place | null> {
   return { m, c, org, rows, done: new Set(rows.filter((g) => g.doneAt).map((g) => g.lessonId)) };
 }
 
-async function stillThere(db: Tx, agencyId: string, clientOrgId: string, userId: string) {
+export async function stillThere(db: Tx, agencyId: string, clientOrgId: string, userId: string) {
   const [r] = await db
     .select({ id: clientAccounts.id })
     .from(clientAccounts)
@@ -122,11 +122,19 @@ const rules = (p: Place) => ({ joinedAt: p.m.joinedAt, done: p.done, inOrder: p.
 export type LockView = { kind: "date"; opensAt: string } | { kind: "order"; after: string } | null;
 const lockView = (l: Lock): LockView => (l?.kind === "date" ? { kind: "date", opensAt: l.opensAt.toISOString() } : l);
 
+/** What every page of someone's own course shows at the top. */
+export const courseHead = (p: Place) => ({ course: { id: p.c.id, title: p.c.title, summary: p.c.summary, coverId: p.c.coverId }, org: face(p.org), inApp: !!p.m.userId });
+
+/** How many posts there are to read, about one lesson or the whole course. Empty when the course has no discussion. */
+async function talkCount(p: Place, lessonId?: string): Promise<number | null> {
+  if (!p.c.talk) return null;
+  const [r] = await systemDb().select({ n: count() }).from(coursePosts).where(and(eq(coursePosts.courseId, p.c.id), isNull(coursePosts.parentId), isNotNull(coursePosts.shownAt), isNull(coursePosts.goneAt), lessonId ? eq(coursePosts.lessonId, lessonId) : undefined));
+  return r.n;
+}
+
 const map = (p: Place, now: Date) => ({
-  course: { id: p.c.id, title: p.c.title, summary: p.c.summary, coverId: p.c.coverId },
+  ...courseHead(p),
   name: p.m.name,
-  org: face(p.org),
-  inApp: !!p.m.userId,
   total: lessonsOf(p.c.sections).length,
   done: doneCount(p.c.sections, p.done),
   next: nextLesson(p.c.sections, rules(p), now)?.id ?? null,
@@ -138,7 +146,7 @@ export type CourseMap = ReturnType<typeof map>;
 /** Someone's own page: every lesson, what's done and what opens when. */
 export async function learnerCourse(token: string, now = new Date()) {
   const p = await placeOf(token);
-  return p ? map(p, now) : null;
+  return p ? { ...map(p, now), talk: await talkCount(p) } : null;
 }
 
 export async function learnerLesson(token: string, lessonId: string, now = new Date()) {
@@ -152,6 +160,7 @@ export async function learnerLesson(token: string, lessonId: string, now = new D
   const g = p.rows.find((x) => x.lessonId === l.id);
   return {
     ...map(p, now),
+    talk: await talkCount(p, l.id),
     lock,
     passed,
     lesson: lock ? { id: l.id, title: l.title } : content(l),

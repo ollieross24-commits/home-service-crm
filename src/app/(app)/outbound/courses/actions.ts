@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { requireActor } from "@/server/auth/context";
 import { safeAction } from "@/server/actions/run";
 import * as c from "@/server/domain/courses";
+import * as talk from "@/server/domain/courses/talk";
 import type { ActionState } from "@/lib/action-state";
 
 const ok = (message: string, data?: unknown): ActionState => {
@@ -36,4 +37,23 @@ export async function newLinkAction(id: string) {
 }
 export async function emailLinkAction(id: string) {
   return safeAction(async () => (await c.emailCourseLink(await requireActor(), id), ok("Link emailed")));
+}
+
+export async function agencyPostAction(v: { courseId: string; title: string; body: string; pinned: boolean }) {
+  return safeAction(async () => ok("Posted", await talk.postAsAgency.orThrow(await requireActor(), v)));
+}
+export async function agencyReplyAction(postId: string, body: string) {
+  return safeAction(async () => (await talk.replyAsAgency(await requireActor(), { postId, body }), ok("Reply posted")));
+}
+export async function showPostAction(id: string) {
+  return safeAction(async () => (await talk.showPost(await requireActor(), String(id)), ok("Everybody can see it now")));
+}
+export async function pinPostAction(id: string, pinned: boolean) {
+  return safeAction(async () => (await talk.pinPost.orThrow(await requireActor(), { id, pinned }), ok(pinned ? "Pinned to the top" : "Not pinned any more")));
+}
+export async function removePostAction(id: string) {
+  return safeAction(async () => (await talk.removePost.orThrow(await requireActor(), { id }), ok("Taken down")));
+}
+export async function muteAction(memberId: string, muted: boolean) {
+  return safeAction(async () => (await talk.muteMember.orThrow(await requireActor(), { memberId, muted }), ok(muted ? "They can read, but not write" : "They can write again")));
 }

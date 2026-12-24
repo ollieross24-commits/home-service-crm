@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { safeAction } from "@/server/actions/run";
 import { answerQuiz, finishLesson, joinCourse, markSeen } from "@/server/domain/courses/learn";
+import { sayHelpful, setTalkAlerts, takeDown, writePost, writeReply } from "@/server/domain/courses/talk";
 import { precondition } from "@/server/domain/_core/errors";
 import { viaCode } from "@/server/security/affiliate-cookie";
 import { clientIp, rateLimit } from "@/server/security/rate-limit";
@@ -48,5 +49,45 @@ export async function answerQuizAction(token: string, lessonId: string, answers:
     const r = await answerQuiz(String(token), String(lessonId), answers);
     if (r.passed) revalidatePath(`/learn/c/${token}`, "layout");
     return { ok: true, at: Date.now(), data: r };
+  });
+}
+
+// ---- The discussion ----
+
+const talked = (token: string, data?: unknown): ActionState => {
+  revalidatePath(`/learn/c/${token}`, "layout");
+  return { ok: true, at: Date.now(), data };
+};
+
+export async function writePostAction(token: string, v: Parameters<typeof writePost>[1]): Promise<ActionState> {
+  return safeAction(async () => {
+    await slow("course-post", 40, { key: who(token), max: 10 });
+    return talked(token, await writePost(String(token), v));
+  });
+}
+export async function writeReplyAction(token: string, postId: string, v: Parameters<typeof writeReply>[2]): Promise<ActionState> {
+  return safeAction(async () => {
+    await slow("course-reply", 100, { key: who(token), max: 30 });
+    return talked(token, await writeReply(String(token), String(postId), v));
+  });
+}
+export async function takeDownAction(token: string, postId: string): Promise<ActionState> {
+  return safeAction(async () => {
+    await slow("course-down", 100);
+    return talked(token, await takeDown(String(token), String(postId)));
+  });
+}
+export async function helpfulAction(token: string, postId: string, on: boolean): Promise<ActionState> {
+  return safeAction(async () => {
+    await slow("course-helpful", 300, { key: who(token), max: 120 });
+    await sayHelpful(String(token), String(postId), on === true);
+    return talked(token);
+  });
+}
+export async function talkAlertsAction(token: string, on: boolean): Promise<ActionState> {
+  return safeAction(async () => {
+    await slow("course-alerts", 60);
+    await setTalkAlerts(String(token), on === true);
+    return talked(token);
   });
 }

@@ -8,6 +8,7 @@ import { COURSE_STARTS, newLesson, newSection } from "@/lib/courses";
 import { can } from "@/server/domain/_core/actor";
 import { DomainError } from "@/server/domain/_core/errors";
 import { courseDetail } from "@/server/domain/courses";
+import { courseTalk } from "@/server/domain/courses/talk";
 import { getOrganization } from "@/server/domain/organizations";
 import { listTags } from "@/server/domain/outbound";
 import { requireOutboundPage } from "../../gate";
@@ -26,7 +27,7 @@ export default async function CourseEditorPage({ params, searchParams }: { param
         if (e instanceof DomainError && e.code === "NOT_FOUND") notFound();
         throw e;
       });
-  const [org, tags] = await Promise.all([getOrganization(actor), listTags(actor)]);
+  const [org, tags, talk] = await Promise.all([getOrganization(actor), listTags(actor), found ? courseTalk(actor, id) : null]);
   const t = fresh ? COURSE_STARTS.find((x) => x.key === from) : undefined;
   const made = t?.make(org.name) ?? { title: "", summary: "", sections: [newSection("", [newLesson()])] };
   const c = found?.course;
@@ -44,7 +45,8 @@ export default async function CourseEditorPage({ params, searchParams }: { param
         base={appUrl()}
         tz={actor.timezone}
         canEdit={can(actor, "leads.edit")}
-        tab={tab === "people" || tab === "settings" ? tab : "lessons"}
+        tab={tab === "people" || tab === "settings" || (tab === "talk" && (found?.course.talk || talk?.posts.length)) ? tab : "lessons"}
+        posts={talk?.posts ?? []}
         accent={org.branding?.primaryColor ?? null}
         tags={tags.map((x) => x.tag)}
         start={{
@@ -58,6 +60,7 @@ export default async function CourseEditorPage({ params, searchParams }: { param
           inOrder: c?.inOrder ?? false,
           passPercent: String(c?.passPercent ?? 80),
           certificate: c?.certificate ?? false,
+          talk: c?.talk ?? false,
           tag: c?.tag ?? "",
         }}
         doneByLesson={found?.doneByLesson ?? {}}

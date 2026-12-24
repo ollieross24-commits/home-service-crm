@@ -42,6 +42,11 @@ export default async function CoursesPage() {
                       <p className="text-[12.5px] text-muted-foreground">
                         {sizeText(c.sections)}. For {who(c)}
                       </p>
+                      {c.toAnswer > 0 && (
+                        <Link href={`/outbound/courses/${c.id}?tab=talk`} className="text-[12.5px] font-medium text-primary hover:underline">
+                          {c.toAnswer === 1 ? "1 post needs you" : `${c.toAnswer} posts need you`}
+                        </Link>
+                      )}
                     </TD>
                     <TD className="text-right tabular-nums">{c.people}</TD>
                     <TD className="text-right tabular-nums">{c.finished}</TD>
