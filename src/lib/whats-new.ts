@@ -20,6 +20,19 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-outbound-reports",
+    date: "2026-12-24",
+    title: "Outbound reports",
+    summary: "See what's working in your outbound sales, for any person and the last 7, 30, 90 or 365 days.",
+    items: [
+      "Calls, meetings, new prospects, clients won and their monthly value, next to the same stretch before.",
+      "How far new prospects got, and where the ones who became clients came from.",
+      "Which ads and campaigns brought people who bought, not only people who clicked.",
+      "Your team side by side, how messages did, who showed up to meetings, and why deals were lost.",
+    ],
+    href: "/outbound/reports",
+  },
+  {
     id: "2026-12-proposals",
     date: "2026-12-24",
     title: "Proposals they can sign",

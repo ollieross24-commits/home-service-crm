@@ -31,6 +31,7 @@ export * from "./bookings";
 export * from "./workflows";
 export * from "./pages";
 export * from "./proposals";
+export * from "./reports";
 
 const phoneField = z
   .string()
