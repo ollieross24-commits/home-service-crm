@@ -34,6 +34,7 @@ export * from "./workflows";
 export * from "./pages";
 export * from "./proposals";
 export * from "./reports";
+export * from "./report-mail";
 export * from "./apps";
 export * from "./site-checks";
 

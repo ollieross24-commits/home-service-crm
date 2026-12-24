@@ -36,4 +36,7 @@ test("see what's working: switch the chart, the days and read each part", async 
   await expect(page.getByText("Everyone added in the last 365 days")).toBeVisible();
   await expect(page.getByText("Too pricey")).toBeVisible();
   await shot(page, "rp-year");
+  // Email isn't connected here, so the report can't be asked for by email yet.
+  await expect(page.getByText("Squall can't send email yet. Connect email in Settings first.")).toBeVisible();
+  await expect(page.getByLabel("Send it to me")).toBeDisabled();
 });

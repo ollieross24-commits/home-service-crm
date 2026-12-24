@@ -98,3 +98,20 @@ export const outboundLinks = pgTable(
   },
   (t) => [uniqueIndex("outbound_links_key_uq").on(t.organizationId, t.key), uniqueIndex("outbound_links_code_uq").on(t.code)],
 );
+
+/** Who gets the outbound report by email, and when the next one goes. Each person switches it on for themselves. */
+export const outboundReportMail = pgTable(
+  "outbound_report_mail",
+  {
+    id: id(),
+    organizationId: org(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    /** week | month */
+    every: text("every").$type<"week" | "month">().notNull(),
+    nextAt: tstz("next_at").notNull(),
+    ...timestamps(),
+  },
+  (t) => [uniqueIndex("outbound_report_mail_uq").on(t.organizationId, t.userId), index("outbound_report_mail_due_idx").on(t.nextAt)],
+);

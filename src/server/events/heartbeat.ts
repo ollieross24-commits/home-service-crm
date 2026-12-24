@@ -10,13 +10,15 @@ export async function runTimed(now = new Date()) {
   const { processDueMessages } = await import("@/server/domain/outbound/messages");
   const { processDueRuns } = await import("@/server/domain/outbound/workflows");
   const { processDuePosts } = await import("@/server/domain/social/due");
+  const { processReportMail } = await import("@/server/domain/outbound/report-mail");
   const { refreshCalendars } = await import("@/server/domain/outbound/calendars");
   // Workflows first: what they write now goes out in the same round.
   const runs = await processDueRuns(now);
   const messages = await processDueMessages(now);
   const posts = await processDuePosts(now);
+  const reports = await processReportMail(now);
   // Last, because it waits for other people's servers.
-  return { runs, messages, posts, calendars: await refreshCalendars({ olderThan: 10 * 60_000 }, now) };
+  return { runs, messages, posts, reports, calendars: await refreshCalendars({ olderThan: 10 * 60_000 }, now) };
 }
 
 export async function heartbeat() {

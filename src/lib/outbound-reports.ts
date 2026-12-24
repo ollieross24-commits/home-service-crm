@@ -1,3 +1,5 @@
+import { TZDate } from "@date-fns/tz";
+
 /** How the outbound report cuts up time. No database code, so the chart and the numbers agree. */
 
 export const REPORT_DAYS = [7, 30, 90, 365] as const;
@@ -45,4 +47,18 @@ export function change(now: number, before: number): { text: string; up: boolean
   if (!before || now === before) return null;
   const pct = Math.round(((now - before) / before) * 100);
   return { text: `${pct > 0 ? "+" : "−"}${Math.abs(pct)}%`, up: now > before };
+}
+
+/** The report by email: every Monday, or on the first of the month, at 8 in the morning. */
+export const MAIL_EVERY = { week: "Every Monday", month: "On the 1st of the month" } as const;
+export type MailEvery = keyof typeof MAIL_EVERY;
+/** The latest time it should have gone out by now, and the next one after that. */
+export function mailTimes(every: MailEvery, tz: string, now: Date): { last: Date; next: Date } {
+  const t = new TZDate(now.getTime(), tz);
+  const at = (step: number) => {
+    const d = every === "week" ? new TZDate(t.getFullYear(), t.getMonth(), t.getDate() - ((t.getDay() + 6) % 7) + step * 7, 8, 0, 0, tz) : new TZDate(t.getFullYear(), t.getMonth() + step, 1, 8, 0, 0, tz);
+    return new Date(d.getTime());
+  };
+  const here = at(0);
+  return here <= now ? { last: here, next: at(1) } : { last: at(-1), next: here };
 }

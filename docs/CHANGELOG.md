@@ -17,6 +17,7 @@ The outbound part is only for the platform owner's own agency business. Reviews,
 - **Outbound → Connected apps**: other apps send prospects in through a private address, and a workflow step sends them on, both through Make or Zapier.
 - **Outbound → Proposals**: one-time and monthly prices, optional extras, online signing, then a customer and draft invoice in one step.
 - **Outbound → Reports**: activity, how far prospects get, sources, ads, team, messages, meetings and lost reasons.
+- **Outbound → Reports → Get this by email**: the main numbers in your inbox every Monday or on the 1st, next to the stretch before. Each person turns it on for themselves.
 - **Outbound → Clients**: sell Squall on your own plans. Open accounts for clients from a template, share a sign-up page, and see who is on a trial or paying.
 - **Outbound → Affiliates**: people who send you clients for a commission. Each gets a link, a private page with their numbers, and a record of payouts. Commission comes from what clients really paid in Stripe, before tax, and shrinks when a client is refunded. Squall never moves the money.
 - **Outbound → Courses**: lessons with video, text, pictures, links and quizzes. Share a page anyone can join from, show a course under Training in client accounts, or send it in a message. Each person has their own link and progress, and can earn a certificate.

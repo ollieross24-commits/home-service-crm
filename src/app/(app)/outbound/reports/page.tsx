@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { listOwners, outboundReport } from "@/server/domain/outbound";
+import { listOwners, myReportMail, outboundReport } from "@/server/domain/outbound";
 import { Bars } from "@/components/charts/columns";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/misc";
@@ -12,6 +12,8 @@ import { OUTCOMES, OUTCOME_INFO, type Outcome } from "@/lib/outbound";
 import { REPORT_DAYS, readDays } from "@/lib/outbound-reports";
 import { can } from "@/server/domain/_core/actor";
 import { requireOutboundPage } from "../gate";
+import { emailStatus } from "@/server/integrations/email";
+import { MailCard } from "./mail-card";
 import { Overview } from "./overview";
 
 export const metadata: Metadata = { title: "Outbound reports" };
@@ -26,7 +28,7 @@ export default async function OutboundReportsPage({ searchParams }: { searchPara
   const all = can(actor, "reports.view");
   const owners = all ? await listOwners(actor) : [];
   const who = owners.find((o) => o.id === sp.who) ?? null;
-  const r = await outboundReport(actor, days, who?.id ?? null);
+  const [r, every, mail] = await Promise.all([outboundReport(actor, days, who?.id ?? null), myReportMail(actor), emailStatus(actor.organizationId, "notification.outbound_report")]);
   const money = (c: number) => formatMoney(c, actor.currency, { showCents: false });
   const kept = r.meetings.showed + r.meetings.missed;
   const outcomes = OUTCOMES.map((o: Outcome) => ({ name: OUTCOME_INFO[o].label, value: r.outcomes.find((x) => x.outcome === o)?.n ?? 0 })).filter((o) => o.value).sort((a, b) => b.value - a.value);
@@ -121,6 +123,7 @@ export default async function OutboundReportsPage({ searchParams }: { searchPara
             <Numbers head={["Page", "Visits", "Filled in", "Rate"]} rows={r.pages.map((p) => ({ key: p.id, href: `/outbound/pages/${p.id}`, cells: [p.name, p.views, p.answers, p.views ? pct(Math.min(p.answers, p.views), p.views) : "–"] }))} />
           </Card>
         )}
+        <MailCard every={every} email={actor.userEmail ?? "you"} connected={mail.connected} />
       </div>
     </>
   );

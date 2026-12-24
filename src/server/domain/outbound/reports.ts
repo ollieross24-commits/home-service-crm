@@ -27,13 +27,14 @@ const LEVEL = sql`case
   else 0 end`;
 const WON = (col: SQL) => sql`(select coalesce(sum(${col}), 0) from outbound_deals d where d.prospect_id = p.id and d.status = 'won')`;
 
-export const outboundReport = (actor: Actor, days: ReportDays, who: string | null) =>
+/** `lastDay` is the last day counted, today unless said otherwise. */
+export const outboundReport = (actor: Actor, days: ReportDays, who: string | null, lastDay = new Date()) =>
   agencyQuery(actor, "leads.view", async (tx) => {
     const org = actor.organizationId;
     const tz = actor.timezone;
     // Everyone's numbers are for people who may see reports. A caller sees their own.
     const mine = !can(actor, "reports.view") ? actor.userId ?? "none" : who && z.uuid().safeParse(who).success ? who : null;
-    const tomorrow = addDays(startOfDay(new TZDate(new Date().getTime(), tz)), 1);
+    const tomorrow = addDays(startOfDay(new TZDate(lastDay.getTime(), tz)), 1);
     const from = addDays(tomorrow, -days);
     const before = addDays(from, -days);
     const ts = (d: Date) => sql`${new Date(d.getTime()).toISOString()}::timestamptz`;

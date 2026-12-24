@@ -20,6 +20,19 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-outbound-report-mail",
+    date: "2026-12-24",
+    title: "Outbound: your numbers by email",
+    summary: "Get calls, meetings, new prospects and clients won in your inbox every Monday, or once a month.",
+    items: [
+      "Turn it on at the bottom of Outbound, Reports. It's off until you do, and only goes to you.",
+      "Each number sits next to the week or month before.",
+      "People who only see their own numbers get only their own.",
+      "Send one now shows you what it looks like.",
+    ],
+    href: "/outbound/reports",
+  },
+  {
     id: "2026-12-outbound-calendars",
     date: "2026-12-24",
     title: "Outbound: booking pages check your own calendar",
