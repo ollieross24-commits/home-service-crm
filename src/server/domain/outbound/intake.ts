@@ -6,10 +6,11 @@ import { normalizePhone } from "@/lib/phone";
 import { timezoneForRegion } from "@/lib/outbound";
 import { validZone } from "@/lib/booking-slots";
 import type { Actor } from "../_core/actor";
+import { creditProspect } from "../affiliates/credit";
 import type { Emit, Prospect } from "./gate";
 
 /** People who write to us first: a booking page, a form, a landing page. */
-export type Visitor = { name?: string | null; company?: string | null; email?: string | null; phone?: string | null; website?: string | null; city?: string | null; region?: string | null; timezone?: string | null; source: string; consentNote: string; consent?: "express" | "inquiry"; custom?: Record<string, unknown> };
+export type Visitor = { name?: string | null; company?: string | null; email?: string | null; phone?: string | null; website?: string | null; city?: string | null; region?: string | null; timezone?: string | null; source: string; consentNote: string; consent?: "express" | "inquiry"; custom?: Record<string, unknown>; /** The affiliate link they came from, if any. Only counts for somebody new. */ affiliate?: string | null };
 
 /** Plain words only. A name is later put in an email, so it can't carry an address or markup. */
 export const plainName = (s: string | null | undefined, max = 80) =>
@@ -59,5 +60,6 @@ export async function intakeProspect(ctx: { tx: Tx; actor: Pick<Actor, "organiza
     .values({ organizationId: org, company: company ?? name ?? email ?? "Unknown business", contactName: name, email, phone, website: v.website ?? null, city: plainName(v.city) || null, region: v.region ?? null, timezone: validZone(v.timezone) ? v.timezone : timezoneForRegion(v.region), source: v.source, custom: v.custom ?? {}, ...agreed })
     .returning();
   await ctx.emit({ type: "outbound.prospect_added", entityType: "outbound_prospect", entityId: row.id, payload: { source: v.source } });
+  if (v.affiliate) await creditProspect(tx, org, row, v.affiliate);
   return { prospect: row, isNew: true };
 }

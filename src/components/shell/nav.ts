@@ -70,6 +70,7 @@ export const NAV: NavGroup[] = [
       { key: "outbound-workflows", label: "Workflows", href: "/outbound/workflows", icon: "Workflow", anyOf: ["leads.view"], phase: 12, industry: "agency", description: "Follow-ups that run by themselves when something happens with a prospect." },
       { key: "outbound-pages", label: "Pages and forms", href: "/outbound/pages", icon: "PanelsTopLeft", anyOf: ["leads.view"], phase: 12, industry: "agency", description: "Landing pages and forms that turn a visitor into a prospect." },
       { key: "outbound-clients", label: "Clients", href: "/outbound/clients", icon: "Building2", anyOf: ["settings.billing"], phase: 12, industry: "agency", description: "Sell Squall to clients on your own plans, with an account set up for each one." },
+      { key: "outbound-affiliates", label: "Affiliates", href: "/outbound/affiliates", icon: "HeartHandshake", anyOf: ["settings.billing"], phase: 12, industry: "agency", description: "People who send you clients for a commission, and what you owe them." },
       { key: "outbound-reports", label: "Outbound reports", href: "/outbound/reports", icon: "BarChart3", anyOf: ["leads.view"], phase: 12, industry: "agency", description: "What's working: calls, meetings, where clients come from, and who brings them in." },
       { key: "outbound-scripts", label: "Scripts", href: "/outbound/scripts", icon: "ScrollText", anyOf: ["leads.view"], phase: 12, industry: "agency", description: "Call openers, voicemails, objection answers and saved messages." },
     ],

@@ -15,7 +15,19 @@ export type SubscriptionUpdate = {
   trialEnd: Date | null;
 };
 
-export type PaidInvoice = { id: string; customerId: string | null; amountCents: number; currency: string; paidAt: Date };
+export type PaidInvoice = {
+  id: string;
+  customerId: string | null;
+  amountCents: number;
+  currency: string;
+  paidAt: Date;
+  /** The part of amountCents that isn't tax. */
+  beforeTaxCents?: number;
+  /** Stripe's ids for the payments behind the invoice (only when asked for). A refund names one of these. */
+  paymentRefs?: string[];
+};
+/** Money that went back to a business: a refund, or a card dispute the platform lost. */
+export type MoneyBack = { paymentRef: string; cents: number };
 
 /** The platform charging businesses for the CRM (Stripe Billing on the platform's own account). */
 export interface BillingProvider {
@@ -34,7 +46,9 @@ export interface BillingProvider {
   setExtraBusinesses?(subscriptionId: string, quantity: number): Promise<void>;
   parseWebhook(raw: string, signature: string | null): SubscriptionUpdate | null | Promise<SubscriptionUpdate | null>;
   /** Paid subscription invoices since a date, newest first: what businesses actually paid Squall. */
-  listPaidInvoices?(since: Date): Promise<PaidInvoice[]>;
+  listPaidInvoices?(since: Date, o?: { payments?: boolean }): Promise<PaidInvoice[]>;
+  /** Refunds and lost disputes since a date, on any payment. */
+  listMoneyBack?(since: Date): Promise<MoneyBack[]>;
   /** Moves a running subscription to another plan (when the team grows or shrinks past a size). */
   changePlan?(subscriptionId: string, plan: string): Promise<boolean>;
   /** Moves a running subscription onto a price of its own (a client on an agency's plan). */
@@ -109,6 +123,8 @@ export async function setUpBilling(webhookUrl: string) {
 }
 
 const client = () => new Stripe(process.env.STRIPE_SECRET_KEY!);
+/** Stripe gives a linked record as its id, or whole when expanded. */
+const refId = (x: string | { id: string } | null | undefined) => (typeof x === "string" ? x : (x?.id ?? null));
 
 export const stripeBilling: BillingProvider = {
   isConfigured: () => Boolean(process.env.STRIPE_SECRET_KEY && process.env.STRIPE_BILLING_PRICE_ID && process.env.STRIPE_BILLING_WEBHOOK_SECRET),
@@ -167,15 +183,34 @@ export const stripeBilling: BillingProvider = {
     if (o.subscriptionId) await c.subscriptions.update(o.subscriptionId, { discounts: [{ coupon: coupon.id }] });
     return coupon.id;
   },
-  async listPaidInvoices(since) {
+  async listPaidInvoices(since, o) {
     const out: PaidInvoice[] = [];
-    const list = client().invoices.list({ status: "paid", created: { gte: Math.floor(since.getTime() / 1000) }, limit: 100 });
+    const list = client().invoices.list({ status: "paid", created: { gte: Math.floor(since.getTime() / 1000) }, limit: 100, ...(o?.payments ? { expand: ["data.payments"] } : {}) });
     for await (const inv of list) {
       // Only subscription bills: the platform account can hold other payments too.
       const sub = (inv as unknown as { subscription?: unknown }).subscription ?? inv.parent?.subscription_details?.subscription;
       if (!sub || inv.amount_paid <= 0) continue;
       const paidAt = inv.status_transitions?.paid_at ?? inv.created;
-      out.push({ id: inv.id!, customerId: typeof inv.customer === "string" ? inv.customer : (inv.customer?.id ?? null), amountCents: inv.amount_paid, currency: inv.currency, paidAt: new Date(paidAt * 1000) });
+      out.push({ id: inv.id!, customerId: typeof inv.customer === "string" ? inv.customer : (inv.customer?.id ?? null), amountCents: inv.amount_paid, currency: inv.currency, paidAt: new Date(paidAt * 1000),
+        // Paid in part from a credit balance: the tax is taken off in the same proportion.
+        beforeTaxCents: inv.total > 0 && inv.total_excluding_tax != null ? Math.round((inv.amount_paid * inv.total_excluding_tax) / inv.total) : inv.amount_paid,
+        paymentRefs: (inv.payments?.data ?? []).flatMap((p) => refId(p.payment.payment_intent) ?? refId(p.payment.charge) ?? []),
+      });
+      if (out.length >= 5000) break;
+    }
+    return out;
+  },
+  async listMoneyBack(since) {
+    const out: MoneyBack[] = [];
+    const created = { gte: Math.floor(since.getTime() / 1000) };
+    for await (const r of client().refunds.list({ created, limit: 100 })) {
+      const ref = refId(r.payment_intent) ?? refId(r.charge);
+      if (ref && (r.status === "succeeded" || r.status === "pending")) out.push({ paymentRef: ref, cents: r.amount });
+      if (out.length >= 5000) break;
+    }
+    for await (const d of client().disputes.list({ created, limit: 100 })) {
+      const ref = refId(d.payment_intent) ?? refId(d.charge);
+      if (ref && d.status === "lost") out.push({ paymentRef: ref, cents: d.amount });
       if (out.length >= 5000) break;
     }
     return out;

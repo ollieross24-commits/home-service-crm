@@ -20,6 +20,20 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-affiliates",
+    date: "2026-12-24",
+    title: "Affiliates: pay people who send you clients",
+    summary: "Give people a link to share. Squall tracks who they send you and works out what you owe them.",
+    items: [
+      "Choose what they earn: a share of each payment or a set amount, for as many payments as you like.",
+      "People can ask to join from a page you share. Nobody's link counts until you say yes.",
+      "Each person gets a private page with their link, what they've earned and what you've paid.",
+      "If a client is refunded, the commission shrinks by itself.",
+      "Squall doesn't send the money. You pay them yourself, then record it here.",
+    ],
+    href: "/outbound/affiliates",
+  },
+  {
     id: "2026-12-website-chat",
     date: "2026-12-24",
     title: "Chat on your own website",

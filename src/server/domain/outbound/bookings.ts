@@ -267,7 +267,7 @@ export const publicBookingInput = z.object({
 });
 
 /** Someone books on the public page. */
-export async function bookPublic(slug: string, raw: z.input<typeof publicBookingInput>): Promise<{ token: string }> {
+export async function bookPublic(slug: string, raw: z.input<typeof publicBookingInput>, affiliate: string | null = null): Promise<{ token: string }> {
   const v = publicBookingInput.parse(raw);
   const f = await typeBySlug(systemDb() as unknown as Tx, slug);
   if (!f) throw notFound("Booking page");
@@ -283,7 +283,7 @@ export async function bookPublic(slug: string, raw: z.input<typeof publicBooking
   const done = await withSystemTenant({ organizationId: org.id, userId: null }, async (tx) => {
     const ctx = visitorCtx(tx, org.id);
     const [known] = pid ? await tx.select().from(outboundProspects).where(and(eq(outboundProspects.id, pid), eq(outboundProspects.organizationId, org.id))).for("update") : [];
-    const { prospect: p } = await intakeProspect(ctx, { name: v.name, company: v.company, email: v.email, phone: v.phone, timezone: tz, source: `Booking page: ${t.name}`, consentNote: `Booked ${t.name}` }, known);
+    const { prospect: p } = await intakeProspect(ctx, { name: v.name, company: v.company, email: v.email, phone: v.phone, timezone: tz, source: `Booking page: ${t.name}`, consentNote: `Booked ${t.name}`, affiliate }, known);
     // What they typed never replaces the record, so the person taking the meeting is told where the two differ.
     const typed = [plainName(v.name) !== p.contactName ? plainName(v.name) : null, v.email.toLowerCase() !== p.email?.toLowerCase() ? v.email : null, phone && phone !== p.phone ? formatPhone(phone) : null].filter(Boolean);
     // Reminders go to the number on record. Somebody else's number never said yes to them.

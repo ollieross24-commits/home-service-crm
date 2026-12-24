@@ -17,9 +17,9 @@ import { formatMoney } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { useRun } from "@/lib/use-run";
 import { archivePlanAction, deleteTemplateAction, leaveClientAction, pauseClientAction, resendInviteAction, setClientFreeAction } from "./actions";
-import { ChangePlanDialog, InviteDialog, LoadTemplateDialog, NewClientDialog, PauseDialog, PlanDialog, TemplateDialog, type Invite } from "./dialogs";
+import { ChangePlanDialog, InviteDialog, LoadTemplateDialog, NewClientDialog, PauseDialog, PlanDialog, SentByDialog, TemplateDialog, type Invite } from "./dialogs";
 
-export type Account = { id: string; orgId: string; name: string; planId: string | null; planName: string; priceCents: number; setupCents: number; maxPeople: number | null; ownerName: string | null; ownerEmail: string | null; joined: boolean; state: ClientState; trialEndsAt: string | null; people: number; inside: boolean; lastSeen: string | null };
+export type Account = { sentBy: { id: string; name: string } | null; id: string; orgId: string; name: string; planId: string | null; planName: string; priceCents: number; setupCents: number; maxPeople: number | null; ownerName: string | null; ownerEmail: string | null; joined: boolean; state: ClientState; trialEndsAt: string | null; people: number; inside: boolean; lastSeen: string | null };
 export type Plan = { id: string; name: string; blurb: string | null; priceCents: number; setupCents: number; trialDays: number; maxPeople: number | null; includes: string[]; templateId: string | null; selfServe: boolean; clients: number; joinUrl: string };
 export type Template = { id: string; name: string; description: string | null; sourceOrgId: string | null; holds: string; updatedAt: string };
 export type Won = { id: string; company: string; contact: string | null; email: string | null; region: string | null };
@@ -29,6 +29,8 @@ type Props = {
   fromProspect: string | null;
   tz: string;
   billingOn: boolean;
+  /** People who could have sent a client. Empty until the affiliate program is used. */
+  affiliates: { id: string; name: string }[];
   accounts: Account[];
   mrrCents: number;
   paying: number;
@@ -43,13 +45,13 @@ type Open =
   | { is: "client" }
   | { is: "plan"; plan: Plan | null }
   | { is: "template"; template: Template | null }
-  | { is: "change" | "pause" | "load"; account: Account }
+  | { is: "change" | "pause" | "load" | "sent"; account: Account }
   | { is: "invite"; name: string; invite: Invite };
 
 const cad = (c: number) => formatMoney(c, "CAD", { showCents: c % 100 > 0 });
 const copy = (text: string) => navigator.clipboard.writeText(text).then(() => toast.success("Link copied"), () => toast.error("Couldn't copy. Select the link and copy it."));
 
-export function ClientsView({ tab, fromProspect, tz, billingOn, accounts, mrrCents, paying, trialCents, plans, templates, sources, wonProspects }: Props) {
+export function ClientsView({ tab, fromProspect, tz, billingOn, affiliates, accounts, mrrCents, paying, trialCents, plans, templates, sources, wonProspects }: Props) {
   const router = useRouter();
   const { pending, run } = useRun();
   const [open, setOpen] = useState<Open | null>(fromProspect && plans.length ? { is: "client" } : null);
@@ -134,6 +136,14 @@ export function ClientsView({ tab, fromProspect, tz, billingOn, accounts, mrrCen
                         <Badge tone={CLIENT_STATE[a.state].tone}>{CLIENT_STATE[a.state].label}</Badge>
                       </p>
                       <p className="truncate text-[13px] text-muted-foreground">{[a.ownerName, a.ownerEmail].filter(Boolean).join(", ")}</p>
+                      {a.sentBy && (
+                        <p className="truncate text-[13px] text-muted-foreground">
+                          Sent by{" "}
+                          <Link href={`/outbound/affiliates/${a.sentBy.id}`} className="text-foreground hover:underline">
+                            {a.sentBy.name}
+                          </Link>
+                        </p>
+                      )}
                     </div>
                     <div className="text-[13.5px] max-md:col-span-2 max-md:row-start-2">
                       <p className="tabular-nums">
@@ -164,6 +174,7 @@ export function ClientsView({ tab, fromProspect, tz, billingOn, accounts, mrrCen
                           {!a.joined && a.inside && <DropdownItem onSelect={() => invite(a, false)}>Get a new invitation link</DropdownItem>}
                           {plans.length > 0 && a.state !== "free" && <DropdownItem onSelect={() => setOpen({ is: "change", account: a })}>Change plan or price</DropdownItem>}
                           {a.inside && templates.length > 0 && <DropdownItem onSelect={() => setOpen({ is: "load", account: a })}>Add from a template</DropdownItem>}
+                          {(affiliates.length > 0 || a.sentBy) && <DropdownItem onSelect={() => setOpen({ is: "sent", account: a })}>Who sent them</DropdownItem>}
                           <DropdownItem onSelect={() => run(() => setClientFreeAction(a.id, a.state !== "free"))}>{a.state === "free" ? "Put back on their plan" : "Make it free"}</DropdownItem>
                           <DropdownSeparator />
                           {a.state === "paused" ? <DropdownItem onSelect={() => run(() => pauseClientAction(a.id, null))}>Let them work again</DropdownItem> : <DropdownItem onSelect={() => setOpen({ is: "pause", account: a })}>Pause the account</DropdownItem>}
@@ -254,6 +265,7 @@ export function ClientsView({ tab, fromProspect, tz, billingOn, accounts, mrrCen
       {open?.is === "template" && <TemplateDialog template={open.template} sources={sources} onClose={close} />}
       {open?.is === "change" && <ChangePlanDialog account={open.account} plans={plans} onClose={close} />}
       {open?.is === "pause" && <PauseDialog account={open.account} onClose={close} />}
+      {open?.is === "sent" && <SentByDialog account={open.account} affiliates={affiliates} onClose={close} />}
       {open?.is === "load" && <LoadTemplateDialog account={open.account} templates={templates} onClose={close} />}
       {open?.is === "invite" && <InviteDialog name={open.name} invite={open.invite} onCopy={copy} onClose={close} />}
     </div>

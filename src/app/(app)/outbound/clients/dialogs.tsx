@@ -11,6 +11,7 @@ import { INDUSTRIES, type Industry } from "@/lib/industries";
 import { COUNTRY_LIST, type CountryCode } from "@/lib/regions";
 import { useRun } from "@/lib/use-run";
 import { captureTemplateAction, changeClientPlanAction, createClientAction, loadIntoClientAction, pauseClientAction, savePlanAction } from "./actions";
+import { setReferrerAction } from "../affiliates/actions";
 import type { Account, Plan, Template, Won } from "./clients-view";
 
 export type Invite = { inviteUrl: string; emailed: boolean; emailError: string | null };
@@ -254,6 +255,26 @@ export function NewClientDialog({ plans, templates, won, from, onClose, onDone }
         <Checkbox checked={v.emailInvite} onCheckedChange={(c) => set({ emailInvite: c === true })} /> Email them the invitation now
       </label>
       <p className="text-[13px] text-muted-foreground">Leave it off to finish the setup first. You get a link you can send yourself either way.</p>
+    </Shell>
+  );
+}
+
+export function SentByDialog({ account, affiliates, onClose }: { account: Account; affiliates: { id: string; name: string }[]; onClose: () => void }) {
+  const { pending, run } = useRun();
+  const [id, setId] = useState(account.sentBy?.id ?? "");
+  const known = account.sentBy && !affiliates.some((a) => a.id === account.sentBy!.id) ? [account.sentBy, ...affiliates] : affiliates;
+  return (
+    <Shell title={`Who sent ${account.name}?`} description="They earn on payments from now on. Anything already earned stays with whoever had it." submit="Save" pending={pending} disabled={id === (account.sentBy?.id ?? "")} onClose={onClose} onSubmit={() => run(() => setReferrerAction(account.id, id || null), onClose)}>
+      <Field label="Affiliate" htmlFor="sb-who">
+        <Select id="sb-who" value={id} onChange={(e) => setId(e.target.value)}>
+          <option value="">Nobody</option>
+          {known.map((a) => (
+            <option key={a.id} value={a.id}>
+              {a.name}
+            </option>
+          ))}
+        </Select>
+      </Field>
     </Shell>
   );
 }

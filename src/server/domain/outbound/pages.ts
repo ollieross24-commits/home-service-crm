@@ -210,7 +210,7 @@ const submitInput = z.object({
 export type AfterForm = { thanks: { title: string; body: string } } | { go: string };
 
 /** Somebody sent in a form. */
-export async function submitPage(slug: string, raw: z.input<typeof submitInput>): Promise<AfterForm> {
+export async function submitPage(slug: string, raw: z.input<typeof submitInput>, affiliate: string | null = null): Promise<AfterForm> {
   const v = submitInput.parse(raw);
   const f = await livePage(slug);
   if (!f || (f.page.kind === "page" && !showsForm(f.page.blocks))) throw notFound("Page");
@@ -244,7 +244,7 @@ export async function submitPage(slug: string, raw: z.input<typeof submitInput>)
     const { prospect: p, isNew } = await intakeProspect(ctx, {
       name: own("name"), company: own("company"), email: own("email"), phone: own("phone"), city: own("city"),
       website: site && /^(https?:\/\/)?[a-z0-9.-]+\.[a-z]{2,}(\/[^\s"'<>]*)?$/i.test(site) ? site.slice(0, 200) : null,
-      timezone: v.timezone, source: `${page.kind === "form" ? "Form" : "Page"}: ${page.name}`.slice(0, 120), custom,
+      timezone: v.timezone, source: `${page.kind === "form" ? "Form" : "Page"}: ${page.name}`.slice(0, 120), custom, affiliate,
       consent: v.agreed && page.form.consent ? "express" : "inquiry",
       consentNote: v.agreed && page.form.consent ? `Ticked on ${page.name}: "${page.form.consent}"` : `Filled in ${page.name}`,
     });

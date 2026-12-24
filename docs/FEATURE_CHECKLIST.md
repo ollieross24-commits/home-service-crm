@@ -395,4 +395,5 @@ Maps every requirement in the Master Build Prompt to a status. Statuses: Not sta
 | OB10 | Reviews | Star rating first, reasons and an alert below four stars, Google link always shown | Tested |
 | OB11 | Lead response | Missed call text back | Tested |
 | OB13 | Inbox | Chat button for the business's own website, answered from the Inbox | Tested |
+| OB14 | Clients | Affiliates: program, links, credit on forms, bookings and sign-ups, commission, refunds, payouts, private page | Tested (Stripe simulated) |
 | OB12 | AI drafts | Free reply drafts and prospect summaries through the business's own Cloudflare account | Tested |

@@ -16,6 +16,7 @@ import { readAddress } from "@/server/actions/address";
 import { SERVICE_CHOICES, isGoal, isTeamSize } from "@/lib/onboarding";
 import { homeFor, isIndustry } from "@/lib/industries";
 import { joinPlan } from "@/server/domain/clients";
+import { viaCode } from "@/server/security/affiliate-cookie";
 import { PLAN_COOKIE } from "@/app/join/cookie";
 
 const accountSchema = z.object({
@@ -79,7 +80,7 @@ export async function finishSignupAction(_: ActionState, fd: FormData): Promise<
     const jar = await cookies();
     const slug = jar.get(PLAN_COOKIE)?.value;
     if (slug) {
-      await joinPlan(organizationId, userId, slug);
+      await joinPlan(organizationId, userId, slug, await viaCode());
       jar.delete(PLAN_COOKIE);
     }
     redirect(`${homeFor(list("industries"))}?guide=1`);

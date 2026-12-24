@@ -2,6 +2,7 @@
 import { submitPage } from "@/server/domain/outbound/pages";
 import { safeAction } from "@/server/actions/run";
 import { precondition } from "@/server/domain/_core/errors";
+import { viaCode } from "@/server/security/affiliate-cookie";
 import { clientIp, rateLimit } from "@/server/security/rate-limit";
 import type { ActionState } from "@/lib/action-state";
 
@@ -13,6 +14,6 @@ export async function submitPageAction(slug: string, v: Parameters<typeof submit
     const ip = (await clientIp()) ?? "none";
     if (!(await rateLimit(`page:${ip}`, 10, 3600)) || !(await rateLimit(`page:all:${String(slug).slice(0, 60)}`, 300, 3600))) throw precondition("That's a lot of messages. Try again later, or call us.");
     const { site: _site, ...rest } = v;
-    return { ok: true, at: Date.now(), data: await submitPage(String(slug), rest) };
+    return { ok: true, at: Date.now(), data: await submitPage(String(slug), rest, await viaCode()) };
   });
 }

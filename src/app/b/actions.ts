@@ -2,6 +2,7 @@
 import { bookPublic, guestCancel, guestMove, isTaken, moveSlots, publicSlots } from "@/server/domain/outbound/bookings";
 import { safeAction } from "@/server/actions/run";
 import { precondition } from "@/server/domain/_core/errors";
+import { viaCode } from "@/server/security/affiliate-cookie";
 import { clientIp, rateLimit } from "@/server/security/rate-limit";
 import { revalidatePath } from "next/cache";
 import type { ActionState } from "@/lib/action-state";
@@ -29,7 +30,7 @@ export async function bookAction(slug: string, v: Guest & { site?: string }): Pr
     const ok = (await rateLimit(`book:${await ip()}`, 10, 3600)) && (await rateLimit(`book:to:${email.slice(0, 200)}`, 5, 86400)) && (!phone || (await rateLimit(`book:to:${phone}`, 5, 86400))) && (await rateLimit(`book:all:${String(slug).slice(0, 80)}`, 60, 3600));
     if (!ok) throw precondition("That's a lot of bookings. Try again later, or call us.");
     try {
-      return { ok: true, at: Date.now(), data: await bookPublic(String(slug), v) };
+      return { ok: true, at: Date.now(), data: await bookPublic(String(slug), v, await viaCode()) };
     } catch (e) {
       if (isTaken(e)) return { ok: false, at: Date.now(), message: (e as Error).message, data: { taken: true } };
       throw e;

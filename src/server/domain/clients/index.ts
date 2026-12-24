@@ -14,6 +14,7 @@ import { loadActor } from "@/server/auth/context";
 import { query } from "../_core/command";
 import type { Actor } from "../_core/actor";
 import { conflict, forbidden, invalid, notFound, precondition } from "../_core/errors";
+import { creditClient } from "../affiliates/credit";
 import { assertAgency, recordActivity } from "../outbound/gate";
 import { requirePlatformOwner } from "../platform";
 import { setComped, setSuspended } from "../platform/admin";
@@ -28,7 +29,7 @@ import { loadTemplate, readTemplate } from "./template";
  * Client money lands in the platform's own Stripe account, so on top of the outbound agency lock this needs the person
  * to be a Squall platform owner. A caller who works at the agency gets neither.
  */
-async function guard(actor: Actor) {
+export async function guard(actor: Actor) {
   await query(actor, "leads.view", (tx) => assertAgency(tx, actor));
   await requirePlatformOwner(actor);
 }
@@ -187,7 +188,8 @@ export async function createClient(actor: Actor, raw: z.input<typeof clientInput
       additional: true,
       client: true,
       after: async (tx, orgId) => {
-        await tx.insert(clientAccounts).values({ organizationId: actor.organizationId, clientOrgId: orgId, planId: plan.id, planName: plan.name, priceCents, setupCents, trialDays: plan.trialDays, maxPeople: plan.maxPeople, includes: plan.includes, ownerName: v.ownerName, ownerEmail: v.ownerEmail, prospectId: prospect?.id ?? null, createdBy: actor.userId });
+        const [acct] = await tx.insert(clientAccounts).values({ organizationId: actor.organizationId, clientOrgId: orgId, planId: plan.id, planName: plan.name, priceCents, setupCents, trialDays: plan.trialDays, maxPeople: plan.maxPeople, includes: plan.includes, ownerName: v.ownerName, ownerEmail: v.ownerEmail, prospectId: prospect?.id ?? null, createdBy: actor.userId }).returning({ id: clientAccounts.id });
+        await creditClient(tx, actor.organizationId, { accountId: acct.id, email: v.ownerEmail, prospectId: prospect?.id });
         if (template) await loadTemplate(tx, orgId, template.data, "fresh");
         if (prospect) await recordActivity(tx, actor, prospect.id, { kind: "client", title: `Account opened on the ${plan.name} plan`, link: "/outbound/clients" });
       },
@@ -378,7 +380,7 @@ export async function publicPlan(slug: string) {
 }
 
 /** Puts a business that just signed up from a plan page on that plan. Their own picks at sign-up are kept. */
-export async function joinPlan(clientOrgId: string, userId: string, slug: string) {
+export async function joinPlan(clientOrgId: string, userId: string, slug: string, affiliate: string | null = null) {
   const found = await publicPlan(slug);
   if (!found) return false;
   const { p } = found;
@@ -394,6 +396,7 @@ export async function joinPlan(clientOrgId: string, userId: string, slug: string
       .onConflictDoNothing()
       .returning({ id: clientAccounts.id });
     if (!row) return false;
+    await creditClient(tx, p.organizationId, { accountId: row.id, email: who?.email ?? null }, affiliate);
     await tx.update(organizations).set({ trialEndsAt: new Date(now.getTime() + p.trialDays * 86400_000) }).where(eq(organizations.id, clientOrgId));
     if (template) await loadTemplate(tx, clientOrgId, template.data, "add");
     return true;

@@ -4,6 +4,7 @@ import { systemDb } from "@/server/db/client";
 import { organizations } from "@/server/db/schema";
 import { generateDueVisitJobs, processRenewals } from "@/server/domain/plans";
 import { sendRevisitReminders } from "@/server/domain/canvassing";
+import { syncCommissions } from "@/server/domain/affiliates/sync";
 import { processEvents } from "@/server/events/processor";
 import { recordMrrSnapshot } from "@/server/domain/platform/revenue";
 import { pruneForecasts } from "@/server/integrations/weather";
@@ -27,10 +28,12 @@ export async function GET(req: Request) {
   const events = await processEvents({ limit: 1000 });
   // Squall's own MRR, once a day, for the admin console's revenue history.
   const mrr = await recordMrrSnapshot().catch((e) => ({ error: e instanceof Error ? e.message : String(e) }));
+  // Commission on what referred clients paid.
+  const affiliates = await syncCommissions().catch((e) => ({ error: e instanceof Error ? e.message : String(e) }));
   // Weather forecasts for areas nobody has looked at in a week.
   const weather = await pruneForecasts().then(
     () => "pruned",
     (e) => ({ error: e instanceof Error ? e.message : String(e) }),
   );
-  return NextResponse.json({ results, events, mrr, weather });
+  return NextResponse.json({ results, events, mrr, affiliates, weather });
 }

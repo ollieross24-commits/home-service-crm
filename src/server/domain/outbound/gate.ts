@@ -57,7 +57,7 @@ export async function assertList(tx: Tx, actor: Pick<Actor, "organizationId">, l
   if (!l) throw notFound("Call list");
 }
 
-export type ActivityKind = "stage" | "deal" | "tag" | "consent" | "email" | "sms" | "form" | "booking" | "workflow" | "proposal" | "click" | "merge" | "client";
+export type ActivityKind = "stage" | "deal" | "tag" | "consent" | "email" | "sms" | "form" | "booking" | "workflow" | "proposal" | "click" | "merge" | "client" | "referral";
 
 /** Adds a line to a prospect's timeline. */
 export async function recordActivity(tx: Tx, actor: Pick<Actor, "organizationId" | "userId">, prospectId: string, a: { kind: ActivityKind; title: string; detail?: string | null; link?: string | null }) {
