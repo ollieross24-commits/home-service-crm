@@ -8,6 +8,7 @@ export const NOTIFICATION_TYPES: NotificationType[] = [
   { key: "review.low", label: "A customer gives fewer than 4 stars", group: "Sales", perm: ["marketing.manage"], defaultEmail: true },
   { key: "lead.created", label: "New lead", group: "Sales", perm: ["leads.view"] },
   { key: "outbound.booked", label: "A prospect books, moves or cancels a meeting with me", group: "Sales", perm: ["leads.edit"], defaultEmail: true },
+  { key: "outbound.workflow", label: "A workflow alerts me about a prospect", group: "Sales", perm: ["leads.edit"], defaultEmail: true },
   { key: "canvass.territory", label: "I'm given a canvassing territory", group: "Sales", perm: ["canvassing.view"] },
   { key: "canvass.revisit", label: "A door I said I'd come back to is coming up", group: "Sales", perm: ["canvassing.view"], defaultEmail: true },
   { key: "estimate.viewed", label: "A customer opens an estimate", group: "Sales", perm: ["estimates.view"] },

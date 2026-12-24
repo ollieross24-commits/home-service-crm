@@ -424,7 +424,7 @@ export const findDuplicates = (actor: Actor) =>
   });
 
 /** Tables whose rows follow the prospect when two are merged. */
-export const PROSPECT_TABLES = ["outbound_calls", "outbound_notes", "outbound_activity", "outbound_deals", "outbound_messages", "outbound_bookings", "client_accounts", "conversations"] as const;
+export const PROSPECT_TABLES = ["outbound_calls", "outbound_notes", "outbound_activity", "outbound_deals", "outbound_messages", "outbound_bookings", "outbound_workflow_runs", "client_accounts", "conversations"] as const;
 
 /** Folds one prospect into another. The kept one wins where both have a value; every "do not contact" survives. */
 export const mergeProspects = defineCommand({
@@ -438,6 +438,8 @@ export const mergeProspects = defineCommand({
     const keep = locked.find((p) => p.id === v.keepId);
     const drop = locked.find((p) => p.id === v.dropId);
     if (!keep || !drop) throw notFound("Prospect");
+    // Nobody goes through the same workflow twice at once: where both are in it, the kept one carries on.
+    await tx.execute(sql`update outbound_workflow_runs r set status = 'stopped', detail = 'Merged with another record', ended_at = now() where r.organization_id = ${org} and r.prospect_id = ${drop.id} and r.status = 'active' and exists (select 1 from outbound_workflow_runs k where k.workflow_id = r.workflow_id and k.prospect_id = ${keep.id} and k.status = 'active')`);
     for (const t of PROSPECT_TABLES) await tx.execute(sql`update ${sql.identifier(t)} set prospect_id = ${keep.id} where prospect_id = ${drop.id} and organization_id = ${org}`);
     await tx.update(tasks).set({ entityId: keep.id }).where(and(eq(tasks.organizationId, org), eq(tasks.entityType, "outbound_prospect"), eq(tasks.entityId, drop.id)));
     const fill = <K extends keyof Prospect>(k: K) => ({ [k]: keep[k] ?? drop[k] });

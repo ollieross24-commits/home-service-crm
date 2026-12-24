@@ -13,7 +13,7 @@ import { localInputToIso } from "@/lib/tz-input";
 import { cn } from "@/lib/utils";
 import { addTaskAction, finishTaskAction, saveCustomAction, setConsentAction, setTagsAction } from "../../crm-actions";
 import { useRun } from "@/lib/use-run";
-import type { FieldDef } from "../filter-bar";
+import type { FieldDef } from "../../rule-rows";
 
 export function Tags({ id, tags, all, canEdit }: { id: string; tags: string[]; all: string[]; canEdit: boolean }) {
   const { pending, run } = useRun();

@@ -28,7 +28,7 @@ export type NavGroup = {
 };
 
 // Which phases are live. Update as modules ship.
-export const LIVE_MODULES = new Set<string>(["dashboard", "team", "settings", "calendar", "leads", "customers", "estimates", "jobs", "field", "invoices", "payments", "gift-certificates", "expenses", "profit", "reports", "service-plans", "time", "availability", "team-chat", "payroll", "inbox", "automations", "marketing", "canvassing", "vending", "vending-machines", "vending-locations", "vending-products", "vending-routes", "vending-payouts", "vending-profit", "lighting", "lighting-installs", "bins", "detailing", "snow", "outbound", "outbound-dialer", "outbound-prospects", "outbound-pipeline", "outbound-messages", "outbound-bookings", "outbound-scripts", "outbound-clients", "reviews"]);
+export const LIVE_MODULES = new Set<string>(["dashboard", "team", "settings", "calendar", "leads", "customers", "estimates", "jobs", "field", "invoices", "payments", "gift-certificates", "expenses", "profit", "reports", "service-plans", "time", "availability", "team-chat", "payroll", "inbox", "automations", "marketing", "canvassing", "vending", "vending-machines", "vending-locations", "vending-products", "vending-routes", "vending-payouts", "vending-profit", "lighting", "lighting-installs", "bins", "detailing", "snow", "outbound", "outbound-dialer", "outbound-prospects", "outbound-pipeline", "outbound-messages", "outbound-workflows", "outbound-bookings", "outbound-scripts", "outbound-clients", "reviews"]);
 
 export const NAV: NavGroup[] = [
   {
@@ -66,6 +66,7 @@ export const NAV: NavGroup[] = [
       { key: "outbound-pipeline", label: "Pipeline", href: "/outbound/pipeline", icon: "KanbanSquare", anyOf: ["leads.view"], phase: 12, industry: "agency", description: "Deals from first call to signed, with setup fee and monthly value." },
       { key: "outbound-bookings", label: "Meetings", href: "/outbound/bookings", icon: "CalendarCheck2", anyOf: ["leads.view"], phase: 12, industry: "agency", description: "Booking pages, meetings coming up, and who showed up." },
       { key: "outbound-messages", label: "Messages", href: "/outbound/messages", icon: "Send", anyOf: ["leads.view"], phase: 12, industry: "agency", description: "Emails and texts to many prospects, who opened and tapped, and your trigger links." },
+      { key: "outbound-workflows", label: "Workflows", href: "/outbound/workflows", icon: "Workflow", anyOf: ["leads.view"], phase: 12, industry: "agency", description: "Follow-ups that run by themselves when something happens with a prospect." },
       { key: "outbound-clients", label: "Clients", href: "/outbound/clients", icon: "Building2", anyOf: ["settings.billing"], phase: 12, industry: "agency", description: "Sell Squall to clients on your own plans, with an account set up for each one." },
       { key: "outbound-scripts", label: "Scripts", href: "/outbound/scripts", icon: "ScrollText", anyOf: ["leads.view"], phase: 12, industry: "agency", description: "Call openers, voicemails, objection answers and saved messages." },
     ],

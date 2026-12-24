@@ -7,7 +7,7 @@ import { Field } from "@/components/ui/field";
 import { Input, Select } from "@/components/ui/input";
 import { archiveFieldAction, saveFieldAction } from "../crm-actions";
 import { useRun } from "@/lib/use-run";
-import type { FieldDef } from "./filter-bar";
+import type { FieldDef } from "../rule-rows";
 
 const TYPES = { text: "Text", number: "Number", date: "Date", select: "Pick from choices", checkbox: "Yes or no" } as const;
 

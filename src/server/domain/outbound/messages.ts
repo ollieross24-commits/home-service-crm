@@ -34,23 +34,23 @@ export const DAILY_EMAILS = 400;
 
 // ---- Who may get what ----
 
-type Reach = Pick<Prospect, "email" | "phone" | "consentBasis" | "consentAt" | "dndEmail" | "dndSms">;
+type Reach = Pick<Prospect, "email" | "phone" | "consentBasis" | "consentAt" | "dndEmail" | "dndSms" | "dnc">;
 export function mayMessage(channel: Channel, source: MessageSource, p: Reach, now = new Date()): { ok: true } | { ok: false; reason: string } {
   if (channel === "email" ? !p.email : !p.phone) return { ok: false, reason: channel === "email" ? "No email address" : "No phone number" };
   if (channel === "email" ? p.dndEmail : p.dndSms) return { ok: false, reason: channel === "email" ? "Asked not to be emailed" : "Asked not to be texted" };
   // About a meeting they booked themselves: a reminder, not a pitch.
   if (source === "booking") return { ok: true };
-  if (source === "bulk" || source === "workflow") return maySendAutomatically(channel, p, now);
+  if (source === "bulk" || source === "workflow") return p.dnc ? { ok: false, reason: "Marked do not call" } : maySendAutomatically(channel, p, now);
   return p.consentBasis ? { ok: true } : { ok: false, reason: "No consent recorded" };
 }
 
 const mailingAddress = (o: Org) => [o.addressLine1, o.city, o.province, o.postalCode].filter(Boolean).join(", ");
-async function orgOf(tx: Tx, organizationId: string): Promise<Org> {
+export async function orgOf(tx: Tx, organizationId: string): Promise<Org> {
   const [o] = await tx.select().from(organizations).where(eq(organizations.id, organizationId));
   if (!o) throw notFound("Business");
   return o;
 }
-function assertAddress(o: Org) {
+export function assertAddress(o: Org) {
   if (!o.addressLine1?.trim()) throw precondition("Emails to prospects must show your mailing address, by law. Add it under Settings, Company first.");
 }
 
@@ -70,12 +70,12 @@ export async function checkWords(tx: Tx, organizationId: string, v: Words) {
 // ---- Queue ----
 
 /** Writes one message down to be sent at `sendAt`. Returns the reason instead when this person can't get it. */
-export async function queueMessage(ctx: Ctx, p: Prospect, v: Words & { source: MessageSource; sendAt?: Date; campaignId?: string; bookingId?: string }): Promise<{ id: string } | { skipped: string }> {
+export async function queueMessage(ctx: Ctx, p: Prospect, v: Words & { source: MessageSource; sendAt?: Date; campaignId?: string; bookingId?: string; runId?: string }): Promise<{ id: string } | { skipped: string }> {
   const gate = mayMessage(v.channel, v.source, p);
   if (!gate.ok) return { skipped: gate.reason };
   const [row] = await ctx.tx
     .insert(M)
-    .values({ organizationId: ctx.actor.organizationId, prospectId: p.id, channel: v.channel, source: v.source, subject: v.channel === "email" ? v.subject : null, body: v.body, sendAt: v.sendAt ?? new Date(), campaignId: v.campaignId, bookingId: v.bookingId, userId: ctx.actor.userId })
+    .values({ organizationId: ctx.actor.organizationId, prospectId: p.id, channel: v.channel, source: v.source, subject: v.channel === "email" ? v.subject : null, body: v.body, sendAt: v.sendAt ?? new Date(), campaignId: v.campaignId, bookingId: v.bookingId, runId: v.runId, userId: ctx.actor.userId })
     .returning({ id: M.id });
   return row;
 }

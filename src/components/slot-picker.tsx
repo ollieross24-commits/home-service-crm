@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 export function SlotPicker({ load, timezone, value, onPick, horizonDays = 60 }: { load: (from: string, to: string) => Promise<string[]>; timezone: string; value: string | null; onPick: (iso: string) => void; horizonDays?: number }) {
   const today = dayKey(new Date(), timezone);
   const [month, setMonth] = useState(today.slice(0, 7));
+  const [last] = useState(() => dayKey(new Date(Date.now() + horizonDays * 86400_000), timezone).slice(0, 7));
   const [day, setDay] = useState<string | null>(null);
   const [got, setGot] = useState<Record<string, string[] | "error">>({});
   const slots = got[month];
@@ -20,7 +21,6 @@ export function SlotPicker({ load, timezone, value, onPick, horizonDays = 60 }: 
     const d = new Date(Date.UTC(y, m - 1 + n, 1));
     return d.toISOString().slice(0, 7);
   };
-  const last = dayKey(new Date(Date.now() + horizonDays * 86400_000), timezone).slice(0, 7);
 
   const fetchMonth = useCallback(async () => {
     try {

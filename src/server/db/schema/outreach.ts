@@ -6,6 +6,7 @@ import { user } from "./auth";
 import { outboundBookings } from "./bookings";
 import { organizations } from "./core";
 import { outboundProspects } from "./outbound";
+import { outboundWorkflowRuns } from "./workflows";
 
 const org = () =>
   uuid("organization_id")
@@ -43,6 +44,8 @@ export const outboundMessages = pgTable(
     campaignId: uuid("campaign_id").references(() => outboundCampaigns.id, { onDelete: "set null" }),
     /** The meeting a reminder is about. */
     bookingId: uuid("booking_id").references(() => outboundBookings.id, { onDelete: "cascade" }),
+    /** The workflow run that wrote it, so stopping the run also stops the message. */
+    runId: uuid("run_id").references(() => outboundWorkflowRuns.id, { onDelete: "set null" }),
     /** email | sms */
     channel: text("channel").notNull(),
     /** manual | bulk | workflow | booking | proposal. Anything but manual and booking is checked against the strict consent rules. */
@@ -68,6 +71,7 @@ export const outboundMessages = pgTable(
     index("outbound_messages_prospect_idx").on(t.prospectId, t.createdAt),
     index("outbound_messages_campaign_idx").on(t.campaignId, t.status),
     index("outbound_messages_booking_idx").on(t.bookingId),
+    index("outbound_messages_run_idx").on(t.runId),
     index("outbound_messages_org_sent_idx").on(t.organizationId, t.channel, t.sentAt),
   ],
 );

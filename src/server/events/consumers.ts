@@ -7,3 +7,4 @@ import "@/server/domain/canvassing/consumer";
 import "@/server/domain/billing/consumer";
 import "@/server/domain/lead-response/consumer";
 import "@/server/domain/referrals/consumer";
+import "@/server/domain/outbound/workflow-consumer";

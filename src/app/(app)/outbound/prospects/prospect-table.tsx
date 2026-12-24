@@ -12,6 +12,7 @@ import { STAGE_INFO, type Stage } from "@/lib/outbound";
 import type { ProspectRule } from "@/lib/outbound-filters";
 import { formatPhone } from "@/lib/phone";
 import { bulkAction } from "../crm-actions";
+import { addToWorkflowAction } from "../workflows/actions";
 import { BulkMessage } from "../messages/bulk-message";
 import type { Extras, Template } from "../message-fields";
 import { useRun } from "@/lib/use-run";
@@ -19,9 +20,10 @@ import { useRun } from "@/lib/use-run";
 export type Row = { id: string; company: string; contactName: string | null; city: string | null; niche: string | null; phone: string | null; local: string | null; stage: string; dnc: boolean; attempts: number; score: number; tags: string[]; owner: string | null };
 type Named = { id: string; name: string };
 type Pipeline = Named & { stages: Named[] };
-type Kind = "message" | "tag" | "untag" | "list" | "owner" | "deal" | "dnc" | "delete";
+type Kind = "message" | "workflow" | "tag" | "untag" | "list" | "owner" | "deal" | "dnc" | "delete";
 const KIND: Record<Kind, { label: string; button: string }> = {
   message: { label: "Send an email or text", button: "Send" },
+  workflow: { label: "Add to a workflow", button: "Add" },
   tag: { label: "Add a tag", button: "Add tag" },
   untag: { label: "Remove a tag", button: "Remove tag" },
   list: { label: "Move to a call list", button: "Move" },
@@ -31,7 +33,7 @@ const KIND: Record<Kind, { label: string; button: string }> = {
   delete: { label: "Delete", button: "Delete" },
 };
 
-export function ProspectTable({ rows, total, audience, lists, owners, tags, pipelines, canEdit, canDelete, templates, extras, tz }: { templates: Template[]; extras: Extras; tz: string; rows: Row[]; total: number; audience: { q?: string; stage?: string; listId?: string; rules: ProspectRule[] }; lists: Named[]; owners: Named[]; tags: string[]; pipelines: Pipeline[]; canEdit: boolean; canDelete: boolean }) {
+export function ProspectTable({ rows, total, audience, lists, owners, tags, pipelines, workflows, canEdit, canDelete, templates, extras, tz }: { templates: Template[]; extras: Extras; tz: string; rows: Row[]; total: number; audience: { q?: string; stage?: string; listId?: string; rules: ProspectRule[] }; lists: Named[]; owners: Named[]; tags: string[]; pipelines: Pipeline[]; workflows: Named[]; canEdit: boolean; canDelete: boolean }) {
   const { pending, run } = useRun();
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [everyone, setEveryone] = useState(false);
@@ -50,9 +52,12 @@ export function ProspectTable({ rows, total, audience, lists, owners, tags, pipe
   };
   const apply = () => {
     if (!doing || doing === "message") return;
+    const target = everyone ? { audience } : { ids: [...picked] };
+    const finish = () => { setDoing(null); clear(); };
+    if (doing === "workflow") return run(() => addToWorkflowAction(value, target), finish);
     const [pipelineId, stageId] = value.split("|");
     const change = doing === "tag" || doing === "untag" ? { do: doing, tag: value } : doing === "list" ? { do: doing, listId: value } : doing === "owner" ? { do: doing, ownerId: value } : doing === "deal" ? { do: doing, pipelineId, stageId } : { do: doing };
-    run(() => bulkAction(everyone ? { audience } : { ids: [...picked] }, change), () => { setDoing(null); clear(); });
+    run(() => bulkAction(target, change), finish);
   };
   const start = (k: Kind) => { setValue(k === "deal" && pipelines[0] ? `${pipelines[0].id}|${pipelines[0].stages[0]?.id}` : ""); setDoing(k); };
   const who = `${count} ${count === 1 ? "prospect" : "prospects"}`;
@@ -74,7 +79,7 @@ export function ProspectTable({ rows, total, audience, lists, owners, tags, pipe
             <option value="" disabled>
               Change…
             </option>
-            {(Object.keys(KIND) as Kind[]).filter((k) => k !== "delete" || canDelete).map((k) => (
+            {(Object.keys(KIND) as Kind[]).filter((k) => (k !== "delete" || canDelete) && (k !== "workflow" || workflows.length)).map((k) => (
               <option key={k} value={k}>
                 {KIND[k].label}
               </option>
@@ -138,13 +143,13 @@ export function ProspectTable({ rows, total, audience, lists, owners, tags, pipe
           <DialogContent size="sm" title={KIND[doing].label} description={doing === "delete" ? `This deletes ${who} with their calls, notes and deals. It can't be undone.` : doing === "dnc" ? `The dialer will never offer ${who} again.` : doing === "deal" ? `Adds a deal to each of the ${who} that doesn't have an open one.` : `For ${who}.`}>
             {doing !== "delete" && doing !== "dnc" && (
               <DialogBody>
-                <Field label={doing === "tag" || doing === "untag" ? "Tag" : doing === "list" ? "Call list" : doing === "owner" ? "Owner" : "Pipeline and stage"} htmlFor="bulk-value">
+                <Field label={doing === "tag" || doing === "untag" ? "Tag" : doing === "list" ? "Call list" : doing === "owner" ? "Owner" : doing === "workflow" ? "Workflow" : "Pipeline and stage"} htmlFor="bulk-value">
                   {doing === "tag" ? (
                     <Input id="bulk-value" list="bulk-tags" value={value} onChange={(e) => setValue(e.target.value)} maxLength={40} autoFocus />
                   ) : (
                     <Select id="bulk-value" value={value} onChange={(e) => setValue(e.target.value)}>
-                      {doing !== "deal" && <option value="">{doing === "untag" ? "Choose a tag" : doing === "list" ? "No list" : "Nobody"}</option>}
-                      {doing === "untag" ? tags.map((t) => <option key={t}>{t}</option>) : doing === "deal" ? pipelines.flatMap((p) => p.stages.map((s) => <option key={s.id} value={`${p.id}|${s.id}`}>{`${p.name}: ${s.name}`}</option>)) : (doing === "list" ? lists : owners).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                      {doing !== "deal" && <option value="">{doing === "untag" ? "Choose a tag" : doing === "list" ? "No list" : doing === "workflow" ? "Choose a workflow" : "Nobody"}</option>}
+                      {doing === "untag" ? tags.map((t) => <option key={t}>{t}</option>) : doing === "deal" ? pipelines.flatMap((p) => p.stages.map((s) => <option key={s.id} value={`${p.id}|${s.id}`}>{`${p.name}: ${s.name}`}</option>)) : (doing === "list" ? lists : doing === "workflow" ? workflows : owners).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
                     </Select>
                   )}
                 </Field>
@@ -155,7 +160,7 @@ export function ProspectTable({ rows, total, audience, lists, owners, tags, pipe
               <Button variant="secondary" onClick={() => setDoing(null)}>
                 Cancel
               </Button>
-              <Button variant={doing === "delete" ? "danger" : "primary"} loading={pending} disabled={(doing === "tag" || doing === "untag") && !value.trim()} onClick={apply}>
+              <Button variant={doing === "delete" ? "danger" : "primary"} loading={pending} disabled={(doing === "tag" || doing === "untag" || doing === "workflow") && !value.trim()} onClick={apply}>
                 {KIND[doing].button}
               </Button>
             </DialogFooter>

@@ -20,6 +20,20 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-outbound-workflows",
+    date: "2026-12-24",
+    title: "Workflows for prospects",
+    summary: "For the outbound agency: follow-ups that run by themselves when something happens with a prospect.",
+    items: [
+      "Start one from a call result, a tag, a reply, a tapped link, a meeting, a missed meeting or a deal.",
+      "Send texts and emails, wait, check something and go one of two ways, move deals, add to-dos and alert someone.",
+      "Five ready-made ones to start from. All of them are off until you turn them on.",
+      "It stops by itself when they reply, book, or ask you to stop. Only people with consent on record get messages.",
+      "See who is in a workflow, what was done for them and what comes next.",
+    ],
+    href: "/outbound/workflows",
+  },
+  {
     id: "2026-12-booking-pages",
     date: "2026-12-24",
     title: "Booking pages",

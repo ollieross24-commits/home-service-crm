@@ -13,7 +13,7 @@ import { TIMEZONE_OPTIONS } from "@/lib/timezones";
 import { parseCsv } from "@/lib/csv";
 import { addProspectAction, createListAction, importAction, type ProspectForm } from "../actions";
 import { FieldsDialog } from "./fields-dialog";
-import type { FieldDef } from "./filter-bar";
+import type { FieldDef } from "../rule-rows";
 
 type List = { id: string; name: string };
 export const EMPTY: ProspectForm = { company: "", contactName: "", title: "", phone: "", email: "", website: "", city: "", region: "", timezone: "", niche: "", listId: "", notes: "" };

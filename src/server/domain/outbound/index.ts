@@ -15,6 +15,7 @@ import { agencyQuery, assertAgency, assertList, getProspect } from "./gate";
 import { prospectDeals, setLifecycle } from "./deals";
 import { prospectMeetings } from "./bookings";
 import { prospectThread } from "./messages";
+import { prospectRuns } from "./workflows";
 import { audienceSql, fieldsIn, prospectTasks, timeline, type Audience } from "./contacts";
 
 /**
@@ -26,6 +27,7 @@ export * from "./deals";
 export * from "./contacts";
 export * from "./messages";
 export * from "./bookings";
+export * from "./workflows";
 
 const phoneField = z
   .string()
@@ -57,7 +59,7 @@ export const addProspect = defineCommand({
   name: "outbound.addProspect",
   permission: "leads.create",
   input: z.object(prospectFields),
-  run: async ({ tx, actor }, v) => {
+  run: async ({ tx, actor, emit }, v) => {
     await assertAgency(tx, actor);
     await assertList(tx, actor, v.listId);
     const phone = cleanPhone(v.phone);
@@ -68,6 +70,7 @@ export const addProspect = defineCommand({
       .insert(outboundProspects)
       .values({ organizationId: actor.organizationId, ...v, phone, timezone: v.timezone ?? timezoneForRegion(v.region), ownerId: actor.userId })
       .returning({ id: outboundProspects.id });
+    await emit({ type: "outbound.prospect_added", entityType: "outbound_prospect", entityId: row.id, payload: { source: "manual" } });
     return row;
   },
 });
@@ -276,7 +279,7 @@ export const prospectDetail = (actor: Actor, id: string) =>
   agencyQuery(actor, "leads.view", async (tx) => {
     const prospect = await getProspect(tx, actor, id);
     const org = actor.organizationId;
-    return { prospect, messages: await prospectThread(tx, org, id), meetings: await prospectMeetings(tx, org, id), deals: await prospectDeals(tx, actor, id), timeline: await timeline(tx, org, id), tasks: await prospectTasks(tx, org, id), fields: await fieldsIn(tx, org) };
+    return { prospect, messages: await prospectThread(tx, org, id), meetings: await prospectMeetings(tx, org, id), runs: await prospectRuns(tx, org, id), deals: await prospectDeals(tx, actor, id), timeline: await timeline(tx, org, id), tasks: await prospectTasks(tx, org, id), fields: await fieldsIn(tx, org) };
   });
 
 /**
