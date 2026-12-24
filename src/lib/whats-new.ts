@@ -20,6 +20,32 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-missed-call-text",
+    date: "2026-12-24",
+    title: "Missed call text back",
+    summary: "When nobody picks up, Squall can text the caller within a few minutes so they don't ring the next company.",
+    items: [
+      "Pick a ready-made reply or write your own. If they left a voicemail, the reply can match what they asked for.",
+      "Each caller gets one text a day, and nothing goes out if you already called or texted them back.",
+      "It's off until you switch it on. If Quo already sends its own auto-reply, turn that off first so callers don't get two.",
+    ],
+    href: "/settings/lead-response",
+  },
+  {
+    id: "2026-12-outbound-crm",
+    date: "2026-12-24",
+    title: "Outbound: deals, smart lists and a full history",
+    summary: "The cold-call side now works like a proper sales CRM.",
+    items: [
+      "Give a prospect more than one deal, and build your own pipelines with your own stages.",
+      "Drag deals between stages, and see what's likely to close each month.",
+      "Filter prospects any way you like and save it as a smart list that keeps itself up to date.",
+      "Add your own fields, tags, notes and to-dos. Everything that happened with a prospect is in one history.",
+      "Change many prospects at once, merge duplicates and export to a spreadsheet.",
+    ],
+    href: "/outbound/prospects",
+  },
+  {
     id: "2026-12-security-check",
     date: "2026-12-22",
     title: "Security check-up",

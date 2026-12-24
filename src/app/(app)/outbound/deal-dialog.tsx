@@ -56,15 +56,17 @@ export function DealDialog({ deal, prospectId, pipelines, owners, defaultName, o
                 </Select>
               </Field>
             )}
-            <Field label="Stage" htmlFor="dl-stage">
-              <Select id="dl-stage" value={stageId} onChange={(e) => setStageId(e.target.value)}>
-                {stages.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-              </Select>
-            </Field>
+            {stages.length > 0 && (
+              <Field label="Stage" htmlFor="dl-stage">
+                <Select id="dl-stage" value={stageId} onChange={(e) => setStageId(e.target.value)}>
+                  {stages.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            )}
             <Field label="Should close by" htmlFor="dl-close">
               <Input id="dl-close" type="date" value={v.expectedClose} onChange={on("expectedClose")} />
             </Field>
@@ -119,7 +121,7 @@ export function DealDialog({ deal, prospectId, pipelines, owners, defaultName, o
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button onClick={save} loading={pending} disabled={!v.name.trim() || !stageId}>
+          <Button onClick={save} loading={pending} disabled={!v.name.trim() || (pipelines.length > 0 && !stageId)}>
             {deal ? "Save deal" : "Add deal"}
           </Button>
         </DialogFooter>

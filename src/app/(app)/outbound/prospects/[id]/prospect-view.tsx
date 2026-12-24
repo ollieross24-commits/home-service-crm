@@ -43,7 +43,7 @@ export function ProspectView({ p, items, deals, tasks, fields, lists, owners, pi
 
   return (
     <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
-      <div className="space-y-4">
+      <div className="space-y-4 max-lg:contents">
         <Card>
           <CardBody className="space-y-3">
             {p.dnc && <Alert tone="danger">Do not call. The dialer will never offer this number.</Alert>}
@@ -113,7 +113,7 @@ export function ProspectView({ p, items, deals, tasks, fields, lists, owners, pi
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-[13.5px] font-medium">{d.name}</span>
                         <span className="flex items-center gap-1.5 text-[12.5px] text-muted-foreground">
-                          {d.status === "open" ? <><Dot color={stage?.color ?? "#94a3b8"} /> {stage?.name ?? "Open"}{d.expectedClose ? `, closes by ${d.expectedClose}` : ""}</> : d.status === "won" ? "Won" : `Lost: ${d.lostReason ?? ""}`}
+                          {d.status === "open" ? <><Dot color={stage?.color ?? "#94a3b8"} /> {stage?.name ?? "Open"}{d.expectedClose ? `, closes by ${formatInTz(`${d.expectedClose}T12:00:00Z`, "UTC", "MMM d, yyyy")}` : ""}</> : d.status === "won" ? "Won" : `Lost: ${d.lostReason ?? ""}`}
                         </span>
                       </span>
                       <span className="shrink-0 text-right text-[13.5px] tabular-nums">
@@ -128,10 +128,12 @@ export function ProspectView({ p, items, deals, tasks, fields, lists, owners, pi
           )}
         </Card>
 
-        <Timeline id={p.id} items={items} tz={tz} canEdit={canEdit} />
+        <div className="max-lg:order-last">
+          <Timeline id={p.id} items={items} tz={tz} canEdit={canEdit} />
+        </div>
       </div>
 
-      <div className="space-y-4">
+      <div className="space-y-4 max-lg:contents">
       {canEdit && !p.dnc && (
         <Card>
           <CardHeader title="Log a call" description="Tap Call, then record how it went." />
