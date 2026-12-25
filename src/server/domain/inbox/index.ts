@@ -5,7 +5,8 @@ import { and, asc, desc, eq, gt, ilike, inArray, isNull, or, sql } from "drizzle
 import { systemDb, withSystemTenant, type Tx } from "@/server/db/client";
 import { CARD_KINDS } from "@/lib/chat-cards";
 import { resolveCard } from "./cards";
-import { chatChannels, chatMembers, chatMessages, conversations, customers, leads, memberships, messageTemplates, messages, messagingNumbers, organizations, outboundProspects, user, webhookEvents } from "@/server/db/schema";
+import { chatChannels, chatMembers, chatMessages, conversationNotes, conversations, customers, leads, memberships, messageTemplates, messages, messagingNumbers, organizations, outboundProspects, roles, user, webhookEvents } from "@/server/db/schema";
+import { hasPermission } from "@/server/auth/permissions";
 import { smsProvider, type SmsEvent } from "@/server/integrations/sms";
 import { scheduleEventProcessing } from "@/server/events/schedule";
 import { normalizePhone, toE164 } from "@/lib/phone";
@@ -13,6 +14,9 @@ import { assertTheirs, defineCommand, query } from "../_core/command";
 import { assertCan, can, type Actor } from "../_core/actor";
 import { forbidden, invalid, notFound, precondition, type Result } from "../_core/errors";
 import { notifyMembersWithPermission, notifyUser } from "../notifications";
+import { alertMentioned } from "../notifications/mentions";
+import { teamThatSees } from "../outbound/seen-by";
+import { findMentions } from "@/lib/mentions";
 
 export const STOP_WORDS = /^\s*(stop|stopall|unsubscribe|cancel|end|quit|arret|arrêt)\s*[.!]*\s*$/i;
 export const START_WORDS = /^\s*(start|unstop|yes)\s*[.!]*\s*$/i;
@@ -92,11 +96,51 @@ export async function getConversation(actor: Actor, id: string) {
       .from(messages)
       .leftJoin(user, eq(user.id, messages.sentBy))
       .where(eq(messages.conversationId, id))
-      .orderBy(asc(messages.createdAt))
+      .orderBy(desc(messages.createdAt))
       .limit(500);
-    return { ...row, messages: msgs };
+    const notes = await tx
+      .select({ n: conversationNotes, who: user.name })
+      .from(conversationNotes)
+      .leftJoin(user, eq(user.id, conversationNotes.userId))
+      .where(eq(conversationNotes.conversationId, id))
+      .orderBy(desc(conversationNotes.createdAt))
+      .limit(200);
+    return { ...row, messages: msgs.reverse(), notes: notes.reverse() };
   });
 }
+
+/** A note between teammates inside a conversation. The other side never gets it. */
+export const addConversationNote = defineCommand({
+  name: "inbox.addNote",
+  permission: "inbox.send",
+  input: z.object({ conversationId: z.uuid(), body: z.string().trim().min(1, "Write a note").max(5000) }),
+  run: async ({ tx, actor }, v) => {
+    const [c] = await tx
+      .select({ c: conversations, customer: customers.displayName, company: outboundProspects.company })
+      .from(conversations)
+      .leftJoin(customers, eq(customers.id, conversations.customerId))
+      .leftJoin(outboundProspects, eq(outboundProspects.id, conversations.prospectId))
+      .where(and(eq(conversations.id, v.conversationId), eq(conversations.organizationId, actor.organizationId)));
+    if (!c) throw notFound("Conversation");
+    const [n] = await tx.insert(conversationNotes).values({ organizationId: actor.organizationId, conversationId: c.c.id, userId: actor.userId, body: v.body }).returning({ id: conversationNotes.id });
+    const sees = await teamThatSees(actor.organizationId, c.c.prospectId);
+    const about = c.customer ?? c.company ?? c.c.contactName ?? (c.c.channel === "web" ? "a website chat" : c.c.contactPhone);
+    return { id: n.id, missed: await alertMentioned(actor, v.body, { about, link: `/inbox/${c.c.id}`, opens: (m) => m.may("inbox.view") && sees(m.userId) }) };
+  },
+});
+
+export const deleteConversationNote = defineCommand({
+  name: "inbox.deleteNote",
+  permission: "inbox.send",
+  input: z.object({ id: z.uuid() }),
+  run: async ({ tx, actor }, { id }) => {
+    const [n] = await tx.select().from(conversationNotes).where(and(eq(conversationNotes.id, id), eq(conversationNotes.organizationId, actor.organizationId)));
+    if (!n) throw notFound("Note");
+    if (n.userId !== actor.userId && !can(actor, "team.manage")) throw forbidden();
+    await tx.delete(conversationNotes).where(eq(conversationNotes.id, n.id));
+    return { conversationId: n.conversationId };
+  },
+});
 
 export const markConversationRead = defineCommand({
   name: "inbox.markRead",
@@ -527,10 +571,11 @@ export const postChat = defineCommand({
     const recipients = new Set<string>();
     if (channel.kind === "direct") for (const u of channel.directKey!.split(":")) if (u !== actor.userId) recipients.add(u);
     if (channel.kind === "group") for (const r of await tx.select({ u: chatMembers.userId }).from(chatMembers).where(eq(chatMembers.channelId, channel.id))) if (r.u !== actor.userId) recipients.add(r.u);
-    const mentions = [...input.body.matchAll(/@([\p{L}'-]+(?: [\p{L}'-]+)?)/gu)].map((x) => x[1].toLowerCase());
-    if (mentions.length) {
-      const team = await tx.select({ userId: memberships.userId, name: user.name }).from(memberships).innerJoin(user, eq(user.id, memberships.userId)).where(and(eq(memberships.organizationId, actor.organizationId), eq(memberships.status, "active")));
-      for (const t of team) if (t.userId !== actor.userId && mentions.some((n) => t.name.toLowerCase() === n || t.name.toLowerCase().split(" ")[0] === n.split(" ")[0])) recipients.add(t.userId);
+    // Everybody in a group or a direct chat hears about it already, and nobody outside may read along.
+    if (channel.kind === "channel" && input.body.includes("@")) {
+      const all = await tx.select({ userId: memberships.userId, name: user.name, permissions: roles.permissions }).from(memberships).innerJoin(user, eq(user.id, memberships.userId)).innerJoin(roles, eq(roles.id, memberships.roleId)).where(and(eq(memberships.organizationId, actor.organizationId), eq(memberships.status, "active")));
+      const team = all.filter((m) => hasPermission(m.permissions, "inbox.team_chat"));
+      for (const u of findMentions(input.body, team).flatMap((h) => h.userIds)) if (u !== actor.userId) recipients.add(u);
     }
     const title = channel.kind === "direct" ? `Message from ${actor.userName}` : channel.kind === "group" ? `${actor.userName} in ${channel.name}` : `${actor.userName} mentioned you in #${channel.name}`;
     const text = input.body ? preview(input.body) : `Shared ${card!.title}`;

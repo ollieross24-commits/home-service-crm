@@ -4,6 +4,7 @@ import { addAddress, createCustomer, customerAddresses, customerOptions, findDup
 import { addNote, deleteNote, toggleNotePin, createTask, setTaskDone, deleteTask } from "@/server/domain/notes";
 import { fromResult } from "@/server/actions/run";
 import { revalidatePath } from "next/cache";
+import { noteSaved } from "@/lib/mentions";
 import { eq } from "drizzle-orm";
 import { systemDb } from "@/server/db/client";
 import { organizations } from "@/server/db/schema";
@@ -27,7 +28,8 @@ export async function duplicatesAction(p: { email?: string; phone?: string; excl
 
 export async function addNoteAction(entityType: "customer" | "lead" | "job" | "estimate", entityId: string, body: string, path: string) {
   const actor = await requireActor();
-  return fromResult(await addNote(actor, { entityType, entityId, body }), "Note added", path);
+  const r = await addNote(actor, { entityType, entityId, body });
+  return fromResult(r, r.ok ? noteSaved(r.data.missed) : undefined, path);
 }
 
 export async function deleteNoteAction(id: string, path: string) {

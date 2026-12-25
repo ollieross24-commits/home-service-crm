@@ -10,7 +10,8 @@ import { Avatar } from "@/components/ui/misc";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/switch";
 import { Dialog, DialogBody, DialogContent, DialogFooter } from "@/components/ui/dialog";
-import { Input, Textarea } from "@/components/ui/input";
+import { Input } from "@/components/ui/input";
+import { MentionBox, WithMentions } from "@/components/mention-box";
 import { CARD_KINDS, CARD_LABEL, cardHref, type CardKind, type ChatCard } from "@/lib/chat-cards";
 import { cn } from "@/lib/utils";
 import { createChannelAction, createGroupAction, deleteChatAction, openDirectAction, postChatAction, shareableAction } from "../actions";
@@ -27,6 +28,7 @@ function ChIcon({ kind }: { kind: string }) {
 
 export function TeamChat({
   me,
+  myName,
   canModerate,
   channels,
   activeId,
@@ -36,6 +38,7 @@ export function TeamChat({
   shareKinds,
 }: {
   me: string;
+  myName: string;
   canModerate: boolean;
   channels: Ch[];
   activeId: string | null;
@@ -57,6 +60,7 @@ export function TeamChat({
   }, [messages.length, activeId]);
   const active = channels.find((c) => c.id === activeId);
   const rooms = channels.filter((c) => c.kind !== "direct");
+  const everyone = [...members, { userId: me, name: myName }];
   const dms = channels.filter((c) => c.kind === "direct");
   const dmNames = new Set(dms.map((d) => d.name));
   const title = active ? (active.kind === "channel" ? `#${active.name}` : active.name) : "";
@@ -134,7 +138,7 @@ export function TeamChat({
                       </p>
                     )}
                     {m.card && <CardChip card={m.card} mine={mine} />}
-                    {m.body && <p className={cn("whitespace-pre-wrap break-words rounded-2xl px-3 py-2 text-[14px]", mine ? "rounded-br-md bg-primary text-primary-foreground" : "rounded-bl-md bg-surface-2")}>{m.body}</p>}
+                    {m.body && <p className={cn("whitespace-pre-wrap break-words rounded-2xl px-3 py-2 text-[14px]", mine ? "rounded-br-md bg-primary text-primary-foreground" : "rounded-bl-md bg-surface-2")}>{mine ? m.body : <WithMentions text={m.body} team={everyone} />}</p>}
                   </div>
                   {(mine || canModerate) && (
                     <Button
@@ -188,7 +192,8 @@ export function TeamChat({
                   <Paperclip />
                 </Button>
               )}
-              <Textarea
+              <MentionBox
+                team={active?.kind === "channel" ? members : []}
                 name="body"
                 aria-label="Chat message"
                 rows={1}

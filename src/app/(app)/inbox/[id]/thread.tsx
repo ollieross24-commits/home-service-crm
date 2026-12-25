@@ -2,19 +2,23 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, ArrowLeft, Check, CheckCheck, Clock, Loader2, MessageSquarePlus, PenLine, RotateCcw, Send, UserRound } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Check, CheckCheck, Clock, Loader2, MessageSquarePlus, PenLine, RotateCcw, Send, StickyNote, Trash2, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { ActionForm, FormError, SubmitButton, useFormState } from "@/components/action-form";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
 import { Alert } from "@/components/ui/misc";
+import { MentionBox, WithMentions } from "@/components/mention-box";
+import type { Teammate } from "@/lib/mentions";
 import { cn } from "@/lib/utils";
 import { MAX_CHAT_LENGTH } from "@/lib/web-chat";
 import { draftReplyAction } from "../../ai-actions";
-import { markReadAction, sendAction, updateConversationAction } from "../actions";
+import { addConversationNoteAction, deleteConversationNoteAction, markReadAction, sendAction, updateConversationAction } from "../actions";
 
-type Msg = { id: string; direction: "inbound" | "outbound"; body: string; media: { url: string; type?: string }[]; status: string; error: string | null; sender: string | null; at: string; day: string };
+type Msg = { id: string; t: number; direction: "inbound" | "outbound"; body: string; media: { url: string; type?: string }[]; status: string; error: string | null; sender: string | null; at: string; day: string };
+/** Something the team wrote to each other here. The other side never sees it. */
+type Note = { id: string; t: number; body: string; who: string | null; mayDelete: boolean; at: string; day: string };
 /** Somebody writing from the business's website. What they typed about themselves is unproven. */
 type Web = { email: string | null; phone: string | null; textOk: boolean; page: string | null; here: boolean; looksLike: string | null };
 type Conv = { id: string; name: string; phone: string; status: string; unread: number; assignedTo: string | null; customerId: string | null; optedOut: boolean; leadId: string | null; prospectId: string | null; web: Web | null };
@@ -25,13 +29,15 @@ const STATUS_ICON: Record<string, React.ReactNode> = {
   delivered: <CheckCheck className="size-3" />,
 };
 
-export function Thread({ conv, messages, canSend, ai, members, templates }: { conv: Conv; messages: Msg[]; canSend: boolean; ai: boolean; members: { userId: string; name: string }[]; templates: { id: string; name: string; body: string }[] }) {
+export function Thread({ conv, messages, notes, team, canSend, ai, members, templates }: { conv: Conv; messages: Msg[]; notes: Note[]; team: Teammate[]; canSend: boolean; ai: boolean; members: { userId: string; name: string }[]; templates: { id: string; name: string; body: string }[] }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => {
     end.current?.scrollIntoView({ block: "end" });
-  }, [messages.length]);
+  }, [messages.length, notes.length]);
+  const [writing, setWriting] = useState<"reply" | "note">("reply");
+  const lines = [...messages.map((m) => ({ ...m, note: false as const })), ...notes.map((n) => ({ ...n, note: true as const }))].sort((a, b) => a.t - b.t);
   useEffect(() => {
     if (conv.unread > 0) void markReadAction(conv.id);
   }, [conv.id, conv.unread]);
@@ -95,8 +101,9 @@ export function Thread({ conv, messages, canSend, ai, members, templates }: { co
         </p>
       )}
       <div className="min-h-0 flex-1 space-y-2 overflow-y-auto px-3 py-4 sm:px-6" aria-label="Messages">
-        {messages.map((m, i) => {
-          const showDay = i === 0 || messages[i - 1].day !== m.day;
+        {lines.map((m, i) => {
+          const showDay = i === 0 || lines[i - 1].day !== m.day;
+          if (m.note) return <NoteLine key={m.id} n={m} team={team} showDay={showDay} />;
           const out = m.direction === "outbound";
           return (
             <div key={m.id}>
@@ -128,15 +135,93 @@ export function Thread({ conv, messages, canSend, ai, members, templates }: { co
         })}
         <div ref={end} />
       </div>
-      {canSend &&
-        (conv.optedOut ? (
-          <div className="border-t border-border p-3">
-            <Alert tone="warning">They asked not to be texted. You can text them again once they text START.</Alert>
+      {canSend && (
+        <div className="border-t border-border bg-surface p-3">
+          <div role="group" aria-label="What to write" className="mb-2 inline-flex rounded-lg bg-surface-2 p-0.5">
+            {([["reply", conv.web ? "Reply" : "Text"], ["note", "Note"]] as const).map(([k, l]) => (
+              <button key={k} type="button" aria-pressed={writing === k} onClick={() => setWriting(k)} className={cn("h-8 rounded-md px-3 text-[13px] text-muted-foreground", writing === k && "bg-surface font-medium text-foreground shadow-sm")}>
+                {l}
+              </button>
+            ))}
           </div>
-        ) : (
-          <Composer conversationId={conv.id} templates={templates} ai={ai && messages.length > 0} web={conv.web} phone={conv.phone} />
-        ))}
+          {/* Both stay, so half a reply is still there after a note. */}
+          <div hidden={writing !== "reply"}>
+            {conv.optedOut ? (
+              <Alert tone="warning">They asked not to be texted. You can text them again once they text START.</Alert>
+            ) : (
+              <Composer conversationId={conv.id} templates={templates} ai={ai && messages.length > 0} web={conv.web} phone={conv.phone} />
+            )}
+          </div>
+          <div hidden={writing !== "note"}>
+            <NoteComposer conversationId={conv.id} team={team} />
+          </div>
+        </div>
+      )}
     </div>
+  );
+}
+
+function NoteLine({ n, team, showDay }: { n: Note; team: Teammate[]; showDay: boolean }) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const remove = () =>
+    confirm("Delete this note?") &&
+    start(async () => {
+      const r = await deleteConversationNoteAction(n.id);
+      if (!r.ok) toast.error(r.message);
+      router.refresh();
+    });
+  return (
+    <div>
+      {showDay && <p className="my-3 text-center text-[11.5px] font-medium text-muted-foreground">{n.day}</p>}
+      <div className="flex justify-end">
+        <div className="max-w-[80%]">
+          <p className="whitespace-pre-wrap break-words rounded-2xl rounded-br-sm border border-warning/40 bg-warning-soft px-3.5 py-2 text-[14px]">
+            <WithMentions text={n.body} team={team} />
+          </p>
+          <p className="mt-0.5 flex items-center justify-end gap-1 text-[11px] text-muted-foreground">
+            <StickyNote className="size-3" aria-hidden />
+            Note from {n.who ?? "a former teammate"}, {n.at}
+            {n.mayDelete && (
+              <button type="button" aria-label="Delete this note" disabled={pending} onClick={remove} className="-my-1 grid size-7 place-items-center rounded-md hover:bg-surface-2 hover:text-foreground disabled:opacity-60">
+                <Trash2 className="size-3.5" aria-hidden />
+              </button>
+            )}
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function NoteComposer({ conversationId, team }: { conversationId: string; team: Teammate[] }) {
+  return (
+    <ActionForm
+      action={addConversationNoteAction}
+      resetOnSuccess
+      successToast={false}
+      // The note itself shows that it worked. Only somebody who got no alert is news.
+      onSuccess={(st) => void ((st.data as { missed?: string[] } | undefined)?.missed?.length && toast.warning(st.message))}
+    >
+      <FormError />
+      <input type="hidden" name="conversationId" value={conversationId} />
+      <div className="flex items-end gap-2">
+        <MentionBox
+          team={team}
+          name="body"
+          aria-label="Note"
+          rows={2}
+          maxLength={5000}
+          placeholder="Write a note for your team"
+          className="min-h-[44px] resize-none border-warning/40 bg-warning-soft"
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) e.currentTarget.form?.requestSubmit();
+          }}
+        />
+        <SubmitButton size="lg">Add note</SubmitButton>
+      </div>
+      <p className="mt-1.5 text-[12px] text-muted-foreground">Only your team sees this.{team.some((t) => !t.me) && " Type @ to mention someone, and they get an alert."}</p>
+    </ActionForm>
   );
 }
 
@@ -153,7 +238,7 @@ function Composer({ conversationId, templates, ai, web, phone }: { web: Web | nu
     });
   const [len, setLen] = useState(0);
   return (
-    <ActionForm action={sendAction} resetOnSuccess successToast={false} className="border-t border-border bg-surface p-3">
+    <ActionForm action={sendAction} resetOnSuccess successToast={false}>
       <FormError />
       <input type="hidden" name="conversationId" value={conversationId} />
       {web && (

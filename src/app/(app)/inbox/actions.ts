@@ -4,10 +4,11 @@ import { revalidatePath } from "next/cache";
 import { requireActor } from "@/server/auth/context";
 import { CARD_KINDS, type CardKind } from "@/lib/chat-cards";
 import { shareableRecords } from "@/server/domain/inbox/cards";
-import { createChannel, createGroup, deleteChat, deleteTemplate, markConversationRead, openDirect, postChat, saveTemplate, sendSms, updateConversation } from "@/server/domain/inbox";
+import { addConversationNote, createChannel, createGroup, deleteChat, deleteConversationNote, deleteTemplate, markConversationRead, openDirect, postChat, saveTemplate, sendSms, updateConversation } from "@/server/domain/inbox";
 import { isWebChat, replyToChat } from "@/server/domain/webchat";
 import { formObject, fromResult, safeAction } from "@/server/actions/run";
 import type { ActionState } from "@/lib/action-state";
+import { noteSaved } from "@/lib/mentions";
 
 const STATUS_MSG = { sent: "Sent", queued: "Sending…", not_sent: "Saved, but not sent", failed: "Couldn't send" } as const;
 
@@ -33,6 +34,19 @@ export async function sendAction(_: ActionState, fd: FormData): Promise<ActionSt
   });
   if (goTo) redirect(goTo);
   return st;
+}
+
+export async function addConversationNoteAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return safeAction(async () => {
+    const conversationId = String(fd.get("conversationId") ?? "");
+    const r = await addConversationNote(await requireActor(), { conversationId, body: String(fd.get("body") ?? "") });
+    return fromResult(r, r.ok ? noteSaved(r.data.missed) : undefined, `/inbox/${conversationId}`);
+  });
+}
+
+export async function deleteConversationNoteAction(id: string) {
+  const r = await deleteConversationNote(await requireActor(), { id });
+  return fromResult(r, "Note deleted", r.ok ? `/inbox/${r.data.conversationId}` : undefined);
 }
 
 export async function markReadAction(id: string) {

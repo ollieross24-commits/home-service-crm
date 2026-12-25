@@ -95,6 +95,25 @@ export const messages = pgTable(
   ],
 );
 
+/**
+ * What the team writes to each other inside a conversation. Kept apart from the messages on purpose, so a note can
+ * never be sent, shown to a visitor, put into a reply the AI drafts or counted as an answer.
+ */
+export const conversationNotes = pgTable(
+  "conversation_notes",
+  {
+    id: id(),
+    organizationId: org(),
+    conversationId: uuid("conversation_id")
+      .notNull()
+      .references(() => conversations.id, { onDelete: "cascade" }),
+    userId: uuid("user_id").references(() => user.id, { onDelete: "set null" }),
+    body: text("body").notNull(),
+    createdAt: tstz("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("conversation_notes_conversation_idx").on(t.conversationId, t.createdAt)],
+);
+
 /** Saved replies for the inbox. */
 export const messageTemplates = pgTable("message_templates", {
   id: id(),

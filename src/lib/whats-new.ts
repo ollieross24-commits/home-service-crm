@@ -20,6 +20,19 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-team-notes",
+    date: "2026-12-25",
+    title: "Write notes to your team inside a conversation",
+    summary: "Leave a note next to a customer's texts that only your team can see, and mention whoever needs to read it.",
+    items: [
+      "Open a conversation in the inbox and press Note. Notes are yellow, and the customer never gets them.",
+      "Type @ and pick a teammate, and they get an alert that opens the conversation.",
+      "Mentions also work in notes on customers, leads and jobs, and in the team chat.",
+      "If somebody can't open the page you mention them on, Squall tells you and doesn't alert them.",
+    ],
+    href: "/inbox",
+  },
+  {
     id: "2026-12-email-check",
     date: "2026-12-25",
     title: "Catch a wrong email address early",

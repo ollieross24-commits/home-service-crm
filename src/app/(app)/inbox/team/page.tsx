@@ -26,6 +26,7 @@ export default async function TeamChatPage({ searchParams }: { searchParams: Pro
       <AutoRefresh seconds={6} />
       <TeamChat
         me={actor.userId!}
+        myName={actor.userName}
         canModerate={can(actor, "team.manage")}
         channels={channels.map((c) => ({ id: c.id, kind: c.kind, name: c.name, unread: c.id === activeId ? 0 : c.unread, last: c.last, lastAt: c.lastAt ? when(c.lastAt) : null, members: c.memberCount }))}
         activeId={activeId ?? null}

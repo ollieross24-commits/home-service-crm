@@ -11,6 +11,7 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Dialog, DialogBody, DialogContent, DialogFooter } from "@/components/ui/dialog";
 import { Select } from "@/components/ui/input";
 import { formatInTz } from "@/lib/dates";
+import type { Teammate } from "@/lib/mentions";
 import { useRun } from "@/lib/use-run";
 import { formatMoney } from "@/lib/money";
 import { formatPhone } from "@/lib/phone";
@@ -37,7 +38,7 @@ import { Timeline, type Item } from "./timeline";
 type P = ProspectForm & { id: string; ownerId: string | null; stage: string; dnc: boolean; attempts: number; lostReason: string | null; nextCallAt: string | null; tags: string[]; score: number; custom: Record<string, unknown>; consentBasis: string; consentNote: string; consentAt: string; dndEmail: boolean; dndSms: boolean };
 type Named = { id: string; name: string };
 
-export function ProspectView({ p, emailProblem, items, deals, tasks, fields, lists, owners, mayGiveTo, pipelines, allTags, tz, currency, canEdit, canDelete, ai, client, messages, templates, links, meetings, types, courses, runs, workflows, proposals, requests, till, report, files, people, repliesOn, saved }: { saved: Extras["saved"]; emailProblem: AddressProblem | null; repliesOn: boolean; people: Person[]; files: ProspectFile[]; report: ProspectReport | null; courses: { key: string; name: string }[]; proposals: ProspectProposal[]; requests: RequestLite[]; till: Till; runs: ProspectRun[]; workflows: Named[]; meetings: { id: string; title: string; startsAt: string; host: string | null }[]; types: { id: string; key: string; name: string; priced: boolean }[]; ai: boolean; messages: { since: string | null; conversationId: string | null; items: Line[]; waiting: Line[] }; templates: Template[]; links: Extras["links"]; client: { can: boolean; account: { name: string; planName: string } | null }; p: P; items: Item[]; deals: DealLite[]; tasks: { id: string; title: string; who: string | null; dueAt: string | null }[]; fields: FieldDef[]; lists: Named[]; owners: Named[]; /** Who somebody that only sees their own prospects can hand them to. */ mayGiveTo: string[] | null; pipelines: PipelineLite[]; allTags: string[]; tz: string; currency: string; canEdit: boolean; canDelete: boolean }) {
+export function ProspectView({ p, emailProblem, items, deals, tasks, fields, lists, owners, mayGiveTo, pipelines, allTags, tz, currency, canEdit, canDelete, ai, client, messages, templates, links, meetings, types, courses, runs, workflows, proposals, requests, till, report, files, people, repliesOn, saved, team }: { team: Teammate[]; saved: Extras["saved"]; emailProblem: AddressProblem | null; repliesOn: boolean; people: Person[]; files: ProspectFile[]; report: ProspectReport | null; courses: { key: string; name: string }[]; proposals: ProspectProposal[]; requests: RequestLite[]; till: Till; runs: ProspectRun[]; workflows: Named[]; meetings: { id: string; title: string; startsAt: string; host: string | null }[]; types: { id: string; key: string; name: string; priced: boolean }[]; ai: boolean; messages: { since: string | null; conversationId: string | null; items: Line[]; waiting: Line[] }; templates: Template[]; links: Extras["links"]; client: { can: boolean; account: { name: string; planName: string } | null }; p: P; items: Item[]; deals: DealLite[]; tasks: { id: string; title: string; who: string | null; dueAt: string | null }[]; fields: FieldDef[]; lists: Named[]; owners: Named[]; /** Who somebody that only sees their own prospects can hand them to. */ mayGiveTo: string[] | null; pipelines: PipelineLite[]; allTags: string[]; tz: string; currency: string; canEdit: boolean; canDelete: boolean }) {
   const [deal, setDeal] = useState<DealLite | "new" | null>(null);
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -143,7 +144,7 @@ export function ProspectView({ p, emailProblem, items, deals, tasks, fields, lis
         <MessagesCard p={{ emailProblem, id: p.id, phone: p.phone, email: p.email, dndEmail: p.dndEmail, dndSms: p.dndSms, consentBasis: p.consentBasis }} {...messages} files={files} templates={templates} extras={{ fields, links, books: types, courses, saved }} tz={tz} canEdit={canEdit} ai={ai} repliesOn={repliesOn} />
 
         <div className="max-lg:order-last">
-          <Timeline id={p.id} items={items} tz={tz} canEdit={canEdit} ai={ai} />
+          <Timeline team={team} id={p.id} items={items} tz={tz} canEdit={canEdit} ai={ai} />
         </div>
       </div>
 

@@ -1,7 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { and, asc, desc, eq, inArray, isNull, ne, or, sql, type SQL } from "drizzle-orm";
-import { memberships, outboundActivity, outboundCalls, outboundDeals, outboundFields, outboundLists, outboundNotes, outboundProposals, outboundProspects, outboundViews, tasks, user } from "@/server/db/schema";
+import { conversationNotes, conversations, memberships, outboundActivity, outboundCalls, outboundDeals, outboundFields, outboundLists, outboundNotes, outboundProposals, outboundProspects, outboundViews, tasks, user } from "@/server/db/schema";
 import type { Tx } from "@/server/db/client";
 import { defineCommand } from "../_core/command";
 import { assertCan, type Actor } from "../_core/actor";
@@ -16,6 +16,8 @@ import { insertDeal } from "./deals";
 import { moveFiles } from "./files";
 import { assertMayGive, assertTeam, dealOut, giveTo } from "./sharing";
 import { mergeContacts, peopleOf, personLine } from "./people";
+import { teamThatSees } from "./seen-by";
+import { alertMentioned } from "../notifications/mentions";
 
 /** Contacts: own fields, tags, smart lists, bulk changes, notes, to-dos, duplicates and the timeline. */
 
@@ -370,9 +372,10 @@ export const addNote = defineCommand({
   input: z.object({ prospectId: z.uuid(), body: z.string().trim().min(1, "Write a note").max(5000) }),
   run: async ({ tx, actor }, v) => {
     await assertAgency(tx, actor);
-    await getProspect(tx, actor, v.prospectId);
+    const p = await getProspect(tx, actor, v.prospectId);
     const [n] = await tx.insert(outboundNotes).values({ organizationId: actor.organizationId, prospectId: v.prospectId, body: v.body, userId: actor.userId }).returning({ id: outboundNotes.id });
-    return n;
+    const sees = await teamThatSees(actor.organizationId, p.id);
+    return { ...n, missed: await alertMentioned(actor, v.body, { about: p.company, link: `/outbound/prospects/${p.id}`, opens: (m) => m.may("leads.view") && sees(m.userId) }) };
   },
 });
 
@@ -417,16 +420,19 @@ export const prospectTasks = (tx: Tx, organizationId: string, prospectId: string
 
 // ---- Timeline ----
 
-export type TimelineItem = { id: string; type: "call" | "note" | "activity"; kind: string; title: string; body: string | null; who: string | null; at: Date; pinned?: boolean; callbackAt?: Date | null };
+export type TimelineItem = { id: string; type: "call" | "note" | "activity"; kind: string; title: string; body: string | null; who: string | null; at: Date; pinned?: boolean; callbackAt?: Date | null; /** Written in this conversation, not on their page. */ conversationId?: string };
 
 /** Everything that happened, newest first: calls, notes and what the system recorded. */
 export async function timeline(tx: Tx, organizationId: string, prospectId: string, limit = 200): Promise<TimelineItem[]> {
   const calls = await tx.select({ c: outboundCalls, who: user.name }).from(outboundCalls).leftJoin(user, eq(user.id, outboundCalls.userId)).where(and(eq(outboundCalls.organizationId, organizationId), eq(outboundCalls.prospectId, prospectId))).orderBy(desc(outboundCalls.createdAt)).limit(limit);
   const notes = await tx.select({ n: outboundNotes, who: user.name }).from(outboundNotes).leftJoin(user, eq(user.id, outboundNotes.userId)).where(and(eq(outboundNotes.organizationId, organizationId), eq(outboundNotes.prospectId, prospectId))).orderBy(desc(outboundNotes.createdAt)).limit(limit);
+  // Notes written in the inbox belong to the same story. They're changed where they were written.
+  const said = await tx.select({ n: conversationNotes, who: user.name }).from(conversationNotes).innerJoin(conversations, eq(conversations.id, conversationNotes.conversationId)).leftJoin(user, eq(user.id, conversationNotes.userId)).where(and(eq(conversationNotes.organizationId, organizationId), eq(conversations.prospectId, prospectId))).orderBy(desc(conversationNotes.createdAt)).limit(limit);
   const acts = await tx.select({ a: outboundActivity, who: user.name }).from(outboundActivity).leftJoin(user, eq(user.id, outboundActivity.userId)).where(and(eq(outboundActivity.organizationId, organizationId), eq(outboundActivity.prospectId, prospectId))).orderBy(desc(outboundActivity.createdAt)).limit(limit);
   const items: TimelineItem[] = [
     ...calls.map(({ c, who }) => ({ id: c.id, type: "call" as const, kind: c.outcome, title: c.outcome, body: c.note, who, at: c.createdAt, callbackAt: c.callbackAt })),
     ...notes.map(({ n, who }) => ({ id: n.id, type: "note" as const, kind: "note", title: "Note", body: n.body, who, at: n.createdAt, pinned: n.pinned })),
+    ...said.map(({ n, who }) => ({ id: n.id, type: "note" as const, kind: "note", title: "Note in the inbox", body: n.body, who, at: n.createdAt, conversationId: n.conversationId })),
     ...acts.map(({ a, who }) => ({ id: a.id, type: "activity" as const, kind: a.kind, title: a.title, body: a.detail, who, at: a.createdAt })),
   ];
   return items.sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || b.at.getTime() - a.at.getTime()).slice(0, limit);
