@@ -9,6 +9,7 @@ import { Field } from "@/components/ui/field";
 import { Input, Textarea } from "@/components/ui/input";
 import { Alert } from "@/components/ui/misc";
 import { Checkbox } from "@/components/ui/switch";
+import { adClick } from "@/lib/ad-clicks";
 import type { Question } from "@/lib/booking-slots";
 import { formatInTz } from "@/lib/dates";
 import { goPay } from "@/lib/go-pay";
@@ -79,7 +80,7 @@ export function BookingFlow({ type, price, orgName, orgTimezone, known, prospect
     start(async () => {
       setErrs({});
       setMsg(null);
-      const r = await bookAction(type.slug, { at: at!, timezone: tz, name: s("name"), company: s("company"), email: s("email"), phone: s("phone"), textOk, answers: Object.fromEntries(type.questions.map((q) => [q.id, s(`q_${q.id}`)])), prospect: prospect ?? undefined, site: s("site"), total: price?.totalCents });
+      const r = await bookAction(type.slug, { at: at!, timezone: tz, name: s("name"), company: s("company"), email: s("email"), phone: s("phone"), textOk, answers: Object.fromEntries(type.questions.map((q) => [q.id, s(`q_${q.id}`)])), prospect: prospect ?? undefined, click: adClick(), site: s("site"), total: price?.totalCents });
       const d = r.data as { token?: string | null; url?: string; taken?: boolean; stale?: boolean } | undefined;
       if (r.ok) {
         if (d?.url) {

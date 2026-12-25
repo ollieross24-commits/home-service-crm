@@ -72,6 +72,11 @@ export default async function OutboundReportsPage({ searchParams }: { searchPara
               <None>Nobody was added.</None>
             </CardBody>
           )}
+          <CardBody className="border-t border-border text-[13px]">
+            <Link href="/outbound/ads" className="font-medium text-primary hover:underline">
+              See what came of your Google and Facebook ads
+            </Link>
+          </CardBody>
         </Card>
         {r.ads.length > 0 && (
           <Card>

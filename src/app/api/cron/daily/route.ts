@@ -6,6 +6,7 @@ import { generateDueVisitJobs, processRenewals } from "@/server/domain/plans";
 import { sendRevisitReminders } from "@/server/domain/canvassing";
 import { syncCommissions } from "@/server/domain/affiliates/sync";
 import { processEvents } from "@/server/events/processor";
+import { clearAdClicks } from "@/server/domain/outbound/ads";
 import { recheckSites } from "@/server/domain/outbound/sites";
 import { recordMrrSnapshot } from "@/server/domain/platform/revenue";
 import { pruneForecasts } from "@/server/integrations/weather";
@@ -43,5 +44,7 @@ export async function GET(req: Request) {
   const limits = await sweepRateLimits().catch((e) => ({ error: e instanceof Error ? e.message : String(e) }));
   // Files somebody added to a form and never sent in.
   const formFiles = await clearFormFiles().catch((e) => ({ error: e instanceof Error ? e.message : String(e) }));
-  return NextResponse.json({ results, events, mrr, affiliates, weather, sites, limits, formFiles });
+  // Ad clicks too old for Google or Meta to do anything with.
+  const adClicks = await clearAdClicks().catch((e) => ({ error: e instanceof Error ? e.message : String(e) }));
+  return NextResponse.json({ results, events, mrr, affiliates, weather, sites, limits, formFiles, adClicks });
 }

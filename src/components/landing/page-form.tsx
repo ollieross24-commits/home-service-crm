@@ -12,6 +12,7 @@ import { answerProblem, askedFields, stepsOf, type Answers, type PageField, type
 import { BLOG, sourceOf } from "@/lib/page-numbers";
 import { fitToSend } from "@/lib/shrink-photo";
 import { startedFormAction, submitPageAction } from "@/app/l/actions";
+import { adClick } from "@/lib/ad-clicks";
 import { trackLead } from "@/app/f/[publicId]/meta-pixel";
 import { FileQuestion } from "./file-question";
 import { QuizResultView } from "./quiz-result";
@@ -126,7 +127,7 @@ export function PageFormView({ slug, name, form, orgName, uid, preview, from, fa
     setSending(null);
     if (!answers) return;
     start(async () => {
-      const r = await submitPageAction(slug, { answers: answers as Record<string, string | string[]>, agreed, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, from: utm("source") || !from ? { source: utm("source"), medium: utm("medium"), campaign: utm("campaign") } : from, via: via(), site });
+      const r = await submitPageAction(slug, { answers: answers as Record<string, string | string[]>, agreed, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, from: utm("source") || !from ? { source: utm("source"), medium: utm("medium"), campaign: utm("campaign") } : from, via: via(), click: adClick(), site });
       if (!r.ok) {
         // A file that waited too long is gone there. It's still here, so the next try sends it again.
         for (const f of form.fields) if (f.kind === "file" && r.fieldErrors?.[f.id]) for (const x of picked[f.id] ?? []) arrived.current.delete(x);

@@ -23,6 +23,8 @@ export async function runTimed(now = new Date()) {
   // Last, because these wait for other people's servers.
   const { syncDue } = await import("@/server/domain/outbound/subscriptions");
   await syncDue(now);
+  const { sendAdResults } = await import("@/server/domain/outbound/ads");
+  await sendAdResults(now);
   const { checkProspectDomains } = await import("@/server/domain/outbound/email-check");
   await checkProspectDomains();
   return { runs, messages, posts, reports, calendars: await refreshCalendars({ olderThan: 10 * 60_000 }, now) };

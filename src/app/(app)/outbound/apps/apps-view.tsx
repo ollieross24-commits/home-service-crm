@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import Link from "next/link";
 import { Copy, MoreHorizontal, Pencil, Plus, RefreshCw, Send, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -48,7 +49,15 @@ export function AppsView({ apps, tags, tz, canSetUp }: { apps: App[]; tags: stri
 
   return (
     <>
-      <PageHeader title="Connected apps" description="Link other apps to your prospects through Make or Zapier. Make's free plan is enough to start." />
+      <PageHeader
+        title="Connected apps"
+        description="Link other apps to your prospects through Make or Zapier. Make's free plan is enough to start."
+        actions={
+          <Button asChild variant="secondary">
+            <Link href="/outbound/ads">Google and Meta ads</Link>
+          </Button>
+        }
+      />
       <div className="grid items-start gap-4 lg:grid-cols-2">
         {(["in", "out"] as const).map((direction) => {
           const rows = apps.filter((a) => a.direction === direction);

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { systemDb } from "@/server/db/client";
-import { courseMembers, customers, domainEvents, invoices, notifications, organizations, outboundActivity, outboundCoupons, outboundOrders, outboundProducts, outboundProspects, payments } from "@/server/db/schema";
+import { courseMembers, customers, domainEvents, invoices, notifications, organizations, outboundActivity, outboundAdResults, outboundCoupons, outboundOrders, outboundProducts, outboundProspects, payments } from "@/server/db/schema";
 import { trialBalance } from "@/server/domain/accounting";
 import { saveCourse, setCourseLive } from "@/server/domain/courses";
 import { createCustomer } from "@/server/domain/customers";
@@ -608,4 +608,16 @@ describe("a buy section on a landing page", () => {
     expect((await publicPage(g.slug))!.sells!.products).toEqual([]);
     await expect(savePage.orThrow(b.actor, draft(p.id) as never)).rejects.toThrow(/not found|couldn't find/i);
   });
+});
+
+it("credits the ad somebody came from once they've paid, before tax", async () => {
+  const a = await agency();
+  const p = await sell(a);
+  const o = await order(a, [p.id], 23000, { click: { kind: "gclid", id: "Shop-click-12345", at: Date.now() } });
+  const goals = () => systemDb().select().from(outboundAdResults).where(eq(outboundAdResults.organizationId, a.organizationId));
+  await processEvents();
+  expect((await goals()).map((r) => r.goal)).toEqual(["lead"]);
+  await pay(o.id, 23000);
+  await processEvents();
+  expect((await goals()).find((r) => r.goal === "bought")).toMatchObject({ ref: o.id, valueCents: 20000, site: "google" });
 });

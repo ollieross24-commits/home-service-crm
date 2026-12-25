@@ -13,7 +13,7 @@ import { invalid, notFound, precondition } from "../_core/errors";
 import { notifyAboutProspect } from "../notifications";
 import { changeTags } from "../outbound/contacts";
 import { liveAgency, recordActivity, visitorCtx } from "../outbound/gate";
-import { intakeProspect, plainName } from "../outbound/intake";
+import { adInput, fromAd, intakeProspect, plainName } from "../outbound/intake";
 import { enroll, learnPurpose, learnToken, sendCourseLink, type Course, type Member } from "./index";
 
 /**
@@ -60,6 +60,7 @@ const joinInput = z.object({
   email: z.string().trim().toLowerCase().max(200).pipe(z.email("Enter your email")),
   company: z.string().trim().max(120).default(""),
   timezone: z.string().max(60).optional(),
+  click: adInput,
 });
 
 /**
@@ -73,9 +74,10 @@ export async function joinCourse(slug: string, raw: z.input<typeof joinInput>, a
   const { c, org } = f;
   const name = plainName(v.name);
   if (name.length < 2) throw invalid("Enter your name", { name: ["Enter your name"] });
+  const ad = await fromAd(org.id, v.click, `/learn/${c.slug}`);
   const r = await withSystemTenant({ organizationId: org.id, userId: null }, async (tx) => {
     const ctx = visitorCtx(tx, org.id);
-    const { prospect: p, isNew: newProspect } = await intakeProspect(ctx, { name, company: v.company, email: v.email, timezone: v.timezone, source: `Course: ${c.title}`.slice(0, 120), affiliate, consentNote: `Joined the course ${c.title}` });
+    const { prospect: p, isNew: newProspect } = await intakeProspect(ctx, { name, company: v.company, email: v.email, timezone: v.timezone, source: `Course: ${c.title}`.slice(0, 120), affiliate, ad, consentNote: `Joined the course ${c.title}` });
     const { member, isNew } = await enroll(tx, c, { name, email: v.email, prospectId: p.id, source: "page" });
     if (!isNew) return { member, isNew };
     if (newProspect && c.createdBy) await tx.update(outboundProspects).set({ ownerId: c.createdBy }).where(eq(outboundProspects.id, p.id));

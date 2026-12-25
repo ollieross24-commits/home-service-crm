@@ -19,7 +19,7 @@ import { notifyAboutProspect } from "../notifications";
 import { agencyQuery, assertAgency, assertList, assertMember, detailsChanged, liveAgency, recordActivity, visitorCtx } from "./gate";
 import { attachFormFiles, keepFormFile, stillThere } from "./form-files";
 import { changeScore, changeTags, cleanTag, fieldsIn } from "./contacts";
-import { intakeProspect, plainName } from "./intake";
+import { adInput, fromAd, intakeProspect, plainName } from "./intake";
 import { countSource, type Seen } from "./page-numbers";
 import { publicSaved, savedOf } from "./saved";
 import { assertPictures } from "./pictures";
@@ -303,6 +303,7 @@ const submitInput = z.object({
   from: z.object({ source: z.unknown().transform(tidy), medium: z.unknown().transform(tidy), campaign: z.unknown().transform(tidy) }).partial().default({}),
   /** The same as `from`, in the words the visits are counted under. */
   via: z.unknown().optional().transform((v) => cleanSource(v) || null),
+  click: adInput,
 });
 
 export type AfterForm = { thanks: { title: string; body: string } } | { go: string } | { result: ShownResult };
@@ -364,6 +365,8 @@ export async function submitPage(slug: string, raw: z.input<typeof submitInput>,
   const saved: Saved = savedIn(words.join(" ")).length ? await publicSaved(org.id) : {};
   const result = got && fillSaved(got.title, saved).slice(0, 300);
 
+  const ad = await fromAd(org.id, v.click, `/l/${page.slug}`, !!page.pixelId);
+
   const done = await withSystemTenant({ organizationId: org.id, userId: null }, async (tx) => {
     const ctx = visitorCtx(tx, org.id);
     // Your own fields only take what fits them. Anything else is still in the answers.
@@ -384,7 +387,7 @@ export async function submitPage(slug: string, raw: z.input<typeof submitInput>,
     const { prospect: p, isNew } = await intakeProspect(ctx, {
       name: own("name"), company: own("company"), email: own("email"), phone: own("phone"), city: own("city"),
       website: site && /^(https?:\/\/)?[a-z0-9.-]+\.[a-z]{2,}(\/[^\s"'<>]*)?$/i.test(site) ? site.slice(0, 200) : null,
-      timezone: v.timezone, source: `${page.kind === "form" ? "Form" : "Page"}: ${page.name}`.slice(0, 120), custom, affiliate,
+      timezone: v.timezone, source: `${page.kind === "form" ? "Form" : "Page"}: ${page.name}`.slice(0, 120), custom, affiliate, ad,
       consent: v.agreed && page.form.consent ? "express" : "inquiry",
       consentNote: v.agreed && page.form.consent ? `Ticked on ${page.name}: "${page.form.consent}"` : `Filled in ${page.name}`,
     });
@@ -414,8 +417,7 @@ export async function submitPage(slug: string, raw: z.input<typeof submitInput>,
       // Only over nothing or an earlier result, never over what somebody on the team wrote there.
       const keep = result && now ? fields.find((x) => x.key === page.form.resultTo) : null;
       const was = keep && now.custom[keep.key];
-      if (keep?.type === "text" && (!was || was === before?.result || results.some((r) => named(r) === was)))
-{
+      if (keep?.type === "text" && (!was || was === before?.result || results.some((r) => named(r) === was))) {
         const custom = { ...now.custom, [keep.key]: result };
         await tx.update(outboundProspects).set({ custom }).where(eq(outboundProspects.id, p.id));
         await detailsChanged(ctx, p.id, now, { custom });

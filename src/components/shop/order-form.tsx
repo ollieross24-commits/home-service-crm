@@ -8,6 +8,7 @@ import { Field } from "@/components/ui/field";
 import { Input, Select } from "@/components/ui/input";
 import { Alert } from "@/components/ui/misc";
 import { Checkbox } from "@/components/ui/switch";
+import { adClick } from "@/lib/ad-clicks";
 import { goPay } from "@/lib/go-pay";
 import { formatMoney } from "@/lib/money";
 import { MAX_EACH, couponWords, laterSum, laterWords, orderSum, repeatWords, type CartItem, type Coupon, type Every, type OrderLine } from "@/lib/shop";
@@ -76,7 +77,7 @@ export function OrderForm({ till, products, items, onItems, onStale, onLeave, or
     setMsg(null);
     start(async () => {
       const { line1, line2, city, region, postalCode, country, ...who } = v;
-      const r = await startOrderAction({ shopId: till.shopId, items: rows.map((x) => ({ id: x.p.id, choice: x.choice, quantity: x.quantity })), coupon: coupon?.code ?? "", ...who, shipTo: ships ? { line1, line2, city, region, postalCode, country } : null, agreed, total: sum.totalCents, later: later?.totalCents ?? 0, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, back, site });
+      const r = await startOrderAction({ shopId: till.shopId, items: rows.map((x) => ({ id: x.p.id, choice: x.choice, quantity: x.quantity })), coupon: coupon?.code ?? "", ...who, shipTo: ships ? { line1, line2, city, region, postalCode, country } : null, agreed, total: sum.totalCents, later: later?.totalCents ?? 0, click: adClick(), timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, back, site });
       if (r.ok) {
         onLeave?.();
         return goPay((r.data as { url: string }).url);

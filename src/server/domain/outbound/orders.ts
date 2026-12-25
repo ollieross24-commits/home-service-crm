@@ -30,7 +30,7 @@ import { cardAccountFor, recordPaidCheckout } from "../payments";
 import { announcePaid, confirmTime, holdTime, manageUrl, priceOf, releaseTime, type publicBookingInput } from "./bookings";
 import { changeTags } from "./contacts";
 import { agencyQuery, assertAgency, liveAgency, recordActivity, visitorCtx } from "./gate";
-import { intakeProspect, plainName } from "./intake";
+import { adInput, fromAd, intakeProspect, plainName } from "./intake";
 import { payPath } from "./pay-links";
 import { heldNow, leftOf, shopFace, taxOn, type Product } from "./shop";
 
@@ -96,6 +96,7 @@ const orderInput = z.object({
   phone: z.string().trim().max(40).default(""),
   company: z.string().trim().max(120).default(""),
   shipTo: place.nullish(),
+  click: adInput,
   /** Ticked: a clear yes to emails and texts. */
   agreed: z.boolean().default(false),
   /** What they saw as the total. Nobody is charged something else than that. */
@@ -123,6 +124,7 @@ export async function startOrder(raw: OrderInput, affiliate: string | null = nul
   const [shop] = await systemDb().select().from(outboundShops).where(eq(outboundShops.id, v.shopId));
   if (!shop) throw notFound("Shop");
   const provider = paymentProvider();
+  const ad = await fromAd(shop.organizationId, v.click, `/shop/${shop.slug}`);
   // Somebody trying again gets back what their last try was holding, and can't pay for both.
   const mine = await systemDb().select().from(O).where(and(eq(O.organizationId, shop.organizationId), eq(O.email, v.email), eq(O.status, "pending"), isNull(O.bookingId), gt(O.expiresAt, now))).limit(10);
   for (const o of mine) await letGo(o, now);
@@ -168,7 +170,7 @@ export async function startOrder(raw: OrderInput, affiliate: string | null = nul
     const ctx = visitorCtx(tx, org.id);
     const what = itemsText(lines);
     const { prospect, isNew } = await intakeProspect(ctx, {
-      name, company: v.company, email: v.email, phone: v.phone, timezone: v.timezone, city: v.shipTo?.city, source: `Order: ${what}`.slice(0, 120), affiliate,
+      name, company: v.company, email: v.email, phone: v.phone, timezone: v.timezone, city: v.shipTo?.city, source: `Order: ${what}`.slice(0, 120), affiliate, ad,
       consent: v.agreed ? "express" : "inquiry", consentNote: v.agreed ? `Ticked "Email and text me" when ordering ${what}` : `Started an order for ${what}`,
     });
     const owner = rows.find((p) => p.createdBy)?.createdBy ?? null;

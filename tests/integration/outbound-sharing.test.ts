@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { systemDb, withTenant } from "@/server/db/client";
-import { conversations, files, memberships, messages, notifications, organizations, outboundDeals, outboundFileRequests, outboundProspects, outboundWorkflowRuns, tasks } from "@/server/db/schema";
+import { conversations, files, memberships, messages, notifications, organizations, outboundDeals, outboundAdClicks, outboundAdResults, outboundFileRequests, outboundProspects, outboundWorkflowRuns, tasks } from "@/server/db/schema";
 import * as o from "@/server/domain/outbound";
 import { getConversation, handleSmsEvent, listConversations, saveNumber, sendSms, unreadConversationCount, updateConversation } from "@/server/domain/inbox";
 import { saveWebChat, startChat, visitorWrites } from "@/server/domain/webchat";
@@ -123,6 +123,9 @@ async function annsProspect(s: S) {
   ids.tasks = (await db.select().from(tasks).where(eq(tasks.entityId, id)))[0].id;
   await o.askForFiles.orThrow(s.ann, { prospectId: id, what: "Zanzibar logo" });
   ids.outbound_file_requests = (await db.select().from(outboundFileRequests).where(eq(outboundFileRequests.prospectId, id)))[0].id;
+  const [click] = await db.insert(outboundAdClicks).values({ organizationId: org, prospectId: id, kind: "gclid", clickId: "ZanzibarClick1", clickedAt: new Date() }).returning();
+  ids.outbound_ad_clicks = click.id;
+  ids.outbound_ad_results = (await db.insert(outboundAdResults).values({ organizationId: org, prospectId: id, adClickId: click.id, site: "google", goal: "lead", ref: click.id, happenedAt: new Date() }).returning())[0].id;
   ids.files = (await db.insert(files).values({ organizationId: org, storageKey: `x/${rnd()}`, filename: "zanzibar.pdf", contentType: "application/pdf", sizeBytes: 3, entityType: "prospect", entityId: id } as never).returning({ id: files.id }))[0].id;
   return { id, phone, ids };
 }
@@ -176,6 +179,7 @@ describe("callers only see their own prospects", () => {
       ["tags", (a) => o.listTags(a)],
       ["meetings", (a) => o.listBookings(a)],
       ["orders", (a) => o.listOrders(a)],
+      ["ad results", (a) => o.adResults(a, 30)],
       ["subscriptions", (a) => o.listSubscriptions(a)],
       ["proposals", (a) => o.listProposals(a)],
       ["inbox", (a) => listConversations(a, {} as never)],
