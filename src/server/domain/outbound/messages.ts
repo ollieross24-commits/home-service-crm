@@ -27,6 +27,7 @@ import { mailKey, mailStopped, peopleTexted, personByPhone } from "./people";
 import { answered, stoppedBy, theyWrote } from "./waiting";
 import { savedOf } from "./saved";
 import { reportLink } from "./site-checks";
+import { paymentLink } from "./pay-links";
 import { publicBase } from "@/server/own-address";
 import { threadHeaders } from "./replies";
 
@@ -170,8 +171,9 @@ export async function varsFor(tx: Tx, org: Org, p: Prospect, userId: string | nu
   // Only the courses this message names, because filling one in gives the person a place in it.
   const taught = await courseVars(tx, org, p, tagsUsed(words).flatMap((t) => (t.startsWith("course.") ? [t.slice(7)] : [])), messageId === "preview");
   const report = tagsUsed(words).includes("website_report") ? await reportLink(tx, p) : null;
+  const pay = tagsUsed(words).includes("payment_link") ? await paymentLink(tx, p) : null;
   const saved = tagsUsed(words).some((t) => t.startsWith("saved.")) ? savedVars(await savedOf(tx, org.id)) : {};
-  return { ...taught, ...saved, website_report: report, ...prospectVars(p, { name: me?.name ?? null, company: org.name, phone: org.phone }), ...Object.fromEntries(links.map((l) => [`link.${l.key}`, `${appUrl()}/go/${l.code}${m}`])), ...Object.fromEntries(books.map((b) => [`book.${b.key}`, `${base}/b/${b.slug}?p=${signId("book", p.id)}`])) };
+  return { ...taught, ...saved, website_report: report, payment_link: pay, ...prospectVars(p, { name: me?.name ?? null, company: org.name, phone: org.phone }), ...Object.fromEntries(links.map((l) => [`link.${l.key}`, `${appUrl()}/go/${l.code}${m}`])), ...Object.fromEntries(books.map((b) => [`book.${b.key}`, `${base}/b/${b.slug}?p=${signId("book", p.id)}`])) };
 }
 
 /** Goes by address, not by record: a prospect can be merged, or get another main contact, after the email went out. */

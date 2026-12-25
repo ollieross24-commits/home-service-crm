@@ -1,3 +1,4 @@
+import { formatInTz } from "./dates";
 import { computeTotals, formatMoney } from "./money";
 
 /**
@@ -11,8 +12,8 @@ export const MIN_CHARGE = 50;
 /** Nor more than this. */
 export const MAX_CHARGE = 99_999_999;
 export const MAX_PRICE = 5_000_000;
-/** The only places a buyer can be sent back to: the shop, landing pages and booking pages. */
-export const BACK = /^\/(shop|l|b)\/[a-z0-9-]{1,80}(\/[a-z0-9-]{1,80})?$/;
+/** The only places a buyer can be sent back to: the shop, landing pages, booking pages and a request to pay. */
+export const BACK = /^\/((shop|l|b)\/[a-z0-9-]{1,80}(\/[a-z0-9-]{1,80})?|p\/pay\/[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{32})$/;
 /** How long somebody has to pay before what they picked is up for sale again. Stripe's shortest is 30 minutes. */
 export const HOLD_MINUTES = 35;
 
@@ -65,6 +66,14 @@ export function productProblem(p: { name: string; priceCents: number; summary: s
   if (p.every && p.ships) return "Something you send can't be paid every month or year. Untick one of the two";
   if (!p.summary?.trim() && !p.body.trim()) return "Say what they get";
   return null;
+}
+
+/** Under a payment somebody was asked for: when it was asked, looked at or paid. */
+export function requestWhen(r: { status: string; createdAt: Date; openedAt: Date | null; order: { number: number; paidAt: string } | null }, timezone: string): string {
+  const day = (d: Date | string) => formatInTz(new Date(d), timezone, "MMM d");
+  if (r.order) return `Paid ${day(r.order.paidAt)}, order ${r.order.number}`;
+  const asked = `Asked ${day(r.createdAt)}`;
+  return r.status === "canceled" ? asked : r.openedAt ? `${asked}, opened ${day(r.openedAt)}` : `${asked}, not opened yet`;
 }
 
 export const ORDER_STATES = { pending: "Paying", paid: "Paid", left: "Didn't finish" } as const;

@@ -48,7 +48,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
       {o.problem && <OrderProblem id={o.id} problem={o.problem} canEdit={edit} />}
       <div className="grid items-start gap-4 lg:grid-cols-[1.7fr_1fr]">
         <Card>
-          <CardHeader title="What they ordered" actions={invoice && can(actor, "invoices.view") && <Link href={`/invoices/${invoice.id}`} className="text-small text-primary hover:underline">Invoice {invoice.number}</Link>} />
+          <CardHeader title={o.requestId ? "What you asked them to pay" : "What they ordered"} actions={invoice && can(actor, "invoices.view") && <Link href={`/invoices/${invoice.id}`} className="text-small text-primary hover:underline">Invoice {invoice.number}</Link>} />
           <CardBody className="space-y-4 text-body">
             <ul className="divide-y divide-border">
               {o.lines.map((l, i) => (

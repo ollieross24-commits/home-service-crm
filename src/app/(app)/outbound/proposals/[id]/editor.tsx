@@ -14,6 +14,7 @@ import { Field } from "@/components/ui/field";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { Alert, PageHeader } from "@/components/ui/misc";
 import { Checkbox, Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/switch";
+import { copyText } from "@/lib/copy-text";
 import { formatInTz } from "@/lib/dates";
 import { centsToInput, formatMoney, parseMoneyToCents } from "@/lib/money";
 import { newId } from "@/lib/outbound-workflows";
@@ -32,7 +33,6 @@ type Props = {
   invoice: { id: string; number: number; status: string; due: number; now: number; left: number; paid: number } | null;
   canCharge: boolean;
 };
-const copyText = (text: string, what: string) => navigator.clipboard.writeText(text).then(() => toast.success(`${what} copied`), () => toast.error(`Couldn't copy it. Here it is: ${text}`));
 
 export function ProposalEditor(p: Props) {
   const router = useRouter();

@@ -431,4 +431,5 @@ Maps every requirement in the Master Build Prompt to a status. Statuses: Not sta
 | OB47 | Outbound (agency only) | Workflow step that waits until something happens, with one branch for when it does and one for when the time is up | Tested |
 | OB48 | Outbound (agency only) | Public pages on the agency's own web address: written down, checked, used in links while it works, and closed to everything but those pages. Not tried with a real domain yet | Tested |
 | OB49 | Outbound (agency only) | Proposals that ask for a deposit, the whole one-time price or the first month by card right after signing, with the rest on an invoice. Not tried with real Stripe yet | Tested |
+| OB50 | Outbound (agency only) | Asking a prospect for an amount by link, paid once by card, with a receipt, an invoice, a reminder workflow and a way to cancel. Not tried with real Stripe yet | Tested |
 | OB12 | AI drafts | Free reply drafts and prospect summaries through the business's own Cloudflare account | Tested |

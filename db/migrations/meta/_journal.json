@@ -834,6 +834,13 @@
       "when": 1798165654341,
       "tag": "0118_own_address",
       "breakpoints": true
+    },
+    {
+      "idx": 119,
+      "version": "7",
+      "when": 1798168494700,
+      "tag": "0119_pay_requests",
+      "breakpoints": true
     }
   ]
 }

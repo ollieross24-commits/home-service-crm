@@ -52,7 +52,7 @@ async function sample(tx: Tx, actor: Actor, v: z.output<typeof sampleInput>) {
   const words = `${v.subject}\n${v.body}`;
   const known = await varsFor(tx, org, someone, actor.userId, "preview", words);
   const fields = await fieldsIn(tx, org.id);
-  const vars = { ...known, website_report: `${appUrl()}/p/report/their-own-report`, ...Object.fromEntries(fields.map((f) => [`custom.${f.key}`, `(${f.label})`])) };
+  const vars = { ...known, website_report: `${appUrl()}/p/report/their-own-report`, payment_link: `${appUrl()}/p/pay/their-own-request`, ...Object.fromEntries(fields.map((f) => [`custom.${f.key}`, `(${f.label})`])) };
   const body = fillMessage(v.body, vars);
   const subject = fillMessage(v.subject, vars);
   const html = (href: (url: string) => string) => emailHtml(org, { look: v.look ?? lookOf(org, v.auto), body: body.text, href, ask: true, stop: null });

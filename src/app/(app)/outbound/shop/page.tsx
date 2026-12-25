@@ -11,25 +11,27 @@ import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { publicBase } from "@/server/own-address";
 import { formatInTz } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
-import { repeatWords, type Repeat } from "@/lib/shop";
+import { repeatWords, requestWhen, type Repeat } from "@/lib/shop";
 import { cn } from "@/lib/utils";
 import { can } from "@/server/domain/_core/actor";
-import { listOrders, listSubscriptions, shopHome } from "@/server/domain/outbound";
+import { listOrders, listPayRequests, listSubscriptions, shopHome } from "@/server/domain/outbound";
 import { requireOutboundPage } from "../gate";
+import { RequestBadge, RequestMenu } from "../pay-request";
 import { Coupons, ProductMenu, YourShop } from "./parts";
 import { Subscriptions } from "./subscriptions";
 
 export const metadata: Metadata = { title: "Shop" };
 
-const TABS = { orders: "Orders", subscriptions: "Subscriptions", products: "Products", coupons: "Codes" } as const;
+const TABS = { orders: "Orders", requests: "Requests", subscriptions: "Subscriptions", products: "Products", coupons: "Codes" } as const;
 type Tab = keyof typeof TABS;
 
 export default async function ShopAdminPage({ searchParams }: { searchParams: Promise<{ tab?: string; q?: string; state?: string; page?: string }> }) {
   const sp = await searchParams;
   const actor = await requireOutboundPage("leads.view");
-  const [{ shop, products, coupons, currency, canCharge, canEmail }, orders, subs] = await Promise.all([shopHome(actor), listOrders(actor, { q: sp.q, state: sp.state, page: Number(sp.page) || 1 }), listSubscriptions(actor)]);
+  const [{ shop, products, coupons, currency, canCharge, canEmail }, orders, subs, asked] = await Promise.all([shopHome(actor), listOrders(actor, { q: sp.q, state: sp.state, page: Number(sp.page) || 1 }), listSubscriptions(actor), listPayRequests(actor)]);
   const base = await publicBase(actor.organizationId);
   const edit = can(actor, "leads.edit");
+  const mayAsk = edit && can(actor, "payments.collect");
   const tab: Tab = sp.tab && sp.tab in TABS ? (sp.tab as Tab) : orders.stats.any ? "orders" : "products";
   const money = (n: number) => formatMoney(n, currency);
   const s = orders.stats;
@@ -62,7 +64,7 @@ export default async function ShopAdminPage({ searchParams }: { searchParams: Pr
       <nav aria-label="Shop" className="mb-4 mt-6 flex gap-1 border-b border-border">
         {(Object.keys(TABS) as Tab[]).filter((t) => t !== "subscriptions" || tab === t || subs.rows.length > 0 || products.some((p) => p.every)).map((t) => (
           <Link key={t} href={`/outbound/shop?tab=${t}`} aria-current={tab === t ? "page" : undefined} className={cn("-mb-px border-b-2 px-3 py-2 text-body", tab === t ? "border-primary font-medium" : "border-transparent text-muted-foreground hover:text-foreground")}>
-            {TABS[t]} {t !== "orders" && <span className="tabular-nums text-muted-foreground">{t === "products" ? products.length : t === "subscriptions" ? subs.stats.running : coupons.length}</span>}
+            {TABS[t]} {t !== "orders" && <span className="tabular-nums text-muted-foreground">{t === "products" ? products.length : t === "subscriptions" ? subs.stats.running : t === "requests" ? asked.open.n : coupons.length}</span>}
           </Link>
         ))}
       </nav>
@@ -129,6 +131,58 @@ export default async function ShopAdminPage({ searchParams }: { searchParams: Pr
                 </Table>
                 <Pagination page={orders.page} pageSize={orders.perPage} total={orders.total} hrefFor={(page) => `/outbound/shop?${new URLSearchParams({ tab: "orders", ...(sp.q ? { q: sp.q } : {}), ...(sp.state ? { state: sp.state } : {}), page: String(page) })}`} />
               </>
+            )}
+          </Card>
+        </>
+      )}
+
+      {tab === "requests" && (
+        <>
+          {asked.open.n > 0 && (
+            <p className="mb-4 text-lead">
+              <strong className="font-semibold tabular-nums">{money(asked.open.cents)}</strong> still to be paid from {asked.open.n} {asked.open.n === 1 ? "request" : "requests"}.
+            </p>
+          )}
+          <Card>
+            {asked.rows.length === 0 ? (
+              <EmptyState title="You haven't asked anyone for a payment" description="Open a prospect and press Ask for a payment. They get a link to pay by card, for a deposit or anything else you agreed on." action={<Link href="/outbound/prospects" className={buttonVariants({ variant: "secondary" })}>Go to prospects</Link>} />
+            ) : (
+              <Table>
+                <THead>
+                  <TR>
+                    <TH>From</TH>
+                    <TH className="max-sm:hidden">What for</TH>
+                    <TH className="text-right">Total</TH>
+                    <TH />
+                    {mayAsk && <TH />}
+                  </TR>
+                </THead>
+                <TBody>
+                  {asked.rows.map((r) => (
+                    <TR key={r.id}>
+                      <TD>
+                        <Link href={`/outbound/prospects/${r.prospectId}`} className="font-medium hover:underline">
+                          {r.company}
+                        </Link>
+                        <p className="text-small text-muted-foreground sm:hidden">{r.what}</p>
+                        <p className="text-small text-muted-foreground">{requestWhen(r, actor.timezone)}</p>
+                      </TD>
+                      <TD className="max-w-80 max-sm:hidden">
+                        <span className="line-clamp-2">{r.order ? <Link href={`/outbound/shop/orders/${r.order.id}`} className="hover:underline">{r.what}</Link> : r.what}</span>
+                      </TD>
+                      <TD className="text-right tabular-nums">{formatMoney(r.totalCents, r.currency)}</TD>
+                      <TD className="text-right">
+                        <RequestBadge status={r.status} />
+                      </TD>
+                      {mayAsk && (
+                        <TD className="w-10 text-right">
+                          {r.status === "open" && <RequestMenu r={{ id: r.id, what: r.what, total: formatMoney(r.totalCents, r.currency), status: r.status, url: r.url, when: "", orderId: null }} />}
+                        </TD>
+                      )}
+                    </TR>
+                  ))}
+                </TBody>
+              </Table>
             )}
           </Card>
         </>

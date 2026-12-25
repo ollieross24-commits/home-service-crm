@@ -132,6 +132,8 @@ export const outboundOrders = pgTable(
     invoiceId: uuid("invoice_id").references(() => invoices.id, { onDelete: "set null" }),
     /** The meeting this pays for. */
     bookingId: uuid("booking_id").references(() => outboundBookings.id, { onDelete: "set null" }),
+    /** Somebody on the team asked for this payment by link. */
+    requestId: uuid("request_id").references(() => outboundPayRequests.id, { onDelete: "set null" }),
     /** Set on the order that started a subscription and on every payment after it. */
     subscriptionId: uuid("subscription_id").references((): AnyPgColumn => outboundSubscriptions.id, { onDelete: "set null" }),
     /** A later payment, not something somebody ordered. */
@@ -151,7 +153,35 @@ export const outboundOrders = pgTable(
     problem: text("problem"),
     ...timestamps(),
   },
-  (t) => [index("outbound_orders_org_idx").on(t.organizationId, t.createdAt), index("outbound_orders_waiting_idx").on(t.status, t.expiresAt), index("outbound_orders_prospect_idx").on(t.prospectId), index("outbound_orders_coupon_idx").on(t.couponId), index("outbound_orders_invoice_idx").on(t.invoiceId), index("outbound_orders_booking_idx").on(t.bookingId), index("outbound_orders_subscription_idx").on(t.subscriptionId), uniqueIndex("outbound_orders_bill_uq").on(t.billRef)],
+  (t) => [index("outbound_orders_org_idx").on(t.organizationId, t.createdAt), index("outbound_orders_waiting_idx").on(t.status, t.expiresAt), index("outbound_orders_prospect_idx").on(t.prospectId), index("outbound_orders_coupon_idx").on(t.couponId), index("outbound_orders_invoice_idx").on(t.invoiceId), index("outbound_orders_booking_idx").on(t.bookingId), index("outbound_orders_subscription_idx").on(t.subscriptionId), index("outbound_orders_request_idx").on(t.requestId), uniqueIndex("outbound_orders_bill_uq").on(t.billRef)],
+);
+
+/** An amount somebody on the team asked a prospect to pay by link. Paying it makes an order like any other. */
+export const outboundPayRequests = pgTable(
+  "outbound_pay_requests",
+  {
+    id: id(),
+    organizationId: org(),
+    prospectId: uuid("prospect_id")
+      .notNull()
+      .references(() => outboundProspects.id, { onDelete: "cascade" }),
+    what: text("what").notNull(),
+    note: text("note"),
+    currency: text("currency").notNull(),
+    amountCents: cents("amount_cents").notNull(),
+    taxBps: integer("tax_bps"),
+    taxCents: cents("tax_cents").notNull().default(0),
+    totalCents: cents("total_cents").notNull(),
+    /** open | paid | canceled */
+    status: text("status").notNull().default("open"),
+    /** The first time the link went out, by message or by hand. */
+    sentAt: tstz("sent_at"),
+    openedAt: tstz("opened_at"),
+    closedAt: tstz("closed_at"),
+    createdBy: uuid("created_by").references(() => user.id, { onDelete: "set null" }),
+    ...timestamps(),
+  },
+  (t) => [index("outbound_pay_requests_org_idx").on(t.organizationId, t.status, t.createdAt), index("outbound_pay_requests_prospect_idx").on(t.prospectId)],
 );
 
 /** Something somebody pays for every month or year. Stripe charges the card; this is what it last said. */

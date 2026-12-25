@@ -11,7 +11,7 @@ import { prospectRules, type ProspectRule } from "./outbound-filters";
 
 // ---- What starts one ----
 
-export const TRIGGERS = ["added", "form", "tag", "untag", "score", "call", "replied", "clicked", "booked", "canceled", "showed", "no_show", "deal_added", "deal_stage", "quiet", "won", "lost", "proposal_sent", "proposal_opened", "signed", "proposal_paid", "declined", "course_started", "course_finished", "bought", "left_order", "pay_failed", "sub_ended", "app", "report", "date", "manual"] as const;
+export const TRIGGERS = ["added", "form", "tag", "untag", "score", "call", "replied", "clicked", "booked", "canceled", "showed", "no_show", "deal_added", "deal_stage", "quiet", "won", "lost", "proposal_sent", "proposal_opened", "signed", "proposal_paid", "declined", "pay_asked", "course_started", "course_finished", "bought", "left_order", "pay_failed", "sub_ended", "app", "report", "date", "manual"] as const;
 export type TriggerType = (typeof TRIGGERS)[number];
 /** `option` is what narrows it down: a tag, a call result, a link, a booking page, a stage, a course, a product, a date, or where they came from. */
 export type TriggerOption = "source" | "form" | "tag" | "outcome" | "link" | "booking" | "stage" | "course" | "product" | "app" | "date" | "score" | null;
@@ -38,6 +38,7 @@ export const TRIGGER_INFO: Record<TriggerType, { label: string; event: string | 
   signed: { label: "A proposal is signed", event: "outbound.proposal_signed", option: null, any: "" },
   proposal_paid: { label: "They pay for a proposal", event: "outbound.proposal_paid", option: null, any: "" },
   declined: { label: "They turn a proposal down", event: "outbound.proposal_declined", option: null, any: "" },
+  pay_asked: { label: "You ask them for a payment", event: "outbound.pay_asked", option: null, any: "" },
   course_started: { label: "They start a course", event: "outbound.course_started", option: "course", any: "Any course" },
   course_finished: { label: "They finish a course", event: "outbound.course_finished", option: "course", any: "Any course" },
   bought: { label: "They buy something", event: "outbound.order_paid", option: "product", any: "Any product" },
@@ -470,6 +471,25 @@ export const RECIPES: Recipe[] = [
           step("if", { rules: [{ field: "openDeal", op: "yes", value: "" }], yes: [step("todo", { title: "Call about the proposal", hours: 4 }), step("call_back", { hours: 0 })], no: [] }),
         ],
         no: [],
+      }),
+    ],
+  },
+  {
+    key: "unpaid",
+    name: "Payment not made yet",
+    what: "Waits three days after you ask for a payment. If it still isn't paid, it sends one reminder with the link and puts a call on your list two days later.",
+    trigger: on("pay_asked"),
+    stopOnReply: true,
+    stopOnBooked: false,
+    again: true,
+    steps: () => [
+      step("until", {
+        minutes: 4320, on: { type: "bought", value: "" }, yes: [],
+        no: [
+          step("window"),
+          step("email", { subject: "A reminder about your payment", body: "Hi {{first_name}},\n\nThis is a reminder about the payment I asked for. You can see what it's for and pay by card here:\n{{payment_link}}\n\nIf something isn't right, reply and tell me.\n\n{{my_name}}\n{{my_company}}" }),
+          step("until", { minutes: 2880, on: { type: "bought", value: "" }, yes: [], no: [step("todo", { title: "Call about the payment you asked for", hours: 4 })] }),
+        ],
       }),
     ],
   },

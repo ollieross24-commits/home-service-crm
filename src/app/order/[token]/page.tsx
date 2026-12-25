@@ -18,12 +18,14 @@ const load = cache(publicOrder);
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const o = await load((await params).token);
-  return { title: { absolute: o ? `Your order | ${o.org.name}` : "Page not found" }, robots: { index: false, follow: false }, referrer: "no-referrer" };
+  return { title: { absolute: o ? `${o.asked ? "Your payment" : "Your order"} | ${o.org.name}` : "Page not found" }, robots: { index: false, follow: false }, referrer: "no-referrer" };
 }
 // Unlike the app, a public page can be zoomed.
 export const viewport: Viewport = { width: "device-width", initialScale: 1, maximumScale: 5, userScalable: true };
 
 const TITLE = { pending: "Checking your payment", paid: "Thanks, it's yours", left: "This order wasn't paid", refunded: "This order was refunded" };
+/** For a payment somebody asked them for, where nothing was picked in a shop. */
+const ASKED = { ...TITLE, paid: "Thanks, that's paid", left: "This wasn't paid", refunded: "This was refunded" };
 const go = "inline-flex min-h-12 items-center justify-center rounded-md bg-primary px-6 py-2.5 text-title font-medium text-primary-foreground";
 
 export default async function OrderPageView({ params }: Props) {
@@ -43,15 +45,15 @@ export default async function OrderPageView({ params }: Props) {
   return (
     <div className="[&>div]:min-h-dvh">
       <ShopFrame shop={{ title: o.org.name, slug: o.slug, intro: null, style: o.style, live: o.shop !== null }} org={o.org}>
-        {o.state === "paid" && !o.meeting && <EmptyCart shopId={o.shopId} />}
+        {o.state === "paid" && !o.meeting && !o.asked && <EmptyCart shopId={o.shopId} />}
         <div className={cn(shopWrap, "grid gap-x-14 gap-y-10 pb-16 pt-10 @3xl:grid-cols-[1.35fr_1fr] @3xl:pb-24 @3xl:pt-16")}>
           <div className="min-w-0">
-            <h1 className={cn(h.face, "text-balance text-[34px] leading-[1.08] @3xl:text-[46px]", o.style.type === "sign" && "text-[44px] leading-none @3xl:text-[60px]")}>{o.state === "paid" && o.meeting ? "We got your payment" : o.state === "paid" && back ? "Your order" : TITLE[o.state]}</h1>
+            <h1 className={cn(h.face, "text-balance text-[34px] leading-[1.08] @3xl:text-[46px]", o.style.type === "sign" && "text-[44px] leading-none @3xl:text-[60px]")}>{o.state === "paid" && o.meeting ? "We got your payment" : o.state === "paid" && back ? "Your order" : (o.asked ? ASKED : TITLE)[o.state]}</h1>
             {o.state === "pending" && <StillChecking email={o.org.email} />}
-            {o.state === "paid" && !back && <p className="mt-4 max-w-[56ch] text-heading leading-relaxed text-muted-foreground">{o.meeting ? <>The time you picked was given to somebody else before your payment came through, so you don&apos;t have a time yet. {o.org.name} knows.{contact && <> Write to {contact} to pick another time or get your money back.</>}</> : o.receipt ? "Your receipt is on its way by email, with a link back to this page." : "Save this page. It has everything that comes with your order."}</p>}
+            {o.state === "paid" && !back && <p className="mt-4 max-w-[56ch] text-heading leading-relaxed text-muted-foreground">{o.meeting ? <>The time you picked was given to somebody else before your payment came through, so you don&apos;t have a time yet. {o.org.name} knows.{contact && <> Write to {contact} to pick another time or get your money back.</>}</> : o.receipt ? "Your receipt is on its way by email, with a link back to this page." : o.asked ? "Save this page. It's your receipt." : "Save this page. It has everything that comes with your order."}</p>}
             {o.state === "left" && (
               <p className="mt-4 max-w-[56ch] text-heading leading-relaxed text-muted-foreground">
-                Nothing was charged, and {o.meeting ? "your time is open to others again" : "what you picked is for sale again"}.{contact && <> If you think you did pay, write to {contact}.</>}
+                Nothing was charged{o.asked ? "" : o.meeting ? ", and your time is open to others again" : ", and what you picked is for sale again"}.{contact && <> If you think you did pay, write to {contact}.</>}
               </p>
             )}
             {o.state === "refunded" && (
@@ -64,7 +66,12 @@ export default async function OrderPageView({ params }: Props) {
                 Pick a time
               </Link>
             )}
-            {o.state === "left" && !o.meeting && o.shop && (
+            {o.state === "left" && o.asked?.again && (
+              <Link href={o.asked.again} prefetch={false} className={cn(go, "mt-7")}>
+                Pay it now
+              </Link>
+            )}
+            {o.state === "left" && !o.meeting && !o.asked && o.shop && (
               <Link href={`/shop/${o.shop}`} prefetch={false} className={cn(go, "mt-7")}>
                 Back to the shop
               </Link>
@@ -152,8 +159,8 @@ function Receipt({ o }: { o: OrderPage }) {
     </div>
   );
   return (
-    <section aria-label="Your order" className="self-start rounded-lg bg-surface-2 p-5 @3xl:p-6">
-      <h2 className="text-heading font-semibold">{o.number ? `Order ${o.number}` : "Your order"}</h2>
+    <section aria-label={o.asked ? "Your payment" : "Your order"} className="self-start rounded-lg bg-surface-2 p-5 @3xl:p-6">
+      <h2 className="text-heading font-semibold">{o.number ? `${o.asked ? "Receipt for order" : "Order"} ${o.number}` : o.asked ? "Your payment" : "Your order"}</h2>
       <dl className="mt-4 space-y-2.5">
         {o.lines.map((l, i) => (
           <div key={i} className="flex items-baseline justify-between gap-4 text-lead">

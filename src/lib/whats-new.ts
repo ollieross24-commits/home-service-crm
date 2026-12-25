@@ -35,6 +35,20 @@ export const WHATS_NEW: WhatsNewEntry[] = [
     ],
   },
   {
+    id: "2026-12-ask-for-a-payment",
+    date: "2026-12-25",
+    title: "Ask a prospect for a payment",
+    summary: "Send a link for any amount, and they pay it by card.",
+    items: [
+      "Press Ask for a payment on a prospect's page, say what it's for and how much. Email it, text it, or copy the link.",
+      "You see when they open it. Once it's paid they get a receipt, and you get a paid invoice and an alert.",
+      "A link can only be paid once. Cancel it and it stops working.",
+      "Every request is in the Shop under Requests, with what's still to be paid.",
+      "A ready-made workflow reminds them after three days, if you switch it on.",
+    ],
+    href: "/outbound/shop?tab=requests",
+  },
+  {
     id: "2026-12-pay-when-you-sign",
     date: "2026-12-25",
     title: "Get a deposit the moment they sign",
