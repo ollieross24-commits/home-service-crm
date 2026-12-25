@@ -1,18 +1,20 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { outboundImages } from "@/server/db/schema";
 import { systemDb, type Tx } from "@/server/db/client";
 import { sniffType } from "@/server/integrations/storage";
+import { appUrl } from "@/lib/app-url";
+import { MOST_PICTURES, emailPictures, type EmailCopies } from "@/lib/email-pictures";
 import type { PictureUse } from "@/lib/pictures";
-import { defineCommand } from "../_core/command";
+import { countingEverybody, defineCommand } from "../_core/command";
 import type { Actor } from "../_core/actor";
 import { invalid, notFound, precondition } from "../_core/errors";
 import { agencyQuery, assertAgency } from "./gate";
 
 /**
- * The picture library: every picture on the agency's pages, blog, courses and shop, kept once and used anywhere.
+ * The picture library: every picture on the agency's pages, blog, courses, shop and emails, kept once and used anywhere.
  * A picture that's still used somewhere can't be deleted, so nothing public ever shows a hole.
  */
 
@@ -52,8 +54,50 @@ export const addPageImage = defineCommand({
   },
 });
 
+/** Keeps the copy that goes in emails. The first one stays: mail apps may have it saved already. */
+export const addEmailCopy = defineCommand({
+  name: "outbound.addEmailCopy",
+  permission: "leads.edit",
+  input: z.object({ id: z.uuid(), dataUrl, width: z.number().int().min(1).max(1200), height: z.number().int().min(1).max(10_000) }),
+  run: async ({ tx, actor }, v) => {
+    await assertAgency(tx, actor);
+    const pic = readPicture(v.dataUrl);
+    if (pic?.type !== "image/jpeg") throw invalid("We couldn't get that picture ready for email. Try a PNG or JPG.");
+    const own = and(eq(I.id, v.id), eq(I.organizationId, actor.organizationId));
+    const [had] = await tx.select({ id: I.id }).from(I).where(own);
+    if (!had) throw notFound("Picture");
+    await tx.update(I).set({ mail: pic.data, mailWidth: v.width, mailHeight: v.height }).where(and(own, isNull(I.mail)));
+    return had;
+  },
+});
+
+/** The copies for the pictures in an email, for whoever builds it. A picture that's gone isn't in the answer. */
+export async function emailCopies(tx: Tx, organizationId: string, body: string): Promise<EmailCopies> {
+  const ids = [...new Set(emailPictures(body).map((p) => p.id))].slice(0, MOST_PICTURES);
+  if (!ids.length) return new Map();
+  const rows = await tx.select({ id: I.id, width: I.mailWidth, height: I.mailHeight }).from(I).where(and(eq(I.organizationId, organizationId), inArray(I.id, ids), isNotNull(I.mail)));
+  // On Squall's own address, so an email from years ago still shows them after the business changes its web address.
+  return new Map(rows.map((r) => [r.id, { src: `${appUrl()}/api/page-image/${r.id}?mail=1`, width: r.width ?? 600, height: r.height ?? 600 }]));
+}
+
+/** Checks the pictures in an email somebody is saving or sending. */
+export async function checkEmailPictures(tx: Tx, organizationId: string, body: string) {
+  const pics = emailPictures(body);
+  if (!pics.length) return;
+  if (new Set(pics.map((p) => p.id)).size > MOST_PICTURES) throw invalid(`Keep it to ${MOST_PICTURES} pictures in one email`, { body: [`Keep it to ${MOST_PICTURES} pictures in one email`] });
+  await assertPictures(tx, organizationId, pics);
+  const copies = await emailCopies(tx, organizationId, body);
+  const raw = pics.find((p) => !copies.has(p.id));
+  if (raw) throw invalid(`Put ${raw.alt ? `the picture “${raw.alt}”` : "the picture"} in with “Add a picture”, so it's made ready for email.`, { body: ["A picture isn't ready for email"] });
+}
+
 /** Public on purpose: these are the pictures on public pages, and an id can't be guessed. `small` is for lists. */
-export async function pageImage(id: string, small = false) {
+export async function pageImage(id: string, copy: "small" | "mail" | null = null) {
+  if (copy === "mail") {
+    const [m] = await systemDb().select({ data: I.mail }).from(I).where(eq(I.id, id));
+    return m?.data ? { type: "image/jpeg", data: m.data } : null;
+  }
+  const small = copy === "small";
   const [i] = await systemDb().select({ type: I.type, data: small ? sql<string>`case when "small" is null then "data" else '' end` : I.data, small: small ? I.small : sql<null>`null` }).from(I).where(eq(I.id, id));
   if (!i) return null;
   const s = i.small ? readPicture(i.small) : null;
@@ -86,6 +130,9 @@ async function uses(tx: Tx, organizationId: string): Promise<Map<string, Picture
       union all select 3, 'course', id, title, cover_id::text from courses where organization_id = ${organizationId} and cover_id is not null
       union all select 3, 'course', id, title, (regexp_matches(sections::text, ${UUID}, 'gi'))[1] from courses where organization_id = ${organizationId}
       union all select 4, 'product', id, name, image_id::text from outbound_products where organization_id = ${organizationId} and image_id is not null
+      union all select 5, 'template', id, title, (regexp_matches(body, ${`picture:(${UUID})`}, 'gi'))[1] from outbound_scripts where organization_id = ${organizationId}
+      union all select 6, 'workflow', id, name, (regexp_matches(steps::text, ${`picture:(${UUID})`}, 'gi'))[1] from outbound_workflows where organization_id = ${organizationId}
+      union all select 7, 'waiting', ${organizationId}::uuid, 'Emails waiting to go out', (regexp_matches(body, ${`picture:(${UUID})`}, 'gi'))[1] from outbound_messages where organization_id = ${organizationId} and channel = 'email' and status in ('scheduled', 'sending')
     ) x order by x.n, x.name`);
   const out = new Map<string, PictureUse[]>();
   for (const { picture, kind, id, name } of rows) {
@@ -96,14 +143,19 @@ async function uses(tx: Tx, organizationId: string): Promise<Map<string, Picture
   return out;
 }
 
+/** How many emails that already went out show each picture. */
+const sentWith = async (tx: Tx, organizationId: string) =>
+  new Map((await tx.execute<{ id: string; n: number }>(sql`select p.id, count(*)::int as n from outbound_messages m, unnest(m.pictures) as p(id) where m.organization_id = ${organizationId} and m.pictures <> '{}' group by 1`)).map((r) => [r.id, r.n]));
+
 export const listPictures = (actor: Actor) =>
-  agencyQuery(actor, "leads.view", async (tx) => {
+  agencyQuery(actor, "leads.view", (tx) => countingEverybody(tx, actor, async () => {
     const org = actor.organizationId;
-    const rows = await tx.select({ id: I.id, name: I.name, alt: I.alt, createdAt: I.createdAt }).from(I).where(eq(I.organizationId, org)).orderBy(desc(I.createdAt), I.id);
+    const rows = await tx.select({ id: I.id, name: I.name, alt: I.alt, mail: sql<boolean>`"outbound_images"."mail" is not null`, createdAt: I.createdAt }).from(I).where(eq(I.organizationId, org)).orderBy(desc(I.createdAt), I.id);
     const at = await uses(tx, org);
+    const sent = await sentWith(tx, org);
     // A picture from today can be on a page somebody hasn't saved yet, so clearing out leaves it alone.
-    return rows.map((r) => ({ ...r, uses: at.get(r.id) ?? [], old: r.createdAt.getTime() < Date.now() - DAY }));
-  });
+    return rows.map((r) => ({ ...r, uses: at.get(r.id) ?? [], sent: sent.get(r.id) ?? 0, old: r.createdAt.getTime() < Date.now() - DAY }));
+  }));
 
 export const savePicture = defineCommand({
   name: "outbound.savePicture",
@@ -117,7 +169,7 @@ export const savePicture = defineCommand({
   },
 });
 
-/** Deletes pictures for good. One that's used says where; with several, the used ones stay. */
+/** Deletes pictures for good. One that's used says where; with several, the used ones and those in sent emails stay. */
 export const deletePictures = defineCommand({
   name: "outbound.deletePictures",
   permission: "leads.edit",
@@ -127,10 +179,11 @@ export const deletePictures = defineCommand({
     const org = actor.organizationId;
     const rows = await tx.select({ id: I.id }).from(I).where(and(eq(I.organizationId, org), inArray(I.id, ids))).orderBy(I.id).for("update");
     if (!rows.length) throw notFound("Picture");
-    const at = await uses(tx, org);
-    const free = rows.map((r) => r.id).filter((id) => !at.has(id));
+    // Somebody who only sees their own prospects still can't delete a picture that waits in a colleague's email.
+    const [at, sent] = await countingEverybody(tx, actor, async () => [await uses(tx, org), ids.length > 1 ? await sentWith(tx, org) : new Map<string, number>()] as const);
+    const free = rows.map((r) => r.id).filter((id) => !at.has(id) && !sent.has(id));
     if (!free.length) {
-      const names = [...new Set(rows.flatMap((r) => at.get(r.id)!.map((u) => u.name)))];
+      const names = [...new Set(rows.flatMap((r) => at.get(r.id)?.map((u) => u.name) ?? ["emails that went out"]))];
       throw precondition(`Still used on: ${names.length > 3 ? `${names.slice(0, 3).join(", ")} and more` : names.join(", ")}. Take it off there first.`);
     }
     await tx.delete(I).where(and(eq(I.organizationId, org), inArray(I.id, free)));

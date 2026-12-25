@@ -1,5 +1,6 @@
 import { TZDate } from "@date-fns/tz";
 import { addDays } from "date-fns";
+import { emailPictures, shownWidth, swapPictures, type EmailCopies } from "./email-pictures";
 import { escapeHtml } from "./html";
 import { firstNameOf } from "./outbound";
 
@@ -64,13 +65,21 @@ export function linksIn(body: string): string[] {
 }
 
 const NAMED = /\[([^[\]\n]{1,80})\]\(([^()\n]*)\)/g;
-/** "[Book a call](address)" written out as "Book a call: address", for texts, the plain version of an email and lists. */
-export const plainWords = (body: string) => body.replace(NAMED, (m, words: string, to: string) => (/^(https?:\/\/|\{\{)/i.test(to) ? `${words.trim()}: ${to}` : m));
+/** "[Book a call](address)" written out as "Book a call: address", for texts, the plain version of an email and lists. Pictures become what they show. */
+export const plainWords = (body: string) => swapPictures(body, (p) => `[${p.alt ? `Picture: ${p.alt}` : "Picture"}]${p.to ? ` ${p.to}` : ""}`).replace(NAMED, (m, words: string, to: string) => (/^(https?:\/\/|\{\{)/i.test(to) ? `${words.trim()}: ${to}` : m));
 
+const opens = (to: string) => /^\{\{\s*(website_report|payment_link|(link|book|course|custom|saved)\.[a-z0-9_]+)\s*\}\}$/i.test(to) || (/^https?:\/\/[^\s<>"']+$/i.test(to) && URL.canParse(to));
 /** The words of the first button whose address wouldn't work, if any. */
 export function brokenButton(body: string): string | null {
-  for (const [, words, to] of body.matchAll(NAMED)) if (!/^\{\{\s*(website_report|payment_link|(link|book|course|custom|saved)\.[a-z0-9_]+)\s*\}\}$/i.test(to) && !(/^https?:\/\/[^\s<>"']+$/i.test(to) && URL.canParse(to))) return words;
+  for (const [, words, to] of swapPictures(body, () => " ").matchAll(NAMED)) if (!opens(to)) return words;
   return null;
+}
+/** The same for buttons and pictures, named so a person can find it. */
+export function brokenLink(body: string): string | null {
+  const button = brokenButton(body);
+  if (button) return `button “${button}”`;
+  const picture = emailPictures(body).find((p) => p.to !== null && !opens(p.to));
+  return picture ? (picture.alt ? `picture “${picture.alt}”` : "picture") : null;
 }
 
 /** How a button is written in a message. Both parts are cleaned, so it always reads back as one button. */
@@ -80,12 +89,30 @@ export type ButtonColors = { fill: string; ink: string };
 
 /**
  * A plain, personal-looking email. `href` turns each address into the one that counts taps. Named links on a line of
- * their own become buttons, built from a table because Outlook ignores padding on links.
+ * their own become buttons, built from a table because Outlook ignores padding on links. A picture shows when `copies`
+ * has it, and is left out otherwise. `room` is how wide the email is.
  */
-export function emailBodyHtml(body: string, href: (url: string) => string, button: ButtonColors = { fill: "#0f766e", ink: "#ffffff" }): string {
+export function emailBodyHtml(body: string, href: (url: string) => string, button: ButtonColors = { fill: "#0f766e", ink: "#ffffff" }, copies?: EmailCopies, room = 600): string {
+  let html = "";
+  let from = 0;
+  for (const p of emailPictures(body)) {
+    html += wordsHtml(body.slice(from, p.at), href, button);
+    from = p.at + p.raw.length;
+    const c = copies?.get(p.id);
+    if (!c) continue;
+    const w = shownWidth(c, room);
+    const img = `<img src="${escapeHtml(c.src)}" alt="${escapeHtml(p.alt)}" width="${w}" style="display:block;width:100%;max-width:${w}px;height:auto;border:0;border-radius:8px;font-size:14px;color:#4b5563">`;
+    const to = p.to && linksIn(p.to)[0];
+    html += `<div style="margin:4px 0 18px">${to ? `<a href="${escapeHtml(href(to))}">${img}</a>` : img}</div>`;
+  }
+  return html + wordsHtml(body.slice(from), href, button);
+}
+
+function wordsHtml(body: string, href: (url: string) => string, button: ButtonColors): string {
+  if (!body.trim()) return "";
   const line = (list: Piece[]) => list.map((p) => (typeof p === "string" ? escapeHtml(p) : `<a href="${escapeHtml(href(p.url))}">${escapeHtml(p.words ?? p.url)}</a>`)).join("");
   let html = "";
-  for (const part of body.split(/\n{2,}/)) {
+  for (const part of body.replace(/^\n+/, "").trimEnd().split(/\n{2,}/)) {
     let lines: string[] = [];
     const flush = () => {
       if (lines.length) html += `<p style="margin:0 0 14px">${lines.join("<br>")}</p>`;

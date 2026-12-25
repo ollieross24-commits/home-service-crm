@@ -20,6 +20,19 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-email-pictures",
+    date: "2026-12-25",
+    title: "Put pictures in your emails",
+    summary: "Show a prospect the photo, the before and after or their new homepage, right in the email.",
+    items: [
+      "Press Add a picture under any email to a prospect, to a list or in a workflow. Upload one or choose from yours.",
+      "Say what it shows, for mail apps that hide pictures at first, and choose what a tap on it opens.",
+      "Press Preview to see it the way it arrives, or send yourself a test.",
+      "Pictures says which saved emails and workflows use a picture, and warns you before you delete one that already went out.",
+    ],
+    href: "/outbound/messages",
+  },
+  {
     id: "2026-12-page-numbers",
     date: "2026-12-25",
     title: "See where your page visitors come from",

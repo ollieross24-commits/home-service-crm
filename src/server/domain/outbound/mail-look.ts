@@ -14,6 +14,7 @@ import type { Actor } from "../_core/actor";
 import { forbidden, precondition } from "../_core/errors";
 import { fieldsIn } from "./contacts";
 import { agencyQuery, assertAgency, type Prospect } from "./gate";
+import { emailCopies } from "./pictures";
 import { checkWords, emailFace, emailHtml, lookOf, orgOf, varsFor } from "./messages";
 
 /** How emails to prospects look: the choice itself, a preview while writing, and a test to yourself. */
@@ -55,7 +56,8 @@ async function sample(tx: Tx, actor: Actor, v: z.output<typeof sampleInput>) {
   const vars = { ...known, website_report: `${appUrl()}/p/report/their-own-report`, payment_link: `${appUrl()}/p/pay/their-own-request`, ...Object.fromEntries(fields.map((f) => [`custom.${f.key}`, `(${f.label})`])) };
   const body = fillMessage(v.body, vars);
   const subject = fillMessage(v.subject, vars);
-  const html = (href: (url: string) => string) => emailHtml(org, { look: v.look ?? lookOf(org, v.auto), body: body.text, href, ask: true, stop: null });
+  const pictures = await emailCopies(tx, org.id, v.body);
+  const html = (href: (url: string) => string) => emailHtml(org, { look: v.look ?? lookOf(org, v.auto), body: body.text, pictures, href, ask: true, stop: null });
   return { subject: subject.text.replace(/\s+/g, " ").trim(), text: plainWords(body.text), html, missing: [...new Set([...subject.missing, ...body.missing])] };
 }
 

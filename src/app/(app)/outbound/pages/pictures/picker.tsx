@@ -12,7 +12,7 @@ import { Thumb } from "./thumb";
 import { PICTURE_FILES, keepPicture } from "./upload";
 
 const STEP = 30;
-type Picked = { id: string; alt: string };
+type Picked = { id: string; alt: string; /** It has a copy for emails already. */ mail?: boolean };
 
 /** Everything in the library, to use one of them again. `after` runs once the dialog is gone, in place of moving the focus back. */
 export function PicturePicker({ open, onClose, onPick, after }: { open: boolean; onClose: () => void; onPick: (p: Picked) => void; after?: () => void }) {
@@ -103,13 +103,13 @@ function Choose({ onPick }: { onPick: (p: Picked) => void }) {
           ))}
         </div>
       ) : found.length === 0 ? (
-        <EmptyState title={all.length ? "No picture like that" : "No pictures yet"} description={all.length ? "Search for its name, what it shows or the page it's on." : "Upload the first one. After that it's here for every page, post, course and product."} />
+        <EmptyState title={all.length ? "No picture like that" : "No pictures yet"} description={all.length ? "Search for its name, what it shows or the page it's on." : "Upload the first one. After that it's here for every page, post, course, product and email."} />
       ) : (
         <>
           <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {found.slice(0, many).map((p) => (
               <li key={p.id} className="min-w-0">
-                <button type="button" onClick={() => onPick({ id: p.id, alt: p.alt })} className="group block w-full rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+                <button type="button" onClick={() => onPick({ id: p.id, alt: p.alt, mail: p.mail })} className="group block w-full rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
                   <Thumb id={p.id} className="aspect-[4/3] rounded-md border border-border transition-colors group-hover:border-primary" />
                   <span className="mt-1 block truncate text-small">{p.name || p.alt || "No name"}</span>
                 </button>
