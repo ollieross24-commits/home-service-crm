@@ -39,3 +39,19 @@ export async function toThumb(dataUrl: string, maxSide = 400): Promise<string | 
   const out = canvas.toDataURL("image/webp", 0.8);
   return out.length < Math.min(dataUrl.length, 400_000) ? out : undefined;
 }
+
+/** A JPEG of a picture for emails: twice as wide as an email shows it, for sharp screens. See-through parts become white. */
+export async function toEmailCopy(src: string): Promise<{ dataUrl: string; width: number; height: number }> {
+  const img = new Image();
+  img.src = src;
+  await img.decode();
+  const scale = Math.min(1, 1200 / img.naturalWidth, 1600 / img.naturalHeight);
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+  canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+  const c = canvas.getContext("2d")!;
+  c.fillStyle = "#ffffff";
+  c.fillRect(0, 0, canvas.width, canvas.height);
+  c.drawImage(img, 0, 0, canvas.width, canvas.height);
+  return { dataUrl: canvas.toDataURL("image/jpeg", 0.82), width: canvas.width, height: canvas.height };
+}

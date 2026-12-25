@@ -37,6 +37,9 @@ const PICTURES = `${LIST}/pictures`;
 export async function addPageImageAction(v: Parameters<typeof o.addPageImage>[1]): Promise<ActionState> {
   return safeAction(async () => fromResult(await o.addPageImage(await requireActor(), v), undefined, []));
 }
+export async function addEmailCopyAction(v: Parameters<typeof o.addEmailCopy>[1]): Promise<ActionState> {
+  return safeAction(async () => fromResult(await o.addEmailCopy(await requireActor(), v), undefined, []));
+}
 export async function listPicturesAction(): Promise<ActionState> {
   return safeAction(async () => fromResult({ ok: true, data: await o.listPictures(await requireActor()) }, undefined, []));
 }

@@ -19,6 +19,7 @@ import { PICTURE_FILES, keepPicture } from "./upload";
 
 type Row = LibraryPicture & { added: string; old: boolean };
 const STEP = 60;
+const sentWith = (n: number) => (n === 1 ? "1 email that went out" : `${n} emails that went out`);
 
 export function Library({ pictures, canEdit }: { pictures: Row[]; canEdit: boolean }) {
   const router = useRouter();
@@ -31,7 +32,7 @@ export function Library({ pictures, canEdit }: { pictures: Row[]; canEdit: boole
   const [adding, setAdding] = useState<[now: number, of: number] | null>(null);
   const [over, setOver] = useState(false);
 
-  const unused = pictures.filter((p) => !p.uses.length);
+  const unused = pictures.filter((p) => !p.uses.length && !p.sent);
   const only = loose && unused.length > 0;
   const shown = findPictures(only ? unused : pictures, q);
   const clear = shown.filter((p) => !p.uses.length && p.old);
@@ -60,7 +61,7 @@ export function Library({ pictures, canEdit }: { pictures: Row[]; canEdit: boole
     <>
       <PageHeader
         title="Pictures"
-        description="Every picture from your pages, blog, courses and shop, ready to use again."
+        description="Every picture from your pages, blog, courses, shop and emails, ready to use again."
         actions={
           canEdit ? (
             <>
@@ -141,7 +142,7 @@ export function Library({ pictures, canEdit }: { pictures: Row[]; canEdit: boole
                     <button type="button" onClick={() => setOpen(p)} className="group block w-full rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
                       <Thumb id={p.id} className="aspect-[4/3] rounded-md border border-border transition-colors group-hover:border-border-strong" />
                       <span className="mt-1.5 block truncate text-[13.5px] font-medium">{p.name || p.alt || "No name"}</span>
-                      <span className="block truncate text-[12.5px] text-muted-foreground">{p.uses.length === 0 ? "Not used" : p.uses.length === 1 ? p.uses[0].name : `Used in ${p.uses.length} places`}</span>
+                      <span className="block truncate text-[12.5px] text-muted-foreground">{p.uses.length === 0 ? (p.sent ? sentWith(p.sent) : "Not used") : p.uses.length === 1 ? p.uses[0].name : `Used in ${p.uses.length} places`}</span>
                     </button>
                   </li>
                 ))}
@@ -185,7 +186,7 @@ function Details({ p, canEdit, onClose }: { p: Row; canEdit: boolean; onClose: (
           <div className="text-[13.5px]">
             <p className="mb-1 text-[13px] font-medium">Where it&apos;s used</p>
             {p.uses.length === 0 ? (
-              <p className="text-muted-foreground">Nowhere yet.</p>
+              <p className="text-muted-foreground">{p.sent ? sentWith(p.sent) : "Nowhere yet."}</p>
             ) : (
               <ul className="space-y-1">
                 {p.uses.map((u) => (
@@ -196,6 +197,7 @@ function Details({ p, canEdit, onClose }: { p: Row; canEdit: boolean; onClose: (
                     <span className="text-muted-foreground">{pictureKind(u)}</span>
                   </li>
                 ))}
+                {p.sent > 0 && <li className="text-muted-foreground">{sentWith(p.sent)}</li>}
               </ul>
             )}
           </div>
@@ -204,7 +206,7 @@ function Details({ p, canEdit, onClose }: { p: Row; canEdit: boolean; onClose: (
       {canEdit && (
         <DialogFooter>
           {p.uses.length === 0 ? (
-            <Button variant="danger-ghost" className="mr-auto" disabled={pending} onClick={() => confirm("Delete this picture for good?") && run(() => deletePicturesAction([p.id]), onClose)}>
+            <Button variant="danger-ghost" className="mr-auto" disabled={pending} onClick={() => confirm(p.sent ? `${sentWith(p.sent)} still show${p.sent === 1 ? "s" : ""} this picture. If you delete it, people who open ${p.sent === 1 ? "it" : "them"} again see an empty space. Delete it for good?` : "Delete this picture for good?") && run(() => deletePicturesAction([p.id]), onClose)}>
               Delete
             </Button>
           ) : (

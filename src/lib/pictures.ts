@@ -1,14 +1,17 @@
 /** Where a picture in the library is used. */
-export type PictureUse = { kind: "page" | "post" | "course" | "product"; id: string; name: string };
-export type LibraryPicture = { id: string; name: string; alt: string; uses: PictureUse[] };
+export type PictureUse = { kind: "page" | "post" | "course" | "product" | "template" | "workflow" | "waiting"; id: string; name: string };
+export type LibraryPicture = { id: string; name: string; alt: string; uses: PictureUse[]; /** It has a copy for emails. */ mail: boolean; /** Emails that went out with it. */ sent: number };
 
 const AT: Record<PictureUse["kind"], [path: string, what: string]> = {
   page: ["/outbound/pages", "Page"],
   post: ["/outbound/blog", "Blog post"],
   course: ["/outbound/courses", "Course"],
   product: ["/outbound/shop", "Product"],
+  template: ["/outbound/scripts", "Saved email"],
+  workflow: ["/outbound/workflows", "Workflow"],
+  waiting: ["/outbound/messages", "Not sent yet"],
 };
-export const pictureHref = (u: PictureUse) => `${AT[u.kind][0]}/${u.id}`;
+export const pictureHref = (u: PictureUse) => (u.kind === "template" || u.kind === "waiting" ? AT[u.kind][0] : `${AT[u.kind][0]}/${u.id}`);
 export const pictureKind = (u: PictureUse) => AT[u.kind][1];
 
 /** "IMG_2041.jpeg" says nothing in a list, but "Van in the driveway.png" does. Either way the ending goes. */

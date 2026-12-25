@@ -47,9 +47,9 @@ describe("the picture library", () => {
     const a = await agency();
     const small = png();
     const [withOne, without] = [await add(a, { small }), await add(a)];
-    expect((await pageImage(withOne, true))!.data).toBe(small.split(",")[1]);
+    expect((await pageImage(withOne, "small"))!.data).toBe(small.split(",")[1]);
     expect((await pageImage(withOne))!.data).not.toBe(small.split(",")[1]);
-    expect((await pageImage(without, true))!.data).toBe((await pageImage(without))!.data);
+    expect((await pageImage(without, "small"))!.data).toBe((await pageImage(without))!.data);
     const r = await GET(new Request("http://x.test/api/page-image/x?small=1"), { params: Promise.resolve({ id: withOne }) });
     expect([r.status, r.headers.get("content-type"), r.headers.get("x-content-type-options")]).toEqual([200, "image/png", "nosniff"]);
     expect(Buffer.from(await r.arrayBuffer()).toString("base64")).toBe(small.split(",")[1]);
@@ -126,7 +126,7 @@ describe("the picture library", () => {
 });
 
 describe("finding a picture", () => {
-  const p = (name: string, alt: string, at: string[] = []) => ({ id: name, name, alt, uses: at.map((n) => ({ kind: "page" as const, id: n, name: n })) });
+  const p = (name: string, alt: string, at: string[] = []) => ({ id: name, name, alt, uses: at.map((n) => ({ kind: "page" as const, id: n, name: n })), mail: false, sent: 0 });
   it("looks at the name, what it shows and where it's used", () => {
     const all = [p("Van", "A white van"), p("Desk", "Call log", ["Roofer page"]), p("", "")];
     expect(findPictures(all, " ").length).toBe(3);

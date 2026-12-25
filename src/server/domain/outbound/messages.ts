@@ -11,7 +11,8 @@ import { readSignedId, shortId, signId } from "@/server/security/signed";
 import { appUrl } from "@/lib/app-url";
 import { escapeHtml } from "@/lib/html";
 import { batchInput, batchTimes, type Batches } from "@/lib/batches";
-import { brokenButton, fillMessage, linksIn, plainWords, prospectVars, tagsUsed, textingTime, type MessageVars } from "@/lib/outbound-messages";
+import { brokenLink, fillMessage, linksIn, plainWords, prospectVars, tagsUsed, textingTime, type MessageVars } from "@/lib/outbound-messages";
+import { emailPictures, type EmailCopies } from "@/lib/email-pictures";
 import { emailPage, type EmailFace, type EmailLook } from "@/lib/outbound-email";
 import { maySendAutomatically } from "@/lib/outbound-filters";
 import { isWebAddress, savedIn, savedVars } from "@/lib/saved-details";
@@ -26,6 +27,7 @@ import { assertLinkFile, attachable, readAttached, sharedFileUrl, type FileRef }
 import { mailKey, mailStopped, peopleTexted, personByPhone } from "./people";
 import { answered, stoppedBy, theyWrote } from "./waiting";
 import { savedOf } from "./saved";
+import { checkEmailPictures, emailCopies } from "./pictures";
 import { reportLink } from "./site-checks";
 import { paymentLink } from "./pay-links";
 import { publicBase } from "@/server/own-address";
@@ -71,8 +73,10 @@ export const words = { channel: z.enum(["email", "sms"]), subject: z.string().tr
 type Words = { channel: Channel; subject?: string; body: string };
 export async function checkWords(tx: Tx, organizationId: string, v: Words) {
   if (v.channel === "email" && !v.subject) throw invalid("Add a subject", { subject: ["Add a subject"] });
-  const broken = v.channel === "email" ? brokenButton(v.body) : null;
-  if (broken) throw invalid(`The button “${broken}” needs a full web address, starting with https://`, { body: [`The button “${broken}” needs a full web address, starting with https://`] });
+  const broken = v.channel === "email" ? brokenLink(v.body) : null;
+  if (broken) throw invalid(`The ${broken} needs a full web address, starting with https://`, { body: [`The ${broken} needs a full web address, starting with https://`] });
+  if (v.channel === "sms" && emailPictures(v.body).length) throw invalid("A picture can only go in an email. Take it out to send this as a text.", { body: ["Take out the picture to send this as a text"] });
+  if (v.channel === "email") await checkEmailPictures(tx, organizationId, v.body);
   if (v.channel === "sms" && v.body.length > 1000) throw invalid("Keep a text under 1,000 characters", { body: ["Keep a text under 1,000 characters"] });
   const mine = savedIn(`${v.subject ?? ""} ${v.body}`);
   if (mine.length) {
@@ -185,9 +189,9 @@ export const emailFace = (o: Org): EmailFace => ({ name: o.name, logoUrl: /^http
 export const lookOf = (org: Org, auto: boolean): EmailLook => (auto ? (org.branding.emailLook ?? "plain") : "plain");
 
 /** An email as it leaves. Used for the real thing, the preview and a test to yourself, so all three match. `stop` is null where nobody can stop anything. */
-export function emailHtml(org: Org, v: { look: EmailLook; body: string; href: (url: string) => string; ask: boolean; stop: string | null; end?: string }) {
+export function emailHtml(org: Org, v: { look: EmailLook; body: string; pictures?: EmailCopies; href: (url: string) => string; ask: boolean; stop: string | null; end?: string }) {
   const stop = !v.ask ? "" : v.stop ? `<br><a href="${escapeHtml(v.stop)}" style="color:inherit">Stop these emails</a>` : "<br><u>Stop these emails</u>";
-  return emailPage({ look: v.look, face: emailFace(org), body: v.body, href: v.href, foot: `${signature(org).map((x) => escapeHtml(x!)).join(", ")}${stop}`, end: v.end });
+  return emailPage({ look: v.look, face: emailFace(org), body: v.body, pictures: v.pictures, href: v.href, foot: `${signature(org).map((x) => escapeHtml(x!)).join(", ")}${stop}`, end: v.end });
 }
 
 type Sent = { status: string; error: string | null };
@@ -225,8 +229,11 @@ export async function deliverMessage(id: string, now = new Date()): Promise<Sent
     subject.text = subject.text.replace(/\s+/g, " ").trim();
     const missing = [...body.missing, ...subject.missing];
     if (missing.length) return end("skipped", `Nothing saved for ${missing.map((x) => `{{${x}}}`).join(", ")}`);
-    const broken = m.channel === "email" ? brokenButton(body.text) : null;
-    if (broken) return end("skipped", `The button “${broken}” has no web address for them`);
+    const broken = m.channel === "email" ? brokenLink(body.text) : null;
+    if (broken) return end("skipped", `The ${broken} has no web address for them`);
+    // Taken from the words as written, so nothing a prospect typed about themselves can put a picture in.
+    const pictures = m.channel === "email" ? await emailCopies(db as unknown as Tx, org.id, m.body) : new Map();
+    if (m.channel === "email" && emailPictures(m.body).some((p) => !pictures.has(p.id))) return end("failed", "A picture in it was deleted, so it didn't go out");
 
     let error: string | null = null;
     // What's kept and shown afterwards. Buttons are written out, because a text or a list can't show one.
@@ -254,7 +261,7 @@ export async function deliverMessage(id: string, now = new Date()): Promise<Sent
         entityId: m.id,
         alsoReplyTo: back?.address,
         attachments: attachments.length ? attachments : undefined,
-        html: emailHtml(org, { look: lookOf(org, automatic || m.source === "booking"), body: body.text, href, ask: pitch, stop: stopUrl(org.id, p.email!), end: `<img src="${own}o/${shortId(m.id)}" width="1" height="1" alt="">` }),
+        html: emailHtml(org, { look: lookOf(org, automatic || m.source === "booking"), body: body.text, pictures, href, ask: pitch, stop: stopUrl(org.id, p.email!), end: `<img src="${own}o/${shortId(m.id)}" width="1" height="1" alt="">` }),
         text: `${text}\n\n${signature(org).join(", ")}${pitch ? `\nStop these emails: ${stopUrl(org.id, p.email!)}` : ""}`,
         headers: {
           ...(await threadHeaders(db as unknown as Tx, org.id, p.id, p.email!, subject.text)),
@@ -264,7 +271,7 @@ export async function deliverMessage(id: string, now = new Date()): Promise<Sent
       if (r.status !== "sent") error = r.error ?? "It didn't go out";
     }
     if (error) return end("failed", error.slice(0, 500));
-    await end("sent", null, { sentAt: new Date(), subject: m.channel === "email" ? subject.text : null, body: text });
+    await end("sent", null, { sentAt: new Date(), subject: m.channel === "email" ? subject.text : null, body: text, pictures: [...pictures.keys()] });
     await withSystemTenant({ organizationId: org.id, userId: null }, async (tx) => {
       // Only what a person wrote to them is an answer.
       if (m.source === "manual" || m.source === "proposal") await answered(tx, org.id, { prospectId: p.id, phone: m.channel === "sms" ? p.phone : null }, m.createdAt);

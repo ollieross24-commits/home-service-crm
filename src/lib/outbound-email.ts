@@ -1,4 +1,5 @@
 import { emailBodyHtml } from "./outbound-messages";
+import type { EmailCopies } from "./email-pictures";
 import { escapeHtml } from "./html";
 import { textOn } from "./landing-pages";
 
@@ -14,9 +15,9 @@ const FONT = "font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-ser
 const HEX = /^#[0-9a-f]{6}$/i;
 
 /** The whole email. `foot` is the who, where and stop link, already as HTML; `end` goes last and isn't seen. */
-export function emailPage(o: { look: EmailLook; face: EmailFace; body: string; href: (url: string) => string; foot: string; end?: string }): string {
+export function emailPage(o: { look: EmailLook; face: EmailFace; body: string; pictures?: EmailCopies; href: (url: string) => string; foot: string; end?: string }): string {
   const fill = HEX.test(o.face.color) ? o.face.color : "#0f766e";
-  const words = emailBodyHtml(o.body, o.href, { fill, ink: textOn(fill) });
+  const words = emailBodyHtml(o.body, o.href, { fill, ink: textOn(fill) }, o.pictures, o.look === "plain" ? 600 : 540);
   const page = (style: string, inside: string) => `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"></head><body style="margin:0;${FONT};font-size:15px;line-height:1.55;color:#111827;${style}">${inside}${o.end ?? ""}</body></html>`;
   if (o.look === "plain") return page("padding:16px", `<div style="max-width:600px">${words}<div style="margin:28px 0 0;padding-top:12px;border-top:1px solid #e5e7eb;color:#6b7280;font-size:12px;line-height:1.5">${o.foot}</div></div>`);
   const name = escapeHtml(o.face.name);

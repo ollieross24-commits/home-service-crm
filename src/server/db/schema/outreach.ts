@@ -1,4 +1,5 @@
 // Texts and emails to outbound prospects: one at a time, on a timer, in bulk or from a workflow, plus trigger links.
+import { sql } from "drizzle-orm";
 import { boolean, index, integer, jsonb, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import type { Batches } from "@/lib/batches";
 import type { ProspectRule } from "@/lib/outbound-filters";
@@ -69,6 +70,8 @@ export const outboundMessages = pgTable(
     links: jsonb("links").$type<string[]>().notNull().default([]),
     /** Files of this prospect that go along with an email. The names stay when a file is deleted later. */
     files: jsonb("files").$type<{ id: string; name: string }[]>().notNull().default([]),
+    /** Pictures in an email that went out. It keeps showing them, so deleting one says so first. */
+    pictures: uuid("pictures").array().notNull().default(sql`'{}'::uuid[]`),
     openedAt: tstz("opened_at"),
     openCount: integer("open_count").notNull().default(0),
     clickedAt: tstz("clicked_at"),

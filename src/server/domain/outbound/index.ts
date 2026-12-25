@@ -19,6 +19,7 @@ import { goalsOf, teamProgress } from "./goals";
 import { homeOf, myTodos, nextMeetings } from "./home";
 import { prospectFiles } from "./files";
 import { prospectThread } from "./messages";
+import { checkEmailPictures } from "./pictures";
 import { prospectRuns } from "./workflows";
 import { prospectProposals } from "./proposals";
 import { prospectRequests } from "./pay-requests";
@@ -48,7 +49,7 @@ export * from "./calendars";
 export * from "./workflows";
 export * from "./pages";
 export { pageNumbers, type PageNumbers } from "./page-numbers";
-export { addPageImage, deletePictures, listPictures, pageImage, savePicture } from "./pictures";
+export { addEmailCopy, addPageImage, deletePictures, listPictures, pageImage, savePicture } from "./pictures";
 export * from "./proposals";
 export * from "./reports";
 export * from "./report-mail";
@@ -230,6 +231,7 @@ export const saveScript = defineCommand({
   input: z.object({ id: z.uuid().optional(), kind: z.enum(SCRIPT_KINDS), title: z.string().trim().min(1, "Give it a title").max(160), body: z.string().trim().max(6000) }),
   run: async ({ tx, actor }, v) => {
     await assertAgency(tx, actor);
+    if (v.kind === "email") await checkEmailPictures(tx, actor.organizationId, v.body);
     if (v.id) {
       const res = await tx.update(outboundScripts).set({ kind: v.kind, title: v.title, body: v.body }).where(and(eq(outboundScripts.id, v.id), eq(outboundScripts.organizationId, actor.organizationId))).returning({ id: outboundScripts.id });
       if (!res.length) throw notFound("Script");

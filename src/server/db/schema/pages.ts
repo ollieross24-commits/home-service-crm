@@ -137,6 +137,10 @@ export const outboundImages = pgTable(
     alt: text("alt").notNull().default(""),
     /** A small copy for lists. Pictures from before there was a library don't have one. */
     small: text("small"),
+    /** A JPEG for emails, made the first time it's put in one, because Outlook can't show WebP. Never changes after that. */
+    mail: text("mail"),
+    mailWidth: integer("mail_width"),
+    mailHeight: integer("mail_height"),
     /** So the same picture isn't kept twice. */
     hash: text("hash"),
     createdAt: tstz("created_at").notNull().defaultNow(),
