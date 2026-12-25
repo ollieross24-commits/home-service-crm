@@ -20,6 +20,7 @@ export const READY_MESSAGES: Ready[] = [
   { group: "Meetings", name: "They didn't show up", subject: "Sorry we missed each other", body: `Hi {{first_name}},\n\nWe had a meeting planned and didn't get to talk. No harm done.\n\n${BOOK}\n\n${sign}` },
   { group: "Proposals", name: "They have your proposal", subject: "Any questions about the proposal?", body: `Hi {{first_name}},\n\nHave you had a chance to read the proposal? If something should change, tell me what and I'll send a new one.\n\n${sign}` },
   { group: "Clients", name: "Welcome", subject: "Welcome to {{my_company}}", body: `Hi {{first_name}},\n\nThanks for choosing us. I'll be your contact, so reply to this email whenever something comes up.\n\nNext, I'll send you a short list of what I need from {{company}} to get started.\n\n${sign}` },
+  { group: "Clients", name: "Their client page", subject: "Your page at {{my_company}}", body: `Hi {{first_name}},\n\nEverything you have with us is on one private page: proposals, payments, meetings and files. Keep the link, it always shows what's current.\n\n[Open your page]({{portal_link}})\n\n${sign}` },
   { group: "Clients", name: "How are we doing?", subject: "One question about our work", body: `Hi {{first_name}},\n\nWe've been working together for a while now. What's one thing we could do better for {{company}}?\n\nI read every answer myself.\n\n${sign}` },
   { group: "Clients", name: "Ask for an introduction", subject: "Do you know somebody like you?", body: `Hi {{first_name}},\n\nMost of our work comes from people who already know us. Is there another business owner you'd introduce me to? A name is enough, and I'll say you sent me.\n\n${sign}` },
 
@@ -29,6 +30,7 @@ export const READY_MESSAGES: Ready[] = [
   { group: "Follow-up", name: "After you emailed", body: "Hi {{first_name}}, it's {{my_name}} at {{my_company}}. I sent you an email today. Did it reach you?" },
   { group: "Meetings", name: "They didn't show up", body: `Hi {{first_name}}, it's {{my_name}} at {{my_company}}. Sorry we missed each other. ${BOOK}` },
   { group: "Proposals", name: "They have your proposal", body: "Hi {{first_name}}, it's {{my_name}} at {{my_company}}. Any questions about the proposal? You can reply right here." },
+  { group: "Clients", name: "Their client page", body: "Hi {{first_name}}, this is your own page at {{my_company}}, with your proposals, payments, meetings and files: {{portal_link}}" },
   { group: "Clients", name: "Welcome", body: "Hi {{first_name}}, it's {{my_name}} at {{my_company}}. Glad to have you with us. This is the number to text when you need something." },
 ];
 

@@ -12,7 +12,7 @@ describe("ready-made messages", () => {
     expect(new Set(all.map((m) => m.name)).size).toBe(all.length);
     for (const m of all) {
       const tags = [...`${m.subject}\n${m.body}`.matchAll(/\{\{\s*([\w.]+)\s*\}\}/g)].map((x) => x[1]);
-      for (const t of tags) expect([...known, "website_report", ...(book ? [`book.${book}`] : [])], m.name).toContain(t);
+      for (const t of tags) expect([...known, "website_report", "portal_link", ...(book ? [`book.${book}`] : [])], m.name).toContain(t);
       expect(brokenButton(m.body)).toBeNull();
       expect(m.body).not.toMatch(/%|\bTODO\b|—/);
       if (channel === "sms") expect(m.body.length).toBeLessThan(240);

@@ -34,6 +34,8 @@ export default async function ProspectPage({ params }: { params: Promise<{ id: s
   };
   const [d, lists, owners, pipelines, tags, ai, client, scripts, links, types, workflows, taught, replies, saved] = await Promise.all([prospectDetail(actor, id).catch(missing), listOutboundLists(actor), listOwners(actor), listPipelines(actor), listTags(actor), aiReady(actor.organizationId), clientOfProspect(actor, id), listScripts(actor), listLinks(actor), listBookingTypes(actor), listWorkflows(actor), courseNames(actor), replySettings(), listSaved(actor)]);
   const p = d.prospect;
+  // A cold lead has nothing on a page of their own yet, so it isn't offered there.
+  const started = ["meeting", "proposal", "won"].includes(p.stage) || p.portalOff || d.portal.openedAt !== null || d.proposals.length + d.payRequests.rows.length + d.meetings.length > 0 || d.files.some((f) => f.sharedAt);
   const iso = <T extends { at: Date }>(m: T) => ({ ...m, at: m.at.toISOString() });
   return (
     <>
@@ -59,7 +61,8 @@ export default async function ProspectPage({ params }: { params: Promise<{ id: s
         ai={ai}
         repliesOn={Boolean(replies?.checkedAt)}
         client={client}
-        files={d.files.map((f) => ({ ...f, at: f.at.toISOString() }))}
+        files={d.files.map(({ sharedAt, ...f }) => ({ ...f, at: f.at.toISOString(), shared: sharedAt !== null }))}
+        clientPage={started ? { ...d.portal, url: can(actor, "leads.edit") ? d.portal.url : "", openedAt: d.portal.openedAt?.toISOString() ?? null } : null}
         people={d.people.map((e) => ({ id: e.id, name: e.name, title: e.title ?? "", phone: e.phone ?? "", email: e.email ?? "", dnc: e.dnc, stopped: [e.dndEmail ? "emails" : null, e.dndSms ? "texts" : null].flatMap((x) => x ?? []) }))}
         fields={d.fields}
         emailProblem={d.emailProblem}

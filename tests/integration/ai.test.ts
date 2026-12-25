@@ -64,6 +64,16 @@ describe("free AI drafts", () => {
     expect(asks.at(-1)!.user.match(/-----/g)).toHaveLength(2);
   });
 
+  it("keeps private links to itself", async () => {
+    const o = await createAgency("Links");
+    await connectAi(o.organizationId, null, KEY);
+    const p = await addProspect.orThrow(o.actor, { company: "Acme", phone: phone() });
+    await addNote.orThrow(o.actor, { prospectId: p.id, body: "Sent [their page](https://squall.test/client/abc.def) and HTTP://squall.test/p/pay/xyz today" });
+    await summarizeProspect(o.actor, p.id);
+    expect(asks.at(-1)!.user).toContain("today");
+    expect(asks.at(-1)!.user).not.toMatch(/squall\.test|abc\.def|xyz/);
+  });
+
   it("explains Cloudflare's errors and refuses a malformed key without calling out", async () => {
     setAiProviderForTests(null);
     const o = await createOrgWithOwner();

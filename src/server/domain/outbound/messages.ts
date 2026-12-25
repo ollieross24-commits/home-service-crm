@@ -28,6 +28,7 @@ import { sendSms } from "../inbox";
 import { agencyQuery, assertAgency, getProspect, isLiveAgency, recordActivity, visitorCtx, type Prospect } from "./gate";
 import { changeTags, targetIds, targetInput } from "./contacts";
 import { assertLinkFile, attachable, readAttached, sharedFileUrl, type FileRef } from "./files";
+import { portalStop, portalUrl } from "./portal-links";
 import { mailKey, mailStopped, peopleTexted, personByPhone } from "./people";
 import { answered, stoppedBy, theyWrote } from "./waiting";
 import { savedOf } from "./saved";
@@ -127,6 +128,8 @@ export async function writeTo(ctx: Ctx, prospectId: string, v: Words & { source:
   const org = await orgOf(tx, actor.organizationId);
   if (v.channel === "email") assertAddress(org);
   await checkWords(tx, actor.organizationId, v);
+  const shut = portalStop(p, v.channel, `${v.subject ?? ""}\n${v.body}`);
+  if (shut) throw precondition(`${shut}. ${p.portalOff ? "Turn it on" : "Look"} under Client page on their record first.`);
   const { missing } = fillMessage(`${v.subject ?? ""}\n${v.body}`, await varsFor(tx, org, p, actor.userId, "preview", `${v.subject ?? ""} ${v.body}`));
   if (missing.length) throw invalid(`There's nothing saved for ${missing.map((m) => `{{${m}}}`).join(", ")}. Fill it in on their record or take it out.`);
   if (v.fileIds?.length && v.channel !== "email") throw invalid("Files can only go with an email. For a text, use a trigger link that opens the file.");
@@ -182,8 +185,9 @@ export async function varsFor(tx: Tx, org: Org, p: Prospect, userId: string | nu
   const taught = await courseVars(tx, org, p, tagsUsed(words).flatMap((t) => (t.startsWith("course.") ? [t.slice(7)] : [])), messageId === "preview");
   const report = tagsUsed(words).includes("website_report") ? await reportLink(tx, p) : null;
   const pay = tagsUsed(words).includes("payment_link") ? await paymentLink(tx, p) : null;
+  const page = tagsUsed(words).includes("portal_link") && !p.portalOff ? portalUrl(p) : null;
   const saved = tagsUsed(words).some((t) => t.startsWith("saved.")) ? savedVars(await savedOf(tx, org.id)) : {};
-  return { ...taught, ...saved, website_report: report, payment_link: pay, ...prospectVars(p, { name: me?.name ?? null, company: org.name, phone: org.phone }), ...Object.fromEntries(links.map((l) => [`link.${l.key}`, `${appUrl()}/go/${l.code}${m}`])), ...Object.fromEntries(books.map((b) => [`book.${b.key}`, `${base}/b/${b.slug}?p=${signId("book", p.id)}`])) };
+  return { ...taught, ...saved, website_report: report, payment_link: pay, portal_link: page, ...prospectVars(p, { name: me?.name ?? null, company: org.name, phone: org.phone }), ...Object.fromEntries(links.map((l) => [`link.${l.key}`, `${appUrl()}/go/${l.code}${m}`])), ...Object.fromEntries(books.map((b) => [`book.${b.key}`, `${base}/b/${b.slug}?p=${signId("book", p.id)}`])) };
 }
 
 /** Goes by address, not by record: a prospect can be merged, or get another main contact, after the email went out. */
@@ -236,6 +240,9 @@ export async function deliverMessage(id: string, now = new Date()): Promise<Sent
     const subject = fillMessage(m.subject ?? "", vars);
     // A detail can have several lines. A subject is always one.
     subject.text = subject.text.replace(/\s+/g, " ").trim();
+    // Asked again as it leaves: the page may be turned off by now, or a visitor filled in the address meanwhile.
+    const shut = portalStop(p, m.channel as Channel, `${m.subject ?? ""}\n${m.body}\n${subject.text}\n${body.text}`);
+    if (shut) return end("skipped", shut);
     const missing = [...body.missing, ...subject.missing];
     if (missing.length) return end("skipped", `Nothing saved for ${missing.map((x) => `{{${x}}}`).join(", ")}`);
     const broken = m.channel === "email" ? brokenLink(body.text) : null;

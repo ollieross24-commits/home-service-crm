@@ -34,9 +34,11 @@ test("keep files with a prospect, attach one, and share one with a link", async 
   await page.getByRole("link", { name: "Warranty.pdf" }).scrollIntoViewIfNeeded();
   await shot(page, "files-card");
   page.on("dialog", (d) => d.accept());
-  await page.getByRole("button", { name: "Delete Quote for the new roof.pdf" }).click();
+  await page.getByRole("button", { name: "More for Quote for the new roof.pdf" }).click();
+  await page.getByRole("menuitem", { name: "Delete" }).click();
   await expect(page.getByText(/waiting to go out has this file/)).toBeVisible();
-  await page.getByRole("button", { name: "Delete Warranty.pdf" }).click();
+  await page.getByRole("button", { name: "More for Warranty.pdf" }).click();
+  await page.getByRole("menuitem", { name: "Delete" }).click();
   await expect(page.getByRole("link", { name: "Warranty.pdf" })).toHaveCount(0);
 
   await page.goto("/outbound/messages");

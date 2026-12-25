@@ -440,4 +440,5 @@ Maps every requirement in the Master Build Prompt to a status. Statuses: Not sta
 | OB56 | Email (every business) | Slips like gmial.com are caught while typing and before a bulk email, and an address whose domain takes no email is left out | Tested, not with real domain lookups |
 | OB57 | Inbox and notes (every business) | Notes inside a conversation that only the team sees, and @mentions with an alert in notes and team chat, only for people who can open the page | Tested |
 | OB58 | Settings, change history (every business) | Who added, changed, deleted or downloaded what, with old and new values, by person, kind, action and day, and per record; only for things somebody may open | Tested |
+| OB59 | Outbound, client page | One private link per client with proposals, payments, subscriptions, meetings, courses and shared files; sent, copied, replaced, turned off, or asked for again by a client who lost it | Tested |
 | OB12 | AI drafts | Free reply drafts and prospect summaries through the business's own Cloudflare account | Tested |
