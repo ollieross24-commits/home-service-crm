@@ -32,7 +32,7 @@ export default async function BillingSettings({ searchParams }: { searchParams: 
           description="Connect your own Stripe account so customers can pay invoices by card. The money goes straight to your Stripe account; Stripe's fees are charged to you by Stripe."
           actions={cards ? <Badge tone="success">Ready</Badge> : o.stripeAccountId ? <Badge tone="warning">Setup not finished</Badge> : <Badge>Not connected</Badge>}
         />
-        <CardBody className="space-y-3 text-[13.5px]">
+        <CardBody className="space-y-3 text-body">
           {cards && cards.account === null && (
             <p>
               Card payments go into Squall&apos;s own Stripe account, because this is the platform owner&apos;s business. To have them go to this business&apos;s own Stripe instead, tap Connect Stripe.
@@ -47,7 +47,7 @@ export default async function BillingSettings({ searchParams }: { searchParams: 
               <div className="flex flex-wrap gap-2">
                 <RedirectButton action={connectStripeAction}>{o.stripeAccountId ? (o.stripeChargesEnabled ? "Update Stripe details" : "Continue Stripe setup") : "Connect Stripe"}</RedirectButton>
                 {o.stripeChargesEnabled && (
-                  <a href="https://dashboard.stripe.com/" target="_blank" rel="noreferrer" className="inline-flex items-center rounded-md border border-border px-3 text-[13.5px] hover:bg-surface-2">
+                  <a href="https://dashboard.stripe.com/" target="_blank" rel="noreferrer" className="inline-flex items-center rounded-md border border-border px-3 text-body hover:bg-surface-2">
                     Open Stripe dashboard
                   </a>
                 )}
@@ -59,7 +59,7 @@ export default async function BillingSettings({ searchParams }: { searchParams: 
       <Card>
         <CardHeader title="Your Squall plan" description="What Squall costs, your card for it, and receipts are on the Plan page." />
         <CardBody>
-          <Link href="/settings/plan" className="text-[13.5px] font-medium text-primary hover:underline">
+          <Link href="/settings/plan" className="text-body font-medium text-primary hover:underline">
             See your plan
           </Link>
         </CardBody>

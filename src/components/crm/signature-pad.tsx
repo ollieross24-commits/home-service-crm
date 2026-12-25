@@ -72,7 +72,7 @@ export const SignaturePad = forwardRef<SignaturePadHandle, { label?: string; pri
   return (
     <div>
       <div className="mb-1 flex items-center justify-between">
-        <span className="text-[13px] font-medium">{label}</span>
+        <span className="text-small font-medium">{label}</span>
         <Button
           type="button"
           variant="ghost"
@@ -92,7 +92,7 @@ export const SignaturePad = forwardRef<SignaturePadHandle, { label?: string; pri
         {printName && (
           <>
             <span aria-hidden className="pointer-events-none absolute inset-x-4 bottom-10 border-b-2 border-dashed border-zinc-300" />
-            <span ref={hint} aria-hidden className="pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 text-center text-[15px] text-zinc-400">
+            <span ref={hint} aria-hidden className="pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 text-center text-lead text-zinc-400">
               Print your name here with your finger
             </span>
           </>

@@ -60,10 +60,10 @@ export function Scripts({ scripts, canEdit, saved }: { saved: { key: string; nam
             <Card key={s.id}>
               <CardBody className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <h3 className="truncate text-[14.5px] font-semibold">{s.title}</h3>
+                  <h3 className="truncate text-lead font-semibold">{s.title}</h3>
                   <Badge tone={s.kind === "objection" ? "warning" : "primary"}>{KIND[s.kind]}</Badge>
                 </div>
-                <p className="whitespace-pre-wrap text-[13.5px] leading-6 text-muted-foreground">{s.body}</p>
+                <p className="whitespace-pre-wrap text-body leading-6 text-muted-foreground">{s.body}</p>
                 {canEdit && (
                   <div className="flex gap-2 pt-1">
                     <Button size="sm" variant="secondary" onClick={() => { setMsg(null); setEdit(s); }}>

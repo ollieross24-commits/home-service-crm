@@ -91,7 +91,7 @@ export default async function EstimatesPage({ searchParams }: { searchParams: Pr
                     <Link href={`/estimates/${e.id}`} className="font-medium hover:text-primary hover:underline">
                       {e.recipientName}
                     </Link>
-                    {!e.customerId && <span className="ml-1.5 text-[12px] text-muted-foreground">lead</span>}
+                    {!e.customerId && <span className="ml-1.5 text-caption text-muted-foreground">lead</span>}
                   </TD>
                   <TD className="hidden max-w-60 truncate text-muted-foreground md:table-cell">{e.title ?? "—"}</TD>
                   <TD>
@@ -119,9 +119,9 @@ export default async function EstimatesPage({ searchParams }: { searchParams: Pr
 function Kpi({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
     <Card className="px-4 py-3">
-      <p className="text-[12px] font-medium text-muted-foreground">{label}</p>
-      <p className="mt-1 text-[20px] font-semibold tabular">{value}</p>
-      {sub && <p className="text-[12px] text-subtle-foreground">{sub}</p>}
+      <p className="text-caption font-medium text-muted-foreground">{label}</p>
+      <p className="mt-1 text-page font-semibold tabular">{value}</p>
+      {sub && <p className="text-caption text-subtle-foreground">{sub}</p>}
     </Card>
   );
 }

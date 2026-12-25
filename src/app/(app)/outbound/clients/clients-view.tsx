@@ -95,7 +95,7 @@ export function ClientsView({ tab, fromProspect, tz, billingOn, affiliates, acco
 
       <nav aria-label="Clients" className="flex gap-1 border-b border-border">
         {tabs.map((t) => (
-          <Link key={t.key} href={t.key === "accounts" ? "/outbound/clients" : `/outbound/clients?tab=${t.key}`} aria-current={tab === t.key ? "page" : undefined} className={cn("-mb-px border-b-2 px-3 py-2 text-[13.5px]", tab === t.key ? "border-primary font-medium" : "border-transparent text-muted-foreground hover:text-foreground")}>
+          <Link key={t.key} href={t.key === "accounts" ? "/outbound/clients" : `/outbound/clients?tab=${t.key}`} aria-current={tab === t.key ? "page" : undefined} className={cn("-mb-px border-b-2 px-3 py-2 text-body", tab === t.key ? "border-primary font-medium" : "border-transparent text-muted-foreground hover:text-foreground")}>
             {t.label} <span className="tabular-nums text-muted-foreground">{t.n}</span>
           </Link>
         ))}
@@ -104,7 +104,7 @@ export function ClientsView({ tab, fromProspect, tz, billingOn, affiliates, acco
       {tab === "accounts" && (
         <>
           {accounts.length > 0 && (
-            <p className="text-[14.5px]">
+            <p className="text-lead">
               {paying > 0 ? (
                 <>
                   <strong className="font-semibold tabular-nums">{cad(mrrCents)} a month</strong> from {paying} paying {paying === 1 ? "client" : "clients"}.
@@ -131,13 +131,13 @@ export function ClientsView({ tab, fromProspect, tz, billingOn, affiliates, acco
                 {accounts.map((a) => (
                   <li key={a.id} className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2 px-5 py-3.5 md:grid-cols-[minmax(0,2fr)_minmax(0,1.4fr)_minmax(0,1.2fr)_auto]">
                     <div className="min-w-0">
-                      <p className="flex flex-wrap items-center gap-2 text-[14.5px] font-medium">
+                      <p className="flex flex-wrap items-center gap-2 text-lead font-medium">
                         <span className="truncate">{a.name}</span>
                         <Badge tone={CLIENT_STATE[a.state].tone}>{CLIENT_STATE[a.state].label}</Badge>
                       </p>
-                      <p className="truncate text-[13px] text-muted-foreground">{[a.ownerName, a.ownerEmail].filter(Boolean).join(", ")}</p>
+                      <p className="truncate text-small text-muted-foreground">{[a.ownerName, a.ownerEmail].filter(Boolean).join(", ")}</p>
                       {a.sentBy && (
-                        <p className="truncate text-[13px] text-muted-foreground">
+                        <p className="truncate text-small text-muted-foreground">
                           Sent by{" "}
                           <Link href={`/outbound/affiliates/${a.sentBy.id}`} className="text-foreground hover:underline">
                             {a.sentBy.name}
@@ -145,16 +145,16 @@ export function ClientsView({ tab, fromProspect, tz, billingOn, affiliates, acco
                         </p>
                       )}
                     </div>
-                    <div className="text-[13.5px] max-md:col-span-2 max-md:row-start-2">
+                    <div className="text-body max-md:col-span-2 max-md:row-start-2">
                       <p className="tabular-nums">
                         {a.planName}, {cad(a.priceCents)} a month
                       </p>
-                      <p className="text-[13px] text-muted-foreground">
+                      <p className="text-small text-muted-foreground">
                         {a.people} {a.maxPeople ? `of ${a.maxPeople} ` : ""}
                         {a.people === 1 && !a.maxPeople ? "person" : "people"}
                       </p>
                     </div>
-                    <p className="text-[13px] text-muted-foreground max-md:col-span-2 max-md:row-start-3">
+                    <p className="text-small text-muted-foreground max-md:col-span-2 max-md:row-start-3">
                       {a.state === "trial" && a.trialEndsAt ? `Trial ends ${formatInTz(a.trialEndsAt, tz, "MMM d")}` : a.lastSeen ? <>Last here <TimeAgo date={a.lastSeen} /></> : a.joined ? "Joined" : "Waiting for them to join"}
                     </p>
                     <div className="flex items-center justify-end gap-1 max-md:col-start-2 max-md:row-start-1">
@@ -199,15 +199,15 @@ export function ClientsView({ tab, fromProspect, tz, billingOn, affiliates, acco
               {plans.map((p) => (
                 <li key={p.id} className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 px-5 py-4">
                   <div className="min-w-0 flex-1 basis-72 space-y-1">
-                    <p className="text-[15px] font-medium">{p.name}</p>
-                    <p className="text-[14px] tabular-nums">
+                    <p className="text-lead font-medium">{p.name}</p>
+                    <p className="text-body tabular-nums">
                       {cad(p.priceCents)} a month{p.setupCents > 0 && `, ${cad(p.setupCents)} setup`}
                     </p>
-                    <p className="text-[13px] text-muted-foreground">
+                    <p className="text-small text-muted-foreground">
                       {p.trialDays ? `${p.trialDays}-day free trial` : "No free trial"}, {p.maxPeople ? `up to ${p.maxPeople} ${p.maxPeople === 1 ? "person" : "people"}` : "any team size"}. {p.clients} {p.clients === 1 ? "client" : "clients"} on it.
                     </p>
                     {p.selfServe && (
-                      <p className="flex items-center gap-1.5 pt-1 text-[13px]">
+                      <p className="flex items-center gap-1.5 pt-1 text-small">
                         <a href={p.joinUrl} target="_blank" rel="noreferrer" className="truncate text-primary hover:underline">
                           {p.joinUrl.replace(/^https?:\/\//, "")}
                         </a>
@@ -240,9 +240,9 @@ export function ClientsView({ tab, fromProspect, tz, billingOn, affiliates, acco
               {templates.map((t) => (
                 <li key={t.id} className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 px-5 py-4">
                   <div className="min-w-0 flex-1 basis-72 space-y-1">
-                    <p className="text-[15px] font-medium">{t.name}</p>
-                    {t.description && <p className="text-[13.5px]">{t.description}</p>}
-                    <p className="text-[13px] text-muted-foreground">
+                    <p className="text-lead font-medium">{t.name}</p>
+                    {t.description && <p className="text-body">{t.description}</p>}
+                    <p className="text-small text-muted-foreground">
                       {t.holds}. Copied {formatInTz(t.updatedAt, tz, "MMM d, yyyy")}.
                     </p>
                   </div>

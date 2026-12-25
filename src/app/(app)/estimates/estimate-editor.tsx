@@ -137,10 +137,10 @@ export function EstimateEditor({ initial, services, defaultTaxBps }: { initial: 
             <Field label="Valid until">
               <Input type="date" value={validUntil} onChange={(e) => setValidUntil(e.target.value)} />
             </Field>
-            <label className="flex items-start justify-between gap-3 text-[13.5px]">
+            <label className="flex items-start justify-between gap-3 text-body">
               <span>
                 <span className="font-medium">Let the customer book online</span>
-                <span className="block text-[12.5px] text-muted-foreground">They pick an open time when accepting.</span>
+                <span className="block text-small text-muted-foreground">They pick an open time when accepting.</span>
               </span>
               <Switch checked={selfBook} onCheckedChange={setSelfBook} aria-label="Allow self booking" />
             </label>
@@ -152,7 +152,7 @@ export function EstimateEditor({ initial, services, defaultTaxBps }: { initial: 
             <Button className="w-full" size="lg" loading={pending} onClick={save}>
               {initial.id ? "Save changes" : "Save estimate"}
             </Button>
-            <p className="text-[12px] text-subtle-foreground">Saving doesn&apos;t send anything. You can review it and send it next.</p>
+            <p className="text-caption text-subtle-foreground">Saving doesn&apos;t send anything. You can review it and send it next.</p>
           </CardBody>
         </Card>
       </div>

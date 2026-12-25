@@ -43,15 +43,15 @@ export default async function WorkflowsPage() {
               {rows.map((w) => (
                 <li key={w.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3.5">
                   <div className="min-w-0 flex-1 basis-56">
-                    <Link href={`/outbound/workflows/${w.id}`} className="text-[14px] font-medium hover:underline">
+                    <Link href={`/outbound/workflows/${w.id}`} className="text-body font-medium hover:underline">
                       {w.name}
                     </Link>
-                    <p className="text-[12.5px] text-muted-foreground">
+                    <p className="text-small text-muted-foreground">
                       {triggerText(w.trigger, names)}, {flat(w.steps).length === 1 ? "1 step" : `${flat(w.steps).length} steps`}
                     </p>
                   </div>
                   {w.started > 0 && (
-                    <p className="text-[12.5px] tabular-nums text-muted-foreground">
+                    <p className="text-small tabular-nums text-muted-foreground">
                       {w.active} in it now, {w.started} started
                     </p>
                   )}
@@ -67,10 +67,10 @@ export default async function WorkflowsPage() {
             <ul className="divide-y divide-border">
               {RECIPES.map((r) => (
                 <li key={r.key} className="px-5 py-3.5">
-                  <Link href={`/outbound/workflows/new?from=${r.key}`} className="text-[14px] font-medium hover:underline">
+                  <Link href={`/outbound/workflows/new?from=${r.key}`} className="text-body font-medium hover:underline">
                     {r.name}
                   </Link>
-                  <p className="text-[12.5px] leading-5 text-muted-foreground">{r.what}</p>
+                  <p className="text-small leading-5 text-muted-foreground">{r.what}</p>
                 </li>
               ))}
             </ul>

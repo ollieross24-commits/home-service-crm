@@ -31,13 +31,13 @@ export default async function LessonPage({ params }: Props) {
       <div className="mx-auto grid w-full max-w-[1180px] gap-x-14 px-5 sm:px-8 lg:grid-cols-[17rem_minmax(0,1fr)]">
         <nav aria-label="Lessons" className="max-lg:hidden">
           <div className="sticky top-0 max-h-dvh overflow-y-auto py-12 pr-2">
-            <Link href={base} className="text-[15px] font-semibold hover:underline">
+            <Link href={base} className="text-lead font-semibold hover:underline">
               {p.course.title}
             </Link>
             <Progress done={p.done} total={p.total} className="mb-7 mt-3" />
             {outline}
             {p.talk !== null && (
-              <Link href={`${base}/talk`} className="mt-7 flex items-center gap-2 border-t border-border pt-5 text-[14px] hover:underline">
+              <Link href={`${base}/talk`} className="mt-7 flex items-center gap-2 border-t border-border pt-5 text-body hover:underline">
                 <MessagesSquare className="size-4 text-muted-foreground" aria-hidden /> Discussion
               </Link>
             )}
@@ -45,14 +45,14 @@ export default async function LessonPage({ params }: Props) {
         </nav>
         <main className="min-w-0 pb-16 pt-6 lg:pt-12">
           <details className="group mb-7 border-b border-border pb-4 lg:hidden">
-            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-[15px] [&::-webkit-details-marker]:hidden">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-lead [&::-webkit-details-marker]:hidden">
               <span className="min-w-0 truncate font-medium">{p.course.title}</span>
               <span className="flex shrink-0 items-center gap-1.5 tabular-nums text-muted-foreground">
                 Lesson {at} of {p.total} <ChevronDown className="size-4 transition-transform group-open:rotate-180" aria-hidden />
               </span>
             </summary>
             <div className="pb-2 pt-4">
-              <Link href={base} className="mb-5 inline-block text-[14.5px] underline underline-offset-4">
+              <Link href={base} className="mb-5 inline-block text-lead underline underline-offset-4">
                 Course overview
               </Link>
               {outline}
@@ -61,7 +61,7 @@ export default async function LessonPage({ params }: Props) {
           <LearnTitle className="mb-8 max-w-[24ch]">{p.lesson.title}</LearnTitle>
           {p.lock ? (
             <div className="max-w-[60ch]">
-              <p className="text-[17px]">{p.lock.kind === "date" ? `This lesson opens ${formatInTz(p.lock.opensAt, p.org.timezone, "EEEE, MMMM d")}.` : `Finish "${p.lock.after}" first, then this one opens.`}</p>
+              <p className="text-heading">{p.lock.kind === "date" ? `This lesson opens ${formatInTz(p.lock.opensAt, p.org.timezone, "EEEE, MMMM d")}.` : `Finish "${p.lock.after}" first, then this one opens.`}</p>
               <Link href={p.next ? `${base}/${p.next}` : base} className={`${buttonVariants({ size: "lg" })} mt-6`}>
                 {p.next ? "Go to your next lesson" : "Back to the course"}
               </Link>
@@ -76,13 +76,13 @@ export default async function LessonPage({ params }: Props) {
                 </div>
               )}
               {p.talk !== null && (
-                <p className="mt-10 max-w-[68ch] border-t border-border pt-6 text-[16px]">
+                <p className="mt-10 max-w-[68ch] border-t border-border pt-6 text-title">
                   <Link href={`${base}/talk?lesson=${lesson}`} className="underline underline-offset-4 hover:text-muted-foreground">
                     {p.talk ? `Read ${p.talk === 1 ? "the post" : `${p.talk} posts`} about this lesson, or write one` : "Something not clear? Ask about this lesson"}
                   </Link>
                 </p>
               )}
-              <div className="mt-10 flex max-w-[68ch] flex-wrap justify-between gap-4 text-[15.5px]">
+              <div className="mt-10 flex max-w-[68ch] flex-wrap justify-between gap-4 text-lead">
                 {p.before ? <Link href={`${base}/${p.before}`} className="underline underline-offset-4 hover:text-muted-foreground">Previous lesson</Link> : <span />}
                 {p.after && p.passed && <Link href={`${base}/${p.after.id}`} className="underline underline-offset-4 hover:text-muted-foreground">Next: {p.after.title}</Link>}
               </div>

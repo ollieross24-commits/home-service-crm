@@ -40,7 +40,7 @@ export function LessonsEditor({ sections, onChange, open, setOpen, done, readOnl
       {sections.map((s, si) => (
         <section key={s.id} aria-label={s.title || `Section ${si + 1}`}>
           <div className="mb-2 flex items-center gap-1">
-            <Input aria-label={`Name of section ${si + 1}`} value={s.title} disabled={readOnly} onChange={(e) => setSection(si, { ...s, title: e.target.value })} maxLength={120} placeholder={sections.length > 1 ? "Name this section" : "Section name, if you want one"} className="h-9 border-transparent bg-transparent px-2 text-[14.5px] font-semibold hover:border-border focus:border-border-strong" />
+            <Input aria-label={`Name of section ${si + 1}`} value={s.title} disabled={readOnly} onChange={(e) => setSection(si, { ...s, title: e.target.value })} maxLength={120} placeholder={sections.length > 1 ? "Name this section" : "Section name, if you want one"} className="h-9 border-transparent bg-transparent px-2 text-lead font-semibold hover:border-border focus:border-border-strong" />
             {!readOnly && (
               <Dropdown>
                 <DropdownTrigger asChild>
@@ -72,10 +72,10 @@ export function LessonsEditor({ sections, onChange, open, setOpen, done, readOnl
                 <li key={l.id} className={cn("rounded-md border", here ? "border-border-strong" : "border-border")}>
                   <div className="flex items-center gap-1 pr-1.5">
                     <button type="button" aria-expanded={here} onClick={() => setOpen(here ? null : l.id)} className="flex min-w-0 flex-1 gap-3 rounded-md px-3 py-2.5 text-left hover:bg-surface-2/60">
-                      <span className="w-5 shrink-0 text-right text-[13.5px] tabular-nums text-muted-foreground">{n}</span>
+                      <span className="w-5 shrink-0 text-right text-body tabular-nums text-muted-foreground">{n}</span>
                       <span className="min-w-0">
-                        <span className="block truncate text-[13.5px] font-medium">{l.title || "New lesson"}</span>
-                        {!here && (bad || note) && <span className={cn("block truncate text-[12.5px]", bad ? "text-foreground" : "text-muted-foreground")}>{bad ? (l.title ? "Not finished" : "Needs a name") : note}</span>}
+                        <span className="block truncate text-body font-medium">{l.title || "New lesson"}</span>
+                        {!here && (bad || note) && <span className={cn("block truncate text-small", bad ? "text-foreground" : "text-muted-foreground")}>{bad ? (l.title ? "Not finished" : "Needs a name") : note}</span>}
                       </span>
                     </button>
                     {!readOnly && (
@@ -151,8 +151,8 @@ function LessonFields({ l, set }: { l: Lesson; set: (l: Lesson) => void }) {
       </div>
       <label className="flex items-start justify-between gap-4">
         <span>
-          <span className="block text-[13.5px] font-medium">Let anyone read it</span>
-          <span className="block text-[12.5px] text-muted-foreground">People can open this lesson on the course&apos;s page before they join.</span>
+          <span className="block text-body font-medium">Let anyone read it</span>
+          <span className="block text-small text-muted-foreground">People can open this lesson on the course&apos;s page before they join.</span>
         </span>
         <Switch checked={l.preview} onCheckedChange={(preview) => set({ ...l, preview })} aria-label="Let anyone read it" />
       </label>
@@ -164,7 +164,7 @@ function Links({ l, set }: { l: Lesson; set: (l: Lesson) => void }) {
   const put = (i: number, v: Partial<Lesson["links"][number]>) => set({ ...l, links: l.links.map((x, j) => (j === i ? { ...x, ...v } : x)) });
   return (
     <div>
-      <p className="text-[13px] font-medium">Files and links</p>
+      <p className="text-small font-medium">Files and links</p>
       {l.links.length > 0 && (
         <ul className="mt-2 space-y-2">
           {l.links.map((x, i) => (
@@ -193,8 +193,8 @@ function Quiz({ l, set }: { l: Lesson; set: (l: Lesson) => void }) {
   const put = (q: Question) => set({ ...l, quiz: l.quiz.map((x) => (x.id === q.id ? q : x)) });
   return (
     <div>
-      <p className="text-[13px] font-medium">Quiz</p>
-      {l.quiz.length === 0 && <p className="mt-0.5 text-[12.5px] text-muted-foreground">Without one, people mark the lesson done themselves.</p>}
+      <p className="text-small font-medium">Quiz</p>
+      {l.quiz.length === 0 && <p className="mt-0.5 text-small text-muted-foreground">Without one, people mark the lesson done themselves.</p>}
       {l.quiz.length > 0 && (
         <ol className="mt-2 space-y-3">
           {l.quiz.map((q, n) => (
@@ -206,7 +206,7 @@ function Quiz({ l, set }: { l: Lesson; set: (l: Lesson) => void }) {
                 </Button>
               </div>
               <fieldset className="space-y-1.5">
-                <legend className="mb-1 text-[12.5px] text-muted-foreground">Mark the right answer</legend>
+                <legend className="mb-1 text-small text-muted-foreground">Mark the right answer</legend>
                 {q.options.map((o, i) => (
                   <div key={i} className="flex items-center gap-2">
                     <input type="radio" name={`right-${q.id}`} checked={q.correct === i} onChange={() => put({ ...q, correct: i })} aria-label={`Answer ${i + 1} is right`} className="size-4 shrink-0 accent-[var(--primary)]" />

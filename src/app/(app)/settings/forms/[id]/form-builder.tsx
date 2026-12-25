@@ -69,10 +69,10 @@ export function FormBuilder({ canEdit, form, urls, sources, submissions, orgName
           description="Each question can fill a lead field (name, phone, email, address, services, notes). Anything else is added to the lead's notes."
           actions={
             <div className="flex items-center gap-2">
-              <label className="flex items-center gap-2 text-[13px]">
+              <label className="flex items-center gap-2 text-small">
                 <Switch checked={active} onCheckedChange={setActive} disabled={!canEdit} aria-label="Form is live" /> {active ? "Live" : "Off"}
               </label>
-              <a href={urls.page} target="_blank" rel="noreferrer" className="inline-flex h-8 items-center gap-1 rounded-md border border-border px-2.5 text-[13px] hover:bg-surface-2">
+              <a href={urls.page} target="_blank" rel="noreferrer" className="inline-flex h-8 items-center gap-1 rounded-md border border-border px-2.5 text-small hover:bg-surface-2">
                 <ExternalLink className="size-3.5" /> Preview
               </a>
             </div>
@@ -91,7 +91,7 @@ export function FormBuilder({ canEdit, form, urls, sources, submissions, orgName
             <Textarea id="fb-intro" rows={2} value={s.intro ?? ""} onChange={(e) => setS({ ...s, intro: e.target.value })} disabled={!canEdit} />
           </Field>
           <div className="space-y-2">
-            <p className="text-[13.5px] font-medium">Questions</p>
+            <p className="text-body font-medium">Questions</p>
             {fields.map((f, i) => (
               <div key={i} className="space-y-2 rounded-lg border border-border p-3">
                 <div className="flex flex-wrap items-center gap-2">
@@ -104,7 +104,7 @@ export function FormBuilder({ canEdit, form, urls, sources, submissions, orgName
                     ))}
                   </Select>
                   {f.type === "photos" ? (
-                    <span className="text-[12.5px] text-muted-foreground">Saved with the lead</span>
+                    <span className="text-small text-muted-foreground">Saved with the lead</span>
                   ) : (
                     <Select aria-label={`Question ${i + 1} goes to`} value={f.mapTo} onChange={(e) => set(i, { mapTo: e.target.value as FormField["mapTo"] })} className="h-8 w-44" disabled={!canEdit}>
                       {MAPS.map(([v, l]) => (
@@ -114,7 +114,7 @@ export function FormBuilder({ canEdit, form, urls, sources, submissions, orgName
                       ))}
                     </Select>
                   )}
-                  <label className="flex items-center gap-1.5 text-[12.5px]">
+                  <label className="flex items-center gap-1.5 text-small">
                     <input type="checkbox" checked={f.required} onChange={(e) => set(i, { required: e.target.checked })} disabled={!canEdit} className="size-4 accent-[var(--primary)]" /> Required
                   </label>
                   {canEdit && (
@@ -134,7 +134,7 @@ export function FormBuilder({ canEdit, form, urls, sources, submissions, orgName
                 {(f.type === "select" || f.type === "checkboxes") && (
                   <Input aria-label={`Question ${i + 1} options`} placeholder="Options, separated by commas" value={(f.options ?? []).join(", ")} onChange={(e) => set(i, { options: e.target.value.split(",").map((x) => x.trim()).filter(Boolean) })} className="h-8" disabled={!canEdit} />
                 )}
-                <p className="text-[11.5px] text-subtle-foreground">Field name: {f.id}</p>
+                <p className="text-caption text-subtle-foreground">Field name: {f.id}</p>
               </div>
             ))}
             {canEdit && (
@@ -163,7 +163,7 @@ export function FormBuilder({ canEdit, form, urls, sources, submissions, orgName
               <Input id="fb-redirect" type="url" value={s.redirectUrl ?? ""} onChange={(e) => setS({ ...s, redirectUrl: e.target.value })} placeholder="https://yoursite.com/thank-you" disabled={!canEdit} />
             </Field>
             <DesignEditor s={s} setS={setS} canEdit={canEdit} />
-            <label className="flex items-center gap-2 self-end pb-2 text-[13.5px]">
+            <label className="flex items-center gap-2 self-end pb-2 text-body">
               <Switch checked={!!s.askConsent} onCheckedChange={(v) => setS({ ...s, askConsent: v })} disabled={!canEdit} aria-label="Ask for marketing consent" /> Ask for marketing consent (CASL)
             </label>
           </div>
@@ -192,7 +192,7 @@ export function FormBuilder({ canEdit, form, urls, sources, submissions, orgName
           title="Preview"
           description="How the form looks on your website, with your changes. It's drawn right on your page, so visitors fill it in and send it without leaving your site."
           actions={
-            <Select aria-label="Preview background" className="h-8 w-40 text-[13px]" value={backdrop} onChange={(e) => setBackdrop(e.target.value as "light")}>
+            <Select aria-label="Preview background" className="h-8 w-40 text-small" value={backdrop} onChange={(e) => setBackdrop(e.target.value as "light")}>
               <option value="light">On a light page</option>
               <option value="dark">On a dark page</option>
             </Select>
@@ -211,10 +211,10 @@ export function FormBuilder({ canEdit, form, urls, sources, submissions, orgName
             ["3. Or keep your own form design", `Point your existing form at this address. Field names must match the questions' field names. Visitors are taken to your thank-you page (or ours) after sending.`, htmlCode],
           ].map(([t, d, code]) => (
             <div key={t}>
-              <p className="text-[13.5px] font-medium">{t}</p>
-              <p className="mb-1.5 text-[12.5px] text-muted-foreground">{d}</p>
+              <p className="text-body font-medium">{t}</p>
+              <p className="mb-1.5 text-small text-muted-foreground">{d}</p>
               <div className="relative">
-                <pre className="max-h-48 overflow-auto rounded-lg bg-surface-2 p-3 pr-12 text-[11.5px]">{code}</pre>
+                <pre className="max-h-48 overflow-auto rounded-lg bg-surface-2 p-3 pr-12 text-caption">{code}</pre>
                 <Button size="icon-sm" variant="secondary" className="absolute right-2 top-2" aria-label={`Copy code: ${t}`} onClick={() => copy(code)}>
                   <Copy />
                 </Button>
@@ -222,11 +222,11 @@ export function FormBuilder({ canEdit, form, urls, sources, submissions, orgName
             </div>
           ))}
           <div>
-            <p className="text-[13.5px] font-medium">4. Or open it as a pop-up</p>
-            <p className="mb-2.5 text-[12.5px] text-muted-foreground">The form opens over your page, in the look you chose. Needs a site where you can paste a script.</p>
+            <p className="text-body font-medium">4. Or open it as a pop-up</p>
+            <p className="mb-2.5 text-small text-muted-foreground">The form opens over your page, in the look you chose. Needs a site where you can paste a script.</p>
             <PopupCode id="popup" of={{ form: form.publicId }} script={urls.script} title={s.title || name} color={s.accentColor} />
           </div>
-          <p className="text-[12.5px] text-muted-foreground">
+          <p className="text-small text-muted-foreground">
             Direct link: <a className="text-primary hover:underline" href={urls.page} target="_blank" rel="noreferrer">{urls.page}</a> · Developers can also POST JSON to <code>{urls.submit}</code>.
           </p>
         </CardBody>
@@ -236,13 +236,13 @@ export function FormBuilder({ canEdit, form, urls, sources, submissions, orgName
           title="Use in Facebook and Instagram ads"
           description="Ads send people straight to this form. Every request lands in Leads, credited to Facebook or Instagram with the campaign and ad it came from."
         />
-        <CardBody className="space-y-3 text-[13.5px]">
+        <CardBody className="space-y-3 text-body">
           <ol className="list-decimal space-y-1.5 pl-5">
             <li>In Meta Ads Manager, make a campaign with the Leads or Traffic goal, and choose Website as where people go.</li>
             <li>Paste this link as the ad&apos;s website URL. Leave the curly brackets as they are; Meta fills them in.</li>
           </ol>
           <div className="relative">
-            <pre className="overflow-auto whitespace-pre-wrap break-all rounded-lg bg-surface-2 p-3 pr-12 text-[11.5px]">{adUrl}</pre>
+            <pre className="overflow-auto whitespace-pre-wrap break-all rounded-lg bg-surface-2 p-3 pr-12 text-caption">{adUrl}</pre>
             <Button size="icon-sm" variant="secondary" className="absolute right-2 top-2" aria-label="Copy ad link" onClick={() => copy(adUrl)}>
               <Copy />
             </Button>

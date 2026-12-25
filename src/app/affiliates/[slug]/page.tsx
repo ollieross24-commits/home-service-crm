@@ -20,11 +20,11 @@ export default async function AffiliateProgramPage({ params }: Props) {
     <main className="mx-auto max-w-lg px-5 py-10 sm:py-16">
       <div className="mb-8 flex items-center gap-3">
         {p.logoUrl && <Image src={p.logoUrl} alt="" width={40} height={40} unoptimized className="size-10 rounded-md object-contain" />}
-        <p className="text-[15px] font-medium">{p.name}</p>
+        <p className="text-lead font-medium">{p.name}</p>
       </div>
       <h1 className="text-balance text-[30px] font-semibold leading-tight tracking-tight">Send us clients and earn {p.deal.charAt(0).toLowerCase() + p.deal.slice(1)}</h1>
-      {p.intro && <p className="mt-3 whitespace-pre-line text-[16px] text-muted-foreground">{p.intro}</p>}
-      <ul className="mt-6 space-y-2 border-t border-border pt-6 text-[15px]">
+      {p.intro && <p className="mt-3 whitespace-pre-line text-title text-muted-foreground">{p.intro}</p>}
+      <ul className="mt-6 space-y-2 border-t border-border pt-6 text-lead">
         <li>You get your own link, and a page that shows what you&apos;ve earned.</li>
         <li>People count as yours if they sign up within {p.cookieDays} {p.cookieDays === 1 ? "day" : "days"} of using it.</li>
         <li>{p.holdDays ? `Each commission is owed to you ${p.holdDays} days after the client pays, once a refund is unlikely.` : "Each commission is owed to you as soon as the client pays."}</li>

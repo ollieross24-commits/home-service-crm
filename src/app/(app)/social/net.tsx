@@ -36,7 +36,7 @@ export function NetPicker({ value, onChange, locked = [], disabled }: { value: N
             disabled={disabled || fixed}
             title={fixed ? "Already posted there" : undefined}
             onClick={() => onChange(on ? value.filter((x) => x !== key) : NETWORKS.map((x) => x.key).filter((x) => x === key || value.includes(x)))}
-            className={cn("flex min-h-10 items-center gap-2 rounded-md border px-2.5 text-[13.5px] transition-colors disabled:cursor-default", on ? "border-primary bg-primary-soft text-primary-soft-foreground" : "border-border text-muted-foreground hover:border-border-strong hover:text-foreground")}
+            className={cn("flex min-h-10 items-center gap-2 rounded-md border px-2.5 text-body transition-colors disabled:cursor-default", on ? "border-primary bg-primary-soft text-primary-soft-foreground" : "border-border text-muted-foreground hover:border-border-strong hover:text-foreground")}
           >
             <NetTile n={key} faded={!on} done={fixed} />
             <span aria-hidden>{key === "google" ? "Google" : name}</span>

@@ -32,7 +32,7 @@ export function Tags({ id, tags, all, canEdit }: { id: string; tags: string[]; a
       ))}
       {canEdit && (
         <form onSubmit={(e) => { e.preventDefault(); if (v.trim()) run(() => setTagsAction(id, [v], []), () => setV("")); }}>
-          <Input aria-label="Add a tag" list="pv-tags" value={v} onChange={(e) => setV(e.target.value)} placeholder="Add a tag" maxLength={40} className="h-7 w-28 text-[13px]" />
+          <Input aria-label="Add a tag" list="pv-tags" value={v} onChange={(e) => setV(e.target.value)} placeholder="Add a tag" maxLength={40} className="h-7 w-28 text-small" />
           <datalist id="pv-tags">{all.filter((t) => !tags.includes(t)).map((t) => <option key={t} value={t} />)}</datalist>
         </form>
       )}
@@ -54,9 +54,9 @@ export function Todos({ id, tasks, owners, tz, canEdit }: { id: string; tasks: {
           {tasks.map((t) => (
             <li key={t.id} className="flex items-start gap-3 px-5 py-2.5">
               <Checkbox aria-label={`Done: ${t.title}`} checked={false} disabled={!canEdit || pending} onCheckedChange={() => run(() => finishTaskAction(id, t.id))} className="mt-0.5" />
-              <div className="min-w-0 text-[13.5px]">
+              <div className="min-w-0 text-body">
                 <p>{t.title}</p>
-                {(t.dueAt || t.who) && <p className={cn("text-[12.5px] text-muted-foreground", t.dueAt && Date.parse(t.dueAt) < now && "text-danger")}>{[t.dueAt ? formatInTz(t.dueAt, tz, "EEE MMM d, h:mm a") : null, t.who].filter(Boolean).join(", ")}</p>}
+                {(t.dueAt || t.who) && <p className={cn("text-small text-muted-foreground", t.dueAt && Date.parse(t.dueAt) < now && "text-danger")}>{[t.dueAt ? formatInTz(t.dueAt, tz, "EEE MMM d, h:mm a") : null, t.who].filter(Boolean).join(", ")}</p>}
               </div>
             </li>
           ))}
@@ -104,7 +104,7 @@ export function OwnFields({ id, fields, values, canEdit }: { id: string; fields:
         <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); run(() => saveCustomAction(id, v)); }}>
           {fields.map((f) =>
             f.type === "checkbox" ? (
-              <label key={f.id} className="flex items-center gap-2 text-[13.5px]">
+              <label key={f.id} className="flex items-center gap-2 text-body">
                 <Checkbox checked={v[f.key] === true} disabled={!canEdit} onCheckedChange={(c) => setV({ ...v, [f.key]: c === true })} /> {f.label}
               </label>
             ) : (
@@ -151,11 +151,11 @@ export function Consent({ id, value, canEdit }: { id: string; value: { basis: st
           ) : undefined
         }
       />
-      <CardBody className="space-y-3 text-[13.5px]">
+      <CardBody className="space-y-3 text-body">
         {!editing ? (
           <>
             <p>{info ? info.label : "Not recorded, so nothing automatic goes to them."}</p>
-            {info && <p className="text-[12.5px] text-muted-foreground">{[value.note, value.at ? `Since ${value.at}` : null].filter(Boolean).join(". ")}</p>}
+            {info && <p className="text-small text-muted-foreground">{[value.note, value.at ? `Since ${value.at}` : null].filter(Boolean).join(". ")}</p>}
             {(value.dndEmail || value.dndSms) && <Badge tone="danger">{value.dndEmail && value.dndSms ? "No emails or texts" : value.dndEmail ? "No emails" : "No texts"}</Badge>}
           </>
         ) : (

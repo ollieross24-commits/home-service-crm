@@ -13,6 +13,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { formatMoney } from "@/lib/money";
 import { RANGE_OPTIONS, resolveRange } from "@/lib/ranges";
 import { cn } from "@/lib/utils";
+import { formatDay } from "@/lib/dates";
 
 export const metadata: Metadata = { title: "Reports" };
 
@@ -30,12 +31,12 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       <div className="grid gap-5 lg:grid-cols-[220px_1fr]">
         <nav className="flex gap-1 overflow-x-auto lg:flex-col" aria-label="Reports">
           {available.map(([k, d]) => (
-            <Link key={k} href={`/reports?${qs({ r: k })}`} className={cn("whitespace-nowrap rounded-md px-3 py-1.5 text-[13.5px] text-muted-foreground hover:bg-surface-2", k === key && "bg-surface-2 font-medium text-foreground")}>
+            <Link key={k} href={`/reports?${qs({ r: k })}`} className={cn("whitespace-nowrap rounded-md px-3 py-1.5 text-body text-muted-foreground hover:bg-surface-2", k === key && "bg-surface-2 font-medium text-foreground")}>
               {d.title}
             </Link>
           ))}
-          <Link href="/profit" className="whitespace-nowrap rounded-md px-3 py-1.5 text-[13.5px] text-muted-foreground hover:bg-surface-2">
-            Profit & balance sheet →
+          <Link href="/profit" className="whitespace-nowrap rounded-md px-3 py-1.5 text-body text-muted-foreground hover:bg-surface-2">
+            Profit & balance sheet
           </Link>
         </nav>
         <Card>
@@ -78,7 +79,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                   <TR key={idx}>
                     {t.columns.map((c, i) => (
                       <TD key={c.key} className={i > 0 ? "text-right tabular" : "font-medium"}>
-                        {c.money ? formatMoney(Number(r[c.key])) : String(r[c.key] ?? "—")}
+                        {c.money ? formatMoney(Number(r[c.key])) : cell(r[c.key])}
                       </TD>
                     ))}
                   </TR>
@@ -91,3 +92,10 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     </>
   );
 }
+
+const cell = (v: unknown) => {
+  const text = String(v ?? "—");
+  // Months arrive as "2027-01" and days as "2027-01-08"; downloads keep that form.
+  if (/^\d{4}-\d{2}$/.test(text)) return formatDay(`${text}-01`).replace(/ 1,/, "");
+  return formatDay(text);
+};

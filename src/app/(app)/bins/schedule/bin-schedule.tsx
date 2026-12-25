@@ -175,7 +175,7 @@ export function BinSchedule({ data, home, canEdit, canBook, timezone }: { data: 
           {canEdit && (
             <Card>
               <CardHeader title="Add pickup areas" />
-              <CardBody className="space-y-3 text-[13.5px]">
+              <CardBody className="space-y-3 text-body">
                 <p className="text-muted-foreground">
                   Import your city&apos;s schedule: a <b>GeoJSON</b> map of collection zones (from its open-data site), a <b>spreadsheet</b> with Street and Day columns, or a <b>calendar file (.ics)</b> of pickup dates. Or draw an area yourself.
                 </p>
@@ -199,7 +199,7 @@ export function BinSchedule({ data, home, canEdit, canBook, timezone }: { data: 
 
           <Card>
             <CardHeader title="Pickup areas" />
-            <CardBody className="space-y-2 text-[13.5px]">
+            <CardBody className="space-y-2 text-body">
               {data.zones.length === 0 ? (
                 <p className="text-muted-foreground">No areas yet.</p>
               ) : (
@@ -209,7 +209,7 @@ export function BinSchedule({ data, home, canEdit, canBook, timezone }: { data: 
                       <span className="size-3 shrink-0 rounded-full" style={{ background: z.color }} aria-hidden />
                       <div className="min-w-0">
                         <div className="truncate font-medium">{z.name}</div>
-                        <div className="text-[12.5px] text-muted-foreground">
+                        <div className="text-small text-muted-foreground">
                           {ruleText(z)}
                           {z.streets?.length ? ` · ${z.streets.length} streets` : ""}
                           {z.exceptions.length ? ` · ${z.exceptions.length} holiday change${z.exceptions.length === 1 ? "" : "s"}` : ""}
@@ -226,13 +226,13 @@ export function BinSchedule({ data, home, canEdit, canBook, timezone }: { data: 
               )}
               {canEdit && (
                 <div className="flex items-center gap-2 border-t border-border pt-3">
-                  <label htmlFor="clean-offset" className="text-[13px]">
+                  <label htmlFor="clean-offset" className="text-small">
                     Clean bins
                   </label>
                   <select
                     id="clean-offset"
                     defaultValue={offset}
-                    className="rounded-md border border-border bg-surface px-2 py-1 text-[13px]"
+                    className="rounded-md border border-border bg-surface px-2 py-1 text-small"
                     onChange={async (e) => {
                       const r = await saveBinSettingsAction(Number(e.target.value));
                       if (r.ok) toast.success("Saved");
@@ -262,7 +262,7 @@ export function BinSchedule({ data, home, canEdit, canBook, timezone }: { data: 
                 const zs = data.calendar.filter((c) => c.pickups.includes(iso));
                 const cleans = data.stops.filter((s) => s.clean === iso).length;
                 return (
-                  <div key={iso} className={cn("w-28 rounded-md border border-border p-2 text-[12.5px]", iso === data.today && "border-primary")}>
+                  <div key={iso} className={cn("w-28 rounded-md border border-border p-2 text-small", iso === data.today && "border-primary")}>
                     <div className="font-medium">{dayLabel(iso)}</div>
                     {zs.map((z) => (
                       <div key={z.id} className="mt-1 flex items-center gap-1 truncate">
@@ -309,7 +309,7 @@ export function BinSchedule({ data, home, canEdit, canBook, timezone }: { data: 
                         <Link href={`/customers/${s.customerId}`} className="font-medium hover:underline">
                           {s.name}
                         </Link>
-                        <div className="text-[12.5px] text-muted-foreground">{s.address}</div>
+                        <div className="text-small text-muted-foreground">{s.address}</div>
                       </TD>
                       <TD className="hidden md:table-cell">
                         <span className="inline-flex items-center gap-1.5">
@@ -334,7 +334,7 @@ export function BinSchedule({ data, home, canEdit, canBook, timezone }: { data: 
             </TBody>
           </Table>
         )}
-        {data.outside > 0 && data.zones.length > 0 && <p className="px-4 py-3 text-[12.5px] text-muted-foreground">{data.outside} customer{data.outside === 1 ? " is" : "s are"} outside every pickup area.</p>}
+        {data.outside > 0 && data.zones.length > 0 && <p className="px-4 py-3 text-small text-muted-foreground">{data.outside} customer{data.outside === 1 ? " is" : "s are"} outside every pickup area.</p>}
       </Card>
     </div>
   );
@@ -372,7 +372,7 @@ function ZoneForm({ zone, onClose, onRedraw }: { zone: Partial<Zone>; onClose: (
   return (
     <Card>
       <CardHeader title={zone.id ? "Edit pickup area" : "New pickup area"} />
-      <CardBody className="space-y-3 text-[13.5px]">
+      <CardBody className="space-y-3 text-body">
         <label className="block">
           <span className="font-medium">Name</span>
           <Input value={name} onChange={(e) => setName(e.target.value)} className="mt-1" placeholder="e.g. North end" />
@@ -416,13 +416,13 @@ function ZoneForm({ zone, onClose, onRedraw }: { zone: Partial<Zone>; onClose: (
               </Button>
             </div>
           ))}
-          {exceptions.length > 0 && <p className="mt-1 text-[12px] text-muted-foreground">Leave &quot;to&quot; blank when the pickup is cancelled.</p>}
+          {exceptions.length > 0 && <p className="mt-1 text-caption text-muted-foreground">Leave &quot;to&quot; blank when the pickup is cancelled.</p>}
         </div>
         <label className="block">
           <span className="font-medium">Streets (one per line, optional)</span>
           <textarea value={streets} onChange={(e) => setStreets(e.target.value)} rows={3} className="mt-1 block w-full rounded-md border border-border bg-surface px-2 py-1.5" placeholder={"Queen St\nElm Ave"} />
         </label>
-        <p className="text-[12.5px] text-muted-foreground">{zone.shape?.length ? `Outline: ${zone.shape.length} shape${zone.shape.length === 1 ? "" : "s"} on the map.` : "No outline: customers are matched by street name."}</p>
+        <p className="text-small text-muted-foreground">{zone.shape?.length ? `Outline: ${zone.shape.length} shape${zone.shape.length === 1 ? "" : "s"} on the map.` : "No outline: customers are matched by street name."}</p>
         <div className="flex flex-wrap gap-2">
           <Button type="button" onClick={save} disabled={saving}>
             {saving ? "Saving…" : "Save area"}

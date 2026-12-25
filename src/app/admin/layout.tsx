@@ -12,11 +12,11 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     <div className="min-h-dvh bg-background">
       <header className="sticky top-0 z-30 border-b border-border bg-background/85 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 pt-3">
-          <Link href="/dashboard" className="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground hover:text-foreground">
+          <Link href="/dashboard" className="inline-flex items-center gap-1.5 text-small text-muted-foreground hover:text-foreground">
             <ArrowLeft className="size-4" aria-hidden /> Squall
           </Link>
-          <span className="text-[15px] font-semibold tracking-tight">Admin</span>
-          <span className="ml-auto truncate text-[12.5px] text-muted-foreground">
+          <span className="text-lead font-semibold tracking-tight">Admin</span>
+          <span className="ml-auto truncate text-small text-muted-foreground">
             {me.name} · <span className="capitalize">{me.role}</span>
           </span>
         </div>

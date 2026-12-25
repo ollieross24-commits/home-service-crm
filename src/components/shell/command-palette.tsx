@@ -84,27 +84,27 @@ export function CommandPalette({ open, onOpenChange, navItems, actions }: { open
                 }
               }}
               placeholder="Search or jump to…"
-              className="h-12 flex-1 bg-transparent text-[15px] outline-none placeholder:text-subtle-foreground"
+              className="h-12 flex-1 bg-transparent text-lead outline-none placeholder:text-subtle-foreground"
               aria-label="Search"
             />
             {pending && <Loader2 className="size-4 animate-spin text-muted-foreground" />}
           </div>
           <div ref={listRef} className="max-h-[50vh] overflow-y-auto p-1.5" role="listbox">
-            {items.length === 0 && <p className="px-3 py-8 text-center text-[13px] text-muted-foreground">No results</p>}
+            {items.length === 0 && <p className="px-3 py-8 text-center text-small text-muted-foreground">No results</p>}
             {items.map((it, i) => {
               const header = it.group !== lastGroup ? it.group : null;
               lastGroup = it.group;
               const Icon = it.icon ? NAV_ICONS[it.icon] : null;
               return (
                 <div key={it.id}>
-                  {header && <p className="px-2.5 pb-1 pt-2 text-[11.5px] font-semiboldr text-subtle-foreground">{header}</p>}
+                  {header && <p className="px-2.5 pb-1 pt-2 text-caption font-semiboldr text-subtle-foreground">{header}</p>}
                   <button
                     type="button"
                     role="option"
                     aria-selected={i === active}
                     onMouseEnter={() => setActive(i)}
                     onClick={() => go(it)}
-                    className={cn("flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-[13.5px]", i === active && "bg-surface-2")}
+                    className={cn("flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-body", i === active && "bg-surface-2")}
                   >
                     {Icon && <Icon className="size-4 text-muted-foreground" />}
                     <span className="flex-1 truncate">

@@ -24,11 +24,11 @@ export function BusyCard({ calendars }: { calendars: MyCalendar[] }) {
       {calendars.length > 0 && (
         <ul className="divide-y divide-border">
           {calendars.map((c) => (
-            <li key={c.id} className="flex items-start gap-3 px-5 py-3 text-[13.5px]">
+            <li key={c.id} className="flex items-start gap-3 px-5 py-3 text-body">
               {c.error ? <CalendarX2 className="mt-0.5 size-4 shrink-0 text-danger" aria-hidden /> : <CalendarCheck className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />}
               <div className="min-w-0 flex-1">
                 <p className="truncate font-medium">{c.name ?? c.host}</p>
-                <p className="text-[12.5px] text-muted-foreground">
+                <p className="text-small text-muted-foreground">
                   {c.error ? <span className="text-danger">{c.error} </span> : null}
                   Last read <TimeAgo date={c.readAt} />.
                   {c.unread > 0 && ` ${c.unread === 1 ? "One repeating event has" : `${c.unread} repeating events have`} a pattern Squall can't follow, so block that time here.`}
@@ -42,7 +42,7 @@ export function BusyCard({ calendars }: { calendars: MyCalendar[] }) {
         </ul>
       )}
       <CardBody className={calendars.length ? "border-t border-border" : undefined}>
-        <p className="text-[13.5px] text-muted-foreground">{calendars.length ? "Nobody can book you while you're busy in these." : "Connect your Google, Apple or Outlook calendar, so nobody can book you while you're busy there."}</p>
+        <p className="text-body text-muted-foreground">{calendars.length ? "Nobody can book you while you're busy in these." : "Connect your Google, Apple or Outlook calendar, so nobody can book you while you're busy there."}</p>
         <Button size="sm" variant="secondary" className="mt-3" onClick={() => setAdding(true)}>
           {calendars.length ? "Connect another" : "Connect a calendar"}
         </Button>
@@ -83,7 +83,7 @@ function Connect({ onClose }: { onClose: () => void }) {
             <Field label="Private calendar address" htmlFor="cal-url" error={error ? [error] : undefined} hint="Treat it like a password. It's stored encrypted and never shown again.">
               <Input id="cal-url" autoFocus value={url} onChange={(e) => setUrl(e.target.value)} maxLength={1200} autoComplete="off" spellCheck={false} placeholder="https://" />
             </Field>
-            <dl className="space-y-3 text-[13.5px]">
+            <dl className="space-y-3 text-body">
               {Object.entries(WHERE).map(([k, how]) => (
                 <div key={k}>
                   <dt className="font-medium">{k}</dt>

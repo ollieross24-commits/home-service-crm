@@ -48,24 +48,24 @@ export function PlanSeveral({ today, networks, service, onClose }: { today: stri
             </Field>
           </div>
           <div>
-            <p className="mb-2 text-[13px] font-medium">Where</p>
+            <p className="mb-2 text-small font-medium">Where</p>
             <NetPicker value={nets} onChange={setNets} />
           </div>
           <fieldset>
-            <legend className="mb-1 text-[13px] font-medium">Which posts</legend>
+            <legend className="mb-1 text-small font-medium">Which posts</legend>
             <ul className="divide-y divide-border">
               {STARTERS.map((s) => (
                 <li key={s.key}>
                   <label className="flex min-h-11 cursor-pointer items-center gap-3 py-1.5">
                     <Checkbox checked={picked.includes(s.key)} onCheckedChange={(c) => setPicked((x) => (c ? [...x, s.key] : x.filter((k) => k !== s.key)))} />
                     <span className="min-w-0 flex-1">
-                      <span className="block text-[13.5px]">{s.name}</span>
-                      <span className="block text-[12.5px] text-muted-foreground">
+                      <span className="block text-body">{s.name}</span>
+                      <span className="block text-small text-muted-foreground">
                         {s.about}
                         {service && s.link === "quote" ? ", with a link to your quote form" : ""}
                       </span>
                     </span>
-                    <span className="shrink-0 text-[12.5px] tabular text-muted-foreground">{day(s.key)}</span>
+                    <span className="shrink-0 text-small tabular text-muted-foreground">{day(s.key)}</span>
                   </label>
                 </li>
               ))}

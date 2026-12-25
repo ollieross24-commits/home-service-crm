@@ -34,7 +34,7 @@ export default async function GiftCertificatePage({ params }: { params: Promise<
   const ship = cert.shipTo as { name?: string; line1?: string; line2?: string; city?: string; province?: string; postalCode?: string; country?: string } | null;
   return (
     <>
-      <Link href="/gift-certificates" className="mb-2 inline-flex items-center gap-1 text-[13px] text-muted-foreground hover:text-foreground">
+      <Link href="/gift-certificates" className="mb-2 inline-flex items-center gap-1 text-small text-muted-foreground hover:text-foreground">
         <ArrowLeft className="size-3.5" /> Gift certificates
       </Link>
       <PageHeader
@@ -69,21 +69,21 @@ export default async function GiftCertificatePage({ params }: { params: Promise<
           <Card className="overflow-hidden p-0">
             <CertificateSide side="back" c={view} />
           </Card>
-          <p className="text-[12.5px] text-muted-foreground">Print on card stock, both sides. The number on it is the same one logged here, so anyone can check it.</p>
+          <p className="text-small text-muted-foreground">Print on card stock, both sides. The number on it is the same one logged here, so anyone can check it.</p>
         </div>
         <div className="space-y-4">
           {manage && <GiftControls cert={{ id: cert.id, status: cert.status, valueCents: cert.valueCents, toName: cert.toName ?? "", fromName: cert.fromName ?? "", showNames: cert.showNames, message: cert.message ?? "", notes: cert.notes ?? "", delivery: cert.delivery, shippedAt: cert.shippedAt ? cert.shippedAt.toISOString() : null, link: giftPublicUrl(cert.token), canLink: cert.source === "online", customer: customer ? { id: customer.id, name: customer.name, email: customer.email, phone: customer.phone, address: null } : null }} />}
           {(cert.purchaserName || cert.purchaserEmail) && (
-            <Card className="p-4 text-[13.5px]">
-              <h3 className="mb-1.5 text-[13px] font-semibold">Bought by</h3>
+            <Card className="p-4 text-body">
+              <h3 className="mb-1.5 text-small font-semibold">Bought by</h3>
               <p>{cert.purchaserName}</p>
               <p className="text-muted-foreground">{cert.purchaserEmail}</p>
               {cert.recipientEmail && <p className="mt-1 text-muted-foreground">Sent to {cert.recipientEmail}</p>}
             </Card>
           )}
           {cert.delivery === "shipped" && ship && (
-            <Card className="p-4 text-[13.5px]">
-              <h3 className="mb-1.5 text-[13px] font-semibold">Ship to {cert.shippedAt && <Badge tone="success">Shipped</Badge>}</h3>
+            <Card className="p-4 text-body">
+              <h3 className="mb-1.5 text-small font-semibold">Ship to {cert.shippedAt && <Badge tone="success">Shipped</Badge>}</h3>
               <p>{ship.name}</p>
               <p>{ship.line1}</p>
               {ship.line2 && <p>{ship.line2}</p>}
@@ -92,9 +92,9 @@ export default async function GiftCertificatePage({ params }: { params: Promise<
             </Card>
           )}
           <Card>
-            <div className="border-b border-border px-4 py-3 text-[13px] font-semibold">Used</div>
+            <div className="border-b border-border px-4 py-3 text-small font-semibold">Used</div>
             {uses.length === 0 ? (
-              <p className="px-4 py-4 text-[13px] text-muted-foreground">Not used yet. Use it from an invoice and it shows here.</p>
+              <p className="px-4 py-4 text-small text-muted-foreground">Not used yet. Use it from an invoice and it shows here.</p>
             ) : (
               <Table>
                 <THead>

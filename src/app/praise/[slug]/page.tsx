@@ -40,12 +40,12 @@ export default async function PraisePage({ params, searchParams }: Props) {
     <div id="wall" style={{ ...(w.dark ? DARK : LIGHT), ...(embed ? {} : { background: w.dark ? "#151a23" : "#ffffff" }) } as CSSProperties} className={cn("text-(--ink)", embed ? "py-1" : "min-h-dvh px-5 py-10")}>
       {embed && <Clear />}
       <div className={embed ? undefined : "mx-auto max-w-5xl"}>
-        {!embed && <h1 className="mb-5 text-balance text-[26px] font-semibold leading-tight">What customers say about {w.name}</h1>}
+        {!embed && <h1 className="mb-5 text-balance text-figure font-semibold leading-tight">What customers say about {w.name}</h1>}
         {w.total > 0 && (
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span className="text-[26px] font-semibold leading-none tabular-nums">{w.average.toFixed(1)}</span>
+            <span className="text-figure font-semibold leading-none tabular-nums">{w.average.toFixed(1)}</span>
             <Stars n={w.average} size="size-5" />
-            <span className="text-[14px] text-(--soft)">
+            <span className="text-body text-(--soft)">
               from {w.total} {w.total === 1 ? "rating" : "ratings"}
             </span>
           </p>
@@ -55,15 +55,15 @@ export default async function PraisePage({ params, searchParams }: Props) {
             {w.rows.map((r) => (
               <li key={r.id} className="mb-4 break-inside-avoid rounded-lg border border-(--line) p-4">
                 <Stars n={r.rating} size="size-4" />
-                <blockquote className="mt-2 whitespace-pre-wrap break-words text-[15px] leading-6">{r.quote}</blockquote>
-                <p className="mt-2 break-words text-[13.5px] text-(--soft)">{r.name}</p>
+                <blockquote className="mt-2 whitespace-pre-wrap break-words text-lead leading-6">{r.quote}</blockquote>
+                <p className="mt-2 break-words text-body text-(--soft)">{r.name}</p>
               </li>
             ))}
           </ul>
         ) : (
-          <p className="mt-5 text-[15px]">Nothing here yet.</p>
+          <p className="mt-5 text-lead">Nothing here yet.</p>
         )}
-        {w.rows.length > 0 && <p className="text-[12.5px] leading-5 text-(--soft)">The average counts every rating. {w.name} picked which reviews show here.</p>}
+        {w.rows.length > 0 && <p className="text-small leading-5 text-(--soft)">The average counts every rating. {w.name} picked which reviews show here.</p>}
       </div>
       {embed && <TellHeight of="wall" />}
     </div>

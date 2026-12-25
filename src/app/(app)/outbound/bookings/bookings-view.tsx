@@ -61,7 +61,7 @@ export function BookingsView({ types, upcoming, past, owners, calendars, base, m
     const sameDay = formatInTz(b.startsAt, tz, "yyyy-MM-dd") === formatInTz(b.endsAt, tz, "yyyy-MM-dd");
     const when = b.status === "blocked" && !sameDay ? `To ${formatInTz(b.endsAt, tz, "EEE MMM d")}` : b.status === "blocked" || (b.status === "booked" && !ask.includes(b)) ? timeRangeInTz(b.startsAt, b.endsAt, tz) : formatInTz(b.startsAt, tz, "EEE MMM d, h:mm a");
     return (
-      <li key={b.id} className={cn("flex flex-wrap items-center gap-x-4 gap-y-2 text-[13.5px]", inGroup ? "py-2" : "px-5 py-3")}>
+      <li key={b.id} className={cn("flex flex-wrap items-center gap-x-4 gap-y-2 text-body", inGroup ? "py-2" : "px-5 py-3")}>
         {!inGroup && (
           <>
             <span className="w-36 shrink-0 whitespace-nowrap tabular-nums">{when}</span>
@@ -76,8 +76,8 @@ export function BookingsView({ types, upcoming, past, owners, calendars, base, m
           ) : (
             <span className="font-medium">{b.title}</span>
           )}
-          <span className="block truncate text-[12.5px] text-muted-foreground">{[b.paid ? `Paid ${b.paid.total}` : null, b.prospectId && !inGroup ? b.title : null, b.company !== b.who ? b.company : null, !inGroup && !b.several ? b.host : null, b.cancelReason].filter(Boolean).join(", ")}</span>
-          {b.several && <span className="block text-[12.5px] text-muted-foreground">{b.host}</span>}
+          <span className="block truncate text-small text-muted-foreground">{[b.paid ? `Paid ${b.paid.total}` : null, b.prospectId && !inGroup ? b.title : null, b.company !== b.who ? b.company : null, !inGroup && !b.several ? b.host : null, b.cancelReason].filter(Boolean).join(", ")}</span>
+          {b.several && <span className="block text-small text-muted-foreground">{b.host}</span>}
         </span>
         {extra}
       </li>
@@ -88,18 +88,18 @@ export function BookingsView({ types, upcoming, past, owners, calendars, base, m
     const [b] = all;
     const Icon = HOW_ICON[b.how] ?? Video;
     return (
-      <li key={b.group} className="px-5 py-3 text-[13.5px]">
+      <li key={b.group} className="px-5 py-3 text-body">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <span className="w-36 shrink-0 whitespace-nowrap tabular-nums">{when}</span>
           <Icon className="size-4 shrink-0 text-muted-foreground" aria-label={MEET_HOW[b.how as MeetHow]} />
           <span className="min-w-0 flex-1 basis-40">
             <span className="font-medium">{b.title}</span>
-            {b.host && <span className="block text-[12.5px] text-muted-foreground">{b.host}</span>}
+            {b.host && <span className="block text-small text-muted-foreground">{b.host}</span>}
           </span>
           {actions}
         </div>
         <details className="group mt-1 sm:ml-44" open={all.length <= 5}>
-          <summary className="inline-flex min-h-8 cursor-pointer list-none items-center gap-1 text-[12.5px] text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">
+          <summary className="inline-flex min-h-8 cursor-pointer list-none items-center gap-1 text-small text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">
             <ChevronRight className="size-3.5 transition-transform group-open:rotate-90" />
             {ask.includes(b) ? `${all.length} to mark` : b.seats && b.seats > 1 ? `${all.length} of ${b.seats} places taken` : `${all.length} coming`}
           </summary>
@@ -183,7 +183,7 @@ export function BookingsView({ types, upcoming, past, owners, calendars, base, m
             ) : (
               days.map((d) => (
                 <section key={d} aria-label={formatInTz(`${d}T12:00:00Z`, "UTC", "EEEE, MMMM d")}>
-                  <h3 className="border-b border-t border-border bg-surface-2/50 px-5 py-1.5 text-[12.5px] font-medium text-muted-foreground first:border-t-0">{formatInTz(`${d}T12:00:00Z`, "UTC", "EEEE, MMMM d")}</h3>
+                  <h3 className="border-b border-t border-border bg-surface-2/50 px-5 py-1.5 text-small font-medium text-muted-foreground first:border-t-0">{formatInTz(`${d}T12:00:00Z`, "UTC", "EEEE, MMMM d")}</h3>
                   <ul className="divide-y divide-border">
                     {grouped(upcoming.filter((b) => formatInTz(b.startsAt, tz, "yyyy-MM-dd") === d)).map((all) => {
                       const [b] = all;
@@ -239,15 +239,15 @@ export function BookingsView({ types, upcoming, past, owners, calendars, base, m
         <Card>
           <CardHeader title="Booking pages" />
           {types.length === 0 ? (
-            <CardBody className="text-[13.5px] text-muted-foreground">None yet. Start with a 15-minute intro call.</CardBody>
+            <CardBody className="text-body text-muted-foreground">None yet. Start with a 15-minute intro call.</CardBody>
           ) : (
             <ul className="divide-y divide-border">
               {types.map((t) => (
                 <li key={t.id} className="space-y-2 px-5 py-4">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="text-[14px] font-medium">{t.name}</p>
-                      <p className="text-[12.5px] text-muted-foreground">
+                      <p className="text-body font-medium">{t.name}</p>
+                      <p className="text-small text-muted-foreground">
                         {t.minutes} minutes, {MEET_HOW[t.how].toLowerCase()}{t.seats > 1 ? `, up to ${t.seats} people` : t.together ? `, ${t.hostIds.length} hosts together` : ""}. {span(t)}.{t.price && ` ${formatMoney(parseMoneyToCents(t.price), money.currency)}${t.taxable && money.chargesTax ? " plus tax" : ""}.`}
                       </p>
                     </div>
@@ -318,16 +318,16 @@ export function BookingsView({ types, upcoming, past, owners, calendars, base, m
                 <Input id="cb-why" value={cancel.why} onChange={(e) => setCancel({ ...cancel, why: e.target.value })} maxLength={500} />
               </Field>
               {paidIn(cancel).length > 0 && (
-                <p className="mt-4 text-[13.5px]">
+                <p className="mt-4 text-body">
                   {cancel.all ? `${paidIn(cancel).length === 1 ? "1 person" : `${paidIn(cancel).length} people`} paid for this.` : `They paid ${cancel.row.paid!.total}.`} Canceling doesn&apos;t give the money back. Do that from {cancel.all ? <Link href="/outbound/shop?tab=orders" className="text-primary underline underline-offset-2">their orders</Link> : <Link href={`/outbound/shop/orders/${cancel.row.paid!.orderId}`} className="text-primary underline underline-offset-2">their order</Link>}.
                 </p>
               )}
               {cancel.all && (
-                <label className="mt-4 flex items-start gap-2 text-[13.5px]">
+                <label className="mt-4 flex items-start gap-2 text-body">
                   <Checkbox className="mt-0.5" checked={cancel.close} onCheckedChange={(c) => setCancel({ ...cancel, close: c === true })} />
                   <span>
                     Keep this time closed
-                    <span className="block text-[12.5px] text-muted-foreground">Otherwise the booking page offers it again right away.</span>
+                    <span className="block text-small text-muted-foreground">Otherwise the booking page offers it again right away.</span>
                   </span>
                 </label>
               )}

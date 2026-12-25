@@ -79,7 +79,7 @@ export function PostEditor({ id, start, pictureHint, posted, hook, canAuto, ai, 
       <div className="grid items-start gap-6 pb-6 lg:grid-cols-[minmax(0,1fr)_minmax(320px,400px)]">
         <div className="min-w-0 space-y-7">
           <section aria-labelledby="s-where">
-            <h2 id="s-where" className="mb-2 text-[14px] font-semibold">
+            <h2 id="s-where" className="mb-2 text-body font-semibold">
               Where
             </h2>
             <NetPicker value={v.networks} onChange={(networks) => set({ networks })} locked={posted} />
@@ -87,7 +87,7 @@ export function PostEditor({ id, start, pictureHint, posted, hook, canAuto, ai, 
 
           <section>
             <div className="mb-2 flex min-h-8 items-center justify-between gap-3">
-              <label htmlFor="words" className="text-[14px] font-semibold">
+              <label htmlFor="words" className="text-body font-semibold">
                 Words
               </label>
               {ai && (
@@ -96,14 +96,14 @@ export function PostEditor({ id, start, pictureHint, posted, hook, canAuto, ai, 
                 </Button>
               )}
             </div>
-            <Textarea id="words" rows={9} maxLength={BODY_MAX} value={v.body} onChange={(e) => set({ body: e.target.value })} placeholder="What happened, for whom, and what you'd like people to do." className="min-h-44 text-[14.5px] leading-6" />
+            <Textarea id="words" rows={9} maxLength={BODY_MAX} value={v.body} onChange={(e) => set({ body: e.target.value })} placeholder="What happened, for whom, and what you'd like people to do." className="min-h-44 text-lead leading-6" />
           </section>
 
           <section aria-labelledby="s-pics">
-            <h2 id="s-pics" className="mb-2 text-[14px] font-semibold">
+            <h2 id="s-pics" className="mb-2 text-body font-semibold">
               Pictures
             </h2>
-            {pictureHint && !v.pictures.length && <p className="mb-2 text-[13px] text-muted-foreground">What works here: {pictureHint[0].toLowerCase() + pictureHint.slice(1)}.</p>}
+            {pictureHint && !v.pictures.length && <p className="mb-2 text-small text-muted-foreground">What works here: {pictureHint[0].toLowerCase() + pictureHint.slice(1)}.</p>}
             <Pictures value={v.pictures} onChange={(f) => setV((x) => ({ ...x, pictures: f(x.pictures) }))} jobs={jobs} />
           </section>
 
@@ -120,17 +120,17 @@ export function PostEditor({ id, start, pictureHint, posted, hook, canAuto, ai, 
                 <Input type="url" value={v.link} onChange={(e) => set({ link: e.target.value })} placeholder="https://" />
               </Field>
             )}
-            {v.linkKind === "quote" && <p className="text-[12.5px] text-muted-foreground">Each network gets its own short link, so you can see which one brings people in.</p>}
+            {v.linkKind === "quote" && <p className="text-small text-muted-foreground">Each network gets its own short link, so you can see which one brings people in.</p>}
           </section>
 
           <section aria-labelledby="s-when" className="max-w-md space-y-3">
-            <h2 id="s-when" className="text-[14px] font-semibold">
+            <h2 id="s-when" className="text-body font-semibold">
               When
             </h2>
-            <label className="flex min-h-9 items-center gap-2.5 text-[13.5px]">
+            <label className="flex min-h-9 items-center gap-2.5 text-body">
               <input type="radio" name="when" className="size-4 accent-[var(--primary)]" checked={!planned} onChange={() => setPlanned(false)} /> Not yet, keep it as an idea
             </label>
-            <label className="flex min-h-9 items-center gap-2.5 text-[13.5px]">
+            <label className="flex min-h-9 items-center gap-2.5 text-body">
               <input
                 type="radio"
                 name="when"
@@ -162,24 +162,24 @@ export function PostEditor({ id, start, pictureHint, posted, hook, canAuto, ai, 
                 {hook && (canAuto || v.auto) && bySelf.length > 0 && (
                   <label className="flex items-start justify-between gap-4">
                     <span>
-                      <span className="block text-[13.5px] font-medium">Post it by itself</span>
-                      <span className="block text-[12.5px] text-muted-foreground">
+                      <span className="block text-body font-medium">Post it by itself</span>
+                      <span className="block text-small text-muted-foreground">
                         {hook.service} puts it on {namesOf(bySelf)}.{byHand.length ? ` You get a reminder for ${namesOf(byHand)}.` : ""}
                       </span>
                     </span>
                     <Switch checked={v.auto} disabled={!canAuto} onCheckedChange={(auto) => set({ auto })} aria-label="Post it by itself" />
                   </label>
                 )}
-                {!(v.auto && bySelf.length) && <p className="text-[12.5px] text-muted-foreground">You get a reminder at that time, with everything ready to paste. Nothing goes up on its own.</p>}
+                {!(v.auto && bySelf.length) && <p className="text-small text-muted-foreground">You get a reminder at that time, with everything ready to paste. Nothing goes up on its own.</p>}
               </div>
             )}
           </section>
         </div>
 
         <aside aria-label="How it looks" className="min-w-0 lg:sticky lg:top-20">
-          <h2 className="mb-2 flex min-h-8 items-center text-[14px] font-semibold">How it looks</h2>
+          <h2 className="mb-2 flex min-h-8 items-center text-body font-semibold">How it looks</h2>
           {tab === null ? (
-            <p className="border-t border-border pt-3 text-[13px] text-muted-foreground">Pick where it goes to see it here.</p>
+            <p className="border-t border-border pt-3 text-small text-muted-foreground">Pick where it goes to see it here.</p>
           ) : (
             <>
               <div className="mb-3 flex flex-wrap gap-1.5" role="tablist" aria-label="Network">
@@ -195,7 +195,7 @@ export function PostEditor({ id, start, pictureHint, posted, hook, canAuto, ai, 
               </div>
               <Card>
                 <CardBody className="p-0">
-                  <p className="flex items-center gap-2 px-4 pb-2 pt-3 text-[13.5px] font-semibold">
+                  <p className="flex items-center gap-2 px-4 pb-2 pt-3 text-body font-semibold">
                     <NetTile n={tab} /> {business}
                   </p>
                   {own ? (
@@ -203,7 +203,7 @@ export function PostEditor({ id, start, pictureHint, posted, hook, canAuto, ai, 
                       <Textarea aria-label={`Words for ${network(tab).name}`} rows={6} maxLength={BODY_MAX} value={v.versions[tab]} onChange={(e) => set({ versions: { ...v.versions, [tab]: e.target.value } })} />
                     </div>
                   ) : (
-                    <p className="max-h-72 overflow-y-auto whitespace-pre-wrap break-words px-4 pb-3 text-[14px] leading-6">{captions[tab] || <span className="text-muted-foreground">Your words show up here.</span>}</p>
+                    <p className="max-h-72 overflow-y-auto whitespace-pre-wrap break-words px-4 pb-3 text-body leading-6">{captions[tab] || <span className="text-muted-foreground">Your words show up here.</span>}</p>
                   )}
                   {v.pictures.length > 0 && (
                     <div className={cn("grid gap-0.5", v.pictures.length > 1 && "grid-cols-2")}>
@@ -211,7 +211,7 @@ export function PostEditor({ id, start, pictureHint, posted, hook, canAuto, ai, 
                         <span key={p} className="relative block">
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img src={pictureSrc(p)} alt="" className={cn("w-full", v.pictures.length > 1 ? "aspect-square object-cover" : "max-h-[30rem] bg-surface-2 object-contain")} />
-                          {i === 3 && v.pictures.length > 4 && <span className="absolute inset-0 grid place-items-center bg-black/55 text-[18px] font-semibold text-white">+{v.pictures.length - 4}</span>}
+                          {i === 3 && v.pictures.length > 4 && <span className="absolute inset-0 grid place-items-center bg-black/55 text-heading font-semibold text-white">+{v.pictures.length - 4}</span>}
                         </span>
                       ))}
                     </div>
@@ -232,7 +232,7 @@ export function PostEditor({ id, start, pictureHint, posted, hook, canAuto, ai, 
                 >
                   {own ? "Use the same words as the rest" : `Change the words for ${tab === "google" ? "Google" : network(tab).name} only`}
                 </Button>
-                <span className={cn("shrink-0 text-[12.5px] tabular text-muted-foreground", lengthOn(tab, captions[tab]) > network(tab).max && "font-medium text-danger")}>
+                <span className={cn("shrink-0 text-small tabular text-muted-foreground", lengthOn(tab, captions[tab]) > network(tab).max && "font-medium text-danger")}>
                   {lengthOn(tab, captions[tab]).toLocaleString("en-CA")} / {network(tab).max.toLocaleString("en-CA")}
                 </span>
               </div>
@@ -271,7 +271,7 @@ export function Notes({ notes }: { notes: { stop: boolean; text: string }[] }) {
   return (
     <ul className="mt-1 space-y-1.5">
       {notes.map((n) => (
-        <li key={n.text} className={cn("flex items-start gap-2 text-[13px]", n.stop ? "text-danger" : "text-muted-foreground")}>
+        <li key={n.text} className={cn("flex items-start gap-2 text-small", n.stop ? "text-danger" : "text-muted-foreground")}>
           {n.stop ? <CircleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden /> : <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden />}
           {n.text}
         </li>

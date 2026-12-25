@@ -1,5 +1,10 @@
 import { clsx, type ClassValue } from "clsx";
-import { twMerge } from "tailwind-merge";
+import { extendTailwindMerge } from "tailwind-merge";
+
+// The type scale from globals.css. Without this, "text-body" would count as a colour and drop a real one beside it.
+const twMerge = extendTailwindMerge({
+  extend: { theme: { text: ["micro", "caption", "small", "body", "lead", "title", "heading", "page", "figure"] } },
+});
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));

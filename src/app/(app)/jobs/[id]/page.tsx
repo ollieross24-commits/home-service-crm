@@ -122,19 +122,19 @@ export default async function JobPage({
     <div className="space-y-5">
       {sp.fromEstimate && (
         <Alert tone="success">
-          Estimate accepted — here&apos;s the job. Schedule it when you&apos;re
+          Estimate accepted. Here&apos;s the job. Schedule it when you&apos;re
           ready.
         </Alert>
       )}
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div className="min-w-0">
-          <p className="text-[13px] text-muted-foreground">
+          <p className="text-small text-muted-foreground">
             <Link href="/jobs" className="hover:underline">
               Jobs
             </Link>{" "}
             / #{job.number}
           </p>
-          <h1 className="mt-0.5 text-[22px] font-semibold tracking-tight">
+          <h1 className="mt-0.5 text-page font-semibold tracking-tight">
             {job.title ?? "Job"}
           </h1>
           <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
@@ -146,7 +146,7 @@ export default async function JobPage({
             {job.estimateId && (
               <Link
                 href={`/estimates/${job.estimateId}`}
-                className="text-[12.5px] text-primary hover:underline"
+                className="text-small text-primary hover:underline"
               >
                 From estimate
               </Link>
@@ -184,11 +184,11 @@ export default async function JobPage({
         <Card className="border-primary/40">
           <CardBody className="space-y-3">
             <div>
-              <p className="text-[13px] font-medium text-primary">Online booking request</p>
-              <p className="mt-0.5 text-[16px] font-semibold">
+              <p className="text-small font-medium text-primary">Online booking request</p>
+              <p className="mt-0.5 text-title font-semibold">
                 {customer.firstName ?? customer.displayName} asked for {windowSentence(request.start, request.minutes, tz)}
               </p>
-              <p className="mt-0.5 text-[13.5px] text-muted-foreground">
+              <p className="mt-0.5 text-body text-muted-foreground">
                 It&apos;s not on your calendar yet, and the time is held for them. They were told you&apos;ll reach out to confirm.
               </p>
             </div>
@@ -216,22 +216,22 @@ export default async function JobPage({
                   {can(actor, "customers.view") || can(actor, "customers.view_assigned") ? (
                     <Link
                       href={`/customers/${customer.id}`}
-                      className="text-[15px] font-semibold hover:text-primary hover:underline"
+                      className="text-lead font-semibold hover:text-primary hover:underline"
                     >
                       {customer.displayName}
                     </Link>
                   ) : (
-                    <p className="text-[15px] font-semibold">
+                    <p className="text-lead font-semibold">
                       {customer.displayName}
                     </p>
                   )}
                   {addr && (
-                    <p className="text-[13.5px] text-muted-foreground">
+                    <p className="text-body text-muted-foreground">
                       {addr}
                     </p>
                   )}
                   {address?.accessNotes && (
-                    <p className="mt-1 text-[13px] text-warning">
+                    <p className="mt-1 text-small text-warning-text">
                       Access: {address.accessNotes}
                     </p>
                   )}
@@ -289,13 +289,13 @@ export default async function JobPage({
                 </div>
               </div>
               {job.instructions && (
-                <div className="rounded-md bg-info-soft p-3 text-[13.5px]">
+                <div className="rounded-md bg-info-soft p-3 text-body">
                   <p className="font-medium">Instructions</p>
                   <p className="whitespace-pre-wrap">{job.instructions}</p>
                 </div>
               )}
               {job.internalNotes && can(actor, "jobs.view") && (
-                <div className="rounded-md bg-surface-2 p-3 text-[13.5px]">
+                <div className="rounded-md bg-surface-2 p-3 text-body">
                   <p className="font-medium">Internal notes</p>
                   <p className="whitespace-pre-wrap">{job.internalNotes}</p>
                 </div>
@@ -350,7 +350,7 @@ export default async function JobPage({
               {data.items.map((i) => (
                 <div
                   key={i.id}
-                  className="flex items-start justify-between gap-3 border-b border-border/60 pb-2 text-[13.5px] last:border-0"
+                  className="flex items-start justify-between gap-3 border-b border-border/60 pb-2 text-body last:border-0"
                 >
                   <div className="flex items-start gap-2">
                     {i.serviceColor && (
@@ -381,7 +381,7 @@ export default async function JobPage({
                 </div>
               ))}
               {data.showPrices && (
-                <div className="ml-auto w-full max-w-xs space-y-1 pt-2 text-[13.5px]">
+                <div className="ml-auto w-full max-w-xs space-y-1 pt-2 text-body">
                   <Row
                     label="Subtotal"
                     value={formatMoney(job.subtotalCents)}
@@ -393,7 +393,7 @@ export default async function JobPage({
                     />
                   )}
                   <Row label="Tax" value={formatMoney(job.taxCents)} />
-                  <div className="flex justify-between border-t border-border pt-1.5 text-[15px] font-semibold">
+                  <div className="flex justify-between border-t border-border pt-1.5 text-lead font-semibold">
                     <span>Total</span>
                     <span className="tabular">
                       {formatMoney(job.totalCents)}
@@ -504,7 +504,7 @@ export default async function JobPage({
             <CardHeader title="Crew" />
             <CardBody className="space-y-2">
               {data.assignees.filter((a) => a.active).length === 0 && (
-                <p className="text-[13.5px] text-muted-foreground">
+                <p className="text-body text-muted-foreground">
                   No one assigned yet.
                 </p>
               )}
@@ -513,7 +513,7 @@ export default async function JobPage({
                 .map((a) => (
                   <div
                     key={a.userId}
-                    className="flex items-center gap-2 text-[13.5px]"
+                    className="flex items-center gap-2 text-body"
                   >
                     <Avatar name={a.name} size={26} /> {a.name}
                   </div>
@@ -532,7 +532,7 @@ export default async function JobPage({
             <CardBody>
               <ol className="space-y-2.5 border-l border-border pl-4">
                 {data.history.map(({ h, byName }) => (
-                  <li key={h.id} className="relative text-[13px]">
+                  <li key={h.id} className="relative text-small">
                     <span className="absolute -left-[21px] top-1 size-2.5 rounded-full border-2 border-surface bg-primary" />
                     <p className="font-medium">
                       {JOB_STATUS_LABEL[h.toStatus] ?? h.toStatus}

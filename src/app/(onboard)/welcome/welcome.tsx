@@ -137,11 +137,11 @@ export function Welcome({
         )}
         <div className={cn("flex flex-1 justify-center gap-1.5", plansOnly && "invisible")} aria-hidden>
           {Array.from({ length: total }, (_, i) => (
-            <span key={i} className={cn("h-1.5 rounded-full transition-all duration-300", i === at ? "w-6 bg-primary" : i < at ? "w-1.5 bg-primary/50" : "w-1.5 bg-border-strong")} />
+            <span key={i} className={cn("h-1.5 rounded-full transition-[width,background-color] duration-300", i === at ? "w-6 bg-primary" : i < at ? "w-1.5 bg-primary/50" : "w-1.5 bg-border-strong")} />
           ))}
         </div>
         {!lastStep ? (
-          <button type="button" onClick={() => go(total - 1)} className="rounded-md px-2 py-1.5 text-[14px] font-medium text-muted-foreground hover:bg-surface-2 hover:text-foreground">
+          <button type="button" onClick={() => go(total - 1)} className="rounded-md px-2 py-1.5 text-body font-medium text-muted-foreground hover:bg-surface-2 hover:text-foreground">
             Skip tour
           </button>
         ) : (
@@ -153,11 +153,11 @@ export function Welcome({
         {at === 0 && (
           <div className="space-y-4">
             <h1 className="text-[28px] font-semibold leading-tight tracking-tight">Welcome{firstName ? `, ${firstName}` : ""}.</h1>
-            <p className="text-[16.5px] text-muted-foreground">
+            <p className="text-title text-muted-foreground">
               {businessName} is set up. Here&apos;s a quick look at how Squall works. It takes about a minute.
             </p>
             {trial && (
-              <p className="rounded-lg bg-primary-soft px-4 py-3 text-[14.5px] text-primary-soft-foreground">
+              <p className="rounded-lg bg-primary-soft px-4 py-3 text-lead text-primary-soft-foreground">
                 Your {trialDaysLeft}-day free trial has started. No card needed until you pick a plan.
               </p>
             )}
@@ -170,21 +170,21 @@ export function Welcome({
               <slide.icon className="size-7" aria-hidden />
             </span>
             <div className="space-y-2">
-              <p className="text-[13px] font-medium text-muted-foreground">
+              <p className="text-small font-medium text-muted-foreground">
                 {at} of {tour.length}
               </p>
-              <h1 className="text-[26px] font-semibold leading-tight tracking-tight">{slide.title}</h1>
-              <p className="text-[16px] text-muted-foreground">{slide.body}</p>
+              <h1 className="text-figure font-semibold leading-tight tracking-tight">{slide.title}</h1>
+              <p className="text-title text-muted-foreground">{slide.body}</p>
             </div>
             <ul className="divide-y divide-border rounded-xl border border-border bg-surface">
               {slide.points.map((p, i) => (
-                <li key={p} className="ob-tick flex items-start gap-3 px-4 py-3.5 text-[15px]" style={{ animationDelay: `${120 + i * 120}ms` }}>
+                <li key={p} className="ob-tick flex items-start gap-3 px-4 py-3.5 text-lead" style={{ animationDelay: `${120 + i * 120}ms` }}>
                   <Check className="mt-0.5 size-[18px] shrink-0 text-primary" aria-hidden />
                   <span>{p}</span>
                 </li>
               ))}
             </ul>
-            <p className="flex items-center gap-2 text-[13.5px] text-muted-foreground">
+            <p className="flex items-center gap-2 text-body text-muted-foreground">
               <MapPinned className="size-4" aria-hidden /> Find it in {slide.where}
             </p>
           </div>
@@ -193,8 +193,8 @@ export function Welcome({
         {lastStep && (
           <div className="space-y-5">
             <div className="space-y-2">
-              <h1 className="text-[26px] font-semibold leading-tight tracking-tight">{trial ? "Pick your plan" : "You're all set"}</h1>
-              <p className="text-[16px] text-muted-foreground">
+              <h1 className="text-figure font-semibold leading-tight tracking-tight">{trial ? "Pick your plan" : "You're all set"}</h1>
+              <p className="text-title text-muted-foreground">
                 {trial
                   ? `Tap the plan you want. Everything is free for ${trialDaysLeft} more day${trialDaysLeft === 1 ? "" : "s"}, with no card needed. After the trial, it's a monthly subscription.`
                   : "This business isn't charged. Jump in whenever you're ready."}
@@ -224,20 +224,20 @@ export function Welcome({
                       <span className="min-w-0 flex-1">
                         <span className="flex items-center gap-2 font-medium">
                           {p.name}
-                          {p.suggested && <span className="rounded-full bg-primary-soft px-2 py-0.5 text-[12px] font-medium text-primary-soft-foreground">Fits your team</span>}
+                          {p.suggested && <span className="rounded-full bg-primary-soft px-2 py-0.5 text-caption font-medium text-primary-soft-foreground">Fits your team</span>}
                         </span>
-                        <span className="block text-[13.5px] text-muted-foreground">{p.fits ? p.people : `${p.people}. Your team is too big for this plan.`}</span>
+                        <span className="block text-body text-muted-foreground">{p.fits ? p.people : `${p.people}. Your team is too big for this plan.`}</span>
                       </span>
                       <span className="shrink-0 text-right">
-                        <span className="text-[18px] font-semibold tabular-nums">{p.price}</span>
-                        <span className="text-[13px] text-muted-foreground"> /month</span>
+                        <span className="text-heading font-semibold tabular-nums">{p.price}</span>
+                        <span className="text-small text-muted-foreground"> /month</span>
                       </span>
                     </button>
                   );
                 })}
               </div>
             )}
-            {trial && <p className="text-[13px] text-muted-foreground">Plus tax. You won&apos;t be charged during the trial. Change plans or cancel any time in Settings → Plan. If your team outgrows a plan, it moves up to the next one.</p>}
+            {trial && <p className="text-small text-muted-foreground">Plus tax. You won&apos;t be charged during the trial. Change plans or cancel any time in Settings → Plan. If your team outgrows a plan, it moves up to the next one.</p>}
           </div>
         )}
       </main>
@@ -246,17 +246,17 @@ export function Welcome({
         {lastStep ? (
           <>
             {trial ? (
-              <Button type="button" size="lg" loading={saving} className="ob-press h-12 w-full text-[16px]" onClick={start}>
+              <Button type="button" size="lg" loading={saving} className="ob-press h-12 w-full text-title" onClick={start}>
                 {plans.length > 1 && chosen ? `Start my free trial on ${chosen.name}` : "Start my free trial"}
               </Button>
             ) : (
-              <Button asChild size="lg" className="ob-press h-12 w-full text-[16px]">
+              <Button asChild size="lg" className="ob-press h-12 w-full text-title">
                 <Link href={next}>Open Squall</Link>
               </Button>
             )}
           </>
         ) : (
-          <Button type="button" size="lg" className="ob-press h-12 w-full text-[16px]" onClick={() => go(at + 1)}>
+          <Button type="button" size="lg" className="ob-press h-12 w-full text-title" onClick={() => go(at + 1)}>
             {at === 0 ? "Show me around" : at === tour.length ? "See plans" : "Next"}
           </Button>
         )}

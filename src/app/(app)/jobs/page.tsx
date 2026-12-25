@@ -77,7 +77,7 @@ export default async function JobsPage({
       {requests > 0 && (
         <Link
           href="/jobs/requests"
-          className="mb-4 flex items-center gap-3 rounded-lg border border-primary/30 bg-primary/5 px-4 py-3 text-[14px] transition-colors hover:bg-primary/10"
+          className="mb-4 flex items-center gap-3 rounded-lg border border-primary/30 bg-primary/5 px-4 py-3 text-body transition-colors hover:bg-primary/10"
         >
           <CalendarClock className="size-5 shrink-0 text-primary" aria-hidden />
           <span className="min-w-0 flex-1">
@@ -137,11 +137,11 @@ export default async function JobsPage({
                     >
                       {j.customerName}
                     </Link>
-                    <p className="max-w-56 truncate text-[12.5px] text-muted-foreground">
+                    <p className="max-w-56 truncate text-small text-muted-foreground">
                       {j.address}
                     </p>
                     {/* On a phone the number, time, forecast and status sit under the name instead of in columns. */}
-                    <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-muted-foreground sm:hidden">
+                    <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-small text-muted-foreground sm:hidden">
                       <span className="tabular">#{j.number}</span>
                       {j.startsAt && (
                         <span className="whitespace-nowrap">
@@ -187,7 +187,7 @@ export default async function JobsPage({
                         />
                       ))}
                       {j.assignees.length === 0 && (
-                        <span className="text-[12.5px] text-muted-foreground">
+                        <span className="text-small text-muted-foreground">
                           Unassigned
                         </span>
                       )}

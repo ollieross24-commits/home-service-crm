@@ -50,7 +50,7 @@ export default async function LandingPage({ params }: Props) {
               <PriceLine price={f.price} className="mb-5" />
               <BookingFlow type={f.type} price={f.price} orgName={f.org.name} orgTimezone={f.org.timezone} known={null} prospect={null} />
             </>
-          ) : <p className="text-[16px] text-muted-foreground">Booking is closed right now. {p.org.phone ? "Call us instead." : ""}</p>;
+          ) : <p className="text-title text-muted-foreground">Booking is closed right now. {p.org.phone ? "Call us instead." : ""}</p>;
         }}
       />
       {p.pixelId && <MetaPixel id={p.pixelId} />}

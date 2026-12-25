@@ -41,7 +41,7 @@ export function BarChart({
     <figure className="relative" aria-label={ariaLabel}>
       <div className="flex">
         <div
-          className="relative w-12 shrink-0 text-right text-[10.5px] text-subtle-foreground"
+          className="relative w-12 shrink-0 text-right text-micro text-subtle-foreground"
           style={{ height }}
           aria-hidden
         >
@@ -92,7 +92,7 @@ export function BarChart({
           </div>
           {hover !== null && (
             <div
-              className="pointer-events-none absolute z-10 -translate-x-1/2 whitespace-nowrap rounded-md border border-border bg-surface px-2 py-1 text-[12px] shadow-md"
+              className="pointer-events-none absolute z-10 -translate-x-1/2 whitespace-nowrap rounded-md border border-border bg-surface px-2 py-1 text-caption shadow-md"
               style={{
                 left: `${((hover + 0.5) / bars.length) * 100}%`,
                 bottom:
@@ -107,7 +107,7 @@ export function BarChart({
         </div>
       </div>
       <div
-        className="ml-12 mt-1 flex gap-[2px] text-[10.5px] text-subtle-foreground"
+        className="ml-12 mt-1 flex gap-[2px] text-micro text-subtle-foreground"
         aria-hidden
       >
         {bars.map((b, i) => (

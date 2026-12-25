@@ -84,7 +84,7 @@ export function InvoiceActions({
         variant="secondary"
         onClick={() => {
           navigator.clipboard.writeText(invoice.publicUrl);
-          toast.success(invoice.status === "draft" ? "Link copied — issue the invoice so the customer can open it" : "Payment link copied");
+          toast.success(invoice.status === "draft" ? "Link copied. Issue the invoice so the customer can open it" : "Payment link copied");
         }}
       >
         <Copy /> Copy link

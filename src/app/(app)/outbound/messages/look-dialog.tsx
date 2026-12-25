@@ -34,15 +34,15 @@ export function LookDialog({ look, hasLogo, onClose }: { look: EmailLook; hasLog
               <label key={k} className={cn("flex cursor-pointer gap-2.5 rounded-lg border border-border p-3 has-focus-visible:ring-2 has-focus-visible:ring-ring", pick === k && "border-primary bg-primary-soft")}>
                 <input type="radio" name="look" value={k} checked={pick === k} onChange={() => setPick(k)} className="mt-0.5 accent-[var(--primary)]" />
                 <span>
-                  <span className="block text-[13.5px] font-medium">{EMAIL_LOOKS[k].name}</span>
-                  <span className="block text-[12.5px] text-muted-foreground">{EMAIL_LOOKS[k].note}</span>
+                  <span className="block text-body font-medium">{EMAIL_LOOKS[k].name}</span>
+                  <span className="block text-small text-muted-foreground">{EMAIL_LOOKS[k].note}</span>
                 </span>
               </label>
             ))}
           </fieldset>
           {html[pick] ? <EmailFrame html={html[pick]} className="h-[min(25rem,48dvh)]" /> : <div className="h-[min(25rem,48dvh)] rounded-lg border border-border bg-surface-2" aria-busy="true" aria-label="Loading the sample" />}
           {pick === "logo" && !hasLogo && (
-            <p className="text-[13px] text-muted-foreground">
+            <p className="text-small text-muted-foreground">
               You haven&apos;t added a logo, so your business name shows instead. Add one, and your brand color, in{" "}
               <Link href="/settings" className="font-medium text-foreground underline underline-offset-2">
                 Settings

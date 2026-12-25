@@ -58,11 +58,11 @@ export function OnlineBookingForm({ windowMinutes, maxPerDay, canEdit }: { windo
               hint="Even with a wide open calendar a customer sees only this many, so you never look empty. A full day shows as fully booked."
             />
           </fieldset>
-          <p className="rounded-md bg-surface-2 px-3 py-2 text-[13px] text-muted-foreground">
+          <p className="rounded-md bg-surface-2 px-3 py-2 text-small text-muted-foreground">
             <span className="font-medium text-foreground">A customer sees: </span>
             {example(Number(win) || 120, Number(perDay) || 1)}
           </p>
-          <p className="text-[13px] text-muted-foreground">
+          <p className="text-small text-muted-foreground">
             Business hours and closed days come from <Link href="/settings/hours" className="text-primary hover:underline">Hours &amp; holidays</Link>. How far ahead someone must book is under{" "}
             <Link href="/settings/operations" className="text-primary hover:underline">Scheduling &amp; billing</Link>.
           </p>
@@ -111,7 +111,7 @@ export function BlocksCard({ blocks, today, canEdit }: { blocks: Block[]; today:
               <TextField name="dateTo" label="Through (optional)" type="date" min={today} className="w-44" hint="Leave blank for one day." />
               <TextField name="note" label="Note (only you see it)" placeholder="e.g. Away, dentist, truck repair" maxLength={120} className="min-w-48 flex-1" />
             </div>
-            <label className="flex items-center gap-3 text-[14px]">
+            <label className="flex items-center gap-3 text-body">
               <Switch checked={part} onCheckedChange={setPart} />
               Only part of the day
             </label>
@@ -133,10 +133,10 @@ export function BlocksCard({ blocks, today, canEdit }: { blocks: Block[]; today:
             {blocks.map((b) => {
               const d = describe(b);
               return (
-                <li key={b.id} className="flex items-center gap-3 px-3 py-2 text-[13.5px]">
+                <li key={b.id} className="flex items-center gap-3 px-3 py-2 text-body">
                   <span className="min-w-0 flex-1">
                     <span className="font-medium">{d.day}</span> <span className="text-muted-foreground">· {d.time}</span>
-                    {b.note && <span className="block truncate text-[12.5px] text-muted-foreground">{b.note}</span>}
+                    {b.note && <span className="block truncate text-small text-muted-foreground">{b.note}</span>}
                   </span>
                   {canEdit && (
                     <Button variant="ghost" size="icon-sm" aria-label={`Remove block for ${d.day}`} disabled={pending} onClick={() => remove(b.id)}>

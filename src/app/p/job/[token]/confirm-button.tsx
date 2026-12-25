@@ -10,7 +10,7 @@ export function ConfirmBooking({ token, hasTerms }: { token: string; hasTerms: b
   return (
     <div className="space-y-3">
       {hasTerms && (
-        <label className="flex items-start gap-2.5 text-[14px]">
+        <label className="flex items-start gap-2.5 text-body">
           <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-0.5 size-5 accent-[var(--color-primary)]" />
           <span>I&apos;ve read and agree to the terms above.</span>
         </label>

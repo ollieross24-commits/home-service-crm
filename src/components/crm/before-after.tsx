@@ -9,7 +9,7 @@ export type BaUrls = { before: string; after: string };
 /* eslint-disable @next/next/no-img-element */
 
 function Tag({ children, className }: { children: string; className?: string }) {
-  return <span className={cn("absolute rounded-full bg-black/65 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-white", className)}>{children}</span>;
+  return <span className={cn("absolute rounded-full bg-black/65 px-2.5 py-0.5 text-micro font-semibold uppercase tracking-wide text-white", className)}>{children}</span>;
 }
 
 function SideBySide({ p }: { p: BaUrls }) {
@@ -44,7 +44,7 @@ function Polaroid({ p }: { p: BaUrls }) {
       {(["before", "after"] as const).map((k, i) => (
         <figure key={k} className={cn("bg-white p-2 pb-1 shadow-[0_6px_18px_rgba(0,0,0,.22)] sm:p-3 sm:pb-2", i === 0 ? "-rotate-2" : "rotate-2")}>
           <img src={p[k]} alt={k === "before" ? "Before" : "After"} className="aspect-square w-full object-cover" />
-          <figcaption className="py-1.5 text-center font-serif text-[15px] italic text-[#374151] sm:py-2.5 sm:text-[18px]">{k === "before" ? "Before" : "After"}</figcaption>
+          <figcaption className="py-1.5 text-center font-serif text-lead italic text-[#374151] sm:py-2.5 sm:text-heading">{k === "before" ? "Before" : "After"}</figcaption>
         </figure>
       ))}
     </div>
@@ -91,7 +91,7 @@ function Slider({ p }: { p: BaUrls }) {
         <img src={p.after} alt="After" className="absolute inset-0 size-full object-cover" draggable={false} />
         <img src={p.before} alt="Before" className="absolute inset-0 size-full object-cover" style={{ clipPath: `inset(0 ${100 - at}% 0 0)` }} draggable={false} />
         <div className="pointer-events-none absolute inset-y-0 w-0.5 bg-white shadow-[0_0_6px_rgba(0,0,0,.5)]" style={{ left: `${at}%` }}>
-          <span className="absolute left-1/2 top-1/2 flex size-9 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white text-[13px] font-bold text-[#111827] shadow-md" aria-hidden>
+          <span className="absolute left-1/2 top-1/2 flex size-9 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white text-small font-bold text-[#111827] shadow-md" aria-hidden>
             ‹ ›
           </span>
         </div>

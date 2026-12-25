@@ -34,14 +34,14 @@ export default async function CoursePage({ params }: Props) {
       <main className="mx-auto grid w-full max-w-[1000px] gap-x-14 gap-y-10 px-5 py-10 sm:px-8 sm:py-14 md:grid-cols-[1.25fr_1fr]">
         <div className="md:col-span-2 md:max-w-[40rem]">
           <LearnTitle big>{c.title}</LearnTitle>
-          {c.summary && <p className="mt-4 whitespace-pre-line text-[18px] leading-relaxed text-muted-foreground">{c.summary}</p>}
-          <p className="mt-4 text-[15px]">Free. {sizeText(c.sections)}{c.certificate ? ", with a certificate at the end" : ""}.</p>
+          {c.summary && <p className="mt-4 whitespace-pre-line text-heading leading-relaxed text-muted-foreground">{c.summary}</p>}
+          <p className="mt-4 text-lead">Free. {sizeText(c.sections)}{c.certificate ? ", with a certificate at the end" : ""}.</p>
         </div>
         <div className="md:order-2">
           <div className="rounded-lg border border-border p-5 sm:p-6 md:sticky md:top-6">
             {back ? (
               <>
-                <h2 className="text-[18px] font-semibold">Pick up where you left off</h2>
+                <h2 className="text-heading font-semibold">Pick up where you left off</h2>
                 <Progress done={back.done} total={back.total} className="mt-4" />
                 <Link href={`/learn/c/${token}`} className={cn(buttonVariants({ size: "lg" }), "mt-5 w-full")}>
                   Open the course

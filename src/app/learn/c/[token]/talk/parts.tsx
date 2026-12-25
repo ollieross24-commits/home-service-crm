@@ -14,12 +14,12 @@ type Alerts = { how: "app" | "email"; on: boolean } | null;
 const alertText = { app: "Tell me in Squall when somebody replies to my posts", email: "Email me when somebody replies to my posts" };
 
 const Problem = ({ children }: { children: string }) => (
-  <p role="alert" className="rounded-md bg-danger-soft px-3 py-2 text-[14.5px] text-danger">
+  <p role="alert" className="rounded-md bg-danger-soft px-3 py-2 text-lead text-danger">
     {children}
   </p>
 );
 const Tick = ({ id, on, set, label, disabled }: { id: string; on: boolean; set: (v: boolean) => void; label: string; disabled?: boolean }) => (
-  <label htmlFor={id} className="flex min-h-11 cursor-pointer items-center gap-3 text-[15.5px]">
+  <label htmlFor={id} className="flex min-h-11 cursor-pointer items-center gap-3 text-lead">
     <input id={id} type="checkbox" checked={on} disabled={disabled} onChange={(e) => set(e.target.checked)} className="size-[18px] shrink-0 accent-[var(--primary)]" />
     {label}
   </label>
@@ -63,7 +63,7 @@ export function NewPost({ token, lessons, lesson, alerts, startOpen }: { token: 
         send(() => writePostAction(token, { title: v.title, body: v.body, lessonId: v.lessonId || undefined, alerts: alerts ? tell : undefined }), (r) => router.push(`/learn/c/${token}/talk/${(r.data as { id: string }).id}`));
       }}
     >
-      <h2 className="text-[18px] font-semibold">Write a post</h2>
+      <h2 className="text-heading font-semibold">Write a post</h2>
       <Field label="What's it about?" htmlFor="tk-title" required error={errors.title}>
         <Input id="tk-title" value={v.title} onChange={(e) => (setV({ ...v, title: e.target.value }), clear("title"))} maxLength={MAX_TITLE} />
       </Field>
@@ -124,16 +124,16 @@ export function PostActions({ token, id, mine, helped, thanked, waiting, home }:
   const router = useRouter();
   const { pending, problem, send } = useSend();
   const [sure, setSure] = useState(false);
-  const quiet = "min-h-11 text-[14.5px] text-muted-foreground underline-offset-4 hover:text-foreground hover:underline disabled:opacity-60";
+  const quiet = "min-h-11 text-lead text-muted-foreground underline-offset-4 hover:text-foreground hover:underline disabled:opacity-60";
   return (
     <div className="mt-1.5">
       <div className="flex flex-wrap items-center gap-x-5">
         {mine ? (
           <>
-            {helped > 0 && <p className="text-[14.5px] text-muted-foreground">Helped {helped === 1 ? "1 person" : `${helped} people`}</p>}
+            {helped > 0 && <p className="text-lead text-muted-foreground">Helped {helped === 1 ? "1 person" : `${helped} people`}</p>}
             {sure ? (
               <>
-                <span className="text-[14.5px]">Take it down for good?</span>
+                <span className="text-lead">Take it down for good?</span>
                 <button type="button" disabled={pending} className={cn(quiet, "font-medium text-danger hover:text-danger")} onClick={() => send(() => takeDownAction(token, id), (r) => (home && (r.data as { whole: boolean }).whole ? router.push(home) : setSure(false)))}>
                   Take it down
                 </button>

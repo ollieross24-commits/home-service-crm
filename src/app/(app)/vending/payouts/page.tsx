@@ -3,7 +3,7 @@ import { startOfMonth, subMonths, endOfMonth, format } from "date-fns";
 import { requirePagePermission } from "@/server/auth/context";
 import { listPayouts, listSites } from "@/server/domain/vending";
 import { PageHeader } from "@/components/ui/misc";
-import { todayIso } from "@/lib/dates";
+import { todayIso, formatDayRange } from "@/lib/dates";
 import { PayoutsView } from "./payouts-view";
 
 export const metadata: Metadata = { title: "Host payouts" };
@@ -25,7 +25,7 @@ export default async function PayoutsPage({ searchParams }: { searchParams: Prom
         today={today}
         defaults={{ ...lastMonth(today), siteId: sp.site ?? "" }}
         sites={sites.filter((s) => s.s.commissionType !== "none").map((s) => ({ id: s.s.id, name: s.s.name }))}
-        rows={rows.map(({ p, site, hostName }) => ({ id: p.id, site, hostName, period: `${p.periodStart} – ${p.periodEnd}`, salesCents: p.grossCents - p.taxCents, feesCents: p.feesCents, productCostCents: p.productCostCents, amountCents: p.amountCents, status: p.status, paidOn: p.paidOn, method: p.method, commissionType: p.commissionType, commissionBps: p.commissionBps }))}
+        rows={rows.map(({ p, site, hostName }) => ({ id: p.id, site, hostName, period: formatDayRange(p.periodStart, p.periodEnd), salesCents: p.grossCents - p.taxCents, feesCents: p.feesCents, productCostCents: p.productCostCents, amountCents: p.amountCents, status: p.status, paidOn: p.paidOn, method: p.method, commissionType: p.commissionType, commissionBps: p.commissionBps }))}
       />
     </>
   );

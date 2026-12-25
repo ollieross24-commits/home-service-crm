@@ -30,14 +30,14 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
   const at = (d: Date) => formatInTz(d, actor.timezone, "EEEE, MMMM d 'at' h:mm a");
   const refunded = invoice?.refundedCents ?? 0;
   const row = (label: string, value: string, bold = false) => (
-    <div className={cn("flex items-baseline justify-between gap-4", bold && "border-t border-border pt-3 text-[15px] font-semibold")}>
+    <div className={cn("flex items-baseline justify-between gap-4", bold && "border-t border-border pt-3 text-lead font-semibold")}>
       <dt className={bold ? undefined : "text-muted-foreground"}>{label}</dt>
       <dd className="tabular-nums">{value}</dd>
     </div>
   );
   return (
     <>
-      <Link href="/outbound/shop?tab=orders" className="mb-2 inline-flex items-center gap-1 text-[13px] text-muted-foreground hover:text-foreground">
+      <Link href="/outbound/shop?tab=orders" className="mb-2 inline-flex items-center gap-1 text-small text-muted-foreground hover:text-foreground">
         <ChevronLeft className="size-4" /> Orders
       </Link>
       <PageHeader
@@ -48,8 +48,8 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
       {o.problem && <OrderProblem id={o.id} problem={o.problem} canEdit={edit} />}
       <div className="grid items-start gap-4 lg:grid-cols-[1.7fr_1fr]">
         <Card>
-          <CardHeader title="What they ordered" actions={invoice && can(actor, "invoices.view") && <Link href={`/invoices/${invoice.id}`} className="text-[13px] text-primary hover:underline">Invoice {invoice.number}</Link>} />
-          <CardBody className="space-y-4 text-[14px]">
+          <CardHeader title="What they ordered" actions={invoice && can(actor, "invoices.view") && <Link href={`/invoices/${invoice.id}`} className="text-small text-primary hover:underline">Invoice {invoice.number}</Link>} />
+          <CardBody className="space-y-4 text-body">
             <ul className="divide-y divide-border">
               {o.lines.map((l, i) => (
                 <li key={i} className="flex items-baseline justify-between gap-4 py-2.5 first:pt-0">
@@ -79,12 +79,12 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
                 <Link href="/outbound/shop?tab=subscriptions" className="text-primary hover:underline">{o.renewal ? "all subscriptions" : "See all subscriptions"}</Link>.
               </p>
             )}
-            {invoice && o.status === "paid" && !refunded && <p className="text-[12.5px] text-muted-foreground">To give the money back, refund the payment on the invoice. {sub ? "That doesn't stop the payments after it. Stop those under Subscriptions." : meeting ? "The meeting stays booked until you cancel it." : "Their order page then stops showing what they bought."}{o.places.length > 0 && " Their place in the course stays, so take that away in the course if they shouldn't keep it."}</p>}
+            {invoice && o.status === "paid" && !refunded && <p className="text-small text-muted-foreground">To give the money back, refund the payment on the invoice. {sub ? "That doesn't stop the payments after it. Stop those under Subscriptions." : meeting ? "The meeting stays booked until you cancel it." : "Their order page then stops showing what they bought."}{o.places.length > 0 && " Their place in the course stays, so take that away in the course if they shouldn't keep it."}</p>}
           </CardBody>
         </Card>
         <Card>
           <CardHeader title="Buyer" />
-          <CardBody className="space-y-3 text-[14px]">
+          <CardBody className="space-y-3 text-body">
             <div>
               <p className="font-medium">{prospect ? <Link href={`/outbound/prospects/${prospect.id}`} className="hover:underline">{o.name}</Link> : o.name}</p>
               {o.company && <p className="text-muted-foreground">{o.company}</p>}

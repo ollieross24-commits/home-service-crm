@@ -22,7 +22,7 @@ export function QuoConnect({ quo, canManage, carry }: { quo: Quo; canManage: boo
   return (
     <Card>
       <CardHeader title="Texting (Quo)" description="Two-way texts with customers in the Inbox, plus texts for estimates, invoices and reminders." actions={status} />
-      <CardBody className="space-y-3 text-[13.5px]">
+      <CardBody className="space-y-3 text-body">
         {quo.own ? (
           <p>
             Your Quo account is connected with {quo.numbers} number{quo.numbers === 1 ? "" : "s"}.{" "}
@@ -40,7 +40,7 @@ export function QuoConnect({ quo, canManage, carry }: { quo: Quo; canManage: boo
             <p>
               Quo didn&apos;t hand back the webhook&apos;s signing secret. In Quo, open Settings, then API, then Webhooks, find the Squall webhook and copy its signing secret.
             </p>
-            {quo.webhookUrl && <p className="break-all text-[12.5px] text-muted-foreground">If it isn&apos;t there, add one for message.received and message.delivered pointing to {quo.webhookUrl}</p>}
+            {quo.webhookUrl && <p className="break-all text-small text-muted-foreground">If it isn&apos;t there, add one for message.received and message.delivered pointing to {quo.webhookUrl}</p>}
             <div className="flex flex-wrap items-end gap-2">
               <TextField name="secret" label="Signing secret" autoComplete="off" spellCheck={false} className="min-w-0 flex-1" required />
               <SubmitButton>Save</SubmitButton>
@@ -61,7 +61,7 @@ export function QuoConnect({ quo, canManage, carry }: { quo: Quo; canManage: boo
                   <input type="checkbox" name="numberIds" value={n.id} defaultChecked={n.canTake && !n.heldBy} disabled={!n.canTake} />
                   <span className="tabular">{n.e164}</span>
                   {n.name && <span className="text-muted-foreground">{n.name}</span>}
-                  {n.heldBy && <span className="text-[12px] text-muted-foreground">{n.canTake ? `used by ${n.heldBy}, moves here if ticked` : `used by ${n.heldBy}`}</span>}
+                  {n.heldBy && <span className="text-caption text-muted-foreground">{n.canTake ? `used by ${n.heldBy}, moves here if ticked` : `used by ${n.heldBy}`}</span>}
                 </label>
               ))}
             </div>
@@ -77,7 +77,7 @@ export function QuoConnect({ quo, canManage, carry }: { quo: Quo; canManage: boo
               </DialogTrigger>
               <DialogContent title="Connect Quo" description="Quo doesn't offer a sign-in button for other apps, so it takes one key. Everything else is automatic.">
                 <ActionForm action={connectQuoAction} onSuccess={() => setOpen(false)}>
-                  <DialogBody className="space-y-4 text-[13.5px]">
+                  <DialogBody className="space-y-4 text-body">
                     <FormError />
                     <ol className="list-decimal space-y-1.5 pl-5">
                       <li>Open Quo on the web or desktop app, signed in as an owner or admin.</li>
@@ -114,7 +114,7 @@ export function AiConnect({ connected, canManage }: { connected: boolean; canMan
         description="Drafts replies to texts and unhappy customers, and sums up a prospect before a call. You read and send every one."
         actions={connected ? <Badge tone="success">Connected</Badge> : <Badge tone="neutral">Off</Badge>}
       />
-      <CardBody className="space-y-3 text-[13.5px]">
+      <CardBody className="space-y-3 text-body">
         <p className="text-muted-foreground">Runs on a free Cloudflare account. On the Workers Free plan it stops for the day when the free allowance runs out, so there&apos;s nothing to pay. What you ask it to read is sent to Cloudflare, which says it doesn&apos;t keep it or train on it.</p>
         {canManage && (
           <div className="flex flex-wrap gap-2">
@@ -124,7 +124,7 @@ export function AiConnect({ connected, canManage }: { connected: boolean; canMan
               </DialogTrigger>
               <DialogContent title="Connect free AI" description="Takes about 3 minutes. No card needed.">
                 <ActionForm action={connectAiAction} onSuccess={() => setOpen(false)}>
-                  <DialogBody className="space-y-4 text-[13.5px]">
+                  <DialogBody className="space-y-4 text-body">
                     <FormError />
                     <ol className="list-decimal space-y-1.5 pl-5">
                       <li>
@@ -168,7 +168,7 @@ export function MetaAds({ pixelId, canManage }: { pixelId: string | null; canMan
         description="Send ad clicks to your Squall form. Leads land in Leads, credited to the ad they came from."
         actions={pixelId ? <Badge tone="success">Pixel on</Badge> : <Badge tone="neutral">No pixel</Badge>}
       />
-      <CardBody className="space-y-3 text-[13.5px]">
+      <CardBody className="space-y-3 text-body">
         <p className="text-muted-foreground">
           Each form has a ready-made ad link under{" "}
           <Link href="/settings/forms" className="text-primary hover:underline">
@@ -183,7 +183,7 @@ export function MetaAds({ pixelId, canManage }: { pixelId: string | null; canMan
               <TextField name="pixelId" label="Meta Pixel ID" inputMode="numeric" placeholder="e.g. 1234567890123456" defaultValue={pixelId ?? ""} autoComplete="off" spellCheck={false} className="min-w-0 flex-1" />
               <SubmitButton>Save</SubmitButton>
             </div>
-            <p className="text-[12.5px] text-muted-foreground">Find it in Meta Events Manager, under Data sources. Leave it empty to remove it.</p>
+            <p className="text-small text-muted-foreground">Find it in Meta Events Manager, under Data sources. Leave it empty to remove it.</p>
           </ActionForm>
         )}
       </CardBody>
@@ -204,7 +204,7 @@ export function EmailDomain({ domain, sharedFrom, canManage }: { domain: Domain;
         description="Estimates, invoices, receipts, reminders and campaigns go out from your own domain."
         actions={verified ? <Badge tone="success">Your domain</Badge> : d ? <Badge tone="warning">Waiting for records</Badge> : <Badge tone="warning">Not connected</Badge>}
       />
-      <CardBody className="space-y-4 text-[13.5px]">
+      <CardBody className="space-y-4 text-body">
         {verified ? (
           <p>
             Emails come from <span className="font-medium">{`${d!.local}@${d!.domain}`}</span>.
@@ -274,7 +274,7 @@ export function GmailConnect({ configured, canManage, gmail, notice, why }: { co
         description="Send estimates, invoices, reminders and team emails from your own Gmail address. It's free."
         actions={live ? <Badge tone="success">Connected</Badge> : gmail ? <Badge tone="warning">Reconnect</Badge> : <Badge tone="neutral">Not connected</Badge>}
       />
-      <CardBody className="space-y-3 text-[13.5px]">
+      <CardBody className="space-y-3 text-body">
         {n && <Alert tone={n.tone}>{n.text}</Alert>}
         {gmail ? (
           <p>
@@ -301,7 +301,7 @@ export function GmailConnect({ configured, canManage, gmail, notice, why }: { co
             )}
           </div>
         )}
-        {live && <p className="text-[12.5px] text-muted-foreground">A free Gmail account can send about 500 emails a day. Google Workspace sends up to 2,000.</p>}
+        {live && <p className="text-small text-muted-foreground">A free Gmail account can send about 500 emails a day. Google Workspace sends up to 2,000.</p>}
       </CardBody>
     </Card>
   );

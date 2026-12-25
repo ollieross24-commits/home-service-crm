@@ -20,6 +20,21 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-cleaner-look",
+    date: "2026-12-25",
+    title: "A cleaner, easier to read Squall",
+    summary: "Every screen has been tidied up, on the computer, on phones and in dark mode.",
+    items: [
+      "The menu at the top always fits. What has no room moves under More, so your account menu is never cut off.",
+      "Small and grey text is darker and easier to read.",
+      "Dates read like Jan 8, 2027 everywhere, on invoices and estimates too.",
+      "Settings are sorted into groups, so things are quicker to find.",
+      "Statuses use plain words, and what you've picked looks the same on every screen.",
+      "Pick campaign tags by tapping them.",
+      "If a page doesn't load, you get a Try again button and keep your menu.",
+    ],
+  },
+  {
     id: "2026-12-saved-details-points",
     date: "2026-12-24",
     title: "Saved details, and forms that give points",

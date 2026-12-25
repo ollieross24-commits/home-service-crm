@@ -38,7 +38,7 @@ export function BulkMessage({ target, who, templates, extras, tz, onClose, onSen
         <DialogBody>
           <div className="space-y-2">
             <ChannelTabs value={v.channel} onChange={(channel) => { setReach(null); setV({ ...v, channel }); }} />
-            <div className="min-h-10 text-[13px]" aria-live="polite">
+            <div className="min-h-10 text-small" aria-live="polite">
               {reach === null ? (
                 <p className="text-muted-foreground">Checking who can get this…</p>
               ) : typeof reach === "string" ? (
@@ -73,7 +73,7 @@ export function BulkMessage({ target, who, templates, extras, tz, onClose, onSen
             )
           } />
           <BatchField id="bm-batch" label="Send in batches" value={batch} onChange={setBatch} people={n} from={at} tz={tz} />
-          <p className="text-[12.5px] text-muted-foreground">{v.channel === "email" ? "Your address and a link to stop emails are added at the bottom. Up to 400 go out a day so Gmail doesn't block you; the rest follow the next day." : "“Reply STOP to opt out” is added at the end. Texts only go between 8 AM and 9 PM their time."}</p>
+          <p className="text-small text-muted-foreground">{v.channel === "email" ? "Your address and a link to stop emails are added at the bottom. Up to 400 go out a day so Gmail doesn't block you; the rest follow the next day." : "“Reply STOP to opt out” is added at the end. Texts only go between 8 AM and 9 PM their time."}</p>
         </DialogBody>
         <DialogFooter className="flex-wrap">
           <WhenField id="bm-at" value={at} onChange={setAt} tz={tz} />

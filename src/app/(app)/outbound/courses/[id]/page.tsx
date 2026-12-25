@@ -33,7 +33,7 @@ export default async function CourseEditorPage({ params, searchParams }: { param
   const c = found?.course;
   return (
     <>
-      <Link href="/outbound/courses" className="mb-2 inline-flex items-center gap-1 text-[13px] text-muted-foreground hover:text-foreground">
+      <Link href="/outbound/courses" className="mb-2 inline-flex items-center gap-1 text-small text-muted-foreground hover:text-foreground">
         <ChevronLeft className="size-4" /> Courses
       </Link>
       <Editor

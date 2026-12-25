@@ -65,7 +65,7 @@ export function SlotPicker({ load, timezone, value, onPick, horizonDays = 60 }: 
     <div className="grid gap-6 sm:grid-cols-[minmax(0,1fr)_11rem]">
       <div>
         <div className="mb-2 flex items-center justify-between">
-          <p className="text-[15px] font-medium" aria-live="polite">
+          <p className="text-lead font-medium" aria-live="polite">
             {name}
           </p>
           <div className="flex">
@@ -79,7 +79,7 @@ export function SlotPicker({ load, timezone, value, onPick, horizonDays = 60 }: 
         </div>
         <div className="grid grid-cols-7 gap-1 text-center">
           {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => (
-            <span key={d} className="pb-1 text-[12px] text-muted-foreground">
+            <span key={d} className="pb-1 text-caption text-muted-foreground">
               {d}
             </span>
           ))}
@@ -97,7 +97,7 @@ export function SlotPicker({ load, timezone, value, onPick, horizonDays = 60 }: 
                 aria-pressed={d === day}
                 aria-label={`${label(d, { weekday: "long", month: "long", day: "numeric" })}${open ? "" : ", no times"}`}
                 onClick={() => setDay(d)}
-                className={cn("mx-auto grid size-10 place-items-center rounded-lg text-[14px] tabular-nums transition-colors", open ? "bg-primary-soft font-medium text-primary-soft-foreground hover:bg-primary hover:text-primary-foreground" : "text-muted-foreground/50", d === day && "bg-primary text-primary-foreground")}
+                className={cn("mx-auto grid size-10 place-items-center rounded-lg text-body tabular-nums transition-colors", open ? "bg-primary-soft font-medium text-primary-soft-foreground hover:bg-primary hover:text-primary-foreground" : "text-subtle-foreground", d === day && "bg-primary text-primary-foreground")}
               >
                 {i + 1}
               </button>
@@ -107,26 +107,26 @@ export function SlotPicker({ load, timezone, value, onPick, horizonDays = 60 }: 
       </div>
       <div className="min-h-40">
         {slots === undefined ? (
-          <p className="text-[13.5px] text-muted-foreground">Looking for free times…</p>
+          <p className="text-body text-muted-foreground">Looking for free times…</p>
         ) : slots === "error" ? (
-          <div className="space-y-2 text-[13.5px]">
+          <div className="space-y-2 text-body">
             <p>Couldn&apos;t load the times.</p>
             <Button type="button" size="sm" variant="secondary" onClick={() => { setGot(({ [month]: _, ...rest }) => rest); void fetchMonth().then((r) => setGot((g) => ({ ...g, [month]: r }))); }}>
               Try again
             </Button>
           </div>
         ) : !byDay.size ? (
-          <p className="text-[13.5px] text-muted-foreground">No free times this month.{month < last ? " Try the next one." : ""}</p>
+          <p className="text-body text-muted-foreground">No free times this month.{month < last ? " Try the next one." : ""}</p>
         ) : !times ? (
-          <p className="text-[13.5px] text-muted-foreground">Pick a day to see its times.</p>
+          <p className="text-body text-muted-foreground">Pick a day to see its times.</p>
         ) : (
           <>
-            <p className="mb-2 text-[14px] font-medium">{label(day!, { weekday: "long", month: "short", day: "numeric" })}</p>
+            <p className="mb-2 text-body font-medium">{label(day!, { weekday: "long", month: "short", day: "numeric" })}</p>
             <div className="grid max-h-72 grid-cols-3 gap-2 overflow-y-auto pr-1 sm:grid-cols-1" role="group" aria-label="Free times">
               {times.map(({ at, left }) => (
-                <button key={at} type="button" aria-pressed={at === value} onClick={() => onPick(at)} className={cn(left === null ? "h-10" : "h-13", "rounded-lg border border-border-strong text-[14px] tabular-nums transition-colors hover:border-primary", at === value && "border-primary bg-primary text-primary-foreground")}>
+                <button key={at} type="button" aria-pressed={at === value} onClick={() => onPick(at)} className={cn(left === null ? "h-10" : "h-13", "rounded-lg border border-border-strong text-body tabular-nums transition-colors hover:border-primary", at === value && "border-primary bg-primary text-primary-foreground")}>
                   {new Intl.DateTimeFormat("en", { hour: "numeric", minute: "2-digit", timeZone: timezone }).format(new Date(at))}
-                  {left !== null && <span className={cn("block text-[12px]", at !== value && "text-muted-foreground")}>{left === 1 ? "1 place left" : `${left} places left`}</span>}
+                  {left !== null && <span className={cn("block text-caption", at !== value && "text-muted-foreground")}>{left === 1 ? "1 place left" : `${left} places left`}</span>}
                 </button>
               ))}
             </div>

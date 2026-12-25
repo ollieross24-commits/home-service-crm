@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { listOwners, listPipelines, pipelineBoard } from "@/server/domain/outbound";
 import { can } from "@/server/domain/_core/actor";
-import { EmptyState } from "@/components/ui/misc";
+import { Card } from "@/components/ui/card";
+import { EmptyState, PageHeader } from "@/components/ui/misc";
 import { todayIso } from "@/lib/dates";
 import { requireOutboundPage } from "../gate";
 import { Board } from "./board";
@@ -13,7 +14,15 @@ export default async function PipelinePage({ searchParams }: { searchParams: Pro
   const sp = await searchParams;
   const [pipelines, owners] = await Promise.all([listPipelines(actor), listOwners(actor)]);
   const pipeline = pipelines.find((p) => p.id === sp.p) ?? pipelines[0];
-  if (!pipeline) return <EmptyState title="No pipeline yet" description="One is made for you with your first deal." />;
+  if (!pipeline)
+    return (
+      <>
+        <PageHeader title="Pipeline" />
+        <Card>
+          <EmptyState title="No pipeline yet" description="One is made for you with your first deal." />
+        </Card>
+      </>
+    );
   const owner = owners.find((o) => o.id === sp.owner);
   const deals = await pipelineBoard(actor, pipeline.id, { ownerId: owner?.id });
   return (

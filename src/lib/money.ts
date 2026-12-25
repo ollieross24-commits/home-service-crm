@@ -1,7 +1,7 @@
 // All money is integer cents. Never use floats for stored amounts.
 
 export function formatMoney(cents: number | null | undefined, currency = "CAD", opts: { compact?: boolean; showCents?: boolean } = {}): string {
-  const v = (cents ?? 0) / 100;
+  const v = (cents || 0) / 100; // `||` also turns a negative zero into zero, which would print as "-$0.00"
   const showCents = opts.showCents ?? true;
   return new Intl.NumberFormat("en-CA", {
     style: "currency",

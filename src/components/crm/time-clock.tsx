@@ -45,8 +45,8 @@ export function TimeClock({ entry }: { entry: { clockInAt: string; breakMinutes:
           {onBreak ? <Coffee className="size-5" /> : <Timer className="size-5" />}
         </div>
         <div>
-          <p className="text-[14.5px] font-semibold">{entry ? (onBreak ? "On break" : "Clocked in") : "Not clocked in"}</p>
-          <p className="text-[12.5px] text-muted-foreground">{entry ? `${now === null ? "…" : fmt(worked)} worked today${entry.breakMinutes ? ` · ${entry.breakMinutes} min break` : ""}` : "Clock in when you start work."}</p>
+          <p className="text-lead font-semibold">{entry ? (onBreak ? "On break" : "Clocked in") : "Not clocked in"}</p>
+          <p className="text-small text-muted-foreground">{entry ? `${now === null ? "…" : fmt(worked)} worked today${entry.breakMinutes ? ` · ${entry.breakMinutes} min break` : ""}` : "Clock in when you start work."}</p>
         </div>
       </div>
       <div className="flex gap-2">

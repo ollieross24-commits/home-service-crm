@@ -52,7 +52,7 @@ export default async function ProposalsPage({ searchParams }: { searchParams: Pr
       {all.length > 0 && (
         <nav aria-label="Show" className="mb-3 flex flex-wrap gap-1">
           {TABS.map((t) => (
-            <Link key={t.key} href={t.key ? `/outbound/proposals?show=${t.key}` : "/outbound/proposals"} aria-current={t === tab ? "page" : undefined} className={cn("rounded-md px-3 py-1.5 text-[13.5px] text-muted-foreground hover:bg-surface-2", t === tab && "bg-surface-2 font-medium text-foreground")}>
+            <Link key={t.key} href={t.key ? `/outbound/proposals?show=${t.key}` : "/outbound/proposals"} aria-current={t === tab ? "page" : undefined} className={cn("rounded-md px-3 py-1.5 text-body text-muted-foreground hover:bg-surface-2", t === tab && "bg-surface-2 font-medium text-foreground")}>
               {t.label} <span className="tabular-nums text-muted-foreground">{all.filter((p) => t.has(p.shown)).length}</span>
             </Link>
           ))}
@@ -81,7 +81,7 @@ export default async function ProposalsPage({ searchParams }: { searchParams: Pr
                       <Link href={`/outbound/proposals/${p.id}`} className="font-medium hover:underline">
                         {p.title}
                       </Link>
-                      <p className="text-[12.5px] text-muted-foreground">
+                      <p className="text-small text-muted-foreground">
                         {p.number}, {p.company}
                         {p.owner ? `, ${p.owner}` : ""}
                       </p>

@@ -17,7 +17,7 @@ export function SiteForm({ hosts, initial, onDone }: { hosts: { id: string; name
         <div className="grid gap-3 sm:grid-cols-2">
           <TextField name="name" label="Location name" placeholder="Downtown Gym lobby" defaultValue={initial?.name} required />
           <SelectField name="hostCustomerId" label="Host (business that lets you place machines)" defaultValue={initial?.hostCustomerId ?? ""}>
-            <option value="">— none / add later —</option>
+            <option value="">None, add later</option>
             {hosts.map((h) => (
               <option key={h.id} value={h.id}>
                 {h.name}
@@ -36,7 +36,7 @@ export function SiteForm({ hosts, initial, onDone }: { hosts: { id: string; name
           </SelectField>
         </div>
         <fieldset className="rounded-lg border border-border p-3">
-          <legend className="px-1 text-[13.5px] font-medium">Host&apos;s split</legend>
+          <legend className="px-1 text-body font-medium">Host&apos;s split</legend>
           <div className="grid gap-3 sm:grid-cols-2">
             <SelectField name="commissionType" label="How the host is paid" value={type} onChange={(e) => setType(e.target.value)}>
               <option value="percent_gross">% of sales</option>

@@ -32,17 +32,17 @@ export function MeetingsCard({ id, meetings, types, tz, theirTz, canEdit }: { id
         }
       />
       {meetings.length === 0 ? (
-        <CardBody className="text-[13.5px] text-muted-foreground">
+        <CardBody className="text-body text-muted-foreground">
           {types.length ? "Nothing booked." : <>Make a <Link href="/outbound/bookings" className="underline underline-offset-4 hover:text-foreground">booking page</Link> to book meetings here.</>}
         </CardBody>
       ) : (
         <ul className="divide-y divide-border">
           {meetings.map((m) => (
-            <li key={m.id} className="px-5 py-3 text-[13.5px]">
+            <li key={m.id} className="px-5 py-3 text-body">
               <Link href="/outbound/bookings" className="font-medium hover:underline">
                 {formatInTz(m.startsAt, tz, "EEE MMM d, h:mm a")}
               </Link>
-              <p className="text-[12.5px] text-muted-foreground">{[m.title, m.host].filter(Boolean).join(", ")}</p>
+              <p className="text-small text-muted-foreground">{[m.title, m.host].filter(Boolean).join(", ")}</p>
             </li>
           ))}
         </ul>
@@ -62,8 +62,8 @@ export function MeetingsCard({ id, meetings, types, tz, theirTz, canEdit }: { id
               </Field>
             )}
             <SlotPicker key={type} load={load} timezone={tz} value={at} onPick={setAt} />
-            {types.find((t) => t.id === type)?.priced && <p className="text-[13.5px] text-muted-foreground">You&apos;re booking this for them, so they aren&apos;t charged. Send them the booking page if they should pay.</p>}
-            {at && theirTz && theirTz !== tz && <p className="text-[13.5px]">{formatInTz(at, theirTz, "EEE h:mm a")} for them.</p>}
+            {types.find((t) => t.id === type)?.priced && <p className="text-body text-muted-foreground">You&apos;re booking this for them, so they aren&apos;t charged. Send them the booking page if they should pay.</p>}
+            {at && theirTz && theirTz !== tz && <p className="text-body">{formatInTz(at, theirTz, "EEE h:mm a")} for them.</p>}
           </DialogBody>
           <DialogFooter>
             <Button variant="secondary" onClick={() => setOpen(false)}>

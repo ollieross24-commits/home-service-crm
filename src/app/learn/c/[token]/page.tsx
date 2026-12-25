@@ -28,7 +28,7 @@ export default async function LearnerCoursePage({ params }: Props) {
       <LearnFrame org={e.org} aside={null}>
         <main className="mx-auto w-full max-w-[1000px] px-5 py-10 sm:px-8 sm:py-14">
           <LearnTitle big>{e.title}</LearnTitle>
-          <p className="mt-4 max-w-[40rem] text-[17px] leading-relaxed text-muted-foreground">
+          <p className="mt-4 max-w-[40rem] text-heading leading-relaxed text-muted-foreground">
             Your place ended when the payments for it stopped. What you did is kept, so you can go on where you left off if you order it again.
             {e.email && <> Questions? Write to <a href={`mailto:${e.email}`} className="underline underline-offset-4">{e.email}</a>.</>}
           </p>
@@ -47,7 +47,7 @@ export default async function LearnerCoursePage({ params }: Props) {
       <main className="mx-auto w-full max-w-[1000px] px-5 py-10 sm:px-8 sm:py-14">
         <div className="max-w-[40rem]">
           <LearnTitle big>{c.course.title}</LearnTitle>
-          {c.course.summary && <p className="mt-4 whitespace-pre-line text-[17px] leading-relaxed text-muted-foreground">{c.course.summary}</p>}
+          {c.course.summary && <p className="mt-4 whitespace-pre-line text-heading leading-relaxed text-muted-foreground">{c.course.summary}</p>}
           <Progress done={c.done} total={c.total} className="mt-7" />
           <div className="mt-6 flex flex-wrap items-center gap-3">
             {next && (
@@ -66,8 +66,8 @@ export default async function LearnerCoursePage({ params }: Props) {
               </Link>
             )}
           </div>
-          {finished && <p className="mt-4 text-[16px]">You&apos;ve finished every lesson. They stay open if you want to look something up.</p>}
-          {waiting && <p className="mt-4 text-[16px]">You&apos;re up to date. The next lesson opens {formatInTz(waiting, c.org.timezone, "EEEE, MMMM d")}.</p>}
+          {finished && <p className="mt-4 text-title">You&apos;ve finished every lesson. They stay open if you want to look something up.</p>}
+          {waiting && <p className="mt-4 text-title">You&apos;re up to date. The next lesson opens {formatInTz(waiting, c.org.timezone, "EEEE, MMMM d")}.</p>}
         </div>
         <div className="mt-12 max-w-[40rem]">
           <Outline sections={c.sections} tz={c.org.timezone} href={(l) => `${base}/${l.id}`} current={next?.id} />

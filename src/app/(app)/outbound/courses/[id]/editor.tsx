@@ -73,8 +73,8 @@ export function Editor({ id, live, savedSlug, messageKey, start, base, tz, canEd
   const choice = (k: "open" | "forClients" | "inOrder" | "certificate" | "talk", label: string, what: string) => (
     <label className="flex items-start justify-between gap-4">
       <span>
-        <span className="block text-[13.5px] font-medium">{label}</span>
-        <span className="block text-[12.5px] text-muted-foreground">{what}</span>
+        <span className="block text-body font-medium">{label}</span>
+        <span className="block text-small text-muted-foreground">{what}</span>
       </span>
       <Switch checked={v[k]} disabled={!canEdit} onCheckedChange={(x) => set({ [k]: x })} aria-label={label} />
     </label>
@@ -96,7 +96,7 @@ export function Editor({ id, live, savedSlug, messageKey, start, base, tz, canEd
         actions={
           canEdit ? (
             <>
-              <label className="mr-2 flex items-center gap-2 text-[13.5px]">
+              <label className="mr-2 flex items-center gap-2 text-body">
                 <Switch checked={live} disabled={pending} onCheckedChange={turn} aria-label="On" /> {live ? "On" : "Off"}
               </label>
               {live && link && v.open && (
@@ -166,10 +166,10 @@ export function Editor({ id, live, savedSlug, messageKey, start, base, tz, canEd
                     <>
                       <LearnTitle className="mb-7">{shown.title || "New lesson"}</LearnTitle>
                       <LessonBody lesson={{ ...shown, embed: videoEmbed(shown.video), links: shown.links.filter((x) => x.label) }} />
-                      {shown.quiz.length > 0 && <p className="mt-8 border-t border-border pt-6 text-[15px] text-muted-foreground">{shown.quiz.length === 1 ? "One quiz question comes here." : `${shown.quiz.length} quiz questions come here.`}</p>}
+                      {shown.quiz.length > 0 && <p className="mt-8 border-t border-border pt-6 text-lead text-muted-foreground">{shown.quiz.length === 1 ? "One quiz question comes here." : `${shown.quiz.length} quiz questions come here.`}</p>}
                     </>
                   ) : (
-                    <p className="text-[15px] text-muted-foreground">Open a lesson to see it the way people will.</p>
+                    <p className="text-lead text-muted-foreground">Open a lesson to see it the way people will.</p>
                   )}
                 </div>
               </div>
@@ -181,10 +181,10 @@ export function Editor({ id, live, savedSlug, messageKey, start, base, tz, canEd
           <div className="grid max-w-4xl items-start gap-4 md:grid-cols-2">
             <Card>
               <CardBody className="space-y-5">
-                <h2 className="text-[15px] font-semibold">Who can take it</h2>
+                <h2 className="text-lead font-semibold">Who can take it</h2>
                 {choice("forClients", "Show it to clients", "It's under Training in every client's account, for everyone on their team.")}
                 {choice("open", "Let anyone join", "People sign up on the course's page and become prospects. It's free for them.")}
-                <p className="text-[12.5px] text-muted-foreground">You can always add someone yourself, or put the course in a message or workflow.</p>
+                <p className="text-small text-muted-foreground">You can always add someone yourself, or put the course in a message or workflow.</p>
                 {v.open && (
                   <>
                     <Field label="Address" htmlFor="co-slug" hint={live ? "Changing it breaks links you've already shared." : `${base.replace(/^https?:\/\//, "")}/learn/${v.slug || "your-course"}`}>
@@ -204,7 +204,7 @@ export function Editor({ id, live, savedSlug, messageKey, start, base, tz, canEd
             </Card>
             <Card>
               <CardBody className="space-y-5">
-                <h2 className="text-[15px] font-semibold">How it works</h2>
+                <h2 className="text-lead font-semibold">How it works</h2>
                 <Field label="What it's about" htmlFor="co-sum">
                   <Textarea id="co-sum" rows={3} value={v.summary} disabled={!canEdit} onChange={(e) => set({ summary: e.target.value })} maxLength={600} />
                 </Field>

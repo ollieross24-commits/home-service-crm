@@ -66,8 +66,8 @@ export function GrowthPlanEditor({ initial, facts, canEdit }: { initial: { close
                   aria-pressed={on}
                   onClick={() => toggle(i + 1)}
                   className={cn(
-                    "h-11 rounded-lg border text-[13.5px] font-medium transition-colors active:scale-[0.97] motion-reduce:transform-none",
-                    on ? "border-transparent bg-foreground text-background" : "border-border bg-surface text-foreground hover:bg-surface-2",
+                    "h-11 rounded-lg border text-body font-medium transition-colors active:scale-[0.97] motion-reduce:transform-none",
+                    on ? "border-primary bg-primary-soft text-primary" : "border-border bg-surface text-foreground hover:bg-surface-2",
                   )}
                 >
                   {name}
@@ -75,7 +75,7 @@ export function GrowthPlanEditor({ initial, facts, canEdit }: { initial: { close
               );
             })}
           </div>
-          <p className="mt-2 text-[12.5px] text-muted-foreground">{closed.length ? `Closed: ${[...closed].sort((a, b) => a - b).map((m) => MONTHS[m - 1]).join(", ")}` : "Open all year."}</p>
+          <p className="mt-2 text-small text-muted-foreground">{closed.length ? `Closed: ${[...closed].sort((a, b) => a - b).map((m) => MONTHS[m - 1]).join(", ")}` : "Open all year."}</p>
         </CardBody>
       </Card>
 
@@ -93,17 +93,17 @@ export function GrowthPlanEditor({ initial, facts, canEdit }: { initial: { close
         />
         {changes.length === 0 ? (
           <CardBody>
-            <p className="text-[13.5px] text-muted-foreground">Nothing planned yet. Add something like &ldquo;August: hire a 2nd tech&rdquo; or &ldquo;Hire a sales rep&rdquo;.</p>
+            <p className="text-body text-muted-foreground">Nothing planned yet. Add something like &ldquo;August: hire a 2nd tech&rdquo; or &ldquo;Hire a sales rep&rdquo;.</p>
           </CardBody>
         ) : (
           <ul className="divide-y divide-border">
             {changes.map((c) => (
               <li key={c.id} className="grid gap-2 px-5 py-3.5 sm:grid-cols-[9.5rem_11rem_minmax(0,1fr)_10rem_auto] sm:items-end">
-                <label className="text-[12.5px] text-muted-foreground">
+                <label className="text-small text-muted-foreground">
                   Month
                   <Input type="month" value={c.month} disabled={!canEdit} onChange={(e) => update(c.id, { month: e.target.value })} className="mt-1" />
                 </label>
-                <label className="text-[12.5px] text-muted-foreground">
+                <label className="text-small text-muted-foreground">
                   What
                   <Select
                     value={c.kind}
@@ -123,14 +123,14 @@ export function GrowthPlanEditor({ initial, facts, canEdit }: { initial: { close
                     ))}
                   </Select>
                 </label>
-                <label className="text-[12.5px] text-muted-foreground">
+                <label className="text-small text-muted-foreground">
                   Note
                   <Input value={c.label} maxLength={80} disabled={!canEdit} onChange={(e) => update(c.id, { label: e.target.value })} placeholder="Hire 2nd tech" className="mt-1" />
                 </label>
-                <label className="text-[12.5px] text-muted-foreground">
+                <label className="text-small text-muted-foreground">
                   {CHANGE_KINDS.find((x) => x.kind === c.kind)!.ask}
                   <span className="relative mt-1 block">
-                    {c.kind === "other" && <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[13px] text-muted-foreground">$</span>}
+                    {c.kind === "other" && <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-small text-muted-foreground">$</span>}
                     <Input
                       type="number"
                       inputMode="decimal"
@@ -140,9 +140,9 @@ export function GrowthPlanEditor({ initial, facts, canEdit }: { initial: { close
                       className={cn("tabular", c.kind === "price" && "pr-7", c.kind === "other" && "pl-6")}
                       aria-label={CHANGE_KINDS.find((x) => x.kind === c.kind)!.ask}
                     />
-                    {c.kind === "price" && <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[13px] text-muted-foreground">%</span>}
+                    {c.kind === "price" && <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-small text-muted-foreground">%</span>}
                   </span>
-                  <span className="mt-1 block text-[12px] text-foreground">+{formatMoney(changeDollars(c.kind, c.qty ?? 0, facts), "CAD", { showCents: false })} a month</span>
+                  <span className="mt-1 block text-caption text-foreground">+{formatMoney(changeDollars(c.kind, c.qty ?? 0, facts), "CAD", { showCents: false })} a month</span>
                 </label>
                 {canEdit && (
                   <Button
@@ -165,7 +165,7 @@ export function GrowthPlanEditor({ initial, facts, canEdit }: { initial: { close
 
       {canEdit && (
         <div className="flex items-center justify-end gap-3">
-          {dirty && <span className="text-[12.5px] text-muted-foreground">Unsaved changes</span>}
+          {dirty && <span className="text-small text-muted-foreground">Unsaved changes</span>}
           <Button onClick={save} loading={pending} disabled={!dirty}>
             Save plan
           </Button>

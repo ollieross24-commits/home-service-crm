@@ -68,7 +68,7 @@ export function AgreementForm({ draft, people, onDone }: { draft: AgreementDraft
         </Field>
         <Field label="Your own PDF" hint="Up to 4 MB. Kept exactly as uploaded. People read it, then print their name to sign, and their signed copy is your PDF plus a signature page.">
           {hasPdf ? (
-            <div className="flex items-center gap-2 rounded-md border border-border bg-muted/40 px-3 py-2 text-[14px]">
+            <div className="flex items-center gap-2 rounded-md border border-border bg-muted/40 px-3 py-2 text-body">
               <FileText className="size-4 shrink-0 text-primary" aria-hidden />
               <span className="min-w-0 flex-1 truncate">{file?.name ?? draft.fileName}</span>
               <Button type="button" size="icon" variant="ghost" aria-label="Remove the PDF" onClick={() => (file ? setFile(null) : setRemoveFile(true))}>
@@ -76,7 +76,7 @@ export function AgreementForm({ draft, people, onDone }: { draft: AgreementDraft
               </Button>
             </div>
           ) : (
-            <label className="flex cursor-pointer items-center justify-center gap-2 rounded-md border border-dashed border-border px-4 py-5 text-[14px] text-muted-foreground hover:bg-muted/40">
+            <label className="flex cursor-pointer items-center justify-center gap-2 rounded-md border border-dashed border-border px-4 py-5 text-body text-muted-foreground hover:bg-muted/40">
               <FileUp className="size-4" aria-hidden />
               <span>Choose a PDF</span>
               <input
@@ -96,18 +96,18 @@ export function AgreementForm({ draft, people, onDone }: { draft: AgreementDraft
           <Textarea value={body} onChange={(e) => setBody(e.target.value)} rows={hasPdf ? 3 : 10} />
         </Field>
         <fieldset className="space-y-2">
-          <legend className="text-[13.5px] font-medium">Who signs it</legend>
-          <label className="flex min-h-9 items-center gap-2 text-[14px]">
+          <legend className="text-body font-medium">Who signs it</legend>
+          <label className="flex min-h-9 items-center gap-2 text-body">
             <input type="radio" name="audience" checked={only === null} onChange={() => setOnly(null)} /> Everyone
           </label>
-          <label className="flex min-h-9 items-center gap-2 text-[14px]">
+          <label className="flex min-h-9 items-center gap-2 text-body">
             <input type="radio" name="audience" checked={only !== null} onChange={() => setOnly((o) => o ?? [])} /> Only certain people
           </label>
           {only && (
             <ul className="max-h-48 space-y-1 overflow-y-auto rounded-md border border-border p-2">
               {people.map((p) => (
                 <li key={p.userId}>
-                  <label className="flex min-h-9 items-center gap-3 text-[14px]">
+                  <label className="flex min-h-9 items-center gap-3 text-body">
                     <Checkbox checked={only.includes(p.userId)} onCheckedChange={(v) => setOnly((o) => (v === true ? [...(o ?? []), p.userId] : (o ?? []).filter((x) => x !== p.userId)))} />
                     {p.name}
                   </label>
@@ -116,7 +116,7 @@ export function AgreementForm({ draft, people, onDone }: { draft: AgreementDraft
             </ul>
           )}
         </fieldset>
-        <label className="flex items-center gap-2 text-[13.5px]">
+        <label className="flex items-center gap-2 text-body">
           <Checkbox checked={required} onCheckedChange={(v) => setRequired(v === true)} /> Required before they start
         </label>
         {err && <Alert tone="danger">{err}</Alert>}

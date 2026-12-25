@@ -194,7 +194,7 @@ export function PersonView(props: {
                       }
                       hint="Blank uses the provincial minimum"
                     />
-                    <div className="flex flex-col justify-end gap-2 pb-1 text-[13.5px]">
+                    <div className="flex flex-col justify-end gap-2 pb-1 text-body">
                       <label className="flex items-center gap-2">
                         <Checkbox
                           name="cppExempt"
@@ -329,7 +329,7 @@ export function PersonView(props: {
             title="Availability"
             description="When this person can usually work."
             actions={
-              <Link href={props.self ? "/availability?view=me" : `/availability?person=${userId}`} className="text-[13px] font-medium text-primary hover:underline">
+              <Link href={props.self ? "/availability?view=me" : `/availability?person=${userId}`} className="text-small font-medium text-primary hover:underline">
                 Pick specific days
               </Link>
             }
@@ -344,7 +344,7 @@ export function PersonView(props: {
                   return (
                     <div
                       key={d}
-                      className="flex items-center gap-2 text-[13.5px]"
+                      className="flex items-center gap-2 text-body"
                     >
                       <label className="flex w-32 items-center gap-2">
                         <Checkbox

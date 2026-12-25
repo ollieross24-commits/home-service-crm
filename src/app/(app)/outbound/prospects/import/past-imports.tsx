@@ -31,11 +31,11 @@ export function PastImports({ items, canUndo }: { items: Past[]; canUndo: boolea
       <CardHeader title="Earlier imports" />
       <ul className="divide-y divide-border">
         {items.map((i) => (
-          <li key={i.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3 text-[13.5px]">
+          <li key={i.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3 text-body">
             <span className="min-w-0 flex-1 basis-64">
               <span className="block break-words font-medium">{i.name}</span>
-              <span className="block text-[12.5px] text-muted-foreground">{[i.at, i.who, i.list ? `into ${i.list}` : null].filter(Boolean).join(", ")}</span>
-              <span className="block text-[12.5px]">{i.undone ? undoneWords(i.counts.added, i.counts.removed ?? 0) : importSummary(i.counts).join(", ")}</span>
+              <span className="block text-small text-muted-foreground">{[i.at, i.who, i.list ? `into ${i.list}` : null].filter(Boolean).join(", ")}</span>
+              <span className="block text-small">{i.undone ? undoneWords(i.counts.added, i.counts.removed ?? 0) : importSummary(i.counts).join(", ")}</span>
             </span>
             {canUndo && !i.undone && i.counts.added > 0 && (
               <Button

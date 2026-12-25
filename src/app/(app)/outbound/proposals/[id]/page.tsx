@@ -32,7 +32,7 @@ export default async function ProposalPage({ params, searchParams }: Props) {
   const actor = await requireOutboundPage(fresh ? "leads.edit" : "leads.view");
   if (!fresh && !uuid(id)) notFound();
   const back = (
-    <Link href="/outbound/proposals" className="mb-2 inline-flex items-center gap-1 text-[13px] text-muted-foreground hover:text-foreground">
+    <Link href="/outbound/proposals" className="mb-2 inline-flex items-center gap-1 text-small text-muted-foreground hover:text-foreground">
       <ChevronLeft className="size-4" /> Proposals
     </Link>
   );
@@ -54,14 +54,14 @@ export default async function ProposalPage({ params, searchParams }: Props) {
             </form>
           </CardBody>
           {rows.length === 0 ? (
-            <CardBody className="text-[13.5px] text-muted-foreground">{sp.q ? "No prospect matches that." : "Add a prospect first."}</CardBody>
+            <CardBody className="text-body text-muted-foreground">{sp.q ? "No prospect matches that." : "Add a prospect first."}</CardBody>
           ) : (
             <ul className="divide-y divide-border">
               {rows.slice(0, 12).map((p) => (
                 <li key={p.id}>
                   <Link href={`/outbound/proposals/new?prospect=${p.id}`} className="block px-5 py-3 hover:bg-surface-2/60">
-                    <span className="block text-[14px] font-medium">{p.company}</span>
-                    <span className="text-[12.5px] text-muted-foreground">{[p.contactName, p.city].filter(Boolean).join(", ") || "No contact name yet"}</span>
+                    <span className="block text-body font-medium">{p.company}</span>
+                    <span className="text-small text-muted-foreground">{[p.contactName, p.city].filter(Boolean).join(", ") || "No contact name yet"}</span>
                   </Link>
                 </li>
               ))}
@@ -87,8 +87,8 @@ export default async function ProposalPage({ params, searchParams }: Props) {
               {[...STARTS.map((s) => ({ key: s.key, name: s.name, what: s.what })), { key: "blank", name: "Blank", what: "Write it from nothing." }].map((s) => (
                 <li key={s.key}>
                   <Link href={to(s.key)} className="block px-5 py-3.5 hover:bg-surface-2/60">
-                    <span className="block text-[14px] font-medium">{s.name}</span>
-                    <span className="text-[12.5px] leading-5 text-muted-foreground">{s.what}</span>
+                    <span className="block text-body font-medium">{s.name}</span>
+                    <span className="text-small leading-5 text-muted-foreground">{s.what}</span>
                   </Link>
                 </li>
               ))}
@@ -97,12 +97,12 @@ export default async function ProposalPage({ params, searchParams }: Props) {
           <Card>
             <CardHeader title="Your templates" />
             {templates.length === 0 ? (
-              <CardBody className="text-[13.5px] text-muted-foreground">None yet. Save any proposal as a template to reuse its words and prices.</CardBody>
+              <CardBody className="text-body text-muted-foreground">None yet. Save any proposal as a template to reuse its words and prices.</CardBody>
             ) : (
               <ul className="divide-y divide-border">
                 {templates.map((t) => (
                   <li key={t.id} className="flex items-center gap-2 pr-3 hover:bg-surface-2/60">
-                    <Link href={to(t.id)} className="min-w-0 flex-1 truncate px-5 py-3.5 text-[14px] font-medium">
+                    <Link href={to(t.id)} className="min-w-0 flex-1 truncate px-5 py-3.5 text-body font-medium">
                       {t.name}
                     </Link>
                     <DeleteTemplate id={t.id} name={t.name} />

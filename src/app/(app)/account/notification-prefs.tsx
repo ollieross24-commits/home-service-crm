@@ -20,16 +20,16 @@ export function NotificationPrefs({ types, initial, emailConnected }: { types: N
       <div className="divide-y divide-border">
         {groups.map((g) => (
           <div key={g} className="px-5 py-3">
-            <p className="mb-1 text-[12px] font-semibold text-muted-foreground">{g}</p>
+            <p className="mb-1 text-caption font-semibold text-muted-foreground">{g}</p>
             {types
               .filter((t) => t.group === g)
               .map((t) => (
-                <div key={t.key} className="flex items-center gap-3 py-1.5 text-[14px]">
+                <div key={t.key} className="flex items-center gap-3 py-1.5 text-body">
                   <span className="min-w-0 flex-1">{t.label}</span>
-                  <label className="flex items-center gap-1.5 text-[12.5px] text-muted-foreground">
+                  <label className="flex items-center gap-1.5 text-small text-muted-foreground">
                     <Switch checked={prefs[t.key].inApp} onCheckedChange={(v) => set(t.key, "inApp", v)} aria-label={`${t.label}: in app`} /> In app
                   </label>
-                  <label className="flex items-center gap-1.5 text-[12.5px] text-muted-foreground">
+                  <label className="flex items-center gap-1.5 text-small text-muted-foreground">
                     <Switch checked={prefs[t.key].email} onCheckedChange={(v) => set(t.key, "email", v)} aria-label={`${t.label}: email`} /> Email
                   </label>
                 </div>

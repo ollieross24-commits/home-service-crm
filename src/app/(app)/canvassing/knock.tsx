@@ -45,7 +45,7 @@ const ago = (iso: string) => {
 export function KnockPill({ state, className }: { state: KnockState; className?: string }) {
   const k = KNOCK_STATE[state];
   return (
-    <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11.5px] font-semibold text-white", className)} style={{ background: k.color }}>
+    <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-caption font-semibold text-white", className)} style={{ background: k.color }}>
       {k.label}
     </span>
   );
@@ -78,7 +78,7 @@ export function StartKnockingDialog({ open, onOpenChange, onStarted }: { open: b
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent size="sm" title="Start knocking" description="Your time, streets and doors are logged until you stop. Your location is shared with the office while you knock.">
         <DialogBody>
-          <p className="text-[13px] font-medium">How long are you out?</p>
+          <p className="text-small font-medium">How long are you out?</p>
           <div className="grid grid-cols-3 gap-1.5" role="radiogroup" aria-label="Session length">
             {LENGTHS.map(([label, min]) => (
               <button
@@ -87,7 +87,7 @@ export function StartKnockingDialog({ open, onOpenChange, onStarted }: { open: b
                 role="radio"
                 aria-checked={planned === min}
                 onClick={() => setPlanned(min)}
-                className={cn("h-10 rounded-lg border text-[13.5px] font-medium", min === null && "col-span-2", planned === min ? "border-primary bg-primary-soft text-primary" : "border-border bg-surface hover:bg-surface-2")}
+                className={cn("h-10 rounded-lg border text-body font-medium", min === null && "col-span-2", planned === min ? "border-primary bg-primary-soft text-primary" : "border-border bg-surface hover:bg-surface-2")}
               >
                 {label}
               </button>
@@ -138,8 +138,8 @@ export function SessionChip({ s, onOpen }: { s: SessionStats; onOpen: () => void
         <span className="relative size-2.5 rounded-full bg-success" />
       </span>
       <span>
-        <span suppressHydrationWarning className="block font-mono text-[15px] font-semibold leading-tight tabular">{clock(ms)}</span>
-        <span suppressHydrationWarning className="block text-[11.5px] text-muted-foreground tabular">
+        <span suppressHydrationWarning className="block font-mono text-lead font-semibold leading-tight tabular">{clock(ms)}</span>
+        <span suppressHydrationWarning className="block text-caption text-muted-foreground tabular">
           {s.doors} door{s.doors === 1 ? "" : "s"} · {perHour(s.doors, ms)}/hr
         </span>
       </span>
@@ -154,9 +154,9 @@ export function SessionDialog({ s, currency, open, onOpenChange, onStopped }: { 
   const left = s.plannedMinutes ? s.plannedMinutes * 60_000 - ms : null;
   const stat = (label: string, value: string | number, sub?: string) => (
     <div className="rounded-lg bg-surface-2 px-3 py-2.5">
-      <p className="text-[12px] text-muted-foreground">{label}</p>
-      <p className="text-[20px] font-semibold leading-tight tabular">{value}</p>
-      {sub && <p className="text-[11.5px] text-muted-foreground tabular">{sub}</p>}
+      <p className="text-caption text-muted-foreground">{label}</p>
+      <p className="text-page font-semibold leading-tight tabular">{value}</p>
+      {sub && <p className="text-caption text-muted-foreground tabular">{sub}</p>}
     </div>
   );
   return (
@@ -167,7 +167,7 @@ export function SessionDialog({ s, currency, open, onOpenChange, onStopped }: { 
             <p className="font-mono text-[44px] font-semibold leading-none tracking-tight tabular" aria-label="Time knocking">
               {clock(ms)}
             </p>
-            <p className={cn("mt-1.5 text-[13px]", left !== null && left < 0 ? "font-medium text-warning" : "text-muted-foreground")}>
+            <p className={cn("mt-1.5 text-small", left !== null && left < 0 ? "font-medium text-warning-text" : "text-muted-foreground")}>
               {left === null ? "No set end" : left > 0 ? `${hoursLabel(Math.ceil(left / 60_000))} left` : `${hoursLabel(Math.ceil(-left / 60_000))} over your plan`}
             </p>
           </div>
@@ -177,7 +177,7 @@ export function SessionDialog({ s, currency, open, onOpenChange, onStopped }: { 
             {stat("Sales", s.sales, `${perHour(s.sales, ms)} an hour`)}
             {stat("Revenue", formatMoney(s.revenueCents, currency), "quoted while out")}
           </div>
-          <div className="space-y-1 text-[13px]">
+          <div className="space-y-1 text-small">
             <p>
               <span className="text-muted-foreground">On </span>
               <span className="font-medium">{s.street ?? "no street yet. Log a door to start"}</span>
@@ -213,7 +213,7 @@ export function SessionDialog({ s, currency, open, onOpenChange, onStopped }: { 
 }
 
 export function SessionsList({ sessions, me, manage }: { sessions: SessionStats[]; me: string; manage: boolean }) {
-  if (!sessions.length) return <p className="p-4 text-[13.5px] text-muted-foreground">No knocking sessions yet. Press Start knocking when you head out and your time, streets and doors per hour show up here.</p>;
+  if (!sessions.length) return <p className="p-4 text-body text-muted-foreground">No knocking sessions yet. Press Start knocking when you head out and your time, streets and doors per hour show up here.</p>;
   return (
     <ul className="divide-y divide-border">
       {sessions.map((s) => {
@@ -221,11 +221,11 @@ export function SessionsList({ sessions, me, manage }: { sessions: SessionStats[
         return (
           <li key={s.id} className="space-y-1.5 px-4 py-3">
             <div className="flex items-baseline justify-between gap-2">
-              <p className="text-[13.5px] font-semibold">
+              <p className="text-body font-semibold">
                 {manage ? (s.userId === me ? "You" : s.name) : shortDate(s.startedAt)}
-                {!s.endedAt && <span className="ml-2 rounded-full bg-success-soft px-1.5 py-0.5 text-[11px] font-medium text-success">Out now</span>}
+                {!s.endedAt && <span className="ml-2 rounded-full bg-success-soft px-1.5 py-0.5 text-micro font-medium text-success">Out now</span>}
               </p>
-              <p className="text-[12px] text-muted-foreground tabular">
+              <p className="text-caption text-muted-foreground tabular">
                 {manage && `${shortDate(s.startedAt)} · `}
                 {new Date(s.startedAt).toLocaleTimeString("en-CA", { hour: "numeric", minute: "2-digit" })} · {hoursLabel(s.minutes)}
               </p>
@@ -240,13 +240,13 @@ export function SessionsList({ sessions, me, manage }: { sessions: SessionStats[
                 ] as const
               ).map(([k, v]) => (
                 <div key={k} className="rounded-md bg-surface-2 py-1">
-                  <p className="text-[14px] font-semibold tabular">{v}</p>
-                  <p className="text-[10.5px] text-muted-foreground">{k}</p>
+                  <p className="text-body font-semibold tabular">{v}</p>
+                  <p className="text-micro text-muted-foreground">{k}</p>
                 </div>
               ))}
             </div>
             {(s.streets.length > 0 || s.territory) && (
-              <p className="truncate text-[12px] text-muted-foreground">
+              <p className="truncate text-caption text-muted-foreground">
                 {s.territory && <span className="font-medium text-foreground">{s.territory}</span>}
                 {s.territory && s.streets.length > 0 && " · "}
                 {s.streets.join(", ")}
@@ -285,7 +285,7 @@ export function TerritoryList({
   const [pending, start] = useTransition();
   if (!territories.length)
     return (
-      <p className="p-4 text-[13.5px] text-muted-foreground">
+      <p className="p-4 text-body text-muted-foreground">
         {manage ? "No territories yet. Press Territory, draw around the area on the map, then give it a name and a rep." : "You don't have a territory yet. Your manager assigns them; they'll show up here and on your map."}
       </p>
     );
@@ -299,16 +299,16 @@ export function TerritoryList({
             <div className="flex items-start gap-2.5">
               <span className="mt-1 size-3 shrink-0 rounded-[4px]" style={{ background: KNOCK_STATE[state].color }} aria-hidden />
               <div className="min-w-0 flex-1">
-                <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[14px] font-semibold">
+                <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-body font-semibold">
                   {t.name} <KnockPill state={state} />
                 </p>
-                <p className="text-[12.5px] text-muted-foreground">
+                <p className="text-small text-muted-foreground">
                   {t.assignedTo === me ? "Yours" : (t.assigneeName ?? "Unassigned")} · {d.total} door{d.total === 1 ? "" : "s"} logged{d.rest ? `, ${d.rest} resting` : ""}
                 </p>
-                <p className="text-[12.5px] text-muted-foreground">{restLine(t.lastWorkedAt)}</p>
+                <p className="text-small text-muted-foreground">{restLine(t.lastWorkedAt)}</p>
               </div>
             </div>
-            <div className="flex flex-wrap gap-1.5 [&_button]:h-7 [&_button]:px-2 [&_button]:text-[12.5px]">
+            <div className="flex flex-wrap gap-1.5 [&_button]:h-7 [&_button]:px-2 [&_button]:text-small">
               <Button size="sm" variant="secondary" onClick={() => onShow(t)}>
                 <Eye /> Show
               </Button>
@@ -375,7 +375,7 @@ export function TerritoryForm({ points, members, initial, onDone, onCancel }: { 
     <div className="space-y-3 border-b border-border bg-primary-soft/40 p-4">
       <div className="flex items-center gap-2">
         <MapPinned className="size-4 text-primary" aria-hidden />
-        <p className="flex-1 text-[13.5px] font-semibold">{editing ? `Edit ${initial.name}` : points.length < 3 ? "Draw the area on the map" : "New territory"}</p>
+        <p className="flex-1 text-body font-semibold">{editing ? `Edit ${initial.name}` : points.length < 3 ? "Draw the area on the map" : "New territory"}</p>
       </div>
       <Input aria-label="Territory name" placeholder="Name, e.g. Stratford east" value={name} onChange={(e) => setName(e.target.value)} />
       <Select aria-label="Assign to" value={assignedTo} onChange={(e) => setAssignedTo(e.target.value)}>
@@ -442,10 +442,10 @@ export function AreaTextPanel({ polygon, label, onDone, onCancel }: { polygon: [
     <div className="space-y-3 border-b border-border bg-primary-soft/40 p-4">
       <div className="flex items-center gap-2">
         <MessageSquareText className="size-4 text-primary" aria-hidden />
-        <p className="flex-1 text-[13.5px] font-semibold">{label ? `Text everyone in ${label}` : ready ? "Text everyone in this area" : "Draw the area on the map"}</p>
+        <p className="flex-1 text-body font-semibold">{label ? `Text everyone in ${label}` : ready ? "Text everyone in this area" : "Draw the area on the map"}</p>
       </div>
       {ready && (
-        <p className="flex items-start gap-2 text-[13px]" aria-live="polite">
+        <p className="flex items-start gap-2 text-small" aria-live="polite">
           <Users className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
           {!current ? (
             <span className="text-muted-foreground">Counting who lives here…</span>
@@ -455,14 +455,14 @@ export function AreaTextPanel({ polygon, label, onDone, onCancel }: { polygon: [
             <span>
               <span className="font-semibold">{current.reachable}</span> {current.reachable === 1 ? "person" : "people"} can be texted
               {current.skipped > 0 && <span className="text-muted-foreground">. {current.skipped} skipped (no mobile or no consent)</span>}
-              {current.sample.length > 0 && <span className="block text-[12px] text-muted-foreground">{current.sample.join(", ")}{current.reachable > current.sample.length ? "…" : ""}</span>}
+              {current.sample.length > 0 && <span className="block text-caption text-muted-foreground">{current.sample.join(", ")}{current.reachable > current.sample.length ? "…" : ""}</span>}
             </span>
           )}
         </p>
       )}
       <div>
         <Textarea aria-label="Message" rows={3} maxLength={300} value={body} onChange={(e) => setBody(e.target.value)} placeholder="Hi! We're washing windows on your street this Saturday. Reply YES for a free quote." />
-        <p className="mt-1 flex justify-between text-[11.5px] text-muted-foreground">
+        <p className="mt-1 flex justify-between text-caption text-muted-foreground">
           <span>“Reply STOP to opt out.” is added to the end.</span>
           <span className="tabular">{body.length}/300</span>
         </p>

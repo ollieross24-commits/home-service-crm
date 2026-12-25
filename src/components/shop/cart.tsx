@@ -51,7 +51,7 @@ export function CartLink({ shopId, slug }: { shopId: string; slug: string }) {
   const { items } = useCart(shopId);
   const n = items.reduce((s, i) => s + i.quantity, 0);
   return (
-    <Link href={`/shop/${slug}/cart`} prefetch={false} className="shrink-0 py-2 text-[15.5px] font-medium tabular-nums underline-offset-4 hover:underline">
+    <Link href={`/shop/${slug}/cart`} prefetch={false} className="shrink-0 py-2 text-lead font-medium tabular-nums underline-offset-4 hover:underline">
       Cart{n > 0 ? ` (${n})` : ""}
     </Link>
   );
@@ -87,7 +87,7 @@ export function Stepper({ value, max, onChange, label, disabled }: { value: numb
       <button type="button" aria-label="One less" disabled={disabled || value <= 1} onClick={() => onChange(value - 1)} className={`${b} rounded-l-md`}>
         <Minus aria-hidden />
       </button>
-      <span aria-live="polite" className="min-w-8 text-center text-[16px] tabular-nums">
+      <span aria-live="polite" className="min-w-8 text-center text-title tabular-nums">
         {value}
       </span>
       <button type="button" aria-label="One more" disabled={disabled || value >= max} onClick={() => onChange(value + 1)} className={`${b} rounded-r-md`}>
@@ -104,22 +104,22 @@ export function BuyButtons({ shopId, slug, product, browse, preview }: { shopId:
   const [n, setN] = useState(1);
   const [added, setAdded] = useState(false);
   const max = Math.min(MAX_EACH, product.left ?? MAX_EACH);
-  if (max < 1) return <p className="text-[17px] font-semibold">Sold out</p>;
+  if (max < 1) return <p className="text-heading font-semibold">Sold out</p>;
   const put = () => !preview && save(add(items, product.id, n, max, !!product.every));
   return (
     <div className="space-y-4">
       {!product.every && <Stepper value={n} max={max} onChange={setN} label={`How many of ${product.name}`} />}
       <div className="flex flex-wrap gap-2.5">
-        <Button size="lg" className="h-12 min-w-36 flex-1 text-[16px]" onClick={() => { put(); if (!preview) router.push(`/shop/${slug}/cart`); }}>
+        <Button size="lg" className="h-12 min-w-36 flex-1 text-title" onClick={() => { put(); if (!preview) router.push(`/shop/${slug}/cart`); }}>
           Buy now
         </Button>
         {browse && (
-          <Button size="lg" variant="secondary" className="h-12 min-w-36 flex-1 text-[16px]" onClick={() => { put(); setAdded(true); setN(1); }}>
+          <Button size="lg" variant="secondary" className="h-12 min-w-36 flex-1 text-title" onClick={() => { put(); setAdded(true); setN(1); }}>
             Add to cart
           </Button>
         )}
       </div>
-      <p role="status" className="min-h-6 text-[15px]">
+      <p role="status" className="min-h-6 text-lead">
         {added && (
           <>
             It&apos;s in your cart.{" "}

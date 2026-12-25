@@ -53,12 +53,12 @@ export function SignForm({
   const [pending, start] = useTransition();
   return (
     <div className="space-y-5 rounded-lg border border-border bg-surface p-4 sm:p-6">
-      <h2 className="text-[17px] font-semibold">{title}</h2>
+      <h2 className="text-heading font-semibold">{title}</h2>
       {minor && (
         <div className="space-y-3 rounded-md border border-border bg-muted/40 p-4">
           <div>
-            <p className="text-[14px] font-medium">Step 1: parent or guardian co-signer</p>
-            <p className="text-[12.5px] text-muted-foreground">An adult with legal authority over the employee signs first.</p>
+            <p className="text-body font-medium">Step 1: parent or guardian co-signer</p>
+            <p className="text-small text-muted-foreground">An adult with legal authority over the employee signs first.</p>
           </div>
           <Field label="Parent or guardian's full name" required>
             <Input value={gname} onChange={(e) => setGname(e.target.value)} autoComplete="off" />
@@ -67,20 +67,20 @@ export function SignForm({
         </div>
       )}
       <div className="space-y-3">
-        {minor && <p className="text-[14px] font-medium">Step 2: {signerLabel}</p>}
+        {minor && <p className="text-body font-medium">Step 2: {signerLabel}</p>}
         <Field label={minor ? "Employee's full name" : "Your full name"} required>
-          <Input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" className="h-11 text-[16px]" />
+          <Input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" className="h-11 text-title" />
         </Field>
         <SignaturePad ref={pad} printName={printName} label={printName ? "Print your name" : undefined} />
       </div>
-      <label className="flex items-start gap-2 text-[13.5px]">
+      <label className="flex items-start gap-2 text-body">
         <Checkbox checked={agree} onCheckedChange={(v) => setAgree(v === true)} className="mt-0.5" />
         <span>{agreeText}</span>
       </label>
       {err && <Alert tone="danger">{err}</Alert>}
       <Button
         size="lg"
-        className="h-12 w-full text-[16px]"
+        className="h-12 w-full text-title"
         loading={pending}
         onClick={() => {
           if (minor) {

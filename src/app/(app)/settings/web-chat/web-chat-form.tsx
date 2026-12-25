@@ -43,7 +43,7 @@ export function WebChatForm({ initial, canEdit, name, code, link }: { initial: V
               <Field label="First message while you're closed">
                 <Textarea rows={2} value={v.away} onChange={(e) => set({ away: e.target.value })} maxLength={300} />
               </Field>
-              <p className="text-[12.5px] text-muted-foreground">
+              <p className="text-small text-muted-foreground">
                 Open and closed follow your <Link href="/settings/hours" className="text-primary hover:underline">hours and holidays</Link>.
               </p>
               <div className="flex flex-wrap gap-4">
@@ -61,10 +61,10 @@ export function WebChatForm({ initial, canEdit, name, code, link }: { initial: V
             <div aria-hidden="true" className={cn("flex flex-col justify-end gap-3 self-start", v.side === "left" ? "items-start" : "items-end")}>
               <div className="w-full overflow-hidden rounded-xl border border-border bg-surface">
                 <div className="px-3.5 py-2.5" style={fill}>
-                  <p className="truncate text-[14px] font-semibold">{v.title || "Title"}</p>
-                  <p className="truncate text-[12px] opacity-90">{name}</p>
+                  <p className="truncate text-body font-semibold">{v.title || "Title"}</p>
+                  <p className="truncate text-caption opacity-90">{name}</p>
                 </div>
-                <div className="space-y-2 p-3 text-[13px]">
+                <div className="space-y-2 p-3 text-small">
                   <p className="w-fit max-w-[88%] break-words rounded-xl rounded-bl-sm bg-surface-2 px-3 py-1.5">{v.greeting}</p>
                   <p className="ml-auto w-fit max-w-[88%] rounded-xl rounded-br-sm px-3 py-1.5" style={fill}>Do you have time this week?</p>
                 </div>

@@ -98,7 +98,7 @@ test("lead → estimate → customer accepts online with signature and books a t
   await cust.mouse.up();
   await cust.getByText("I accept this estimate").click();
   await cust.getByRole("button", { name: "Accept & request this time" }).click();
-  await expect(cust.getByText("Thank you — this estimate is accepted.")).toBeVisible();
+  await expect(cust.getByText("Thank you, this estimate is accepted")).toBeVisible();
   // Asking for a time isn't booking it: they're told the company will reach out.
   await expect(cust.getByText(/will reach out to confirm that time/)).toBeVisible();
   await ctx.close();

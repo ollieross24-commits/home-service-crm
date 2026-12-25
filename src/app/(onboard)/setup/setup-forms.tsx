@@ -144,10 +144,10 @@ function Flow({ signedIn, defaultEmail }: { signedIn: boolean; defaultEmail?: st
 
   const screen = (s: Step, title: string, sub: ReactNode, body: ReactNode) => (
     <section data-step={s} hidden={step !== s} aria-labelledby={`q-${s}`} className={cn(step === s && (dir === 1 ? "ob-in-fwd" : "ob-in-back"))}>
-      <h1 id={`q-${s}`} className="text-[26px] font-semibold leading-tight tracking-tight text-balance">
+      <h1 id={`q-${s}`} className="text-figure font-semibold leading-tight tracking-tight text-balance">
         {title}
       </h1>
-      {sub && <p className="mt-2 text-[14.5px] leading-relaxed text-muted-foreground">{sub}</p>}
+      {sub && <p className="mt-2 text-lead leading-relaxed text-muted-foreground">{sub}</p>}
       <div className="mt-7">{body}</div>
     </section>
   );
@@ -179,7 +179,7 @@ function Flow({ signedIn, defaultEmail }: { signedIn: boolean; defaultEmail?: st
         </div>
         {(step === "team" || step === "goal") && (
           // These two only tune the setup; nobody has to answer them.
-          <button type="button" onClick={() => go(steps[at + 1], 1)} className="shrink-0 rounded-md px-2 py-1.5 text-[14px] font-medium text-muted-foreground hover:bg-surface-2 hover:text-foreground">
+          <button type="button" onClick={() => go(steps[at + 1], 1)} className="shrink-0 rounded-md px-2 py-1.5 text-body font-medium text-muted-foreground hover:bg-surface-2 hover:text-foreground">
             Skip
           </button>
         )}
@@ -196,7 +196,7 @@ function Flow({ signedIn, defaultEmail }: { signedIn: boolean; defaultEmail?: st
             {INDUSTRIES.map((i) => (
               <Choice key={i.key} type="checkbox" name="industries[]" value={i.key} checked={trades.includes(i.key)} onChange={() => toggleTrade(i.key)} icon={TRADE_ICON[i.key]} title={i.label} note={i.description} />
             ))}
-            <p className="pt-3 text-center text-[13.5px] text-muted-foreground">
+            <p className="pt-3 text-center text-body text-muted-foreground">
               Already have an account?{" "}
               <Link href="/login" className="font-medium text-primary hover:underline">
                 Sign in
@@ -213,12 +213,12 @@ function Flow({ signedIn, defaultEmail }: { signedIn: boolean; defaultEmail?: st
             <div className="space-y-5">
               {serviceTrades.map((t) => (
                 <fieldset key={t}>
-                  {serviceTrades.length > 1 && <legend className="mb-2 text-[13px] font-semibold uppercase tracking-wide text-muted-foreground">{INDUSTRIES.find((i) => i.key === t)?.label}</legend>}
+                  {serviceTrades.length > 1 && <legend className="mb-2 text-small font-semibold uppercase tracking-wide text-muted-foreground">{INDUSTRIES.find((i) => i.key === t)?.label}</legend>}
                   <div className="flex flex-wrap gap-2.5">
                     {TRADE_SERVICES[t].map((s) => {
                       const on = services.includes(s);
                       return (
-                        <label key={s} className={cn("ob-press relative inline-flex min-h-12 cursor-pointer items-center gap-2 rounded-full border-2 px-4 text-[15px] font-medium transition-colors", on ? "border-primary bg-primary-soft text-primary-soft-foreground" : "border-border bg-surface hover:border-border-strong", "has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary/40")}>
+                        <label key={s} className={cn("ob-press relative inline-flex min-h-12 cursor-pointer items-center gap-2 rounded-full border-2 px-4 text-lead font-medium transition-colors", on ? "border-primary bg-primary-soft text-primary-soft-foreground" : "border-border bg-surface hover:border-border-strong", "has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary/40")}>
                           <input type="checkbox" name="services[]" value={s} checked={on} onChange={() => setServices((cur) => (on ? cur.filter((x) => x !== s) : [...cur, s]))} className="peer absolute inset-0 size-full cursor-pointer appearance-none rounded-full opacity-0" />
                           <span className={cn("grid size-5 place-items-center rounded-full transition-colors", on ? "bg-primary text-primary-foreground" : "border border-border-strong")} aria-hidden>
                             {on && <Check className="size-3.5" strokeWidth={3} />}
@@ -241,7 +241,7 @@ function Flow({ signedIn, defaultEmail }: { signedIn: boolean; defaultEmail?: st
             <div className="space-y-6">
               {serviceTrades.includes("holiday_lighting") && <Pick name="lightingMode" q={TRADE_QUESTIONS.holiday_lighting} value={answers.lightingMode} onChange={(v) => setAnswers((a) => ({ ...a, lightingMode: v }))} />}
               {serviceTrades.includes("bin_cleaning") && (
-                <TextField name="binArea" label={TRADE_QUESTIONS.bin_cleaning.label} hint={TRADE_QUESTIONS.bin_cleaning.hint} placeholder="e.g. Charlottetown" className="[&_input]:h-12 [&_input]:text-[16px]" />
+                <TextField name="binArea" label={TRADE_QUESTIONS.bin_cleaning.label} hint={TRADE_QUESTIONS.bin_cleaning.hint} placeholder="e.g. Charlottetown" className="[&_input]:h-12 [&_input]:text-title" />
               )}
               {serviceTrades.includes("car_detailing") && <Pick name="detailingMode" q={TRADE_QUESTIONS.car_detailing} value={answers.detailingMode} onChange={(v) => setAnswers((a) => ({ ...a, detailingMode: v }))} />}
             </div>,
@@ -275,8 +275,8 @@ function Flow({ signedIn, defaultEmail }: { signedIn: boolean; defaultEmail?: st
           "What's your business called?",
           "It goes on your quotes, invoices and booking page.",
           <div className="space-y-4">
-            <TextField name="name" label="Business name" value={name} onChange={(e) => setName(e.target.value)} autoComplete="organization" placeholder="e.g. Harbourside Window Co." className="[&_input]:h-12 [&_input]:text-[16px]" />
-            <TextField name="phone" label="Business phone (optional)" type="tel" autoComplete="tel" className="[&_input]:h-12 [&_input]:text-[16px]" />
+            <TextField name="name" label="Business name" value={name} onChange={(e) => setName(e.target.value)} autoComplete="organization" placeholder="e.g. Harbourside Window Co." className="[&_input]:h-12 [&_input]:text-title" />
+            <TextField name="phone" label="Business phone (optional)" type="tel" autoComplete="tel" className="[&_input]:h-12 [&_input]:text-title" />
           </div>,
         )}
 
@@ -301,7 +301,7 @@ function Flow({ signedIn, defaultEmail }: { signedIn: boolean; defaultEmail?: st
                 ))}
               </SelectField>
             ) : (
-              <p className="text-[13.5px] text-muted-foreground">
+              <p className="text-body text-muted-foreground">
                 Time zone: {tzLabel}.{" "}
                 <button type="button" onClick={() => setTzOpen(true)} className="font-medium text-primary hover:underline">
                   Change
@@ -325,7 +325,7 @@ function Flow({ signedIn, defaultEmail }: { signedIn: boolean; defaultEmail?: st
               `Sales tax for ${regionName}`,
               ...(service ? ["Statutory holidays marked as closed days", `Your first week, starting with “${firstStep.title.toLowerCase()}”`] : ["Lead stages for finding new locations"]),
             ].map((line, i) => (
-              <li key={line} className={cn("flex items-start gap-3 py-3.5 text-[15.5px]", step === "plan" && "ob-tick")} style={{ animationDelay: `${150 + i * 140}ms` }}>
+              <li key={line} className={cn("flex items-start gap-3 py-3.5 text-lead", step === "plan" && "ob-tick")} style={{ animationDelay: `${150 + i * 140}ms` }}>
                 <span className="grid size-7 shrink-0 place-items-center rounded-full bg-success text-white" aria-hidden>
                   <Check className="size-4" strokeWidth={3} />
                 </span>
@@ -340,7 +340,7 @@ function Flow({ signedIn, defaultEmail }: { signedIn: boolean; defaultEmail?: st
             "account",
             "Save your setup",
             `Create your login. Squall is free for 14 days, no card needed. After that it's from ${formatMoney(service ? SQUALL_PLANS[0].cents : SQUALL_PLANS[3].cents, region.country === "US" ? "USD" : "CAD", { showCents: false })} a month.`,
-            <div className="space-y-4 [&_input]:h-12 [&_input]:text-[16px]">
+            <div className="space-y-4 [&_input]:h-12 [&_input]:text-title">
               <TextField name="ownerName" label="Your name" autoComplete="name" />
               <TextField name="ownerEmail" label="Email" type="email" autoComplete="email" defaultValue={defaultEmail} />
               <TextField name="password" label="Password" type="password" autoComplete="new-password" hint="At least 10 characters." />
@@ -351,22 +351,22 @@ function Flow({ signedIn, defaultEmail }: { signedIn: boolean; defaultEmail?: st
 
       <footer className="sticky bottom-0 -mx-4 border-t border-border bg-background/95 px-4 pb-[max(env(safe-area-inset-bottom),16px)] pt-3 backdrop-blur sm:-mx-6 sm:border-0 sm:px-6">
         {problem && (
-          <p role="alert" className="mb-3 text-[14px] font-medium text-danger">
+          <p role="alert" className="mb-3 text-body font-medium text-danger">
             {problem}
           </p>
         )}
         {last && <FormError />}
         {last ? (
-          <SubmitButton size="lg" className="ob-press h-12 w-full text-[16px]">
+          <SubmitButton size="lg" className="ob-press h-12 w-full text-title">
             {signedIn ? "Open Squall" : "Create account"}
           </SubmitButton>
         ) : step === "kind" || step === "team" || step === "goal" ? (
           // Picking an answer only selects it; Continue moves on.
-          <Button type="button" size="lg" className="ob-press h-12 w-full text-[16px]" onClick={next} disabled={(step === "team" && !team) || (step === "goal" && !goal)}>
+          <Button type="button" size="lg" className="ob-press h-12 w-full text-title" onClick={next} disabled={(step === "team" && !team) || (step === "goal" && !goal)}>
             Continue
           </Button>
         ) : (
-          <Button type="button" size="lg" className="ob-press h-12 w-full text-[16px]" onClick={next}>
+          <Button type="button" size="lg" className="ob-press h-12 w-full text-title" onClick={next}>
             {step === "plan" ? "Save my setup" : "Continue"}
           </Button>
         )}
@@ -379,10 +379,10 @@ function Flow({ signedIn, defaultEmail }: { signedIn: boolean; defaultEmail?: st
 function Pick({ name, q, value, onChange }: { name: string; q: { label: string; options: readonly (readonly [string, string])[] }; value?: string; onChange: (v: string) => void }) {
   return (
     <fieldset>
-      <legend className="mb-2.5 text-[15px] font-semibold">{q.label}</legend>
+      <legend className="mb-2.5 text-lead font-semibold">{q.label}</legend>
       <div className="flex flex-wrap gap-2.5">
         {q.options.map(([v, l]) => (
-          <label key={v} className={cn("ob-press relative inline-flex min-h-12 cursor-pointer items-center rounded-full border-2 px-4 text-[15px] font-medium transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary/40", value === v ? "border-primary bg-primary-soft text-primary-soft-foreground" : "border-border bg-surface hover:border-border-strong")}>
+          <label key={v} className={cn("ob-press relative inline-flex min-h-12 cursor-pointer items-center rounded-full border-2 px-4 text-lead font-medium transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary/40", value === v ? "border-primary bg-primary-soft text-primary-soft-foreground" : "border-border bg-surface hover:border-border-strong")}>
             <input type="radio" name={name} value={v} checked={value === v} onChange={() => onChange(v)} className="absolute inset-0 size-full cursor-pointer appearance-none rounded-full opacity-0" />
             {l}
           </label>
@@ -406,8 +406,8 @@ function Choice({ type, name, value, checked, onChange, icon: Icon, title, note,
         <Icon className="size-5.5" />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-[16px] font-semibold">{title}</span>
-        {note && <span className="mt-0.5 block text-[13.5px] leading-snug text-muted-foreground">{note}</span>}
+        <span className="block text-title font-semibold">{title}</span>
+        {note && <span className="mt-0.5 block text-body leading-snug text-muted-foreground">{note}</span>}
       </span>
     </label>
   );

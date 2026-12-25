@@ -38,7 +38,7 @@ export default async function PlanSettings() {
     <div className="space-y-5">
       <Card>
         <CardHeader title="Your plan" actions={<Badge tone={tone}>{label}</Badge>} />
-        <CardBody className="space-y-4 text-[13.5px]">
+        <CardBody className="space-y-4 text-body">
           {p.free ? (
             <p>This business isn&apos;t charged for Squall.</p>
           ) : p.status === "addon" ? (
@@ -48,9 +48,9 @@ export default async function PlanSettings() {
           ) : (
             <>
               <div>
-                <p className="text-[22px] font-semibold tracking-tight">{p.plan.name}</p>
+                <p className="text-page font-semibold tracking-tight">{p.plan.name}</p>
                 <p>
-                  <span className="text-[17px] font-semibold tabular">{formatMoney(price, "CAD", { showCents: false })}</span>
+                  <span className="text-heading font-semibold tabular">{formatMoney(price, "CAD", { showCents: false })}</span>
                   <span className="text-muted-foreground"> a month</span>
                   {p.discountPercent ? (
                     <span className="text-muted-foreground">
@@ -100,10 +100,10 @@ export default async function PlanSettings() {
       {!p.client && (
       <section aria-labelledby="plans" className="space-y-3">
         <div>
-          <h2 id="plans" className="text-[15px] font-semibold">
+          <h2 id="plans" className="text-lead font-semibold">
             Plans
           </h2>
-          <p className="text-[13px] text-muted-foreground">Service plans follow how many people are active on your team, so you never pay for seats you don&apos;t use. Vending-only businesses pay one flat price.</p>
+          <p className="text-small text-muted-foreground">Service plans follow how many people are active on your team, so you never pay for seats you don&apos;t use. Vending-only businesses pay one flat price.</p>
         </div>
         <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {p.plans.map((x) => (
@@ -113,11 +113,11 @@ export default async function PlanSettings() {
                 {x.current && !p.free && p.status !== "addon" && <Badge tone="primary">Your plan</Badge>}
               </div>
               <p className="mt-1">
-                <span className="text-[20px] font-semibold tabular">{formatMoney(x.cents, "CAD", { showCents: false })}</span>
-                <span className="text-[13px] text-muted-foreground"> /month</span>
+                <span className="text-page font-semibold tabular">{formatMoney(x.cents, "CAD", { showCents: false })}</span>
+                <span className="text-small text-muted-foreground"> /month</span>
               </p>
-              <p className="text-[13px] text-muted-foreground">{x.people}</p>
-              <ul className="mt-3 space-y-1 text-[13px]">
+              <p className="text-small text-muted-foreground">{x.people}</p>
+              <ul className="mt-3 space-y-1 text-small">
                 {x.includes.map((f) => (
                   <li key={f} className="flex gap-1.5">
                     <Check className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden />
@@ -125,12 +125,12 @@ export default async function PlanSettings() {
                   </li>
                 ))}
               </ul>
-              {!x.current && !p.free && p.status !== "addon" && (owner && x.choosable ? <ChoosePlanButton planKey={x.key} name={x.name.replace(/^Service · /, "")} /> : <p className="mt-3 text-[12.5px] text-muted-foreground">{x.choosable ? x.howTo : x.key === "squall_vending" || p.plan.key === "squall_vending" ? x.howTo : "Your team is too big for this plan."}</p>)}
+              {!x.current && !p.free && p.status !== "addon" && (owner && x.choosable ? <ChoosePlanButton planKey={x.key} name={x.name.replace(/^Service · /, "")} /> : <p className="mt-3 text-small text-muted-foreground">{x.choosable ? x.howTo : x.key === "squall_vending" || p.plan.key === "squall_vending" ? x.howTo : "Your team is too big for this plan."}</p>)}
             </li>
           ))}
         </ul>
         {owner && (
-          <p className="text-[13px]">
+          <p className="text-small">
             Pick any service plan your team fits in. If your team grows past it, it moves up to the next plan by itself. To manage people, go to{" "}
             <Link href="/team" className="text-primary hover:underline">
               Team

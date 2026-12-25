@@ -100,7 +100,7 @@ export function HostedForm({ form, embed, page, sent, error }: { form: F; embed:
           ) : (
             <form onSubmit={submit} className="space-y-3" noValidate>
               {embed && s.title && <h2 className="text-lg font-semibold">{s.title}</h2>}
-              {embed && s.intro && <p className="text-[13.5px] text-muted-foreground">{s.intro}</p>}
+              {embed && s.intro && <p className="text-body text-muted-foreground">{s.intro}</p>}
               {message && <Alert tone="danger">{message}</Alert>}
               <div aria-hidden className="absolute -left-[9999px] h-0 overflow-hidden">
                 <input type="text" name="_gotcha" tabIndex={-1} autoComplete="off" />
@@ -129,15 +129,15 @@ export function HostedForm({ form, embed, page, sent, error }: { form: F; embed:
                 if (f.type === "checkboxes")
                   return (
                     <fieldset key={f.id}>
-                      <legend className="mb-1.5 text-[13.5px] font-medium">{label}</legend>
+                      <legend className="mb-1.5 text-body font-medium">{label}</legend>
                       <div className="grid gap-1.5 sm:grid-cols-2">
                         {(f.options ?? []).map((o) => (
-                          <label key={o} className="flex items-center gap-2 text-[14px]">
+                          <label key={o} className="flex items-center gap-2 text-body">
                             <input type="checkbox" name={f.id} value={o} className="size-4 accent-[var(--primary)]" /> {o}
                           </label>
                         ))}
                       </div>
-                      {err && <p className="mt-1 text-[12.5px] text-danger">{err}</p>}
+                      {err && <p className="mt-1 text-small text-danger">{err}</p>}
                     </fieldset>
                   );
                 return (
@@ -166,7 +166,7 @@ export function HostedForm({ form, embed, page, sent, error }: { form: F; embed:
                 );
               })}
               {s.askConsent && (
-                <label className="flex items-start gap-2 text-[13px] text-muted-foreground">
+                <label className="flex items-start gap-2 text-small text-muted-foreground">
                   <input type="checkbox" name="_consent" value="yes" className="mt-0.5 size-4 accent-[var(--primary)]" />
                   <span>Yes, {form.orgName} may send me occasional offers and reminders by email or text. I can unsubscribe at any time.</span>
                 </label>
@@ -207,7 +207,7 @@ function PhotoPicker({ field, label, error, photos, onChange, onProblem }: { fie
   }
   return (
     <fieldset>
-      <legend className="mb-1.5 text-[13.5px] font-medium">{label}</legend>
+      <legend className="mb-1.5 text-body font-medium">{label}</legend>
       <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
         {photos.map((p, i) => (
           <div key={p.key} className="relative aspect-square overflow-hidden rounded-lg border border-border bg-surface-2">
@@ -227,15 +227,15 @@ function PhotoPicker({ field, label, error, photos, onChange, onProblem }: { fie
           </div>
         ))}
         {photos.length < MAX_PHOTOS && (
-          <label htmlFor={id} className="flex aspect-square cursor-pointer flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed border-border-strong text-center text-[12.5px] font-medium text-muted-foreground hover:border-primary hover:text-foreground has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring">
+          <label htmlFor={id} className="flex aspect-square cursor-pointer flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed border-border-strong text-center text-small font-medium text-muted-foreground hover:border-primary hover:text-foreground has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring">
             <Camera className="size-6" aria-hidden />
             {working ? "Adding…" : photos.length ? "Add more" : "Add photos"}
             <input ref={input} id={id} type="file" accept="image/*,.heic,.heif" multiple className="sr-only" onChange={(e) => add(e.target.files)} disabled={working} aria-invalid={!!error} aria-label={`${field.label}: add photos`} />
           </label>
         )}
       </div>
-      <p className="mt-1.5 text-[12.5px] text-muted-foreground">{photos.length ? `${photos.length} of ${MAX_PHOTOS}` : `Up to ${MAX_PHOTOS}. Take them now or pick from your phone.`}</p>
-      {error && <p className="mt-1 text-[12.5px] text-danger">{error}</p>}
+      <p className="mt-1.5 text-small text-muted-foreground">{photos.length ? `${photos.length} of ${MAX_PHOTOS}` : `Up to ${MAX_PHOTOS}. Take them now or pick from your phone.`}</p>
+      {error && <p className="mt-1 text-small text-danger">{error}</p>}
     </fieldset>
   );
 }

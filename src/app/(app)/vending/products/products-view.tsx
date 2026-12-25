@@ -54,7 +54,7 @@ export function ProductsView({ rows, canManage }: { rows: Row[]; canManage: bool
               <TR key={r.id} className={r.active ? "" : "opacity-50"}>
                 <TD>
                   <span className="font-medium">{r.name}</span>
-                  {r.category && <span className="ml-1.5 text-[12px] text-muted-foreground">{r.category}</span>}
+                  {r.category && <span className="ml-1.5 text-caption text-muted-foreground">{r.category}</span>}
                   {!r.active && <Badge className="ml-1.5">inactive</Badge>}
                 </TD>
                 <TD className="text-right tabular">{formatMoney(r.unitCostCents)}</TD>
@@ -101,7 +101,7 @@ export function ProductsView({ rows, canManage }: { rows: Row[]; canManage: bool
                   <TextField name="reorderPoint" label="Reorder when warehouse has" type="number" min={0} defaultValue={e?.reorderPoint ?? 0} />
                 </div>
                 {e && (
-                  <label className="flex items-center gap-2 text-[13.5px]">
+                  <label className="flex items-center gap-2 text-body">
                     <Checkbox name="active" defaultChecked={e.active} /> Active
                   </label>
                 )}

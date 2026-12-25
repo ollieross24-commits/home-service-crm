@@ -19,7 +19,7 @@ export function DeleteBusiness({ name, platformOwner }: { name: string; platform
   return (
     <Card className="border-danger/40">
       <CardHeader title="Delete this business" description="Removes every customer, lead, job, estimate, invoice, payment record, file and message in this business, and everyone's access to it. This can't be undone." />
-      <CardBody className="space-y-3 text-[13.5px]">
+      <CardBody className="space-y-3 text-body">
         <p>
           Your Squall subscription stops right away. Download what you need to keep first:{" "}
           {EXPORTS.map((e, n) => (

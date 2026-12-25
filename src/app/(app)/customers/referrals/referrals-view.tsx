@@ -41,7 +41,7 @@ export function ReferralsView({ enabled, reward, totals, referrers, canSettings,
       <Card>
         <CardHeader title="Refer a neighbour" description="When on, each customer's private page gets a personal link to share. Whoever uses it lands on your quote form and shows up here, credited to them. Squall never texts or emails the customer who referred." actions={<Gift className="size-5 text-muted-foreground" aria-hidden />} />
         <CardBody className="space-y-3">
-          <label className="flex items-center gap-2 text-[14px] font-medium">
+          <label className="flex items-center gap-2 text-body font-medium">
             <Switch
               checked={on}
               disabled={!canSettings || pending}
@@ -83,27 +83,27 @@ export function ReferralsView({ enabled, reward, totals, referrers, canSettings,
               <li key={r.id}>
                 <Card>
                   <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-3">
-                    <Link href={`/customers/${r.id}`} className="text-[15px] font-semibold hover:underline">
+                    <Link href={`/customers/${r.id}`} className="text-lead font-semibold hover:underline">
                       {r.name}
                     </Link>
-                    <span className="text-[13px] text-muted-foreground">
+                    <span className="text-small text-muted-foreground">
                       {r.customers.length + r.waiting.length} referred
                     </span>
-                    {owed > 0 && <span className="rounded-full bg-warning-soft px-2 py-0.5 text-[12px] font-medium text-[color:oklch(0.5_0.12_60)] dark:text-warning">{owed === 1 ? "1 thank-you owed" : `${owed} thank-yous owed`}</span>}
+                    {owed > 0 && <span className="rounded-full bg-warning-soft px-2 py-0.5 text-caption font-medium text-warning-text">{owed === 1 ? "1 thank-you owed" : `${owed} thank-yous owed`}</span>}
                   </div>
                   <ul className="divide-y divide-border">
                     {r.customers.map((c) => (
-                      <li key={c.id} className="flex flex-wrap items-center gap-3 px-4 py-2.5 text-[13.5px]">
+                      <li key={c.id} className="flex flex-wrap items-center gap-3 px-4 py-2.5 text-body">
                         <span className="min-w-0 flex-1">
                           <Link href={`/customers/${c.id}`} className="font-medium hover:underline">
                             {c.name}
                           </Link>
-                          <span className="block text-[12.5px] text-muted-foreground">
+                          <span className="block text-small text-muted-foreground">
                             {c.won ? "Customer, finished a job" : "Customer, no finished job yet"} · {formatDistanceToNow(new Date(c.at), { addSuffix: true })}
                           </span>
                         </span>
                         {c.rewarded ? (
-                          <button type="button" disabled={!canMark || pending} onClick={() => mark(c.id, false)} className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[12.5px] text-success hover:bg-surface-2">
+                          <button type="button" disabled={!canMark || pending} onClick={() => mark(c.id, false)} className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-small text-success hover:bg-surface-2">
                             <Check className="size-3.5" aria-hidden /> Thanked
                           </button>
                         ) : c.won && canMark ? (
@@ -114,11 +114,11 @@ export function ReferralsView({ enabled, reward, totals, referrers, canSettings,
                       </li>
                     ))}
                     {r.waiting.map((w) => (
-                      <li key={w.id} className="px-4 py-2.5 text-[13.5px]">
+                      <li key={w.id} className="px-4 py-2.5 text-body">
                         <Link href={`/leads/${w.id}`} className="font-medium hover:underline">
                           {w.name}
                         </Link>
-                        <span className="block text-[12.5px] text-muted-foreground">New lead, not a customer yet · {formatDistanceToNow(new Date(w.at), { addSuffix: true })}</span>
+                        <span className="block text-small text-muted-foreground">New lead, not a customer yet · {formatDistanceToNow(new Date(w.at), { addSuffix: true })}</span>
                       </li>
                     ))}
                   </ul>
@@ -135,8 +135,8 @@ export function ReferralsView({ enabled, reward, totals, referrers, canSettings,
 function Stat({ label, value, tone }: { label: string; value: number; tone?: "warn" }) {
   return (
     <div className={tone === "warn" ? "rounded-xl border border-warning/40 bg-warning-soft p-3.5" : "rounded-xl border border-border bg-surface p-3.5"}>
-      <p className="text-[22px] font-semibold leading-tight tabular">{value}</p>
-      <p className="text-[12.5px] text-muted-foreground">{label}</p>
+      <p className="text-small text-muted-foreground">{label}</p>
+      <p className="mt-1 text-page font-semibold leading-tight tabular">{value}</p>
     </div>
   );
 }

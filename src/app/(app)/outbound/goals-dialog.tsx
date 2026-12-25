@@ -40,14 +40,14 @@ function Sheet({ rows, onDone }: { rows: Row[]; onDone: () => void }) {
         }}
       >
         <DialogBody>
-          <div className="grid grid-cols-3 items-end gap-3 text-[12.5px] text-muted-foreground" aria-hidden>
+          <div className="grid grid-cols-3 items-end gap-3 text-small text-muted-foreground" aria-hidden>
             {COLUMNS.map((c) => (
               <span key={c.key}>{c.label}</span>
             ))}
           </div>
           {v.map((r, i) => (
             <fieldset key={r.userId} className="mt-0">
-              <legend className="mb-1.5 text-[13.5px] font-medium">{r.name}</legend>
+              <legend className="mb-1.5 text-body font-medium">{r.name}</legend>
               <div className="grid grid-cols-3 gap-3">
                 {COLUMNS.map((c) => (
                   <Input

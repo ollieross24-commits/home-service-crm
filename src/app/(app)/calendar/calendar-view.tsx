@@ -64,7 +64,7 @@ type Props = {
 
 /** The forecast for a booked job, unless it's done. */
 const jobWx = (p: Pick<Props, "weather">, j: Job) => (j.status === "completed" ? undefined : p.weather?.jobs[j.id]);
-const WATCH_TEXT = "text-[color:oklch(0.5_0.12_60)] dark:text-warning";
+const WATCH_TEXT = "text-warning-text";
 
 const SLOT_PX = 22; // per 30 minutes
 
@@ -222,7 +222,7 @@ export function CalendarView(p: Props) {
             <ChevronRight />
           </Link>
         </div>
-        <h1 className="mr-auto text-[18px] font-semibold tracking-tight">
+        <h1 className="mr-auto text-heading font-semibold tracking-tight">
           {p.view === "day" ? (
             <>
               <span className="sm:hidden">{format(new Date(`${p.anchor}T12:00:00Z`), "EEE, MMM d")}</span>
@@ -241,7 +241,7 @@ export function CalendarView(p: Props) {
           <Search className="pointer-events-none absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
           <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter jobs" className="w-44 pl-8" aria-label="Filter jobs" />
         </div>
-        <select value={person} onChange={(e) => setPerson(e.target.value)} className="hidden h-9 rounded-md border border-border-strong bg-surface px-2 text-[13.5px] sm:block" aria-label="Filter by person">
+        <select value={person} onChange={(e) => setPerson(e.target.value)} className="hidden h-9 rounded-md border border-border-strong bg-surface px-2 text-body sm:block" aria-label="Filter by person">
           <option value="">Everyone</option>
           <option value="none">Unassigned</option>
           {p.members.map((m) => (
@@ -252,7 +252,7 @@ export function CalendarView(p: Props) {
         </select>
         <div className="flex w-full gap-1 rounded-md bg-surface-2 p-1 sm:w-auto">
           {(["day", "week", "month", "revenue"] as const).map((v) => (
-            <Link key={v} href={viewHref(v)} className={cn("flex-1 rounded px-2.5 py-1 text-center text-[13px] font-medium capitalize sm:flex-none", p.view === v ? "bg-surface shadow-sm" : "text-muted-foreground")}>
+            <Link key={v} href={viewHref(v)} className={cn("flex-1 rounded px-2.5 py-1 text-center text-small font-medium capitalize sm:flex-none", p.view === v ? "bg-surface shadow-sm" : "text-muted-foreground")}>
               {v === "day" ? (
                 <>
                   Day<span className="hidden sm:inline"> / crew</span>
@@ -266,7 +266,7 @@ export function CalendarView(p: Props) {
       </div>
 
       {rainedOut > 0 && (
-        <Link href="/calendar/weather" className="flex items-center gap-2 rounded-lg border border-danger/25 bg-danger-soft/60 px-4 py-2.5 text-[13.5px] font-medium text-danger hover:bg-danger-soft">
+        <Link href="/calendar/weather" className="flex items-center gap-2 rounded-lg border border-danger/25 bg-danger-soft/60 px-4 py-2.5 text-body font-medium text-danger hover:bg-danger-soft">
           <AlertTriangle className="size-4 shrink-0" aria-hidden />
           <span className="flex-1">
             {rainedOut === 1 ? "1 booked job is" : `${rainedOut} booked jobs are`} in bad weather{p.view === "day" ? " this day" : ""}
@@ -292,7 +292,7 @@ export function CalendarView(p: Props) {
         <aside className="w-full shrink-0 xl:w-72">
           <Card>
             <div className="flex items-center justify-between border-b border-border px-3 py-2.5">
-              <p className="text-[13.5px] font-semibold">Unscheduled · {unsched.length}</p>
+              <p className="text-body font-semibold">Unscheduled · {unsched.length}</p>
               {p.canCreate && (
                 <Link href="/jobs/new" className={buttonVariants({ variant: "ghost", size: "icon-sm" })} aria-label="New job">
                   <CalendarPlus />
@@ -300,32 +300,32 @@ export function CalendarView(p: Props) {
               )}
             </div>
             <ul className="max-h-[60vh] space-y-1.5 overflow-y-auto p-2">
-              {unsched.length === 0 && <li className="px-2 py-6 text-center text-[12.5px] text-muted-foreground">Nothing waiting to be scheduled.</li>}
+              {unsched.length === 0 && <li className="px-2 py-6 text-center text-small text-muted-foreground">Nothing waiting to be scheduled.</li>}
               {unsched.filter(filter).map((j) => (
                 <li
                   key={j.id}
                   draggable={p.canSchedule}
                   onDragStart={(e) => e.dataTransfer.setData("text/job", j.id)}
-                  className="group flex cursor-grab items-start gap-1.5 rounded-md border border-border bg-surface p-2 text-[12.5px] shadow-sm"
-                  style={{ borderLeft: `3px solid ${j.color ?? "var(--primary)"}` }}
+                  className="group flex cursor-grab items-start gap-1.5 rounded-md border border-border bg-surface p-2 text-small shadow-sm"
                 >
                   <GripVertical className="mt-0.5 size-3.5 shrink-0 text-subtle-foreground" />
                   <div className="min-w-0 flex-1">
-                    <Link href={`/jobs/${j.id}`} className="block truncate font-medium hover:underline">
-                      {j.customerName}
+                    <Link href={`/jobs/${j.id}`} className="flex items-center gap-1.5 font-medium hover:underline">
+                      <span className="size-2 shrink-0 rounded-full" style={{ background: j.color ?? "var(--primary)" }} aria-hidden />
+                      <span className="truncate">{j.customerName}</span>
                     </Link>
                     <p className="truncate text-muted-foreground">{j.title}</p>
                     {p.showMoney && <p className="tabular text-muted-foreground">{formatMoney(j.totalCents)}</p>}
                   </div>
                   {p.canSchedule && (
-                    <button type="button" className="text-[12px] text-primary hover:underline" onClick={() => setMoveJob(j)}>
+                    <button type="button" className="text-caption text-primary hover:underline" onClick={() => setMoveJob(j)}>
                       Book
                     </button>
                   )}
                 </li>
               ))}
             </ul>
-            {p.canSchedule && <p className="border-t border-border px-3 py-2 text-[11.5px] text-subtle-foreground">Drag a job onto the calendar, or tap Book.</p>}
+            {p.canSchedule && <p className="border-t border-border px-3 py-2 text-caption text-subtle-foreground">Drag a job onto the calendar, or tap Book.</p>}
           </Card>
         </aside>
       </div>
@@ -356,8 +356,8 @@ function JobBlock({
     <div
       draggable={canSchedule && !["completed", "started", "en_route"].includes(job.status)}
       onDragStart={(e) => e.dataTransfer.setData("text/job", job.id)}
-      className={cn("relative h-full overflow-hidden rounded-md border border-black/5 px-1.5 py-1 text-[11.5px] leading-tight text-white shadow-sm", statusTone[job.status])}
-      style={{ background: job.color ?? "var(--primary)" }}
+      className={cn("relative h-full overflow-hidden rounded-md border border-black/5 px-1.5 py-1 text-caption leading-tight text-white shadow-sm", statusTone[job.status])}
+      style={{ background: job.color ? `color-mix(in oklab, ${job.color} 84%, black)` : "oklch(0.47 0.09 205)" }}
     >
       {wx && <WxBadge view={wx} className="absolute top-0.5 right-0.5" />}
       <Link href={`/jobs/${job.id}`} className={cn("block font-semibold hover:underline", wx && "pr-4")} onClick={(e) => e.stopPropagation()}>
@@ -383,7 +383,7 @@ function TimeColumn({ start, end }: { start: number; end: number }) {
   return (
     <div className="w-12 shrink-0 select-none">
       {Array.from({ length: end - start }, (_, i) => (
-        <div key={i} style={{ height: SLOT_PX * 2 }} className="-translate-y-2 pr-1 text-right text-[11px] text-subtle-foreground">
+        <div key={i} style={{ height: SLOT_PX * 2 }} className="-translate-y-2 pr-1 text-right text-micro text-subtle-foreground">
           {format(new Date(2000, 0, 1, start + i), "h a")}
         </div>
       ))}
@@ -486,11 +486,11 @@ function WeekGrid(
             const route = p.routeUrl(d);
             return (
               <div key={d} className={cn("flex-1 border-l border-border px-2 py-1.5", d === today && "bg-primary-soft/50")}>
-                <Link href={`/calendar?view=day&date=${d}`} className="block text-[12.5px] font-semibold hover:underline">
+                <Link href={`/calendar?view=day&date=${d}`} className="block text-small font-semibold hover:underline">
                   {format(new Date(`${d}T12:00:00Z`), "EEE d")}
                 </Link>
-                <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                  {p.holidayMap.get(d) ? <span className="text-warning">{p.holidayMap.get(d)}</span> : `${dj.length} job${dj.length === 1 ? "" : "s"}`}
+                <p className="flex items-center gap-1.5 text-micro text-muted-foreground">
+                  {p.holidayMap.get(d) ? <span className="text-warning-text">{p.holidayMap.get(d)}</span> : `${dj.length} job${dj.length === 1 ? "" : "s"}`}
                   {p.showMoney && total > 0 && <span className="tabular">· {formatMoney(total, "CAD", { showCents: false })}</span>}
                   {route && (
                     <a href={route} target="_blank" rel="noreferrer" aria-label={`Open ${format(new Date(`${d}T12:00:00Z`), "EEE, MMM d")} route in Google Maps`} className="ml-auto text-primary">
@@ -553,8 +553,8 @@ function PhoneDay(p: Props & { week: string[]; jobsFor: (d: string) => Job[]; ho
               aria-label={`${format(date, "EEEE, MMMM d")}${level === "bad" ? ", bad weather" : level === "watch" ? ", weather to watch" : ""}`}
               className={cn("flex flex-col items-center gap-1 rounded-2xl py-2 transition-colors", on ? "bg-primary text-primary-foreground" : "hover:bg-surface-2")}
             >
-              <span className={cn("text-[11.5px] font-medium", on ? "opacity-90" : "text-muted-foreground")}>{format(date, "EEEEE")}</span>
-              <span className={cn("text-[16px] font-semibold tabular", !on && d === p.today && "text-primary")}>{format(date, "d")}</span>
+              <span className={cn("text-caption font-medium", on ? "opacity-90" : "text-muted-foreground")}>{format(date, "EEEEE")}</span>
+              <span className={cn("text-title font-semibold tabular", !on && d === p.today && "text-primary")}>{format(date, "d")}</span>
               {wx ? (
                 <WxIcon kind={wx.summary.sky.kind} plain={on || level !== "ok"} className={cn("size-3.5", !on && level === "bad" && "text-danger", !on && level === "watch" && WATCH_TEXT)} />
               ) : (
@@ -566,7 +566,7 @@ function PhoneDay(p: Props & { week: string[]; jobsFor: (d: string) => Job[]; ho
         })}
       </nav>
       {p.holiday && <Alert tone="warning">Closed: {p.holiday}</Alert>}
-      <div className="flex items-center justify-between gap-3 text-[13px] text-muted-foreground">
+      <div className="flex items-center justify-between gap-3 text-small text-muted-foreground">
         <span className="flex min-w-0 items-center gap-2">
           <span className="truncate">
             {jobs.length === 1 ? "1 job" : `${jobs.length} jobs`}
@@ -589,7 +589,7 @@ function PhoneDay(p: Props & { week: string[]; jobsFor: (d: string) => Job[]; ho
       </div>
       {jobs.length === 0 ? (
         <Card className="flex flex-col items-center gap-3 px-4 py-10 text-center">
-          <p className="text-[14px] text-muted-foreground">Nothing booked this day.</p>
+          <p className="text-body text-muted-foreground">Nothing booked this day.</p>
           {p.canCreate && (
             <Link href="/jobs/new" className={buttonVariants({ size: "sm" })}>
               <CalendarPlus /> New job
@@ -603,30 +603,30 @@ function PhoneDay(p: Props & { week: string[]; jobsFor: (d: string) => Job[]; ho
             return (
               <li key={j.id}>
                 <Link href={`/jobs/${j.id}`} className={cn("flex gap-3 rounded-2xl border border-border bg-surface p-3 active:bg-surface-2", j.status === "completed" && "opacity-60")}>
-                  <div className="w-[58px] shrink-0 pt-0.5 text-[12.5px] leading-tight">
+                  <div className="w-[58px] shrink-0 pt-0.5 text-small leading-tight">
                     <p className="font-semibold tabular">{time(j.startsAt!)}</p>
                     {j.endsAt && <p className="tabular text-muted-foreground">{time(j.endsAt)}</p>}
                   </div>
                   <span className="w-1 shrink-0 rounded-full" style={{ background: j.color ?? "var(--primary)" }} aria-hidden />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-start justify-between gap-2">
-                      <p className="truncate text-[15px] font-semibold">{j.customerName}</p>
-                      {p.showMoney && <p className="shrink-0 text-[13px] tabular text-muted-foreground">{formatMoney(j.totalCents, "CAD", { showCents: false })}</p>}
+                      <p className="truncate text-lead font-semibold">{j.customerName}</p>
+                      {p.showMoney && <p className="shrink-0 text-small tabular text-muted-foreground">{formatMoney(j.totalCents, "CAD", { showCents: false })}</p>}
                     </div>
-                    {j.title && <p className="truncate text-[13.5px]">{j.title}</p>}
+                    {j.title && <p className="truncate text-body">{j.title}</p>}
                     {j.address && (
-                      <p className="mt-0.5 flex items-center gap-1 truncate text-[12.5px] text-muted-foreground">
+                      <p className="mt-0.5 flex items-center gap-1 truncate text-small text-muted-foreground">
                         <MapPin className="size-3.5 shrink-0" aria-hidden />
                         <span className="truncate">{j.address}</span>
                       </p>
                     )}
                     {wx && wx.verdict.level !== "ok" && (
-                      <p aria-hidden className={cn("mt-0.5 text-[12.5px] font-medium", wx.verdict.level === "bad" ? "text-danger" : WATCH_TEXT)}>
+                      <p aria-hidden className={cn("mt-0.5 text-small font-medium", wx.verdict.level === "bad" ? "text-danger" : WATCH_TEXT)}>
                         {wx.verdict.reasons.join(" · ")}
                       </p>
                     )}
                     <div className="mt-2 flex items-center justify-between gap-2">
-                      <span className="truncate text-[12.5px] text-muted-foreground">{j.assignees.map((a) => a.name.split(" ")[0]).join(", ") || "Unassigned"}</span>
+                      <span className="truncate text-small text-muted-foreground">{j.assignees.map((a) => a.name.split(" ")[0]).join(", ") || "Unassigned"}</span>
                       <span className="flex shrink-0 items-center gap-1.5">
                         {wx && <WxChip view={wx} small />}
                         <JobStatusBadge status={j.status} />
@@ -665,7 +665,7 @@ function DayGrid(
   return (
     <div className="space-y-3">
       {p.holiday && <Alert tone="warning">Closed: {p.holiday}</Alert>}
-      <div className="flex flex-wrap items-center gap-3 text-[13px] text-muted-foreground">
+      <div className="flex flex-wrap items-center gap-3 text-small text-muted-foreground">
         <span>
           {p.jobs.length} jobs{p.showMoney && ` · ${formatMoney(total)} booked`}
         </span>
@@ -691,7 +691,7 @@ function DayGrid(
             {columns.map((c) => {
               const cj = p.jobs.filter((j) => (c.id ? j.assignees.some((a) => a.id === c.id) : j.assignees.length === 0));
               return (
-                <div key={c.id ?? "none"} className="flex flex-1 items-center gap-1.5 border-l border-border px-2 py-2 text-[12.5px] font-semibold">
+                <div key={c.id ?? "none"} className="flex flex-1 items-center gap-1.5 border-l border-border px-2 py-2 text-small font-semibold">
                   {c.id && <Avatar name={c.name} color={c.color} size={20} />} <span className="truncate">{c.name}</span>
                   {c.former && <span className="shrink-0 font-normal text-muted-foreground">Deactivated</span>}
                   <span className="ml-auto font-normal text-muted-foreground">{cj.length}</span>
@@ -723,7 +723,7 @@ function DayGrid(
           </div>
         </div>
       </Card>
-      <p className="text-[12px] text-subtle-foreground">Drop a job in someone&apos;s column to assign it to them at that time. Driving distance tracking needs Google Maps to be connected.</p>
+      <p className="text-caption text-subtle-foreground">Drop a job in someone&apos;s column to assign it to them at that time. Driving distance tracking needs Google Maps to be connected.</p>
     </div>
   );
 }
@@ -733,7 +733,7 @@ function MonthGrid(p: Props & { days: string[]; jobsFor: (d: string) => Job[]; h
   const today = p.today;
   return (
     <Card className="overflow-hidden">
-      <div className="grid grid-cols-7 border-b border-border bg-surface-2/60 text-center text-[12px] font-medium text-muted-foreground">
+      <div className="grid grid-cols-7 border-b border-border bg-surface-2/60 text-center text-caption font-medium text-muted-foreground">
         {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => (
           <div key={d} className="py-1.5">
             {d}
@@ -757,18 +757,18 @@ function MonthGrid(p: Props & { days: string[]; jobsFor: (d: string) => Job[]; h
             >
               <div className="mb-1 flex items-center justify-between">
                 <span className="flex items-center gap-1">
-                  <Link href={`/calendar?view=day&date=${d}`} className="text-[12px] font-semibold hover:underline">
+                  <Link href={`/calendar?view=day&date=${d}`} className="text-caption font-semibold hover:underline">
                     {Number(d.slice(8))}
                   </Link>
                   {p.weather?.days[d] && <WxBadge view={p.weather.days[d]} />}
                 </span>
-                {p.showMoney && total > 0 && <span className="text-[10.5px] tabular text-muted-foreground">{formatMoney(total, "CAD", { compact: true })}</span>}
+                {p.showMoney && total > 0 && <span className="text-micro tabular text-muted-foreground">{formatMoney(total, "CAD", { compact: true })}</span>}
               </div>
-              {p.holidayMap.get(d) && <p className="truncate text-[10.5px] text-warning">{p.holidayMap.get(d)}</p>}
+              {p.holidayMap.get(d) && <p className="truncate text-micro text-warning-text">{p.holidayMap.get(d)}</p>}
               <ul className="space-y-0.5">
                 {js.slice(0, 4).map((j) => (
                   <li key={j.id} draggable={p.canSchedule} onDragStart={(e) => e.dataTransfer.setData("text/job", j.id)}>
-                    <Link href={`/jobs/${j.id}`} className="flex items-center gap-1 truncate rounded px-1 text-[11px] hover:bg-surface-2">
+                    <Link href={`/jobs/${j.id}`} className="flex items-center gap-1 truncate rounded px-1 text-micro hover:bg-surface-2">
                       <span className="size-1.5 shrink-0 rounded-full" style={{ background: j.color ?? "var(--primary)" }} />
                       {format(new TZDate(new Date(j.startsAt!).getTime(), p.tz), "h:mma").toLowerCase()} {j.customerName}
                     </Link>
@@ -776,7 +776,7 @@ function MonthGrid(p: Props & { days: string[]; jobsFor: (d: string) => Job[]; h
                 ))}
                 {js.length > 4 && (
                   <li>
-                    <Link href={`/calendar?view=day&date=${d}`} className="px-1 text-[11px] text-primary">
+                    <Link href={`/calendar?view=day&date=${d}`} className="px-1 text-micro text-primary">
                       +{js.length - 4} more
                     </Link>
                   </li>
@@ -805,20 +805,20 @@ function RevenueView(p: Props & { days: string[]; jobsFor: (d: string) => Job[] 
   const tot = rows.reduce((a, r) => ({ booked: a.booked + r.booked, completed: a.completed + r.completed, count: a.count + r.count }), { booked: 0, completed: 0, count: 0 });
   return (
     <Card className="p-4">
-      <div className="mb-4 flex flex-wrap gap-6 text-[13px]">
+      <div className="mb-4 flex flex-wrap gap-6 text-small">
         <div>
           <p className="text-muted-foreground">Completed</p>
-          <p className="text-[18px] font-semibold tabular">{formatMoney(tot.completed)}</p>
+          <p className="text-heading font-semibold tabular">{formatMoney(tot.completed)}</p>
         </div>
         <div>
           <p className="text-muted-foreground">Still to do</p>
-          <p className="text-[18px] font-semibold tabular">{formatMoney(tot.booked)}</p>
+          <p className="text-heading font-semibold tabular">{formatMoney(tot.booked)}</p>
         </div>
         <div>
           <p className="text-muted-foreground">Jobs</p>
-          <p className="text-[18px] font-semibold tabular">{tot.count}</p>
+          <p className="text-heading font-semibold tabular">{tot.count}</p>
         </div>
-        <p className="ml-auto self-end text-[12px] text-subtle-foreground">Job totals incl. tax, by scheduled day</p>
+        <p className="ml-auto self-end text-caption text-subtle-foreground">Job totals incl. tax, by scheduled day</p>
       </div>
       <div className="flex h-56 items-end gap-2">
         {rows.map((r) => (
@@ -827,11 +827,11 @@ function RevenueView(p: Props & { days: string[]; jobsFor: (d: string) => Job[] 
               <div className="w-full rounded-t bg-primary/35" style={{ height: `${(r.booked / max) * 100}%` }} />
               <div className={cn("w-full bg-primary", r.booked === 0 && "rounded-t")} style={{ height: `${(r.completed / max) * 100}%` }} />
             </div>
-            <span className="text-[11px] text-muted-foreground">{format(new Date(`${r.d}T12:00:00Z`), p.days.length > 7 ? "d" : "EEE d")}</span>
+            <span className="text-micro text-muted-foreground">{format(new Date(`${r.d}T12:00:00Z`), p.days.length > 7 ? "d" : "EEE d")}</span>
           </div>
         ))}
       </div>
-      <div className="mt-3 flex gap-4 text-[12px] text-muted-foreground">
+      <div className="mt-3 flex gap-4 text-caption text-muted-foreground">
         <span className="flex items-center gap-1.5">
           <span className="size-2.5 rounded-sm bg-primary" /> Completed
         </span>

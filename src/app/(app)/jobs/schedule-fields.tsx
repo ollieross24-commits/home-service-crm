@@ -106,14 +106,14 @@ export function ScheduleFields({
         </Field>
       )}
       <fieldset>
-        <legend className="mb-1.5 text-[13px] font-medium">
+        <legend className="mb-1.5 text-small font-medium">
           Assign people
         </legend>
         <div className="grid gap-1.5 sm:grid-cols-2">
           {members.map((m) => (
             <label
               key={m.userId}
-              className="flex items-center gap-2 rounded-md border border-border px-2.5 py-1.5 text-[13.5px]"
+              className="flex items-center gap-2 rounded-md border border-border px-2.5 py-1.5 text-body"
             >
               <Checkbox
                 checked={value.assigneeIds.includes(m.userId)}

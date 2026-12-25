@@ -18,7 +18,7 @@ export default async function ImportPage() {
   const [lists, fields, past] = await Promise.all([listOutboundLists(actor), listFields(actor), listImports(actor)]);
   return (
     <>
-      <Link href="/outbound/prospects" className="mb-2 inline-flex items-center gap-1 text-[13px] text-muted-foreground hover:text-foreground">
+      <Link href="/outbound/prospects" className="mb-2 inline-flex items-center gap-1 text-small text-muted-foreground hover:text-foreground">
         <ChevronLeft className="size-4" /> Prospects
       </Link>
       <PageHeader title="Import prospects" description="Bring in a list from GoHighLevel, a spreadsheet or anywhere else. You say what each column is before anything is saved." />

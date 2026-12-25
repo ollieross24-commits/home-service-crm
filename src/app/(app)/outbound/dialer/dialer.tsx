@@ -41,7 +41,7 @@ export function Dialer({ items, lists, listId, scripts, tz, me, company, saved }
       aria-label="Call list"
       value={listId}
       onChange={(e) => router.replace(e.target.value ? `/outbound/dialer?list=${e.target.value}` : "/outbound/dialer")}
-      className="h-9 rounded-md border border-border-strong bg-surface px-2.5 text-[13.5px] shadow-sm"
+      className="h-9 rounded-md border border-border-strong bg-surface px-2.5 text-body shadow-sm"
     >
       <option value="">All lists</option>
       {lists.map((l) => (
@@ -77,7 +77,7 @@ export function Dialer({ items, lists, listId, scripts, tz, me, company, saved }
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2 text-[13px]">
+      <div className="flex flex-wrap items-center gap-2 text-small">
         {listPicker}
         <span className="text-muted-foreground">{queue.length} in queue</span>
         <span className="ml-auto flex gap-3 tabular-nums text-muted-foreground" aria-label="This session">
@@ -99,19 +99,19 @@ export function Dialer({ items, lists, listId, scripts, tz, me, company, saved }
               )}
             </div>
             <div>
-              <h2 className="text-[20px] font-semibold leading-7">{cur.company}</h2>
-              <p className="text-[14px] text-muted-foreground">{[cur.contactName, cur.title].filter(Boolean).join(", ") || "No decision-maker on file"}</p>
+              <h2 className="text-page font-semibold leading-7">{cur.company}</h2>
+              <p className="text-body text-muted-foreground">{[cur.contactName, cur.title].filter(Boolean).join(", ") || "No decision-maker on file"}</p>
             </div>
             {cur.phone && (
-              <a href={`tel:+1${cur.phone}`} className={cn(buttonVariants({ size: "lg" }), "w-full text-[17px]")} aria-label={`Call ${cur.company}`}>
+              <a href={`tel:+1${cur.phone}`} className={cn(buttonVariants({ size: "lg" }), "w-full text-heading")} aria-label={`Call ${cur.company}`}>
                 <PhoneCall /> {formatPhone(cur.phone)}
               </a>
             )}
-            <div className={cn("flex items-center gap-2 rounded-md px-3 py-2 text-[13px]", cur.windowOpen ? "bg-success-soft text-success" : "bg-warning-soft text-[color:oklch(0.5_0.12_60)] dark:text-warning")}>
+            <div className={cn("flex items-center gap-2 rounded-md px-3 py-2 text-small", cur.windowOpen ? "bg-success-soft text-success" : "bg-warning-soft text-warning-text")}>
               {cur.windowOpen ? <Clock className="size-4" /> : <AlertTriangle className="size-4" />}
               <span>{local ? `${local} for them. ${cur.windowOpen ? "Good time to call." : "Outside office hours, try later."}` : "Their time zone isn't set."}</span>
             </div>
-            <dl className="space-y-1.5 text-[13.5px]">
+            <dl className="space-y-1.5 text-body">
               {cur.city && (
                 <div className="flex items-center gap-2 text-muted-foreground">
                   <MapPin className="size-4" /> {cur.city}
@@ -129,7 +129,7 @@ export function Dialer({ items, lists, listId, scripts, tz, me, company, saved }
               )}
             </dl>
             {cur.others.length > 0 && (
-              <div className="text-[13px]">
+              <div className="text-small">
                 <p className="font-medium">Also there</p>
                 <ul className="mt-1 space-y-1">
                   {cur.others.map((o) => (
@@ -144,7 +144,7 @@ export function Dialer({ items, lists, listId, scripts, tz, me, company, saved }
               </div>
             )}
             {cur.points.length > 0 && (
-              <div className="text-[13px]">
+              <div className="text-small">
                 <p className="font-medium">From their website</p>
                 <ul className="mt-1 list-disc space-y-0.5 pl-4 text-muted-foreground">
                   {cur.points.map((x) => (
@@ -153,7 +153,7 @@ export function Dialer({ items, lists, listId, scripts, tz, me, company, saved }
                 </ul>
               </div>
             )}
-            {cur.notes && <p className="rounded-md bg-surface-2 p-2.5 text-[13px] text-muted-foreground">{cur.notes}</p>}
+            {cur.notes && <p className="rounded-md bg-surface-2 p-2.5 text-small text-muted-foreground">{cur.notes}</p>}
             <div className="flex gap-2">
               <Button variant="secondary" size="sm" onClick={() => advance(null)} disabled={queue.length < 2}>
                 <SkipForward /> Skip
@@ -180,7 +180,7 @@ export function Dialer({ items, lists, listId, scripts, tz, me, company, saved }
           />
           <CardBody className="space-y-2">
             {shown.length === 0 && (
-              <p className="text-[13.5px] text-muted-foreground">
+              <p className="text-body text-muted-foreground">
                 Nothing here yet.{" "}
                 <Link href="/outbound/scripts" className="text-primary hover:underline">
                   Write a script
@@ -191,17 +191,17 @@ export function Dialer({ items, lists, listId, scripts, tz, me, company, saved }
             {tab === "objection"
               ? shown.map((s) => (
                   <div key={s.id} className="rounded-lg border border-border">
-                    <button type="button" aria-expanded={open === s.id} onClick={() => setOpen(open === s.id ? null : s.id)} className="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left text-[13.5px] font-medium">
+                    <button type="button" aria-expanded={open === s.id} onClick={() => setOpen(open === s.id ? null : s.id)} className="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left text-body font-medium">
                       {fillScript(s.title, vars)}
                       <ChevronDown className={cn("size-4 shrink-0 transition-transform", open === s.id && "rotate-180")} />
                     </button>
-                    {open === s.id && <p className="whitespace-pre-wrap border-t border-border px-3 py-2.5 text-[14px] leading-6">{fillScript(s.body, vars)}</p>}
+                    {open === s.id && <p className="whitespace-pre-wrap border-t border-border px-3 py-2.5 text-body leading-6">{fillScript(s.body, vars)}</p>}
                   </div>
                 ))
               : shown.map((s) => (
                   <div key={s.id}>
-                    {shown.length > 1 && <p className="mb-1 text-[12.5px] font-medium text-muted-foreground">{s.title}</p>}
-                    <p className="whitespace-pre-wrap text-[15px] leading-7">{fillScript(s.body, vars)}</p>
+                    {shown.length > 1 && <p className="mb-1 text-small font-medium text-muted-foreground">{s.title}</p>}
+                    <p className="whitespace-pre-wrap text-lead leading-7">{fillScript(s.body, vars)}</p>
                   </div>
                 ))}
           </CardBody>

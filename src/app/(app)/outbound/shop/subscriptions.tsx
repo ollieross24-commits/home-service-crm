@@ -44,15 +44,15 @@ export function Subscriptions({ rows, canEdit }: { rows: Row[]; canEdit: boolean
                 <Link href={`/outbound/shop/orders/${r.orderId}`} className="font-medium hover:underline">
                   {r.name}
                 </Link>
-                <p className="text-[12.5px] text-muted-foreground sm:hidden">{r.what}</p>
-                {when(r) && <p className="text-[12.5px] text-muted-foreground">{when(r)}</p>}
+                <p className="text-small text-muted-foreground sm:hidden">{r.what}</p>
+                {when(r) && <p className="text-small text-muted-foreground">{when(r)}</p>}
               </TD>
               <TD className="max-w-80 max-sm:hidden">
                 <span className="line-clamp-2">{r.what}</span>
               </TD>
               <TD className="text-right tabular-nums">
                 {r.price}
-                {r.made && <span className="block text-[12.5px] text-muted-foreground">{r.made}</span>}
+                {r.made && <span className="block text-small text-muted-foreground">{r.made}</span>}
                 <span className="mt-1 block sm:hidden">
                   <Badge tone={BADGE[r.state as State].tone}>{BADGE[r.state as State].label}</Badge>
                 </span>

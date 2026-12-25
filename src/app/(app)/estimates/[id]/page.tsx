@@ -39,16 +39,15 @@ export default async function EstimatePage({ params }: { params: Promise<{ id: s
     <div className="space-y-5">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <p className="text-[13px] text-muted-foreground">
+          <p className="text-small text-muted-foreground">
             <Link href="/estimates" className="hover:underline">
               Estimates
-            </Link>{" "}
-            /
+            </Link>
           </p>
-          <h1 className="mt-0.5 flex items-center gap-2 text-[22px] font-semibold tracking-tight">
+          <h1 className="mt-0.5 flex items-center gap-2 text-page font-semibold tracking-tight">
             Estimate #{est.number} <EstimateStatusBadge status={est.status} />
           </h1>
-          <p className="mt-1 text-[13.5px] text-muted-foreground">
+          <p className="mt-1 text-body text-muted-foreground">
             For{" "}
             {e.customer ? (
               <Link className="text-primary hover:underline" href={`/customers/${e.customer.id}`}>
@@ -93,7 +92,7 @@ export default async function EstimatePage({ params }: { params: Promise<{ id: s
             <CardBody>
               <ol className="space-y-3 border-l border-border pl-4">
                 {timeline.map((t) => (
-                  <li key={t.label} className="relative text-[13px]">
+                  <li key={t.label} className="relative text-small">
                     <span className="absolute -left-[21px] top-1 size-2.5 rounded-full border-2 border-surface bg-primary" />
                     <p className="font-medium">{t.label}</p>
                     <p className="text-muted-foreground">
@@ -108,12 +107,12 @@ export default async function EstimatePage({ params }: { params: Promise<{ id: s
           {e.signature && (
             <Card>
               <CardHeader title="Signature" />
-              <CardBody className="space-y-1 text-[12.5px] text-muted-foreground">
+              <CardBody className="space-y-1 text-small text-muted-foreground">
                 {e.signature.imageData && (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={e.signature.imageData} alt={`Signature of ${e.signature.signerName}`} className="mb-2 h-20 rounded border border-border bg-white" />
                 )}
-                <p className="text-[13.5px] font-medium text-foreground">{e.signature.signerName}</p>
+                <p className="text-body font-medium text-foreground">{e.signature.signerName}</p>
                 <p>{fmtTz(e.signature.signedAt, tz, "MMM d, yyyy h:mm a")}</p>
                 {e.signature.ip && <p>IP {e.signature.ip}</p>}
                 <p className="break-all">Document fingerprint {e.signature.documentHash.slice(0, 16)}…</p>

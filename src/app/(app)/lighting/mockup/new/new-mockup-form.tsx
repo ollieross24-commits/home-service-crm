@@ -35,7 +35,7 @@ export function NewMockupForm({ owner: start }: { owner: Owner | null }) {
 
   return (
     <Card className="max-w-xl">
-      <CardBody className="space-y-3 text-[13.5px]">
+      <CardBody className="space-y-3 text-body">
         {owner ? (
           <p>
             For <b>{owner.name}</b>{" "}

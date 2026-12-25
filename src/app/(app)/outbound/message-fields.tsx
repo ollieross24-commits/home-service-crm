@@ -24,7 +24,7 @@ export function ChannelTabs({ value, onChange, allow = ["sms", "email"] }: { val
   return (
     <div role="group" aria-label="Send as" className="inline-flex rounded-lg bg-surface-2 p-0.5">
       {allow.map((c) => (
-        <button key={c} type="button" aria-pressed={value === c} onClick={() => onChange(c)} className={cn("h-8 rounded-md px-3 text-[13px] text-muted-foreground", value === c && "bg-surface font-medium text-foreground shadow-sm")}>
+        <button key={c} type="button" aria-pressed={value === c} onClick={() => onChange(c)} className={cn("h-8 rounded-md px-3 text-small text-muted-foreground", value === c && "bg-surface font-medium text-foreground shadow-sm")}>
           {c === "sms" ? "Text" : "Email"}
         </button>
       ))}
@@ -83,7 +83,7 @@ export function MessageFields({ id, v, set, templates, extras, rows = 5, actions
         {(mine.length > 0 || ready.length > 0) && (
           <Select
             aria-label="Start from a message"
-            className="h-8 w-52 text-[13px]"
+            className="h-8 w-52 text-small"
             value=""
             onChange={(e) => {
               const t = mine.find((x) => x.id === e.target.value);
@@ -113,7 +113,7 @@ export function MessageFields({ id, v, set, templates, extras, rows = 5, actions
             ))}
           </Select>
         )}
-        <Select aria-label="Insert a detail" className="h-8 w-auto max-w-48 text-[13px]" value="" onChange={(e) => e.target.value && put(`{{${e.target.value}}}`)}>
+        <Select aria-label="Insert a detail" className="h-8 w-auto max-w-48 text-small" value="" onChange={(e) => e.target.value && put(`{{${e.target.value}}}`)}>
           <option value="">Insert a detail</option>
           {MESSAGE_TAGS.map((t) => (
             <option key={t} value={t}>
@@ -156,7 +156,7 @@ export function MessageFields({ id, v, set, templates, extras, rows = 5, actions
           </Button>
         )}
         {actions}
-        {v.channel === "sms" && v.body.length > 0 && <span className="ml-auto text-[12.5px] tabular-nums text-muted-foreground">{v.body.length} characters</span>}
+        {v.channel === "sms" && v.body.length > 0 && <span className="ml-auto text-small tabular-nums text-muted-foreground">{v.body.length} characters</span>}
       </div>
       {making && v.channel === "email" && <ButtonMaker id={id} extras={extras} onAdd={putButton} onClose={() => setMaking(false)} />}
     </div>
@@ -252,7 +252,7 @@ export function WhenField({ id, value, onChange, tz }: { id: string; value: stri
     </Button>
   ) : (
     <span className="flex items-center gap-1">
-      <Input id={id} aria-label="Send at" type="datetime-local" className="h-8 w-52 text-[13px]" value={isoToLocalInput(value, tz)} onChange={(e) => onChange(localInputToIso(e.target.value, tz) ?? value)} />
+      <Input id={id} aria-label="Send at" type="datetime-local" className="h-8 w-52 text-small" value={isoToLocalInput(value, tz)} onChange={(e) => onChange(localInputToIso(e.target.value, tz) ?? value)} />
       <Button type="button" size="sm" variant="ghost" onClick={() => onChange(null)}>
         Send now instead
       </Button>

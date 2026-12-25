@@ -19,7 +19,7 @@ export default async function FormsPage() {
     <Card>
       <CardHeader title="Website forms" description="Build a form here, paste one line into your website (Wix, Squarespace, WordPress, Shopify or custom), and every submission lands in Leads with an alert." actions={can(actor, "settings.manage") && <NewFormButton />} />
       {rows.length === 0 ? (
-        <EmptyState title="No forms yet" description="Create one — it starts with name, phone, email, address and your services." />
+        <EmptyState title="No forms yet" description="Create one. It starts with name, phone, email, address and your services." />
       ) : (
         <Table>
           <THead>

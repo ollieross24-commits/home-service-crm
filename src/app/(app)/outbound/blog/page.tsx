@@ -43,7 +43,7 @@ export default async function BlogAdminPage() {
                         <Link href={`/outbound/blog/${p.id}`} className="font-medium hover:underline">
                           {p.title}
                         </Link>
-                        <p className="text-[12.5px] text-muted-foreground">
+                        <p className="text-small text-muted-foreground">
                           {[state === "draft" ? `Changed ${formatInTz(p.updatedAt, actor.timezone, "MMM d")}` : formatInTz(p.publishedAt!, actor.timezone, state === "waiting" ? "EEE MMM d, h:mm a" : "MMM d, yyyy"), p.topic].filter(Boolean).join(", ")}
                         </p>
                       </TD>
@@ -65,10 +65,10 @@ export default async function BlogAdminPage() {
               <ul className="divide-y divide-border">
                 {[...POST_STARTS, { key: "blank", name: "Empty post", what: "For when you already know what to say." }].map((t) => (
                   <li key={t.key} className="px-5 py-3.5">
-                    <Link href={`/outbound/blog/new?from=${t.key}`} className="text-[14px] font-medium hover:underline">
+                    <Link href={`/outbound/blog/new?from=${t.key}`} className="text-body font-medium hover:underline">
                       {t.name}
                     </Link>
-                    <p className="text-[12.5px] leading-5 text-muted-foreground">{t.what}</p>
+                    <p className="text-small leading-5 text-muted-foreground">{t.what}</p>
                   </li>
                 ))}
               </ul>

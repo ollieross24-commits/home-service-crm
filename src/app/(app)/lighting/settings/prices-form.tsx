@@ -14,7 +14,7 @@ export function PricesForm({ prices, canEdit }: { prices: LightingPrices; canEdi
         <CardHeader title="Price per foot" description="Trees are priced per foot of lights they take. Bushes and wreaths are priced each." />
         <CardBody>
           <div className="relative overflow-x-auto">
-            <table className="w-full min-w-[420px] text-[13.5px]">
+            <table className="w-full min-w-[420px] text-body">
               <thead>
                 <tr className="text-left text-muted-foreground">
                   <th className="py-2 pr-3 font-medium">Run</th>

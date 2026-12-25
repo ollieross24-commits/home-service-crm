@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 import { RECIPE, type RecipeKey } from "@/lib/automation-recipes";
 import type { StepType } from "@/lib/automation-flow";
 import { cancelRunAction, toggleAutomationAction } from "./actions";
+import { codeWords } from "@/lib/code-words";
 
 type A = { id: string; recipe: RecipeKey; enabled: boolean; hours: number; version: string; versions: number; steps: { id: string; type: StepType; label: string; summary: string }[] };
 type Run = { id: string; name: string; status: string; detail: string | null; channel: string | null; due: string; entityType: string; entityId: string };
@@ -46,8 +47,8 @@ function AutomationCard({ a, canManage }: { a: A; canManage: boolean }) {
     <Card className={cn("flex flex-col gap-3 p-4 transition-opacity", !on && "opacity-90")}>
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
-          <p className="text-[15px] font-semibold">{r.name}</p>
-          <p className="text-[13px] text-muted-foreground">
+          <p className="text-lead font-semibold">{r.name}</p>
+          <p className="text-small text-muted-foreground">
             {r.when} · {a.hours === 0 ? "right away" : `${a.hours} ${unit}`}
           </p>
         </div>
@@ -75,7 +76,7 @@ function AutomationCard({ a, canManage }: { a: A; canManage: boolean }) {
           return (
             <li key={s.id} className="flex items-center gap-1" title={s.summary}>
               {i > 0 && <ChevronRight className="size-3.5 text-subtle-foreground" aria-hidden />}
-              <span className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface-2/60 py-0.5 pl-0.5 pr-2 text-[12px]">
+              <span className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface-2/60 py-0.5 pl-0.5 pr-2 text-caption">
                 <span className="grid size-5 place-items-center rounded text-white" style={{ background: TINT[s.type] }}>
                   <Icon className="size-3" aria-hidden />
                 </span>
@@ -86,7 +87,7 @@ function AutomationCard({ a, canManage }: { a: A; canManage: boolean }) {
         })}
       </ol>
       <div className="mt-auto flex items-center justify-between gap-2 border-t border-border pt-3">
-        <p className="text-[12.5px] text-muted-foreground">
+        <p className="text-small text-muted-foreground">
           {on ? <span className="font-medium text-success">On</span> : "Off"} · {a.version} live{a.versions > 1 ? ` · ${a.versions} versions` : ""}
         </p>
         <Link href={`/automations/${a.id}`} className={buttonVariants({ variant: "secondary", size: "sm" })} aria-label={`Edit ${r.name}`}>
@@ -123,12 +124,12 @@ function RunHistory({ runs, canManage }: { runs: Run[]; canManage: boolean }) {
                 <TD>{r.name}</TD>
                 <TD>
                   <Link href={`${LINK[r.entityType] ?? "/"}${r.entityId}`} className="text-primary hover:underline">
-                    {r.entityType}
+                    {codeWords(r.entityType)}
                   </Link>
                 </TD>
                 <TD>
-                  <Badge tone={TONE[r.status]}>{r.status === "sent" && ["notify", "task", "wait"].includes(r.channel ?? "") ? "done" : r.status}</Badge>
-                  {r.detail && <span className="ml-2 text-[12.5px] text-muted-foreground">{r.detail}</span>}
+                  <Badge tone={TONE[r.status]}>{r.status === "sent" && ["notify", "task", "wait"].includes(r.channel ?? "") ? "Done" : codeWords(r.status)}</Badge>
+                  {r.detail && <span className="ml-2 text-small text-muted-foreground">{r.detail}</span>}
                 </TD>
                 {canManage && (
                   <TD>

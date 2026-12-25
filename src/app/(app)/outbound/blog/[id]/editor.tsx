@@ -317,7 +317,7 @@ function Body({ value, onChange, onAsk }: { value: string; onChange: (v: string)
           </Button>
         )}
       </div>
-      <Textarea ref={box} id="po-body" rows={20} value={value} onChange={(e) => onChange(e.target.value)} maxLength={MAX_BODY} className="text-[14.5px] leading-relaxed" />
+      <Textarea ref={box} id="po-body" rows={20} value={value} onChange={(e) => onChange(e.target.value)} maxLength={MAX_BODY} className="text-lead leading-relaxed" />
     </Field>
   );
 }
@@ -339,7 +339,7 @@ function AskDraft({ title, replaces, onClose, onText }: { title: string; replace
           <Field label="Your notes" htmlFor="po-notes" hint="What only you know makes the post worth reading: numbers, a story, an opinion.">
             <Textarea id="po-notes" rows={6} maxLength={4000} value={notes} onChange={(e) => setNotes(e.target.value)} />
           </Field>
-          {title.trim().length < 5 && <p className="mt-3 text-[13px] text-muted-foreground">Write the title first, so there&apos;s something to go on.</p>}
+          {title.trim().length < 5 && <p className="mt-3 text-small text-muted-foreground">Write the title first, so there&apos;s something to go on.</p>}
         </DialogBody>
         <DialogFooter>
           <Button variant="secondary" onClick={onClose}>

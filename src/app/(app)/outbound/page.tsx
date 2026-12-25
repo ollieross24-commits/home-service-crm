@@ -47,10 +47,10 @@ export default async function OutboundHome() {
               return (
                 <li key={d.id} className="flex items-center gap-3 px-5 py-3">
                   <div className="min-w-0 flex-1">
-                    <Link href={`/outbound/prospects/${d.id}`} className="block truncate text-[14px] font-medium hover:underline">
+                    <Link href={`/outbound/prospects/${d.id}`} className="block truncate text-body font-medium hover:underline">
                       {d.company}
                     </Link>
-                    <p className="truncate text-[12.5px] text-muted-foreground">
+                    <p className="truncate text-small text-muted-foreground">
                       {[d.contactName, d.phone ? formatPhone(d.phone) : null].filter(Boolean).join(" · ")}
                     </p>
                   </div>
@@ -74,9 +74,9 @@ export default async function OutboundHome() {
           <div className="flex h-32 items-end gap-2" role="img" aria-label={`Dials per day: ${h.days.map((d) => d.dials).join(", ")}`}>
             {h.days.map((d) => (
               <div key={d.day.toISOString()} className="flex flex-1 flex-col items-center gap-1">
-                <span className="text-[12px] text-muted-foreground">{d.dials || ""}</span>
+                <span className="text-caption text-muted-foreground">{d.dials || ""}</span>
                 <div className="w-full rounded-t bg-primary/80" style={{ height: `${Math.max(3, (d.dials / max) * 88)}px`, opacity: d.dials ? 1 : 0.25 }} />
-                <span className="text-[12px] text-muted-foreground">{formatInTz(d.day, tz, "EEE")}</span>
+                <span className="text-caption text-muted-foreground">{formatInTz(d.day, tz, "EEE")}</span>
               </div>
             ))}
           </div>
@@ -163,9 +163,9 @@ function Stat({ label, value, sub }: { label: string; value: string | number; su
   return (
     <Card>
       <CardBody className="py-3.5">
-        <p className="text-[12.5px] text-muted-foreground">{label}</p>
-        <p className="mt-0.5 text-[26px] font-semibold leading-8 tabular-nums">{value}</p>
-        <p className="text-[12px] text-subtle-foreground">{sub}</p>
+        <p className="text-small text-muted-foreground">{label}</p>
+        <p className="mt-0.5 text-figure font-semibold leading-8 tabular-nums">{value}</p>
+        <p className="text-caption text-subtle-foreground">{sub}</p>
       </CardBody>
     </Card>
   );
@@ -173,9 +173,9 @@ function Stat({ label, value, sub }: { label: string; value: string | number; su
 
 function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
   return (
-    <div className="flex items-baseline justify-between gap-3 text-[13.5px]">
+    <div className="flex items-baseline justify-between gap-3 text-body">
       <span className="text-muted-foreground">{label}</span>
-      <span className={cn("tabular-nums", strong && "text-[16px] font-semibold")}>{value}</span>
+      <span className={cn("tabular-nums", strong && "text-title font-semibold")}>{value}</span>
     </div>
   );
 }

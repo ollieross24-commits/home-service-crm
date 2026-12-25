@@ -15,13 +15,13 @@ export function Seen({ token }: { token: string }) {
 }
 
 export const BackToSquall = () => (
-  <Link href="/training" prefetch={false} className="shrink-0 text-[14.5px] text-muted-foreground underline underline-offset-4 hover:text-foreground">
+  <Link href="/training" prefetch={false} className="shrink-0 text-lead text-muted-foreground underline underline-offset-4 hover:text-foreground">
     Back to Squall
   </Link>
 );
 
 const Problem = ({ children }: { children: string }) => (
-  <p role="alert" className="mt-4 rounded-md bg-danger-soft px-3 py-2 text-[14.5px] text-danger">
+  <p role="alert" className="mt-4 rounded-md bg-danger-soft px-3 py-2 text-lead text-danger">
     {children}
   </p>
 );
@@ -70,8 +70,8 @@ export function Quiz({ token, lessonId, questions, passPercent, passed, score, a
   const shown = result?.percent ?? score;
   return (
     <section aria-labelledby="quiz" className="mt-12 max-w-[68ch] border-t border-border pt-8">
-      <h2 id="quiz" className="text-[20px] font-semibold">Quiz</h2>
-      {!done && <p className="mt-1 text-[15px] text-muted-foreground">{passPercent === 100 ? "Get every question right" : `Get ${passPercent}% right`} to finish this lesson. You can try as often as you like.</p>}
+      <h2 id="quiz" className="text-page font-semibold">Quiz</h2>
+      {!done && <p className="mt-1 text-lead text-muted-foreground">{passPercent === 100 ? "Get every question right" : `Get ${passPercent}% right`} to finish this lesson. You can try as often as you like.</p>}
       <form
         className="mt-6 space-y-8"
         onSubmit={(e) => {
@@ -90,14 +90,14 @@ export function Quiz({ token, lessonId, questions, passPercent, passed, score, a
           const missed = !done && result?.wrong.includes(q.id);
           return (
             <fieldset key={q.id} disabled={done || pending} className="min-w-0">
-              <legend className="mb-3 text-[17px] font-medium">
+              <legend className="mb-3 text-heading font-medium">
                 {n + 1}. {q.q}
               </legend>
               <div className="space-y-2">
                 {q.options.map((o, i) => {
                   const correct = done && a?.correct === i;
                   return (
-                    <label key={i} className={cn("flex min-h-12 items-center gap-3 rounded-md border px-4 py-2.5 text-[16px]", correct ? "border-primary bg-surface-2" : picked[q.id] === i ? "border-foreground" : "border-border-strong", !done && "cursor-pointer hover:border-foreground")}>
+                    <label key={i} className={cn("flex min-h-12 items-center gap-3 rounded-md border px-4 py-2.5 text-title", correct ? "border-primary bg-surface-2" : picked[q.id] === i ? "border-foreground" : "border-border-strong", !done && "cursor-pointer hover:border-foreground")}>
                       <input
                         type="radio"
                         name={q.id}
@@ -115,20 +115,20 @@ export function Quiz({ token, lessonId, questions, passPercent, passed, score, a
                 })}
               </div>
               {missed && (
-                <p className="mt-2 flex items-center gap-1.5 text-[14.5px] text-danger">
+                <p className="mt-2 flex items-center gap-1.5 text-lead text-danger">
                   <X className="size-4" aria-hidden /> Not right yet
                 </p>
               )}
-              {done && a?.why && <p className="mt-2.5 text-[15px] text-muted-foreground">{a.why}</p>}
+              {done && a?.why && <p className="mt-2.5 text-lead text-muted-foreground">{a.why}</p>}
             </fieldset>
           );
         })}
         {problem && <Problem>{problem}</Problem>}
         <div ref={said} tabIndex={-1} className="outline-none" aria-live="polite">
-          {result && !done && <p className="mb-4 text-[16px]">You got {result.percent}% right. {result.wrong.length ? "Change the ones that are marked and check again." : ""}</p>}
+          {result && !done && <p className="mb-4 text-title">You got {result.percent}% right. {result.wrong.length ? "Change the ones that are marked and check again." : ""}</p>}
           {done && (
             <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
-              <p className="text-[17px] font-medium">Passed{shown !== null ? ` with ${shown}%` : ""}.</p>
+              <p className="text-heading font-medium">Passed{shown !== null ? ` with ${shown}%` : ""}.</p>
               {result && (
                 <Link href={after(`/learn/c/${token}`, result)} className={buttonVariants({ size: "lg" })}>
                   {result.finished && result.certificate ? "Get your certificate" : result.next ? "Next lesson" : "Back to the course"}

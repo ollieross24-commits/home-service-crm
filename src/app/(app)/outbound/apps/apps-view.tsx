@@ -72,9 +72,9 @@ export function AppsView({ apps, tags, tz, canSetUp }: { apps: App[]; tags: stri
                   {rows.map((a) => (
                     <li key={a.id} className="flex items-start gap-3 px-5 py-3.5">
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-[14px] font-medium">{a.name}</p>
-                        <p className="text-[12.5px] text-muted-foreground">{[a.service, history(a), a.tag && `Tag: ${a.tag}`].filter(Boolean).join(". ")}</p>
-                        {a.problem && <p className="mt-0.5 text-[12.5px] text-warning">{a.direction === "out" && "The last one didn't go. "}{a.problem}</p>}
+                        <p className="truncate text-body font-medium">{a.name}</p>
+                        <p className="text-small text-muted-foreground">{[a.service, history(a), a.tag && `Tag: ${a.tag}`].filter(Boolean).join(". ")}</p>
+                        {a.problem && <p className="mt-0.5 text-small text-warning-text">{a.direction === "out" && "The last one didn't go. "}{a.problem}</p>}
                       </div>
                       {canSetUp && (
                         <>
@@ -148,8 +148,8 @@ export function AppsView({ apps, tags, tz, canSetUp }: { apps: App[]; tags: stri
                     </Field>
                     <label className="flex items-start justify-between gap-4">
                       <span>
-                        <span className="block text-[13.5px] font-medium">These people asked to hear from you</span>
-                        <span className="block text-[12.5px] leading-5 text-muted-foreground">Turn on for ads and forms where they left their details. It lets you email them for six months. Leave off for lists you found or bought.</span>
+                        <span className="block text-body font-medium">These people asked to hear from you</span>
+                        <span className="block text-small leading-5 text-muted-foreground">Turn on for ads and forms where they left their details. It lets you email them for six months. Leave off for lists you found or bought.</span>
                       </span>
                       <Switch checked={edit.asked} onCheckedChange={(asked) => set({ asked })} aria-label="These people asked to hear from you" />
                     </label>
@@ -179,7 +179,7 @@ export function AppsView({ apps, tags, tz, canSetUp }: { apps: App[]; tags: stri
                   <Copy /> Copy
                 </Button>
               </div>
-              <div className="space-y-2 text-[13.5px] leading-6">
+              <div className="space-y-2 text-body leading-6">
                 <p>
                   Name the fields like this: <span className="font-medium">{APP_FIELDS.join(", ")}</span>. Each person needs an email or a phone number.
                 </p>

@@ -117,8 +117,7 @@ export default async function FieldPage() {
       company={actor.organizationName}
       techName={actor.userName}
       quo={quo}
-      heading={`${greeting(actor.timezone)}, ${actor.userName.split(" ")[0]}`}
-      date={formatInTz(new Date(), actor.timezone, "EEEE, MMMM d")}
+      heading={formatInTz(new Date(), actor.timezone, "EEEE, MMMM d")}
       tz={actor.timezone}
       showPerformance={can(actor, "payroll.view_own")}
       weather={

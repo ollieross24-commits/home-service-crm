@@ -28,15 +28,15 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
   return (
     <div className="space-y-5">
       <div>
-        <Link href="/admin/people" className="text-[13px] text-muted-foreground hover:text-foreground">
+        <Link href="/admin/people" className="text-small text-muted-foreground hover:text-foreground">
           People
         </Link>
         <div className="mt-1 flex flex-wrap items-center gap-2">
-          <h1 className="min-w-0 break-words text-[21px] font-semibold tracking-tight">{u.name}</h1>
+          <h1 className="min-w-0 break-words text-page font-semibold tracking-tight">{u.name}</h1>
           {u.staffRole && <Badge tone="primary">Staff · {u.staffRole}</Badge>}
           {u.bannedAt && <Badge tone="danger">Banned</Badge>}
         </div>
-        <p className="mt-1 break-all text-[13px] text-muted-foreground">
+        <p className="mt-1 break-all text-small text-muted-foreground">
           {u.email} {u.emailVerified ? "· verified" : "· not verified"} · joined {fmtDate(u.createdAt)}
         </p>
       </div>
@@ -51,15 +51,15 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
         <Card>
           <CardHeader title={`Businesses · ${d.businesses.length}`} />
           {d.businesses.length === 0 ? (
-            <CardBody className="text-[13.5px] text-muted-foreground">Not in any business.</CardBody>
+            <CardBody className="text-body text-muted-foreground">Not in any business.</CardBody>
           ) : (
             <ul className="divide-y divide-border">
               {d.businesses.map((b) => (
                 <li key={b.id}>
                   <Link href={`/admin/businesses/${b.id}`} className="flex items-center gap-3 px-5 py-3 hover:bg-surface-2">
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[14px] font-medium">{b.name}</span>
-                      <span className="block text-[12.5px] text-muted-foreground">
+                      <span className="block truncate text-body font-medium">{b.name}</span>
+                      <span className="block text-small text-muted-foreground">
                         {b.role}
                         {b.status !== "active" ? ` · ${b.status}` : ""}
                       </span>
@@ -74,7 +74,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
 
         <Card>
           <CardHeader title="Account" />
-          <CardBody className="space-y-4 text-[13.5px]">
+          <CardBody className="space-y-4 text-body">
             {support && (
               <ActionForm action={updatePersonAction.bind(null, id)} className="flex flex-wrap items-end gap-2">
                 <FormError />
@@ -87,7 +87,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
               {d.sessions.length === 0 ? (
                 <p className="text-muted-foreground">Not signed in anywhere.</p>
               ) : (
-                <ul className="mt-1 space-y-1 text-[12.5px] text-muted-foreground">
+                <ul className="mt-1 space-y-1 text-small text-muted-foreground">
                   {d.sessions.map((s, i) => (
                     <li key={i} className="truncate">
                       {fmtDate(s.updatedAt)} · {device(s.userAgent)}
@@ -120,13 +120,13 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
       <Card>
         <CardHeader title="Staff changes" />
         {d.history.length === 0 ? (
-          <CardBody className="text-[13.5px] text-muted-foreground">No staff changes yet.</CardBody>
+          <CardBody className="text-body text-muted-foreground">No staff changes yet.</CardBody>
         ) : (
           <ul className="divide-y divide-border">
             {d.history.map((h) => (
-              <li key={h.id} className="px-5 py-3 text-[13.5px]">
+              <li key={h.id} className="px-5 py-3 text-body">
                 {describe(h.action, h.detail)}
-                <span className="block text-[12.5px] text-muted-foreground">
+                <span className="block text-small text-muted-foreground">
                   {h.by ?? "Someone"} · {fmtDate(h.createdAt)}
                 </span>
               </li>

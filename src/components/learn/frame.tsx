@@ -15,7 +15,7 @@ export function LearnFrame({ org, children, aside, wide }: { org: OrgFace; child
           <div className="flex min-w-0 items-center gap-3">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             {org.logoUrl && <img src={org.logoUrl} alt="" className="size-9 rounded-md object-contain" />}
-            <p className="truncate text-[15px] font-medium">{org.name}</p>
+            <p className="truncate text-lead font-medium">{org.name}</p>
           </div>
           {aside}
         </div>
@@ -38,7 +38,7 @@ export function Progress({ done, total, className }: { done: number; total: numb
       <div role="progressbar" aria-label="Lessons done" aria-valuemin={0} aria-valuemax={total} aria-valuenow={done} className="h-2 flex-1 overflow-hidden rounded-full bg-surface-2">
         <div className="h-full rounded-full bg-primary" style={{ width: `${share}%` }} />
       </div>
-      <p className="shrink-0 text-[14px] tabular-nums text-muted-foreground">
+      <p className="shrink-0 text-body tabular-nums text-muted-foreground">
         {done} of {total} done
       </p>
     </div>

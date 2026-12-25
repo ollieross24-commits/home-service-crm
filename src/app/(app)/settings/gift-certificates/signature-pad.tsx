@@ -137,7 +137,7 @@ export function SignaturePad({ src, onChange }: { src: string | null; onChange: 
           className="w-full touch-none rounded-lg border border-border-strong bg-white"
           style={{ aspectRatio: `${W} / ${H}`, backgroundImage: "linear-gradient(transparent 74%, #cbd5df 74%, #cbd5df calc(74% + 1px), transparent calc(74% + 1px))" }}
         />
-        <p className="text-[12.5px] text-muted-foreground">Sign with your finger or mouse. The line is a guide and isn&apos;t saved.</p>
+        <p className="text-small text-muted-foreground">Sign with your finger or mouse. The line is a guide and isn&apos;t saved.</p>
         <div className="flex flex-wrap gap-2">
           <Button type="button" loading={pending} disabled={!dirty} onClick={() => canvas.current && save(tight(canvas.current))}>
             Save signature
@@ -159,7 +159,7 @@ export function SignaturePad({ src, onChange }: { src: string | null; onChange: 
           // eslint-disable-next-line @next/next/no-img-element
           <img src={src} alt="Your signature" className="max-h-full max-w-full object-contain" />
         ) : (
-          <span className="text-[12.5px] text-muted-foreground">No signature yet</span>
+          <span className="text-small text-neutral-600">No signature yet</span>
         )}
       </div>
       <div className="flex flex-wrap gap-2">

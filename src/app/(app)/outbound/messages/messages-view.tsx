@@ -64,10 +64,10 @@ export function MessagesView({ bulk, people, links, tags, openId, base, tz, canE
                   <Link href={open ? "/outbound/messages" : `/outbound/messages?open=${b.id}`} scroll={false} aria-expanded={open} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3 hover:bg-surface-2/50">
                     <Icon className="size-4 shrink-0 text-muted-foreground" aria-label={b.channel === "email" ? "Email" : "Text"} />
                     <span className="min-w-0 flex-1 basis-48">
-                      <span className="block truncate text-[13.5px] font-medium">{b.name}</span>
-                      <span className="block text-[12.5px] text-muted-foreground">{formatInTz(b.sendAt, tz, "EEE MMM d, h:mm a")}{b.batches && b.nextAt && new Date(b.sendAt) <= new Date() ? `, next batch ${formatInTz(b.nextAt, tz, "EEE h:mm a")}` : ""}</span>
+                      <span className="block truncate text-body font-medium">{b.name}</span>
+                      <span className="block text-small text-muted-foreground">{formatInTz(b.sendAt, tz, "EEE MMM d, h:mm a")}{b.batches && b.nextAt && new Date(b.sendAt) <= new Date() ? `, next batch ${formatInTz(b.nextAt, tz, "EEE h:mm a")}` : ""}</span>
                     </span>
-                    <span className="flex flex-wrap gap-x-4 text-[13px] tabular-nums max-sm:pl-8">
+                    <span className="flex flex-wrap gap-x-4 text-small tabular-nums max-sm:pl-8">
                       <span>{b.sent} sent</span>
                       {b.channel === "email" && <span>{pct(b.opened, b.sent)} opened</span>}
                       <span>{pct(b.clicked, b.sent)} tapped</span>
@@ -79,11 +79,11 @@ export function MessagesView({ bulk, people, links, tags, openId, base, tz, canE
                   {open && (
                     <div className="space-y-3 border-t border-border bg-surface-2/40 px-5 py-4">
                       <div className="flex flex-wrap items-start justify-between gap-3">
-                        <div className="min-w-0 max-w-prose text-[13.5px]">
+                        <div className="min-w-0 max-w-prose text-body">
                           {b.subject && !b.subjectB && <p className="font-medium">{b.subject}</p>}
                           <p className="whitespace-pre-wrap break-words">{b.body}</p>
                           {b.batches && (
-                            <p className="mt-2 text-[12.5px] text-muted-foreground">
+                            <p className="mt-2 text-small text-muted-foreground">
                               {batchWords(b.batches)}.{b.lastAt ? ` The last ones go ${formatInTz(b.lastAt, tz, "EEE MMM d, h:mm a")}.` : ""}
                             </p>
                           )}
@@ -95,20 +95,20 @@ export function MessagesView({ bulk, people, links, tags, openId, base, tz, canE
                         )}
                       </div>
                       {b.subjectB && <Subjects b={b} />}
-                      <ul className="divide-y divide-border rounded-lg border border-border bg-surface text-[13.5px]">
+                      <ul className="divide-y divide-border rounded-lg border border-border bg-surface text-body">
                         {people.map((p) => (
                           <li key={p.id} className="flex items-center gap-3 px-3 py-2">
                             <Link href={`/outbound/prospects/${p.prospectId}`} className="min-w-24 flex-1 truncate hover:underline">
                               {p.company}
                             </Link>
-                            {p.variant && <span className="text-[12.5px] text-muted-foreground">Subject {p.variant.toUpperCase()}</span>}
-                            {p.status === "scheduled" && b.batches && <span className="whitespace-nowrap text-[12.5px] text-muted-foreground">{formatInTz(p.sendAt, tz, "EEE MMM d, h:mm a")}</span>}
-                            {p.error && <span className="truncate text-[12.5px] text-muted-foreground">{p.error}</span>}
+                            {p.variant && <span className="text-small text-muted-foreground">Subject {p.variant.toUpperCase()}</span>}
+                            {p.status === "scheduled" && b.batches && <span className="whitespace-nowrap text-small text-muted-foreground">{formatInTz(p.sendAt, tz, "EEE MMM d, h:mm a")}</span>}
+                            {p.error && <span className="truncate text-small text-muted-foreground">{p.error}</span>}
                             <Badge tone={p.answered || p.clicked ? "success" : MESSAGE_STATUS[p.status]?.tone ?? "neutral"}>{p.answered ? "Answered" : p.clicked ? "Tapped" : p.opened ? "Opened" : MESSAGE_STATUS[p.status]?.label ?? p.status}</Badge>
                           </li>
                         ))}
                       </ul>
-                      {b.channel === "email" && <p className="text-[12.5px] text-muted-foreground">Some mail apps open every email by themselves, so trust taps more than opens.</p>}
+                      {b.channel === "email" && <p className="text-small text-muted-foreground">Some mail apps open every email by themselves, so trust taps more than opens.</p>}
                     </div>
                   )}
                 </li>
@@ -131,14 +131,14 @@ export function MessagesView({ bulk, people, links, tags, openId, base, tz, canE
           }
         />
         {links.length === 0 ? (
-          <CardBody className="text-[13.5px] text-muted-foreground">No links yet. Try one for your price list, as a web page or a PDF.</CardBody>
+          <CardBody className="text-body text-muted-foreground">No links yet. Try one for your price list, as a web page or a PDF.</CardBody>
         ) : (
           <ul className="divide-y divide-border">
             {links.map((l) => (
-              <li key={l.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3 text-[13.5px]">
+              <li key={l.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3 text-body">
                 <span className="min-w-0 flex-1 basis-48">
                   <span className="block font-medium">{l.name}</span>
-                  <span className="block truncate text-[12.5px] text-muted-foreground">
+                  <span className="block truncate text-small text-muted-foreground">
                     {l.fileId ? `Opens ${l.fileName}` : l.url || "Its file is gone. Edit it to choose another."}
                     {l.tag ? `, tags them ${l.tag}` : ""}
                   </span>
@@ -173,15 +173,15 @@ export function MessagesView({ bulk, people, links, tags, openId, base, tz, canE
               </Field>
               {link.fileId ? (
                 <div className="space-y-1.5">
-                  <p className="text-[13px] font-medium">The file it opens</p>
-                  <div className="flex items-center gap-2 rounded-lg border border-border py-1.5 pl-3 pr-1.5 text-[13.5px]">
+                  <p className="text-small font-medium">The file it opens</p>
+                  <div className="flex items-center gap-2 rounded-lg border border-border py-1.5 pl-3 pr-1.5 text-body">
                     <FileText className="size-4 shrink-0 text-muted-foreground" aria-hidden />
                     <span className="min-w-0 flex-1 truncate">{link.fileName}</span>
                     <Button size="icon-sm" variant="ghost" aria-label="Take the file off" onClick={() => setLink({ ...link, fileId: null, fileName: null })}>
                       <X />
                     </Button>
                   </div>
-                  <p className="text-[12.5px] text-muted-foreground">Anyone with the link can open it. Deleting the link closes it.</p>
+                  <p className="text-small text-muted-foreground">Anyone with the link can open it. Deleting the link closes it.</p>
                 </div>
               ) : (
                 <>
@@ -228,10 +228,10 @@ function Subjects({ b }: { b: Bulk }) {
   ];
   const v = verdict({ views: rows[0].sent, sent: rows[0].opened }, { views: rows[1].sent, sent: rows[1].opened });
   return (
-    <div className="space-y-2 text-[13.5px]">
+    <div className="space-y-2 text-body">
       <div className="overflow-x-auto rounded-lg border border-border bg-surface">
         <table className="w-full">
-          <thead className="text-left text-[12.5px] text-muted-foreground">
+          <thead className="text-left text-small text-muted-foreground">
             <tr className="border-b border-border">
               <th scope="col" className="px-2.5 py-2 font-normal sm:px-3">Subject</th>
               <th scope="col" className="px-2 py-2 text-right sm:px-3 font-normal">Sent</th>

@@ -26,10 +26,10 @@ export default async function TrainingPage() {
               {/* eslint-disable-next-line @next/next/no-img-element */}
               {c.coverId && <img src={`/api/page-image/${c.coverId}`} alt="" className="aspect-[2.4] w-full object-cover" />}
               <div className="flex flex-1 flex-col p-5">
-                <h2 className="text-[17px] font-semibold leading-snug">{c.title}</h2>
-                {c.summary && <p className="mt-1.5 text-[14px] text-muted-foreground">{c.summary}</p>}
+                <h2 className="text-heading font-semibold leading-snug">{c.title}</h2>
+                {c.summary && <p className="mt-1.5 text-body text-muted-foreground">{c.summary}</p>}
                 <div className="mt-auto pt-5">
-                  {c.started ? <Progress done={c.done} total={c.total} /> : <p className="text-[13.5px] text-muted-foreground">{sizeText(c.sections)}</p>}
+                  {c.started ? <Progress done={c.done} total={c.total} /> : <p className="text-body text-muted-foreground">{sizeText(c.sections)}</p>}
                   <form action={openTrainingAction.bind(null, c.id)} className="mt-4">
                     <Button type="submit" variant={c.finished ? "secondary" : "primary"} aria-label={`${c.finished ? "Look again at" : c.done ? "Continue" : "Start"} ${c.title}`}>
                       {c.finished ? "Look again" : c.done ? "Continue" : "Start"}

@@ -20,7 +20,7 @@ export function Funnel({ data }: { data: FunnelData }) {
             const pct = prev ? Math.round((s.reached / prev) * 100) : 0;
             return (
               <div key={s.stageId}>
-                <div className="mb-1 flex justify-between text-[13px]">
+                <div className="mb-1 flex justify-between text-small">
                   <span className="font-medium">{s.name}</span>
                   <span className="tabular text-muted-foreground">
                     {s.reached} reached{i > 0 && ` · ${pct}% of previous`}
@@ -32,7 +32,7 @@ export function Funnel({ data }: { data: FunnelData }) {
               </div>
             );
           })}
-          <p className="pt-2 text-[12px] text-subtle-foreground">&quot;Reached&quot; counts leads currently at that stage or any later stage. Lost leads are excluded from progression.</p>
+          <p className="pt-2 text-caption text-subtle-foreground">&quot;Reached&quot; counts leads currently at that stage or any later stage. Lost leads are excluded from progression.</p>
         </CardBody>
       </Card>
       <Card>

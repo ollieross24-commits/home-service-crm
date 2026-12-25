@@ -49,8 +49,8 @@ export function PageFormView({ slug, name, form, orgName, uid, preview, from }: 
   if (thanks)
     return (
       <div role="status" className="space-y-1.5">
-        <p className="text-[22px] font-semibold leading-snug">{thanks.title}</p>
-        {thanks.body && <p className="whitespace-pre-wrap text-[15.5px] leading-relaxed text-muted-foreground">{thanks.body}</p>}
+        <p className="text-page font-semibold leading-snug">{thanks.title}</p>
+        {thanks.body && <p className="whitespace-pre-wrap text-lead leading-relaxed text-muted-foreground">{thanks.body}</p>}
       </div>
     );
 
@@ -85,10 +85,10 @@ export function PageFormView({ slug, name, form, orgName, uid, preview, from }: 
   };
 
   return (
-    <form onSubmit={submit} noValidate className="space-y-4 [&_input]:h-11 [&_input]:text-[16px] [&_label]:text-[14.5px] [&_select]:h-11 [&_select]:text-[16px] [&_textarea]:text-[16px]">
+    <form onSubmit={submit} noValidate className="space-y-4 [&_input]:h-11 [&_input]:text-title [&_label]:text-lead [&_select]:h-11 [&_select]:text-title [&_textarea]:text-title">
       {steps.length > 1 && (
         <div ref={top} tabIndex={-1} className="scroll-mt-6 outline-none">
-          <p className="text-[14px] text-muted-foreground" aria-live="polite">
+          <p className="text-body text-muted-foreground" aria-live="polite">
             Step {step + 1} of {steps.length}
           </p>
           <div aria-hidden className="mt-2 flex gap-1.5">
@@ -108,20 +108,20 @@ export function PageFormView({ slug, name, form, orgName, uid, preview, from }: 
           const on = many ? (Array.isArray(v) ? v : []) : [];
           return (
             <fieldset key={f.id} id={id} tabIndex={-1} aria-describedby={errs[f.id] ? `${id}-err` : undefined}>
-              <legend className="mb-1.5 text-[14.5px] font-medium">
+              <legend className="mb-1.5 text-lead font-medium">
                 {f.label}
                 {f.required && <span className="text-danger"> *</span>}
               </legend>
               <div className="space-y-2">
                 {f.options.filter(Boolean).map((o) => (
-                  <label key={o} className="flex min-h-7 items-center gap-2.5 text-[15.5px]">
+                  <label key={o} className="flex min-h-7 items-center gap-2.5 text-lead">
                     <input type={many ? "checkbox" : "radio"} name={id} className="!size-4 !h-4 accent-[var(--primary)]" checked={many ? on.includes(o) : v === o} onChange={(e) => set(many ? (e.target.checked ? [...on, o] : on.filter((x) => x !== o)) : o)} />
                     {o}
                   </label>
                 ))}
               </div>
               {errs[f.id] && (
-                <p id={`${id}-err`} className="mt-1 text-[13px] text-danger">
+                <p id={`${id}-err`} className="mt-1 text-small text-danger">
                   {errs[f.id]![0]}
                 </p>
               )}
@@ -151,22 +151,22 @@ export function PageFormView({ slug, name, form, orgName, uid, preview, from }: 
         </label>
       </div>
       {last && form.consent && (
-        <label className="flex items-start gap-2.5 text-[14px] leading-snug">
+        <label className="flex items-start gap-2.5 text-body leading-snug">
           <Checkbox checked={agreed} onCheckedChange={(c) => setAgreed(c === true)} className="mt-0.5" /> {form.consent}
         </label>
       )}
       <div className="flex gap-2.5">
         {step > 0 && (
-          <Button type="button" size="lg" variant="secondary" disabled={pending} className="h-12 px-5 text-[16px]" onClick={() => go(step - 1)}>
+          <Button type="button" size="lg" variant="secondary" disabled={pending} className="h-12 px-5 text-title" onClick={() => go(step - 1)}>
             Back
           </Button>
         )}
         {/* The second tap of a double tap would press the next step's button, which sits in the same place. */}
-        <Button type="submit" size="lg" loading={pending} disabled={!ready} className="h-12 min-w-0 flex-1 text-[16px]" onClick={(e) => e.detail > 1 && e.preventDefault()}>
+        <Button type="submit" size="lg" loading={pending} disabled={!ready} className="h-12 min-w-0 flex-1 text-title" onClick={(e) => e.detail > 1 && e.preventDefault()}>
           {last ? form.button || "Send" : "Next"}
         </Button>
       </div>
-      {last && <p className="text-[13px] leading-snug text-muted-foreground">{orgName} gets these details and may reply about your request.</p>}
+      {last && <p className="text-small leading-snug text-muted-foreground">{orgName} gets these details and may reply about your request.</p>}
     </form>
   );
 }

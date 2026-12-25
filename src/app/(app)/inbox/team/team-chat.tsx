@@ -68,13 +68,13 @@ export function TeamChat({
           <Link href="/inbox" className={buttonVariants({ variant: "ghost", size: "icon-sm" })} aria-label="Back to inbox">
             <ArrowLeft />
           </Link>
-          <h1 className="flex-1 text-[16px] font-semibold">Team chat</h1>
+          <h1 className="flex-1 text-title font-semibold">Team chat</h1>
           <Button size="sm" variant="secondary" onClick={() => setGroupOpen(true)}>
             <UsersRound /> New group
           </Button>
         </div>
-        <nav className="flex-1 overflow-y-auto p-2 text-[14px]" aria-label="Channels">
-          <div className="flex items-center justify-between px-2 pb-1 pt-2 text-[11.5px] font-semibold text-muted-foreground">
+        <nav className="flex-1 overflow-y-auto p-2 text-body" aria-label="Channels">
+          <div className="flex items-center justify-between px-2 pb-1 pt-2 text-caption font-semibold text-muted-foreground">
             Groups
             <button type="button" aria-label="New channel" onClick={() => setNewOpen(true)} className="rounded p-0.5 hover:bg-surface-2">
               <Plus className="size-3.5" />
@@ -83,7 +83,7 @@ export function TeamChat({
           {rooms.map((c) => (
             <ChannelLink key={c.id} c={c} active={c.id === activeId} />
           ))}
-          <div className="px-2 pb-1 pt-4 text-[11.5px] font-semibold text-muted-foreground">Direct messages</div>
+          <div className="px-2 pb-1 pt-4 text-caption font-semibold text-muted-foreground">Direct messages</div>
           {dms.map((c) => (
             <ChannelLink key={c.id} c={c} active={c.id === activeId} />
           ))}
@@ -111,30 +111,30 @@ export function TeamChat({
           <Link href="/inbox/team" className={cn(buttonVariants({ variant: "ghost", size: "icon-sm" }), "md:hidden")} aria-label="All chats">
             <ArrowLeft />
           </Link>
-          <h2 className="min-w-0 flex-1 truncate text-[15px] font-semibold">{title}</h2>
-          {active?.kind === "channel" && active.name === "general" && <span className="text-[12px] text-muted-foreground">Everyone on the team</span>}
-          {active?.kind === "group" && <span className="text-[12px] text-muted-foreground">{active.members} people</span>}
+          <h2 className="min-w-0 flex-1 truncate text-lead font-semibold">{title}</h2>
+          {active?.kind === "channel" && active.name === "general" && <span className="text-caption text-muted-foreground">Everyone on the team</span>}
+          {active?.kind === "group" && <span className="text-caption text-muted-foreground">{active.members} people</span>}
         </header>
         <div className="min-h-0 flex-1 overflow-y-auto px-3 py-4 sm:px-6" aria-label="Chat messages">
-          {messages.length === 0 && <p className="py-10 text-center text-[13.5px] text-muted-foreground">No messages yet. Say hi.</p>}
+          {messages.length === 0 && <p className="py-10 text-center text-body text-muted-foreground">No messages yet. Say hi.</p>}
           {messages.map((m, i) => {
             const prev = messages[i - 1];
             const mine = m.userId === me;
             const run = prev && prev.userId === m.userId && prev.day === m.day;
             return (
               <div key={m.id}>
-                {(!prev || prev.day !== m.day) && <p className="py-3 text-center text-[11.5px] font-medium text-muted-foreground">{m.day}</p>}
+                {(!prev || prev.day !== m.day) && <p className="py-3 text-center text-caption font-medium text-muted-foreground">{m.day}</p>}
                 <div className={cn("group flex items-end gap-2", mine && "flex-row-reverse", run ? "mt-0.5" : "mt-3")}>
                   {!mine && (run ? <span className="w-[30px] shrink-0" /> : <Avatar name={m.name} size={30} />)}
                   <div className={cn("flex min-w-0 max-w-[80%] flex-col gap-1 sm:max-w-[65%]", mine && "items-end")}>
                     {!run && (
-                      <p className="px-1 text-[12px] text-muted-foreground">
+                      <p className="px-1 text-caption text-muted-foreground">
                         {!mine && <span className="font-semibold text-foreground">{m.name} </span>}
                         {m.at}
                       </p>
                     )}
                     {m.card && <CardChip card={m.card} mine={mine} />}
-                    {m.body && <p className={cn("whitespace-pre-wrap break-words rounded-2xl px-3 py-2 text-[14px]", mine ? "rounded-br-md bg-primary text-primary-foreground" : "rounded-bl-md bg-surface-2")}>{m.body}</p>}
+                    {m.body && <p className={cn("whitespace-pre-wrap break-words rounded-2xl px-3 py-2 text-body", mine ? "rounded-br-md bg-primary text-primary-foreground" : "rounded-bl-md bg-surface-2")}>{m.body}</p>}
                   </div>
                   {(mine || canModerate) && (
                     <Button
@@ -232,10 +232,10 @@ export function TeamChat({
               <FormError />
               <TextField name="name" label="Group name" placeholder="Weekend crew" required autoFocus />
               <fieldset>
-                <legend className="mb-1.5 text-[13px] font-medium">People</legend>
+                <legend className="mb-1.5 text-small font-medium">People</legend>
                 <div className="max-h-64 space-y-1 overflow-y-auto rounded-lg border border-border p-2">
                   {members.map((m) => (
-                    <label key={m.userId} className="flex items-center gap-2.5 rounded-md px-1.5 py-1.5 text-[14px] hover:bg-surface-2">
+                    <label key={m.userId} className="flex items-center gap-2.5 rounded-md px-1.5 py-1.5 text-body hover:bg-surface-2">
                       <Checkbox name="members" value={m.userId} aria-label={m.name} />
                       <Avatar name={m.name} size={24} /> {m.name}
                     </label>
@@ -261,9 +261,9 @@ function CardChip({ card, mine, preview }: { card: ChatCard; mine: boolean; prev
         <Icon className="size-4.5" aria-hidden />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-[11.5px] font-medium text-muted-foreground">{CARD_LABEL[card.kind]}</span>
-        <span className="block truncate text-[14px] font-semibold">{card.title}</span>
-        {card.subtitle && <span className="block truncate text-[12.5px] text-muted-foreground">{card.subtitle}</span>}
+        <span className="block text-caption font-medium text-muted-foreground">{CARD_LABEL[card.kind]}</span>
+        <span className="block truncate text-body font-semibold">{card.title}</span>
+        {card.subtitle && <span className="block truncate text-small text-muted-foreground">{card.subtitle}</span>}
       </span>
       {!preview && <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />}
     </>
@@ -306,7 +306,7 @@ function ShareDialog({ open, onOpenChange, kinds, onPick }: { open: boolean; onO
                 role="tab"
                 aria-selected={kind === k}
                 onClick={() => (setKind(k), setRows(null))}
-                className={cn("shrink-0 rounded-full border px-3 py-1 text-[13px]", kind === k ? "border-primary bg-primary text-primary-foreground" : "border-border hover:bg-surface-2")}
+                className={cn("shrink-0 rounded-full border px-3 py-1 text-small", kind === k ? "border-primary bg-primary-soft font-medium text-primary" : "border-border hover:bg-surface-2")}
               >
                 {CARD_LABEL[k]}s
               </button>
@@ -317,8 +317,8 @@ function ShareDialog({ open, onOpenChange, kinds, onPick }: { open: boolean; onO
             <Input aria-label="Search records" placeholder={kind === "job" || kind === "estimate" || kind === "invoice" ? "Name or number" : "Name, phone or address"} value={q} onChange={(e) => setQ(e.target.value)} className="pl-8" autoFocus />
           </div>
           <ul className="max-h-72 space-y-1 overflow-y-auto" aria-label="Records to share">
-            {rows === null && <li className="py-6 text-center text-[13px] text-muted-foreground">Loading…</li>}
-            {rows?.length === 0 && <li className="py-6 text-center text-[13px] text-muted-foreground">Nothing matches.</li>}
+            {rows === null && <li className="py-6 text-center text-small text-muted-foreground">Loading…</li>}
+            {rows?.length === 0 && <li className="py-6 text-center text-small text-muted-foreground">Nothing matches.</li>}
             {rows?.map((r) => {
               const Icon = KIND_ICON[r.kind];
               return (
@@ -326,8 +326,8 @@ function ShareDialog({ open, onOpenChange, kinds, onPick }: { open: boolean; onO
                   <button type="button" onClick={() => onPick(r)} className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-surface-2">
                     <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[14px] font-medium">{r.title}</span>
-                      {r.subtitle && <span className="block truncate text-[12.5px] text-muted-foreground">{r.subtitle}</span>}
+                      <span className="block truncate text-body font-medium">{r.title}</span>
+                      {r.subtitle && <span className="block truncate text-small text-muted-foreground">{r.subtitle}</span>}
                     </span>
                   </button>
                 </li>
@@ -353,11 +353,11 @@ function ChannelLink({ c, active }: { c: Ch; active: boolean }) {
       <span className="min-w-0 flex-1">
         <span className={cn("flex items-baseline gap-2", c.unread > 0 && !active && "font-semibold")}>
           <span className="min-w-0 flex-1 truncate">{c.name}</span>
-          {c.lastAt && <span className="shrink-0 text-[11px] font-normal text-muted-foreground">{c.lastAt}</span>}
+          {c.lastAt && <span className="shrink-0 text-micro font-normal text-muted-foreground">{c.lastAt}</span>}
         </span>
-        {c.last && <span className="block truncate text-[12.5px] text-muted-foreground">{c.last}</span>}
+        {c.last && <span className="block truncate text-small text-muted-foreground">{c.last}</span>}
       </span>
-      {c.unread > 0 && <span className="rounded-full bg-primary px-1.5 text-[11px] text-primary-foreground">{c.unread}</span>}
+      {c.unread > 0 && <span className="rounded-full bg-primary px-1.5 text-micro text-primary-foreground">{c.unread}</span>}
     </Link>
   );
 }

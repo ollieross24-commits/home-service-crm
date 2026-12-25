@@ -60,7 +60,7 @@ export default async function ShopAdminPage({ searchParams }: { searchParams: Pr
 
       <nav aria-label="Shop" className="mb-4 mt-6 flex gap-1 border-b border-border">
         {(Object.keys(TABS) as Tab[]).filter((t) => t !== "subscriptions" || tab === t || subs.rows.length > 0 || products.some((p) => p.every)).map((t) => (
-          <Link key={t} href={`/outbound/shop?tab=${t}`} aria-current={tab === t ? "page" : undefined} className={cn("-mb-px border-b-2 px-3 py-2 text-[13.5px]", tab === t ? "border-primary font-medium" : "border-transparent text-muted-foreground hover:text-foreground")}>
+          <Link key={t} href={`/outbound/shop?tab=${t}`} aria-current={tab === t ? "page" : undefined} className={cn("-mb-px border-b-2 px-3 py-2 text-body", tab === t ? "border-primary font-medium" : "border-transparent text-muted-foreground hover:text-foreground")}>
             {TABS[t]} {t !== "orders" && <span className="tabular-nums text-muted-foreground">{t === "products" ? products.length : t === "subscriptions" ? subs.stats.running : coupons.length}</span>}
           </Link>
         ))}
@@ -68,7 +68,7 @@ export default async function ShopAdminPage({ searchParams }: { searchParams: Pr
 
       {tab === "orders" && (
         <>
-          <p className="mb-4 text-[14.5px]">
+          <p className="mb-4 text-lead">
             <strong className="font-semibold tabular-nums">{money(s.soldCents)}</strong> from {s.paid} {s.paid === 1 ? "payment" : "payments"} in the last 30 days, before tax.
             {s.left > 0 && <span className="text-muted-foreground"> {s.left} {s.left === 1 ? "person" : "people"} started to pay and didn&apos;t finish.</span>}
             {s.toSend > 0 && (
@@ -107,12 +107,12 @@ export default async function ShopAdminPage({ searchParams }: { searchParams: Pr
                             <Link href={`/outbound/shop/orders/${o.id}`} className="font-medium hover:underline">
                               {o.name}
                             </Link>
-                            <p className="text-[12.5px] text-muted-foreground">
+                            <p className="text-small text-muted-foreground">
                               {o.number ? `Order ${o.number}, ` : ""}
                               {o.renewal && "repeat payment, "}
                               {formatInTz(o.paidAt ?? o.createdAt, actor.timezone, "MMM d, h:mm a")}
                             </p>
-                            <p className="text-[12.5px] text-muted-foreground sm:hidden">{what}</p>
+                            <p className="text-small text-muted-foreground sm:hidden">{what}</p>
                           </TD>
                           <TD className="max-w-80 max-sm:hidden">
                             <span className="line-clamp-2">{what}</span>
@@ -136,7 +136,7 @@ export default async function ShopAdminPage({ searchParams }: { searchParams: Pr
       {tab === "subscriptions" && (
         <>
           {subs.rows.length > 0 && (
-            <p className="mb-4 text-[14.5px]">
+            <p className="mb-4 text-lead">
               <strong className="font-semibold tabular-nums">{money(subs.stats.monthlyCents)}</strong> a month from {subs.stats.running} {subs.stats.running === 1 ? "subscription" : "subscriptions"}, before tax.
               {subs.stats.late > 0 && <span className="text-danger"> {subs.stats.late} {subs.stats.late === 1 ? "payment" : "payments"} didn&apos;t go through.</span>}
             </p>
@@ -174,11 +174,11 @@ export default async function ShopAdminPage({ searchParams }: { searchParams: Pr
                       <Link href={`/outbound/shop/${p.id}`} className="font-medium hover:underline">
                         {p.name}
                       </Link>
-                      {p.live && !p.listed && <p className="text-[12.5px] text-muted-foreground">Only by link</p>}
+                      {p.live && !p.listed && <p className="text-small text-muted-foreground">Only by link</p>}
                     </TD>
                     <TD className="text-right tabular-nums">
                       {money(p.priceCents)}
-                      {p.every && <span className="block text-[12.5px] text-muted-foreground">{repeatWords(p as Repeat)}</span>}
+                      {p.every && <span className="block text-small text-muted-foreground">{repeatWords(p as Repeat)}</span>}
                     </TD>
                     <TD className="text-right tabular-nums max-sm:hidden">{p.sold}</TD>
                     <TD className="text-right tabular-nums max-sm:hidden">{p.stock ?? "–"}</TD>

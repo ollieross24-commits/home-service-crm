@@ -110,7 +110,7 @@ export function EstimateActions({
             <Field label="Email to">
               <Input type="email" value={to} onChange={(e) => setTo(e.target.value)} />
             </Field>
-            <p className="text-[12.5px] text-muted-foreground">Texting estimates arrives with the Quo integration.</p>
+            <p className="text-small text-muted-foreground">Texting estimates arrives with the Quo integration.</p>
           </DialogBody>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setSendOpen(false)}>
@@ -141,9 +141,9 @@ export function EstimateActions({
           <DialogBody>
             {estimate.optional.length > 0 ? (
               <div className="space-y-2">
-                <p className="text-[13.5px] font-medium">Which add-ons did they choose?</p>
+                <p className="text-body font-medium">Which add-ons did they choose?</p>
                 {estimate.optional.map((o) => (
-                  <label key={o.id} className="flex items-center gap-2 text-[13.5px]">
+                  <label key={o.id} className="flex items-center gap-2 text-body">
                     <Checkbox
                       checked={chosen.has(o.id)}
                       onCheckedChange={(v) =>
@@ -160,7 +160,7 @@ export function EstimateActions({
                 ))}
               </div>
             ) : (
-              <p className="text-[13.5px]">A new unscheduled job will be created from this estimate.</p>
+              <p className="text-body">A new unscheduled job will be created from this estimate.</p>
             )}
           </DialogBody>
           <DialogFooter>

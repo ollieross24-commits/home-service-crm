@@ -58,18 +58,18 @@ export function AskForm({ slug, rules, name }: { slug: string; rules: string | n
       <input type="text" name="site" value={v.site} onChange={set("site")} tabIndex={-1} autoComplete="off" aria-hidden="true" className="absolute left-[-9999px] h-px w-px opacity-0" />
       {rules && (
         <div>
-          <h2 className="text-[13.5px] font-medium" id="as-rules">The rules</h2>
-          <div role="region" aria-labelledby="as-rules" tabIndex={0} className="mt-1.5 max-h-56 overflow-y-auto whitespace-pre-line rounded-md border border-border bg-surface px-3.5 py-3 text-[14px]">
+          <h2 className="text-body font-medium" id="as-rules">The rules</h2>
+          <div role="region" aria-labelledby="as-rules" tabIndex={0} className="mt-1.5 max-h-56 overflow-y-auto whitespace-pre-line rounded-md border border-border bg-surface px-3.5 py-3 text-body">
             {rules}
           </div>
         </div>
       )}
       <div>
-        <label className="flex items-start gap-2.5 text-[14px]">
+        <label className="flex items-start gap-2.5 text-body">
           <Checkbox className="mt-0.5" checked={agreed} onCheckedChange={(x) => { setAgreed(x === true); setErrors((y) => ({ ...y, agreed: undefined })); }} aria-describedby={errors.agreed ? "as-agree-err" : undefined} />
           {rules ? "I agree to these rules, and I'll say that I earn a commission when I recommend you." : "I'll say that I earn a commission when I recommend you."}
         </label>
-        {errors.agreed && <p id="as-agree-err" className="mt-1 text-[12.5px] text-danger">{errors.agreed[0]}</p>}
+        {errors.agreed && <p id="as-agree-err" className="mt-1 text-small text-danger">{errors.agreed[0]}</p>}
       </div>
       {problem && <Alert tone="danger">{problem}</Alert>}
       <Button type="submit" size="lg" loading={pending} className="w-full">

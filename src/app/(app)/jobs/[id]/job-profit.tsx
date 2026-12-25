@@ -78,11 +78,11 @@ export function JobProfitCard({
           )
         }
       />
-      <CardBody className="space-y-4 text-[13.5px]">
+      <CardBody className="space-y-4 text-body">
         <div>
           <p
             className={cn(
-              "text-[26px] font-semibold leading-none tabular",
+              "text-figure font-semibold leading-none tabular",
               loss ? "text-danger" : "text-success",
             )}
           >
@@ -120,12 +120,12 @@ export function JobProfitCard({
               <span className="size-2 rounded-full bg-warning" aria-hidden />{" "}
               Crew pay and commission
             </dt>
-            <dd className="tabular">−{formatMoney(data.labourCents)}</dd>
+            <dd className="tabular">{data.labourCents ? "−" : ""}{formatMoney(data.labourCents)}</dd>
           </div>
           {data.labour.map((p) => (
             <div
               key={p.userId}
-              className="flex justify-between pl-3.5 text-[12.5px] text-muted-foreground"
+              className="flex justify-between pl-3.5 text-small text-muted-foreground"
             >
               <dt>
                 {p.name}: {p.lines.map((l) => l.label).join(" + ")}
@@ -143,7 +143,7 @@ export function JobProfitCard({
           {data.expenses.map((e) => (
             <div
               key={e.id}
-              className="flex justify-between pl-3.5 text-[12.5px] text-muted-foreground"
+              className="flex justify-between pl-3.5 text-small text-muted-foreground"
             >
               <dt className="truncate">
                 {e.vendor}
@@ -154,7 +154,7 @@ export function JobProfitCard({
           ))}
         </dl>
         {data.onSite && (
-          <p className="flex items-center gap-1.5 text-[12.5px] text-muted-foreground">
+          <p className="flex items-center gap-1.5 text-small text-muted-foreground">
             <MapPinCheck
               className={cn(
                 "size-3.5",
@@ -174,7 +174,7 @@ export function JobProfitCard({
           </p>
         )}
         {data.missingRates.length > 0 && (
-          <p className="text-[12.5px] text-warning">
+          <p className="text-small text-warning-text">
             No pay rate set for {data.missingRates.join(", ")}. Add one on their
             team page so pay comes off the profit.
           </p>

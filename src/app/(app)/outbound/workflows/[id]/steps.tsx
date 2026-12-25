@@ -111,8 +111,8 @@ export function StepList({ steps, onChange, ctx, level }: { steps: Step[]; onCha
                 <button type="button" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : s.id)} className="flex min-w-0 flex-1 items-center gap-3 rounded-md px-3 py-2.5 text-left hover:bg-surface-2/60">
                   <Icon className="size-4 shrink-0 text-muted-foreground" />
                   <span className="min-w-0 flex-1">
-                    <span className={cn("block text-[13.5px]", isOpen ? "font-medium" : "truncate")}>{isOpen ? STEP_INFO[s.type].label : sentence(s, ctx)}</span>
-                    {bad && !isOpen && <span className="block text-[12.5px] text-warning">{bad}</span>}
+                    <span className={cn("block text-body", isOpen ? "font-medium" : "truncate")}>{isOpen ? STEP_INFO[s.type].label : sentence(s, ctx)}</span>
+                    {bad && !isOpen && <span className="block text-small text-warning-text">{bad}</span>}
                   </span>
                   {n > 0 && <Badge tone="primary">{n} here</Badge>}
                 </button>
@@ -150,7 +150,7 @@ export function StepList({ steps, onChange, ctx, level }: { steps: Step[]; onCha
               <div className="ml-4 mt-2 space-y-3 border-l-2 border-border pl-3 sm:ml-5 sm:pl-5">
                 {(["yes", "no"] as const).map((side) => (
                   <section key={side} aria-label={sideLabel(s, side)}>
-                    <h3 className="mb-1.5 text-[13px] font-medium text-muted-foreground">{sideLabel(s, side)}</h3>
+                    <h3 className="mb-1.5 text-small font-medium text-muted-foreground">{sideLabel(s, side)}</h3>
                     <StepList steps={s[side]} onChange={(b) => onChange(steps.map((y) => (y.id === s.id ? ({ ...s, [side]: b } as Step) : y)))} ctx={ctx} level={level + 1} />
                   </section>
                 ))}
@@ -160,7 +160,7 @@ export function StepList({ steps, onChange, ctx, level }: { steps: Step[]; onCha
         );
       })}
       {(!ctx.readOnly || !steps.length) && (
-        <li className={steps.length ? "pt-3" : undefined}>{ctx.readOnly ? <p className="text-[13px] text-muted-foreground">Nothing. They carry on below.</p> : <AddStep onAdd={(t) => add(steps.length, t)} level={level} />}</li>
+        <li className={steps.length ? "pt-3" : undefined}>{ctx.readOnly ? <p className="text-small text-muted-foreground">Nothing. They carry on below.</p> : <AddStep onAdd={(t) => add(steps.length, t)} level={level} />}</li>
       )}
     </ol>
   );
@@ -254,7 +254,7 @@ function StepFields({ s, set, ctx }: { s: Step; set: (s: Step) => void; ctx: Ste
           <Field label="Group A gets this share, in percent" htmlFor={`${id}-share`}>
             <Share id={`${id}-share`} percent={s.percent} onChange={(percent) => set({ ...s, percent })} />
           </Field>
-          <p className="text-[12.5px] leading-5 text-muted-foreground">Each person is put in a group at random. To compare them later, give each group its own tag.</p>
+          <p className="text-small leading-5 text-muted-foreground">Each person is put in a group at random. To compare them later, give each group its own tag.</p>
         </>
       );
     case "field":
@@ -273,7 +273,7 @@ function StepFields({ s, set, ctx }: { s: Step; set: (s: Step) => void; ctx: Ste
               <Input id={`${id}-why`} value={s.reason} onChange={(e) => set({ ...s, reason: e.target.value })} placeholder="Never answered" maxLength={200} />
             </Field>
           )}
-          <p className="text-[12.5px] leading-5 text-muted-foreground sm:col-span-2">Closes their newest open deal. Without one, nothing happens.</p>
+          <p className="text-small leading-5 text-muted-foreground sm:col-span-2">Closes their newest open deal. Without one, nothing happens.</p>
         </div>
       );
     case "flow":
@@ -286,7 +286,7 @@ function StepFields({ s, set, ctx }: { s: Step; set: (s: Step) => void; ctx: Ste
             </Select>
           </Field>
           {pick("Workflow", s.workflowId, ctx.flows, (workflowId) => set({ ...s, workflowId }), "Choose a workflow")}
-          {!s.leave && <p className="text-[12.5px] leading-5 text-muted-foreground sm:col-span-2">The other workflow has to be on. They carry on with this one too.</p>}
+          {!s.leave && <p className="text-small leading-5 text-muted-foreground sm:col-span-2">The other workflow has to be on. They carry on with this one too.</p>}
         </div>
       );
     case "if":
@@ -324,8 +324,8 @@ function StepFields({ s, set, ctx }: { s: Step; set: (s: Step) => void; ctx: Ste
       return (
         <>
           <People id={id} label="Give them to" owners={ctx.owners} picked={s.userIds} onChange={(userIds) => set({ ...s, userIds })} />
-          {s.userIds.length > 1 && <p className="text-[12.5px] leading-5 text-muted-foreground">They take turns. Whoever got somebody longest ago is next.</p>}
-          <label className="flex items-center gap-2 text-[13.5px]">
+          {s.userIds.length > 1 && <p className="text-small leading-5 text-muted-foreground">They take turns. Whoever got somebody longest ago is next.</p>}
+          <label className="flex items-center gap-2 text-body">
             <Checkbox checked={s.free} onCheckedChange={(free) => set({ ...s, free: free === true })} /> Leave prospects alone that already have an owner
           </label>
         </>
@@ -357,7 +357,7 @@ function StepFields({ s, set, ctx }: { s: Step; set: (s: Step) => void; ctx: Ste
       return (
         <>
           {pick("App", s.appId, ctx.apps, (appId) => set({ ...s, appId }), "Choose an app")}
-          <p className="text-[12.5px] leading-5 text-muted-foreground">
+          <p className="text-small leading-5 text-muted-foreground">
             It gets their name, company, email, phone, stage, tags and your own fields.{" "}
             <Link href="/outbound/apps" className="text-foreground underline underline-offset-4">
               {ctx.apps.length ? "Connected apps" : "Connect an app first"}
@@ -367,7 +367,7 @@ function StepFields({ s, set, ctx }: { s: Step; set: (s: Step) => void; ctx: Ste
       );
     case "report":
       return (
-        <p className="text-[13px] leading-5 text-muted-foreground">
+        <p className="text-small leading-5 text-muted-foreground">
           Squall opens the website on their record and makes a report on it. Put it in a message after this step with Insert a detail, Their website report. A report from the last 30 days is used again. Nobody without a website gets a message that needs one.
         </p>
       );
@@ -421,12 +421,12 @@ function GoodTime({ id, s, set }: { id: string; s: StepOf["window"]; set: (v: Pa
   return (
     <>
       <fieldset>
-        <legend className="mb-1.5 text-[13px] font-medium">Days</legend>
+        <legend className="mb-1.5 text-small font-medium">Days</legend>
         <div className="flex flex-wrap gap-1.5">
           {[1, 2, 3, 4, 5, 6, 0].map((d) => {
             const on = s.days.includes(d);
             return (
-              <button key={d} type="button" aria-pressed={on} onClick={() => set({ days: on ? s.days.filter((x) => x !== d) : [...s.days, d] })} className={cn("h-9 min-w-12 rounded-md border border-border px-2.5 text-[13px]", on ? "border-primary bg-primary-soft font-medium text-primary-soft-foreground" : "text-muted-foreground hover:bg-surface-2")}>
+              <button key={d} type="button" aria-pressed={on} onClick={() => set({ days: on ? s.days.filter((x) => x !== d) : [...s.days, d] })} className={cn("h-9 min-w-12 rounded-md border border-border px-2.5 text-small", on ? "border-primary bg-primary-soft font-medium text-primary-soft-foreground" : "text-muted-foreground hover:bg-surface-2")}>
                 {WEEK[d]}
               </button>
             );
@@ -441,7 +441,7 @@ function GoodTime({ id, s, set }: { id: string; s: StepOf["window"]; set: (v: Pa
           <Input id={`${id}-to`} type="time" className="w-32" value={s.to} onChange={(e) => e.target.value && set({ to: e.target.value })} />
         </Field>
       </div>
-      <p className="text-[12.5px] leading-5 text-muted-foreground">On their own clock. If it&apos;s already a good time, they carry on right away.</p>
+      <p className="text-small leading-5 text-muted-foreground">On their own clock. If it&apos;s already a good time, they carry on right away.</p>
     </>
   );
 }
@@ -498,7 +498,7 @@ function Points({ id, n, onChange }: { id: string; n: number; onChange: (n: numb
       <Field label="Points" htmlFor={`${id}-points`}>
         <Input id={`${id}-points`} inputMode="numeric" value={n ? Math.abs(n) : ""} onChange={(e) => set(off, Math.min(1000, Number(e.target.value.replace(/\D/g, "")) || 0))} />
       </Field>
-      <p className="text-[12.5px] leading-5 text-muted-foreground sm:col-span-2">The score shows how interested somebody is. A smart list or the step Check something can look at it.</p>
+      <p className="text-small leading-5 text-muted-foreground sm:col-span-2">The score shows how interested somebody is. A smart list or the step Check something can look at it.</p>
     </div>
   );
 }

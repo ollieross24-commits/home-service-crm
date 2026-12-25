@@ -39,11 +39,11 @@ export default async function CoursesPage() {
                       <Link href={`/outbound/courses/${c.id}`} className="font-medium hover:underline">
                         {c.title}
                       </Link>
-                      <p className="text-[12.5px] text-muted-foreground">
+                      <p className="text-small text-muted-foreground">
                         {sizeText(c.sections)}. For {who(c)}
                       </p>
                       {c.toAnswer > 0 && (
-                        <Link href={`/outbound/courses/${c.id}?tab=talk`} className="text-[12.5px] font-medium text-primary hover:underline">
+                        <Link href={`/outbound/courses/${c.id}?tab=talk`} className="text-small font-medium text-primary hover:underline">
                           {c.toAnswer === 1 ? "1 post needs you" : `${c.toAnswer} posts need you`}
                         </Link>
                       )}
@@ -65,10 +65,10 @@ export default async function CoursesPage() {
             <ul className="divide-y divide-border">
               {[...COURSE_STARTS, { key: "blank", name: "Blank course", what: "Write it from the first lesson." }].map((t) => (
                 <li key={t.key} className="px-5 py-3.5">
-                  <Link href={`/outbound/courses/new?from=${t.key}`} className="text-[14px] font-medium hover:underline">
+                  <Link href={`/outbound/courses/new?from=${t.key}`} className="text-body font-medium hover:underline">
                     {t.name}
                   </Link>
-                  <p className="text-[12.5px] leading-5 text-muted-foreground">{t.what}</p>
+                  <p className="text-small leading-5 text-muted-foreground">{t.what}</p>
                 </li>
               ))}
             </ul>

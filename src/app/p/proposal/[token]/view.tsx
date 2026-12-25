@@ -68,7 +68,7 @@ export function PublicProposalView({ token, status, version, start, phone, doc, 
       {open && declining && (
         <div className="space-y-3 rounded-lg border border-border bg-surface p-4 sm:p-6">
           <Field label="What would need to change?" htmlFor="pr-why" hint={`You don't have to say. ${us} will see your answer.`}>
-            <Textarea id="pr-why" rows={3} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} className="text-[16px]" />
+            <Textarea id="pr-why" rows={3} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} className="text-title" />
           </Field>
           {error && <Alert tone="danger">{error}</Alert>}
           <div className="flex flex-wrap gap-2">

@@ -26,34 +26,34 @@ export default async function AffiliatePortalPage({ params }: { params: Promise<
       <header>
         <div className="mb-6 flex items-center gap-3">
           {org.logoUrl && <Image src={org.logoUrl} alt="" width={36} height={36} unoptimized className="size-9 rounded-md object-contain" />}
-          <p className="text-[14.5px] font-medium">{org.name}</p>
+          <p className="text-lead font-medium">{org.name}</p>
         </div>
-        <h1 className="text-[26px] font-semibold leading-tight tracking-tight">{p.name}</h1>
-        <p className="mt-1.5 text-[15.5px] text-muted-foreground">You earn {p.deal.charAt(0).toLowerCase() + p.deal.slice(1)}, before tax.</p>
+        <h1 className="text-figure font-semibold leading-tight tracking-tight">{p.name}</h1>
+        <p className="mt-1.5 text-lead text-muted-foreground">You earn {p.deal.charAt(0).toLowerCase() + p.deal.slice(1)}, before tax.</p>
       </header>
 
       {p.paused && <Alert tone="warning" title="Your link is paused">New people don&apos;t count right now. Clients you already sent still earn for you. Ask {org.name} about it.</Alert>}
 
       {main && (
         <section aria-labelledby="share">
-          <h2 id="share" className="text-[17px] font-semibold">Share this link</h2>
+          <h2 id="share" className="text-heading font-semibold">Share this link</h2>
           <ShareLink url={main.url} label="Your link" big />
           {others.length > 0 && (
             <ul className="mt-4 space-y-3">
               {others.map((l) => (
                 <li key={l.url}>
-                  <p className="text-[13.5px] text-muted-foreground">{l.label}</p>
+                  <p className="text-body text-muted-foreground">{l.label}</p>
                   <ShareLink url={l.url} label={l.label} />
                 </li>
               ))}
             </ul>
           )}
-          <p className="mt-3 text-[13.5px] text-muted-foreground">Whoever signs up within {p.cookieDays} {p.cookieDays === 1 ? "day" : "days"} of using it counts as yours. Always say that you earn a commission.</p>
+          <p className="mt-3 text-body text-muted-foreground">Whoever signs up within {p.cookieDays} {p.cookieDays === 1 ? "day" : "days"} of using it counts as yours. Always say that you earn a commission.</p>
         </section>
       )}
 
       <section aria-labelledby="money">
-        <h2 id="money" className="text-[17px] font-semibold">What you&apos;ve earned</h2>
+        <h2 id="money" className="text-heading font-semibold">What you&apos;ve earned</h2>
         <dl className="mt-3 grid grid-cols-3 gap-4 border-y border-border py-4">
           {[
             ["Owed to you", Math.max(0, t.due)],
@@ -61,17 +61,17 @@ export default async function AffiliatePortalPage({ params }: { params: Promise<
             ["Paid to you", t.paid],
           ].map(([label, n]) => (
             <div key={label}>
-              <dt className="text-[13.5px] text-muted-foreground">{label}</dt>
-              <dd className="text-[22px] font-semibold tabular-nums">{cad(n as number)}</dd>
+              <dt className="text-body text-muted-foreground">{label}</dt>
+              <dd className="text-page font-semibold tabular-nums">{cad(n as number)}</dd>
             </div>
           ))}
         </dl>
-        <p className="mt-3 text-[13.5px] text-muted-foreground">
+        <p className="mt-3 text-body text-muted-foreground">
           {p.holdDays > 0 && `A commission stays on hold for ${p.holdDays} days, in case the client gets a refund. `}
           {t.due < 0 && `A client was refunded after you were paid, so your next ${cad(-t.due)} goes toward that.`}
         </p>
         {p.payouts.length > 0 && (
-          <ul className="mt-4 divide-y divide-border border-t border-border text-[14.5px]">
+          <ul className="mt-4 divide-y divide-border border-t border-border text-lead">
             {p.payouts.map((o) => (
               <li key={o.id} className="flex justify-between gap-4 py-2.5">
                 <span>
@@ -87,34 +87,34 @@ export default async function AffiliatePortalPage({ params }: { params: Promise<
       </section>
 
       <section aria-labelledby="people">
-        <h2 id="people" className="text-[17px] font-semibold">Who you&apos;ve sent</h2>
-        <p className="mt-1 text-[14.5px] text-muted-foreground">
+        <h2 id="people" className="text-heading font-semibold">Who you&apos;ve sent</h2>
+        <p className="mt-1 text-lead text-muted-foreground">
           {p.visits} {p.visits === 1 ? "visit" : "visits"}, {p.people.length} {p.people.length === 1 ? "person" : "people"} got in touch or signed up, {paying} {paying === 1 ? "is" : "are"} paying.
         </p>
         {p.people.length > 0 && (
-          <ul className="mt-3 divide-y divide-border border-y border-border text-[14.5px]">
+          <ul className="mt-3 divide-y divide-border border-y border-border text-lead">
             {p.people.map((x) => (
               <li key={x.id} className="flex justify-between gap-4 py-2.5">
                 <span>
                   {day(x.at)}
-                  <span className="block text-[13.5px] text-muted-foreground">{x.state ? STATE[x.state] : "Got in touch"}</span>
+                  <span className="block text-body text-muted-foreground">{x.state ? STATE[x.state] : "Got in touch"}</span>
                 </span>
                 <span className="tabular-nums">{cad(x.earned)}</span>
               </li>
             ))}
           </ul>
         )}
-        <p className="mt-3 text-[13.5px] text-muted-foreground">Names aren&apos;t shown here, to protect their privacy.</p>
+        <p className="mt-3 text-body text-muted-foreground">Names aren&apos;t shown here, to protect their privacy.</p>
       </section>
 
       {p.rules && (
         <section aria-labelledby="rules">
-          <h2 id="rules" className="text-[17px] font-semibold">The rules</h2>
-          <p className="mt-2 whitespace-pre-line text-[14.5px]">{p.rules}</p>
+          <h2 id="rules" className="text-heading font-semibold">The rules</h2>
+          <p className="mt-2 whitespace-pre-line text-lead">{p.rules}</p>
         </section>
       )}
 
-      <footer className="border-t border-border pt-5 text-[13.5px] text-muted-foreground">
+      <footer className="border-t border-border pt-5 text-body text-muted-foreground">
         This page is private to you, so don&apos;t share its address. Questions?{" "}
         {org.email ? <a href={`mailto:${org.email}`} className="text-primary hover:underline">Write to {org.name}</a> : org.phone ? `Call ${org.phone}` : `Ask ${org.name}`}.
       </footer>

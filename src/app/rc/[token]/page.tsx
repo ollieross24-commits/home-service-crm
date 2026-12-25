@@ -36,15 +36,15 @@ export default async function ReferralCardPage({ params }: { params: Promise<{ t
       ) : (
         <>
           <div className="relative overflow-hidden rounded-2xl p-5 shadow-md" style={{ background: color, color: inkOn(color) }}>
-            <p className="text-[13px] font-semibold opacity-90">{org.name}</p>
+            <p className="text-small font-semibold opacity-90">{org.name}</p>
             <p className="mt-3 text-[56px] font-extrabold leading-none tracking-tight">
-              {amount} <span className="text-[24px] font-bold opacity-90">OFF</span>
+              {amount} <span className="text-figure font-bold opacity-90">OFF</span>
             </p>
-            <p className="mt-1 text-[15px] opacity-95">your first visit</p>
+            <p className="mt-1 text-lead opacity-95">your first visit</p>
             <div className="mt-5 flex items-end justify-between gap-3">
               <div>
-                <p className="text-[11px] uppercase tracking-wide opacity-80">Card ID</p>
-                <p className="font-mono text-[19px] font-bold">{card.code}</p>
+                <p className="text-micro uppercase tracking-wide opacity-80">Card ID</p>
+                <p className="font-mono text-heading font-bold">{card.code}</p>
               </div>
               {qr && (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -52,7 +52,7 @@ export default async function ReferralCardPage({ params }: { params: Promise<{ t
               )}
             </div>
           </div>
-          <section className="space-y-2 rounded-xl border border-border bg-surface p-4 text-[14px]">
+          <section className="space-y-2 rounded-xl border border-border bg-surface p-4 text-body">
             <p className="font-semibold">How it works</p>
             <ol className="list-decimal space-y-1 pl-5 text-muted-foreground">
               <li>Ask for a quote or book your first visit with {org.name}.</li>
@@ -60,7 +60,7 @@ export default async function ReferralCardPage({ params }: { params: Promise<{ t
               <li>{amount} comes off your first bill. One use per card, for new customers.</li>
             </ol>
           </section>
-          <p className="text-center text-[12.5px] text-muted-foreground">
+          <p className="text-center text-small text-muted-foreground">
             By using this card you agree to its{" "}
             <Link href={`/rc/${token}/terms`} className="underline underline-offset-2">
               terms and privacy notice
@@ -80,7 +80,7 @@ export default async function ReferralCardPage({ params }: { params: Promise<{ t
         </>
       )}
       {card.status !== "active" && (
-        <p className="text-center text-[12.5px] text-muted-foreground">
+        <p className="text-center text-small text-muted-foreground">
           <Link href={`/rc/${token}/terms`} className="underline underline-offset-2">
             Terms and privacy notice
           </Link>

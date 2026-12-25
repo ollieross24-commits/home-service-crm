@@ -18,7 +18,7 @@ export function BillingSetup({ ready, mode, keyPresent, plans, savedAt }: { read
         description="What businesses pay you each month. One click creates the plans and the payment webhook in your Stripe account."
         actions={ready ? <Badge tone="success">On</Badge> : <Badge tone="warning">Off</Badge>}
       />
-      <CardBody className="space-y-4 text-[13.5px]">
+      <CardBody className="space-y-4 text-body">
         <ul className="grid gap-2 sm:grid-cols-2">
           {plans.map((p) => (
             <li key={p.name} className="flex items-baseline justify-between rounded-lg bg-surface-2 px-3 py-2">
@@ -36,7 +36,7 @@ export function BillingSetup({ ready, mode, keyPresent, plans, savedAt }: { read
             <RunButton run={setUpBillingAction} variant={ready ? "secondary" : "primary"} confirm={ready ? "Redo the Stripe setup? The payment webhook is replaced with a fresh one." : undefined}>
               {ready ? "Redo setup" : "Turn on subscriptions"}
             </RunButton>
-            <span className="text-[12.5px] text-muted-foreground">
+            <span className="text-small text-muted-foreground">
               Stripe {mode} mode{savedAt ? ` · set up ${new Date(savedAt).toLocaleDateString()}` : ""}. Until this is on, nobody is asked to pay.
             </span>
           </div>
@@ -57,7 +57,7 @@ export function SharedEmail({ connected, from, fromEnv, domains, gmail }: { conn
         description="Sends sign-in emails, team invitations and alerts to staff, and delivers for each business's own verified domain. Businesses can't email customers from Squall's address."
         actions={connected ? verified || fromEnv ? <Badge tone="success">Sending</Badge> : <Badge tone="warning">Domain not verified</Badge> : gmail ? <Badge tone="success">Sending from Gmail</Badge> : <Badge tone="warning">Not connected</Badge>}
       />
-      <CardBody className="space-y-4 text-[13.5px]">
+      <CardBody className="space-y-4 text-body">
         {connected && (
           <p>
             Sending as <span className="font-medium">{from}</span>
@@ -141,7 +141,7 @@ export function EmailReplies({ canSend, state }: { canSend: boolean; state: { do
         description="When a prospect answers an email you sent from Squall, the answer shows on their page, stops workflows that wait for a reply, and still reaches your own mailbox."
         actions={state?.on ? <Badge tone="success">On</Badge> : state ? <Badge tone="warning">Waiting for the test</Badge> : <Badge tone="neutral">Off</Badge>}
       />
-      <CardBody className="space-y-4 text-[13.5px]">
+      <CardBody className="space-y-4 text-body">
         {state ? (
           <>
             <p>
@@ -182,7 +182,7 @@ export function EmailReplies({ canSend, state }: { canSend: boolean; state: { do
               <li>Under the button with three dots, choose Receiving address. Copy it and paste it here.</li>
             </ol>
             <TextField name="address" label="Receiving address" placeholder="anything@yourid.resend.app" autoComplete="off" spellCheck={false} required />
-            <p className="text-[12.5px] text-muted-foreground">Resend counts every email that comes in like one that goes out. Its free plan covers 100 a day and 3,000 a month together. When those are used up, Squall&apos;s own emails don&apos;t go out either until the next day or month. It also covers one webhook, which this uses.</p>
+            <p className="text-small text-muted-foreground">Resend counts every email that comes in like one that goes out. Its free plan covers 100 a day and 3,000 a month together. When those are used up, Squall&apos;s own emails don&apos;t go out either until the next day or month. It also covers one webhook, which this uses.</p>
             <div className="flex justify-end">
               <SubmitButton>Turn on replies</SubmitButton>
             </div>
@@ -200,7 +200,7 @@ export function DemoBusinesses({ demos, currentId }: { demos: { id: string; name
       {demos.length > 0 && (
         <ul className="divide-y divide-border border-b border-border">
           {demos.map((d) => (
-            <li key={d.id} className="flex flex-wrap items-center gap-2 px-5 py-3 text-[14px]">
+            <li key={d.id} className="flex flex-wrap items-center gap-2 px-5 py-3 text-body">
               <span className="min-w-0 flex-1 truncate font-medium">{d.name}</span>
               {d.id === currentId ? (
                 <Badge tone="success">Open now</Badge>
@@ -220,7 +220,7 @@ export function DemoBusinesses({ demos, currentId }: { demos: { id: string; name
       )}
       <CardBody className="flex flex-wrap items-center gap-3">
         <RunButton run={createDemoAction}>Create demo business</RunButton>
-        <span className="text-[12.5px] text-muted-foreground">Takes a few seconds. It opens when it&apos;s ready and stays in your business switcher.</span>
+        <span className="text-small text-muted-foreground">Takes a few seconds. It opens when it&apos;s ready and stays in your business switcher.</span>
       </CardBody>
     </Card>
   );

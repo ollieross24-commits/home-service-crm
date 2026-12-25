@@ -15,11 +15,11 @@ export default function NotFound() {
       <div className="mb-4 flex size-12 items-center justify-center rounded-full bg-surface-2 text-muted-foreground">
         <Link2Off className="size-5" aria-hidden />
       </div>
-      <h1 className="text-[20px] font-semibold tracking-tight">Page not found</h1>
-      <p className="mt-2 max-w-sm text-[14px] text-muted-foreground">
+      <h1 className="text-page font-semibold tracking-tight">Page not found</h1>
+      <p className="mt-2 max-w-sm text-body text-muted-foreground">
         The link may be mistyped, or it may have expired. If a business sent it to you, ask them for a new one.
       </p>
-      <p className="mt-8 text-[13px] text-muted-foreground">
+      <p className="mt-8 text-small text-muted-foreground">
         Have a Squall account?{" "}
         <Link href="/" className="font-medium text-primary hover:underline">
           Open Squall

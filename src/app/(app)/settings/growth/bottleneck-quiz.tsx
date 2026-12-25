@@ -26,37 +26,37 @@ export function BottleneckQuiz({ saved, facts, canEdit }: { saved: Record<string
   return (
     <div className="rounded-xl border border-border p-3.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="flex items-center gap-1.5 text-[14px] font-semibold">
+        <h3 className="flex items-center gap-1.5 text-body font-semibold">
           <Compass className="size-4 text-primary" aria-hidden /> What&apos;s really holding you back?
         </h3>
-        <button type="button" onClick={() => setOpen((o) => !o)} className="text-[13px] font-medium text-primary hover:underline">
+        <button type="button" onClick={() => setOpen((o) => !o)} className="text-small font-medium text-primary hover:underline">
           {open ? "Hide questions" : answered ? "Change my answers" : "Answer a few questions"}
         </button>
       </div>
-      <p className="mt-0.5 text-[12.5px] text-muted-foreground">Two businesses at the same revenue get stuck for different reasons. Answer {QUESTIONS.length} quick questions and Squall points at yours.</p>
+      <p className="mt-0.5 text-small text-muted-foreground">Two businesses at the same revenue get stuck for different reasons. Answer {QUESTIONS.length} quick questions and Squall points at yours.</p>
 
       {answered > 0 && (
         <div className="mt-4">
           {found.length === 0 ? (
-            <p className="text-[13.5px]">
+            <p className="text-body">
               {answered < QUESTIONS.length ? "Nothing stands out yet. Answer the rest and check again." : "Nothing here points at a clear bottleneck. Keep an eye on your close rate and how far ahead you're booked."}
             </p>
           ) : (
             <ul className="space-y-3">
               {found.slice(0, 3).map((d, i) => (
                 <li key={d.area} className={cn("rounded-xl border p-3.5", i === 0 ? "border-warning/50 bg-warning-soft/40" : "border-border")}>
-                  <p className="text-[14px] font-semibold">
+                  <p className="text-body font-semibold">
                     {i === 0 ? "Biggest: " : `${i + 1}. `}
                     {d.title}
                   </p>
-                  <p className="text-[12.5px] text-muted-foreground">{d.sub}</p>
-                  <ul className="mt-1.5 list-disc space-y-0.5 pl-4 text-[12.5px] text-muted-foreground">
+                  <p className="text-small text-muted-foreground">{d.sub}</p>
+                  <ul className="mt-1.5 list-disc space-y-0.5 pl-4 text-small text-muted-foreground">
                     {d.reasons.map((r) => (
                       <li key={r}>{r}</li>
                     ))}
                   </ul>
-                  <p className="mt-2 text-[12.5px] font-medium">What helps</p>
-                  <ul className="mt-0.5 list-disc space-y-0.5 pl-4 text-[13px]">
+                  <p className="mt-2 text-small font-medium">What helps</p>
+                  <ul className="mt-0.5 list-disc space-y-0.5 pl-4 text-small">
                     {d.actions.map((a) => (
                       <li key={a}>{a}</li>
                     ))}
@@ -72,10 +72,10 @@ export function BottleneckQuiz({ saved, facts, canEdit }: { saved: Record<string
         <ol className="mt-3 space-y-4">
           {QUESTIONS.map((q, n) => (
             <li key={q.key}>
-              <p className="text-[13.5px] font-medium">
+              <p className="text-body font-medium">
                 {n + 1}. {q.ask}
               </p>
-              <p className="text-[12px] text-muted-foreground">{q.why}</p>
+              <p className="text-caption text-muted-foreground">{q.why}</p>
               <div className="mt-1.5 flex flex-wrap gap-2" role="radiogroup" aria-label={q.ask}>
                 {q.options.map((o) => (
                   <button
@@ -89,7 +89,7 @@ export function BottleneckQuiz({ saved, facts, canEdit }: { saved: Record<string
                       setDirty(true);
                     }}
                     className={cn(
-                      "rounded-full border px-3 py-1.5 text-[13px] font-medium transition-colors disabled:opacity-60",
+                      "rounded-full border px-3 py-1.5 text-small font-medium transition-colors disabled:opacity-60",
                       answers[q.key] === o.value ? "border-primary bg-primary-soft text-foreground" : "border-border text-muted-foreground hover:border-primary/50",
                     )}
                   >

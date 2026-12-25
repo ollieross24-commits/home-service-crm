@@ -19,12 +19,12 @@ export function PlanButtons({ token, canStop, stopping, late, until }: { token: 
       if (r.ok) then(r);
       else setMsg(r.message ?? "That didn't go through. Try again.");
     });
-  const big = "h-12 text-[16px]";
+  const big = "h-12 text-title";
   return (
     <div className="mt-5">
       {asking ? (
         <div role="group" aria-label="Stop it" className="space-y-4">
-          <p className="max-w-[48ch] text-[16.5px] leading-relaxed">{until && !late ? `You keep it until ${until}, and you won't be charged again.` : "It stops right away, and you won't be charged again."}</p>
+          <p className="max-w-[48ch] text-title leading-relaxed">{until && !late ? `You keep it until ${until}, and you won't be charged again.` : "It stops right away, and you won't be charged again."}</p>
           <div className="flex flex-wrap gap-2.5">
             <Button size="lg" className={big} loading={pending} onClick={() => run(() => stopPlanAction(token, true), () => (setAsking(false), router.refresh()))}>
               Stop it
@@ -56,7 +56,7 @@ export function PlanButtons({ token, canStop, stopping, late, until }: { token: 
           )}
         </div>
       )}
-      <p role="alert" className="mt-3 text-[15px] text-danger empty:hidden">{msg}</p>
+      <p role="alert" className="mt-3 text-lead text-danger empty:hidden">{msg}</p>
     </div>
   );
 }

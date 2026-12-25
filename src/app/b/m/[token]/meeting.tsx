@@ -25,13 +25,13 @@ export function Meeting({ token, m }: { token: string; m: M }) {
     <div className="space-y-6">
       <div>
         <h1 className="text-[28px] font-semibold leading-tight tracking-tight">{off ? "This meeting is canceled" : m.past ? "This meeting has passed" : "You're booked"}</h1>
-        <p className={`mt-3 text-[18px] ${off ? "text-muted-foreground line-through" : ""}`}>{formatInTz(m.startsAt, m.timezone, "EEEE, MMMM d 'at' h:mm a")}</p>
-        <p className="mt-1 text-[15px] text-muted-foreground">
+        <p className={`mt-3 text-heading ${off ? "text-muted-foreground line-through" : ""}`}>{formatInTz(m.startsAt, m.timezone, "EEEE, MMMM d 'at' h:mm a")}</p>
+        <p className="mt-1 text-lead text-muted-foreground">
           {m.title}
           {m.host ? ` with ${m.host}` : ""}, {m.timezone.split("/").at(-1)!.replaceAll("_", " ")} time
         </p>
         {!off && !m.past && (
-          <p className="mt-4 break-words text-[15px]">
+          <p className="mt-4 break-words text-lead">
             {m.how === "video" && m.place ? (
               <a href={m.place} className="text-primary underline underline-offset-4" rel="noreferrer">
                 Join the video call
@@ -45,7 +45,7 @@ export function Meeting({ token, m }: { token: string; m: M }) {
             )}
           </p>
         )}
-        {m.paid && <p className="mt-4 text-[15px] text-muted-foreground">{m.paid.refunded ? `You paid ${m.paid.total}, and ${m.paid.refunded === m.paid.total ? "all of it" : m.paid.refunded} was refunded.` : `You paid ${m.paid.total}.`}</p>}
+        {m.paid && <p className="mt-4 text-lead text-muted-foreground">{m.paid.refunded ? `You paid ${m.paid.total}, and ${m.paid.refunded === m.paid.total ? "all of it" : m.paid.refunded} was refunded.` : `You paid ${m.paid.total}.`}</p>}
       </div>
       {off || m.past ? (
         m.again && (
@@ -79,7 +79,7 @@ export function Meeting({ token, m }: { token: string; m: M }) {
       {mode === "cancel" && (
         <form className="max-w-md space-y-3" onSubmit={(e) => { e.preventDefault(); run(() => cancelMeetingAction(token, why), () => setMode(null)); }}>
           {m.paid && !m.paid.refunded && (
-            <div className="text-[14.5px]">
+            <div className="text-lead">
               <p>Canceling doesn&apos;t send your money back by itself. Ask {m.orgName} about a refund.</p>
               {m.paid.terms && <p className="mt-1.5 whitespace-pre-wrap text-muted-foreground">{m.paid.terms}</p>}
             </div>
@@ -93,7 +93,7 @@ export function Meeting({ token, m }: { token: string; m: M }) {
         </form>
       )}
       {m.orgPhone && !off && (
-        <p className="text-[13.5px] text-muted-foreground">
+        <p className="text-body text-muted-foreground">
           Questions? Call <a href={`tel:${m.orgPhone}`} className="underline underline-offset-4">{formatPhone(m.orgPhone)}</a>.
         </p>
       )}

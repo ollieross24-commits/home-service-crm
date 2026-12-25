@@ -69,11 +69,11 @@ export function TeamPay({
                     {r.name}
                   </Link>
                   {r.role && (
-                    <span className="ml-1.5 text-[12px] text-muted-foreground">
+                    <span className="ml-1.5 text-caption text-muted-foreground">
                       {r.role}
                     </span>
                   )}
-                  <dl className="mt-1 grid grid-cols-2 gap-x-3 gap-y-0.5 text-[12.5px]">
+                  <dl className="mt-1 grid grid-cols-2 gap-x-3 gap-y-0.5 text-small">
                     <dt className="text-muted-foreground">% of job</dt>
                     <dd className="tabular">{pct(r.rates.job_percent)}</dd>
                     <dt className="text-muted-foreground">Sales commission</dt>
@@ -137,7 +137,7 @@ export function TeamPay({
                         {r.name}
                       </Link>
                       {r.role && (
-                        <div className="text-[12px] text-muted-foreground">
+                        <div className="text-caption text-muted-foreground">
                           {r.role}
                         </div>
                       )}
@@ -235,7 +235,7 @@ export function TeamPay({
                     required
                   />
                 </div>
-                <p className="text-[12.5px] text-muted-foreground">
+                <p className="text-small text-muted-foreground">
                   Leave a box blank for none. Pay that&apos;s already been run
                   keeps the old rates.
                 </p>

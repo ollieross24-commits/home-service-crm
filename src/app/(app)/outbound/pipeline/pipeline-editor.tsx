@@ -35,7 +35,7 @@ export function PipelineEditor({ pipeline, canRemove, onClose }: { pipeline: Pip
                 <Input aria-label="Stage name" value={s.name} onChange={(e) => set(i, { name: e.target.value })} maxLength={40} />
                 <div className="relative max-sm:col-start-2 max-sm:row-start-2">
                   <Input aria-label="Chance of winning, percent" inputMode="numeric" value={s.probability} onChange={(e) => set(i, { probability: e.target.value.replace(/\D/g, "").slice(0, 3) })} className="pr-7 tabular-nums" />
-                  <span className="pointer-events-none absolute right-2.5 top-2 text-[14px] text-muted-foreground">%</span>
+                  <span className="pointer-events-none absolute right-2.5 top-2 text-body text-muted-foreground">%</span>
                 </div>
                 <Select aria-label="What this stage means" value={s.role} onChange={(e) => set(i, { role: e.target.value as Role })} className="max-sm:col-start-2 max-sm:row-start-3">
                   <option value="contacted">Still being called</option>

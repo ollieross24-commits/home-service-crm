@@ -16,7 +16,7 @@ import { PipelineEditor } from "./pipeline-editor";
 
 type Card = DealLite & { company: string; contactName: string | null; ownerName: string | null; since: string };
 const END = { won: { name: "Won", color: "#16a34a" }, lost: { name: "Lost", color: "#94a3b8" } } as const;
-const selectClass = "h-9 rounded-md border border-border-strong bg-surface px-2.5 text-[13.5px] shadow-sm";
+const selectClass = "h-9 rounded-md border border-border-strong bg-surface px-2.5 text-body shadow-sm";
 
 export function Board({ pipelines, pipelineId, deals, owners, ownerId, today, currency, canEdit }: { pipelines: PipelineLite[]; pipelineId: string; deals: Card[]; owners: { id: string; name: string }[]; ownerId: string; today: string; currency: string; canEdit: boolean }) {
   const router = useRouter();
@@ -89,17 +89,17 @@ export function Board({ pipelines, pipelineId, deals, owners, ownerId, today, cu
       />
       {months.length > 0 && (
         <section aria-labelledby="forecast-h" className="mb-5">
-          <h2 id="forecast-h" className="text-[14.5px] font-semibold">
+          <h2 id="forecast-h" className="text-lead font-semibold">
             Likely to close
           </h2>
-          <p className="mb-2 text-[13px] text-muted-foreground">Each deal counted at its stage&apos;s chance of closing.</p>
+          <p className="mb-2 text-small text-muted-foreground">Each deal counted at its stage&apos;s chance of closing.</p>
           <dl className="flex gap-x-8 gap-y-3 overflow-x-auto pb-1">
             {months.map((m) => (
               <div key={m.key} className="shrink-0">
-                <dt className={cn("text-[12.5px]", m.key === "late" ? "text-danger" : "text-muted-foreground")}>
+                <dt className={cn("text-small", m.key === "late" ? "text-danger" : "text-muted-foreground")}>
                   {m.label}, {m.count} {m.count === 1 ? "deal" : "deals"}
                 </dt>
-                <dd className="text-[15px] font-medium tabular-nums">
+                <dd className="text-lead font-medium tabular-nums">
                   {money(m.monthly)}/mo{m.setup > 0 && <span className="font-normal text-muted-foreground"> and {money(m.setup)} setup</span>}
                 </dd>
               </div>
@@ -120,24 +120,24 @@ export function Board({ pipelines, pipelineId, deals, owners, ownerId, today, cu
               onDrop={(e) => { e.preventDefault(); setOver(null); const d = shown.find((x) => x.id === e.dataTransfer.getData("text/deal")); if (d) move(d, col.id); }}
             >
               <header className="mb-2 flex items-center justify-between gap-2 px-1">
-                <h2 className="flex min-w-0 items-center gap-2 text-[13.5px] font-semibold">
+                <h2 className="flex min-w-0 items-center gap-2 text-body font-semibold">
                   <Dot color={col.color} /> <span className="truncate">{col.name}</span> <span className="font-normal tabular-nums text-muted-foreground">{col.cards.length}</span>
                 </h2>
-                {monthly > 0 && <span className="shrink-0 text-[12px] tabular-nums text-muted-foreground">{money(monthly)}/mo</span>}
+                {monthly > 0 && <span className="shrink-0 text-caption tabular-nums text-muted-foreground">{money(monthly)}/mo</span>}
               </header>
               <ul className="space-y-2">
-                {col.cards.length === 0 && <li className="rounded-lg border border-dashed border-border px-3 py-6 text-center text-[12.5px] text-muted-foreground">{canEdit ? "Drop a deal here" : "No deals"}</li>}
+                {col.cards.length === 0 && <li className="rounded-lg border border-dashed border-border px-3 py-6 text-center text-small text-muted-foreground">{canEdit ? "Drop a deal here" : "No deals"}</li>}
                 {col.cards.map((c) => {
                   const days = Math.floor((now - Date.parse(c.since)) / 86_400_000);
                   const late = c.status === "open" && c.expectedClose && c.expectedClose < today;
                   return (
                     <li key={c.id} draggable={canEdit} onDragStart={(e) => { e.dataTransfer.setData("text/deal", c.id); e.dataTransfer.effectAllowed = "move"; }} className={cn("rounded-lg border border-border bg-surface p-3 shadow-sm", canEdit && "cursor-grab active:cursor-grabbing")}>
-                      <Link href={`/outbound/prospects/${c.prospectId}`} className="block truncate text-[14px] font-medium hover:underline" draggable={false}>
+                      <Link href={`/outbound/prospects/${c.prospectId}`} className="block truncate text-body font-medium hover:underline" draggable={false}>
                         {c.company}
                       </Link>
-                      {(c.name !== c.company || c.contactName) && <p className="truncate text-[12.5px] text-muted-foreground">{c.name !== c.company ? c.name : c.contactName}</p>}
+                      {(c.name !== c.company || c.contactName) && <p className="truncate text-small text-muted-foreground">{c.name !== c.company ? c.name : c.contactName}</p>}
                       {(c.monthlyCents > 0 || c.setupFeeCents > 0) && (
-                        <p className="mt-1 text-[13px] tabular-nums">
+                        <p className="mt-1 text-small tabular-nums">
                           {money(c.monthlyCents)}/mo{c.setupFeeCents > 0 ? ` + ${money(c.setupFeeCents)} setup` : ""}
                         </p>
                       )}
@@ -147,10 +147,10 @@ export function Board({ pipelines, pipelineId, deals, owners, ownerId, today, cu
                           {days >= 14 && <Badge tone="warning">{days} days here</Badge>}
                         </div>
                       )}
-                      {c.status === "lost" && c.lostReason && <p className="mt-1 text-[12.5px] text-muted-foreground">{c.lostReason}</p>}
+                      {c.status === "lost" && c.lostReason && <p className="mt-1 text-small text-muted-foreground">{c.lostReason}</p>}
                       {canEdit && (
                         <div className="mt-2 flex items-center gap-2">
-                          <select aria-label={`Move ${c.company}`} value={c.status === "open" ? c.stageId : c.status} onChange={(e) => move(c, e.target.value)} className="h-8 min-w-0 flex-1 rounded-md border border-border bg-surface px-2 text-[12.5px] text-muted-foreground">
+                          <select aria-label={`Move ${c.company}`} value={c.status === "open" ? c.stageId : c.status} onChange={(e) => move(c, e.target.value)} className="h-8 min-w-0 flex-1 rounded-md border border-border bg-surface px-2 text-small text-muted-foreground">
                             {columns.map((x) => (
                               <option key={x.id} value={x.id}>
                                 {x.name}

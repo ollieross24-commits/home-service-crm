@@ -104,7 +104,7 @@ export function LineItemsEditor({
 
   return (
     <div className="space-y-3">
-      <div className="hidden grid-cols-[1fr_80px_110px_110px_36px] gap-2 px-1 text-[12px] font-medium text-muted-foreground md:grid">
+      <div className="hidden grid-cols-[1fr_80px_110px_110px_36px] gap-2 px-1 text-caption font-medium text-muted-foreground md:grid">
         <span>Service</span>
         <span>Qty</span>
         <span>Price</span>
@@ -120,7 +120,7 @@ export function LineItemsEditor({
                 <GripVertical className="mt-2.5 hidden size-4 text-subtle-foreground md:block" aria-hidden />
                 <div className="flex-1 space-y-1.5">
                   <Input value={it.name} onChange={(e) => update(it.key, { name: e.target.value })} placeholder="Service name" aria-label={`Item ${idx + 1} name`} aria-invalid={!!err("name")} />
-                  <Input value={it.description} onChange={(e) => update(it.key, { description: e.target.value })} placeholder="Description (optional)" className="h-8 text-[13px]" aria-label={`Item ${idx + 1} description`} />
+                  <Input value={it.description} onChange={(e) => update(it.key, { description: e.target.value })} placeholder="Description (optional)" className="h-8 text-small" aria-label={`Item ${idx + 1} description`} />
                 </div>
               </div>
               <Input inputMode="decimal" value={it.quantity} onChange={(e) => update(it.key, { quantity: e.target.value })} aria-label={`Item ${idx + 1} quantity`} aria-invalid={!!err("quantity")} />
@@ -128,12 +128,12 @@ export function LineItemsEditor({
                 <span className="pointer-events-none absolute left-2.5 top-2 text-muted-foreground">$</span>
                 <Input inputMode="decimal" value={it.price} onChange={(e) => update(it.key, { price: e.target.value })} className="pl-6" aria-label={`Item ${idx + 1} price`} />
               </div>
-              <p className="flex h-9 items-center justify-end tabular text-[14px] font-medium">{formatMoney(totals.lineTotals[idx])}</p>
+              <p className="flex h-9 items-center justify-end tabular text-body font-medium">{formatMoney(totals.lineTotals[idx])}</p>
               <Button type="button" variant="ghost" size="icon" aria-label={`Remove item ${idx + 1}`} onClick={() => onChange(items.filter((x) => x.key !== it.key))}>
                 <Trash2 />
               </Button>
             </div>
-            <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 pl-0 text-[12.5px] text-muted-foreground md:pl-6">
+            <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 pl-0 text-small text-muted-foreground md:pl-6">
               <label className="flex items-center gap-1.5">
                 Minutes
                 <Input
@@ -146,7 +146,7 @@ export function LineItemsEditor({
                     if (e.target.value === "") update(it.key, { durationMinutes: null });
                     else if (Number.isFinite(n) && n >= 0) update(it.key, { durationMinutes: n });
                   }}
-                  className="h-7 w-20 text-[12.5px]"
+                  className="h-7 w-20 text-small"
                   aria-label={`Item ${idx + 1} minutes`}
                 />
               </label>
@@ -161,7 +161,7 @@ export function LineItemsEditor({
           </div>
         );
       })}
-      {errors?.items && <p className="text-[12.5px] text-danger">{errors.items[0]}</p>}
+      {errors?.items && <p className="text-small text-danger">{errors.items[0]}</p>}
       <div className="flex flex-wrap gap-2">
         <Select
           aria-label="Add a service from the price book"
@@ -188,18 +188,18 @@ export function LineItemsEditor({
         </Button>
       </div>
 
-      <div className="ml-auto w-full max-w-xs space-y-1.5 border-t border-border pt-3 text-[13.5px]">
+      <div className="ml-auto w-full max-w-xs space-y-1.5 border-t border-border pt-3 text-body">
         <Row label="Subtotal" value={formatMoney(totals.subtotalCents)} />
         {showDiscount && (
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5">
               <span className="text-muted-foreground">Discount</span>
-              <Select value={discount.type} onChange={(e) => onDiscountChange({ ...discount, type: e.target.value as EditorDiscount["type"] })} className="h-7 w-20 text-[12.5px]" aria-label="Discount type">
+              <Select value={discount.type} onChange={(e) => onDiscountChange({ ...discount, type: e.target.value as EditorDiscount["type"] })} className="h-7 w-20 text-small" aria-label="Discount type">
                 <option value="none">None</option>
                 <option value="amount">$</option>
                 <option value="percent">%</option>
               </Select>
-              {discount.type !== "none" && <Input inputMode="decimal" value={discount.value} onChange={(e) => onDiscountChange({ ...discount, value: e.target.value })} className="h-7 w-20 text-[12.5px]" aria-label="Discount value" />}
+              {discount.type !== "none" && <Input inputMode="decimal" value={discount.value} onChange={(e) => onDiscountChange({ ...discount, value: e.target.value })} className="h-7 w-20 text-small" aria-label="Discount value" />}
             </div>
             <span className="tabular">{totals.discountCents ? `−${formatMoney(totals.discountCents)}` : formatMoney(0)}</span>
           </div>
@@ -211,7 +211,7 @@ export function LineItemsEditor({
           <span className="tabular">{formatMoney(totals.taxCents)}</span>
         </label>
         <Row label="Total" value={formatMoney(totals.totalCents)} strong />
-        {duration > 0 && <p className="pt-1 text-right text-[12px] text-subtle-foreground">Estimated time: {Math.floor(duration / 60)}h {duration % 60 ? `${duration % 60}m` : ""}</p>}
+        {duration > 0 && <p className="pt-1 text-right text-caption text-subtle-foreground">Estimated time: {Math.floor(duration / 60)}h {duration % 60 ? `${duration % 60}m` : ""}</p>}
       </div>
     </div>
   );
@@ -219,7 +219,7 @@ export function LineItemsEditor({
 
 function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
   return (
-    <div className={cn("flex justify-between", strong && "border-t border-border pt-1.5 text-[15px] font-semibold")}>
+    <div className={cn("flex justify-between", strong && "border-t border-border pt-1.5 text-lead font-semibold")}>
       <span className={strong ? "" : "text-muted-foreground"}>{label}</span>
       <span className="tabular">{value}</span>
     </div>

@@ -71,7 +71,7 @@ export function AffiliateDialog({ person, programTerms, onClose, onDone }: { per
       <Field label="How they get paid" htmlFor="af-pay">
         <Input id="af-pay" value={v.payTo} onChange={(e) => set({ payTo: e.target.value })} placeholder="Interac to sam@example.com" maxLength={200} />
       </Field>
-      <label className="flex items-center gap-2.5 text-[13.5px]">
+      <label className="flex items-center gap-2.5 text-body">
         <Checkbox checked={own} onCheckedChange={(x) => setOwn(x === true)} /> Give them their own deal
       </label>
       {own && <TermsEditor prefix="af" value={terms} onChange={setTerms} />}
@@ -105,8 +105,8 @@ export function PayDialog({ who, tz, onClose }: { who: Owed; tz: string; onClose
           Call or write to them before you pay, in case it wasn&apos;t them.
         </Alert>
       )}
-      <div className="rounded-md bg-surface-2 px-3.5 py-2.5 text-[14px]">
-        <p className="text-[12.5px] text-muted-foreground">Pay to</p>
+      <div className="rounded-md bg-surface-2 px-3.5 py-2.5 text-body">
+        <p className="text-small text-muted-foreground">Pay to</p>
         <p className="break-words">{who.payTo ?? "They haven't said. Ask them, or let them fill it in on their page."}</p>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">

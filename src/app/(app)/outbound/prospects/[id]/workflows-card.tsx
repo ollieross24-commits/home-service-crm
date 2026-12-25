@@ -23,12 +23,12 @@ export function WorkflowsCard({ id, runs, workflows, tz, canEdit }: { id: string
       {runs.length > 0 && (
         <ul className="divide-y divide-border">
           {runs.map((r) => (
-            <li key={r.id} className="flex items-center justify-between gap-3 px-5 py-3 text-[13.5px]">
+            <li key={r.id} className="flex items-center justify-between gap-3 px-5 py-3 text-body">
               <div className="min-w-0">
                 <Link href={`/outbound/workflows/${r.workflowId}`} className="font-medium hover:underline">
                   {r.name}
                 </Link>
-                <p className="text-[12.5px] text-muted-foreground">{r.status === "active" ? (r.waiting ? `Next step ${formatInTz(r.dueAt, tz, "EEE MMM d, h:mm a")}` : r.dueAt > r.createdAt && new Date(r.dueAt) > new Date() ? `Starts ${formatInTz(r.dueAt, tz, "EEE MMM d, h:mm a")}` : "Next step in a moment") : `${r.status === "done" ? "Finished" : r.detail ?? "Stopped"}, started ${formatInTz(r.createdAt, tz, "MMM d")}`}</p>
+                <p className="text-small text-muted-foreground">{r.status === "active" ? (r.waiting ? `Next step ${formatInTz(r.dueAt, tz, "EEE MMM d, h:mm a")}` : r.dueAt > r.createdAt && new Date(r.dueAt) > new Date() ? `Starts ${formatInTz(r.dueAt, tz, "EEE MMM d, h:mm a")}` : "Next step in a moment") : `${r.status === "done" ? "Finished" : r.detail ?? "Stopped"}, started ${formatInTz(r.createdAt, tz, "MMM d")}`}</p>
               </div>
               {canEdit && r.status === "active" && (
                 <Button size="sm" variant="ghost" disabled={pending} onClick={() => run(() => stopRunAction(r.id, r.workflowId, id))}>

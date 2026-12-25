@@ -94,7 +94,7 @@ export function DealDialog({ deal, prospectId, pipelines, owners, defaultName, o
                 </>
               ) : (
                 <>
-                  <span className="text-[13.5px]">{deal.status === "won" ? "Won" : `Lost: ${deal.lostReason ?? "no reason given"}`}</span>
+                  <span className="text-body">{deal.status === "won" ? "Won" : `Lost: ${deal.lostReason ?? "no reason given"}`}</span>
                   <Button size="sm" variant="secondary" disabled={pending} onClick={() => close("open")}>
                     Reopen
                   </Button>

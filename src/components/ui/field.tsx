@@ -47,11 +47,11 @@ export function Field({
       )}
       {control}
       {msg ? (
-        <p id={descId} className="text-[12.5px] text-danger">
+        <p id={descId} className="text-small text-danger">
           {msg}
         </p>
       ) : hint ? (
-        <p id={descId} className="text-[12.5px] text-muted-foreground">
+        <p id={descId} className="text-small text-muted-foreground">
           {hint}
         </p>
       ) : null}

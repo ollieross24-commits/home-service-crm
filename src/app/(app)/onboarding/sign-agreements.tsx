@@ -15,9 +15,9 @@ export function SignAgreements({ items, name }: { items: { id: string; title: st
     <div className="space-y-4">
       {items.length > 1 && (
         <fieldset className="space-y-2 rounded-lg border border-border bg-surface p-4">
-          <legend className="px-1 text-[14px] font-semibold">Sign these {items.length} agreements together</legend>
+          <legend className="px-1 text-body font-semibold">Sign these {items.length} agreements together</legend>
           {items.map((i) => (
-            <label key={i.id} className="flex min-h-10 items-center gap-3 text-[14.5px]">
+            <label key={i.id} className="flex min-h-10 items-center gap-3 text-lead">
               <Checkbox checked={picked.includes(i.id)} onCheckedChange={(v) => setPicked((p) => (v === true ? [...p, i.id] : p.filter((x) => x !== i.id)))} />
               {i.title}
             </label>

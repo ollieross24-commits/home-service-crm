@@ -49,8 +49,8 @@ export function Timeline({ id, items, tz, canEdit, ai }: { id: string; items: It
       />
       {brief && (
         <CardBody className="border-b border-border">
-          <p className="max-w-prose whitespace-pre-wrap text-[13.5px]">{brief}</p>
-          <p className="mt-1 text-[12.5px] text-muted-foreground">Written by AI from the history below. It isn&apos;t saved, so copy anything you want to keep.</p>
+          <p className="max-w-prose whitespace-pre-wrap text-body">{brief}</p>
+          <p className="mt-1 text-small text-muted-foreground">Written by AI from the history below. It isn&apos;t saved, so copy anything you want to keep.</p>
         </CardBody>
       )}
       {canEdit && (
@@ -66,7 +66,7 @@ export function Timeline({ id, items, tz, canEdit, ai }: { id: string; items: It
         </CardBody>
       )}
       {shown.length === 0 ? (
-        <CardBody className="text-[13.5px] text-muted-foreground">Nothing yet. Calls, notes and changes show up here.</CardBody>
+        <CardBody className="text-body text-muted-foreground">Nothing yet. Calls, notes and changes show up here.</CardBody>
       ) : (
         <ol className="divide-y divide-border">
           {shown.map((i) => {
@@ -75,16 +75,16 @@ export function Timeline({ id, items, tz, canEdit, ai }: { id: string; items: It
               <li key={`${i.type}-${i.id}`} className={cn("flex gap-3 px-5 py-3", i.pinned && "bg-warning-soft/40")}>
                 <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
                 <div className="min-w-0 flex-1">
-                  <p className="text-[13.5px]">
+                  <p className="text-body">
                     <span className="font-medium">{i.type === "call" ? OUTCOME_INFO[i.kind as Outcome]?.label ?? i.kind : i.title}</span>
-                    <span className="text-[12.5px] text-muted-foreground">
+                    <span className="text-small text-muted-foreground">
                       {"  "}
                       {formatInTz(i.at, tz, "MMM d, h:mm a")}
                       {i.who ? `, ${i.who}` : ""}
                     </span>
                   </p>
-                  {i.callbackAt && <p className="text-[12.5px] text-muted-foreground">Call back {formatInTz(i.callbackAt, tz, "EEE MMM d, h:mm a")}</p>}
-                  {i.body && <p className="mt-0.5 max-w-prose whitespace-pre-wrap break-words text-[13.5px]">{i.body}</p>}
+                  {i.callbackAt && <p className="text-small text-muted-foreground">Call back {formatInTz(i.callbackAt, tz, "EEE MMM d, h:mm a")}</p>}
+                  {i.body && <p className="mt-0.5 max-w-prose whitespace-pre-wrap break-words text-body">{i.body}</p>}
                 </div>
                 {i.type === "note" && canEdit && (
                   <div className="flex shrink-0">

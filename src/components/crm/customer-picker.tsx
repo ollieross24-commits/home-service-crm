@@ -70,7 +70,7 @@ export function CustomerPicker({ value, onChange, invalid }: { value: CustomerOp
         <button
           type="button"
           aria-invalid={invalid || undefined}
-          className="flex h-9 w-full items-center justify-between rounded-md border border-border-strong bg-surface px-3 text-left text-[14px] shadow-sm aria-[invalid=true]:border-danger"
+          className="flex h-9 w-full items-center justify-between rounded-md border border-border-strong bg-surface px-3 text-left text-body shadow-sm aria-[invalid=true]:border-danger"
         >
           {value ? (
             <span className="truncate">
@@ -90,7 +90,7 @@ export function CustomerPicker({ value, onChange, invalid }: { value: CustomerOp
           {pending && <Loader2 className="size-4 animate-spin text-muted-foreground" />}
         </div>
         <ul className="max-h-72 overflow-y-auto p-1" role="listbox">
-          {opts.length === 0 && !pending && <li className="px-3 pt-6 pb-2 text-center text-[13px] text-muted-foreground">No customers found</li>}
+          {opts.length === 0 && !pending && <li className="px-3 pt-6 pb-2 text-center text-small text-muted-foreground">No customers found</li>}
           {opts.map((o) => (
             <li key={o.id}>
               <button
@@ -105,15 +105,15 @@ export function CustomerPicker({ value, onChange, invalid }: { value: CustomerOp
               >
                 <Check className={cn("mt-0.5 size-4 text-primary", value?.id === o.id ? "opacity-100" : "opacity-0")} />
                 <span className="min-w-0">
-                  <span className="block truncate text-[13.5px] font-medium">{o.name}</span>
-                  <span className="block truncate text-[12.5px] text-muted-foreground">{[o.address, o.phone, o.email].filter(Boolean).join(" · ") || "No contact info"}</span>
+                  <span className="block truncate text-body font-medium">{o.name}</span>
+                  <span className="block truncate text-small text-muted-foreground">{[o.address, o.phone, o.email].filter(Boolean).join(" · ") || "No contact info"}</span>
                 </span>
               </button>
             </li>
           ))}
         </ul>
         <div className="border-t border-border p-1">
-          <button type="button" onClick={openCreate} className="flex w-full items-center gap-2 rounded px-2.5 py-2 text-left text-[13.5px] font-medium text-primary hover:bg-surface-2">
+          <button type="button" onClick={openCreate} className="flex w-full items-center gap-2 rounded px-2.5 py-2 text-left text-body font-medium text-primary hover:bg-surface-2">
             <UserPlus className="size-4" />
             {q.trim() ? `Create customer "${q.trim()}"` : "Create a new customer"}
           </button>

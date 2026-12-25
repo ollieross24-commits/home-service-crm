@@ -22,8 +22,8 @@ export function JoinForm({ slug, agency }: { slug: string; agency: string }) {
   if (known)
     return (
       <div role="status">
-        <h2 className="text-[18px] font-semibold">You already have a place</h2>
-        <p className="mt-2 text-[15.5px] text-muted-foreground">
+        <h2 className="text-heading font-semibold">You already have a place</h2>
+        <p className="mt-2 text-lead text-muted-foreground">
           {known.emailed ? `We sent your link to ${v.email}. Open it to carry on where you left off.` : `Ask ${agency} for your link, and you'll carry on where you left off.`}
         </p>
       </div>
@@ -47,7 +47,7 @@ export function JoinForm({ slug, agency }: { slug: string; agency: string }) {
         });
       }}
     >
-      <h2 className="text-[18px] font-semibold">Start the course</h2>
+      <h2 className="text-heading font-semibold">Start the course</h2>
       <Field label="Your name" htmlFor="cj-name" required error={errors.name}>
         <Input id="cj-name" autoComplete="name" value={v.name} onChange={set("name")} maxLength={80} />
       </Field>
@@ -59,14 +59,14 @@ export function JoinForm({ slug, agency }: { slug: string; agency: string }) {
       </Field>
       <input type="text" name="site" value={v.site} onChange={set("site")} tabIndex={-1} autoComplete="off" aria-hidden="true" className="absolute left-[-9999px] h-px w-px opacity-0" />
       {problem && (
-        <p role="alert" className="rounded-md bg-danger-soft px-3 py-2 text-[14px] text-danger">
+        <p role="alert" className="rounded-md bg-danger-soft px-3 py-2 text-body text-danger">
           {problem}
         </p>
       )}
       <Button type="submit" size="lg" loading={pending} className="w-full">
         Start the first lesson
       </Button>
-      <p className="text-[13px] text-muted-foreground">{agency} gets your name and email, and may write to you about the course and what they do.</p>
+      <p className="text-small text-muted-foreground">{agency} gets your name and email, and may write to you about the course and what they do.</p>
     </form>
   );
 }

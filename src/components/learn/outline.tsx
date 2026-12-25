@@ -18,7 +18,7 @@ export function Outline({ sections, tz, href, current, small }: { sections: Outl
     <div className={small ? "space-y-6" : "space-y-9"}>
       {sections.map((s) => (
         <section key={s.id}>
-          {s.title && <h2 className={cn("mb-3 font-semibold", small ? "text-[14px]" : "text-[18px]")}>{s.title}</h2>}
+          {s.title && <h2 className={cn("mb-3 font-semibold", small ? "text-body" : "text-heading")}>{s.title}</h2>}
           <ol>
             {s.lessons.map((l, i) => {
               const at = all.indexOf(l) + 1;
@@ -28,12 +28,12 @@ export function Outline({ sections, tz, href, current, small }: { sections: Outl
               const note = l.lock?.kind === "date" ? `Opens ${formatInTz(l.lock.opensAt, tz, "MMMM d")}` : l.lock?.kind === "order" ? `After "${l.lock.after}"` : about(l);
               const line = (
                 <>
-                  <span className={cn("relative z-10 grid shrink-0 place-items-center rounded-full border text-[13px] tabular-nums", small ? "size-7" : "size-9", l.done ? "border-primary bg-primary text-primary-foreground" : here ? "border-primary bg-background font-semibold text-[var(--page-ink)]" : "border-border-strong bg-background text-muted-foreground")}>
+                  <span className={cn("relative z-10 grid shrink-0 place-items-center rounded-full border text-small tabular-nums", small ? "size-7" : "size-9", l.done ? "border-primary bg-primary text-primary-foreground" : here ? "border-primary bg-background font-semibold text-[var(--page-ink)]" : "border-border-strong bg-background text-muted-foreground")}>
                     {l.done ? <Check className="size-4" aria-hidden /> : l.lock ? <Lock className="size-3.5" aria-hidden /> : at}
                   </span>
                   <span className={cn("min-w-0 flex-1", small ? "pt-1" : "pt-1.5")}>
-                    <span className={cn("block break-words", small ? "text-[14px] leading-5" : "text-[16.5px] leading-6", (here || !small) && !l.lock && "font-medium", l.lock && "text-muted-foreground")}>{l.title}</span>
-                    {(note || (l.preview && l.done === undefined && to)) && <span className="block text-[13.5px] text-muted-foreground">{[l.preview && l.done === undefined && to ? "Read it now" : null, note].filter(Boolean).join(", ")}</span>}
+                    <span className={cn("block break-words", small ? "text-body leading-5" : "text-title leading-6", (here || !small) && !l.lock && "font-medium", l.lock && "text-muted-foreground")}>{l.title}</span>
+                    {(note || (l.preview && l.done === undefined && to)) && <span className="block text-body text-muted-foreground">{[l.preview && l.done === undefined && to ? "Read it now" : null, note].filter(Boolean).join(", ")}</span>}
                     {l.done && <span className="sr-only">Done</span>}
                   </span>
                 </>

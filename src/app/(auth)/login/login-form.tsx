@@ -35,8 +35,7 @@ export function LoginForm({ next, resetDone, deleted }: { next?: string; resetDo
   return (
     <form onSubmit={onSubmit} className="space-y-4" noValidate>
       <div>
-        <h1 className="text-[18px] font-semibold">Sign in</h1>
-        <p className="mt-1 text-[13.5px] text-muted-foreground">Welcome back.</p>
+        <h1 className="text-heading font-semibold">Sign in</h1>
       </div>
       {resetDone && <Alert tone="success">Your password was changed. Sign in with the new one.</Alert>}
       {deleted && <Alert tone="success">Your account was deleted.</Alert>}
@@ -47,7 +46,7 @@ export function LoginForm({ next, resetDone, deleted }: { next?: string; resetDo
       <Field label="Password" htmlFor="password">
         <Input id="password" name="password" type="password" autoComplete="current-password" required />
       </Field>
-      <div className="flex items-center justify-between text-[13px]">
+      <div className="flex items-center justify-between text-small">
         <label className="flex items-center gap-2 text-muted-foreground">
           <input type="checkbox" name="remember" defaultChecked className="size-4 accent-[var(--primary)]" /> Keep me signed in
         </label>
@@ -58,7 +57,7 @@ export function LoginForm({ next, resetDone, deleted }: { next?: string; resetDo
       <Button type="submit" className="w-full" size="lg" loading={loading}>
         Sign in
       </Button>
-      <p className="text-center text-[13px] text-muted-foreground">
+      <p className="text-center text-small text-muted-foreground">
         New here?{" "}
         <Link href="/signup" className="text-primary hover:underline">
           Create an account

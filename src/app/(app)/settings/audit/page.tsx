@@ -65,7 +65,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
                   <Badge tone={log.action === "delete" ? "danger" : log.action === "insert" ? "success" : "neutral"}>{log.action}</Badge>{" "}
                   {ENTITY_LABEL[log.entityType] ?? log.entityType}
                 </TD>
-                <TD className="hidden max-w-md truncate text-[13px] text-muted-foreground md:table-cell">{summarize(log.before, log.after)}</TD>
+                <TD className="hidden max-w-md truncate text-small text-muted-foreground md:table-cell">{summarize(log.before, log.after)}</TD>
               </TR>
             ))}
           </TBody>

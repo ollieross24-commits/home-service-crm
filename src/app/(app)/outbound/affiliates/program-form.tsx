@@ -59,7 +59,7 @@ export function TermsEditor({ value, onChange, prefix }: { value: TermsFields; o
         </Field>
       </div>
       {t && (
-        <p className="text-[13.5px]">
+        <p className="text-body">
           {termsText(t)}.{" "}
           <span className="text-muted-foreground">
             A client paying {cad(paid)} a month earns them {t.payments === 1 ? `${cad(each)}, once` : t.payments === null ? `${cad(each)} a month` : `${cad(each)} a month, ${cad(each * t.payments)} in all`}.
@@ -128,9 +128,9 @@ export function ProgramForm({ program, choices }: { program: Program | null; cho
               return (
                 <li key={c.id} className="flex min-h-12 items-center gap-3 px-5 py-2">
                   <Checkbox id={`t-${c.id}`} checked={i >= 0} onCheckedChange={(x) => set({ targets: x === true ? [...v.targets, { kind: c.kind, id: c.id }] : v.targets.filter((t) => t.id !== c.id) })} />
-                  <label htmlFor={`t-${c.id}`} className="min-w-0 flex-1 text-[14px]">
+                  <label htmlFor={`t-${c.id}`} className="min-w-0 flex-1 text-body">
                     <span className="block truncate">{c.name}</span>
-                    <span className="block text-[12.5px] text-muted-foreground">{i === 0 ? `${KIND[c.kind]}, opened by the main link` : KIND[c.kind]}</span>
+                    <span className="block text-small text-muted-foreground">{i === 0 ? `${KIND[c.kind]}, opened by the main link` : KIND[c.kind]}</span>
                   </label>
                   {i >= 0 && on.length > 1 && (
                     <span className="flex gap-1">

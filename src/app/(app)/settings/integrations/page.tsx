@@ -89,8 +89,8 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
             <li key={i.name} className="flex flex-col gap-1 px-5 py-3.5 sm:flex-row sm:items-start sm:gap-4">
               <div className="min-w-0 flex-1">
                 <p className="font-medium">{i.name}</p>
-                <p className="text-[13px] text-muted-foreground">{i.purpose}</p>
-                <p className="mt-1 text-[12.5px] text-subtle-foreground">{i.detail}</p>
+                <p className="text-small text-muted-foreground">{i.purpose}</p>
+                <p className="mt-1 text-small text-subtle-foreground">{i.detail}</p>
               </div>
               <div className="flex shrink-0 items-center gap-2">
                 {i.name.startsWith("Stripe") && i.status !== "connected" && can(actor, "settings.billing") && connectProvider().isConfigured() && <RedirectButton action={connectStripeAction} variant="secondary">Connect Stripe</RedirectButton>}

@@ -63,16 +63,16 @@ export function DueRow({ c, canEdit, canBook }: { c: DueRowData; canEdit: boolea
             </Link>
             <Badge tone={TONE[c.bucket]}>{c.due}</Badge>
           </div>
-          <p className="mt-0.5 truncate text-[12.5px] text-muted-foreground">{c.last}</p>
-          <p className="truncate text-[12.5px] text-subtle-foreground">
+          <p className="mt-0.5 truncate text-small text-muted-foreground">{c.last}</p>
+          <p className="truncate text-small text-subtle-foreground">
             {c.every}
             {c.address ? ` · ${c.address}` : ""}
           </p>
         </div>
         {c.avg && (
           <div className="shrink-0 text-right">
-            <p className="text-[14px] font-semibold tabular">{c.avg}</p>
-            <p className="text-[11.5px] text-subtle-foreground">usual job</p>
+            <p className="text-body font-semibold tabular">{c.avg}</p>
+            <p className="text-caption text-subtle-foreground">usual job</p>
           </div>
         )}
       </div>
@@ -112,7 +112,7 @@ export function DueRow({ c, canEdit, canBook }: { c: DueRowData; canEdit: boolea
           </Dropdown>
         )}
         {(!c.smsOk || !c.emailOk) && (c.phone || c.email) && (
-          <span className="text-[12px] text-subtle-foreground">{!c.smsOk && !c.emailOk ? "Opted out of texts and emails" : !c.smsOk ? "Opted out of texts" : "Opted out of emails"}</span>
+          <span className="text-caption text-subtle-foreground">{!c.smsOk && !c.emailOk ? "Opted out of texts and emails" : !c.smsOk ? "Opted out of texts" : "Opted out of emails"}</span>
         )}
         {canEdit && (
           <Dropdown>
@@ -169,11 +169,11 @@ export function GapRow({ c, canBook }: { c: GapRowData; canBook: boolean }) {
             </Link>
             <Badge tone={TONE[c.bucket]}>{c.due}</Badge>
           </div>
-          <p className="mt-0.5 text-[13px] font-medium tabular">
+          <p className="mt-0.5 text-small font-medium tabular">
             {c.when}
             {c.who && <span className="font-normal text-muted-foreground"> · {c.who}</span>}
           </p>
-          <p className="text-[12.5px] text-muted-foreground">
+          <p className="text-small text-muted-foreground">
             {c.near} · {c.adds}
           </p>
         </div>
@@ -233,7 +233,7 @@ export function DefaultCadence({ days, saved }: { days: number; saved: number | 
   const choices = REBOOK_CHOICES.some((c) => c.days === Number(value)) ? REBOOK_CHOICES : [...REBOOK_CHOICES, { days: Number(value), label: `Every ${value} days` }];
   return (
     <div className="flex items-center gap-2">
-      <label htmlFor={id} className="text-[13px] text-muted-foreground">
+      <label htmlFor={id} className="text-small text-muted-foreground">
         Default repeat
       </label>
       <Select
@@ -276,10 +276,10 @@ export function HiddenList({ rows, canEdit }: { rows: { id: string; name: string
         <ul className="divide-y divide-border">
           {rows.map((r) => (
             <li key={r.id} className="flex items-center gap-3 px-4 py-2.5 sm:px-5">
-              <Link href={`/customers/${r.id}`} className="min-w-0 flex-1 truncate text-[13.5px] font-medium hover:text-primary hover:underline">
+              <Link href={`/customers/${r.id}`} className="min-w-0 flex-1 truncate text-body font-medium hover:text-primary hover:underline">
                 {r.name}
               </Link>
-              <span className="shrink-0 text-[12.5px] text-muted-foreground">{r.back}</span>
+              <span className="shrink-0 text-small text-muted-foreground">{r.back}</span>
               {canEdit && (
                 <Button variant="secondary" size="sm" disabled={pending} onClick={() => run(() => showInDueAction(r.id))}>
                   Show again

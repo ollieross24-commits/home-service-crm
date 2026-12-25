@@ -97,7 +97,7 @@ export function BookingWeatherPanel({
 
   const data = got?.data ?? null;
   const loading = got?.qs !== qs;
-  if (!data) return loading && !got ? <p className="text-[12.5px] text-muted-foreground">Checking the forecast…</p> : null;
+  if (!data) return loading && !got ? <p className="text-small text-muted-foreground">Checking the forecast…</p> : null;
 
   const pickedDay = LOCAL.test(local) ? local.slice(0, 10) : null;
   const pickedTime = LOCAL.test(local) ? local.slice(11, 16) : null;
@@ -107,7 +107,7 @@ export function BookingWeatherPanel({
     <div className={cn("space-y-3 transition-opacity", loading && "opacity-60")} aria-busy={loading}>
       {data.slot &&
         (data.slot.verdict.level === "ok" ? (
-          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-muted-foreground">
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-small text-muted-foreground">
             Forecast for that time <WxChip view={data.slot} label />
           </p>
         ) : (
@@ -117,10 +117,10 @@ export function BookingWeatherPanel({
       {forecast && (
         <section aria-labelledby="booking-week">
           <div className="mb-1.5 flex items-baseline justify-between gap-2">
-            <h3 id="booking-week" className="text-[13px] font-medium">
+            <h3 id="booking-week" className="text-small font-medium">
               {data.at === "area" ? "This week in your area" : "This week there"}
             </h3>
-            <span className="text-[11.5px] text-muted-foreground">Tap a day to book it</span>
+            <span className="text-caption text-muted-foreground">Tap a day to book it</span>
           </div>
           <ol className="grid grid-cols-7 gap-1">
             {data.days.map((d) => {
@@ -146,12 +146,12 @@ export function BookingWeatherPanel({
                       {d.date}. {d.view ? wxWords(d.view) : "No forecast"}
                     </span>
                     <span aria-hidden className="flex w-full flex-col items-center">
-                      <span className={cn("text-[11.5px] font-medium", on && "text-primary")}>{d.name}</span>
+                      <span className={cn("text-caption font-medium", on && "text-primary")}>{d.name}</span>
                       {s ? (
                         <>
                           <WxIcon kind={s.sky.kind} className="my-1 size-5" />
-                          <span className="text-[13px] font-semibold leading-tight tabular">{s.hi != null ? degLabel(s.hi) : "–"}</span>
-                          <span className={cn("inline-flex h-4 items-center gap-0.5 text-[11px] leading-4 whitespace-nowrap tabular", wet ? "text-info" : "text-muted-foreground")}>
+                          <span className="text-small font-semibold leading-tight tabular">{s.hi != null ? degLabel(s.hi) : "–"}</span>
+                          <span className={cn("inline-flex h-4 items-center gap-0.5 text-micro leading-4 whitespace-nowrap tabular", wet ? "text-info" : "text-muted-foreground")}>
                             {wet ? (
                               mmLabel(s.mm)
                             ) : windy ? (
@@ -163,7 +163,7 @@ export function BookingWeatherPanel({
                           </span>
                         </>
                       ) : (
-                        <span className="my-2 text-[11px] text-muted-foreground">–</span>
+                        <span className="my-2 text-micro text-muted-foreground">–</span>
                       )}
                     </span>
                   </button>
@@ -176,7 +176,7 @@ export function BookingWeatherPanel({
 
       {data.moves.length > 0 && (
         <section aria-labelledby="booking-moves">
-          <h3 id="booking-moves" className="mb-1.5 text-[13px] font-medium">
+          <h3 id="booking-moves" className="mb-1.5 text-small font-medium">
             Suggested times
           </h3>
           <div className="space-y-1.5">
@@ -189,15 +189,15 @@ export function BookingWeatherPanel({
                 className="flex w-full items-center gap-3 rounded-lg border border-border px-3 py-2 text-left transition-colors hover:border-border-strong focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none aria-pressed:border-primary aria-pressed:bg-primary-soft"
               >
                 <span className="min-w-0 flex-1">
-                  <span className="block text-[13px] font-medium">
+                  <span className="block text-small font-medium">
                     {m.day} · <span className="tabular">{m.time}</span>
                   </span>
-                  <span className="block truncate text-[12px] text-muted-foreground">{m.note}</span>
+                  <span className="block truncate text-caption text-muted-foreground">{m.note}</span>
                 </span>
                 {m.view ? (
                   <WxChip view={m.view} />
                 ) : forecast ? (
-                  <span className="inline-flex h-[22px] shrink-0 items-center gap-1 rounded-full border border-dashed border-border px-2 text-[11.5px] text-muted-foreground" title="Too far out for a forecast yet">
+                  <span className="inline-flex h-[22px] shrink-0 items-center gap-1 rounded-full border border-dashed border-border px-2 text-caption text-muted-foreground" title="Too far out for a forecast yet">
                     <CloudOff className="size-3" aria-hidden /> No forecast
                   </span>
                 ) : null}

@@ -68,7 +68,7 @@ export function BookingFlow({ type, price, orgName, orgTimezone, known, prospect
   const [typed, setTyped] = useState<Typed>({});
   const load = useCallback((from: string, to: string) => slotsAction(type.slug, from, to), [type.slug]);
   const money = (n: number) => formatMoney(n, price?.currency);
-  if (!tz) return <p className="text-[14px] text-muted-foreground">Looking for free times…</p>;
+  if (!tz) return <p className="text-body text-muted-foreground">Looking for free times…</p>;
 
   const submit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -105,7 +105,7 @@ export function BookingFlow({ type, price, orgName, orgTimezone, known, prospect
         {msg && <Alert tone="warning">{msg}</Alert>}
         <SlotPicker key={round} load={load} timezone={tz} value={at} onPick={setAt} horizonDays={type.horizonDays} />
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-5">
-          <p className="text-[13.5px] text-muted-foreground">Times are in {zoneName(tz)} time.</p>
+          <p className="text-body text-muted-foreground">Times are in {zoneName(tz)} time.</p>
           <Button size="lg" disabled={!at} onClick={() => { setMsg(null); setTyped((x) => (Object.keys(x).length ? x : kept(type.slug))); setForm(true); }}>
             {at ? `Continue with ${formatInTz(at, tz, "h:mm a")}` : "Pick a time"}
           </Button>
@@ -116,7 +116,7 @@ export function BookingFlow({ type, price, orgName, orgTimezone, known, prospect
   return (
     <form className="max-w-lg space-y-4" onSubmit={submit} noValidate>
       <div className="flex items-center justify-between gap-3 rounded-lg bg-primary-soft px-4 py-3 text-primary-soft-foreground">
-        <p className="text-[15px] font-medium">{formatInTz(at, tz, "EEEE, MMMM d 'at' h:mm a")}</p>
+        <p className="text-lead font-medium">{formatInTz(at, tz, "EEEE, MMMM d 'at' h:mm a")}</p>
         <Button type="button" size="sm" variant="ghost" onClick={() => setForm(false)}>
           Change
         </Button>
@@ -145,23 +145,23 @@ export function BookingFlow({ type, price, orgName, orgTimezone, known, prospect
         </label>
       </div>
       {type.texts && (
-        <label className="flex items-start gap-2.5 text-[14px]">
+        <label className="flex items-start gap-2.5 text-body">
           <Checkbox checked={textOk} onCheckedChange={(c) => setTextOk(c === true)} className="mt-0.5" /> Text me a reminder about this meeting
         </label>
       )}
       {price && (
         <div className="space-y-3 border-t border-border pt-5">
-          <dl className="space-y-1.5 text-[15px]">
+          <dl className="space-y-1.5 text-lead">
             {price.taxCents > 0 && (
               <>
                 <div className="flex justify-between gap-4 text-muted-foreground"><dt>{type.name}</dt><dd className="tabular-nums">{money(price.itemsCents)}</dd></div>
                 <div className="flex justify-between gap-4 text-muted-foreground"><dt>Tax</dt><dd className="tabular-nums">{money(price.taxCents)}</dd></div>
               </>
             )}
-            <div className="flex justify-between gap-4 text-[17px] font-semibold"><dt>Total</dt><dd className="tabular-nums">{money(price.totalCents)}</dd></div>
+            <div className="flex justify-between gap-4 text-heading font-semibold"><dt>Total</dt><dd className="tabular-nums">{money(price.totalCents)}</dd></div>
           </dl>
           {price.terms && (
-            <div className="text-[14px]">
+            <div className="text-body">
               <h2 className="font-medium">If you cancel</h2>
               <p className="mt-0.5 whitespace-pre-wrap text-muted-foreground">{price.terms}</p>
             </div>
@@ -171,7 +171,7 @@ export function BookingFlow({ type, price, orgName, orgTimezone, known, prospect
       <Button type="submit" size="lg" loading={pending} className="w-full sm:w-auto">
         {price ? `Pay ${money(price.totalCents)}` : "Book it"}
       </Button>
-      <p className="text-[13px] text-muted-foreground">{price ? `You type your card in on Stripe's page, and ${orgName} never sees the number. We hold your time for half an hour while you pay.` : `${orgName} gets these details and may reply about your meeting.`}</p>
+      <p className="text-small text-muted-foreground">{price ? `You type your card in on Stripe's page, and ${orgName} never sees the number. We hold your time for half an hour while you pay.` : `${orgName} gets these details and may reply about your meeting.`}</p>
     </form>
   );
 }

@@ -40,15 +40,15 @@ export function WaitingCard({ total, people, canEdit, canInbox }: { total: numbe
             <li key={p.id} className="flex flex-wrap items-start gap-x-3 gap-y-2 px-5 py-3 sm:flex-nowrap">
               {ch && <ch.icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-label={ch.label} />}
               <div className="min-w-0 flex-1 basis-3/4 sm:basis-0">
-                <p className="flex items-baseline justify-between gap-3 text-[14px]">
+                <p className="flex items-baseline justify-between gap-3 text-body">
                   <Link href={`/outbound/prospects/${p.id}`} className="min-w-0 truncate font-medium hover:underline">
                     {p.company}
                   </Link>
-                  <span className="shrink-0 text-[12.5px] text-muted-foreground">
+                  <span className="shrink-0 text-small text-muted-foreground">
                     <TimeAgo date={p.since} strict />
                   </span>
                 </p>
-                <p className="line-clamp-2 break-words text-[13px] text-muted-foreground">
+                <p className="line-clamp-2 break-words text-small text-muted-foreground">
                   {p.who && p.who !== p.company && <span className="text-foreground">{p.who}: </span>}
                   {p.words || "Nothing to show here. Open them to read it."}
                 </p>
@@ -88,8 +88,8 @@ export function MeetingsCard({ meetings, tz }: { meetings: { id: string; title: 
       />
       <ul className="divide-y divide-border">
         {meetings.map((m) => (
-          <li key={m.id} className="flex items-baseline gap-4 px-5 py-3 text-[14px]">
-            <span className="w-32 shrink-0 text-[13px] tabular-nums text-muted-foreground">{formatInTz(m.startsAt, tz, "EEE d, h:mm a")}</span>
+          <li key={m.id} className="flex items-baseline gap-4 px-5 py-3 text-body">
+            <span className="w-32 shrink-0 text-small tabular-nums text-muted-foreground">{formatInTz(m.startsAt, tz, "EEE d, h:mm a")}</span>
             <span className="min-w-0 flex-1">
               {m.prospectId ? (
                 <Link href={`/outbound/prospects/${m.prospectId}`} className="block truncate font-medium hover:underline">
@@ -98,7 +98,7 @@ export function MeetingsCard({ meetings, tz }: { meetings: { id: string; title: 
               ) : (
                 <span className="block truncate font-medium">{m.title}</span>
               )}
-              <span className="block truncate text-[12.5px] text-muted-foreground">{[m.prospectId ? m.title : null, HOW[m.how]].filter(Boolean).join(", ")}</span>
+              <span className="block truncate text-small text-muted-foreground">{[m.prospectId ? m.title : null, HOW[m.how]].filter(Boolean).join(", ")}</span>
             </span>
           </li>
         ))}
@@ -117,8 +117,8 @@ export function TodosCard({ todos, now, tz, canEdit }: { todos: { id: string; ti
         {todos.map((t) => (
           <li key={t.id} className="flex items-center gap-3 px-5 py-3">
             <div className="min-w-0 flex-1">
-              <p className="truncate text-[14px] font-medium">{t.title}</p>
-              <p className="truncate text-[12.5px] text-muted-foreground">
+              <p className="truncate text-body font-medium">{t.title}</p>
+              <p className="truncate text-small text-muted-foreground">
                 <Link href={`/outbound/prospects/${t.prospectId}`} className="hover:underline">
                   {t.company}
                 </Link>
@@ -151,17 +151,17 @@ export function TeamCard({ team, goals, currency, month }: { team: TeamMember[];
         actions={goals && <GoalsDialog any={team.some((t) => t.goal.dials || t.goal.meetings || t.goal.monthlyCents)} rows={goals.map((g) => ({ userId: g.userId, name: g.name, dials: box(g.dials), meetings: box(g.meetings), monthly: g.monthlyCents ? String(g.monthlyCents / 100) : "" }))} />}
       />
       {team.length === 0 ? (
-        <CardBody className="text-[13px] text-muted-foreground">No calls yet this week.</CardBody>
+        <CardBody className="text-small text-muted-foreground">No calls yet this week.</CardBody>
       ) : (
         // One grid for everybody, so the bars line up from person to person.
         <ul className="grid grid-cols-[auto_1fr_auto] gap-x-3 divide-y divide-border">
           {team.map((t) => (
             <li key={t.id} className="col-span-3 grid grid-cols-subgrid gap-y-1.5 px-5 py-3">
-              <p className="col-span-3 flex items-baseline justify-between gap-3 text-[13.5px]">
+              <p className="col-span-3 flex items-baseline justify-between gap-3 text-body">
                 <span className="truncate font-medium">{t.name}</span>
-                <span className="shrink-0 text-[12.5px] text-muted-foreground">{t.connects} {t.connects === 1 ? "connect" : "connects"}</span>
+                <span className="shrink-0 text-small text-muted-foreground">{t.connects} {t.connects === 1 ? "connect" : "connects"}</span>
               </p>
-              <div className="col-span-3 grid grid-cols-subgrid items-center gap-y-1.5 text-[13px]">
+              <div className="col-span-3 grid grid-cols-subgrid items-center gap-y-1.5 text-small">
                 <Aim label="Dials" now={t.dials} goal={t.goal.dials} show={String} />
                 <Aim label="Meetings" now={t.meetings} goal={t.goal.meetings} show={String} />
                 {(t.monthlyCents || t.goal.monthlyCents) ? <Aim label="New revenue" now={t.monthlyCents ?? 0} goal={t.goal.monthlyCents} show={money} /> : null}

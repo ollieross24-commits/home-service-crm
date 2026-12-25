@@ -42,7 +42,7 @@ export function SidebarNav({
         {switcher.businesses.length ? (
           <BusinessSwitcher businesses={switcher.businesses} currentId={switcher.currentId} canAdd={switcher.canAdd} collapsed={collapsed} />
         ) : (
-          <span className="truncate px-1 text-[14px] font-semibold">{orgName}</span>
+          <span className="truncate px-1 text-body font-semibold">{orgName}</span>
         )}
       </div>
       <div className="flex-1 overflow-y-auto px-2 py-3">
@@ -54,7 +54,7 @@ export function SidebarNav({
                 <button
                   type="button"
                   onClick={() => save({ ...prefs, closedGroups: closed ? prefs.closedGroups.filter((k) => k !== g.key) : [...prefs.closedGroups, g.key] })}
-                  className="flex w-full items-center justify-between rounded px-2 py-1 text-[11.5px] font-semiboldr text-subtle-foreground hover:text-muted-foreground"
+                  className="flex w-full items-center justify-between rounded px-2 py-1 text-caption font-semiboldr text-subtle-foreground hover:text-muted-foreground"
                   aria-expanded={!closed}
                 >
                   {g.label}
@@ -73,14 +73,14 @@ export function SidebarNav({
                         onClick={onNavigate}
                         aria-current={active ? "page" : undefined}
                         className={cn(
-                          "group flex h-8 items-center gap-2.5 rounded-md px-2 text-[13.5px] text-muted-foreground transition-colors hover:bg-sidebar-active hover:text-foreground",
+                          "group flex h-8 items-center gap-2.5 rounded-md px-2 text-body text-muted-foreground transition-colors hover:bg-sidebar-active hover:text-foreground",
                           active && "bg-sidebar-active font-medium text-foreground",
                           collapsed && "justify-center px-0",
                         )}
                       >
                         {Icon && <Icon className={cn("size-[17px] shrink-0", active ? "text-primary" : "text-subtle-foreground group-hover:text-muted-foreground")} />}
                         {!collapsed && <span className="flex-1 truncate">{item.label}</span>}
-                        {!collapsed && !live && <span className="rounded bg-surface-2 px-1 text-[10px] font-medium uppercase text-subtle-foreground">Soon</span>}
+                        {!collapsed && !live && <span className="rounded bg-surface-2 px-1 text-micro font-medium uppercase text-subtle-foreground">Soon</span>}
                       </Link>
                     );
                     return <li key={item.key}>{collapsed ? <Tooltip content={item.label} side="right">{link}</Tooltip> : link}</li>;
@@ -96,7 +96,7 @@ export function SidebarNav({
           <button
             type="button"
             onClick={toggle}
-            className={cn("flex h-8 w-full items-center gap-2 rounded-md px-2 text-[13px] text-muted-foreground hover:bg-sidebar-active", collapsed && "justify-center px-0")}
+            className={cn("flex h-8 w-full items-center gap-2 rounded-md px-2 text-small text-muted-foreground hover:bg-sidebar-active", collapsed && "justify-center px-0")}
             aria-label={collapsed ? "Expand menu" : "Collapse menu"}
             aria-expanded={!collapsed}
           >

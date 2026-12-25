@@ -15,19 +15,19 @@ function TradePicker({ agency }: { agency: boolean }) {
   const err = useFieldError("industries");
   return (
     <fieldset>
-      <legend className="mb-2 text-[13.5px] font-medium">What does it do?</legend>
+      <legend className="mb-2 text-body font-medium">What does it do?</legend>
       <div className="space-y-2">
         {[...INDUSTRIES, ...(agency ? [AGENCY_INDUSTRY] : [])].map((k) => (
           <label key={k.key} className="flex cursor-pointer items-start gap-3 rounded-lg border border-border p-3 has-[:checked]:border-primary has-[:checked]:bg-primary-soft/40">
             <input type="checkbox" name="industries[]" value={k.key} className="mt-1 accent-[var(--primary)]" />
-            <span className="text-[13.5px]">
+            <span className="text-body">
               <span className="block font-medium">{k.label}</span>
               <span className="text-muted-foreground">{k.description}</span>
             </span>
           </label>
         ))}
       </div>
-      {err && <p className="mt-1 text-[12.5px] text-danger">{err[0]}</p>}
+      {err && <p className="mt-1 text-small text-danger">{err[0]}</p>}
     </fieldset>
   );
 }
@@ -49,11 +49,11 @@ export function AddBusinessForm({ address, charge, agency = false }: { address?:
           <TextField name="name" label="Business name" placeholder="Island Snacks Vending" required autoFocus />
           <TradePicker agency={agency} />
           <fieldset className="space-y-3">
-            <legend className="mb-1 text-[13.5px] font-medium">Business address</legend>
+            <legend className="mb-1 text-body font-medium">Business address</legend>
             <AddressFields defaults={address} />
           </fieldset>
           {charge.charged && (
-            <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-warning/50 bg-warning-soft/40 p-3 text-[13.5px]">
+            <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-warning/50 bg-warning-soft/40 p-3 text-body">
               <input type="checkbox" name="confirmCharge" checked={ok} onChange={(e) => setOk(e.target.checked)} className="mt-1 accent-[var(--primary)]" />
               <span>
                 <span className="block font-medium">

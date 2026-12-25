@@ -8,13 +8,14 @@ import { Alert, PageHeader } from "@/components/ui/misc";
 import { UrlSelect } from "@/components/ui/search-input";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { formatMoney } from "@/lib/money";
-import { formatInTz } from "@/lib/dates";
+import { formatInTz, formatDay } from "@/lib/dates";
 import { RANGE_OPTIONS, resolveRange } from "@/lib/ranges";
 import { cn } from "@/lib/utils";
+import { codeWords } from "@/lib/code-words";
 
 export const metadata: Metadata = { title: "Profit & books" };
 
-const SOURCE: Record<string, string> = { payment: "Customer payments", refund: "Refunds", expense: "Expenses", invoice: "Invoices", payroll: "Payroll" };
+const SOURCE: Record<string, string> = { payment: "Customer payments", refund: "Refunds", expense: "Expenses", invoice: "Invoices", payroll: "Payroll", pay_stub: "Payroll" };
 
 export default async function ProfitPage({ searchParams }: { searchParams: Promise<{ range?: string; tab?: string }> }) {
   const actor = await requirePagePermission("accounting.view");
@@ -42,7 +43,7 @@ export default async function ProfitPage({ searchParams }: { searchParams: Promi
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <div className="flex gap-1 rounded-md bg-surface-2 p-1">
             {tabs.map(([k, l]) => (
-              <Link key={k} href={`/profit?tab=${k}${sp.range ? `&range=${sp.range}` : ""}`} className={cn("rounded px-2.5 py-1 text-[13px] font-medium", tab === k ? "bg-surface shadow-sm" : "text-muted-foreground")}>
+              <Link key={k} href={`/profit?tab=${k}${sp.range ? `&range=${sp.range}` : ""}`} className={cn("rounded px-2.5 py-1 text-small font-medium", tab === k ? "bg-surface shadow-sm" : "text-muted-foreground")}>
                 {l}
               </Link>
             ))}
@@ -52,7 +53,7 @@ export default async function ProfitPage({ searchParams }: { searchParams: Promi
           </Suspense>
         </div>
       </PageHeader>
-      {!tb.balanced && <Alert tone="danger" title="The books don't balance">Debits and credits differ. This should never happen — please report it.</Alert>}
+      {!tb.balanced && <Alert tone="danger" title="The books don't balance">Debits and credits differ. This should never happen. Please report it.</Alert>}
 
       {tab === "overview" && (
         <div className="space-y-5">
@@ -88,12 +89,12 @@ export default async function ProfitPage({ searchParams }: { searchParams: Promi
                   <TBody>
                     {cf.bySource.map((s) => (
                       <TR key={s.source}>
-                        <TD>{SOURCE[s.source] ?? s.source}</TD>
+                        <TD>{SOURCE[s.source] ?? codeWords(s.source)}</TD>
                         <TD className="text-right tabular text-success">{s.inflowCents ? `+${formatMoney(s.inflowCents)}` : ""}</TD>
                         <TD className="text-right tabular text-danger">{s.outflowCents ? `−${formatMoney(s.outflowCents)}` : ""}</TD>
                       </TR>
                     ))}
-                    <Row label="Net" v={cf.netCents} strong />
+                    <Row label="Net" v={cf.netCents} strong span={2} />
                   </TBody>
                 </Table>
               </Card>
@@ -102,9 +103,9 @@ export default async function ProfitPage({ searchParams }: { searchParams: Promi
                 <CardBody className="grid grid-cols-5 gap-2 text-center">
                   {aging.map((a) => (
                     <Link key={a.bucket} href="/invoices?status=unpaid" className="rounded-md bg-surface-2 px-1 py-2 hover:bg-surface-2/70">
-                      <p className="text-[11.5px] text-muted-foreground">{a.bucket === "current" ? "Not due" : `${a.bucket} days`}</p>
-                      <p className={cn("text-[14px] font-semibold tabular", a.bucket !== "current" && a.amountCents > 0 && "text-danger")}>{formatMoney(a.amountCents, "CAD", { showCents: false })}</p>
-                      <p className="text-[11px] text-subtle-foreground">{a.count}</p>
+                      <p className="text-caption text-muted-foreground">{a.bucket === "current" ? "Not due" : `${a.bucket} days`}</p>
+                      <p className={cn("text-body font-semibold tabular", a.bucket !== "current" && a.amountCents > 0 && "text-danger")}>{formatMoney(a.amountCents, "CAD", { showCents: false })}</p>
+                      <p className="text-micro text-subtle-foreground">{a.count}</p>
                     </Link>
                   ))}
                 </CardBody>
@@ -148,7 +149,7 @@ export default async function ProfitPage({ searchParams }: { searchParams: Promi
 
       {tab === "journal" && (
         <Card>
-          <CardHeader title="Journal" description="Every entry posted to the books in this period. Entries are never edited — corrections are separate reversing entries." actions={<a className="text-[13px] text-primary hover:underline" href={`/api/export/journal?from=${r.from}&to=${r.to}`}>Export CSV</a>} />
+          <CardHeader title="Journal" description="Every entry posted to the books in this period. Entries are never edited; a correction is a separate reversing entry." actions={<a className="text-small text-primary hover:underline" href={`/api/export/journal?from=${r.from}&to=${r.to}`}>Export CSV</a>} />
           <Table>
             <THead>
               <TR>
@@ -163,7 +164,7 @@ export default async function ProfitPage({ searchParams }: { searchParams: Promi
               {jr.flatMap((e) =>
                 e.lines.map((l, i) => (
                   <TR key={`${e.id}-${i}`} className={i === 0 ? "border-t-2 border-border" : "border-0"}>
-                    <TD className="whitespace-nowrap text-muted-foreground">{i === 0 ? e.entry_date : ""}</TD>
+                    <TD className="whitespace-nowrap text-muted-foreground">{i === 0 ? formatDay(String(e.entry_date)) : ""}</TD>
                     <TD>{i === 0 ? e.memo : ""}</TD>
                     <TD className="text-muted-foreground">
                       {l.code} {l.name}
@@ -184,18 +185,18 @@ export default async function ProfitPage({ searchParams }: { searchParams: Promi
 function Kpi({ label, value, sub, tone }: { label: string; value: string; sub: string; tone?: "danger" }) {
   return (
     <Card className="px-4 py-3">
-      <p className="text-[12px] font-medium text-muted-foreground">{label}</p>
-      <p className={cn("mt-1 text-[20px] font-semibold tabular", tone === "danger" && "text-danger")}>{value}</p>
-      <p className="text-[12px] text-subtle-foreground">{sub}</p>
+      <p className="text-caption font-medium text-muted-foreground">{label}</p>
+      <p className={cn("mt-1 text-page font-semibold tabular", tone === "danger" && "text-danger")}>{value}</p>
+      <p className="text-caption text-subtle-foreground">{sub}</p>
     </Card>
   );
 }
 
-function Row({ label, v, strong, muted }: { label: string; v: number; strong?: boolean; muted?: boolean }) {
+function Row({ label, v, strong, muted, span }: { label: string; v: number; strong?: boolean; muted?: boolean; span?: number }) {
   return (
     <TR className={strong ? "bg-surface-2/50 font-semibold" : ""}>
       <TD className={muted ? "pl-8 text-muted-foreground" : ""}>{label}</TD>
-      <TD className={cn("text-right tabular", v < 0 && "text-danger")}>{v < 0 ? `−${formatMoney(-v)}` : formatMoney(v)}</TD>
+      <TD colSpan={span} className={cn("text-right tabular", v < 0 && "text-danger")}>{v < 0 ? `−${formatMoney(-v)}` : formatMoney(v)}</TD>
     </TR>
   );
 }

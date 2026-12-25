@@ -15,7 +15,7 @@ export function LessonBody({ lesson: l }: { lesson: LessonContent }) {
         <ul className="max-w-[68ch] divide-y divide-border border-y border-border">
           {l.links.map((x, i) => (
             <li key={i}>
-              <a href={x.url} target="_blank" rel="noreferrer noopener" className="flex min-h-12 items-center justify-between gap-4 py-2 text-[16px] hover:underline">
+              <a href={x.url} target="_blank" rel="noreferrer noopener" className="flex min-h-12 items-center justify-between gap-4 py-2 text-title hover:underline">
                 {x.label} <ExternalLink className="size-4 shrink-0 text-muted-foreground" aria-hidden />
                 <span className="sr-only">(opens in a new tab)</span>
               </a>

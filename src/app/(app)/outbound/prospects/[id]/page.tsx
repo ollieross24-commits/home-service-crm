@@ -33,7 +33,7 @@ export default async function ProspectPage({ params }: { params: Promise<{ id: s
   const iso = <T extends { at: Date }>(m: T) => ({ ...m, at: m.at.toISOString() });
   return (
     <>
-      <Link href="/outbound/prospects" className="mb-2 inline-flex items-center gap-1 text-[13px] text-muted-foreground hover:text-foreground">
+      <Link href="/outbound/prospects" className="mb-2 inline-flex items-center gap-1 text-small text-muted-foreground hover:text-foreground">
         <ChevronLeft className="size-4" /> Prospects
       </Link>
       <PageHeader title={p.company} description={[p.contactName, p.title, p.city].filter(Boolean).join(", ") || undefined} />

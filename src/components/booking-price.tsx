@@ -8,8 +8,8 @@ export function PriceLine({ price, className }: { price: BookingPrice | null; cl
   if (!price) return null;
   return (
     <p className={className}>
-      <span className="text-[20px] font-semibold tabular-nums">{formatMoney(price.itemsCents, price.currency)}</span>
-      {price.taxCents > 0 && <span className="ml-1.5 text-[15px] text-muted-foreground">plus tax</span>}
+      <span className="text-page font-semibold tabular-nums">{formatMoney(price.itemsCents, price.currency)}</span>
+      {price.taxCents > 0 && <span className="ml-1.5 text-lead text-muted-foreground">plus tax</span>}
     </p>
   );
 }

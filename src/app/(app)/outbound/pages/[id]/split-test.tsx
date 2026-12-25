@@ -31,7 +31,7 @@ export function SplitTest({ pageId, live, dirty, canEdit, tz, test, past }: { pa
   const end = (side: Side, said: string) => run(() => endTestAction(pageId, side, said), () => { setKeep(null); setDropping(false); });
 
   return (
-    <div className="space-y-5 text-[13.5px]">
+    <div className="space-y-5 text-body">
       {!test && (
         <div className="space-y-3">
           <p className="leading-6 text-muted-foreground">Not sure which headline or offer works better? Make a second version, and half your visitors see each one. You see which brings in more answers.</p>
@@ -40,7 +40,7 @@ export function SplitTest({ pageId, live, dirty, canEdit, tz, test, past }: { pa
               Make version B
             </Button>
           )}
-          {canEdit && dirty && <p className="text-[12.5px] text-muted-foreground">Save this page first.</p>}
+          {canEdit && dirty && <p className="text-small text-muted-foreground">Save this page first.</p>}
         </div>
       )}
       {test && !test.startedAt && (
@@ -59,14 +59,14 @@ export function SplitTest({ pageId, live, dirty, canEdit, tz, test, past }: { pa
               </Button>
             )}
           </div>
-          {!live && <p className="text-[12.5px] text-muted-foreground">Put this page live before you start.</p>}
+          {!live && <p className="text-small text-muted-foreground">Put this page live before you start.</p>}
         </div>
       )}
       {test?.startedAt && (
         <div className="space-y-4">
           <Result c={test} />
           <p className="leading-6">{said(test)}</p>
-          <p className="text-[12.5px] text-muted-foreground">Running since {formatInTz(test.startedAt, tz, "MMM d")}. Changing either version now mixes up the numbers.</p>
+          <p className="text-small text-muted-foreground">Running since {formatInTz(test.startedAt, tz, "MMM d")}. Changing either version now mixes up the numbers.</p>
           <div className="flex flex-wrap gap-2">
             {test.otherId && open(test.otherId)}
             {canEdit && (
@@ -90,7 +90,7 @@ export function SplitTest({ pageId, live, dirty, canEdit, tz, test, past }: { pa
           <ul className="divide-y divide-border border-y border-border">
             {past.map((t) => (
               <li key={t.id} className="py-3">
-                <p className="mb-1.5 text-[12.5px] text-muted-foreground">
+                <p className="mb-1.5 text-small text-muted-foreground">
                   Ended {formatInTz(t.endedAt, tz, "MMM d")}. Kept version {t.kept.toUpperCase()}.
                 </p>
                 <Result c={t} />
@@ -143,7 +143,7 @@ function Result({ c }: { c: Counts }) {
   return (
     <table className="w-full tabular-nums">
       <thead>
-        <tr className="text-[12.5px] text-muted-foreground">
+        <tr className="text-small text-muted-foreground">
           <th className="pb-1 text-left font-normal">Version</th>
           <th className="pb-1 text-right font-normal">Visits</th>
           <th className="pb-1 text-right font-normal">Filled in</th>

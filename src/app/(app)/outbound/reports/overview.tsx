@@ -35,16 +35,16 @@ export function Overview({ now, before, buckets, days, currency, daysToWin }: { 
           const c = change(now[x.key], before[x.key]);
           return (
             <button key={x.key} type="button" aria-pressed={tab === x.key} onClick={() => setTab(x.key)} className={cn("min-w-36 flex-1 shrink-0 border-b-2 px-5 py-4 text-left hover:bg-surface-2/50", tab === x.key ? "border-primary" : "border-transparent")}>
-              <span className={cn("block text-[13px]", tab === x.key ? "text-foreground" : "text-muted-foreground")}>{x.label}</span>
-              <span className="mt-0.5 block text-[24px] font-semibold leading-8">{show(x.key, now[x.key])}</span>
-              <span className={cn("block text-[12.5px]", c ? (c.up ? "text-success" : "text-danger") : "text-muted-foreground")}>{c ? c.text : now[x.key] === before[x.key] ? "No change" : "None before"}</span>
+              <span className={cn("block text-small", tab === x.key ? "text-foreground" : "text-muted-foreground")}>{x.label}</span>
+              <span className="mt-0.5 block text-figure font-semibold leading-8">{show(x.key, now[x.key])}</span>
+              <span className={cn("block text-small", c ? (c.up ? "text-success" : "text-danger") : "text-muted-foreground")}>{c ? c.text : now[x.key] === before[x.key] ? "No change" : "None before"}</span>
             </button>
           );
         })}
       </div>
       <CardBody>
         {buckets.every((b) => !b[tab]) ? (
-          <p className="grid h-52 place-items-center text-[13.5px] text-muted-foreground">Nothing in the last {days} days.</p>
+          <p className="grid h-52 place-items-center text-body text-muted-foreground">Nothing in the last {days} days.</p>
         ) : (
           <Columns
             key={tab}
@@ -54,7 +54,7 @@ export function Overview({ now, before, buckets, days, currency, daysToWin }: { 
             rows={buckets.map((b) => ({ key: b.key, label: bucketLabel({ from: b.key, to: b.to }, days), short: bucketLabel({ from: b.key, to: b.to }, days, true), value: b[tab], extra: tab === "calls" && b.calls ? `${b.reached} reached` : undefined }))}
           />
         )}
-        <p className="mt-4 text-[13px] text-muted-foreground">
+        <p className="mt-4 text-small text-muted-foreground">
           {note ? `${note} ` : ""}Changes are against the {days} days before.
         </p>
       </CardBody>

@@ -51,14 +51,14 @@ export function BusinessSwitcher({ businesses, currentId, collapsed, canAdd, bar
           <BusinessMark name={current.name} kind={current.kind} size={bar ? 28 : 32} />
           {bar ? (
             <>
-              <span className="truncate text-[14.5px] font-semibold tracking-tight">{current.name}</span>
+              <span className="truncate text-lead font-semibold tracking-tight">{current.name}</span>
               <ChevronsUpDown className="size-3.5 shrink-0 text-subtle-foreground" />
             </>
           ) : !collapsed && (
             <>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-[14px] font-semibold leading-5">{current.name}</span>
-                <span className="block truncate text-[11.5px] leading-4 text-muted-foreground">{KIND_TEXT[current.kind]}</span>
+                <span className="block truncate text-body font-semibold leading-5">{current.name}</span>
+                <span className="block truncate text-caption leading-4 text-muted-foreground">{KIND_TEXT[current.kind]}</span>
               </span>
               <ChevronsUpDown className="size-4 shrink-0 text-subtle-foreground" />
             </>
@@ -71,8 +71,8 @@ export function BusinessSwitcher({ businesses, currentId, collapsed, canAdd, bar
           <DropdownItem key={b.id} onSelect={() => b.id !== current.id && go(b.id)} className="gap-2.5 py-2">
             <BusinessMark name={b.name} kind={b.kind} size={26} />
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-[13.5px] font-medium">{b.name}</span>
-              <span className="block truncate text-[11.5px] text-muted-foreground">
+              <span className="block truncate text-body font-medium">{b.name}</span>
+              <span className="block truncate text-caption text-muted-foreground">
                 {KIND_TEXT[b.kind]}, {b.roleName.toLowerCase()}
               </span>
             </span>

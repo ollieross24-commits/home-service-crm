@@ -100,7 +100,7 @@ test("a new vending business signs up, sets up a machine, restocks, gets a QR re
   await expect(pub.getByText("Machine VM-0001 · Downtown Gym")).toBeVisible();
   await pub.getByLabel("Which item?").selectOption({ label: "A1 · Chips" });
   await pub.getByRole("button", { name: "Send" }).click();
-  await expect(pub.getByText("Thanks — we're on it.")).toBeVisible();
+  await expect(pub.getByText("Thanks, we're on it")).toBeVisible();
   await ctx.close();
 
   await page.goto("/vending");

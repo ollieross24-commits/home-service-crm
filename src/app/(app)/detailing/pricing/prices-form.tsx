@@ -19,7 +19,7 @@ export function DetailingPricesForm({ prices, services, canEdit }: { prices: Det
         ) : (
           <CardBody>
             <div className="relative overflow-x-auto">
-              <table className="w-full min-w-[640px] text-[13.5px]">
+              <table className="w-full min-w-[640px] text-body">
                 <thead>
                   <tr className="text-left text-muted-foreground">
                     <th className="py-2 pr-3 font-medium">Service</th>

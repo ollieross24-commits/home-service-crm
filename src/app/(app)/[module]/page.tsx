@@ -24,9 +24,9 @@ export default async function PlannedModulePage({ params }: { params: Promise<{ 
           <Icon className="size-6" />
         </div>
         <Badge tone="info">Planned · Phase {item.phase}</Badge>
-        <h2 className="mt-3 text-[16px] font-semibold">{item.label} isn&apos;t built yet</h2>
-        <p className="mt-1.5 max-w-md text-[13.5px] text-muted-foreground">{item.description}</p>
-        <p className="mt-4 max-w-md text-[12.5px] text-subtle-foreground">
+        <h2 className="mt-3 text-title font-semibold">{item.label} isn&apos;t built yet</h2>
+        <p className="mt-1.5 max-w-md text-body text-muted-foreground">{item.description}</p>
+        <p className="mt-4 max-w-md text-small text-subtle-foreground">
           Nothing on this page is live yet. It will appear here once it&apos;s built and tested.
         </p>
       </Card>

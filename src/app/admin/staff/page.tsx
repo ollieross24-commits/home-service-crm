@@ -21,7 +21,7 @@ export default async function Staff() {
   const owner = me.role === "owner";
   return (
     <div className="space-y-5">
-      <h1 className="text-[20px] font-semibold tracking-tight">Staff</h1>
+      <h1 className="text-page font-semibold tracking-tight">Staff</h1>
       {admin && (
         <Card>
           <CardHeader title="Add someone" />
@@ -38,11 +38,11 @@ export default async function Staff() {
             return (
               <li key={s.userId} className="flex flex-wrap items-center gap-3 px-4 py-3 sm:px-5">
                 <Link href={`/admin/people/${s.userId}`} className="min-w-0 flex-1 basis-56">
-                  <span className="block truncate text-[14px] font-medium">
+                  <span className="block truncate text-body font-medium">
                     {s.name}
                     {s.userId === me.userId ? " (you)" : ""}
                   </span>
-                  <span className="block truncate text-[12.5px] text-muted-foreground">{s.email}</span>
+                  <span className="block truncate text-small text-muted-foreground">{s.email}</span>
                 </Link>
                 <StaffRow userId={s.userId} role={s.role} canEdit={canEdit} self={s.userId === me.userId} />
               </li>
@@ -52,7 +52,7 @@ export default async function Staff() {
       </Card>
       <Card>
         <CardHeader title="What each role can do" />
-        <dl className="divide-y divide-border text-[13.5px]">
+        <dl className="divide-y divide-border text-body">
           {WHAT.map(([r, d]) => (
             <div key={r} className="px-5 py-3">
               <dt className="font-medium">{r}</dt>

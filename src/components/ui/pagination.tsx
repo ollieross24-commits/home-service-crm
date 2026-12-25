@@ -5,9 +5,9 @@ import { cn } from "@/lib/utils";
 
 export function Pagination({ page, pageSize, total, hrefFor }: { page: number; pageSize: number; total: number; hrefFor: (page: number) => string }) {
   const pages = Math.max(1, Math.ceil(total / pageSize));
-  if (pages <= 1) return <p className="px-5 py-3 text-[12.5px] text-muted-foreground">{total} total</p>;
+  if (pages <= 1) return <p className="px-5 py-3 text-small text-muted-foreground">{total} total</p>;
   return (
-    <div className="flex items-center justify-between border-t border-border px-5 py-2.5 text-[13px]">
+    <div className="flex items-center justify-between border-t border-border px-5 py-2.5 text-small">
       <span className="text-muted-foreground">
         {(page - 1) * pageSize + 1}–{Math.min(page * pageSize, total)} of {total}
       </span>

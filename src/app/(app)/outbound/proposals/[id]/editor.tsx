@@ -287,7 +287,7 @@ function Items({ title, rows, all, add, onChange }: { title: string; rows: Propo
   const swap = (a: ProposalItem, b: ProposalItem) => onChange(all.map((r) => (r.id === a.id ? b : r.id === b.id ? a : r)));
   return (
     <section>
-      <h3 className="mb-2 text-[13.5px] font-medium">{title}</h3>
+      <h3 className="mb-2 text-body font-medium">{title}</h3>
       <ul className="space-y-3">
         {rows.map((i, n) => (
           <li key={i.id} className="space-y-2 rounded-md border border-border p-3">
@@ -296,7 +296,7 @@ function Items({ title, rows, all, add, onChange }: { title: string; rows: Propo
               <RowMenu label={`Change ${i.name || `line ${n + 1}`}`} up={n ? () => swap(i, rows[n - 1]) : undefined} down={n < rows.length - 1 ? () => swap(i, rows[n + 1]) : undefined} remove={() => onChange(all.filter((r) => r.id !== i.id))} />
             </div>
             <Textarea aria-label={`${title}, line ${n + 1}, details`} rows={2} value={i.details} onChange={(e) => edit(i.id, { details: e.target.value })} maxLength={1000} placeholder="Details (optional)" />
-            <div className="flex items-center gap-2 text-[13px] text-muted-foreground">
+            <div className="flex items-center gap-2 text-small text-muted-foreground">
               <Input aria-label={`${title}, line ${n + 1}, quantity`} type="number" min={1} max={1000} className="w-18" value={i.quantity} onChange={(e) => edit(i.id, { quantity: Math.min(1000, Math.max(1, Math.round(Number(e.target.value)) || 1)) })} />
               ×
               <Price label={`${title}, line ${n + 1}, price`} cents={i.cents} onChange={(cents) => edit(i.id, { cents })} />
@@ -416,7 +416,7 @@ function SignedCard({ id, start, signed, invoice, canInvoice, currency, prospect
       <CardHeader title={`${signed.name} signed it`} description="The deal is won. Next, get paid and get them started." />
       <CardBody className="space-y-5">
         <div>
-          <h3 className="mb-1 text-[13.5px] font-medium">Invoice</h3>
+          <h3 className="mb-1 text-body font-medium">Invoice</h3>
           {invoice ? (
             <Link href={`/invoices/${invoice.id}`} className={buttonVariants({ variant: "secondary" })}>
               Open invoice {invoice.number ?? ""}
@@ -424,23 +424,23 @@ function SignedCard({ id, start, signed, invoice, canInvoice, currency, prospect
           ) : canInvoice ? (
             <div className="space-y-3">
               {t.monthly.total > 0 && t.once.total > 0 && (
-                <label className="flex items-center gap-2 text-[13.5px]">
+                <label className="flex items-center gap-2 text-body">
                   <Checkbox checked={first} onCheckedChange={(o) => setFirst(o === true)} /> Add the first month
                 </label>
               )}
-              <p className="text-[13.5px] text-muted-foreground">A draft for {formatMoney(due, currency)}. They become a customer, and nothing is sent until you send it.</p>
+              <p className="text-body text-muted-foreground">A draft for {formatMoney(due, currency)}. They become a customer, and nothing is sent until you send it.</p>
               <Button loading={pending} onClick={() => run(() => invoiceProposalAction(id!, first), (r) => router.push(`/invoices/${(r.data as { id: string }).id}`))}>
                 Make draft invoice
               </Button>
             </div>
           ) : (
-            <p className="text-[13.5px] text-muted-foreground">Someone who can make invoices has to do this part.</p>
+            <p className="text-body text-muted-foreground">Someone who can make invoices has to do this part.</p>
           )}
         </div>
         {prospect && (
           <div>
-            <h3 className="mb-1 text-[13.5px] font-medium">Their record</h3>
-            <p className="mb-3 text-[13.5px] text-muted-foreground">Open a Squall account for them there, if that&apos;s what they bought.</p>
+            <h3 className="mb-1 text-body font-medium">Their record</h3>
+            <p className="mb-3 text-body text-muted-foreground">Open a Squall account for them there, if that&apos;s what they bought.</p>
             <Link href={`/outbound/prospects/${prospect.id}`} className={buttonVariants({ variant: "secondary" })}>
               Open {prospect.company}
             </Link>

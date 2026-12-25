@@ -47,10 +47,10 @@ export default async function BookingRequestsPage() {
                 <CardBody className="space-y-3">
                   <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
                     <div className="min-w-0">
-                      <p className="text-[16px] font-semibold">
+                      <p className="text-title font-semibold">
                         {r.requestedStart && r.windowMinutes ? windowSentence(r.requestedStart, r.windowMinutes, tz) : "A time to be chosen"}
                       </p>
-                      <p className="text-[13.5px]">
+                      <p className="text-body">
                         <Link href={`/customers/${r.customerId}`} className="font-medium hover:text-primary hover:underline">
                           {r.customerName}
                         </Link>
@@ -60,9 +60,9 @@ export default async function BookingRequestsPage() {
                           {r.title ? `, ${r.title}` : ""}
                         </Link>
                       </p>
-                      {(r.line1 || r.city) && <p className="text-[13px] text-muted-foreground">{[r.line1, r.city].filter(Boolean).join(", ")}</p>}
+                      {(r.line1 || r.city) && <p className="text-small text-muted-foreground">{[r.line1, r.city].filter(Boolean).join(", ")}</p>}
                     </div>
-                    {r.requestedAt && <p className="text-[12.5px] text-muted-foreground">Asked {fmtTz(r.requestedAt, tz, "MMM d 'at' h:mm a")}</p>}
+                    {r.requestedAt && <p className="text-small text-muted-foreground">Asked {fmtTz(r.requestedAt, tz, "MMM d 'at' h:mm a")}</p>}
                   </div>
                   {r.requestedStart && r.windowMinutes && (
                     <BookingRequestActions

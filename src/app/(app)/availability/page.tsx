@@ -73,7 +73,7 @@ export default async function AvailabilityPage({ searchParams }: { searchParams:
 }
 
 function Switcher({ team }: { team: boolean }) {
-  const cls = (on: boolean) => cn("rounded-full px-3.5 py-1.5 text-[13.5px]", on ? "bg-foreground text-background" : "text-muted-foreground hover:bg-surface-2");
+  const cls = (on: boolean) => cn("rounded-full px-3.5 py-1.5 text-body", on ? "bg-primary-soft font-medium text-primary" : "text-muted-foreground hover:bg-surface-2");
   return (
     <nav className="mb-4 flex gap-1" aria-label="Availability views">
       <Link href="/availability?view=team" className={cls(team)} aria-current={team ? "page" : undefined}>

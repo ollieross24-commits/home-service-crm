@@ -40,8 +40,8 @@ export function DialogContent({
         </div>
         <div data-sheet-handle className="flex items-start justify-between gap-4 border-b border-border px-5 py-4 max-sm:touch-none max-sm:pt-2">
           <div>
-            <D.Title className="text-[15px] font-semibold">{title}</D.Title>
-            {description ? <D.Description className="mt-1 text-[13px] text-muted-foreground">{description}</D.Description> : <D.Description className="sr-only">{typeof title === "string" ? title : "Dialog"}</D.Description>}
+            <D.Title className="text-lead font-semibold">{title}</D.Title>
+            {description ? <D.Description className="mt-1 text-small text-muted-foreground">{description}</D.Description> : <D.Description className="sr-only">{typeof title === "string" ? title : "Dialog"}</D.Description>}
           </div>
           <D.Close ref={close} className="-m-2 grid size-11 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-surface-2 hover:text-foreground sm:size-9" aria-label="Close">
             <X className="size-[18px]" />
@@ -79,7 +79,7 @@ export function SheetContent({ title, children, side = "right", className }: { t
         )}
       >
         <div className="flex items-center justify-between border-b border-border px-4 py-3">
-          <D.Title className="text-[15px] font-semibold">{title}</D.Title>
+          <D.Title className="text-lead font-semibold">{title}</D.Title>
           <D.Description className="sr-only">{typeof title === "string" ? title : "Panel"}</D.Description>
           <D.Close className="rounded p-1 text-muted-foreground hover:bg-surface-2" aria-label="Close">
             <X className="size-4" />

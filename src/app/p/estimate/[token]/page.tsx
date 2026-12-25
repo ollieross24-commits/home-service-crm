@@ -36,7 +36,7 @@ export default async function PublicEstimatePage({
                 alt={`Lights mockup: ${m.label}`}
                 className="w-full"
               />
-              <figcaption className="px-4 py-2 text-[13px] text-muted-foreground">
+              <figcaption className="px-4 py-2 text-small text-muted-foreground">
                 How your home could look: {m.label}
               </figcaption>
             </figure>

@@ -8,11 +8,11 @@ type JobData = Awaited<ReturnType<typeof getJob>>;
 export function JobSheet({ data, tz, orgName }: { data: JobData; tz: string; orgName: string }) {
   const { job, customer, address } = data;
   return (
-    <section className="break-after-page border border-black/20 p-5 text-[13px] [&:last-child]:break-after-auto">
+    <section className="break-after-page border border-black/20 p-5 text-small [&:last-child]:break-after-auto">
       <div className="flex justify-between border-b border-black/20 pb-3">
         <div>
-          <p className="text-[11px]r">{orgName} · Job sheet</p>
-          <p className="text-[18px] font-bold">
+          <p className="text-micror">{orgName} · Job sheet</p>
+          <p className="text-heading font-bold">
             #{job.number} · {customer.displayName}
           </p>
           <p>{job.title}</p>
@@ -29,12 +29,12 @@ export function JobSheet({ data, tz, orgName }: { data: JobData; tz: string; org
       </div>
       <div className="grid grid-cols-2 gap-4 py-3">
         <div>
-          <p className="text-[11px]r text-black/60">Address</p>
+          <p className="text-micror text-black/60">Address</p>
           <p>{address ? [address.line1, address.line2, address.city, address.postalCode].filter(Boolean).join(", ") : "—"}</p>
           {address?.accessNotes && <p className="font-semibold">Access: {address.accessNotes}</p>}
         </div>
         <div>
-          <p className="text-[11px]r text-black/60">Contact</p>
+          <p className="text-micror text-black/60">Contact</p>
           <p>{customer.phone ? formatPhone(customer.phone) : "—"}</p>
           <p>{customer.email}</p>
         </div>
@@ -77,7 +77,7 @@ export function JobSheet({ data, tz, orgName }: { data: JobData; tz: string; org
           </ul>
         </div>
       )}
-      <div className="mt-6 grid grid-cols-2 gap-6 text-[12px]">
+      <div className="mt-6 grid grid-cols-2 gap-6 text-caption">
         <p className="border-t border-black/40 pt-1">Technician signature</p>
         <p className="border-t border-black/40 pt-1">Customer signature</p>
       </div>

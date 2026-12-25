@@ -40,7 +40,7 @@ const TONE: Record<DayState["kind"], string> = {
   added: "bg-primary text-primary-foreground",
   usual: "bg-primary-soft text-primary",
   off: "bg-surface-2 text-muted-foreground line-through decoration-1",
-  requested: "bg-warning-soft text-warning-foreground",
+  requested: "bg-warning-soft text-warning-text",
 };
 
 export function MyAvailability({ month, today, days, weekly, userId, name, self }: { month: string; today: string; days: Record<string, DayState>; weekly: Weekly; userId: string; name: string; self: boolean }) {
@@ -96,17 +96,17 @@ export function MyAvailability({ month, today, days, weekly, userId, name, self 
           <Link href={q(prev)} className={buttonVariants({ variant: "ghost", size: "icon-sm" })} aria-label="Previous month">
             <ChevronLeft />
           </Link>
-          <h2 className="min-w-0 flex-1 text-center text-[15px] font-semibold">{label(first, { month: "long", year: "numeric" })}</h2>
+          <h2 className="min-w-0 flex-1 text-center text-lead font-semibold">{label(first, { month: "long", year: "numeric" })}</h2>
           <Link href={q(next)} className={buttonVariants({ variant: "ghost", size: "icon-sm" })} aria-label="Next month">
             <ChevronRight />
           </Link>
         </div>
-        <p className="px-4 pt-3 text-[13px] text-muted-foreground">
+        <p className="px-4 pt-3 text-small text-muted-foreground">
           {self ? "Tap the days you can work, then save them." : `Tap days to add or remove them for ${name}.`} {counts.added + counts.usual > 0 && `${counts.added + counts.usual} days open this month.`}
         </p>
         <div className="grid grid-cols-7 gap-1 p-3 text-center" role="grid" aria-label="Days you can work">
           {WEEKDAYS.map((w) => (
-            <div key={w} className="pb-1 text-[11.5px] font-medium text-muted-foreground" role="columnheader">
+            <div key={w} className="pb-1 text-caption font-medium text-muted-foreground" role="columnheader">
               {w}
             </div>
           ))}
@@ -126,19 +126,19 @@ export function MyAvailability({ month, today, days, weekly, userId, name, self 
                 aria-label={`${dayName}${s ? `, ${s.kind === "added" ? "can work" : s.kind === "usual" ? "usual day" : s.kind === "off" ? "time off" : "time off requested"} ${s.kind === "added" || s.kind === "usual" ? hours(s) : ""}` : ""}`.trim()}
                 onClick={() => toggle(d)}
                 className={cn(
-                  "relative flex aspect-square min-h-11 flex-col items-center justify-start gap-0.5 rounded-lg border p-1 text-[13px] transition-colors sm:aspect-[5/4]",
-                  past ? "border-transparent text-muted-foreground/50" : "border-border hover:border-primary/60",
+                  "relative flex aspect-square min-h-11 flex-col items-center justify-start gap-0.5 rounded-lg border p-1 text-small transition-colors sm:aspect-[5/4]",
+                  past ? "border-transparent text-subtle-foreground" : "border-border hover:border-primary/60",
                   on && "border-primary ring-2 ring-primary",
                   d === today && "font-bold",
                 )}
               >
                 <span>{Number(d.slice(8))}</span>
-                {s && !past && <span className={cn("w-full truncate rounded px-0.5 text-[10.5px] leading-4", TONE[s.kind])}>{hours(s)}</span>}
+                {s && !past && <span className={cn("w-full truncate rounded px-0.5 text-micro leading-4", TONE[s.kind])}>{hours(s)}</span>}
               </button>
             );
           })}
         </div>
-        <div className="flex flex-wrap gap-3 border-t border-border px-4 py-2.5 text-[12px] text-muted-foreground">
+        <div className="flex flex-wrap gap-3 border-t border-border px-4 py-2.5 text-caption text-muted-foreground">
           <Key className={TONE.added} text="Added day" />
           <Key className={TONE.usual} text="Usual week" />
           <Key className={TONE.requested} text="Time off asked" />
@@ -151,16 +151,16 @@ export function MyAvailability({ month, today, days, weekly, userId, name, self 
           <Card className="space-y-3 p-4" aria-label="Selected days">
             <div className="flex items-start gap-2">
               <div className="min-w-0 flex-1">
-                <p className="text-[15px] font-semibold">
+                <p className="text-lead font-semibold">
                   {list.length} day{list.length === 1 ? "" : "s"} picked
                 </p>
-                <p className="truncate text-[12.5px] text-muted-foreground">{list.map((d) => label(d, { month: "short", day: "numeric" })).join(", ")}</p>
+                <p className="truncate text-small text-muted-foreground">{list.map((d) => label(d, { month: "short", day: "numeric" })).join(", ")}</p>
               </div>
               <Button variant="ghost" size="icon-sm" aria-label="Clear picked days" onClick={() => setPicked(new Set())}>
                 <X />
               </Button>
             </div>
-            <label className="flex items-center gap-2 text-[13.5px]">
+            <label className="flex items-center gap-2 text-body">
               <Checkbox checked={anyTime} onCheckedChange={(v) => setAnyTime(v === true)} aria-label="Any time that day" /> Any time that day
             </label>
             {!anyTime && (
@@ -186,7 +186,7 @@ export function MyAvailability({ month, today, days, weekly, userId, name, self 
             </div>
           </Card>
         ) : (
-          <Card className="p-4 text-[13.5px] text-muted-foreground">
+          <Card className="p-4 text-body text-muted-foreground">
             <p className="font-medium text-foreground">Pick days on the calendar</p>
             <p className="mt-1">Choose one or several. You can set hours, add a note, or ask for the day off.</p>
           </Card>
@@ -215,11 +215,11 @@ function WeeklyForm({ userId, weekly }: { userId: string; weekly: Weekly }) {
   const set = (i: number, patch: Partial<(typeof rows)[number]>) => setRows((r) => r.map((x, j) => (j === i ? { ...x, ...patch } : x)));
   return (
     <Card className="p-4">
-      <p className="text-[15px] font-semibold">Every week</p>
-      <p className="mb-3 text-[12.5px] text-muted-foreground">Your usual days. They show on the calendar until you change them.</p>
+      <p className="text-lead font-semibold">Every week</p>
+      <p className="mb-3 text-small text-muted-foreground">Your usual days. They show on the calendar until you change them.</p>
       <div className="space-y-1.5">
         {DAY_NAMES.map((d, i) => (
-          <div key={d} className="flex items-center gap-2 text-[13.5px]">
+          <div key={d} className="flex items-center gap-2 text-body">
             <label className="flex w-28 items-center gap-2">
               <Checkbox checked={rows[i].on} onCheckedChange={(v) => set(i, { on: v === true })} aria-label={`Usually work ${d}`} /> {d.slice(0, 3)}
             </label>
@@ -256,7 +256,7 @@ export function TeamAvailability({ week, today, people, grid }: { week: string; 
         <Link href={`?view=team&week=${shift(week, -7)}`} className={buttonVariants({ variant: "ghost", size: "icon-sm" })} aria-label="Previous week">
           <ChevronLeft />
         </Link>
-        <h2 className="min-w-0 flex-1 text-center text-[15px] font-semibold">
+        <h2 className="min-w-0 flex-1 text-center text-lead font-semibold">
           {label(days[0], { month: "short", day: "numeric" })} – {label(days[6], { month: "short", day: "numeric", year: "numeric" })}
         </h2>
         <Link href={`?view=team&week=${shift(week, 7)}`} className={buttonVariants({ variant: "ghost", size: "icon-sm" })} aria-label="Next week">
@@ -264,14 +264,14 @@ export function TeamAvailability({ week, today, people, grid }: { week: string; 
         </Link>
       </div>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[720px] border-collapse text-[13px]" aria-label="Who can work">
+        <table className="w-full min-w-[720px] border-collapse text-small" aria-label="Who can work">
           <thead>
             <tr>
               <th className="sticky left-0 z-10 bg-surface px-4 py-2 text-left font-medium text-muted-foreground">Person</th>
               {days.map((d, i) => (
                 <th key={d} className={cn("px-1.5 py-2 text-center font-medium", d === today ? "text-primary" : "text-muted-foreground")}>
                   <div>{label(d, { weekday: "short" })} {Number(d.slice(8))}</div>
-                  <div className="text-[11px] font-normal">{perDay[i]} can work</div>
+                  <div className="text-micro font-normal">{perDay[i]} can work</div>
                 </th>
               ))}
             </tr>
@@ -289,11 +289,11 @@ export function TeamAvailability({ week, today, people, grid }: { week: string; 
                   return (
                     <td key={d} className="px-1 py-1.5 text-center">
                       {s ? (
-                        <span title={s.note ?? undefined} className={cn("block rounded-md px-1 py-1 text-[12px]", TONE[s.kind])}>
+                        <span title={s.note ?? undefined} className={cn("block rounded-md px-1 py-1 text-caption", TONE[s.kind])}>
                           {hours(s)}
                         </span>
                       ) : (
-                        <span className="text-muted-foreground/50">—</span>
+                        <span className="text-subtle-foreground">—</span>
                       )}
                     </td>
                   );

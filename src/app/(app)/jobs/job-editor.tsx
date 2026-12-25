@@ -355,7 +355,7 @@ export function NewJobEditor({
           </CardBody>
         </Card>
         <details className="group rounded-lg border border-border bg-surface shadow-sm">
-          <summary className="flex cursor-pointer list-none items-center gap-2 px-5 py-3.5 text-[14px] font-semibold">
+          <summary className="flex cursor-pointer list-none items-center gap-2 px-5 py-3.5 text-body font-semibold">
             Notes, title and costs
             <span className="font-normal text-muted-foreground">
               (optional)
@@ -399,7 +399,7 @@ export function NewJobEditor({
                   {indicators.map((i) => (
                     <label
                       key={i.id}
-                      className="flex items-center gap-1.5 text-[13px]"
+                      className="flex items-center gap-1.5 text-small"
                     >
                       <Checkbox
                         checked={ind.includes(i.id)}
@@ -421,8 +421,8 @@ export function NewJobEditor({
             </div>
             {expenseCategories && expenseCategories.length > 0 && (
               <div className="space-y-2">
-                <p className="text-[13px] font-medium">Job costs</p>
-                <p className="text-[12.5px] text-muted-foreground">
+                <p className="text-small font-medium">Job costs</p>
+                <p className="text-small text-muted-foreground">
                   Materials, dump fees, rentals. They come off the job&apos;s
                   profit and go into Expenses.
                 </p>
@@ -524,12 +524,12 @@ export function NewJobEditor({
         />
         <CardBody className="space-y-4">
           {!canSchedule && (
-            <p className="text-[13px] text-muted-foreground">
+            <p className="text-small text-muted-foreground">
               The office will schedule this job.
             </p>
           )}
           {canSchedule && !schedule && (
-            <p className="text-[13px] text-muted-foreground">
+            <p className="text-small text-muted-foreground">
               The job will be saved as unscheduled and appear in the
               calendar&apos;s unscheduled list.
             </p>

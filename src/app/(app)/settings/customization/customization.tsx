@@ -49,7 +49,7 @@ export function Customization(p: { canEdit: boolean; sources: Source[]; stages: 
         <CardHeader title="Lead sources" description="Where customers come from. Used on leads, customers and reports." actions={add("source")} />
         <CardBody className="flex flex-wrap gap-2">
           {p.sources.map((s) => (
-            <span key={s.id} className={`inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-[13px] ${s.active ? "" : "opacity-50"}`}>
+            <span key={s.id} className={`inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-small ${s.active ? "" : "opacity-50"}`}>
               {s.name}
               {p.canEdit && (
                 <button
@@ -76,7 +76,7 @@ export function Customization(p: { canEdit: boolean; sources: Source[]; stages: 
         <CardHeader title="Lead pipeline" description="The stages on the leads board, in order." actions={add("stage")} />
         <ul className="divide-y divide-border">
           {p.stages.map((s) => (
-            <li key={s.id} className="flex items-center gap-2 px-5 py-2 text-[13.5px]">
+            <li key={s.id} className="flex items-center gap-2 px-5 py-2 text-body">
               <Dot color={s.color} /> <span className="flex-1">{s.name}</span>
               {s.kind !== "open" && <Badge tone={s.kind === "won" ? "success" : "neutral"}>{s.kind}</Badge>}
               {edit({ kind: "stage", v: s })}
@@ -88,11 +88,11 @@ export function Customization(p: { canEdit: boolean; sources: Source[]; stages: 
       <Card>
         <CardHeader title="Custom fields" description="Extra information you want to track on customers, leads or jobs." actions={add("field")} />
         {p.fields.length === 0 ? (
-          <CardBody className="text-[13.5px] text-muted-foreground">No custom fields yet.</CardBody>
+          <CardBody className="text-body text-muted-foreground">No custom fields yet.</CardBody>
         ) : (
           <ul className="divide-y divide-border">
             {p.fields.map((f) => (
-              <li key={f.id} className={`flex items-center gap-2 px-5 py-2 text-[13.5px] ${f.active ? "" : "opacity-50"}`}>
+              <li key={f.id} className={`flex items-center gap-2 px-5 py-2 text-body ${f.active ? "" : "opacity-50"}`}>
                 <Badge>{f.entity}</Badge>
                 <span className="flex-1">
                   {f.label} <span className="text-muted-foreground">· {f.type}</span>
@@ -109,7 +109,7 @@ export function Customization(p: { canEdit: boolean; sources: Source[]; stages: 
         <CardHeader title="Job checklists" description="Added to jobs automatically when they include the linked service." actions={add("checklist")} />
         <ul className="divide-y divide-border">
           {p.checklists.map((c) => (
-            <li key={c.id} className="flex items-center gap-2 px-5 py-2 text-[13.5px]">
+            <li key={c.id} className="flex items-center gap-2 px-5 py-2 text-body">
               <span className="flex-1">
                 {c.name} <span className="text-muted-foreground">· {c.items.length} items{c.serviceId ? ` · ${p.services.find((s) => s.id === c.serviceId)?.name ?? ""}` : ""}</span>
               </span>
@@ -123,7 +123,7 @@ export function Customization(p: { canEdit: boolean; sources: Source[]; stages: 
         <CardHeader title="Job indicators" description="Flags shown on jobs, like gate codes or pets." actions={add("indicator")} />
         <CardBody className="flex flex-wrap gap-2">
           {p.indicators.map((i) => (
-            <button key={i.id} type="button" disabled={!p.canEdit} onClick={() => setEditing({ kind: "indicator", v: i })} className="inline-flex items-center gap-1.5 rounded-md border border-border px-2 py-1 text-[13px] hover:bg-surface-2">
+            <button key={i.id} type="button" disabled={!p.canEdit} onClick={() => setEditing({ kind: "indicator", v: i })} className="inline-flex items-center gap-1.5 rounded-md border border-border px-2 py-1 text-small hover:bg-surface-2">
               <Dot color={i.color} /> {i.name}
             </button>
           ))}
@@ -169,10 +169,10 @@ export function Customization(p: { canEdit: boolean; sources: Source[]; stages: 
                       <option value="checkbox">Checkbox</option>
                     </SelectField>
                     <TextField name="options" label="Dropdown options" defaultValue={editing.v?.options.join(", ") ?? ""} hint="Comma-separated, for dropdowns." />
-                    <label className="flex items-center gap-2 text-[13.5px]">
+                    <label className="flex items-center gap-2 text-body">
                       <Checkbox name="required" defaultChecked={editing.v?.required ?? false} /> Required
                     </label>
-                    <label className="flex items-center gap-2 text-[13.5px]">
+                    <label className="flex items-center gap-2 text-body">
                       <Checkbox name="active" defaultChecked={editing.v?.active ?? true} /> Active
                     </label>
                   </>
@@ -189,7 +189,7 @@ export function Customization(p: { canEdit: boolean; sources: Source[]; stages: 
                       ))}
                     </SelectField>
                     <TextAreaField name="items" label="Items (one per line)" defaultValue={editing.v?.items.join("\n") ?? ""} rows={8} required />
-                    <label className="flex items-center gap-2 text-[13.5px]">
+                    <label className="flex items-center gap-2 text-body">
                       <Checkbox name="active" defaultChecked={editing.v?.active ?? true} /> Active
                     </label>
                   </>
@@ -198,7 +198,7 @@ export function Customization(p: { canEdit: boolean; sources: Source[]; stages: 
                   <>
                     <TextField name="name" label="Name" defaultValue={editing.v?.name ?? ""} required />
                     <TextField name="color" label="Color" type="color" defaultValue={editing.v?.color ?? "#f59e0b"} className="w-32" />
-                    <label className="flex items-center gap-2 text-[13.5px]">
+                    <label className="flex items-center gap-2 text-body">
                       <Checkbox name="active" defaultChecked={editing.v?.active ?? true} /> Active
                     </label>
                   </>

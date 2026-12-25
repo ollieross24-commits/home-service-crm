@@ -49,7 +49,7 @@ export function AffiliateView({ tz, agency, a, programTerms, dealText, portalUrl
 
   return (
     <div className="space-y-5">
-      <Link href="/outbound/affiliates" className="inline-flex items-center gap-1 text-[13px] text-muted-foreground hover:text-foreground">
+      <Link href="/outbound/affiliates" className="inline-flex items-center gap-1 text-small text-muted-foreground hover:text-foreground">
         <ChevronLeft className="size-4" /> Affiliates
       </Link>
       <PageHeader
@@ -92,7 +92,7 @@ export function AffiliateView({ tz, agency, a, programTerms, dealText, portalUrl
         <Card>
           <CardHeader title="What they wrote" />
           <CardBody>
-            <p className="max-w-prose whitespace-pre-line break-words text-[14px]">{a.pitch}</p>
+            <p className="max-w-prose whitespace-pre-line break-words text-body">{a.pitch}</p>
           </CardBody>
         </Card>
       )}
@@ -110,25 +110,25 @@ export function AffiliateView({ tz, agency, a, programTerms, dealText, portalUrl
                   ["Earned in all", totals.earned],
                 ].map(([label, n]) => (
                   <div key={label}>
-                    <dt className="text-[13px] text-muted-foreground">{label}</dt>
-                    <dd className="text-[18px] font-semibold tabular-nums">{cad(n as number)}</dd>
+                    <dt className="text-small text-muted-foreground">{label}</dt>
+                    <dd className="text-heading font-semibold tabular-nums">{cad(n as number)}</dd>
                   </div>
                 ))}
               </dl>
-              {totals.due < 0 && <p className="border-b border-border px-5 py-3 text-[13.5px] text-muted-foreground">They were paid {cad(-totals.due)} too much, because a client was refunded or you took money off. It comes off what they earn next.</p>}
+              {totals.due < 0 && <p className="border-b border-border px-5 py-3 text-body text-muted-foreground">They were paid {cad(-totals.due)} too much, because a client was refunded or you took money off. It comes off what they earn next.</p>}
               {commissions.length === 0 ? (
-                <p className="px-5 py-6 text-[14px] text-muted-foreground">Nothing yet. A commission shows up here when a client they sent makes a payment.</p>
+                <p className="px-5 py-6 text-body text-muted-foreground">Nothing yet. A commission shows up here when a client they sent makes a payment.</p>
               ) : (
                 <ul className="divide-y divide-border">
                   {commissions.map((c) => (
                     <li key={c.id} className="grid grid-cols-[1fr_auto_2rem] items-center gap-x-3 px-5 py-3">
                       <div className="min-w-0">
-                        <p className={cn("break-words text-[14px]", c.voided && "text-muted-foreground line-through")}>{what(c)}</p>
-                        <p className="text-[13px] text-muted-foreground">
+                        <p className={cn("break-words text-body", c.voided && "text-muted-foreground line-through")}>{what(c)}</p>
+                        <p className="text-small text-muted-foreground">
                           {day(c.earnedAt)}. {when(c)}
                         </p>
                       </div>
-                      <p className={cn("text-[14.5px] tabular-nums", c.voided && "text-muted-foreground line-through")}>{cad(c.cents)}</p>
+                      <p className={cn("text-lead tabular-nums", c.voided && "text-muted-foreground line-through")}>{cad(c.cents)}</p>
                       {!c.paidOut && (
                         <Dropdown>
                           <DropdownTrigger asChild>
@@ -148,21 +148,21 @@ export function AffiliateView({ tz, agency, a, programTerms, dealText, portalUrl
             <Card>
               <CardHeader title="People they sent" description={`${visits} ${visits === 1 ? "visit" : "visits"} to their links.`} />
               {people.length === 0 ? (
-                <p className="px-5 py-6 text-[14px] text-muted-foreground">Nobody yet. New people who fill in a form, book a meeting or sign up after using the link show up here.</p>
+                <p className="px-5 py-6 text-body text-muted-foreground">Nobody yet. New people who fill in a form, book a meeting or sign up after using the link show up here.</p>
               ) : (
                 <ul className="divide-y divide-border">
                   {people.map((p) => (
                     <li key={p.id} className="flex items-center justify-between gap-4 px-5 py-3">
                       <div className="min-w-0">
-                        <p className="flex flex-wrap items-center gap-2 text-[14.5px]">
+                        <p className="flex flex-wrap items-center gap-2 text-lead">
                           {p.prospect ? <Link href={`/outbound/prospects/${p.prospect.id}`} className="truncate font-medium hover:underline">{p.client?.name ?? p.prospect.company}</Link> : <span className="truncate font-medium">{p.client?.name ?? "Someone since removed"}</span>}
                           {p.client ? <Badge tone={CLIENT_STATE[p.client.state].tone}>{CLIENT_STATE[p.client.state].label}</Badge> : <Badge>Prospect</Badge>}
                         </p>
-                        <p className="text-[13px] text-muted-foreground">
+                        <p className="text-small text-muted-foreground">
                           {p.ended ? "Credit moved or taken off" : `${p.via === "manual" ? "You added this" : "Came"} ${day(p.at)}`}. {p.deal}.
                         </p>
                       </div>
-                      <p className="text-[14.5px] tabular-nums">{cad(p.earned)}</p>
+                      <p className="text-lead tabular-nums">{cad(p.earned)}</p>
                     </li>
                   ))}
                 </ul>
@@ -182,20 +182,20 @@ export function AffiliateView({ tz, agency, a, programTerms, dealText, portalUrl
             </Card>
             <Card>
               <CardHeader title="Links they share" />
-              <CardBody className="space-y-3">{links.length ? links.map((l) => <CopyField key={l.url} label={l.label} value={l.url} />) : <p className="text-[14px] text-muted-foreground">None of your chosen pages are live.</p>}</CardBody>
+              <CardBody className="space-y-3">{links.length ? links.map((l) => <CopyField key={l.url} label={l.label} value={l.url} />) : <p className="text-body text-muted-foreground">None of your chosen pages are live.</p>}</CardBody>
             </Card>
             <Card>
               <CardHeader title="How they get paid" />
-              <CardBody className="space-y-3 text-[14px]">
+              <CardBody className="space-y-3 text-body">
                 <p className="break-words">{a.payTo ?? <span className="text-muted-foreground">They haven&apos;t said yet. They can fill it in on their page.</span>}</p>
-                {a.payToChangedAt && <p className="text-[13px] text-muted-foreground">They changed it on {day(a.payToChangedAt)}.</p>}
+                {a.payToChangedAt && <p className="text-small text-muted-foreground">They changed it on {day(a.payToChangedAt)}.</p>}
                 {payouts.length > 0 && (
                   <ul className="divide-y divide-border border-t border-border">
                     {payouts.map((o) => (
                       <li key={o.id} className="flex items-center justify-between gap-3 py-2">
                         <span className="min-w-0">
                           <span className="block tabular-nums">{cad(o.cents)}</span>
-                          <span className="block truncate text-[13px] text-muted-foreground">
+                          <span className="block truncate text-small text-muted-foreground">
                             {formatInTz(`${o.paidOn}T12:00:00Z`, "UTC", "MMM d, yyyy")}
                             {[o.method, o.reference].filter(Boolean).map((x) => `, ${x}`)}
                           </span>
@@ -213,7 +213,7 @@ export function AffiliateView({ tz, agency, a, programTerms, dealText, portalUrl
               <Card>
                 <CardHeader title="Your note" />
                 <CardBody>
-                  <p className="whitespace-pre-line break-words text-[14px]">{a.note}</p>
+                  <p className="whitespace-pre-line break-words text-body">{a.note}</p>
                 </CardBody>
               </Card>
             )}

@@ -48,16 +48,15 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
     <div className="space-y-5">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <p className="text-[13px] text-muted-foreground">
+          <p className="text-small text-muted-foreground">
             <Link href="/invoices" className="hover:underline">
               Invoices
-            </Link>{" "}
-            /
+            </Link>
           </p>
-          <h1 className="mt-0.5 flex items-center gap-2 text-[22px] font-semibold tracking-tight">
+          <h1 className="mt-0.5 flex items-center gap-2 text-page font-semibold tracking-tight">
             Invoice #{i.number} <InvoiceStatusBadge status={i.status} overdue={overdue} />
           </h1>
-          <p className="mt-1 text-[13.5px] text-muted-foreground">
+          <p className="mt-1 text-body text-muted-foreground">
             <Link href={`/customers/${d.customer.id}`} className="text-primary hover:underline">
               {d.customer.displayName}
             </Link>
@@ -103,28 +102,28 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
           <Card>
             <CardHeader title="Payments" />
             {d.payments.length === 0 ? (
-              <CardBody className="text-[13.5px] text-muted-foreground">No payments yet.</CardBody>
+              <CardBody className="text-body text-muted-foreground">No payments yet.</CardBody>
             ) : (
               <ul className="divide-y divide-border">
                 {d.payments.map(({ payment: p, recordedByName }) => {
                   const refunded = d.refunds.filter((r) => r.paymentId === p.id && r.status === "succeeded").reduce((s, r) => s + r.amountCents, 0);
                   const pendingRefund = d.refunds.some((r) => r.paymentId === p.id && r.status === "pending");
                   return (
-                    <li key={p.id} className="px-5 py-3 text-[13.5px]">
+                    <li key={p.id} className="px-5 py-3 text-body">
                       <div className="flex items-center justify-between">
                         <span className="font-medium tabular">{formatMoney(p.amountCents)}</span>
                         <Badge tone={p.status === "succeeded" ? "success" : p.status === "failed" ? "danger" : "neutral"}>{p.status === "succeeded" ? (p.reference?.startsWith("Gift certificate ") ? "Gift certificate" : METHOD[p.method]) : p.status}</Badge>
                       </div>
-                      <p className="text-[12.5px] text-muted-foreground">
+                      <p className="text-small text-muted-foreground">
                         {p.receivedAt ? fmtTz(p.receivedAt, tz, "MMM d, yyyy") : fmtTz(p.createdAt, tz, "MMM d, yyyy")}
                         {p.tipCents > 0 && ` · tip ${formatMoney(p.tipCents)}`}
                         {p.reference && ` · ${p.reference}`}
                         {recordedByName && ` · by ${recordedByName}`}
                         {p.provider === "stripe" && " · Stripe"}
                       </p>
-                      {p.failureReason && <p className="text-[12.5px] text-danger">{p.failureReason}</p>}
-                      {refunded > 0 && <p className="text-[12.5px] text-warning">Refunded {formatMoney(refunded)}</p>}
-                      {pendingRefund && <p className="text-[12.5px] text-muted-foreground">Refund waiting for Stripe confirmation</p>}
+                      {p.failureReason && <p className="text-small text-danger">{p.failureReason}</p>}
+                      {refunded > 0 && <p className="text-small text-warning-text">Refunded {formatMoney(refunded)}</p>}
+                      {pendingRefund && <p className="text-small text-muted-foreground">Refund waiting for Stripe confirmation</p>}
                       {p.status === "succeeded" && can(actor, "payments.refund") && refunded < p.amountCents && <PaymentRow invoiceId={id} paymentId={p.id} maxCents={p.amountCents - refunded} />}
                     </li>
                   );
@@ -134,7 +133,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
           </Card>
           <Card>
             <CardHeader title="Activity" />
-            <CardBody className="space-y-1.5 text-[13px] text-muted-foreground">
+            <CardBody className="space-y-1.5 text-small text-muted-foreground">
               <p>Created {fmtTz(i.createdAt, tz, "MMM d, h:mm a")}{d.createdByName ? ` by ${d.createdByName}` : ""}</p>
               {i.issuedAt && <p>Issued {fmtTz(i.issuedAt, tz, "MMM d, h:mm a")}</p>}
               {i.sentAt && <p>Sent {fmtTz(i.sentAt, tz, "MMM d, h:mm a")}</p>}

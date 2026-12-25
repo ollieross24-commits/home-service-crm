@@ -58,7 +58,7 @@ export function TypeDialog({ value, owners, money, onClose }: { value: TypeRow; 
           <Field label="People per time" htmlFor="ty-seats" hint={v.seats > 1 ? "They all come to the same meeting. The page shows how many places are left, never who else is coming. Set the open hours below to when you hold it." : "More than one makes it a group, like a workshop or a demo."}>
             <Input id="ty-seats" type="number" inputMode="numeric" min={1} max={100} className="w-24" value={v.seats || ""} onChange={(e) => set("seats", Number(e.target.value))} />
           </Field>
-          {v.seats > 1 && v.how === "phone" && <p className="text-[13px] text-warning">A group meets by video or in person. Change how you meet.</p>}
+          {v.seats > 1 && v.how === "phone" && <p className="text-small text-warning-text">A group meets by video or in person. Change how you meet.</p>}
           {v.how !== "phone" && (
             <Field label={v.how === "video" ? "Link to join" : "Address"} htmlFor="ty-place" required hint={v.how === "video" ? "Your Google Meet or Zoom room. They see it once they've booked." : undefined}>
               <Input id="ty-place" value={v.place} onChange={(e) => set("place", e.target.value)} placeholder={v.how === "video" ? "https://meet.google.com/abc-defg-hij" : ""} maxLength={500} />
@@ -66,10 +66,10 @@ export function TypeDialog({ value, owners, money, onClose }: { value: TypeRow; 
           )}
           {owners.length > 1 && (
             <fieldset>
-              <legend className="mb-1.5 text-[13px] font-medium">Who takes these</legend>
+              <legend className="mb-1.5 text-small font-medium">Who takes these</legend>
               <div className="flex flex-wrap gap-x-5 gap-y-2">
                 {owners.map((o) => (
-                  <label key={o.id} className="flex items-center gap-2 text-[13.5px]">
+                  <label key={o.id} className="flex items-center gap-2 text-body">
                     <Checkbox checked={v.hostIds.includes(o.id)} onCheckedChange={(c) => set("hostIds", c ? [...v.hostIds, o.id] : v.hostIds.filter((h) => h !== o.id))} /> {o.name}
                   </label>
                 ))}
@@ -84,26 +84,26 @@ export function TypeDialog({ value, owners, money, onClose }: { value: TypeRow; 
                   </Field>
                 </div>
               )}
-              {v.hostIds.length > 1 && v.seats > 1 && <p className="mt-1.5 text-[12.5px] text-muted-foreground">Each person holds their own group. One fills up before the next one starts.</p>}
-              {owners.some((o) => v.hostIds.includes(o.id) && !o.connected) && <p className="mt-1.5 text-[12.5px] text-muted-foreground">No outside calendar connected: {owners.filter((o) => v.hostIds.includes(o.id) && !o.connected).map((o) => o.name).join(", ")}. Each person connects their own on this page.</p>}
+              {v.hostIds.length > 1 && v.seats > 1 && <p className="mt-1.5 text-small text-muted-foreground">Each person holds their own group. One fills up before the next one starts.</p>}
+              {owners.some((o) => v.hostIds.includes(o.id) && !o.connected) && <p className="mt-1.5 text-small text-muted-foreground">No outside calendar connected: {owners.filter((o) => v.hostIds.includes(o.id) && !o.connected).map((o) => o.name).join(", ")}. Each person connects their own on this page.</p>}
             </fieldset>
           )}
           <fieldset>
-            <legend className="mb-1.5 text-[13px] font-medium">Open hours</legend>
+            <legend className="mb-1.5 text-small font-medium">Open hours</legend>
             <div className="divide-y divide-border rounded-lg border border-border">
               {DAYS.map((d) => {
                 const spans = v.hours[d] ?? [];
                 return (
                   <div key={d} className="flex min-h-12 flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2">
-                    <label className="flex w-28 items-center gap-2 text-[13.5px]">
+                    <label className="flex w-28 items-center gap-2 text-body">
                       <Checkbox checked={spans.length > 0} onCheckedChange={(c) => setDay(d, c ? [["09:00", "17:00"]] : undefined)} /> {DAY_LABEL[d]}
                     </label>
                     <div className="flex flex-1 flex-wrap items-center gap-2">
                       {spans.map(([a, b], i) => (
-                        <span key={i} className="flex items-center gap-1 text-[13px]">
-                          <Input aria-label={`${DAY_LABEL[d]} opens`} type="time" className="h-8 w-28 text-[13px]" value={a} onChange={(e) => setDay(d, spans.map((s, j) => (j === i ? [e.target.value, s[1]] : s)))} />
+                        <span key={i} className="flex items-center gap-1 text-small">
+                          <Input aria-label={`${DAY_LABEL[d]} opens`} type="time" className="h-8 w-28 text-small" value={a} onChange={(e) => setDay(d, spans.map((s, j) => (j === i ? [e.target.value, s[1]] : s)))} />
                           to
-                          <Input aria-label={`${DAY_LABEL[d]} closes`} type="time" className="h-8 w-28 text-[13px]" value={b} onChange={(e) => setDay(d, spans.map((s, j) => (j === i ? [s[0], e.target.value] : s)))} />
+                          <Input aria-label={`${DAY_LABEL[d]} closes`} type="time" className="h-8 w-28 text-small" value={b} onChange={(e) => setDay(d, spans.map((s, j) => (j === i ? [s[0], e.target.value] : s)))} />
                           {spans.length > 1 && (
                             <Button size="icon-sm" variant="ghost" aria-label="Remove these hours" onClick={() => setDay(d, spans.filter((_, j) => j !== i))}>
                               <X />
@@ -148,14 +148,14 @@ export function TypeDialog({ value, owners, money, onClose }: { value: TypeRow; 
               <Input id="ty-price" inputMode="decimal" className="w-32" value={v.price} onChange={(e) => set("price", e.target.value)} placeholder="Free" maxLength={12} disabled={!money.canCharge && !v.price} />
             </Field>
             {!money.canCharge && (
-              <p className="text-[13px] text-muted-foreground">
+              <p className="text-small text-muted-foreground">
                 To charge for a meeting, connect Stripe under <Link href="/settings/billing" className="text-primary underline underline-offset-2">Settings, Billing</Link>.
               </p>
             )}
             {!!cents && !badPrice && (
               <>
                 {money.chargesTax && (
-                  <label className="flex items-center gap-2 text-[13.5px]">
+                  <label className="flex items-center gap-2 text-body">
                     <Checkbox checked={v.taxable} onCheckedChange={(c) => set("taxable", c === true)} /> Charge tax on it
                   </label>
                 )}
@@ -166,11 +166,11 @@ export function TypeDialog({ value, owners, money, onClose }: { value: TypeRow; 
             )}
           </fieldset>
           <fieldset>
-            <legend className="mb-1.5 text-[13px] font-medium">Reminders</legend>
-            <div className="grid grid-cols-[1fr_auto_auto] items-center gap-x-6 gap-y-2 text-[13.5px]">
+            <legend className="mb-1.5 text-small font-medium">Reminders</legend>
+            <div className="grid grid-cols-[1fr_auto_auto] items-center gap-x-6 gap-y-2 text-body">
               <span />
-              <span className="text-[12.5px] text-muted-foreground">Email</span>
-              <span className="text-[12.5px] text-muted-foreground">Text</span>
+              <span className="text-small text-muted-foreground">Email</span>
+              <span className="text-small text-muted-foreground">Text</span>
               {REMINDER_TIMES.map((t) => (
                 <div key={t.minutes} className="contents">
                   <span>{t.label}</span>
@@ -179,14 +179,14 @@ export function TypeDialog({ value, owners, money, onClose }: { value: TypeRow; 
                 </div>
               ))}
             </div>
-            <p className="mt-1.5 text-[12.5px] text-muted-foreground">Texts only go to people who tick the box for them while booking.</p>
+            <p className="mt-1.5 text-small text-muted-foreground">Texts only go to people who tick the box for them while booking.</p>
           </fieldset>
           <fieldset className="space-y-2">
-            <legend className="mb-1.5 text-[13px] font-medium">Questions to ask</legend>
+            <legend className="mb-1.5 text-small font-medium">Questions to ask</legend>
             {v.questions.map((q, i) => (
               <div key={q.id} className="flex items-center gap-2">
                 <Input aria-label={`Question ${i + 1}`} value={q.label} onChange={(e) => set("questions", v.questions.map((x) => (x.id === q.id ? { ...x, label: e.target.value } : x)))} maxLength={200} />
-                <label className="flex shrink-0 items-center gap-1.5 text-[13px]">
+                <label className="flex shrink-0 items-center gap-1.5 text-small">
                   <Checkbox checked={q.required} onCheckedChange={(c) => set("questions", v.questions.map((x) => (x.id === q.id ? { ...x, required: c === true } : x)))} /> Needed
                 </label>
                 <Button size="icon-sm" variant="ghost" aria-label={`Remove question ${i + 1}`} onClick={() => set("questions", v.questions.filter((x) => x.id !== q.id))}>
@@ -200,10 +200,10 @@ export function TypeDialog({ value, owners, money, onClose }: { value: TypeRow; 
               </Button>
             )}
           </fieldset>
-          <label className="flex items-center justify-between gap-4 text-[13.5px]">
+          <label className="flex items-center justify-between gap-4 text-body">
             <span>
               <span className="font-medium">People can book</span>
-              <span className="block text-[12.5px] text-muted-foreground">Turn it off to close the page. Meetings already booked stay.</span>
+              <span className="block text-small text-muted-foreground">Turn it off to close the page. Meetings already booked stay.</span>
             </span>
             <Switch checked={v.active} onCheckedChange={(c) => set("active", c)} aria-label="People can book" />
           </label>

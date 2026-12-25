@@ -120,12 +120,12 @@ export function ImportFlow() {
             )}
           >
             <FileArchive className="size-8 text-primary" aria-hidden />
-            <span className="text-[15px] font-medium">{reading ? "Reading your files…" : "Choose your export (.zip or .csv)"}</span>
-            <span className="text-[13px] text-muted-foreground">or drag it here. It&apos;s read on your device first, nothing is saved yet.</span>
+            <span className="text-lead font-medium">{reading ? "Reading your files…" : "Choose your export (.zip or .csv)"}</span>
+            <span className="text-small text-muted-foreground">or drag it here. It&apos;s read on your device first, nothing is saved yet.</span>
             <input ref={input} type="file" accept=".zip,.csv,application/zip,text/csv" multiple className="sr-only" aria-label="Export file" onChange={(e) => void load(e.target.files)} disabled={reading} />
           </label>
           {error && <Alert tone="danger">{error}</Alert>}
-          <div className="text-[13px] text-muted-foreground">
+          <div className="text-small text-muted-foreground">
             <p className="font-medium text-foreground">Where to get the export</p>
             <ul className="mt-1 list-disc space-y-0.5 pl-5">
               <li>RevDek: upload the export zip as it is. Customers, jobs, invoices, expenses and map pins all come across.</li>
@@ -176,10 +176,10 @@ export function ImportFlow() {
                   aria-label={`Import ${LABEL[k].toLowerCase()}`}
                 />
                 <div className="min-w-0 flex-1">
-                  <p className="text-[14px] font-medium">
+                  <p className="text-body font-medium">
                     {LABEL[k]} <span className="tabular text-muted-foreground">{n}</span>
                   </p>
-                  <p className="truncate text-[12.5px] text-muted-foreground">
+                  <p className="truncate text-small text-muted-foreground">
                     {done && pick[k] && n ? `${t.created} added${t.matched ? `, ${t.matched} already here` : ""}${t.skipped ? `, ${t.skipped} skipped` : ""}` : n ? detail : "None in this export"}
                   </p>
                   {(running || done) && pick[k] && n > 0 && (
@@ -195,7 +195,7 @@ export function ImportFlow() {
           {bundle.people.length > 0 && (
             <li className="flex items-start gap-3 bg-surface-2/40 px-5 py-3">
               <Users className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
-              <p className="text-[13px] text-muted-foreground">
+              <p className="text-small text-muted-foreground">
                 <span className="font-medium text-foreground">
                   {bundle.people.length} team {bundle.people.length === 1 ? "member" : "members"}
                 </span>{" "}
@@ -209,7 +209,7 @@ export function ImportFlow() {
           )}
         </ul>
         {(bundle.skipped.length > 0 || problems.length > 0 || bundle.files.some((f) => !f.kind && f.rows === 0)) && (
-          <div className="space-y-2 border-t border-border px-5 py-3 text-[13px]">
+          <div className="space-y-2 border-t border-border px-5 py-3 text-small">
             {bundle.files.filter((f) => !f.kind).length > 0 && (
               <p className="text-muted-foreground">
                 Not used: {bundle.files.filter((f) => !f.kind).map((f) => f.name).join(", ")} (nothing in them we can bring in).
@@ -250,11 +250,11 @@ export function ImportFlow() {
             </Button>
             <div className="flex gap-2">
               {tally.pins.created > 0 && (
-                <Link href="/canvassing" className="inline-flex h-9 items-center whitespace-nowrap rounded-md border border-border px-3 text-[13.5px] font-medium hover:bg-surface-2">
+                <Link href="/canvassing" className="inline-flex h-9 items-center whitespace-nowrap rounded-md border border-border px-3 text-body font-medium hover:bg-surface-2">
                   Open the map
                 </Link>
               )}
-              <Link href="/customers" className="inline-flex h-9 items-center whitespace-nowrap rounded-md bg-primary px-3 text-[13.5px] font-medium text-primary-foreground hover:bg-primary/90">
+              <Link href="/customers" className="inline-flex h-9 items-center whitespace-nowrap rounded-md bg-primary px-3 text-body font-medium text-primary-foreground hover:bg-primary/90">
                 See customers
               </Link>
             </div>

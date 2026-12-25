@@ -58,17 +58,17 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       trial={billing.status === "trialing" && billing.allowed && billing.trialDaysLeft !== null && billing.trialDaysLeft > 0 ? { daysLeft: billing.trialDaysLeft, canPick: actor.roleKey === "owner" } : null}
     >
       {org?.suspendedAt && (
-        <div role="alert" className="mb-4 rounded-lg border border-danger/40 bg-danger-soft px-4 py-2.5 text-[13.5px]">
+        <div role="alert" className="mb-4 rounded-lg border border-danger/40 bg-danger-soft px-4 py-2.5 text-body">
           This business is suspended by Squall{org.suspendedReason ? `: ${org.suspendedReason}` : ""}. Everything is still here to look at, but nothing can be changed. Contact Squall support to sort it out.
         </div>
       )}
       {org?.settings.demo && (
-        <div className="mb-4 rounded-lg border border-primary/30 bg-primary-soft px-4 py-2.5 text-[13.5px] text-primary-soft-foreground">
+        <div className="mb-4 rounded-lg border border-primary/30 bg-primary-soft px-4 py-2.5 text-body text-primary-soft-foreground">
           You&apos;re in a demo business. Everything here is made up, and nothing is sent to anyone. Switch back to your business with the name at the top.
         </div>
       )}
       {limited && (
-        <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-warning/40 bg-warning-soft px-4 py-2.5 text-[13.5px]">
+        <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-warning/40 bg-warning-soft px-4 py-2.5 text-body">
           <span className="min-w-0 flex-1">
             {billing.message}.{" "}
             {vending ? "Your first vending location, its machines, stock and margins stay free. Everything else is view-only until you subscribe." : "Everything is still here to look at. Subscribe to keep adding and changing things."}
@@ -81,7 +81,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         </div>
       )}
       {!limited && billing.enforced && billing.message && billing.status === "past_due" && (
-        <div className="mb-4 flex flex-wrap items-center gap-2 rounded-lg border border-warning/40 bg-warning-soft px-4 py-2.5 text-[13.5px]">
+        <div className="mb-4 flex flex-wrap items-center gap-2 rounded-lg border border-warning/40 bg-warning-soft px-4 py-2.5 text-body">
           <span className="flex-1">{billing.message}</span>
           <Link href="/settings/plan" className="font-medium text-primary hover:underline">
             Update card

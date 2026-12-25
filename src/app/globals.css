@@ -11,8 +11,8 @@
   --surface: oklch(1 0 0);
   --surface-2: oklch(0.97 0.003 247);
   --foreground: oklch(0.22 0.015 255);
-  --muted-foreground: oklch(0.5 0.015 255);
-  --subtle-foreground: oklch(0.62 0.012 255);
+  --muted-foreground: oklch(0.47 0.015 255);
+  --subtle-foreground: oklch(0.535 0.012 255);
   --border: oklch(0.91 0.005 255);
   --border-strong: oklch(0.85 0.008 255);
   --ring: oklch(0.55 0.1 200);
@@ -23,13 +23,15 @@
   --primary-soft: oklch(0.95 0.025 200);
   --primary-soft-foreground: oklch(0.38 0.08 205);
 
-  --success: oklch(0.55 0.13 155);
+  --success: oklch(0.49 0.12 155);
   --success-soft: oklch(0.95 0.04 155);
   --warning: oklch(0.68 0.14 70);
   --warning-soft: oklch(0.96 0.05 85);
-  --danger: oklch(0.56 0.19 25);
+  /* Warning as words: the plain warning colour is for icons and dots, and too pale to read. */
+  --warning-text: oklch(0.5 0.12 60);
+  --danger: oklch(0.53 0.19 25);
   --danger-soft: oklch(0.96 0.03 25);
-  --info: oklch(0.56 0.14 250);
+  --info: oklch(0.51 0.14 250);
   --info-soft: oklch(0.95 0.03 250);
 
   --sidebar: oklch(0.975 0.003 247);
@@ -58,7 +60,7 @@
   --surface-2: oklch(0.235 0.02 262);
   --foreground: oklch(0.96 0.005 262);
   --muted-foreground: oklch(0.74 0.015 262);
-  --subtle-foreground: oklch(0.6 0.015 262);
+  --subtle-foreground: oklch(0.65 0.015 262);
   --border: oklch(0.29 0.018 262);
   --border-strong: oklch(0.37 0.02 262);
   --ring: oklch(0.78 0.12 190);
@@ -73,6 +75,7 @@
   --success-soft: oklch(0.29 0.055 155);
   --warning: oklch(0.8 0.14 78);
   --warning-soft: oklch(0.31 0.055 78);
+  --warning-text: oklch(0.8 0.14 78);
   --danger: oklch(0.7 0.18 22);
   --danger-soft: oklch(0.29 0.065 22);
   --info: oklch(0.72 0.13 255);
@@ -105,6 +108,7 @@
   --color-success-soft: var(--success-soft);
   --color-warning: var(--warning);
   --color-warning-soft: var(--warning-soft);
+  --color-warning-text: var(--warning-text);
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
   --color-info: var(--info);
@@ -113,6 +117,17 @@
   --color-sidebar-active: var(--sidebar-active);
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  /* Type scale. Every size in the app comes from here; see DESIGN.md. */
+  --text-micro: 11px;
+  --text-caption: 12px;
+  --text-small: 13px;
+  --text-body: 14px;
+  --text-lead: 15px;
+  --text-title: 16px;
+  --text-heading: 18px;
+  --text-page: 22px;
+  --text-figure: 24px;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --radius-sm: calc(var(--radius) - 2px);
   --radius-md: var(--radius);
   --radius-lg: calc(var(--radius) + 2px);
@@ -164,6 +179,18 @@ select optgroup {
   background-color: var(--surface);
   color: var(--foreground);
 }
+/* One dropdown look everywhere, whether a page uses the shared Select or a plain one. Outside the layers so a page's
+   own padding can't slide the words under the arrow. Forms made to match somebody's website (.sqf) keep their own. */
+select:not([multiple]):not(.sqf *) {
+  appearance: none;
+  padding-right: 1.875rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23808791' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-size: 1rem;
+  background-position: right 0.5rem center;
+  background-repeat: no-repeat;
+}
+/* Sliders, plain checkboxes and radio buttons wear the business's colour, not the browser's blue. */
+input[type="range"], input[type="checkbox"], input[type="radio"], progress { accent-color: var(--primary); }
 select option:disabled { color: var(--muted-foreground); }
 select option:checked { background-color: var(--primary-soft); color: var(--foreground); }
 
@@ -183,6 +210,7 @@ select option:checked { background-color: var(--primary-soft); color: var(--fore
   border-radius: 0.5rem;
   font-size: 14px;
   font-weight: 500;
+  white-space: nowrap;
   color: var(--muted-foreground);
   transition: color 120ms, background-color 120ms;
 }
@@ -221,22 +249,18 @@ select option:checked { background-color: var(--primary-soft); color: var(--fore
   .topnav-panel { animation: none; }
 }
 
-/* Dashboard money panel: measures along the top, one big number, a soft area chart. */
-.money-panel {
-  background-image: linear-gradient(180deg, transparent 55%, color-mix(in oklab, var(--primary) 5%, transparent));
-}
+/* Dashboard money panel: the one big number. */
 .money-figure {
   font-size: clamp(2.5rem, 6vw, 3.75rem);
   line-height: 1;
-  font-weight: 650;
-  letter-spacing: -0.035em;
+  font-weight: 600;
+  letter-spacing: -0.03em;
 }
 .goal-fill { transition: width 700ms cubic-bezier(0.2, 0.8, 0.2, 1); }
 .goal-ring { transition: stroke-dashoffset 700ms cubic-bezier(0.2, 0.8, 0.2, 1); }
 @media (prefers-reduced-motion: reduce) { .goal-fill, .goal-ring { transition: none; } }
 
 /* Staff pay on My day: money they made reads green, everything else stays quiet. */
-.earn-card { background: linear-gradient(135deg, color-mix(in oklch, var(--success-soft) 70%, var(--surface)) 0%, var(--surface) 60%); }
 .earn-figure { color: var(--success); }
 .earn-chip {
   display: inline-flex; align-items: center; gap: 0.25rem; border-radius: 999px; padding: 0.125rem 0.5rem;
@@ -363,10 +387,10 @@ select option:checked { background-color: var(--primary-soft); color: var(--fore
 @keyframes ob-pop { 0% { opacity: 0; transform: translateY(8px) scale(0.98); } 100% { opacity: 1; transform: none; } }
 .ob-in-fwd { animation: ob-from-right 320ms cubic-bezier(0.22, 1, 0.36, 1); }
 .ob-in-back { animation: ob-from-left 320ms cubic-bezier(0.22, 1, 0.36, 1); }
-.ob-bar { transition: width 500ms cubic-bezier(0.34, 1.4, 0.64, 1); }
+.ob-bar { transition: width 500ms cubic-bezier(0.22, 1, 0.36, 1); }
 .ob-press { transition: transform 120ms ease, background-color 150ms, border-color 150ms; }
 .ob-press:active { transform: scale(0.97); }
-.ob-tick { animation: ob-pop 420ms cubic-bezier(0.34, 1.4, 0.64, 1) both; }
+.ob-tick { animation: ob-pop 320ms cubic-bezier(0.22, 1, 0.36, 1) both; }
 @media (prefers-reduced-motion: reduce) {
   .ob-in-fwd, .ob-in-back, .ob-tick { animation: none; }
   .ob-bar, .ob-press { transition: none; }
@@ -386,7 +410,7 @@ input, textarea { caret-color: var(--primary); }
 }
 .tab-item {
   display: flex; flex: 1 1 0; min-width: 0; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
-  height: 56px; border-radius: 999px; font-size: 11.5px; font-weight: 500; color: var(--muted-foreground);
+  height: 56px; border-radius: 999px; font-size: 12px; font-weight: 500; color: var(--muted-foreground);
   transition: background-color 160ms, color 160ms, transform 120ms;
 }
 .tab-item:hover { color: var(--foreground); }
@@ -469,3 +493,11 @@ body {
     font-size: 16px;
   }
 }
+
+/* Sign-in panel: deep harbour water with the gust lines from the mark. The same in light and dark. */
+.gust-panel { background: oklch(0.3 0.055 212); color: oklch(0.97 0.012 200); }
+.gust-line { stroke: oklch(0.46 0.075 206); stroke-dasharray: 1; animation: gust-in 900ms var(--ease-out) both; }
+.gust-line-2 { stroke: oklch(0.55 0.085 203); animation-delay: 90ms; }
+.gust-line-3 { stroke: oklch(0.4 0.068 208); animation-delay: 180ms; }
+@keyframes gust-in { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .gust-line { animation: none; } }

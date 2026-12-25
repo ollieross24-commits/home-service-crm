@@ -24,9 +24,9 @@ export function FieldsDialog({ open, onOpenChange, fields }: { open: boolean; on
           {fields.length > 0 && (
             <ul className="divide-y divide-border rounded-lg border border-border">
               {fields.map((f) => (
-                <li key={f.id} className="flex items-center gap-3 px-3 py-2 text-[13.5px]">
+                <li key={f.id} className="flex items-center gap-3 px-3 py-2 text-body">
                   <span className="min-w-0 flex-1 truncate font-medium">{f.label}</span>
-                  <span className="truncate text-[12.5px] text-muted-foreground">{f.type === "select" ? f.options.join(", ") : TYPES[f.type as keyof typeof TYPES]}</span>
+                  <span className="truncate text-small text-muted-foreground">{f.type === "select" ? f.options.join(", ") : TYPES[f.type as keyof typeof TYPES]}</span>
                   <Button variant="danger-ghost" size="icon-sm" aria-label={`Remove ${f.label}`} disabled={pending} onClick={() => run(() => archiveFieldAction(f.id))}>
                     <Trash2 />
                   </Button>

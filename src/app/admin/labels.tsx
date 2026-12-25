@@ -43,6 +43,8 @@ export function describe(action: string, detail: Record<string, unknown>): strin
       return `Suspended: ${d.reason}`;
     case "business.unsuspend":
       return "Lifted the suspension";
+    case "business.client_created":
+      return `Client account made${d.plan ? ` on ${d.plan}` : ""}`;
     case "person.edit":
       return "Edited their name";
     case "person.ban":

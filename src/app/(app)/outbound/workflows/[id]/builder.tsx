@@ -70,7 +70,7 @@ export function Builder({ id, on, start, here, runs, canEdit, tz, lists, owners,
         actions={
           canEdit ? (
             <>
-              <label className="mr-2 flex items-center gap-2 text-[13.5px]">
+              <label className="mr-2 flex items-center gap-2 text-body">
                 <Switch checked={on} disabled={pending} onCheckedChange={turn} aria-label="Workflow on" /> {on ? "On" : "Off"}
               </label>
               <Button onClick={() => save()} loading={pending} disabled={!dirty || !v.name.trim()}>
@@ -133,23 +133,23 @@ export function Builder({ id, on, start, here, runs, canEdit, tz, lists, owners,
                   <Field label="Days without changing stage" htmlFor="wf-days">
                     <Input id="wf-days" type="number" inputMode="numeric" min={1} max={365} className="w-24" value={v.trigger.days || ""} onChange={(e) => trigger({ days: Math.min(365, Math.max(0, Math.round(Number(e.target.value)))) || 0 })} />
                   </Field>
-                  <p className="text-[13px] text-muted-foreground">Deals that are already past this when you turn it on don&apos;t start it. Tick those people on the Prospects page and add them yourself.</p>
+                  <p className="text-small text-muted-foreground">Deals that are already past this when you turn it on don&apos;t start it. Tick those people on the Prospects page and add them yourself.</p>
                 </>
               )}
               {v.trigger.type === "date" && <DateRules t={v.trigger} onChange={trigger} onYearly={(yearly) => set({ trigger: { ...v.trigger, yearly }, ...(yearly ? { again: true } : {}) })} own={names.dates.length > 0} />}
               {v.trigger.type === "app" && !names.apps.length && (
-                <p className="text-[13px] text-muted-foreground">
+                <p className="text-small text-muted-foreground">
                   No app sends you people yet.{" "}
                   <Link href="/outbound/apps" className="text-foreground underline underline-offset-4">
                     Connect one
                   </Link>
                 </p>
               )}
-              {v.trigger.type === "manual" && <p className="text-[13px] text-muted-foreground">Tick people on the Prospects page and choose Add to a workflow, or add one person from their own page.</p>}
-              {v.trigger.type === "added" && v.trigger.value !== SOURCES[0].value && <p className="text-[13px] text-muted-foreground">A CSV import doesn&apos;t start this. After an import, tick the people you want and add them yourself.</p>}
+              {v.trigger.type === "manual" && <p className="text-small text-muted-foreground">Tick people on the Prospects page and choose Add to a workflow, or add one person from their own page.</p>}
+              {v.trigger.type === "added" && v.trigger.value !== SOURCES[0].value && <p className="text-small text-muted-foreground">A CSV import doesn&apos;t start this. After an import, tick the people you want and add them yourself.</p>}
               {v.trigger.rules.length > 0 && (
                 <div className="space-y-2">
-                  <p className="text-[13px] font-medium">Only if</p>
+                  <p className="text-small font-medium">Only if</p>
                   <RuleRows all={all} rules={v.trigger.rules} onChange={(rules) => trigger({ rules })} tags={tags} narrow />
                 </div>
               )}
@@ -185,14 +185,14 @@ export function Builder({ id, on, start, here, runs, canEdit, tz, lists, owners,
                 ).map(([k, label, hint]) => (
                   <label key={k} className="flex items-start justify-between gap-4">
                     <span>
-                      <span className="block text-[13.5px] font-medium">{label}</span>
-                      {hint && <span className="block text-[12.5px] text-muted-foreground">{hint}</span>}
+                      <span className="block text-body font-medium">{label}</span>
+                      {hint && <span className="block text-small text-muted-foreground">{hint}</span>}
                     </span>
                     <Switch checked={v[k] || (k === "again" && yearly)} disabled={!canEdit || (k === "again" && yearly)} onCheckedChange={(c) => set({ [k]: c })} aria-label={label} />
                   </label>
                 ))}
               </fieldset>
-              <p className="mt-4 border-t border-border pt-3 text-[12.5px] leading-5 text-muted-foreground">Texts go only to people who clearly said yes, and only during the day where they are. Emails need consent on their record. Anyone else skips that step and carries on.</p>
+              <p className="mt-4 border-t border-border pt-3 text-small leading-5 text-muted-foreground">Texts go only to people who clearly said yes, and only during the day where they are. Emails need consent on their record. Anyone else skips that step and carries on.</p>
             </CardBody>
           </Card>
           {id && <RunList runs={runs} workflowId={id} tz={tz} canEdit={canEdit} />}
@@ -240,12 +240,12 @@ function DateRules({ t, onChange, onYearly, own }: { t: Trigger; onChange: (p: P
           </Field>
         )}
         {t.value !== CLOSE_DATE && (
-          <label className="flex h-9 items-center gap-2 text-[13.5px]">
+          <label className="flex h-9 items-center gap-2 text-body">
             <Switch checked={!!t.yearly} onCheckedChange={onYearly} aria-label="Every year" /> Every year
           </label>
         )}
       </div>
-      <p className="text-[13px] text-muted-foreground">
+      <p className="text-small text-muted-foreground">
         Starts at 9 in the morning, your time.{" "}
         {!own && (
           <>
