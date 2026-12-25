@@ -12,9 +12,9 @@ import { can, type Actor } from "../_core/actor";
 import { defineCommand } from "../_core/command";
 import { conflict, invalid, notFound, precondition } from "../_core/errors";
 import { cardAccountFor } from "../payments";
-import { agencyQuery, assertAgency, getProspect, liveAgency, recordActivity, visitorCtx } from "./gate";
+import { agencyQuery, assertAgency, getProspect, liveAgency, recordActivity, visitorCtx, type Emit } from "./gate";
 import { plainName } from "./intake";
-import { deliverMessage, words, writeTo } from "./messages";
+import { deliverMessage, orgOf, words, writeTo } from "./messages";
 import { buyerEmail, letGo, payPage } from "./orders";
 import { payPath, payUrl } from "./pay-links";
 import { shopFace, taxOn } from "./shop";
@@ -35,8 +35,29 @@ async function own(tx: Tx, actor: Pick<Actor, "organizationId">, id: string): Pr
   return r;
 }
 /** Asking for money takes the same right as collecting it. */
-function mayAsk(actor: Actor) {
+export function mayAsk(actor: Actor) {
   if (!can(actor, "payments.collect")) throw precondition("Someone who can take payments has to do this.");
+}
+
+/** Writes a request down. The amount was checked by whoever calls. */
+async function writeRequest(tx: Tx, actor: Pick<Actor, "organizationId" | "userId">, org: typeof organizations.$inferSelect, prospectId: string, v: { what: string; cents: number; taxable: boolean; note: string | null }): Promise<Request> {
+  const taxBps = taxOn(org, { taxable: v.taxable });
+  const sum = orderSum([{ productId: "", name: v.what, unitCents: v.cents, quantity: 1, taxBps }], null, 0);
+  const [r] = await tx.insert(A).values({ organizationId: org.id, prospectId, what: v.what, note: v.note, currency: org.currency, amountCents: v.cents, taxBps, taxCents: sum.taxCents, totalCents: sum.totalCents, createdBy: actor.userId }).returning();
+  await recordActivity(tx, actor, prospectId, { kind: "order", title: `Asked for ${formatMoney(r.totalCents, r.currency)}: ${r.what}`, link: LIST });
+  return r;
+}
+
+/** From a workflow. Asking twice for the same thing makes no second request while the first is open. Null then. */
+export async function requestFromWorkflow(ctx: { tx: Tx; actor: Pick<Actor, "organizationId" | "userId">; emit: Emit }, prospectId: string, v: { what: string; cents: number; taxable: boolean }): Promise<Request | null> {
+  const { tx, actor } = ctx;
+  const org = await orgOf(tx, actor.organizationId);
+  const [open] = await tx.select({ id: A.id }).from(A).where(and(eq(A.organizationId, org.id), eq(A.prospectId, prospectId), eq(A.status, "open"), eq(A.what, v.what), eq(A.amountCents, v.cents))).limit(1);
+  if (open) return null;
+  const r = await writeRequest(tx, actor, org, prospectId, { ...v, note: null });
+  await tx.update(A).set({ sentAt: new Date() }).where(eq(A.id, r.id));
+  await ctx.emit({ type: "outbound.pay_asked", entityType: "outbound_prospect", entityId: prospectId, payload: { requestId: r.id } });
+  return r;
 }
 
 export const askToPay = defineCommand({
@@ -51,10 +72,7 @@ export const askToPay = defineCommand({
     const bad = cents < MIN_CHARGE ? "It has to be at least $0.50" : cents > MAX_PRICE ? "That's more than one request can ask for" : null;
     if (bad) throw invalid(bad, { amount: [bad] });
     const p = await getProspect(tx, actor, v.prospectId);
-    const taxBps = taxOn(org, { taxable: v.taxable });
-    const sum = orderSum([{ productId: "", name: v.what, unitCents: cents, quantity: 1, taxBps }], null, 0);
-    const [r] = await tx.insert(A).values({ organizationId: org.id, prospectId: p.id, what: v.what, note: v.note || null, currency: org.currency, amountCents: cents, taxBps, taxCents: sum.taxCents, totalCents: sum.totalCents, createdBy: actor.userId }).returning();
-    await recordActivity(tx, actor, p.id, { kind: "order", title: `Asked for ${formatMoney(r.totalCents, r.currency)}: ${r.what}`, link: LIST });
+    const r = await writeRequest(tx, actor, org, p.id, { what: v.what, cents, taxable: v.taxable, note: v.note || null });
     return { id: r.id, url: payUrl(r.id) };
   },
 });

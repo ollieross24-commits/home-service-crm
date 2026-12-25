@@ -3,7 +3,7 @@ import { z } from "zod";
 import { sql, type SQL } from "drizzle-orm";
 import type { Tx } from "@/server/db/client";
 import { defineCommand } from "../_core/command";
-import { assertAgency, getProspect } from "./gate";
+import { assertAgency, getProspect, visitorCtx } from "./gate";
 
 /**
  * Who wrote and hasn't had an answer. `waiting_since` is the first thing they wrote that nobody answered; it goes
@@ -28,6 +28,15 @@ export async function stoppedBy(tx: Tx, organizationId: string, prospectId: stri
           select y.created_at as at from outbound_replies y where y.prospect_id = p.id and not y.automatic and not y.mine and y.created_at >= p.waiting_since
           union all select m.created_at from conversations v join messages m on m.conversation_id = v.id where v.prospect_id = p.id and v.channel <> 'sms' and m.direction = 'inbound' and m.created_at >= p.waiting_since) x`;
   await tx.execute(sql`update outbound_prospects p set waiting_since = (${other}) where p.id = ${prospectId} and p.organization_id = ${organizationId} and p.waiting_since is not null`);
+  await visitorCtx(tx, organizationId).emit({ type: "outbound.stopped", entityType: "outbound_prospect", entityId: prospectId, payload: { prospectId, channel } });
+}
+
+/** A text that didn't arrive. Only for the prospect's own number, not for somebody else who works there. */
+export async function textFailed(tx: Tx, organizationId: string, messageId: string) {
+  const [x] = await tx.execute<{ id: string }>(sql`
+    select p.id from messages m join conversations v on v.id = m.conversation_id join outbound_prospects p on p.id = v.prospect_id and p.organization_id = m.organization_id
+    where m.id = ${messageId} and m.organization_id = ${organizationId} and m.direction = 'outbound' and right(v.contact_phone, 10) = p.phone`);
+  if (x) await visitorCtx(tx, organizationId).emit({ type: "outbound.text_failed", entityType: "outbound_prospect", entityId: x.id, payload: { prospectId: x.id, messageId } });
 }
 
 /**

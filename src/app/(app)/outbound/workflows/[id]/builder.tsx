@@ -22,10 +22,21 @@ import { RunList, type RunRow } from "./run-list";
 import { StepList, type StepCtx } from "./steps";
 import { TriggerPick } from "./trigger-pick";
 
+/** What counts and what doesn't, where the name alone doesn't say. */
+const HINTS: Partial<Record<Trigger["type"], string>> = {
+  detail: "Starts when somebody saves something different, when a form fills it in, or when another workflow changes it. A CSV import doesn't start this.",
+  note: "Counts notes that people write on a prospect. Notes from a workflow don't start this.",
+  todo_added: "Counts to-dos that people add to a prospect. To-dos from a workflow don't start this.",
+  todo_done: "Counts every to-do on a prospect, also the ones a workflow added.",
+  stopped: "They used the link in an email, wrote STOP, or you switched it off on their record. Nothing more goes out to them that way, so use this to tell your team.",
+  text_failed: "Only counts texts to the number on their record.",
+  refunded: "All or part of what they paid for an order, a payment you asked for or a signed proposal.",
+};
+
 type Named = { id: string; name: string };
 type Form = { name: string; trigger: Trigger; steps: Step[]; again: boolean; stopOnReply: boolean; stopOnBooked: boolean };
 
-export function Builder({ id, on, start, here, runs, canEdit, tz, lists, owners, tags, fields, names, templates, extras, sendTo, flows }: { flows: Named[]; id: string | null; on: boolean; start: Form; here: Record<string, number>; runs: RunRow[]; canEdit: boolean; tz: string; lists: Named[]; owners: Named[]; tags: string[]; fields: FieldDef[]; names: Names; templates: Template[]; extras: Extras; sendTo: Named[] }) {
+export function Builder({ id, on, start, here, runs, canEdit, tz, lists, owners, tags, fields, names, templates, extras, sendTo, flows, offers, mayCharge }: { offers: Named[]; mayCharge: boolean; flows: Named[]; id: string | null; on: boolean; start: Form; here: Record<string, number>; runs: RunRow[]; canEdit: boolean; tz: string; lists: Named[]; owners: Named[]; tags: string[]; fields: FieldDef[]; names: Names; templates: Template[]; extras: Extras; sendTo: Named[] }) {
   const router = useRouter();
   const { pending, run } = useRun();
   const [v, setV] = useState(start);
@@ -59,7 +70,7 @@ export function Builder({ id, on, start, here, runs, canEdit, tz, lists, owners,
     if (to && (dirty || !id)) save(go);
     else go(id!);
   };
-  const ctx: StepCtx = { all, names, tags, owners, lists, stages: names.stages, apps: sendTo, flows, fields, templates, extras, here, readOnly: !canEdit };
+  const ctx: StepCtx = { all, names, tags, owners, lists, stages: names.stages, apps: sendTo, flows, offers, mayCharge, fields, templates, extras, here, readOnly: !canEdit };
 
   return (
     <>
@@ -121,6 +132,7 @@ export function Builder({ id, on, start, here, runs, canEdit, tz, lists, owners,
                 </>
               )}
               {v.trigger.type === "score" && <p className="text-[13px] text-muted-foreground">Starts when somebody goes from below this number to it or past it. Form answers and the step Change their score give points.</p>}
+              {HINTS[v.trigger.type] && <p className="text-[13px] text-muted-foreground">{HINTS[v.trigger.type]}</p>}
               {v.trigger.type === "date" && <DateRules t={v.trigger} onChange={trigger} onYearly={(yearly) => set({ trigger: { ...v.trigger, yearly }, ...(yearly ? { again: true } : {}) })} own={names.dates.length > 0} />}
               {v.trigger.type === "app" && !names.apps.length && (
                 <p className="text-[13px] text-muted-foreground">

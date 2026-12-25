@@ -2,7 +2,9 @@ import { z } from "zod";
 import { TZDate } from "@date-fns/tz";
 import { addDays, format, startOfDay } from "date-fns";
 import { askedFor, askedProblem } from "./file-requests";
+import { parseMoneyToCents } from "./money";
 import { prospectRules, type ProspectRule } from "./outbound-filters";
+import { MAX_PRICE, MIN_CHARGE } from "./shop";
 
 /**
  * Workflows for outbound: when something happens to a prospect, do these steps. A step list is a tree. "If" and
@@ -12,10 +14,10 @@ import { prospectRules, type ProspectRule } from "./outbound-filters";
 
 // ---- What starts one ----
 
-export const TRIGGERS = ["added", "form", "tag", "untag", "score", "call", "replied", "clicked", "bounced", "booked", "canceled", "showed", "no_show", "deal_added", "deal_stage", "quiet", "won", "lost", "proposal_sent", "proposal_opened", "signed", "proposal_paid", "declined", "pay_asked", "file", "course_started", "course_finished", "bought", "left_order", "pay_failed", "sub_ended", "app", "report", "date", "manual"] as const;
+export const TRIGGERS = ["added", "form", "tag", "untag", "score", "call", "detail", "note", "todo_added", "todo_done", "replied", "clicked", "bounced", "text_failed", "stopped", "booked", "canceled", "showed", "no_show", "deal_added", "deal_stage", "quiet", "won", "lost", "proposal_sent", "proposal_opened", "signed", "proposal_paid", "declined", "pay_asked", "file", "course_started", "lesson", "course_finished", "bought", "order_sent", "refunded", "left_order", "pay_failed", "sub_ended", "app", "report", "date", "manual"] as const;
 export type TriggerType = (typeof TRIGGERS)[number];
 /** `option` is what narrows it down: a tag, a call result, a link, a booking page, a stage, a course, a product, a date, or where they came from. */
-export type TriggerOption = "source" | "form" | "tag" | "outcome" | "link" | "booking" | "stage" | "course" | "product" | "app" | "date" | "score" | null;
+export type TriggerOption = "source" | "form" | "tag" | "outcome" | "link" | "booking" | "stage" | "course" | "product" | "app" | "detail" | "channel" | "date" | "score" | null;
 export const TRIGGER_INFO: Record<TriggerType, { label: string; event: string | null; option: TriggerOption; any: string }> = {
   added: { label: "A prospect is added", event: "outbound.prospect_added", option: "source", any: "From anywhere" },
   form: { label: "A form is filled in", event: "outbound.form", option: "form", any: "Any form or landing page" },
@@ -25,7 +27,13 @@ export const TRIGGER_INFO: Record<TriggerType, { label: string; event: string | 
   call: { label: "A call is logged", event: "outbound.call_logged", option: "outcome", any: "Any result" },
   replied: { label: "They reply", event: "outbound.replied", option: null, any: "" },
   clicked: { label: "They tap a trigger link", event: "outbound.clicked", option: "link", any: "Any link" },
+  detail: { label: "One of their details changes", event: "outbound.detail_changed", option: "detail", any: "Any detail" },
+  note: { label: "Somebody adds a note", event: "outbound.note_added", option: null, any: "" },
+  todo_added: { label: "A to-do is added", event: "outbound.todo_added", option: null, any: "" },
+  todo_done: { label: "A to-do is checked off", event: "outbound.todo_done", option: null, any: "" },
   bounced: { label: "An email to them comes back", event: "outbound.email_bounced", option: null, any: "" },
+  text_failed: { label: "A text to them fails", event: "outbound.text_failed", option: null, any: "" },
+  stopped: { label: "They stop your emails or texts", event: "outbound.stopped", option: "channel", any: "Either one" },
   booked: { label: "They book a meeting", event: "outbound.booked", option: "booking", any: "Any booking page" },
   canceled: { label: "A meeting is canceled", event: "outbound.booking_canceled", option: "booking", any: "Any booking page" },
   showed: { label: "They show up to a meeting", event: "outbound.meeting_done", option: "booking", any: "Any booking page" },
@@ -43,8 +51,11 @@ export const TRIGGER_INFO: Record<TriggerType, { label: string; event: string | 
   pay_asked: { label: "You ask them for a payment", event: "outbound.pay_asked", option: null, any: "" },
   file: { label: "They send you a file", event: "outbound.file_received", option: null, any: "" },
   course_started: { label: "They start a course", event: "outbound.course_started", option: "course", any: "Any course" },
+  lesson: { label: "They finish a lesson", event: "outbound.lesson_done", option: "course", any: "Any course" },
   course_finished: { label: "They finish a course", event: "outbound.course_finished", option: "course", any: "Any course" },
   bought: { label: "They buy something", event: "outbound.order_paid", option: "product", any: "Any product" },
+  order_sent: { label: "You mark their order as sent", event: "outbound.order_sent", option: "product", any: "Any product" },
+  refunded: { label: "They get money back", event: "outbound.refunded", option: null, any: "" },
   left_order: { label: "They start to pay but don't finish", event: "outbound.order_left", option: "product", any: "Any product" },
   pay_failed: { label: "Their monthly or yearly payment fails", event: "outbound.payment_late", option: "product", any: "Any product" },
   sub_ended: { label: "Their subscription ends", event: "outbound.subscription_ended", option: "product", any: "Any product" },
@@ -53,6 +64,16 @@ export const TRIGGER_INFO: Record<TriggerType, { label: string; event: string | 
   date: { label: "A date comes up", event: null, option: "date", any: "Choose a date" },
   manual: { label: "You add them yourself", event: null, option: null, any: "" },
 };
+/** The long list, in the order somebody looks for things. Every trigger is in exactly one group. */
+export const TRIGGER_GROUPS: { label: string; types: readonly TriggerType[] }[] = [
+  { label: "Prospects", types: ["added", "form", "app", "tag", "untag", "score", "detail", "note", "todo_added", "todo_done", "date", "manual"] },
+  { label: "Calls and messages", types: ["call", "replied", "clicked", "report", "bounced", "text_failed", "stopped"] },
+  { label: "Meetings", types: ["booked", "canceled", "showed", "no_show"] },
+  { label: "Deals and proposals", types: ["deal_added", "deal_stage", "quiet", "won", "lost", "proposal_sent", "proposal_opened", "signed", "proposal_paid", "declined"] },
+  { label: "Payments and orders", types: ["pay_asked", "bought", "order_sent", "refunded", "left_order", "pay_failed", "sub_ended"] },
+  { label: "Courses and files", types: ["course_started", "lesson", "course_finished", "file"] },
+];
+export const STOPPED = [{ value: "email", label: "Emails" }, { value: "sms", label: "Texts" }] as const;
 export const SOURCES = [
   { value: "form", label: "A form or landing page" },
   { value: "booking", label: "A booking page" },
@@ -80,6 +101,9 @@ export const TIMED: readonly TriggerType[] = ["quiet", "date"];
 /** What somebody can wait for halfway through. Being added has happened by then, and replies have a step of their own. */
 export const WAITABLE = TRIGGERS.filter((t) => TRIGGER_INFO[t].event && t !== "added" && t !== "replied");
 
+/** What can move somebody ahead to a step. Unlike a wait, a reply counts here too. */
+export const GOALS = TRIGGERS.filter((t) => WAITABLE.includes(t) || t === "replied");
+
 export function triggerProblem(t: Trigger): string | null {
   if (t.type === "date" && !t.value) return "Choose which date starts it";
   if (t.type === "score" && !(Number(t.value) >= 1)) return "Say which score starts it";
@@ -105,17 +129,17 @@ export function triggerMatches(t: Trigger, type: string, payload: Payload): bool
   if (!info.event || info.event !== type) return false;
   // Only on the way up, and only when it passes the number. Someone who is already above it doesn't start again.
   if (t.type === "score") return Number(t.value) >= 1 && Number(payload.from) < Number(t.value) && Number(payload.to) >= Number(t.value);
-  const has: Record<Exclude<TriggerOption, null | "date" | "score">, unknown> = { source: sourceOf(payload.source), form: payload.formId, tag: payload.tag, outcome: payload.outcome, link: payload.linkId, booking: payload.typeId, stage: payload.stageId, course: payload.courseId, product: payload.productIds, app: payload.appId };
+  const has: Record<Exclude<TriggerOption, null | "date" | "score">, unknown> = { source: sourceOf(payload.source), form: payload.formId, tag: payload.tag, outcome: payload.outcome, link: payload.linkId, booking: payload.typeId, stage: payload.stageId, course: payload.courseId, product: payload.productIds, app: payload.appId, detail: payload.keys, channel: payload.channel };
   if (!info.option || info.option === "date" || info.option === "score" || !t.value) return true;
-  // An order can hold several products, and any of them counts.
-  if (info.option === "product") return Array.isArray(has.product) && has.product.includes(t.value);
+  // An order can hold several products, and one save can change several details. Any of them counts.
+  if (info.option === "product" || info.option === "detail") return Array.isArray(has[info.option]) && (has[info.option] as unknown[]).includes(t.value);
   return info.option === "tag" ? String(has.tag ?? "").toLowerCase() === t.value.toLowerCase() : has[info.option] === t.value;
 }
 const sourceOf = (s: unknown) => (s === "manual" ? s : typeof s === "string" && /^booking/i.test(s) ? "booking" : typeof s === "string" && s.startsWith("App: ") ? "app" : "form");
 
 // ---- Steps ----
 
-export const STEP_TYPES = ["text", "email", "wait", "window", "wait_reply", "until", "if", "split", "tag", "points", "field", "deal", "close", "owner", "list", "todo", "call_back", "notify", "note", "ask", "report", "flow", "app", "stop"] as const;
+export const STEP_TYPES = ["text", "email", "wait", "window", "wait_reply", "until", "goal", "if", "split", "stop", "tag", "points", "field", "list", "note", "dnd", "meeting", "flow", "report", "deal", "close", "proposal", "pay", "course", "ask", "owner", "unown", "todo", "call_back", "notify", "app"] as const;
 export type StepType = (typeof STEP_TYPES)[number];
 export type StepOf = {
   text: { body: string };
@@ -126,6 +150,8 @@ export type StepOf = {
   wait_reply: { minutes: number; yes: Step[]; no: Step[] };
   /** The first branch as soon as it happens, the second when the time is up. */
   until: { minutes: number; on: Pick<Trigger, "type" | "value">; yes: Step[]; no: Step[] };
+  /** Whoever is still above this step jumps here as soon as it happens. `miss` is for somebody who gets here without it. */
+  goal: { on: Pick<Trigger, "type" | "value">; miss: "on" | "stop" };
   if: { rules: ProspectRule[]; yes: Step[]; no: Step[] };
   /** `percent` of people, drawn by lot, go the first way. */
   split: { percent: number; yes: Step[]; no: Step[] };
@@ -143,6 +169,16 @@ export type StepOf = {
   call_back: { hours: number };
   notify: { title: string; userId: string };
   note: { body: string };
+  /** Stops them. There is no step that allows messages again, because only they can. */
+  dnd: { channel: "both" | "email" | "sms" };
+  /** For the last meeting that has started. */
+  meeting: { status: "done" | "no_show" };
+  /** From one of your own templates. They can sign it for this many days. */
+  proposal: { templateId: string; days: number };
+  /** `amount` stays as it was typed. */
+  pay: { what: string; amount: string; taxable: boolean };
+  course: { courseId: string; leave: boolean };
+  unown: object;
   /** One thing a line. They wait on the client page until a file comes in. */
   ask: { what: string };
   flow: { workflowId: string; leave: boolean };
@@ -156,25 +192,32 @@ export type Branching = Extract<Step, { type: (typeof FORKS)[number] }>;
 export const isFork = (t: StepType) => (FORKS as readonly StepType[]).includes(t);
 export const branches = (s: Step): s is Branching => isFork(s.type);
 
-export const STEP_INFO: Record<StepType, { label: string; group: "Message" | "Timing" | "Update" | "Your team" | "Other apps" }> = {
+export const STEP_INFO: Record<StepType, { label: string; group: "Message" | "Timing" | "Update" | "Sales and clients" | "Your team" | "Other apps" }> = {
   text: { label: "Send a text", group: "Message" },
   email: { label: "Send an email", group: "Message" },
   wait: { label: "Wait", group: "Timing" },
   window: { label: "Wait for a good time", group: "Timing" },
   wait_reply: { label: "Wait for a reply", group: "Timing" },
   until: { label: "Wait until something happens", group: "Timing" },
+  goal: { label: "Skip ahead to here", group: "Timing" },
   if: { label: "Check something", group: "Timing" },
   split: { label: "Split people by lot", group: "Timing" },
   stop: { label: "Stop here", group: "Timing" },
   tag: { label: "Change tags", group: "Update" },
   points: { label: "Change their score", group: "Update" },
   field: { label: "Fill in a detail", group: "Update" },
-  deal: { label: "Move or add a deal", group: "Update" },
-  close: { label: "Close their deal", group: "Update" },
+  deal: { label: "Move or add a deal", group: "Sales and clients" },
+  close: { label: "Close their deal", group: "Sales and clients" },
   owner: { label: "Give them to someone", group: "Your team" },
   list: { label: "Move to a call list", group: "Update" },
   note: { label: "Add a note", group: "Update" },
-  ask: { label: "Ask for files", group: "Update" },
+  dnd: { label: "Stop messaging them", group: "Update" },
+  meeting: { label: "Mark their meeting", group: "Update" },
+  proposal: { label: "Make a proposal", group: "Sales and clients" },
+  pay: { label: "Ask for a payment", group: "Sales and clients" },
+  course: { label: "Give or end a course", group: "Sales and clients" },
+  ask: { label: "Ask for files", group: "Sales and clients" },
+  unown: { label: "Take them off their owner", group: "Your team" },
   todo: { label: "Add a to-do", group: "Your team" },
   call_back: { label: "Put in the call queue", group: "Your team" },
   notify: { label: "Alert someone", group: "Your team" },
@@ -198,6 +241,7 @@ export const stepInput: z.ZodType<Step> = z.lazy(() =>
     z.object({ id, type: z.literal("window"), days: z.array(z.number().int().min(0).max(6)).max(7), from: clock, to: clock }),
     z.object({ id, type: z.literal("wait_reply"), minutes, yes: z.array(stepInput).max(MAX_STEPS), no: z.array(stepInput).max(MAX_STEPS) }),
     z.object({ id, type: z.literal("until"), minutes, on: z.object({ type: z.enum(TRIGGERS).refine((t) => WAITABLE.includes(t), "Choose something else to wait for"), value: z.string().trim().max(80) }), yes: z.array(stepInput).max(MAX_STEPS), no: z.array(stepInput).max(MAX_STEPS) }),
+    z.object({ id, type: z.literal("goal"), on: z.object({ type: z.enum(TRIGGERS).refine((t) => GOALS.includes(t), "Choose something else to skip ahead for"), value: z.string().trim().max(80) }), miss: z.enum(["on", "stop"]) }),
     z.object({ id, type: z.literal("if"), rules: prospectRules, yes: z.array(stepInput).max(MAX_STEPS), no: z.array(stepInput).max(MAX_STEPS) }),
     z.object({ id, type: z.literal("split"), percent: z.number().int().min(1).max(99), yes: z.array(stepInput).max(MAX_STEPS), no: z.array(stepInput).max(MAX_STEPS) }),
     z.object({ id, type: z.literal("tag"), add: z.string().max(40), remove: z.string().max(40) }),
@@ -211,6 +255,12 @@ export const stepInput: z.ZodType<Step> = z.lazy(() =>
     z.object({ id, type: z.literal("call_back"), hours }),
     z.object({ id, type: z.literal("notify"), title: z.string().trim().max(200), userId: ref }),
     z.object({ id, type: z.literal("note"), body: z.string().trim().max(2000) }),
+    z.object({ id, type: z.literal("dnd"), channel: z.enum(["both", "email", "sms"]) }),
+    z.object({ id, type: z.literal("meeting"), status: z.enum(["done", "no_show"]) }),
+    z.object({ id, type: z.literal("proposal"), templateId: ref, days: z.number().int().min(1).max(365) }),
+    z.object({ id, type: z.literal("pay"), what: z.string().trim().max(120), amount: z.string().trim().max(20), taxable: z.boolean() }),
+    z.object({ id, type: z.literal("course"), courseId: ref, leave: z.boolean() }),
+    z.object({ id, type: z.literal("unown") }),
     z.object({ id, type: z.literal("ask"), what: z.string().trim().max(2000) }),
     z.object({ id, type: z.literal("flow"), workflowId: ref, leave: z.boolean() }),
     z.object({ id, type: z.literal("app"), appId: ref }),
@@ -224,7 +274,7 @@ export function newStep(type: StepType): Step {
   const base = { id: newId() };
   const make: { [K in StepType]: StepOf[K] } = {
     text: { body: "" }, email: { subject: "", body: "" }, wait: { minutes: 1440 }, window: { days: [1, 2, 3, 4, 5], from: "09:00", to: "17:00" }, split: { percent: 50, yes: [], no: [] }, field: { key: "", value: "" }, close: { status: "lost", reason: "" }, flow: { workflowId: "", leave: false }, wait_reply: { minutes: 2880, yes: [], no: [] }, until: { minutes: 2880, on: { type: "booked", value: "" }, yes: [], no: [] }, if: { rules: [], yes: [], no: [] },
-    tag: { add: "", remove: "" }, points: { n: 10 }, deal: { stageId: "" }, owner: { userIds: [], free: false }, list: { listId: "" }, todo: { title: "", hours: 24, userId: "" }, call_back: { hours: 0 }, notify: { title: "", userId: "" }, note: { body: "" }, ask: { what: "" }, app: { appId: "" }, report: {}, stop: {},
+    tag: { add: "", remove: "" }, points: { n: 10 }, deal: { stageId: "" }, owner: { userIds: [], free: false }, list: { listId: "" }, todo: { title: "", hours: 24, userId: "" }, call_back: { hours: 0 }, notify: { title: "", userId: "" }, note: { body: "" }, ask: { what: "" }, goal: { on: { type: "booked", value: "" }, miss: "stop" }, dnd: { channel: "both" }, meeting: { status: "done" }, proposal: { templateId: "", days: 30 }, pay: { what: "", amount: "", taxable: true }, course: { courseId: "", leave: false }, unown: {}, app: { appId: "" }, report: {}, stop: {},
   };
   return { ...base, type, ...make[type] } as Step;
 }
@@ -247,11 +297,21 @@ export function after(steps: Step[], stepId: string, next: string | null = null)
   }
   return null;
 }
+/** The step on the top level that somebody is at or inside. Below zero when it isn't there any more. */
+const topAt = (steps: Step[], stepId: string | null) => steps.findIndex((s) => s.id === stepId || (branches(s) && flat([...s.yes, ...s.no]).some((x) => x.id === stepId)));
+/** The first step further down that this lets somebody skip to. Never one they already passed. */
+export function goalFor(steps: Step[], stepId: string | null, type: string, payload: Record<string, unknown>): Extract<Step, { type: "goal" }> | null {
+  const from = topAt(steps, stepId);
+  if (from < 0) return null;
+  for (const s of steps.slice(from + 1)) if (s.type === "goal" && triggerMatches({ ...s.on, rules: [] }, type, payload)) return s;
+  return null;
+}
 /** Where someone goes from a fork. */
 export const enter = (steps: Step[], fork: Branching, yes: boolean) => (yes ? fork.yes : fork.no)[0]?.id ?? after(steps, fork.id);
 
 // ---- Checking ----
 
+export const payCents = (s: Pick<StepOf["pay"], "amount">) => parseMoneyToCents(s.amount) ?? 0;
 /** What still has to be filled in before a workflow can be turned on, by step. */
 export function stepProblem(s: Step): string | null {
   switch (s.type) {
@@ -291,6 +351,15 @@ export function stepProblem(s: Step): string | null {
       return s.title ? null : "Write the alert";
     case "note":
       return s.body ? null : "Write the note";
+    case "goal":
+      return triggerProblem({ ...s.on, rules: [] }) ? "Say which score to skip ahead for" : null;
+    case "proposal":
+      return s.templateId ? null : "Choose a template";
+    case "course":
+      return s.courseId ? null : "Choose a course";
+    case "pay":
+      if (s.what.length < 2) return "Say what it's for";
+      return payCents(s) < MIN_CHARGE ? "Ask for at least $0.50" : payCents(s) > MAX_PRICE ? "That's more than one request can ask for" : null;
     case "ask":
       return askedProblem(askedFor(s.what));
     case "app":
@@ -307,6 +376,8 @@ export function workflowProblem(steps: Step[], trigger?: Trigger): string | null
   if (!all.length) return "Add at least one step";
   if (all.length > MAX_STEPS) return `Use up to ${MAX_STEPS} steps`;
   if (depth(steps) > MAX_DEPTH) return "Too many branches inside branches. Split it into two workflows";
+  if (all.filter((s) => s.type === "goal").length !== steps.filter((s) => s.type === "goal").length) return "Skip ahead to here can't be inside a branch. Put it after the branch";
+  if (steps[0].type === "goal") return "Put a step before Skip ahead to here, so there's something to skip";
   if (new Set(all.map((s) => s.id)).size !== all.length) return "Two steps have the same id. Remove one and add it again";
   const bad = all.find(stepProblem);
   return bad ? `${STEP_INFO[bad.type].label}: ${stepProblem(bad)!.toLowerCase()}` : null;
@@ -429,6 +500,37 @@ export const RECIPES: Recipe[] = [
       step("email", { subject: "Let's find another time", body: "Hi {{first_name}},\n\nWe missed each other today. Reply with a time that suits you and I'll set it up.\n\n{{my_name}}" }),
       step("wait_reply", { minutes: 1440, yes: [step("notify", { title: "They want to rebook" })], no: [step("todo", { title: "Call about the missed meeting", hours: 4 })] }),
     ],
+  },
+  {
+    key: "until_booked",
+    name: "Follow up until they book",
+    what: "Four messages and calls over ten days. As soon as they book a meeting the rest is skipped, and you get a to-do to prepare for it.",
+    trigger: on("manual"),
+    stopOnReply: true,
+    stopOnBooked: false,
+    steps: () => [
+      step("window"),
+      step("email", { subject: "A time to talk", body: "Hi {{first_name}},\n\nI'd like to show you what we could do for {{company}}. It takes about 15 minutes.\n\nReply with a day that suits you and I'll set it up.\n\n{{my_name}}\n{{my_company}}" }),
+      step("wait", { minutes: 4320 }),
+      step("call_back", { hours: 0 }),
+      step("wait", { minutes: 4320 }),
+      step("window"),
+      step("email", { subject: "Is this a bad time?", body: "Hi {{first_name}},\n\nI know it gets busy. Would next week be better? Reply with a day, or call me at {{my_phone}}.\n\n{{my_name}}" }),
+      step("wait", { minutes: 5760 }),
+      step("call_back", { hours: 0 }),
+      step("wait", { minutes: 1440 }),
+      step("goal", { on: { type: "booked", value: "" }, miss: "stop" }),
+      step("todo", { title: "Prepare for their meeting", hours: 4 }),
+    ],
+  },
+  {
+    key: "text_failed",
+    name: "Their number doesn't take texts",
+    what: "When a text fails, it tags them and puts a to-do on your list to ask for another number.",
+    trigger: on("text_failed"),
+    stopOnReply: false,
+    stopOnBooked: false,
+    steps: () => [step("tag", { add: "needs another number" }), step("todo", { title: "Their number doesn't take texts. Ask for another one", hours: 24 })],
   },
   {
     key: "voicemail",

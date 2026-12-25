@@ -9,7 +9,7 @@ import { firstNameOf } from "./outbound";
 export type MessageVars = Record<string, string | null | undefined>;
 
 /** What can go between {{ }} in a message, besides own fields ({{custom.trucks}}) and trigger links ({{link.price_list}}), saved details ({{saved.offer}}), booking pages ({{book.intro}}) and courses ({{course.setup}}). */
-export const MESSAGE_TAGS = ["first_name", "company", "city", "niche", "my_name", "my_company", "my_phone", "website_report", "payment_link", "portal_link"] as const;
+export const MESSAGE_TAGS = ["first_name", "company", "city", "niche", "my_name", "my_company", "my_phone", "website_report", "payment_link", "proposal_link", "portal_link"] as const;
 
 export const prospectVars = (p: { contactName: string | null; company: string; city: string | null; niche: string | null; custom: Record<string, unknown> }, me: { name: string | null; company: string; phone: string | null }): MessageVars => ({
   // "Hi there" reads fine when nobody knows the name. Every other gap stops the message instead.
@@ -68,7 +68,7 @@ const NAMED = /\[([^[\]\n]{1,80})\]\(([^()\n]*)\)/g;
 /** "[Book a call](address)" written out as "Book a call: address", for texts, the plain version of an email and lists. Pictures become what they show. */
 export const plainWords = (body: string) => swapPictures(body, (p) => `[${p.alt ? `Picture: ${p.alt}` : "Picture"}]${p.to ? ` ${p.to}` : ""}`).replace(NAMED, (m, words: string, to: string) => (/^(https?:\/\/|\{\{)/i.test(to) ? `${words.trim()}: ${to}` : m));
 
-const opens = (to: string) => /^\{\{\s*(website_report|payment_link|portal_link|(link|book|course|custom|saved)\.[a-z0-9_]+)\s*\}\}$/i.test(to) || (/^https?:\/\/[^\s<>"']+$/i.test(to) && URL.canParse(to));
+const opens = (to: string) => /^\{\{\s*(website_report|payment_link|proposal_link|portal_link|(link|book|course|custom|saved)\.[a-z0-9_]+)\s*\}\}$/i.test(to) || (/^https?:\/\/[^\s<>"']+$/i.test(to) && URL.canParse(to));
 /** The words of the first button whose address wouldn't work, if any. */
 export function brokenButton(body: string): string | null {
   for (const [, words, to] of swapPictures(body, () => " ").matchAll(NAMED)) if (!opens(to)) return words;

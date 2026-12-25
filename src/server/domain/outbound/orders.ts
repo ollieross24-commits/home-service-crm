@@ -510,7 +510,7 @@ export async function sweepOrders(now = new Date()): Promise<number> {
       if (o.requestId && !(await tx.select({ id: A.id }).from(A).where(and(eq(A.id, o.requestId), eq(A.organizationId, x.org), eq(A.status, "open")))).length) return;
       const ctx = visitorCtx(tx, x.org);
       await recordActivity(tx, ctx.actor, o.prospectId, { kind: "order", title: `Started to pay for ${itemsText(o.lines)}, didn't finish`.slice(0, 200), detail: formatMoney(o.totalCents, o.currency), link: `/outbound/shop/orders/${o.id}` });
-      await ctx.emit({ type: "outbound.order_left", entityType: "outbound_prospect", entityId: o.prospectId, payload: { prospectId: o.prospectId, orderId: o.id, productIds: o.requestId ? [] : [...new Set(o.lines.filter((l) => !l.meeting).map((l) => l.productId))] } });
+      await ctx.emit({ type: "outbound.order_left", entityType: "outbound_prospect", entityId: o.prospectId, payload: { prospectId: o.prospectId, orderId: o.id, productIds: o.requestId ? [] : productsIn(o.lines) } });
     }).catch((e) => console.error("order sweep", e));
   if (n) scheduleEventProcessing();
   return n;
@@ -639,6 +639,9 @@ export const orderDetail = (actor: Actor, id: string) =>
     return { ...r, meeting: b ?? null, subscription: sub ?? null, url: r.order.status === "paid" ? orderUrl(r.order.renewal && sub ? sub.orderId : r.order.id) : null };
   });
 
+/** The products on an order. A meeting has a line too, but it isn't one. */
+const productsIn = (lines: Order["lines"]) => [...new Set(lines.filter((l) => !l.meeting).map((l) => l.productId))];
+
 async function ownOrder(tx: Tx, actor: Pick<Actor, "organizationId">, id: string): Promise<Order> {
   await assertAgency(tx, actor);
   const [o] = await tx.select().from(O).where(and(eq(O.id, id), eq(O.organizationId, actor.organizationId))).for("update");
@@ -650,10 +653,11 @@ export const setOrderSent = defineCommand({
   name: "outbound.setOrderSent",
   permission: "leads.edit",
   input: z.object({ id: z.uuid(), sent: z.boolean() }),
-  run: async ({ tx, actor }, { id, sent }) => {
+  run: async ({ tx, actor, emit }, { id, sent }) => {
     const o = await ownOrder(tx, actor, id);
     if (o.status !== "paid" || !o.shipTo) throw precondition("There's nothing to send for this order.");
     await tx.update(O).set({ shippedAt: sent ? o.shippedAt ?? new Date() : null }).where(eq(O.id, id));
+    if (sent && !o.shippedAt && o.prospectId) await emit({ type: "outbound.order_sent", entityType: "outbound_prospect", entityId: o.prospectId, payload: { prospectId: o.prospectId, orderId: o.id, productIds: productsIn(o.lines) } });
   },
 });
 
@@ -666,6 +670,22 @@ export const clearOrderProblem = defineCommand({
     await tx.update(O).set({ problem: null }).where(eq(O.id, id));
   },
 });
+
+/** Money went back on what they paid: an order, a payment you asked for, or a signed proposal. Says whose it was. */
+export async function moneyBack(organizationId: string, paymentId: string, amountCents: number): Promise<boolean> {
+  return withSystemTenant({ organizationId, userId: null }, async (tx) => {
+    if (!(await liveAgency(tx, organizationId))) return false;
+    const [x] = await tx.execute<{ prospect_id: string; invoice_id: string }>(sql`
+      select coalesce(o.prospect_id, r.prospect_id) as prospect_id, i.id as invoice_id from payments y
+      join invoices i on i.id = y.invoice_id and i.organization_id = y.organization_id
+      left join outbound_orders o on o.invoice_id = i.id and o.organization_id = i.organization_id
+      left join outbound_proposals r on r.invoice_id = i.id and r.organization_id = i.organization_id
+      where y.id = ${paymentId} and y.organization_id = ${organizationId} and coalesce(o.prospect_id, r.prospect_id) is not null limit 1`);
+    if (!x) return false;
+    await visitorCtx(tx, organizationId).emit({ type: "outbound.refunded", entityType: "outbound_prospect", entityId: x.prospect_id, payload: { prospectId: x.prospect_id, invoiceId: x.invoice_id, amountCents } });
+    return true;
+  });
+}
 
 /** Sends the receipt again, to the address on the order. */
 export async function resendOrder(actor: Actor, id: string) {

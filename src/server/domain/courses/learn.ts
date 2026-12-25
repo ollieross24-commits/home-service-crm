@@ -209,6 +209,8 @@ async function finish(p: Place, lessonId: string, quiz: { percent: number; passe
     const [m] = await tx.select().from(M).where(eq(M.id, p.m.id)).for("update");
     if (!m) throw notFound("Course");
     const doneAt = passed ? now : null;
+    const [before] = await tx.select({ doneAt: G.doneAt }).from(G).where(and(eq(G.memberId, m.id), eq(G.lessonId, lessonId)));
+    if (passed && !before?.doneAt && m.prospectId) await visitorCtx(tx, p.org.id).emit({ type: "outbound.lesson_done", entityType: "outbound_prospect", entityId: m.prospectId, payload: { courseId: p.c.id, memberId: m.id, lessonId } });
     await tx
       .insert(G)
       .values({ memberId: m.id, lessonId, organizationId: p.org.id, doneAt, score: quiz?.percent ?? null, tries: quiz ? 1 : 0 })
@@ -230,8 +232,8 @@ async function finish(p: Place, lessonId: string, quiz: { percent: number; passe
     const [owner] = first && m.prospectId ? await tx.select({ id: outboundProspects.ownerId }).from(outboundProspects).where(eq(outboundProspects.id, m.prospectId)) : [];
     return { first, m, owner: owner?.id ?? null, next: nextLesson(p.c.sections, rules(now_), now)?.id ?? null, finished: all };
   });
+  scheduleEventProcessing();
   if (r.first) {
-    scheduleEventProcessing();
     const who = r.owner ?? p.c.createdBy;
     if (who) await notifyAboutProspect(p.org.id, r.m.prospectId, who, "leads.edit", { type: "course.finished", title: `${r.m.name} finished ${p.c.title}`, body: "A good moment to ask how it's going.", link: r.m.prospectId ? `/outbound/prospects/${r.m.prospectId}` : `/outbound/courses/${p.c.id}?tab=people` }).catch((e) => console.error(e));
   }

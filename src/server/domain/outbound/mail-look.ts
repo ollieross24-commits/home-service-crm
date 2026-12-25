@@ -53,7 +53,7 @@ async function sample(tx: Tx, actor: Actor, v: z.output<typeof sampleInput>) {
   const words = `${v.subject}\n${v.body}`;
   const known = await varsFor(tx, org, someone, actor.userId, "preview", words);
   const fields = await fieldsIn(tx, org.id);
-  const vars = { ...known, website_report: `${appUrl()}/p/report/their-own-report`, payment_link: `${appUrl()}/p/pay/their-own-request`, portal_link: `${appUrl()}/client/their-own-page`, ...Object.fromEntries(fields.map((f) => [`custom.${f.key}`, `(${f.label})`])) };
+  const vars = { ...known, website_report: `${appUrl()}/p/report/their-own-report`, payment_link: `${appUrl()}/p/pay/their-own-request`, proposal_link: `${appUrl()}/p/proposal/their-own-proposal`, portal_link: `${appUrl()}/client/their-own-page`, ...Object.fromEntries(fields.map((f) => [`custom.${f.key}`, `(${f.label})`])) };
   const body = fillMessage(v.body, vars);
   const subject = fillMessage(v.subject, vars);
   const pictures = await emailCopies(tx, org.id, v.body);

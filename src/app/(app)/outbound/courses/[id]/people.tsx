@@ -68,7 +68,7 @@ export function People({ courseId, live, people, total, sections, tz, canEdit, c
                     <span className="block truncate font-medium">{p.name}</span>
                   )}
                   <span className="block truncate text-[12.5px] text-muted-foreground">{p.business ?? p.email ?? "No email"}</span>
-                  {p.ended && <span className="block text-[12.5px] text-muted-foreground">Stopped paying, so it&apos;s closed for them</span>}
+                  {p.ended && <span className="block text-[12.5px] text-muted-foreground">Their place ended, so it&apos;s closed for them</span>}
                 </TD>
                 <TD className="w-full min-w-28">
                   <span className="flex items-center gap-2.5">

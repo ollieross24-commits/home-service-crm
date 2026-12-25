@@ -130,9 +130,9 @@ export const setTaskDone = defineCommand({
   name: "tasks.setDone",
   permission: null,
   input: z.object({ id: z.uuid(), done: z.boolean() }),
-  run: async ({ tx, actor }, input) => {
+  run: async ({ tx, actor, emit }, input) => {
     await assertMyTask(tx, actor, input.id);
-    if (!(await markTask(tx, actor, input.id, input.done))) throw notFound("Task");
+    if (!(await markTask({ tx, actor, emit }, input.id, input.done))) throw notFound("Task");
   },
 });
 

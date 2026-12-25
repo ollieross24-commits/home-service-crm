@@ -7,7 +7,7 @@ import { timezoneForRegion } from "@/lib/outbound";
 import { validZone } from "@/lib/booking-slots";
 import type { Actor } from "../_core/actor";
 import { creditProspect } from "../affiliates/credit";
-import type { Emit, Prospect } from "./gate";
+import { detailsChanged, type Emit, type Prospect } from "./gate";
 
 /** People who write to us first: a booking page, a form, a landing page. */
 export type Visitor = { name?: string | null; company?: string | null; email?: string | null; phone?: string | null; website?: string | null; city?: string | null; region?: string | null; timezone?: string | null; source: string; consentNote: string; /** null: they never asked to hear from us, so nothing is recorded. */ consent?: "express" | "inquiry" | null; custom?: Record<string, unknown>; /** The affiliate link they came from, if any. Only counts for somebody new. */ affiliate?: string | null };
@@ -57,6 +57,7 @@ export async function intakeProspect(ctx: { tx: Tx; actor: Pick<Actor, "organiza
       ...(agreed && p.consentBasis !== "express" ? agreed : {}),
     };
     const [row] = Object.keys(set).length ? await tx.update(P).set(set).where(and(eq(P.id, p.id), eq(P.organizationId, org))).returning() : [p];
+    await detailsChanged(ctx, p.id, p, row);
     return { prospect: row, isNew: false };
   }
   const [row] = await tx

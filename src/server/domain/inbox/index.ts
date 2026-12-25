@@ -308,6 +308,7 @@ export async function sendSms(actor: Actor, raw: z.input<typeof sendInput>): Pro
   const provider = smsProvider();
   const fail = async (status: "not_sent" | "failed", error: string) => {
     await db.update(messages).set({ status, error }).where(eq(messages.id, messageId));
+    if (status === "failed") await tellTextFailed(actor.organizationId, messageId);
     return { ok: true as const, data: { messageId, conversationId, status, error } };
   };
   const [org] = await db.select({ settings: organizations.settings }).from(organizations).where(eq(organizations.id, actor.organizationId));
@@ -327,6 +328,13 @@ export async function sendSms(actor: Actor, raw: z.input<typeof sendInput>): Pro
   } catch (e) {
     return fail("failed", e instanceof Error ? e.message : String(e));
   }
+}
+
+/** Lets a workflow act on it. Never in the way of the text itself. */
+async function tellTextFailed(organizationId: string, messageId: string) {
+  const { textFailed } = await import("../outbound/waiting");
+  await withSystemTenant({ organizationId, userId: null }, (tx) => textFailed(tx, organizationId, messageId)).catch((e) => console.error(e));
+  scheduleEventProcessing();
 }
 
 // ---------- Inbound (webhook) ----------
@@ -350,11 +358,13 @@ export async function handleSmsEvent(provider: string, ev: SmsEvent, payload: un
   };
   if (ev.kind === "ignored") return done("ignored");
   if (ev.kind === "status") {
+    const [was] = await db.select({ status: messages.status }).from(messages).where(and(eq(messages.provider, provider), eq(messages.providerMessageId, ev.providerMessageId), mine(messages.organizationId)));
     const [m] = await db
       .update(messages)
       .set({ status: ev.status, error: ev.error ?? null, deliveredAt: ev.status === "delivered" ? new Date() : undefined })
       .where(and(eq(messages.provider, provider), eq(messages.providerMessageId, ev.providerMessageId), mine(messages.organizationId)))
-      .returning({ org: messages.organizationId });
+      .returning({ id: messages.id, org: messages.organizationId });
+    if (m && ev.status === "failed" && was?.status !== "failed") await tellTextFailed(m.org, m.id);
     return done(m ? "status_updated" : "unknown_message", m?.org);
   }
 

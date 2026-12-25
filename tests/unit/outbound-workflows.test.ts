@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { TZDate } from "@date-fns/tz";
-import { RECIPES, after, clockText, datesFor, dayNames, depth, enter, findStep, flat, goodTime, newStep, stepInput, triggerInput, triggerMatches, triggerProblem, waitLabel, workflowProblem, type Branching, type Step } from "@/lib/outbound-workflows";
+import { RECIPES, TRIGGERS, TRIGGER_GROUPS, after, clockText, datesFor, dayNames, depth, enter, findStep, flat, goalFor, goodTime, newStep, stepInput, triggerInput, triggerMatches, triggerProblem, waitLabel, workflowProblem, type Branching, type Step } from "@/lib/outbound-workflows";
 
 const note = (id: string): Step => ({ id, type: "note", body: "x" });
 const fork = (id: string, yes: Step[], no: Step[]): Step => ({ id, type: "if", rules: [{ field: "stage", op: "is", value: "new" }], yes, no });
@@ -36,10 +36,41 @@ describe("what starts one", () => {
     expect(triggerMatches(t("added", "booking"), "outbound.prospect_added", { source: "Booking page: Intro" })).toBe(true);
     expect(triggerMatches(t("added", "form"), "outbound.prospect_added", { source: "manual" })).toBe(false);
     expect(triggerMatches(t("manual"), "outbound.prospect_added", {})).toBe(false);
+    expect(triggerMatches(t("detail", "trucks"), "outbound.detail_changed", { keys: ["own.city", "trucks"] })).toBe(true);
+    expect(triggerMatches(t("detail", "trucks"), "outbound.detail_changed", { keys: ["own.city"] })).toBe(false);
+    expect(triggerMatches(t("stopped", "sms"), "outbound.stopped", { channel: "email" })).toBe(false);
+    expect(triggerMatches(t("stopped"), "outbound.stopped", { channel: "email" })).toBe(true);
+  });
+});
+
+describe("skipping ahead", () => {
+  const goal = (id: string, type = "booked"): Step => ({ id, type: "goal", on: { type, value: "" }, miss: "stop" }) as never;
+  const list = [note("aaaa"), fork("ifif", [note("bbbb")], []), goal("g111"), note("cccc"), goal("g222"), note("dddd")];
+  it("goes to the next one further down, from anywhere above it", () => {
+    for (const from of ["aaaa", "ifif", "bbbb"]) expect(goalFor(list, from, "outbound.booked", {})?.id).toBe("g111");
+    for (const from of ["g111", "cccc"]) expect(goalFor(list, from, "outbound.booked", {})?.id).toBe("g222");
+    expect(goalFor(list, "dddd", "outbound.booked", {})).toBeNull();
+    expect(goalFor(list, "gone", "outbound.booked", {})).toBeNull();
+    expect(goalFor(list, null, "outbound.booked", {})).toBeNull();
+    expect(goalFor(list, "aaaa", "outbound.no_show", {})).toBeNull();
+  });
+  it("can't be first or inside a branch", () => {
+    expect(workflowProblem([goal("g111"), note("aaaa")])).toMatch(/Put a step before/);
+    expect(workflowProblem([fork("ifif", [goal("g111")], [])])).toMatch(/can't be inside a branch/);
+    expect(workflowProblem(list)).toBeNull();
+    expect(stepInput.safeParse({ id: "g111", type: "goal", on: { type: "added", value: "" }, miss: "on" }).success).toBe(false);
   });
 });
 
 describe("checking", () => {
+  it("lists every trigger in exactly one group", () => expect(TRIGGER_GROUPS.flatMap((g) => g.types).sort()).toEqual([...TRIGGERS].sort()));
+  it("wants a real amount", () => {
+    const pay = (what: string, amount: string) => workflowProblem([{ ...newStep("pay"), what, amount } as Step]);
+    expect(pay("", "10")).toMatch(/say what it's for/);
+    for (const bad of ["", "0.49", "ten", "-5"]) expect(pay("Setup", bad), bad).toMatch(/at least \$0\.50/);
+    expect(pay("Setup", "9999999")).toMatch(/more than one request/);
+    expect(pay("Setup", "$1,250.50")).toBeNull();
+  });
   it("names the step that isn't finished", () => {
     expect(workflowProblem([])).toBe("Add at least one step");
     expect(workflowProblem([newStep("text")])).toBe("Send a text: write the text");

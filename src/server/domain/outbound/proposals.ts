@@ -1,12 +1,12 @@
 import "server-only";
 import { createHash } from "node:crypto";
+import { addDays } from "date-fns";
 import { z } from "zod";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { domainEvents, invoices, outboundDeals, outboundProposals, outboundProposalTemplates, outboundProspects, signatures, user } from "@/server/db/schema";
 import { systemDb, withSystemTenant, type Tx } from "@/server/db/client";
 import { scheduleEventProcessing } from "@/server/events/schedule";
-import { readSignedId, signId } from "@/server/security/signed";
-import { appUrl } from "@/lib/app-url";
+import { readSignedId } from "@/server/security/signed";
 import { formatMoney } from "@/lib/money";
 import { firstNameOf } from "@/lib/outbound";
 import { STARTS, bodyInput, cleanChoice, dueAtSigning, fillBody, freshIds, invoiceLines, isExpired, proposalProblem, proposalTotals, type ProposalBody, type ProposalPay } from "@/lib/proposals";
@@ -19,9 +19,11 @@ import { createCustomerInTx, findDuplicatesTx } from "../customers";
 import { createInvoice, invoicePublicUrl, issueInTx } from "../invoices";
 import { notifyAboutProspect } from "../notifications";
 import { cardAccountFor, startCardCheckout } from "../payments";
-import { agencyQuery, assertAgency, getProspect, liveAgency, recordActivity, visitorCtx } from "./gate";
+import { agencyQuery, assertAgency, getProspect, liveAgency, recordActivity, visitorCtx, type Emit, type Prospect } from "./gate";
 import { mainDeal, moveDealTx, setLifecycle } from "./deals";
 import { deliverMessage, words, writeTo } from "./messages";
+import { proposalUrl } from "./pay-links";
+export { proposalUrl };
 import { savedOf } from "./saved";
 
 /**
@@ -33,7 +35,6 @@ const R = outboundProposals;
 const T = outboundProposalTemplates;
 type Row = typeof R.$inferSelect;
 
-export const proposalUrl = (id: string) => `${appUrl()}/p/proposal/${signId("proposal", id)}`;
 const dayIn = (tz: string, d = new Date()) => new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(d);
 const sha = (v: unknown) => createHash("sha256").update(JSON.stringify(v)).digest("hex");
 /** Changes whenever anything the prospect reads changes. */
@@ -106,6 +107,36 @@ export const deleteProposal = defineCommand({
   },
 });
 
+/** From now on they can open and sign it, and their deal is at the proposal stage with this price on it. */
+async function openUp(ctx: Pick<CommandContext, "tx" | "emit"> & { actor: Pick<Actor, "organizationId" | "userId"> }, p: Row, prospectId: string, sent: boolean) {
+  const { tx, actor } = ctx;
+  const t = proposalTotals(p.body, []);
+  await setLifecycle(ctx, prospectId, "proposal", { setupFeeCents: t.once.subtotal, monthlyCents: t.monthly.subtotal });
+  const deal = await mainDeal(tx, actor.organizationId, prospectId);
+  await tx.update(R).set({ status: "sent", sentAt: new Date(), closedAt: null, declineReason: null, firstOpenedAt: null, dealId: deal?.id ?? null }).where(eq(R.id, p.id));
+  await recordActivity(tx, actor, prospectId, { kind: "proposal", title: sent ? `Proposal sent: ${p.title}` : `Proposal ready to share: ${p.title}`, link: `/outbound/proposals/${p.id}` });
+  await ctx.emit({ type: "outbound.proposal_sent", entityType: "outbound_prospect", entityId: prospectId, payload: { proposalId: p.id } });
+}
+
+/**
+ * A workflow makes one from a template and opens it up, so {{proposal_link}} in the next message has somewhere to go.
+ * Anything left to fill in stops it: nobody reads this one over first.
+ */
+export async function proposalFromTemplate(ctx: { tx: Tx; actor: Pick<Actor, "organizationId" | "userId">; emit: Emit }, org: { name: string; timezone: string }, who: Prospect, v: { templateId: string; days: number }, now: Date): Promise<string> {
+  const { tx, actor } = ctx;
+  const own = await templateOf(tx, actor.organizationId, v.templateId);
+  const [me] = actor.userId ? await tx.select({ name: user.name }).from(user).where(eq(user.id, actor.userId)) : [];
+  const { title, body } = fillBody(own.title, freshIds(own.body), wordsFor(who, me?.name ?? org.name, await savedOf(tx, actor.organizationId)));
+  const problem = proposalProblem({ title, body });
+  if (problem) throw precondition(`${problem}.`);
+  const today = dayIn(org.timezone, now);
+  const [same] = await tx.select().from(R).where(and(eq(R.organizationId, actor.organizationId), eq(R.prospectId, who.id), eq(R.status, "sent"), eq(R.title, title))).orderBy(desc(R.sentAt)).limit(1);
+  if (same && !isExpired(same, today)) return "No new proposal. They can still sign the one they have";
+  const [p] = await tx.insert(R).values({ organizationId: actor.organizationId, number: await nextNumber(tx, actor.organizationId, "proposal"), prospectId: who.id, company: who.company, ownerId: actor.userId, title, body, validUntil: dayIn(org.timezone, addDays(now, v.days)) }).returning();
+  await openUp(ctx, p, who.id, false);
+  return `Proposal ready: ${title}`;
+}
+
 /**
  * Sends it by email or text, or only opens the link so it can be shared by hand. Either way the deal moves to the
  * proposal stage with this price on it.
@@ -127,14 +158,7 @@ const release = defineCommand({
     const url = proposalUrl(p.id);
     if (message && !message.body.includes(url)) throw precondition("Leave the link in your message, so they can open it.");
     const queued = message ? await writeTo(ctx, p.prospectId, { ...message, source: "proposal" }) : null;
-    if (p.status !== "sent") {
-      const t = proposalTotals(p.body, []);
-      await setLifecycle(ctx, p.prospectId, "proposal", { setupFeeCents: t.once.subtotal, monthlyCents: t.monthly.subtotal });
-      const deal = await mainDeal(tx, actor.organizationId, p.prospectId);
-      await tx.update(R).set({ status: "sent", sentAt: new Date(), closedAt: null, declineReason: null, firstOpenedAt: null, dealId: deal?.id ?? null }).where(eq(R.id, id));
-      await recordActivity(tx, actor, p.prospectId, { kind: "proposal", title: message ? `Proposal sent: ${p.title}` : `Proposal ready to share: ${p.title}`, link: `/outbound/proposals/${id}` });
-      await ctx.emit({ type: "outbound.proposal_sent", entityType: "outbound_prospect", entityId: p.prospectId, payload: { proposalId: id } });
-    }
+    if (p.status !== "sent") await openUp(ctx, p, p.prospectId, !!message);
     return { url, messageId: queued?.id ?? null };
   },
 });
@@ -226,6 +250,14 @@ export const deleteProposalTemplate = defineCommand({
   },
 });
 
+export async function templateOf(tx: Tx, organizationId: string, id: string) {
+  const [t] = await tx.select().from(T).where(and(eq(T.id, id), eq(T.organizationId, organizationId)));
+  if (!t) throw notFound("Proposal template");
+  return t;
+}
+/** What a template's words are filled in with. */
+const wordsFor = (p: Prospect, me: string, saved: Awaited<ReturnType<typeof savedOf>>) => ({ company: p.company, first_name: firstNameOf(p.contactName), city: p.city, my_name: me, ...savedVars(saved) });
+
 /** What a new proposal starts with: a saved template or a ready-made one, with this prospect's details filled in. */
 export const startProposal = (actor: Actor, prospectId: string, from: string | undefined) =>
   agencyQuery(actor, "leads.edit", async (tx) => {
@@ -236,7 +268,7 @@ export const startProposal = (actor: Actor, prospectId: string, from: string | u
     const [tax] = await tx.execute<{ name: string; rate_bps: number }>(sql`select name, rate_bps from tax_rates where organization_id = ${actor.organizationId} and is_default and active limit 1`);
     const body: ProposalBody = start.body ?? { sections: [], items: [], taxBps: 0, taxName: "", months: 0, terms: "" };
     if (!own && tax) Object.assign(body, { taxBps: Math.min(5000, tax.rate_bps), taxName: tax.name.slice(0, 40) });
-    return { prospect: p, ...fillBody(start.title, body, { company: p.company, first_name: firstNameOf(p.contactName), city: p.city, my_name: actor.userName, ...savedVars(await savedOf(tx, actor.organizationId)) }) };
+    return { prospect: p, ...fillBody(start.title, body, wordsFor(p, actor.userName, await savedOf(tx, actor.organizationId))) };
   });
 
 // ---- Reading ----

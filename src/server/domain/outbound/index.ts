@@ -11,7 +11,7 @@ import { moneyInput, optText } from "../_core/schemas";
 import { badAddress } from "@/server/integrations/email/problems";
 import { normalizePhone } from "@/lib/phone";
 import { OUTCOMES, STARTER_SCRIPTS, afterCall, callStats, bestHour, inCallingWindow, isConnect, localHour, timezoneForRegion, type Outcome, type Stage } from "@/lib/outbound";
-import { agencyQuery, assertAgency, assertList, getProspect } from "./gate";
+import { agencyQuery, assertAgency, assertList, detailsChanged, getProspect } from "./gate";
 import { prospectDeals, setLifecycle } from "./deals";
 import { prospectMeetings } from "./bookings";
 import { peopleOf, personByPhone } from "./people";
@@ -120,18 +120,20 @@ export const updateProspect = defineCommand({
   name: "outbound.updateProspect",
   permission: "leads.edit",
   input: z.object({ id: z.uuid(), ...prospectFields }),
-  run: async ({ tx, actor }, { id, source, ...v }) => {
+  run: async ({ tx, actor, emit }, { id, source, ...v }) => {
     await assertAgency(tx, actor);
     await assertList(tx, actor, v.listId);
     const phone = cleanPhone(v.phone);
     if (v.phone && !phone) throw precondition("That phone number needs 10 digits.");
+    const [was] = await tx.select({ city: outboundProspects.city, niche: outboundProspects.niche }).from(outboundProspects).where(and(eq(outboundProspects.id, id), eq(outboundProspects.organizationId, actor.organizationId))).for("update");
     const res = await tx
       .update(outboundProspects)
       // The form doesn't show where they came from, so leaving it out must not wipe it.
       .set({ ...v, ...(source ? { source } : {}), phone, timezone: v.timezone ?? timezoneForRegion(v.region) })
       .where(and(eq(outboundProspects.id, id), eq(outboundProspects.organizationId, actor.organizationId)))
-      .returning({ id: outboundProspects.id });
-    if (!res.length) throw notFound("Prospect");
+      .returning({ city: outboundProspects.city, niche: outboundProspects.niche });
+    if (!was || !res.length) throw notFound("Prospect");
+    await detailsChanged({ emit }, id, was, res[0]);
   },
 });
 

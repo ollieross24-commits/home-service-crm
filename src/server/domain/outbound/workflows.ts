@@ -6,17 +6,22 @@ import { and, asc, desc, eq, exists, gte, inArray, lte, ne, notExists, or, sql, 
 import { memberships, outboundDeals, outboundMessages, outboundNotes, outboundProspects, outboundStages, outboundWorkflowRuns, outboundWorkflows, tasks } from "@/server/db/schema";
 import { systemDb, withSystemTenant, type Tx } from "@/server/db/client";
 import { batchInput } from "@/lib/batches";
-import { CLOSE_DATE, OWN_DETAILS, STEP_INFO, TIMED, TRIGGER_INFO, after, branches, datesFor, enter, findStep, flat, goodTime, stepInput, stepProblem, triggerInput, triggerMatches, waitLabel, workflowProblem, zoned, MAX_STEPS, type Step, type Trigger } from "@/lib/outbound-workflows";
+import { CLOSE_DATE, OWN_DETAILS, STEP_INFO, TIMED, TRIGGER_INFO, after, branches, datesFor, enter, findStep, flat, goalFor, goodTime, payCents, stepInput, stepProblem, triggerInput, triggerMatches, waitLabel, workflowProblem, zoned, MAX_STEPS, type Step, type Trigger } from "@/lib/outbound-workflows";
 import { askedFor } from "@/lib/file-requests";
+import { formatMoney } from "@/lib/money";
 import { isConnect } from "@/lib/outbound";
 import { defineCommand } from "../_core/command";
 import type { Actor } from "../_core/actor";
 import { DomainError, invalid, notFound, precondition } from "../_core/errors";
+import { courseOf, endPlace, givePlace } from "../courses";
 import { notifyUser } from "../notifications";
-import { agencyQuery, assertAgency, assertList, assertMember, liveAgency, recordActivity, visitorCtx, type Prospect } from "./gate";
+import { agencyQuery, assertAgency, assertList, assertMember, detailsChanged, liveAgency, recordActivity, visitorCtx, type Prospect } from "./gate";
 import { addRequests } from "./file-requests";
 import { changeScore, changeTags, cleanTag, fieldsIn, mergeCustom, ruleSql, targetIds, targetInput } from "./contacts";
 import { appPayload, outApp, sendToApp, type AppSend } from "./apps";
+import { markLastMeeting } from "./bookings";
+import { mayAsk, requestFromWorkflow } from "./pay-requests";
+import { proposalFromTemplate, templateOf } from "./proposals";
 import { freshReport, reportFor } from "./site-checks";
 import { insertDeal, moveDealTx } from "./deals";
 import { assertTeam, giveTo, takeTurn } from "./sharing";
@@ -49,8 +54,12 @@ const workflowInput = z.object({
   stopOnBooked: z.boolean(),
 });
 
-/** Everything a trigger or step points at must belong to this business. `self` is the workflow being saved. */
-async function assertRefs(tx: Tx, actor: Pick<Actor, "organizationId">, trigger: Trigger, steps: Step[], self?: string) {
+/**
+ * Everything a trigger or step points at must belong to this business. `self` is the workflow being saved. A step that
+ * asks for money needs somebody who can take payments, unless it's in `had` word for word already.
+ */
+async function assertRefs(tx: Tx, actor: Actor, trigger: Trigger, steps: Step[], self?: string, had: Step[] = []) {
+  const asked = new Set(flat(had).flatMap((s) => (s.type === "pay" ? [asks(s)] : [])));
   if (trigger.type === "quiet" && trigger.value) await stageOf(tx, actor.organizationId, trigger.value);
   if (trigger.type === "date" && trigger.value && trigger.value !== CLOSE_DATE && !(await dateField(tx, actor.organizationId, trigger.value))) throw notFound("Date");
   for (const s of flat(steps)) {
@@ -61,11 +70,16 @@ async function assertRefs(tx: Tx, actor: Pick<Actor, "organizationId">, trigger:
     else if (s.type === "flow" && s.workflowId) {
       if (s.workflowId === self) throw precondition("A workflow can't start or stop itself. Choose a different one.");
       await otherWorkflow(tx, actor.organizationId, s.workflowId);
-    } else if (s.type === "app" && s.appId) await outApp(tx, actor.organizationId, s.appId);
+    } else if (s.type === "pay" && !asked.has(asks(s))) mayAsk(actor);
+    else if (s.type === "proposal" && s.templateId) await templateOf(tx, actor.organizationId, s.templateId);
+    else if (s.type === "course" && s.courseId) await courseOf(tx, actor.organizationId, s.courseId);
+    else if (s.type === "app" && s.appId) await outApp(tx, actor.organizationId, s.appId);
     else if (s.type === "deal" && s.stageId) await stageOf(tx, actor.organizationId, s.stageId);
     else if ((s.type === "text" || s.type === "email") && !stepProblem(s)) await checkWords(tx, actor.organizationId, s.type === "text" ? { channel: "sms", body: s.body } : { channel: "email", subject: s.subject, body: s.body });
   }
 }
+
+const asks = (s: Extract<Step, { type: "pay" }>) => JSON.stringify([s.what, payCents(s), s.taxable]);
 
 /** The person's own fields with this one filled in, or cleared. Throws when the value doesn't fit the field. */
 async function filledIn(tx: Tx, organizationId: string, custom: Record<string, unknown>, s: { key: string; value: string }, now: Date): Promise<{ set: Partial<typeof P.$inferInsert>; said: string }> {
@@ -126,9 +140,9 @@ export const saveWorkflow = defineCommand({
     const org = actor.organizationId;
     // Every year means going through again.
     if (v.trigger.type === "date" && v.trigger.yearly) v.again = true;
-    await assertRefs(tx, actor, v.trigger, v.steps, id);
-    if (id) {
-      const w = await getWorkflowRow(tx, org, id);
+    const w = id ? await getWorkflowRow(tx, org, id) : null;
+    await assertRefs(tx, actor, v.trigger, v.steps, id, w?.steps);
+    if (id && w) {
       if (w.enabledAt) await assertReady(tx, org, v.trigger, v.steps);
       await tx.update(W).set(v).where(eq(W.id, id));
       return { id };
@@ -270,8 +284,18 @@ export async function onWorkflowEvent(e: WorkflowEvent): Promise<{ started: numb
     const spoke = e.type === "outbound.call_logged" && (isConnect(String(payload.outcome)) || payload.outcome === "wrong_number");
     const reply = e.type === "outbound.replied";
     const ends = reply || spoke || e.type === "outbound.booked";
-    const live = await tx.select({ r: R, onReply: W.stopOnReply, onBooked: W.stopOnBooked }).from(R).innerJoin(W, eq(W.id, R.workflowId)).where(and(eq(R.organizationId, org), eq(R.prospectId, p.id), eq(R.status, "active"), lte(R.createdAt, at), ends ? undefined : eq(R.waiting, true))).for("update", { of: R });
+    // A reply, a call or a booking can end a run that isn't waiting for anything, and anything can move one ahead.
+    const live = await tx.select({ r: R, onReply: W.stopOnReply, onBooked: W.stopOnBooked }).from(R).innerJoin(W, eq(W.id, R.workflowId)).where(and(eq(R.organizationId, org), eq(R.prospectId, p.id), eq(R.status, "active"), lte(R.createdAt, at))).for("update", { of: R });
     for (const { r, onReply, onBooked } of live) {
+      // First, because the place to skip to comes further down than whatever they're waiting for.
+      const goal = goalFor(r.steps, r.stepId, e.type, payload);
+      if (goal) {
+        // What it still had waiting to go out was written for somebody who hadn't done this yet.
+        await tx.update(M).set({ status: "canceled", error: "They skipped ahead in the workflow" }).where(and(eq(M.organizationId, org), eq(M.runId, r.id), eq(M.status, "scheduled")));
+        await tx.update(R).set({ stepId: after(r.steps, goal.id), waiting: false, attempts: 0, dueAt: at, log: wrote(r.log, `Skipped ahead: ${TRIGGER_INFO[goal.on.type].label}`) }).where(eq(R.id, r.id));
+        moved.push(r.id);
+        continue;
+      }
       const s = r.stepId ? findStep(r.steps, r.stepId) : null;
       // Somebody waiting for exactly this goes on, also when it would otherwise take them out.
       const here = !r.waiting || !s ? null : s.type === "wait_reply" && reply ? "They replied" : s.type === "until" && triggerMatches({ ...s.on, rules: [] }, e.type, payload) ? `It happened: ${TRIGGER_INFO[s.on.type].label}` : null;
@@ -279,7 +303,9 @@ export async function onWorkflowEvent(e: WorkflowEvent): Promise<{ started: numb
         const next = enter(r.steps, s, true);
         await tx.update(R).set({ stepId: next, waiting: false, dueAt: at, log: wrote(r.log, here) }).where(eq(R.id, r.id));
         moved.push(r.id);
-      } else if (ends && (e.type === "outbound.booked" ? onBooked : onReply)) stopped += await endRuns(tx, org, eq(R.id, r.id), reply ? "They replied" : spoke ? "You reached them by phone" : "They booked a meeting");
+        continue;
+      }
+      if (ends && (e.type === "outbound.booked" ? onBooked : onReply)) stopped += await endRuns(tx, org, eq(R.id, r.id), reply ? "They replied" : spoke ? "You reached them by phone" : "They booked a meeting");
     }
 
     let started = 0;
@@ -430,6 +456,11 @@ export async function advanceRun(runId: string, now = new Date(), deep = 0): Pro
           stepId = after(run.steps, s.id);
           continue;
         }
+        if (s.type === "goal") {
+          if (s.miss === "stop") return void (await end("done", `Got to the end without: ${TRIGGER_INFO[s.on.type].label}`));
+          stepId = after(run.steps, s.id);
+          continue;
+        }
         if (s.type === "stop") return void (await end("done", null));
         if (s.type === "if") {
           const yes = await fits(tx, run.organizationId, p.id, s.rules);
@@ -474,7 +505,7 @@ export async function advanceRun(runId: string, now = new Date(), deep = 0): Pro
 type StepCtx = { run: Run; workflow: Workflow; p: Prospect; now: Date; alerts: { userId: string; title: string; body: string; link: string }[]; sent: string[]; apps: AppSend[]; /** Runs of other workflows this one started. */ next: string[] };
 
 /** Does one step and says what it did. */
-async function doStep(tx: Tx, s: Exclude<Step, { type: "wait" | "window" | "wait_reply" | "until" | "if" | "split" | "report" | "stop" }>, { run, workflow, p, now, alerts, sent, apps, next }: StepCtx): Promise<string> {
+async function doStep(tx: Tx, s: Exclude<Step, { type: "wait" | "window" | "wait_reply" | "until" | "goal" | "if" | "split" | "report" | "stop" }>, { run, workflow, p, now, alerts, sent, apps, next }: StepCtx): Promise<string> {
   const org = run.organizationId;
   /** The person it's for: the one chosen, else whoever owns the prospect, else whoever made the workflow, as long as they still work here. */
   const who = async (chosen = "") => {
@@ -520,6 +551,7 @@ async function doStep(tx: Tx, s: Exclude<Step, { type: "wait" | "window" | "wait
       const [fresh] = await tx.select({ custom: P.custom }).from(P).where(eq(P.id, p.id)).for("update");
       const { set, said } = await filledIn(tx, org, fresh?.custom ?? p.custom, s, now);
       await tx.update(P).set(set).where(eq(P.id, p.id));
+      await detailsChanged(ctx, p.id, { ...p, custom: fresh?.custom ?? p.custom }, set);
       return said;
     }
     case "flow": {
@@ -537,6 +569,28 @@ async function doStep(tx: Tx, s: Exclude<Step, { type: "wait" | "window" | "wait
       if (!to) return "Not given to anybody. Nobody chosen for this works here any more";
       await giveTo(tx, org, [p.id], to.id);
       return `Given to ${to.name}`;
+    }
+    case "unown":
+      if (!p.ownerId) return "They had no owner";
+      await giveTo(tx, org, [p.id], null);
+      return "Taken off their owner";
+    case "dnd":
+      await tx.update(P).set({ ...(s.channel !== "sms" ? { dndEmail: true } : {}), ...(s.channel !== "email" ? { dndSms: true } : {}) }).where(eq(P.id, p.id));
+      return `${s.channel === "both" ? "Emails and texts" : s.channel === "email" ? "Emails" : "Texts"} to them are stopped`;
+    case "meeting": {
+      const title = await markLastMeeting(ctx, p.id, s.status, now);
+      return title ? `${title} marked ${s.status === "done" ? "as showed up" : "as missed"}` : "No meeting to mark";
+    }
+    case "proposal":
+      return proposalFromTemplate({ ...ctx, actor: { organizationId: org, userId: await who() } }, await orgOf(tx, org), p, s, now);
+    case "pay": {
+      const r = await requestFromWorkflow(ctx, p.id, { what: s.what, cents: payCents(s), taxable: s.taxable });
+      return r ? `Asked for ${formatMoney(r.totalCents, r.currency)}: ${r.what}` : `Not asked again. They still have a request for ${s.what}`;
+    }
+    case "course": {
+      const c = await courseOf(tx, org, s.courseId);
+      if (s.leave) return (await endPlace(tx, c, p.id)) ? `Their place in ${c.title} ended` : `Had no place in ${c.title}`;
+      return (await givePlace(tx, c, p)) ? `Given a place in ${c.title}` : `Had a place in ${c.title} already`;
     }
     case "list":
       await assertList(tx, { organizationId: org }, s.listId);

@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowDown, ArrowUp, Bell, CalendarClock, CircleCheck, CircleStop, Clock, Copy, FileInput, GitBranch, Hourglass, Kanban, ListTodo, ListTree, Gauge, Mail, MessageSquare, MessageSquareReply, MoreHorizontal, PhoneForwarded, Plus, ScanSearch, Share2, StickyNote, Split, Tag, TextCursorInput, Trash2, UserRound, Workflow, type LucideIcon } from "lucide-react";
+import { ArrowDown, ArrowUp, Bell, BellOff, CalendarCheck, CalendarClock, CircleCheck, CircleStop, Clock, Copy, FileInput, FileSignature, Gauge, GitBranch, GraduationCap, HandCoins, Hourglass, Kanban, ListTodo, ListTree, type LucideIcon, Mail, MessageSquare, MessageSquareReply, MoreHorizontal, PhoneForwarded, Plus, ScanSearch, Share2, SkipForward, Split, StickyNote, Tag, TextCursorInput, Trash2, UserRound, UserRoundX, Workflow } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dropdown, DropdownContent, DropdownGroup, DropdownItem, DropdownLabel, DropdownTrigger } from "@/components/ui/dropdown";
@@ -9,8 +9,9 @@ import { Field } from "@/components/ui/field";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/switch";
 import { askedFor } from "@/lib/file-requests";
+import { formatMoney } from "@/lib/money";
 import type { FilterField } from "@/lib/outbound-filters";
-import { MAX_DEPTH, OWN_DETAILS, STEP_INFO, STEP_TYPES, WAITABLE, WEEK, branches, clockText, dayNames, isFork, newId, newStep, stepProblem, waitLabel, type Step, type StepOf, type StepType } from "@/lib/outbound-workflows";
+import { GOALS, MAX_DEPTH, OWN_DETAILS, STEP_INFO, STEP_TYPES, WAITABLE, WEEK, branches, clockText, dayNames, isFork, newId, newStep, payCents, stepProblem, waitLabel, type Step, type StepOf, type StepType } from "@/lib/outbound-workflows";
 import { cn } from "@/lib/utils";
 import { MessageFields, type Extras, type Template } from "../../message-fields";
 import { People } from "../../people-picker";
@@ -19,9 +20,9 @@ import { triggerText, type Names } from "../words";
 import { TriggerPick } from "./trigger-pick";
 
 type Named = { id: string; name: string };
-export type StepCtx = { names: Names; all: FilterField[]; tags: string[]; owners: Named[]; lists: Named[]; stages: Named[]; apps: Named[]; /** The other workflows. */ flows: Named[]; fields: FieldDef[]; templates: Template[]; extras: Extras; here: Record<string, number>; readOnly: boolean };
-const ICON: Record<StepType, LucideIcon> = { text: MessageSquare, email: Mail, wait: Clock, wait_reply: MessageSquareReply, until: Hourglass, if: GitBranch, stop: CircleStop, tag: Tag, points: Gauge, deal: Kanban, owner: UserRound, list: ListTree, note: StickyNote, ask: FileInput, todo: ListTodo, call_back: PhoneForwarded, notify: Bell, app: Share2, report: ScanSearch, window: CalendarClock, split: Split, field: TextCursorInput, close: CircleCheck, flow: Workflow };
-const GROUPS = ["Message", "Timing", "Update", "Your team", "Other apps"] as const;
+export type StepCtx = { names: Names; all: FilterField[]; tags: string[]; owners: Named[]; lists: Named[]; stages: Named[]; apps: Named[]; /** The other workflows. */ flows: Named[]; /** Your own proposal templates. */ offers: Named[]; /** May ask people for money. */ mayCharge: boolean; fields: FieldDef[]; templates: Template[]; extras: Extras; here: Record<string, number>; readOnly: boolean };
+const ICON: Record<StepType, LucideIcon> = { goal: SkipForward, dnd: BellOff, meeting: CalendarCheck, proposal: FileSignature, pay: HandCoins, course: GraduationCap, unown: UserRoundX, text: MessageSquare, email: Mail, wait: Clock, wait_reply: MessageSquareReply, until: Hourglass, if: GitBranch, stop: CircleStop, tag: Tag, points: Gauge, deal: Kanban, owner: UserRound, list: ListTree, note: StickyNote, ask: FileInput, todo: ListTodo, call_back: PhoneForwarded, notify: Bell, app: Share2, report: ScanSearch, window: CalendarClock, split: Split, field: TextCursorInput, close: CircleCheck, flow: Workflow };
+const GROUPS = ["Message", "Timing", "Update", "Sales and clients", "Your team", "Other apps"] as const;
 
 const nameOf = (rows: Named[], id: string) => rows.find((r) => r.id === id)?.name ?? "someone who left";
 const ctxName = (rows: Named[], id: string) => rows.find((r) => r.id === id)?.name ?? "an app that was removed";
@@ -57,6 +58,22 @@ function sentence(s: Step, c: StepCtx): string {
       return `Wait up to ${waitLabel(s.minutes)} for a reply`;
     case "until":
       return `Wait up to ${waitLabel(s.minutes)} until ${triggerText({ ...s.on, rules: [] }, c.names).replace(/^./, (x) => x.toLowerCase())}`;
+    case "goal":
+      return `Skip ahead to here as soon as ${triggerText({ ...s.on, rules: [] }, c.names).replace(/^./, (x) => x.toLowerCase())}`;
+    case "dnd":
+      return `Stop ${s.channel === "both" ? "emails and texts" : s.channel === "email" ? "emails" : "texts"} to them`;
+    case "meeting":
+      return s.status === "done" ? "Mark that they showed up to their meeting" : "Mark that they missed their meeting";
+    case "proposal":
+      return `Make a proposal from ${c.offers.find((o) => o.id === s.templateId)?.name ?? "a template that was deleted"}`;
+    case "pay":
+      return `Ask for ${formatMoney(payCents(s))}${s.taxable ? " plus tax" : ""}: ${s.what}`;
+    case "course": {
+      const name = c.names.courses.find((x) => x.id === s.courseId)?.name ?? "a course that was deleted";
+      return s.leave ? `End their place in ${name}` : `Give them a place in ${name}`;
+    }
+    case "unown":
+      return "Take them off their owner";
     case "if":
       return s.rules.length ? `If ${rulesText(c.all, s.rules)}` : "Check something";
     case "tag":
@@ -177,7 +194,7 @@ const sideLabel = (s: Step, side: "yes" | "no") => (s.type === "if" ? (side === 
 
 function Menu({ onAdd, level }: { onAdd: (t: StepType) => void; level: number }) {
   // A fork at the deepest level would have nowhere to go.
-  const types = STEP_TYPES.filter((t) => level < MAX_DEPTH || !isFork(t));
+  const types = STEP_TYPES.filter((t) => (level < MAX_DEPTH || !isFork(t)) && (level === 1 || t !== "goal"));
   return (
     <DropdownContent align="start" className="max-h-[min(440px,var(--radix-dropdown-menu-content-available-height))] w-60 overflow-y-auto">
       {GROUPS.map((g) => (
@@ -231,6 +248,7 @@ function Gap({ onAdd, level, readOnly }: { onAdd: (t: StepType) => void; level: 
   );
 }
 
+const HELP = "text-[12.5px] leading-5 text-muted-foreground";
 function StepFields({ s, set, ctx }: { s: Step; set: (s: Step) => void; ctx: StepCtx }) {
   const id = `st-${s.id}`;
   const pick = (label: string, value: string, rows: Named[], onPick: (v: string) => void, none: string) => (
@@ -260,6 +278,89 @@ function StepFields({ s, set, ctx }: { s: Step; set: (s: Step) => void; ctx: Ste
           <Duration id={id} label="For up to" minutes={s.minutes} onChange={(minutes) => set({ ...s, minutes })} />
           <p className="text-[12.5px] leading-5 text-muted-foreground">Counts what happens once they get to this step. If it may have happened already, add Check something before this step.</p>
         </>
+      );
+    case "goal":
+      return (
+        <>
+          <TriggerPick id={id} label="Skip ahead when" types={GOALS} t={s.on} onType={(on) => set({ ...s, on })} onValue={(value) => set({ ...s, on: { ...s.on, value } })} names={ctx.names} tags={ctx.tags} />
+          <Field label="Somebody who gets here without it" htmlFor={`${id}-miss`} className="sm:w-[calc(50%-6px)]">
+            <Select id={`${id}-miss`} value={s.miss} onChange={(e) => set({ ...s, miss: e.target.value as "on" | "stop" })}>
+              <option value="stop">Stops here</option>
+              <option value="on">Carries on</option>
+            </Select>
+          </Field>
+          <p className={HELP}>Everybody at a step above this one jumps here the moment it happens. Messages from this workflow that haven&apos;t gone out yet are canceled.</p>
+        </>
+      );
+    case "dnd":
+      return (
+        <>
+          <Field label="What to stop" htmlFor={`${id}-what`}>
+            <Select id={`${id}-what`} value={s.channel} onChange={(e) => set({ ...s, channel: e.target.value as "both" | "email" | "sms" })}>
+              <option value="both">Emails and texts</option>
+              <option value="email">Emails</option>
+              <option value="sms">Texts</option>
+            </Select>
+          </Field>
+          <p className={HELP}>Nobody can write to them that way from Squall after this. To allow it again, change it under Consent on their record. No workflow can do that.</p>
+        </>
+      );
+    case "meeting":
+      return (
+        <>
+          <Field label="Mark it as" htmlFor={`${id}-as`}>
+            <Select id={`${id}-as`} value={s.status} onChange={(e) => set({ ...s, status: e.target.value as "done" | "no_show" })}>
+              <option value="done">They showed up</option>
+              <option value="no_show">They missed it</option>
+            </Select>
+          </Field>
+          <p className={HELP}>Marks their last meeting that has started and isn&apos;t marked yet. Without one, nothing happens.</p>
+        </>
+      );
+    case "proposal":
+      return (
+        <>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {pick("Template", s.templateId, ctx.offers, (templateId) => set({ ...s, templateId }), "Choose a template")}
+            <Days id={id} label="Days they can sign it" n={s.days} onChange={(days) => set({ ...s, days })} />
+          </div>
+          <p className={HELP}>
+            {ctx.offers.length ? "Their name and business go in by themselves. If anything else in the template still has to be filled in, no proposal is made. They aren't told by this step, so add an email or a text with {{proposal_link}} after it." : "You have no templates yet. Write a proposal, then choose Save as a template."}{" "}
+            <Link href="/outbound/proposals" className="text-foreground underline underline-offset-4">
+              Proposals
+            </Link>
+          </p>
+        </>
+      );
+    case "pay":
+      return (
+        <>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="What it's for" htmlFor={`${id}-for`}>
+              <Input id={`${id}-for`} value={s.what} onChange={(e) => set({ ...s, what: e.target.value })} maxLength={120} placeholder="Setup fee" />
+            </Field>
+            <Field label="Amount before tax" htmlFor={`${id}-amount`}>
+              <Input id={`${id}-amount`} inputMode="decimal" value={s.amount} onChange={(e) => set({ ...s, amount: e.target.value })} maxLength={20} placeholder="250.00" />
+            </Field>
+          </div>
+          <label className="flex items-center gap-2 text-[13.5px]">
+            <Checkbox checked={s.taxable} onCheckedChange={(taxable) => set({ ...s, taxable: taxable === true })} /> Add sales tax
+          </label>
+          <p className={HELP}>{ctx.mayCharge ? "It waits on their client page. They aren't told by this step, so add an email or a text with {{payment_link}} after it. Nobody is asked twice for the same thing while the first request is open." : "Somebody who can take payments has to set this up."}</p>
+        </>
+      );
+    case "course":
+      return (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="What to do" htmlFor={`${id}-leave`}>
+            <Select id={`${id}-leave`} value={s.leave ? "out" : "in"} onChange={(e) => set({ ...s, leave: e.target.value === "out" })}>
+              <option value="in">Give them a place in</option>
+              <option value="out">End their place in</option>
+            </Select>
+          </Field>
+          {pick("Course", s.courseId, ctx.names.courses, (courseId) => set({ ...s, courseId }), "Choose a course")}
+          <p className={cn(HELP, "sm:col-span-2")}>{s.leave ? "Their link stops working. What they did is kept, for when they get their place back." : "They aren't told by this step. Add a message with the course link after it, under Insert a detail."}</p>
+        </div>
       );
     case "window":
       return <GoodTime id={id} s={s} set={(v) => set({ ...s, ...v })} />;
@@ -392,9 +493,21 @@ function StepFields({ s, set, ctx }: { s: Step; set: (s: Step) => void; ctx: Ste
           Squall opens the website on their record and makes a report on it. Put it in a message after this step with Insert a detail, Their website report. A report from the last 30 days is used again. Nobody without a website gets a message that needs one.
         </p>
       );
+    case "unown":
+      return <p className={HELP}>Nobody has them after this, so anybody who sees every prospect can take them. Their open deals go along.</p>;
     case "stop":
       return null;
   }
+}
+
+/** A number of days. Keeps what's typed as it is, like Share. */
+function Days({ id, label, n, onChange }: { id: string; label: string; n: number; onChange: (n: number) => void }) {
+  const [text, setText] = useState(String(n));
+  return (
+    <Field label={label} htmlFor={`${id}-days`}>
+      <Input id={`${id}-days`} inputMode="numeric" className="w-24" value={text} onChange={(e) => { setText(e.target.value); const v = Math.round(Number(e.target.value)); if (v >= 1 && v <= 365) onChange(v); }} onBlur={() => setText(String(n))} />
+    </Field>
+  );
 }
 
 const UNITS = [
