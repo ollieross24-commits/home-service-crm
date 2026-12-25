@@ -427,4 +427,5 @@ Maps every requirement in the Master Build Prompt to a status. Statuses: Not sta
 | OB43 | Website forms, Outbound forms | Open as a pop-up on any website: after a time, after scrolling, on leaving or from a button; not again after closing or sending | Tested |
 | OB44 | Outbound (agency only) | Saved details: words written once and used in messages, workflows, pages, scripts and proposals; can't be deleted while in use | Tested |
 | OB45 | Outbound (agency only) | Points for form answers and a workflow step that changes a score; only people with enough points go on to the booking page | Tested |
+| OB46 | Outbound (agency only) | Countdown to one real deadline on a landing page, with closing words when it's over; workflows that start when a score reaches a number | Tested |
 | OB12 | AI drafts | Free reply drafts and prospect summaries through the business's own Cloudflare account | Tested |

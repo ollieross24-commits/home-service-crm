@@ -13,7 +13,7 @@ import type { Actor } from "../_core/actor";
 import { DomainError, invalid, notFound, precondition } from "../_core/errors";
 import { notifyUser } from "../notifications";
 import { agencyQuery, assertAgency, assertList, assertMember, liveAgency, recordActivity, visitorCtx, type Prospect } from "./gate";
-import { changeTags, cleanTag, fieldsIn, mergeCustom, ruleSql, targetIds, targetInput } from "./contacts";
+import { changeScore, changeTags, cleanTag, fieldsIn, mergeCustom, ruleSql, targetIds, targetInput } from "./contacts";
 import { appPayload, outApp, sendToApp, type AppSend } from "./apps";
 import { freshReport, reportFor } from "./site-checks";
 import { insertDeal, moveDealTx } from "./deals";
@@ -495,8 +495,8 @@ async function doStep(tx: Tx, s: Exclude<Step, { type: "wait" | "window" | "wait
       return [add ? `Tagged ${add}` : null, s.remove ? `Removed ${s.remove}` : null].filter(Boolean).join(". ");
     }
     case "points": {
-      const [r] = await tx.update(P).set({ score: sql`${P.score} + ${s.n}` }).where(eq(P.id, p.id)).returning({ score: P.score });
-      return `Score ${s.n > 0 ? "up" : "down"} ${Math.abs(s.n)}, now ${r.score}`;
+      const score = await changeScore(ctx, p.id, s.n);
+      return `Score ${s.n > 0 ? "up" : "down"} ${Math.abs(s.n)}, now ${score}`;
     }
     case "deal": {
       const stage = await stageOf(tx, org, s.stageId);

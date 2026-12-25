@@ -4,9 +4,10 @@ import { systemDb } from "@/server/db/client";
 import { organizations, outboundActivity, outboundMessages, outboundProspects, outboundSaved, outboundWorkflowRuns } from "@/server/db/schema";
 import { addProspect, addToWorkflow, deleteSaved, listSaved, messageProspect, pageDetail, previewEmail, processDueMessages, processDueRuns, publicPage, savePage, saveSaved, saveScript, saveWorkflow, setConsent, setOwnProspectsOnly, setPageLive, startProposal, submitPage, switchWorkflow } from "@/server/domain/outbound";
 import { loadActor } from "@/server/auth/context";
-import { DEFAULT_STYLE, newBlock, newField, pageProblem, pointsFor, pointsRange, startForm, type Block, type PageForm } from "@/lib/landing-pages";
+import { processEvents } from "@/server/events/processor";
+import { DEFAULT_STYLE, newBlock, newField, overCountdowns, pageProblem, pointsFor, pointsRange, startForm, type Block, type PageForm } from "@/lib/landing-pages";
 import { fillScript } from "@/lib/outbound";
-import { newStep, type Step } from "@/lib/outbound-workflows";
+import { newStep, triggerMatches, triggerProblem, type Step, type Trigger } from "@/lib/outbound-workflows";
 import { fillSaved, savedIn } from "@/lib/saved-details";
 import { createAgency } from "../support/agency";
 import { addMember, createOrgWithOwner } from "../support/factories";
@@ -188,5 +189,89 @@ describe("points", () => {
     expect(run.log.map((l) => l.text)).toEqual(expect.arrayContaining(["Score up 30, now 30", "Score down 10, now 20"]));
     expect((await systemDb().select().from(outboundProspects).where(eq(outboundProspects.id, id)))[0].score).toBe(20);
     expect(await systemDb().select().from(outboundMessages).where(eq(outboundMessages.prospectId, id))).toHaveLength(0);
+  });
+});
+
+describe("a score that reaches a number", () => {
+  const at = (value: string): Trigger => ({ type: "score", value, rules: [] });
+  const went = (from: number, to: number) => triggerMatches(at("50"), "outbound.score_changed", { from, to });
+
+  it("counts only on the way up, and only when it passes the number", () => {
+    expect([went(49, 50), went(0, 90), went(-5, 50)]).toEqual([true, true, true]);
+    expect([went(50, 60), went(60, 50), went(60, 40), went(0, 49)]).toEqual([false, false, false, false]);
+    expect(triggerMatches(at(""), "outbound.score_changed", { from: 0, to: 9 })).toBe(false);
+    expect(triggerMatches(at("50"), "outbound.tag_added", { from: 0, to: 90 })).toBe(false);
+    expect([triggerProblem(at("")), triggerProblem(at("0")), triggerProblem(at("50"))]).toEqual(["Say which score starts it", "Say which score starts it", null]);
+  });
+
+  it("starts a workflow from a form or from another workflow's points", async () => {
+    const s = await setup();
+    const flow = async (trigger: Trigger, steps: Step[]) => {
+      const w = await saveWorkflow.orThrow(s.actor, { name: `Flow ${rnd()}`, trigger, steps, again: true, stopOnReply: false, stopOnBooked: false });
+      await switchWorkflow.orThrow(s.actor, { id: w.id, on: true });
+      return w.id;
+    };
+    const hot = await flow(at("25"), [{ ...newStep("tag"), add: "hot" } as Step]);
+    const warm = await flow({ type: "manual", value: "", rules: [] }, [{ ...newStep("points"), n: 30 } as Step]);
+    const settle = async () => {
+      for (let i = 0; i < 4; i++) {
+        await processEvents();
+        await processDueRuns();
+      }
+    };
+    const runs = async (prospectId: string) => (await systemDb().select().from(outboundWorkflowRuns).where(and(eq(outboundWorkflowRuns.workflowId, hot), eq(outboundWorkflowRuns.prospectId, prospectId)))).length;
+
+    const p = await s.page({ form: scored() });
+    const email = `h${rnd()}@x.test`;
+    const send = async (answers: Record<string, string | string[]>) => {
+      await submitPage(p.slug, { answers: { mail1: email, ...answers } });
+      await settle();
+    };
+    await send({ size1: "Two to five" });
+    const [row] = await systemDb().select().from(outboundProspects).where(eq(outboundProspects.email, email));
+    expect([row.score, await runs(row.id)]).toEqual([10, 0]);
+    await send({ size1: "More", when1: "Later" });
+    expect(await runs(row.id)).toBe(1);
+    // Higher still, but it was already past the number.
+    await send({ size1: "More", when1: "Now" });
+    expect(await runs(row.id)).toBe(1);
+    expect((await systemDb().select().from(outboundProspects).where(eq(outboundProspects.id, row.id)))[0]).toMatchObject({ score: 125, tags: expect.arrayContaining(["hot"]) });
+
+    const other = await s.person();
+    await addToWorkflow.orThrow(s.actor, { workflowId: warm, target: { ids: [other] } } as never);
+    await settle();
+    expect([await runs(other), await runs(row.id)]).toEqual([1, 1]);
+  });
+
+  it("won't go on without a number", async () => {
+    const s = await setup();
+    const w = await saveWorkflow.orThrow(s.actor, { name: "Hot", trigger: at(""), steps: [{ ...newStep("tag"), add: "hot" } as Step], again: true, stopOnReply: false, stopOnBooked: false });
+    await expect(switchWorkflow.orThrow(s.actor, { id: w.id, on: true })).rejects.toThrow(/which score/);
+  });
+});
+
+describe("a countdown", () => {
+  const end = (until: string, done = "") => ({ ...newBlock("countdown", "count1"), heading: "Ends soon", until, done }) as Block;
+  const hours = (n: number) => new Date(Date.now() + n * 3600_000).toISOString();
+
+  it("needs a moment to count to", async () => {
+    const s = await setup();
+    const p = await s.page({ blocks: [hero("Hello"), end("")] }, false);
+    await expect(setPageLive.orThrow(s.actor, { id: p.id, live: true })).rejects.toThrow(/choose when it ends/);
+    await expect(s.page({ blocks: [hero("Hello"), end("next week")] })).rejects.toThrow();
+  });
+
+  it("is the same for every visitor, and leaves when it's over", async () => {
+    const s = await setup();
+    const until = hours(5);
+    const p = await s.page({ blocks: [hero("Hello"), end(until, "Ask us about {{saved.this_months_offer}}")] });
+    const seen = async (v: string) => (await publicPage(p.slug, v))!.blocks[1];
+    expect(await seen("a")).toEqual(await seen("b"));
+    expect(await seen("a")).toMatchObject({ type: "countdown", until, done: "Ask us about No setup fee" });
+    const late = Date.now() + 6 * 3600_000;
+    expect(overCountdowns([hero("Hello"), end(until, "It's over")], late)[1]).toMatchObject({ type: "text", body: "It's over" });
+    expect(overCountdowns([hero("Hello"), end(until)], late)).toHaveLength(1);
+    const old = await s.page({ blocks: [hero("Hello"), end(hours(-1), "Now: {{saved.this_months_offer}}"), { ...end(hours(-1)), id: "count2" } as Block] });
+    expect((await publicPage(old.slug))!.blocks.slice(1)).toEqual([{ id: "count1", type: "text", heading: "", body: "Now: No setup fee" }]);
   });
 });

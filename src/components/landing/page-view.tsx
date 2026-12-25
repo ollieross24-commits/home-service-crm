@@ -3,10 +3,11 @@ import { pageTokens, showsForm, videoEmbed, type Block, type PageField, type Pag
 import { formatPhone } from "@/lib/phone";
 import { cn } from "@/lib/utils";
 import { HEADLINE } from "./fonts";
+import { Countdown } from "./countdown";
 import { PageFormView } from "./page-form";
 import { BuyNow, type FormProduct, type FormTill } from "@/components/shop/order-form";
 
-export type ViewData = { kind: "page" | "form"; name: string; slug: string; blocks: Block[]; form: { fields: PageField[]; button: string; consent: string }; style: PageStyle; org: { name: string; phone: string | null; logoUrl: string | null }; /** What its buy sections sell. */ sells?: { till: FormTill; products: FormProduct[] } | null };
+export type ViewData = { kind: "page" | "form"; name: string; slug: string; blocks: Block[]; form: { fields: PageField[]; button: string; consent: string }; style: PageStyle; org: { name: string; phone: string | null; logoUrl: string | null; timezone: string }; /** What its buy sections sell. */ sells?: { till: FormTill; products: FormProduct[] } | null };
 
 const pic = (id: string) => `/api/page-image/${id}`;
 const wrap = "mx-auto w-full max-w-[1080px] px-5 @3xl:px-8";
@@ -181,6 +182,8 @@ export function PageView({ page, booking, preview }: { page: ViewData; booking?:
           </section>
         );
       }
+      case "countdown":
+        return b.until ? <Countdown until={b.until} timezone={page.org.timezone} done={b.done} face={h.face} heading={heading(b.heading)} className={cn(wrap, "py-10 @3xl:py-14")} preview={preview} /> : null;
       case "button":
         return b.url ? (
           <section className={cn(wrap, "py-6")}>

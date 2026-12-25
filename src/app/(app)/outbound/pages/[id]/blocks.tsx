@@ -9,13 +9,14 @@ import { Input, Select, Textarea } from "@/components/ui/input";
 import { BLOCK_INFO, BLOCK_TYPES, newBlock, type Block, type BlockType } from "@/lib/landing-pages";
 import { newId } from "@/lib/outbound-workflows";
 import { toSmallImage } from "@/lib/small-image";
+import { isoToLocalInput, localInputToIso } from "@/lib/tz-input";
 import { cn } from "@/lib/utils";
 import { addPageImageAction } from "../actions";
 
 type Named = { id: string; name: string };
 
 /** The page as a list of sections. Tap one to change its words. */
-export function BlockList({ blocks, onChange, bookings, products, readOnly }: { blocks: Block[]; onChange: (b: Block[]) => void; bookings: Named[]; products: Named[]; readOnly: boolean }) {
+export function BlockList({ blocks, onChange, bookings, products, tz, readOnly }: { tz: string; blocks: Block[]; onChange: (b: Block[]) => void; bookings: Named[]; products: Named[]; readOnly: boolean }) {
   const [open, setOpen] = useState<string | null>(blocks.length === 1 ? blocks[0].id : null);
   const move = (i: number, by: number) => {
     const n = [...blocks];
@@ -62,7 +63,7 @@ export function BlockList({ blocks, onChange, bookings, products, readOnly }: { 
             </div>
             {open === b.id && (
               <div className="space-y-3 border-t border-border px-3 py-3">
-                <BlockFields b={b} set={(x) => onChange(blocks.map((y) => (y.id === b.id ? x : y)))} bookings={bookings} products={products} />
+                <BlockFields tz={tz} b={b} set={(x) => onChange(blocks.map((y) => (y.id === b.id ? x : y)))} bookings={bookings} products={products} />
               </div>
             )}
           </li>
@@ -90,7 +91,23 @@ export function BlockList({ blocks, onChange, bookings, products, readOnly }: { 
 
 const gist = (b: Block): string => ("heading" in b && b.heading) || (b.type === "quote" ? b.body : b.type === "image" ? b.caption || b.alt : b.type === "video" ? b.url : b.type === "button" ? b.label : b.type === "text" ? b.body : "");
 
-function BlockFields({ b, set, bookings, products }: { b: Block; set: (b: Block) => void; bookings: Named[]; products: Named[] }) {
+/** Keeps what's typed as it is: halfway through a year it's still "0002", which isn't a moment yet. */
+function Moment({ id, value, tz, onChange }: { id: string; value: string; tz: string; onChange: (iso: string) => void }) {
+  const [text, setText] = useState(() => isoToLocalInput(value, tz));
+  return (
+    <Input
+      id={id}
+      type="datetime-local"
+      value={text}
+      onChange={(e) => {
+        setText(e.target.value);
+        onChange(/^20\d\d-/.test(e.target.value) ? (localInputToIso(e.target.value, tz) ?? "") : "");
+      }}
+    />
+  );
+}
+
+function BlockFields({ b, set, bookings, products, tz }: { tz: string; b: Block; set: (b: Block) => void; bookings: Named[]; products: Named[] }) {
   const id = `bk-${b.id}`;
   const input = (k: string, label: string, o: { max?: number; rows?: number; hint?: string; placeholder?: string } = {}) => {
     const value = String((b as unknown as Record<string, unknown>)[k] ?? "");
@@ -212,6 +229,16 @@ function BlockFields({ b, set, bookings, products }: { b: Block; set: (b: Block)
           </Field>
           {input("heading", "Heading", { hint: "Leave it empty to use the product's name." })}
           {input("body", "Under it", { rows: 3 })}
+        </>
+      );
+    case "countdown":
+      return (
+        <>
+          {input("heading", "Heading", { max: 160, placeholder: "No setup fee until the end of March" })}
+          <Field label="Ends" htmlFor={`${id}-until`} hint="Use a real deadline. It's the same for everybody and doesn't start over.">
+            <Moment id={`${id}-until`} value={b.until} tz={tz} onChange={(until) => set({ ...b, until })} />
+          </Field>
+          {input("done", "Once it's over", { rows: 2, max: 300, hint: "Leave it empty to hide the section then." })}
         </>
       );
     case "button":

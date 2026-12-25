@@ -57,7 +57,7 @@ export default async function PageEditorPage({ params, searchParams }: { params:
           listId: p?.listId ?? "",
           ownerId: p?.ownerId ?? "",
         }}
-        org={{ name: org.name, phone: org.phone, logoUrl: org.logoData ? `/api/logo/${org.id}` : org.logoUrl }}
+        org={{ name: org.name, phone: org.phone, logoUrl: org.logoData ? `/api/logo/${org.id}` : org.logoUrl, timezone: actor.timezone }}
         lists={lists.map((l) => ({ id: l.id, name: l.name }))}
         owners={owners}
         tags={tags.map((x) => x.tag)}

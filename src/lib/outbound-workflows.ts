@@ -11,15 +11,16 @@ import { prospectRules, type ProspectRule } from "./outbound-filters";
 
 // ---- What starts one ----
 
-export const TRIGGERS = ["added", "form", "tag", "untag", "call", "replied", "clicked", "booked", "canceled", "showed", "no_show", "deal_added", "deal_stage", "quiet", "won", "lost", "proposal_sent", "proposal_opened", "signed", "declined", "course_started", "course_finished", "bought", "left_order", "pay_failed", "sub_ended", "app", "report", "date", "manual"] as const;
+export const TRIGGERS = ["added", "form", "tag", "untag", "score", "call", "replied", "clicked", "booked", "canceled", "showed", "no_show", "deal_added", "deal_stage", "quiet", "won", "lost", "proposal_sent", "proposal_opened", "signed", "declined", "course_started", "course_finished", "bought", "left_order", "pay_failed", "sub_ended", "app", "report", "date", "manual"] as const;
 export type TriggerType = (typeof TRIGGERS)[number];
 /** `option` is what narrows it down: a tag, a call result, a link, a booking page, a stage, a course, a product, a date, or where they came from. */
-export type TriggerOption = "source" | "form" | "tag" | "outcome" | "link" | "booking" | "stage" | "course" | "product" | "app" | "date" | null;
+export type TriggerOption = "source" | "form" | "tag" | "outcome" | "link" | "booking" | "stage" | "course" | "product" | "app" | "date" | "score" | null;
 export const TRIGGER_INFO: Record<TriggerType, { label: string; event: string | null; option: TriggerOption; any: string }> = {
   added: { label: "A prospect is added", event: "outbound.prospect_added", option: "source", any: "From anywhere" },
   form: { label: "A form is filled in", event: "outbound.form", option: "form", any: "Any form or landing page" },
   tag: { label: "A tag is added", event: "outbound.tag_added", option: "tag", any: "Any tag" },
   untag: { label: "A tag is taken off", event: "outbound.tag_removed", option: "tag", any: "Any tag" },
+  score: { label: "Their score reaches a number", event: "outbound.score_changed", option: "score", any: "" },
   call: { label: "A call is logged", event: "outbound.call_logged", option: "outcome", any: "Any result" },
   replied: { label: "They reply", event: "outbound.replied", option: null, any: "" },
   clicked: { label: "They tap a trigger link", event: "outbound.clicked", option: "link", any: "Any link" },
@@ -73,6 +74,7 @@ export const TIMED: readonly TriggerType[] = ["quiet", "date"];
 
 export function triggerProblem(t: Trigger): string | null {
   if (t.type === "date" && !t.value) return "Choose which date starts it";
+  if (t.type === "score" && !(Number(t.value) >= 1)) return "Say which score starts it";
   if (t.type === "quiet" && !((t.days ?? 0) >= 1)) return "Say how many days a deal has to sit still";
   return null;
 }
@@ -93,8 +95,10 @@ type Payload = Record<string, unknown>;
 export function triggerMatches(t: Trigger, type: string, payload: Payload): boolean {
   const info = TRIGGER_INFO[t.type];
   if (!info.event || info.event !== type) return false;
-  const has: Record<Exclude<TriggerOption, null | "date">, unknown> = { source: sourceOf(payload.source), form: payload.formId, tag: payload.tag, outcome: payload.outcome, link: payload.linkId, booking: payload.typeId, stage: payload.stageId, course: payload.courseId, product: payload.productIds, app: payload.appId };
-  if (!info.option || info.option === "date" || !t.value) return true;
+  // Only on the way up, and only when it passes the number. Someone who is already above it doesn't start again.
+  if (t.type === "score") return Number(t.value) >= 1 && Number(payload.from) < Number(t.value) && Number(payload.to) >= Number(t.value);
+  const has: Record<Exclude<TriggerOption, null | "date" | "score">, unknown> = { source: sourceOf(payload.source), form: payload.formId, tag: payload.tag, outcome: payload.outcome, link: payload.linkId, booking: payload.typeId, stage: payload.stageId, course: payload.courseId, product: payload.productIds, app: payload.appId };
+  if (!info.option || info.option === "date" || info.option === "score" || !t.value) return true;
   // An order can hold several products, and any of them counts.
   if (info.option === "product") return Array.isArray(has.product) && has.product.includes(t.value);
   return info.option === "tag" ? String(has.tag ?? "").toLowerCase() === t.value.toLowerCase() : has[info.option] === t.value;

@@ -106,7 +106,7 @@ export function Builder({ id, on, start, here, runs, canEdit, tz, lists, owners,
             <fieldset disabled={!canEdit} className="space-y-3">
               <div className="grid gap-3 sm:grid-cols-2">
                 <Field label="Start when" htmlFor="wf-trigger">
-                  <Select id="wf-trigger" value={v.trigger.type} onChange={(e) => trigger({ type: e.target.value as Trigger["type"], value: "", days: e.target.value === "quiet" ? 7 : undefined, yearly: undefined })}>
+                  <Select id="wf-trigger" value={v.trigger.type} onChange={(e) => trigger({ type: e.target.value as Trigger["type"], value: e.target.value === "score" ? "50" : "", days: e.target.value === "quiet" ? 7 : undefined, yearly: undefined })}>
                     {TRIGGERS.map((t) => (
                       <option key={t} value={t}>
                         {TRIGGER_INFO[t].label}
@@ -114,7 +114,12 @@ export function Builder({ id, on, start, here, runs, canEdit, tz, lists, owners,
                     ))}
                   </Select>
                 </Field>
-                {info.option && (
+                {info.option === "score" && (
+                  <Field label="Score" htmlFor="wf-score">
+                    <Input id="wf-score" inputMode="numeric" className="w-24" value={v.trigger.value} onChange={(e) => trigger({ value: e.target.value.replace(/\D/g, "").replace(/^0+/, "").slice(0, 5) })} />
+                  </Field>
+                )}
+                {info.option && info.option !== "score" && (
                   <Field label={OPTION_LABEL[info.option]} htmlFor="wf-option">
                     <Select id="wf-option" value={v.trigger.value} onChange={(e) => trigger({ value: e.target.value, ...(e.target.value === CLOSE_DATE ? { yearly: undefined } : {}) })}>
                       <option value="">{info.any}</option>
@@ -136,6 +141,7 @@ export function Builder({ id, on, start, here, runs, canEdit, tz, lists, owners,
                   <p className="text-[13px] text-muted-foreground">Deals that are already past this when you turn it on don&apos;t start it. Tick those people on the Prospects page and add them yourself.</p>
                 </>
               )}
+              {v.trigger.type === "score" && <p className="text-[13px] text-muted-foreground">Starts when somebody goes from below this number to it or past it. Form answers and the step Change their score give points.</p>}
               {v.trigger.type === "date" && <DateRules t={v.trigger} onChange={trigger} onYearly={(yearly) => set({ trigger: { ...v.trigger, yearly }, ...(yearly ? { again: true } : {}) })} own={names.dates.length > 0} />}
               {v.trigger.type === "app" && !names.apps.length && (
                 <p className="text-[13px] text-muted-foreground">

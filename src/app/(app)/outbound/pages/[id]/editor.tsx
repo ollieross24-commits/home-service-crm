@@ -195,7 +195,7 @@ export function Editor({ id, live, savedSlug, start, base, tz, canEdit, org, lis
               <fieldset disabled={!canEdit} className="min-w-0">
                 {!isForm && (
                   <TabsContent value="content">
-                    <BlockList blocks={v.blocks} onChange={(blocks) => set({ blocks })} bookings={bookings} products={products} readOnly={!canEdit} />
+                    <BlockList blocks={v.blocks} onChange={(blocks) => set({ blocks })} bookings={bookings} products={products} tz={tz} readOnly={!canEdit} />
                     {canEdit && <SavedCodes saved={details} className="mt-5" />}
                   </TabsContent>
                 )}

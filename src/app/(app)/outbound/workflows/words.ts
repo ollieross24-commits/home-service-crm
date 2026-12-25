@@ -41,6 +41,7 @@ export function triggerOptions(t: Trigger["type"], n: Names, tags: string[] = []
 export function triggerText(t: Trigger, n: Names): string {
   const label = TRIGGER_INFO[t.type].label;
   const what = !t.value ? null : TRIGGER_INFO[t.type].option === "tag" ? t.value : triggerOptions(t.type, n).find((o) => o.value === t.value)?.label ?? "something that was deleted";
+  if (t.type === "score") return t.value ? `Their score reaches ${t.value}` : label;
   const days = Math.abs(t.days ?? 0);
   const count = `${days} day${days === 1 ? "" : "s"}`;
   if (t.type === "quiet") return `A deal sits still for ${count}${what ? `: ${what}` : ""}`;
