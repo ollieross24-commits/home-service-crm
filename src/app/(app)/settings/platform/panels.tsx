@@ -8,7 +8,7 @@ import { DnsRecords, type DnsRecord } from "@/components/dns-records";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { switchBusinessAction } from "@/app/businesses/actions";
-import { addEmailDomainAction, connectEmailAction, createDemoAction, deleteDemoAction, disconnectEmailAction, sendTestEmailAction, setUpBillingAction, testRepliesAction, turnOffRepliesAction, turnOnRepliesAction } from "./actions";
+import { addEmailDomainAction, connectEmailAction, createDemoAction, deleteDemoAction, disconnectEmailAction, sendTestEmailAction, setUpBillingAction, stopWatchingEmailsAction, testRepliesAction, turnOffRepliesAction, turnOnRepliesAction, watchEmailsAction } from "./actions";
 
 export function BillingSetup({ ready, mode, keyPresent, plans, savedAt }: { ready: boolean; mode: string; keyPresent: boolean; plans: { name: string; people: string; price: string }[]; savedAt: string | null }) {
   return (
@@ -118,6 +118,37 @@ export function SharedEmail({ connected, from, fromEnv, domains, gmail }: { conn
   );
 }
 
+export function EmailProblems({ canSend, on, replies }: { canSend: boolean; on: boolean; replies: boolean }) {
+  return (
+    <Card>
+      <CardHeader
+        title="Emails that come back"
+        description="Squall stops emailing an address that doesn't work, or somebody who marked an email as spam. That keeps your emails, and those of every business on Squall, out of spam folders."
+        actions={on ? <Badge tone="success">On</Badge> : <Badge tone={canSend ? "warning" : "neutral"}>Off</Badge>}
+      />
+      <CardBody className="space-y-3 text-[13.5px]">
+        {!canSend ? (
+          <p className="text-muted-foreground">Connect Resend above first. It&apos;s the one that notices.</p>
+        ) : (
+          <>
+            {!on && <p>This sets up a connection in your Resend account. It uses the one webhook that Resend&apos;s free plan covers, together with email replies, and needs a key with Full access.</p>}
+            {on ? (
+              !replies && (
+                <RunButton run={stopWatchingEmailsAction} variant="secondary" confirm="Turn this off? Squall will keep emailing addresses that don't work.">
+                  Turn off
+                </RunButton>
+              )
+            ) : (
+              <RunButton run={watchEmailsAction}>Turn on</RunButton>
+            )}
+          </>
+        )}
+        <p className="text-[12.5px] text-muted-foreground">Businesses that send from their own Gmail aren&apos;t covered. Those notices land in their Gmail inbox.</p>
+      </CardBody>
+    </Card>
+  );
+}
+
 /** Looks for the test email every few seconds, for as long as somebody is likely to be watching. */
 function useWaiting(waiting: boolean) {
   const router = useRouter();
@@ -182,7 +213,7 @@ export function EmailReplies({ canSend, state }: { canSend: boolean; state: { do
               <li>Under the button with three dots, choose Receiving address. Copy it and paste it here.</li>
             </ol>
             <TextField name="address" label="Receiving address" placeholder="anything@yourid.resend.app" autoComplete="off" spellCheck={false} required />
-            <p className="text-[12.5px] text-muted-foreground">Resend counts every email that comes in like one that goes out. Its free plan covers 100 a day and 3,000 a month together. When those are used up, Squall&apos;s own emails don&apos;t go out either until the next day or month. It also covers one webhook, which this uses.</p>
+            <p className="text-[12.5px] text-muted-foreground">Resend counts every email that comes in like one that goes out. Its free plan covers 100 a day and 3,000 a month together. When those are used up, Squall&apos;s own emails don&apos;t go out either until the next day or month. It also covers one webhook, which this shares with the notices about emails that come back.</p>
             <div className="flex justify-end">
               <SubmitButton>Turn on replies</SubmitButton>
             </div>

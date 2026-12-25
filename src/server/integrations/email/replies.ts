@@ -5,9 +5,9 @@ import { Resend } from "resend";
 import { systemDb } from "@/server/db/client";
 import { platformSettings } from "@/server/db/schema";
 import { senderOf } from "@/lib/email-reply";
-import { appUrl } from "@/lib/app-url";
 import { precondition } from "@/server/domain/_core/errors";
 import { clearPlatform, getPlatform, setPlatform } from "../credentials";
+import { connectHook, hookSettings } from "./hook";
 import { platformEmail, sendEmail } from "./index";
 import { emailLayout } from "./templates";
 
@@ -17,11 +17,10 @@ import { emailLayout } from "./templates";
  * can guess, so a copy of the answer finds its way to the right record. The business's own address stays first, so the
  * answer also lands in its mailbox like before.
  */
-export type ReplySettings = { domain: string; webhookId: string; at: string; /** Code of the test email that's on its way. */ check: string; /** When a test came back. Until then no email carries the address. */ checkedAt: string | null };
+export type ReplySettings = { domain: string; at: string; /** Code of the test email that's on its way. */ check: string; /** When a test came back. Until then no email carries the address. */ checkedAt: string | null };
 
 const KEY = "email_replies";
 const DOMAIN = /^(?!-)[a-z0-9-]+(\.[a-z0-9-]+)+$/;
-const hookUrl = () => `${appUrl()}/api/webhooks/email-replies`;
 const read = () => getPlatform<ReplySettings>(KEY).catch(() => null);
 
 export const replySettings = async (): Promise<ReplySettings | null> => (await read())?.value ?? null;
@@ -46,29 +45,20 @@ export async function newReplyAddress(): Promise<{ code: string; address: string
   return { code, address: address("reply", code, s.domain) };
 }
 
-const said = (m: string) => (/restricted|permission|not authorized/i.test(m) ? "This Resend key can only send emails. Connect a key with Full access first." : `Resend said: ${m}`);
-
-/** Our own webhooks in that account, so turning it on again never leaves a second one behind. */
-async function dropHooks(resend: Resend, id?: string) {
-  const all = await resend.webhooks.list();
-  for (const w of all.data?.data ?? []) if (w.id === id || w.endpoint === hookUrl()) await resend.webhooks.remove(w.id);
-}
-
 export async function turnOnReplies(typed: string): Promise<ReplySettings> {
   const p = await platformEmail();
   if (!p) throw precondition("Connect Resend first.");
   const domain = typed.trim().toLowerCase().replace(/^.*@/, "").replace(/[>\s]+$/, "");
   if (!DOMAIN.test(domain)) throw precondition("Paste the receiving address from Resend. It ends in .resend.app.");
-  const resend = new Resend(p.apiKey);
-  await dropHooks(resend, (await replySettings())?.webhookId);
-  const made = await resend.webhooks.create({ endpoint: hookUrl(), events: ["email.received"] });
-  if (made.error || !made.data) {
-    // The old one is gone by now, so nothing may keep saying that replies are on.
+  try {
+    await connectHook(true);
+  } catch (e) {
+    // The old connection is gone by now, so nothing may keep saying that replies are on.
     await clearPlatform(KEY);
-    throw precondition(said(made.error?.message ?? "couldn't set up the connection"));
+    throw e;
   }
-  const s: ReplySettings = { domain, webhookId: made.data.id, at: new Date().toISOString(), check: newCode(), checkedAt: null };
-  await setPlatform(KEY, s, made.data.signing_secret);
+  const s: ReplySettings = { domain, at: new Date().toISOString(), check: newCode(), checkedAt: null };
+  await setPlatform(KEY, s);
   return s;
 }
 
@@ -89,24 +79,10 @@ export async function testArrived(code: string): Promise<boolean> {
   return rows.length > 0;
 }
 
+/** Squall keeps hearing about emails that come back, so the connection itself stays. */
 export async function turnOffReplies() {
-  const [s, p] = [await replySettings(), await platformEmail()];
   await clearPlatform(KEY);
-  if (s && p) await dropHooks(new Resend(p.apiKey), s.webhookId).catch((e) => console.error(e));
-}
-
-export type ReplyEvent = { eventId: string; emailId: string; to: string[] };
-
-/** Checks that Resend really sent this. Null while replies are off, throws when the signature is wrong. */
-export async function readReplyEvent(raw: string, h: Headers): Promise<ReplyEvent | "ignored" | null> {
-  const s = await read();
-  if (!s?.secret) return null;
-  const eventId = h.get("svix-id") ?? "";
-  const ev = new Resend("re_unused").webhooks.verify({ payload: raw, headers: { id: eventId, timestamp: h.get("svix-timestamp") ?? "", signature: h.get("svix-signature") ?? "" }, webhookSecret: s.secret });
-  if (ev.type !== "email.received") return "ignored";
-  const list = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
-  // "received_for" is who it was delivered to. The code can be in there alone, when they put Squall's address in Bcc.
-  return { eventId, emailId: ev.data.email_id, to: [...list(ev.data.to), ...list(ev.data.cc), ...list(ev.data.received_for)] };
+  if ((await hookSettings())?.replies) await connectHook(false).catch((e) => console.error(e));
 }
 
 /** pass: that address really sent it. fail: its mail service says it didn't. unsure: many small businesses never set this up. */

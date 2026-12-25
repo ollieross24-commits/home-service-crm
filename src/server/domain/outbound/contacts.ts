@@ -31,6 +31,8 @@ const DATE = { lastCalledAt: P.lastCalledAt, createdAt: P.createdAt } as const;
 const like = (v: string) => `%${v.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 const hasOpenDeal = sql`exists (select 1 from outbound_deals d where d.prospect_id = "outbound_prospects"."id" and d.status = 'open')`;
 
+const emailFails = sql`exists (select 1 from email_problems b where b.organization_id = "outbound_prospects"."organization_id" and b.address = lower("outbound_prospects"."email") and b.cleared_at is null)`;
+
 /** One rule as SQL. A rule that makes no sense matches nobody, so a typo can never widen a bulk change. */
 export function ruleSql(r: ProspectRule): SQL {
   const NONE = sql`false`;
@@ -78,6 +80,7 @@ export function ruleSql(r: ProspectRule): SQL {
     return r.op === "within" ? sql`${col} >= ${at}` : r.op === "before" ? sql`${col} < ${at}` : NONE;
   }
   if (r.field === "openDeal") return r.op === "yes" ? hasOpenDeal : r.op === "no" ? sql`not ${hasOpenDeal}` : NONE;
+  if (r.field === "emailFails") return r.op === "yes" ? emailFails : r.op === "no" ? sql`not ${emailFails}` : NONE;
   if (r.field === "waiting") return r.op === "yes" ? sql`${P.waitingSince} is not null` : r.op === "no" ? sql`${P.waitingSince} is null` : NONE;
   if (r.field === "dnc") return r.op === "yes" ? sql`${P.dnc}` : r.op === "no" ? sql`not ${P.dnc}` : NONE;
   return NONE;

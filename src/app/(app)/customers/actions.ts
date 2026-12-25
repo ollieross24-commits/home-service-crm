@@ -1,7 +1,9 @@
 "use server";
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireActor } from "@/server/auth/context";
 import { addAddress, createCustomer, deleteCustomer, mergeCustomers, removeAddress, setCustomerArchived, updateAddress, updateCustomer } from "@/server/domain/customers";
+import { retryCustomerEmail } from "@/server/domain/email-problems";
 import { customerHubLink } from "@/server/domain/customers/hub";
 import { formObject, fromResult, safeAction } from "@/server/actions/run";
 import type { ActionState } from "@/lib/action-state";
@@ -57,6 +59,14 @@ export async function saveAddressAction(_: ActionState, fd: FormData): Promise<A
     const base = { label: o.label, line1: o.line1, line2: o.line2, city: o.city, province: o.province, postalCode: o.postalCode, accessNotes: o.accessNotes, isPrimary: o.isPrimary === true, ...pinFrom(o) } as never;
     const res = o.id ? await updateAddress(actor, { ...(base as object), id: String(o.id) } as never) : await addAddress(actor, { ...(base as object), customerId: String(o.customerId) } as never);
     return fromResult(res, "Address saved", `/customers/${o.customerId}`);
+  });
+}
+
+export async function retryCustomerEmailAction(id: string): Promise<ActionState> {
+  return safeAction(async () => {
+    await retryCustomerEmail(await requireActor(), id);
+    revalidatePath(`/customers/${id}`);
+    return { ok: true, message: "Emails can go there again", at: Date.now() };
   });
 }
 

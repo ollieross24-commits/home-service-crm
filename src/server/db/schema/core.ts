@@ -431,7 +431,31 @@ export const outboundEmails = pgTable(
     sentAt: tstz("sent_at"),
     createdAt: tstz("created_at").notNull().defaultNow(),
   },
-  (t) => [index("outbound_emails_org_idx").on(t.organizationId, t.createdAt)],
+  (t) => [index("outbound_emails_org_idx").on(t.organizationId, t.createdAt), index("outbound_emails_provider_idx").on(t.providerMessageId)],
+);
+
+/** Addresses emails can't go to: they come back, or the person marked one as spam. One row per address and business. */
+export const emailProblems = pgTable(
+  "email_problems",
+  {
+    id: id(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    /** Always lower case. */
+    address: text("address").notNull(),
+    /** bounced | spam */
+    kind: text("kind").notNull(),
+    /** In plain words, for the screen. */
+    reason: text("reason").notNull(),
+    at: tstz("at").notNull(),
+    /** How often it stopped working. Goes up when it comes back after somebody tried again. */
+    times: integer("times").notNull().default(1),
+    /** Somebody said to try again. */
+    clearedAt: tstz("cleared_at"),
+    ...timestamps(),
+  },
+  (t) => [uniqueIndex("email_problems_address_uq").on(t.organizationId, t.address)],
 );
 
 export const notifications = pgTable(

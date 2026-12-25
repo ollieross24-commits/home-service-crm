@@ -1,11 +1,14 @@
 import "server-only";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import nodemailer from "nodemailer";
 import { Resend } from "resend";
 import { systemDb } from "@/server/db/client";
 import { organizations, outboundEmails } from "@/server/db/schema";
 import { getConnection, getPlatform } from "../credentials";
+import { whyNot } from "@/lib/email-problems";
 import { gmailConnection, sendViaGmail } from "./gmail-oauth";
+import { EMAIL_TAG } from "./tag";
+import { badAddress } from "./problems";
 
 export type SendEmailInput = {
   organizationId: string | null;
@@ -132,6 +135,14 @@ export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult>
     return { id: row.id, status: "not_sent", error };
   }
 
+  // Emails about somebody's own Squall account always go: a sign-in link has no other way to reach them.
+  const bad = input.organizationId && !accountEmail(input.category) ? await badAddress(db, input.organizationId, input.to) : null;
+  if (bad) {
+    const error = `${whyNot(bad.kind)}, so it wasn't sent. ${bad.kind === "spam" ? "Call or text them instead." : "Check the address with them."}`;
+    await db.update(outboundEmails).set({ status: "failed", error }).where(eq(outboundEmails.id, row.id));
+    return { id: row.id, status: "failed", error };
+  }
+
   const provider = sender.transport.kind;
   try {
     // The business's own address stays first: a mail app that only uses one still reaches them.
@@ -139,7 +150,7 @@ export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult>
     const replyTo = input.alsoReplyTo ? [main ?? bare(sender.from), input.alsoReplyTo] : main ? [main] : undefined;
     let providerMessageId: string | null = null;
     if (sender.transport.kind === "resend") {
-      const res = await new Resend(sender.transport.apiKey).emails.send({ from: sender.from, to: input.to, subject: input.subject, html: input.html, text: input.text, replyTo, headers: input.headers, attachments: input.attachments?.map((a) => ({ filename: a.filename, content: a.content })) });
+      const res = await new Resend(sender.transport.apiKey).emails.send({ from: sender.from, to: input.to, subject: input.subject, html: input.html, text: input.text, replyTo, headers: input.headers, tags: [{ name: EMAIL_TAG, value: row.id }], attachments: input.attachments?.map((a) => ({ filename: a.filename, content: a.content })) });
       if (res.error) throw new Error(res.error.message);
       providerMessageId = res.data?.id ?? null;
     } else if (sender.transport.kind === "gmail_api") {
@@ -151,7 +162,8 @@ export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult>
     }
     await db
       .update(outboundEmails)
-      .set({ status: "sent", provider, providerMessageId, sentAt: new Date() })
+      // Resend can say that it came back before this line is reached.
+      .set({ status: sql`case when ${outboundEmails.status} = 'queued' then 'sent'::email_status else ${outboundEmails.status} end`, provider, providerMessageId, sentAt: new Date() })
       .where(eq(outboundEmails.id, row.id));
     return { id: row.id, status: "sent" };
   } catch (e) {

@@ -8,6 +8,7 @@ import { assertTheirs, countingEverybody, defineCommand, query } from "../_core/
 import { can, type Actor } from "../_core/actor";
 import { notFound, precondition } from "../_core/errors";
 import { moneyInput, optText } from "../_core/schemas";
+import { badAddress } from "@/server/integrations/email/problems";
 import { normalizePhone } from "@/lib/phone";
 import { OUTCOMES, STARTER_SCRIPTS, afterCall, callStats, bestHour, inCallingWindow, isConnect, localHour, timezoneForRegion, type Outcome, type Stage } from "@/lib/outbound";
 import { agencyQuery, assertAgency, assertList, getProspect } from "./gate";
@@ -293,7 +294,7 @@ export const prospectDetail = (actor: Actor, id: string) =>
   agencyQuery(actor, "leads.view", async (tx) => {
     const prospect = await getProspect(tx, actor, id);
     const org = actor.organizationId;
-    return { prospect, files: await prospectFiles(tx, org, id), people: await peopleOf(tx, org, [id]), messages: await prospectThread(tx, org, id), meetings: await prospectMeetings(tx, org, id), runs: await prospectRuns(tx, org, id), proposals: await prospectProposals(tx, actor, id), payRequests: await prospectRequests(tx, org, id), deals: await prospectDeals(tx, actor, id), timeline: await timeline(tx, org, id), tasks: await prospectTasks(tx, org, id), report: await prospectReport(tx, prospect), fields: await fieldsIn(tx, org) };
+    return { prospect, emailProblem: await badAddress(tx, org, prospect.email), files: await prospectFiles(tx, org, id), people: await peopleOf(tx, org, [id]), messages: await prospectThread(tx, org, id), meetings: await prospectMeetings(tx, org, id), runs: await prospectRuns(tx, org, id), proposals: await prospectProposals(tx, actor, id), payRequests: await prospectRequests(tx, org, id), deals: await prospectDeals(tx, actor, id), timeline: await timeline(tx, org, id), tasks: await prospectTasks(tx, org, id), report: await prospectReport(tx, prospect), fields: await fieldsIn(tx, org) };
   });
 
 /**

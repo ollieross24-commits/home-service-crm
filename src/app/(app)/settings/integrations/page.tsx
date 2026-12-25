@@ -126,7 +126,7 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
                   <TD className="max-w-72 truncate">{e.subject}</TD>
                   <TD>
                     <Badge tone={e.status === "sent" || e.status === "delivered" ? "success" : e.status === "not_sent" ? "warning" : e.status === "queued" ? "neutral" : "danger"} title={e.error ?? undefined}>
-                      {e.status === "not_sent" ? "Not sent" : e.status}
+                      {e.status === "not_sent" ? "Not sent" : e.status === "bounced" ? "came back" : e.status}
                     </Badge>
                   </TD>
                   <TD className="hidden text-muted-foreground md:table-cell">{formatDistanceToNow(e.createdAt, { addSuffix: true })}</TD>

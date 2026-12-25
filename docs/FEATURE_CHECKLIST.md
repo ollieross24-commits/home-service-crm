@@ -436,4 +436,5 @@ Maps every requirement in the Master Build Prompt to a status. Statuses: Not sta
 | OB52 | Outbound (agency only) | Numbers for each landing page and form: sources, phone or computer, how far people get, the pages after it, and links that name their source | Tested |
 | OB53 | Outbound (agency only) | Pictures inside emails, from the library, with a link behind them if wanted, in single, bulk, saved and workflow emails | Tested, not with real mail apps |
 | OB54 | Outbound (agency only) | Quizzes: a result for each number of points, with its own button and tag, the points shown if wanted, and counts per result | Tested |
+| OB55 | Email (every business) | Emails that come back or get marked as spam: the address is stopped, shown on the customer or prospect, counted in results and reports, and can be tried again | Tested, not with real Resend |
 | OB12 | AI drafts | Free reply drafts and prospect summaries through the business's own Cloudflare account | Tested |

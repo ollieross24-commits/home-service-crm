@@ -4,7 +4,8 @@ import { memberships, organizations, outboundMessages, outboundPeople, outboundP
 import { systemDb, withSystemTenant, type Tx } from "@/server/db/client";
 import { getConnection } from "@/server/integrations/credentials";
 import type { OrgEmailDomain } from "@/server/integrations/email";
-import { codeIn, fetchReply, testArrived, type ReplyEvent } from "@/server/integrations/email/replies";
+import type { ReplyEvent } from "@/server/integrations/email/hook";
+import { codeIn, fetchReply, testArrived } from "@/server/integrations/email/replies";
 import { scheduleEventProcessing } from "@/server/events/schedule";
 import { asksToStop, cleanLine, isAutomatic, newWords, sameSubject, textFromHtml } from "@/lib/email-reply";
 import { notifyAboutProspect } from "../notifications";

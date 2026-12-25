@@ -10,7 +10,8 @@ import { listDemoBusinesses } from "@/server/domain/platform";
 import { homeFor } from "@/lib/industries";
 import { setUpBilling } from "@/server/integrations/billing";
 import { addPlatformDomain, connectPlatformEmail, disconnectPlatformEmail } from "@/server/integrations/email/connect";
-import { testReplies, turnOffReplies, turnOnReplies } from "@/server/integrations/email/replies";
+import { connectHook, dropHook } from "@/server/integrations/email/hook";
+import { replySettings, testReplies, turnOffReplies, turnOnReplies } from "@/server/integrations/email/replies";
 import { appUrl } from "@/lib/app-url";
 import { sendEmail } from "@/server/integrations/email";
 import { emailLayout } from "@/server/integrations/email/templates";
@@ -99,6 +100,25 @@ export async function turnOffRepliesAction(): Promise<ActionState> {
     await turnOffReplies();
     revalidatePath(PATH);
     return ok("Replies are off. They still reach your own mailbox.");
+  });
+}
+
+export async function watchEmailsAction(): Promise<ActionState> {
+  return safeAction(async () => {
+    await requirePlatformOwner(await requireActor());
+    await connectHook(Boolean(await replySettings()));
+    revalidatePath(PATH);
+    return ok("Squall now hears about emails that come back");
+  });
+}
+
+export async function stopWatchingEmailsAction(): Promise<ActionState> {
+  return safeAction(async () => {
+    await requirePlatformOwner(await requireActor());
+    if (await replySettings()) return { ok: false, message: "Turn off email replies first. They use the same connection.", at: Date.now() };
+    await dropHook();
+    revalidatePath(PATH);
+    return ok("Turned off");
   });
 }
 

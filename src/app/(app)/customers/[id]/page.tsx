@@ -25,6 +25,8 @@ import { formatMoney } from "@/lib/money";
 import { formatPhone, toE164 } from "@/lib/phone";
 import { fmtTz } from "@/lib/tz-input";
 import { rebookWords } from "@/lib/rebook";
+import { EmailProblem } from "@/components/crm/email-problem";
+import { retryCustomerEmailAction } from "../actions";
 import { CustomerActions, AddressList, ShowInDueButton } from "./customer-client";
 import { ReferralCardsPanel } from "@/components/referral-cards/cards-panel";
 import { customerReferralCards } from "@/server/domain/referrals/cards";
@@ -62,6 +64,7 @@ export default async function CustomerPage({ params, searchParams }: { params: P
     <div className="space-y-5">
       {sp.merged && <Alert tone="success">Customers merged. All jobs, estimates, addresses and notes are now on this record.</Alert>}
       {c.archivedAt && <Alert tone="warning">This customer is archived. They don&apos;t appear in lists or searches.</Alert>}
+      {data.emailProblem && <EmailProblem problem={data.emailProblem} retry={can(actor, "customers.edit") ? retryCustomerEmailAction.bind(null, id) : undefined} />}
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div className="min-w-0">
           <p className="text-[13px] text-muted-foreground">
