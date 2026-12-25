@@ -247,6 +247,8 @@ export const convertLead = defineCommand({
     // An existing customer who came through someone's link is credited to that person, but never over a referrer already on file.
     if (input.existingCustomerId && lead.referredByCustomerId && lead.referredByCustomerId !== customerId)
       await tx.update(customers).set({ referredByCustomerId: lead.referredByCustomerId }).where(and(eq(customers.id, customerId!), eq(customers.organizationId, actor.organizationId), isNull(customers.referredByCustomerId)));
+    // Their first answer stays: somebody who comes back years later didn't find the business a second time.
+    if (lead.heardAbout) await tx.update(customers).set({ heardAbout: lead.heardAbout }).where(and(eq(customers.id, customerId!), eq(customers.organizationId, actor.organizationId), isNull(customers.heardAbout)));
     if (lead.marketingConsentAt)
       await tx.update(customers).set({ marketingConsentAt: lead.marketingConsentAt, marketingConsentSource: lead.marketingConsentSource }).where(and(eq(customers.id, customerId!), isNull(customers.marketingConsentAt)));
     const [won] = await tx.select({ id: leadStages.id }).from(leadStages).where(and(eq(leadStages.organizationId, actor.organizationId), eq(leadStages.kind, "won"))).orderBy(asc(leadStages.sortOrder)).limit(1);

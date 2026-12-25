@@ -13,6 +13,7 @@ import { notFound, type Result } from "../_core/errors";
 import { createLead } from "../leads";
 import { appUrl } from "@/lib/app-url";
 import { webUrl } from "../_core/schemas";
+import { AI_FIELDS, EMPTY_OFFER, heardField, heardSource, offerInput, readOpenAnswers } from "@/lib/ad-pages";
 
 export const FIELD_TYPES = ["text", "textarea", "email", "phone", "number", "date", "select", "checkboxes", "address", "photos"] as const;
 
@@ -21,7 +22,7 @@ export const MAX_FORM_PHOTOS = 6;
 const MAX_FORM_PHOTO_BYTES = 8 * 1024 * 1024;
 const PHOTO_EXT: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/heic": "heic" };
 export type FormPhoto = { fieldId: string; name: string; bytes: Uint8Array };
-export const FIELD_MAPS = ["fullName", "firstName", "lastName", "company", "email", "phone", "address", "city", "postalCode", "services", "message", "none"] as const;
+export const FIELD_MAPS = ["fullName", "firstName", "lastName", "company", "email", "phone", "address", "city", "postalCode", "services", "message", "heardAbout", "none"] as const;
 
 export function formUrls(publicId: string) {
   const base = appUrl();
@@ -44,6 +45,9 @@ const formInput = z
     name: z.string().trim().min(1, "Name the form").max(100),
     fields: z.array(fieldSchema).min(1, "Add at least one question").max(40),
     settings: z.object({
+      kind: z.enum(["landing", "ai"]).optional(),
+      offer: offerInput.optional(),
+      brief: z.string().trim().max(3000).optional(),
       title: z.string().max(120).optional(),
       intro: z.string().max(1000).optional(),
       submitLabel: z.string().max(40).optional(),
@@ -86,6 +90,20 @@ export const saveForm = defineCommand({
   },
 });
 
+/** The same page again for another offer or ad. It has its own address, so its leads are counted apart. */
+export const copyForm = defineCommand({
+  name: "forms.copy",
+  permission: "settings.manage",
+  input: z.object({ id: z.uuid() }),
+  run: async ({ tx, actor, emit }, input) => {
+    const [f] = await tx.select().from(webForms).where(and(eq(webForms.id, input.id), eq(webForms.organizationId, actor.organizationId)));
+    if (!f) throw notFound("Form");
+    const [r] = await tx.insert(webForms).values({ organizationId: actor.organizationId, name: `${f.name.slice(0, 93)} (copy)`, fields: f.fields, settings: f.settings, active: f.active, publicId: generateToken().slice(0, 16) }).returning({ id: webForms.id });
+    await emit({ type: "form.created", entityType: "web_form", entityId: r.id });
+    return r;
+  },
+});
+
 export const deleteForm = defineCommand({
   name: "forms.delete",
   permission: "settings.manage",
@@ -109,6 +127,20 @@ export async function defaultFormFields(actor: Actor): Promise<FormField[]> {
   ];
 }
 
+/** A landing page to start from. Ads get fewer questions: every extra one loses people. */
+export async function landingStart(actor: Actor): Promise<{ name: string; fields: FormField[]; settings: FormSettings }> {
+  const all = await defaultFormFields(actor);
+  const keep = all.filter((f) => ["name", "phone", "email", "address", "services"].includes(f.id)).map((f) => (f.id === "phone" ? { ...f, required: true } : f));
+  return {
+    name: "Ad landing page",
+    fields: [...keep, heardField()],
+    settings: { kind: "landing", offer: EMPTY_OFFER, title: "Get your free quote", submitLabel: "Get my quote", sourceKey: "website", askConsent: true, card: "shadow", density: "comfortable" },
+  };
+}
+
+/** A page somebody's own AI designs. The fields are the ones Squall fills in by itself; any other question is welcome. */
+export const aiStart = (): { name: string; fields: FormField[]; settings: FormSettings } => ({ name: "Page made by my AI", fields: AI_FIELDS, settings: { kind: "ai", sourceKey: "website", askConsent: true } });
+
 export async function listForms(actor: Actor) {
   return query(actor, "settings.view", (tx) =>
     tx
@@ -128,7 +160,8 @@ export async function getForm(actor: Actor, id: string) {
     const [f] = await tx.select().from(webForms).where(and(eq(webForms.id, id), eq(webForms.organizationId, actor.organizationId)));
     if (!f) throw notFound("Form");
     const subs = await tx.select({ s: formSubmissions, lead: leads.displayName }).from(formSubmissions).leftJoin(leads, eq(leads.id, formSubmissions.leadId)).where(eq(formSubmissions.formId, id)).orderBy(desc(formSubmissions.createdAt)).limit(50);
-    return { form: f, submissions: subs };
+    const [o] = await tx.select({ phone: organizations.phone }).from(organizations).where(eq(organizations.id, actor.organizationId));
+    return { form: f, submissions: subs, orgPhone: o?.phone ?? null };
   });
 }
 
@@ -157,6 +190,9 @@ export function adSource(utmSource: string, pageUrl?: string | null): "facebook"
   return null;
 }
 
+/** The most a lead's own fields hold. */
+const FITS: Partial<Record<FormField["mapTo"], number>> = { firstName: 80, lastName: 80, company: 120, phone: 40, city: 80 };
+
 const str = (v: unknown) => (Array.isArray(v) ? v.map(String).join(", ") : v == null ? "" : String(v)).trim();
 const arr = (v: unknown) => (Array.isArray(v) ? v.map(String) : v == null || v === "" ? [] : String(v).split(/\s*,\s*/)).map((x) => x.trim()).filter(Boolean);
 
@@ -166,10 +202,12 @@ export type SubmitMeta = { ip: string | null; pageUrl?: string | null; referrer?
  * Turns one website submission into a lead. Works for the hosted/embedded form and for plain HTML forms on any
  * site that post here. Field values are matched by the question's id (or its label). Spam: honeypot + per-IP limit.
  */
-export async function submitForm(publicId: string, data: Record<string, unknown>, meta: SubmitMeta, photos: FormPhoto[] = []): Promise<Result<{ leadId: string | null; successMessage: string; redirectUrl: string | null }>> {
+export async function submitForm(publicId: string, sent: Record<string, unknown>, meta: SubmitMeta, photos: FormPhoto[] = []): Promise<Result<{ leadId: string | null; successMessage: string; redirectUrl: string | null }>> {
   const form = await getPublicForm(publicId);
   if (!form) return { ok: false, error: { code: "NOT_FOUND", message: "This form isn't accepting responses." } };
   const ok = (leadId: string | null) => ({ ok: true as const, data: { leadId, successMessage: form.settings.successMessage || "Thanks! We got your request and will be in touch shortly.", redirectUrl: form.settings.redirectUrl || null } });
+  const open = form.settings.kind === "ai";
+  const { data, extra } = open ? readOpenAnswers(sent) : { data: sent, extra: [] };
   if (str(data._gotcha) || str(data.website_url)) return ok(null); // bots fill hidden fields
   const value = (f: FormField) => data[f.id] ?? data[f.label];
   const errors: Record<string, string[]> = {};
@@ -202,6 +240,7 @@ export async function submitForm(publicId: string, data: Record<string, unknown>
 
   const db = systemDb();
   const [row] = await db.select({ f: webForms, org: organizations }).from(webForms).innerJoin(organizations, eq(organizations.id, webForms.organizationId)).where(eq(webForms.publicId, publicId));
+  let heard: string | null = null;
   const lead: Record<string, unknown> = { servicesInterested: [] as string[] };
   const notes: string[] = [];
   const answers: Record<string, string | string[]> = {};
@@ -212,15 +251,15 @@ export async function submitForm(publicId: string, data: Record<string, unknown>
       continue;
     }
     const raw = value(f);
-    const v = f.type === "checkboxes" ? arr(raw) : str(raw);
+    const v = f.type === "checkboxes" || (open && f.mapTo === "services") ? arr(raw) : str(raw);
     if (Array.isArray(v) ? !v.length : !v) continue;
     answers[f.id] = v;
     const text = Array.isArray(v) ? v.join(", ") : v;
     switch (f.mapTo) {
       case "fullName": {
         const [first, ...rest] = text.split(/\s+/);
-        lead.firstName = first;
-        lead.lastName = rest.join(" ") || null;
+        lead.firstName = first.slice(0, 80);
+        lead.lastName = rest.join(" ").slice(0, 80) || null;
         break;
       }
       case "services":
@@ -232,15 +271,32 @@ export async function submitForm(publicId: string, data: Record<string, unknown>
       case "message":
         notes.unshift(text);
         break;
+      case "heardAbout":
+        heard = text.replace(/\s+/g, " ").slice(0, 200);
+        break;
       case "none":
         notes.push(`${f.label}: ${text}`);
         break;
       default:
+        // Something that doesn't fit its place, like a whole sentence under Town, is kept in the notes. It never costs the lead.
+        if (text.length > (FITS[f.mapTo] ?? 200)) {
+          notes.push(`${f.label}: ${text}`);
+          break;
+        }
         lead[{ firstName: "firstName", lastName: "lastName", company: "companyName", email: "email", phone: "phone", city: "city", postalCode: "postalCode" }[f.mapTo]] = text;
     }
   }
+  for (const x of extra) {
+    answers[x.label] = x.answer;
+    notes.push(`${x.label}: ${x.answer}`);
+  }
   const utm = (k: string) => str(data[`utm_${k}`]) || (meta.pageUrl ? (() => { try { return new URL(meta.pageUrl!).searchParams.get(`utm_${k}`) ?? ""; } catch { return ""; } })() : "");
-  const [src] = await db.select({ id: leadSources.id }).from(leadSources).where(and(eq(leadSources.organizationId, row.org.id), eq(leadSources.key, adSource(utm("source"), meta.pageUrl) ?? (form.settings.sourceKey || "website"))));
+  const sources = await db.select({ id: leadSources.id, key: leadSources.key, name: leadSources.name }).from(leadSources).where(eq(leadSources.organizationId, row.org.id));
+  // What brought them is known for sure when they tapped an ad, or when the owner said where this form is used.
+  // Otherwise their own answer is better than "website".
+  const usual = form.settings.sourceKey || "website";
+  const ad = adSource(utm("source"), meta.pageUrl);
+  const src = (ad && sources.find((s) => s.key === ad)) || (!ad && usual === "website" && heard ? heardSource(heard, sources) : null) || sources.find((s) => s.key === usual);
   const consent = form.settings.askConsent && ["on", "true", "yes", "1"].includes(str(data._consent || data.marketingConsent).toLowerCase());
   const r = await createLead(systemActor(row.org), {
     ...lead,
@@ -253,6 +309,7 @@ export async function submitForm(publicId: string, data: Record<string, unknown>
     allowDuplicate: true,
   } as never);
   if (!r.ok) return { ok: false, error: { ...r.error, message: r.error.code === "VALIDATION" ? "Please check your details." : r.error.message } };
+  if (heard) await db.update(leads).set({ heardAbout: heard }).where(eq(leads.id, r.data.id));
   if (consent) await db.update(leads).set({ marketingConsentAt: new Date(), marketingConsentSource: `Website form: ${form.name}` }).where(eq(leads.id, r.data.id));
   await db.insert(formSubmissions).values({ organizationId: row.org.id, formId: row.f.id, leadId: r.data.id, data: answers, pageUrl: meta.pageUrl?.slice(0, 500) ?? null, referrer: meta.referrer?.slice(0, 500) ?? null });
   // The lead is saved first so a storage hiccup never loses the request; photos that fail are logged and skipped.

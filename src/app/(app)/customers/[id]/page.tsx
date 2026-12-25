@@ -361,6 +361,7 @@ export default async function CustomerPage({ params, searchParams }: { params: P
               <Detail label="Appointment texts" value={c.smsOptIn ? "Yes" : "No"} />
               <Detail label="Job emails" value={c.emailOptIn ? "Yes" : "No"} />
               <Detail label="Marketing consent" value={c.marketingConsentAt ? `Yes · ${fmtTz(c.marketingConsentAt, tz, "MMM d, yyyy")}` : "No"} />
+              {c.heardAbout && <Detail label="Heard about you from" value={c.heardAbout} />}
               {data.referredBy && <Detail label="Referred by" value={<Link className="text-primary hover:underline" href={`/customers/${data.referredBy.id}`}>{data.referredBy.name}</Link>} />}
               {fields.map((f) => (
                 <Detail key={f.key} label={f.label} value={formatCustom((c.customFields as Record<string, unknown>)[f.key])} />

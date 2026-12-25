@@ -112,6 +112,25 @@ export const FORM_CSS = `
 .sqf .sqf-note{margin:6px 0 0;font-size:12.5px;color:var(--sqf-muted)}
 .sqf .sqf-fine{margin-top:10px;font-size:12px;color:var(--sqf-muted);text-align:center}
 @media (min-width:560px){.sqf .sqf-grid{grid-template-columns:1fr 1fr}.sqf .sqf-wide{grid-column:1/-1}.sqf .sqf-photos{grid-template-columns:repeat(4,1fr)}}
+.sqo{container-type:inline-size;font-family:var(--sqf-font);font-size:var(--sqf-fs,15px);line-height:1.5}
+.sqo *{box-sizing:border-box}
+.sqo-in{display:grid;gap:24px;grid-template-areas:"head" "form" "rest"}
+.sqo-head{grid-area:head;min-width:0}
+.sqo-rest{grid-area:rest;min-width:0;display:grid;gap:20px;align-content:start}
+.sqo-rest:empty{display:none}
+.sqo-form{grid-area:form;min-width:0}
+.sqo h2{margin:0;font:inherit;font-size:clamp(28px,8cqi,38px);font-weight:700;line-height:1.1;letter-spacing:-.02em;text-wrap:balance;overflow-wrap:anywhere}
+.sqo .sqo-detail{margin:12px 0 0;font-size:1.2em;max-width:36em;text-wrap:pretty}
+.sqo ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.sqo li{display:grid;grid-template-columns:22px 1fr;gap:10px;font-size:1.07em}
+.sqo li svg{width:22px;height:22px;color:var(--sqf-accent)}
+.sqo img{display:block;width:100%;aspect-ratio:3/2;object-fit:cover;border-radius:calc(var(--sqf-radius) + 4px)}
+.sqo p{margin:0}
+.sqo h3{margin-bottom:14px}
+.sqo p.sqf-q{font-weight:550;font-size:.93em;margin-bottom:6px}
+.sqo .sqo-call a{color:inherit;font-weight:600;text-underline-offset:3px}
+.sqo .sqo-terms{font-size:.87em;opacity:.8;max-width:48em}
+@container (min-width:760px){.sqo-in{gap:28px 48px;grid-template-columns:minmax(0,1.1fr) minmax(340px,.9fr);grid-template-rows:auto 1fr;grid-template-areas:"head form" "rest form"}.sqo h2{font-size:clamp(38px,4.6cqi,54px)}.sqo-form .sqf-grid{grid-template-columns:1fr}}
 `;
 
 /** The window a form opens in over somebody's website. On a phone it comes up from the bottom. */

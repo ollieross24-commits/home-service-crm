@@ -104,6 +104,22 @@ export function GET(req: Request) {
     else{var t={email:"email",phone:"tel",number:"number",date:"date"}[f.type]||"text";input=h("input",{id:id,name:f.id,type:t,required:f.required,placeholder:f.placeholder||null,autocomplete:{email:"email",phone:"tel",address:"street-address"}[f.type]||(/name/i.test(f.label)?"name":null)});}
     return h("div",{"class":wide?"sqf-wide":null,"data-q":f.id},[label,input,h("div",{"class":"sqf-err",role:"alert"})]);
   }
+  var CHECK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
+  // The offer of a landing page. It takes its colour from the page it stands on; only the form has a card of its own.
+  function offerBox(o,d,wrap){
+    var head=h("div",{"class":"sqo-head"},[o.headline?h("h2",{text:o.headline}):null,o.detail?h("p",{"class":"sqo-detail",text:o.detail}):null]);
+    var rest=h("div",{"class":"sqo-rest"});
+    if(o.points&&o.points.length)rest.appendChild(h("ul",{role:"list"},o.points.map(function(p){var li=h("li",{});li.innerHTML=CHECK;li.appendChild(h("span",{text:p}));return li;})));
+    if(/^https:\\/\\//i.test(o.image||""))rest.appendChild(h("img",{src:o.image,alt:o.imageAlt||""}));
+    if(o.phone)rest.appendChild(h("p",{"class":"sqo-call"},[document.createTextNode("Rather talk? Call "),h("a",{href:"tel:"+o.phone.replace(/[^+0-9]/g,""),text:o.phone})]));
+    if(o.terms)rest.appendChild(h("p",{"class":"sqo-terms",text:o.terms}));
+    return h("div",{"class":"sqo",style:vars(d)},[h("div",{"class":"sqo-in"},[head,h("div",{"class":"sqo-form"},[wrap]),rest])]);
+  }
+  // A landing page is there for its ad, so the ad's own pixel or tag on this website hears about the lead.
+  function tellAds(){
+    try{if(window.fbq)window.fbq("track","Lead")}catch(e){}
+    try{if(window.gtag)window.gtag("event","generate_lead")}catch(e){}
+  }
   function render(el,id,data,n){
     var root=el.attachShadow?el.attachShadow({mode:"open"}):el;
     var style=h("style",{});style.textContent=CSS;root.appendChild(style);
@@ -120,10 +136,10 @@ export function GET(req: Request) {
     var btn=h("button",{type:"submit",text:data.submitLabel||"Send"});form.appendChild(btn);
     var msg=h("div",{"class":"sqf-err",role:"alert"});form.appendChild(msg);
     if(data.popup)wrap.setAttribute("data-popup",data.title?"titled":"plain");
-    wrap.appendChild(form);root.appendChild(wrap);
+    wrap.appendChild(form);root.appendChild(data.offer&&!data.popup?offerBox(data.offer,d,wrap):wrap);
     form.addEventListener("submit",function(ev){
       ev.preventDefault();msg.textContent="";
-      var out={_page:location.href};var bad=null;
+      var out={_page:el.getAttribute("data-page")||location.href};var bad=null;
       [].forEach.call(root.querySelectorAll("[data-q] .sqf-err"),function(x){x.textContent=""});
       var pics=[];
       data.fields.forEach(function(f){
@@ -155,8 +171,15 @@ export function GET(req: Request) {
         .then(function(r){
           if(r.ok){
             if(data.popup)data.popup();
-            if(r.redirectUrl&&/^https?:\\/\\//.test(r.redirectUrl)){window.location.href=r.redirectUrl;return;}
+            if(data.offer)tellAds();
+            if(r.redirectUrl&&/^https?:\\/\\//.test(r.redirectUrl)){
+              if(window.parent!==window&&el.hasAttribute("data-framed"))window.parent.postMessage({type:"crm-form-redirect",form:id,url:r.redirectUrl},"*");
+              // The pixel gets a moment to send the lead before the page goes away.
+              else setTimeout(function(){window.location.href=r.redirectUrl},data.offer&&(window.fbq||window.gtag)?400:0);
+              return;
+            }
             wrap.innerHTML="";var done=h("div",{"class":"sqf-done",role:"status"});done.innerHTML=TICK;done.appendChild(h("p",{text:r.message||"Thanks! We'll be in touch."}));wrap.appendChild(done);
+            if(data.offer&&wrap.getBoundingClientRect().top<0)wrap.scrollIntoView({block:"center"});
             try{el.dispatchEvent(new CustomEvent("squall:submitted",{bubbles:true}))}catch(e){}
           }else{
             var fe=r.fieldErrors||{};Object.keys(fe).forEach(function(k){var q=root.querySelector('[data-q="'+k+'"] .sqf-err');if(q)q.textContent=fe[k][0]});
