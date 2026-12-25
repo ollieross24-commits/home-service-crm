@@ -60,6 +60,7 @@ export * from "./reports";
 export * from "./report-mail";
 export * from "./apps";
 export * from "./ads";
+export * from "./waitlist";
 export * from "./site-checks";
 export { checkAddress, recheckSites, removeSite, saveSite, yourAddress, type SiteState, type YourAddress } from "./sites";
 export * from "./shop";

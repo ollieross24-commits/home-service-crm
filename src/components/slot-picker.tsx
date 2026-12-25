@@ -5,14 +5,14 @@ import { Button } from "@/components/ui/button";
 import { dayKey } from "@/lib/booking-slots";
 import { cn } from "@/lib/utils";
 
-/** A free time with how many places it has left, for a group. */
+/** A free time with how many places it has left, for a group. None left means they can join the waitlist. */
 export type Place = { at: string; left: number | null };
 
 /**
  * A month of days, then the free times on the chosen day. `load` returns every free start between two moments; days
  * are grouped in the time zone of the person looking, so a late call never lands on the wrong date.
  */
-export function SlotPicker({ load, timezone, value, onPick, horizonDays = 60, start }: { load: (from: string, to: string) => Promise<(string | Place)[]>; timezone: string; value: string | null; onPick: (iso: string) => void; horizonDays?: number; /** Opens on this date's month: when the meeting is now. */ start?: string }) {
+export function SlotPicker({ load, timezone, value, onPick, horizonDays = 60, start }: { load: (from: string, to: string) => Promise<(string | Place)[]>; timezone: string; value: string | null; onPick: (iso: string, left: number | null) => void; horizonDays?: number; /** Opens on this date's month: when the meeting is now. */ start?: string }) {
   const today = dayKey(new Date(), timezone);
   const [first] = useState(() => (start ? dayKey(new Date(start), timezone) : today));
   const [month, setMonth] = useState((first > today ? first : today).slice(0, 7));
@@ -44,7 +44,9 @@ export function SlotPicker({ load, timezone, value, onPick, horizonDays = 60, st
       // Nothing left this month: open the next one instead of an empty grid.
       if (Array.isArray(r) && !r.length && month === today.slice(0, 7) && month < last) setMonth(shift(1));
       else if (Array.isArray(r) && r.length) {
-        const open = r.map((s) => dayKey(new Date(s.at), timezone));
+        // A day with a free place first, and one with only a waitlist when there's nothing else.
+        const free = r.filter((s) => s.left !== 0);
+        const open = (free.length ? free : r).map((s) => dayKey(new Date(s.at), timezone));
         setDay((d) => d ?? (open.includes(first) ? first : open[0]));
       }
     });
@@ -93,15 +95,16 @@ export function SlotPicker({ load, timezone, value, onPick, horizonDays = 60, st
           {Array.from({ length: count }, (_, i) => {
             const d = `${month}-${String(i + 1).padStart(2, "0")}`;
             const open = byDay.has(d);
+            const full = open && byDay.get(d)!.every((s) => s.left === 0);
             return (
               <button
                 key={d}
                 type="button"
                 disabled={!open}
                 aria-pressed={d === day}
-                aria-label={`${label(d, { weekday: "long", month: "long", day: "numeric" })}${open ? "" : ", no times"}`}
+                aria-label={`${label(d, { weekday: "long", month: "long", day: "numeric" })}${full ? ", full" : open ? "" : ", no times"}`}
                 onClick={() => setDay(d)}
-                className={cn("mx-auto grid size-10 place-items-center rounded-lg text-[14px] tabular-nums transition-colors", open ? "bg-primary-soft font-medium text-primary-soft-foreground hover:bg-primary hover:text-primary-foreground" : "text-muted-foreground/50", d === day && "bg-primary text-primary-foreground")}
+                className={cn("mx-auto grid size-10 place-items-center rounded-lg text-[14px] tabular-nums transition-colors", full ? "border border-border-strong text-muted-foreground hover:border-primary" : open ? "bg-primary-soft font-medium text-primary-soft-foreground hover:bg-primary hover:text-primary-foreground" : "text-muted-foreground/50", d === day && "border-primary bg-primary text-primary-foreground")}
               >
                 {i + 1}
               </button>
@@ -128,9 +131,9 @@ export function SlotPicker({ load, timezone, value, onPick, horizonDays = 60, st
             <p className="mb-2 text-[14px] font-medium">{label(day!, { weekday: "long", month: "short", day: "numeric" })}</p>
             <div className="grid max-h-72 grid-cols-3 gap-2 overflow-y-auto pr-1 sm:grid-cols-1" role="group" aria-label="Free times">
               {times.map(({ at, left }) => (
-                <button key={at} type="button" aria-pressed={at === value} onClick={() => onPick(at)} className={cn(left === null ? "h-10" : "h-13", "rounded-lg border border-border-strong text-[14px] tabular-nums transition-colors hover:border-primary", at === value && "border-primary bg-primary text-primary-foreground")}>
+                <button key={at} type="button" aria-pressed={at === value} onClick={() => onPick(at, left)} className={cn(left === null ? "h-10" : "h-13", "rounded-lg border border-border-strong text-[14px] tabular-nums transition-colors hover:border-primary", at === value && "border-primary bg-primary text-primary-foreground")}>
                   {new Intl.DateTimeFormat("en", { hour: "numeric", minute: "2-digit", timeZone: timezone }).format(new Date(at))}
-                  {left !== null && <span className={cn("block text-[12px]", at !== value && "text-muted-foreground")}>{left === 1 ? "1 place left" : `${left} places left`}</span>}
+                  {left !== null && <span className={cn("block text-[12px]", at !== value && "text-muted-foreground")}>{left === 0 ? "Full, waitlist" : left === 1 ? "1 place left" : `${left} places left`}</span>}
                 </button>
               ))}
             </div>

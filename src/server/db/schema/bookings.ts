@@ -41,6 +41,8 @@ export const outboundBookingTypes = pgTable(
     dailyMax: integer("daily_max"),
     /** How many people fit in one time. Above 1 they all come to the same meeting. */
     seats: integer("seats").notNull().default(1),
+    /** Groups only: a time that's full stays on the page, and people can wait for a place. */
+    waitlist: boolean("waitlist").notNull().default(false),
     questions: jsonb("questions").$type<Question[]>().notNull().default([]),
     reminders: jsonb("reminders").$type<Reminder[]>().notNull().default([]),
     /** Before tax. Above 0 it's paid by card before the time is theirs. */
@@ -99,6 +101,32 @@ export const outboundBookings = pgTable(
     ...timestamps(),
   },
   (t) => [index("outbound_bookings_org_idx").on(t.organizationId, t.startsAt), index("outbound_bookings_host_idx").on(t.hostId, t.startsAt), index("outbound_bookings_prospect_idx").on(t.prospectId), index("outbound_bookings_slot_idx").on(t.slot), index("outbound_bookings_with_idx").on(t.withId), index("outbound_bookings_series_idx").on(t.seriesId)],
+);
+
+/** Somebody waiting for a place at a time that was full. Kept afterwards, so the link in their email still says what came of it. */
+export const outboundWaitlist = pgTable(
+  "outbound_waitlist",
+  {
+    id: id(),
+    organizationId: org(),
+    typeId: uuid("type_id")
+      .notNull()
+      .references(() => outboundBookingTypes.id, { onDelete: "cascade" }),
+    prospectId: uuid("prospect_id")
+      .notNull()
+      .references(() => outboundProspects.id, { onDelete: "cascade" }),
+    startsAt: tstz("starts_at").notNull(),
+    /** The time zone they looked in, for the times in their emails. */
+    timezone: text("timezone").notNull(),
+    /** When they heard about the place that's open now. Empty again once it's taken, so they hear about the next one. */
+    toldAt: tstz("told_at"),
+    /** How often they heard about one, so a place that keeps opening and closing doesn't fill their inbox. */
+    told: integer("told").notNull().default(0),
+    /** Empty while they wait. */
+    ended: text("ended").$type<"booked" | "left" | "removed" | "canceled">(),
+    ...timestamps(),
+  },
+  (t) => [index("outbound_waitlist_time_idx").on(t.typeId, t.startsAt), index("outbound_waitlist_org_idx").on(t.organizationId, t.startsAt), index("outbound_waitlist_prospect_idx").on(t.prospectId)],
 );
 
 /**

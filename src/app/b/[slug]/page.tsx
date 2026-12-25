@@ -3,10 +3,10 @@ import Image from "next/image";
 import { notFound } from "next/navigation";
 import { MEET_HOW, type MeetHow } from "@/lib/booking-slots";
 import { CantPay, PriceLine } from "@/components/booking-price";
-import { publicBookingPage } from "@/server/domain/outbound/bookings";
+import { publicBookingPage, publicPlaces } from "@/server/domain/outbound/bookings";
 import { BookingFlow } from "./booking-flow";
 
-type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ p?: string }> };
+type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ p?: string; at?: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const f = await publicBookingPage((await params).slug);
@@ -15,9 +15,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function BookingPage({ params, searchParams }: Props) {
   const { slug } = await params;
-  const { p } = await searchParams;
+  const { p, at } = await searchParams;
   const f = await publicBookingPage(slug, p);
   if (!f) notFound();
+  // A link to one time, from the waitlist email. Somebody else can have it by now.
+  const when = typeof at === "string" && /^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(at) ? new Date(at) : null;
+  const asked = when && !Number.isNaN(when.getTime()) ? ((await publicPlaces(slug, when.toISOString(), new Date(when.getTime() + 60_000).toISOString())).find((x) => x.at === when.toISOString()) ?? "gone") : null;
   return (
     <main className="mx-auto min-h-dvh max-w-3xl px-5 py-8 sm:py-14">
       <header className="mb-8">
@@ -35,7 +38,7 @@ export default async function BookingPage({ params, searchParams }: Props) {
       {f.price && !f.price.open ? (
         <CantPay org={f.org} />
       ) : (
-        <BookingFlow type={f.type} price={f.price} orgName={f.org.name} orgTimezone={f.org.timezone} known={f.known} prospect={f.known ? p! : null} />
+        <BookingFlow type={f.type} price={f.price} orgName={f.org.name} orgTimezone={f.org.timezone} known={f.known} prospect={f.known ? p! : null} asked={asked} />
       )}
     </main>
   );

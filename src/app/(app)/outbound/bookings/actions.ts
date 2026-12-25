@@ -65,6 +65,12 @@ export async function cancelGroupAction(id: string, reason: string, close: boole
     return done(people === 1 ? "Meeting canceled. 1 person is told" : `Meeting canceled. ${people} people are told`);
   });
 }
+export async function removeWaitingAction(id: string, prospectId: string): Promise<ActionState> {
+  return safeAction(async () => {
+    await o.removeWaiting.orThrow(await requireActor(), { id: String(id) });
+    return done("Taken off the waitlist", String(prospectId));
+  });
+}
 export async function finishGroupAction(id: string): Promise<ActionState> {
   return safeAction(async () => {
     const { people } = await o.finishGroup.orThrow(await requireActor(), { id: String(id) });

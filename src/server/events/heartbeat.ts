@@ -15,6 +15,9 @@ export async function runTimed(now = new Date()) {
   const { sweepOrders } = await import("@/server/domain/outbound/orders");
   await sweepOrders(now);
   await startTimed(now);
+  // After unpaid places are let go and before messages, so an open place is told right away.
+  const { tellWaiting } = await import("@/server/domain/outbound/waitlist");
+  await tellWaiting(now);
   // Workflows first: what they write now goes out in the same round.
   const runs = await processDueRuns(now);
   const messages = await processDueMessages(now);

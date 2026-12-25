@@ -2,7 +2,7 @@ import "server-only";
 import { randomBytes, randomUUID } from "node:crypto";
 import { z } from "zod";
 import { and, asc, count, desc, eq, gt, gte, inArray, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
-import { invoices, memberships, organizations, outboundBookingTypes, outboundBookings, outboundMessages, outboundOrders, outboundProducts, outboundProspects, user } from "@/server/db/schema";
+import { invoices, memberships, organizations, outboundBookingTypes, outboundBookings, outboundMessages, outboundOrders, outboundProducts, outboundProspects, outboundWaitlist, user } from "@/server/db/schema";
 import { systemDb, withSystemTenant, type Tx } from "@/server/db/client";
 import { scheduleEventProcessing } from "@/server/events/schedule";
 import { readBrief, readSignedId, signId } from "@/server/security/signed";
@@ -32,6 +32,7 @@ import { taxOn } from "./shop";
 
 const T = outboundBookingTypes;
 const B = outboundBookings;
+const W = outboundWaitlist;
 export type BookingType = typeof T.$inferSelect;
 export type Booking = typeof B.$inferSelect;
 type Ctx = { tx: Tx; actor: Pick<Actor, "organizationId" | "userId">; emit: Emit };
@@ -69,6 +70,7 @@ export const bookingTypeInput = z.object({
   horizonDays: z.coerce.number().int().min(1).max(180).default(30),
   dailyMax: z.union([z.coerce.number().int().min(1).max(50), z.null()]).default(null),
   seats: z.coerce.number().int().min(1, "At least one").max(MAX_SEATS, `Up to ${MAX_SEATS} people`).default(1),
+  waitlist: z.boolean().default(false),
   questions: z.array(z.object({ id: z.string().regex(/^[a-z0-9]{1,12}$/), label: z.string().trim().min(1, "Write the question").max(200), required: z.boolean() })).max(10).default([]),
   reminders: z.array(z.object({ minutes: z.number().int().min(5).max(10080), channel: z.enum(["email", "sms"]) })).max(6).default([]),
   priceCents: z.coerce.number().int().min(0).max(MAX_PRICE, "That's a lot for one meeting").default(0).refine((n) => n === 0 || n >= MIN_CHARGE, "The price has to be at least $0.50"),
@@ -96,7 +98,7 @@ export const saveBookingType = defineCommand({
     }
     const hostIds = [...new Set(v.hostIds)];
     // A group has one host, and one person is never "everybody together".
-    const values = { ...v, hostIds, together: v.together && hostIds.length > 1 && v.seats === 1 };
+    const values = { ...v, hostIds, together: v.together && hostIds.length > 1 && v.seats === 1, waitlist: v.waitlist && v.seats > 1 };
     if (id) {
       const [r] = await tx.update(T).set(values).where(and(eq(T.id, id), eq(T.organizationId, actor.organizationId))).returning({ id: T.id, slug: T.slug });
       if (!r) throw notFound("Meeting type");
@@ -130,7 +132,7 @@ const rulesOf = (t: BookingType, tz: string): SlotRules => ({ minutes: t.minutes
 const inUse = (now: Date) => or(inArray(B.status, ["booked", "blocked"]), and(eq(B.status, "held"), gt(B.heldUntil, now)));
 const coming = (now: Date) => or(eq(B.status, "booked"), and(eq(B.status, "held"), gt(B.heldUntil, now)));
 /** Times somebody never paid for. The database would still refuse them to others, so they're let go before anything is booked. */
-const letLapse = (tx: Tx, hostIds: string[], now: Date) => tx.update(B).set({ status: "lapsed" }).where(and(inArray(B.hostId, hostIds), eq(B.status, "held"), lte(B.heldUntil, now)));
+export const letLapse = (tx: Tx, hostIds: string[], now: Date) => tx.update(B).set({ status: "lapsed" }).where(and(inArray(B.hostId, hostIds), eq(B.status, "held"), lte(B.heldUntil, now)));
 
 /** What everybody in one group meeting shares, whoever hosts it. */
 const slotKey = (typeId: string, at: Date) => `${typeId}|${at.toISOString()}`;
@@ -152,7 +154,7 @@ async function busyTimes(tx: Tx, organizationId: string, hostIds: string[], tz: 
 }
 
 /** Free start times with who could take each. */
-async function freeTimes(tx: Tx, t: BookingType, tz: string, from: Date, to: Date, now: Date, opts: { except?: string; anyNotice?: boolean; /** Days ahead that can be had, when it isn't what the page offers. */ reach?: number; /** Only these starts matter. */ only?: Set<number> } = {}): Promise<Map<number, Free>> {
+async function freeTimes(tx: Tx, t: BookingType, tz: string, from: Date, to: Date, now: Date, opts: { except?: string; anyNotice?: boolean; /** Days ahead that can be had, when it isn't what the page offers. */ reach?: number; /** Only these starts matter. */ only?: Set<number>; /** Also groups with nothing left, with nobody who can take them. */ full?: boolean } = {}): Promise<Map<number, Free>> {
   const active = (await tx.select({ id: memberships.userId }).from(memberships).where(and(eq(memberships.organizationId, t.organizationId), inArray(memberships.userId, t.hostIds), eq(memberships.status, "active")))).map((m) => m.id);
   const hosts = t.hostIds.filter((h) => active.includes(h));
   const out = new Map<number, Free>();
@@ -184,6 +186,7 @@ async function freeTimes(tx: Tx, t: BookingType, tz: string, from: Date, to: Dat
     const on = hosts.filter((h) => has(h) > 0 && has(h) < t.seats);
     const open = hosts.filter((h) => !has(h) && isFree(s, r, busy.get(h)!) && (!t.dailyMax || (perDay.get(`${h}|${dayKey(s, tz)}`)?.size ?? 0) < t.dailyMax));
     if (on.length || open.length) out.set(s.getTime(), { who: [...on, ...open], on, left: on.reduce((n, h) => n + t.seats - has(h), 0) + open.length * t.seats });
+    else if (opts.full && t.seats > 1 && hosts.some((h) => has(h) >= t.seats)) out.set(s.getTime(), { who: [], on: [], left: 0 });
   }
   return out;
 }
@@ -192,7 +195,10 @@ async function freeTimes(tx: Tx, t: BookingType, tz: string, from: Date, to: Dat
 const LOOKING = 5 * 60_000;
 const TAKING = 60_000;
 
-async function typeBySlug(tx: Tx, slug: string) {
+/** Places left in a group at one time. 0 when it's full, and nothing when it can't be booked at all. */
+export const placesAt = async (tx: Tx, t: BookingType, tz: string, at: Date, now: Date) => (await freeTimes(tx, t, tz, at, new Date(at.getTime() + 60_000), now, { full: true })).get(at.getTime())?.left;
+
+export async function typeBySlug(tx: Tx, slug: string) {
   const [t] = await tx.select().from(T).where(and(eq(T.slug, slug), eq(T.active, true)));
   const org = t ? await liveAgency(tx, t.organizationId) : null;
   return t && org ? { t, org } : null;
@@ -225,16 +231,16 @@ export async function publicBookingPage(slug: string, prospectToken?: string | n
   return { price: price && { ...price.sum, currency: f.org.currency, terms: f.t.terms, open: cardAccountFor(f.org) !== null }, type: { slug: f.t.slug, name: f.t.name, description: f.t.description, minutes: f.t.minutes, how: f.t.how, questions: f.t.questions, texts: f.t.reminders.some((r) => r.channel === "sms"), horizonDays: f.t.horizonDays, group: f.t.seats > 1 }, org: { name: f.org.name, phone: f.org.phone, timezone: f.org.timezone, logoUrl: f.org.logoData ? `/api/logo/${f.org.id}` : f.org.logoUrl }, known: p ?? null };
 }
 
-export const publicSlots = async (slug: string, from: string, to: string) => (await publicPlaces(slug, from, to)).map((s) => s.at);
+export const publicSlots = async (slug: string, from: string, to: string) => (await publicPlaces(slug, from, to)).filter((s) => s.left !== 0).map((s) => s.at);
 
-/** Free times, and for a group how many places each has left. Never who else is coming. */
+/** Free times, and for a group how many places each has left. None left means there's a waitlist. Never who else is coming. */
 export async function publicPlaces(slug: string, from: string, to: string): Promise<{ at: string; left: number | null }[]> {
   const [a, b] = range(from, to);
   const db = systemDb() as unknown as Tx;
   const f = await typeBySlug(db, slug);
   if (!f) return [];
   await freshCalendars(f.t.hostIds, LOOKING);
-  return [...(await freeTimes(db, f.t, f.org.timezone, a, b, new Date()))].map(([at, x]) => ({ at: new Date(at).toISOString(), left: f.t.seats > 1 ? x.left : null }));
+  return [...(await freeTimes(db, f.t, f.org.timezone, a, b, new Date(), { full: f.t.waitlist }))].map(([at, x]) => ({ at: new Date(at).toISOString(), left: f.t.seats > 1 ? x.left : null }));
 }
 
 /** How far ahead the team can go. */
@@ -297,9 +303,9 @@ export const seriesPreview = (actor: Actor, raw: { prospectId: string; typeId: s
 // ---- Booking ----
 
 export const manageUrl = (bookingId: string) => `${appUrl()}/b/m/${signId("meeting", bookingId)}`;
-const whenWords = (d: Date, tz: string) => `${formatInTz(d, tz, "EEEE, MMMM d 'at' h:mm a")} (${new Intl.DateTimeFormat("en", { timeZone: tz, timeZoneName: "short" }).formatToParts(d).find((p) => p.type === "timeZoneName")?.value ?? tz})`;
+export const whenWords = (d: Date, tz: string) => `${formatInTz(d, tz, "EEEE, MMMM d 'at' h:mm a")} (${new Intl.DateTimeFormat("en", { timeZone: tz, timeZoneName: "short" }).formatToParts(d).find((p) => p.type === "timeZoneName")?.value ?? tz})`;
 /** What a person types can't turn into a fill-in. */
-const flat = (s: string | null) => (s ?? "").replaceAll("{{", "{ {");
+export const flat = (s: string | null) => (s ?? "").replaceAll("{{", "{ {");
 const TAKEN = "Someone just took that time. Pick another one.";
 
 function whereLine(b: Pick<Booking, "how" | "place" | "guestPhone">) {
@@ -342,8 +348,16 @@ async function takeTime(ctx: Ctx, typeId: string, org: typeof organizations.$inf
     .values({ organizationId: org.id, typeId: t.id, prospectId: p.id, hostId: host, startsAt: v.at, ...meeting, guestTimezone: v.timezone, answers: v.answers, guestPhone: v.phone, textOk: v.textOk, source: v.source, status: heldUntil ? "held" : "booked", heldUntil })
     .returning();
   if (t.together) await seatOthers(ctx.tx, b, could);
+  if (t.seats > 1 && free!.left <= 1) await fullAgain(ctx.tx, t.id, v.at);
   return { b, t };
 }
+
+/** Somebody took the last place, so whoever is waiting hears about the next one that opens. */
+const fullAgain = (tx: Tx, typeId: string, at: Date) => tx.update(W).set({ toldAt: null }).where(and(eq(W.typeId, typeId), eq(W.startsAt, at), isNull(W.ended)));
+/** They have a place now, however they got it. */
+const doneWaiting = (tx: Tx, b: Pick<Booking, "typeId" | "startsAt" | "prospectId">) => (b.typeId && b.prospectId ? tx.update(W).set({ ended: "booked" }).where(and(eq(W.typeId, b.typeId), eq(W.startsAt, b.startsAt), eq(W.prospectId, b.prospectId), isNull(W.ended))) : null);
+/** After a place may have opened. The timer does this too, so a problem here only makes it a little later. */
+const tellWaiting = async (organizationId: string) => (await import("./waitlist")).tellWaiting(new Date(), organizationId).catch((e) => console.error("waitlist", e));
 
 /** How many meetings each of them has ahead. */
 const comingUp = async (tx: Tx, organizationId: string, hostIds: string[]) =>
@@ -378,6 +392,7 @@ async function settle(ctx: Ctx, b: Booking, org: typeof organizations.$inferSele
   await setLifecycle(ctx, p.id, "meeting");
   await ctx.tx.update(outboundProspects).set({ nextCallAt: null, ...(p.ownerId ? {} : { ownerId: b.hostId }) }).where(eq(outboundProspects.id, p.id));
   await answered(ctx.tx, org.id, { prospectId: p.id });
+  await doneWaiting(ctx.tx, b);
   await recordActivity(ctx.tx, ctx.actor, p.id, { kind: "booking", title: `Booked ${b.title}`, detail: [whenWords(b.startsAt, org.timezone), ...b.answers.map((a) => `${a.label}: ${a.answer}`), note].filter(Boolean).join("\n"), link: "/outbound/bookings" });
   await ctx.emit({ type: "outbound.booked", entityType: "outbound_prospect", entityId: p.id, payload: { bookingId: b.id, typeId: b.typeId } });
 }
@@ -425,7 +440,7 @@ const hostsOf = async (tx: Tx, b: Pick<Booking, "id" | "organizationId">) =>
 const namesOf = async (tx: Tx, b: Pick<Booking, "id" | "organizationId">) => andList((await hostsOf(tx, b)).map((h) => h.name)) || null;
 
 /** Sending happens after the booking is saved, and a mail problem never undoes a booking. */
-async function sendNow(ids: string[]) {
+export async function sendNow(ids: string[]) {
   for (const id of ids) await deliverMessage(id).catch((e) => console.error(e));
 }
 async function tellHosts(b: Booking, title: string, body: string, /** Whoever did it already knows. */ except?: string | null) {
@@ -658,6 +673,8 @@ async function changeMeeting(ctx: Ctx, id: string, change: Change, by: string | 
     await ctx.tx.delete(B).where(and(eq(B.withId, x.id), eq(B.organizationId, x.organizationId)));
     const [row] = await ctx.tx.update(B).set({ startsAt: at, endsAt, slot, ...(t.seats > 1 ? rest : {}), hostId, moved: x.moved + 1 }).where(eq(B.id, x.id)).returning();
     if (t.together) await seatOthers(ctx.tx, row, could);
+    await doneWaiting(ctx.tx, row);
+    if (t.seats > 1 && free!.left <= 1) await fullAgain(ctx.tx, t.id, at);
     moved.push(row);
   }
   await dropReminders(ctx.tx, ...moved.map((x) => x.id));
@@ -681,6 +698,7 @@ async function guestChange(token: string, change: Change) {
   const [paid] = "cancel" in change ? await systemDb().select({ cents: outboundOrders.totalCents, currency: outboundOrders.currency, number: outboundOrders.number }).from(outboundOrders).where(and(eq(outboundOrders.bookingId, r.b.id), eq(outboundOrders.organizationId, r.org.id), eq(outboundOrders.status, "paid"))) : [];
   await tellHosts(r.b, "cancel" in change ? `${who} canceled ${r.b.title}` : `${who} moved ${r.b.title}`, "cancel" in change ? [`${whenWords(r.b.startsAt, r.org.timezone)}${r.more ? `, and ${r.more} after that` : ""}`, change.cancel, paid && `They paid ${formatMoney(paid.cents, paid.currency)} (order ${paid.number}). A refund doesn't go out by itself`].filter(Boolean).join(". ") : `Now ${whenWords(r.b.startsAt, r.org.timezone)}`);
   await sendNow(r.ids);
+  await tellWaiting(b.organizationId);
 }
 export const guestCancel = (token: string, reason: string, rest = false) => guestChange(token, { cancel: reason.trim().slice(0, 500) || null, rest });
 export const guestMove = (token: string, at: string) => {
@@ -704,6 +722,7 @@ export async function changeMeetingByTeam(actor: Actor, raw: Parameters<typeof t
   const and = r.more ? `, and ${r.more} after that` : "";
   await tellHosts(r.b, raw.moveTo ? `${actor.userName} moved ${r.b.title} with ${r.name}` : `${actor.userName} canceled ${r.b.title} with ${r.name}`, `${raw.moveTo ? "Now " : ""}${whenWords(r.b.startsAt, actor.timezone)}${and}`, actor.userId);
   await sendNow(r.ids);
+  await tellWaiting(actor.organizationId);
   return { changed: r.more + 1, stayed: r.stayed };
 }
 
@@ -729,7 +748,9 @@ const sessionCancel = defineCommand({
     const ids: string[] = [];
     for (const b of all) ids.push(...(await changeMeeting(ctx, b.id, { cancel: v.reason || null }, ctx.actor.userId ?? "team")).ids);
     if (v.close) await ctx.tx.insert(B).values({ organizationId: org, hostId: one.hostId, title: `${one.title}, canceled`, startsAt: one.startsAt, endsAt: one.endsAt, status: "blocked", source: "team" });
-    return { ids, people: all.length, paying: paying.map((x) => x.id) };
+    // Somebody else can still hold a group at that time, and people can wait for a place in that one.
+    const [other] = v.close && one.typeId ? await ctx.tx.select({ id: B.id }).from(B).where(and(eq(B.slot, one.slot), eq(B.organizationId, org), coming(new Date()))).limit(1) : [];
+    return { ids, people: all.length, paying: paying.map((x) => x.id), over: v.close && one.typeId && !other ? { typeId: one.typeId, at: one.startsAt } : null };
   },
 });
 export async function cancelGroup(actor: Actor, raw: Parameters<typeof sessionCancel.orThrow>[1]) {
@@ -737,6 +758,8 @@ export async function cancelGroup(actor: Actor, raw: Parameters<typeof sessionCa
   if (r.paying.length) await (await import("./orders")).closePayPages(actor.organizationId, r.paying);
   // The first few go now. The timer sends the rest within a minute, so nobody waits on a hundred emails.
   await sendNow(r.ids.slice(0, 10));
+  if (r.over) await (await import("./waitlist")).endWaiting(actor.organizationId, r.over.typeId, r.over.at, raw.reason ?? "");
+  else await tellWaiting(actor.organizationId);
   return { people: r.people };
 }
 

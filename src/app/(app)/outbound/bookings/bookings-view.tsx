@@ -20,12 +20,13 @@ import { isoToLocalInput, localInputToIso } from "@/lib/tz-input";
 import { WhichOnes } from "@/components/which-ones";
 import { useRun } from "@/lib/use-run";
 import { cn } from "@/lib/utils";
-import { blockAction, cancelBookingAction, cancelGroupAction, finishGroupAction, finishMeetingAction, unblockAction } from "./actions";
+import { blockAction, cancelBookingAction, cancelGroupAction, finishGroupAction, finishMeetingAction, removeWaitingAction, unblockAction, bookMeetingAction } from "./actions";
 import { BusyCard, type MyCalendar } from "./busy-card";
 import { MoveDialog, type Moving } from "./move-dialog";
 import { TypeDialog, type Charging, type TypeRow } from "./type-dialog";
 
 type Row = { id: string; typeId: string | null; /** Booked together as one that repeats. */ series: string | null; repeats: string | null; title: string; startsAt: string; endsAt: string; how: string; place: string | null; status: string; answers: { label: string; answer: string }[]; cancelReason: string | null; /** Shared by everybody in the same group meeting. */ group: string | null; seats: number | null; host: string | null; /** More than one of us is in it. */ several: boolean; prospectId: string | null; who: string | null; company: string | null; phone: string | null; /** Online, when they booked it. */ paid: { orderId: string; total: string } | null };
+type Waiting = { id: string; typeId: string; startsAt: string; /** They got the email that a place opened. */ told: boolean; prospectId: string; who: string; company: string };
 const HOW_ICON: Record<string, typeof Phone> = { phone: Phone, video: Video, in_person: MapPin };
 const STATE: Record<string, { label: string; tone: "success" | "danger" | "neutral" }> = { done: { label: "Showed up", tone: "success" }, no_show: { label: "No-show", tone: "danger" }, canceled: { label: "Canceled", tone: "neutral" } };
 
@@ -43,7 +44,7 @@ const span = (t: TypeRow) => {
   return same && t.hours[open[0]]?.length === 1 ? `${days}, ${clock(t.hours[open[0]]![0][0])} to ${clock(t.hours[open[0]]![0][1])}` : days;
 };
 
-export function BookingsView({ types, upcoming, past, owners, calendars, base, shown, money, me, tz, canEdit }: { money: Charging; types: TypeRow[]; upcoming: Row[]; past: Row[]; owners: { id: string; name: string; connected: boolean }[]; calendars: MyCalendar[]; base: string; /** The address in links people open: your own, or Squall's. */ shown: string; me: string; tz: string; canEdit: boolean }) {
+export function BookingsView({ types, upcoming, waiting, past, owners, calendars, base, shown, money, me, tz, canEdit }: { money: Charging; types: TypeRow[]; upcoming: Row[]; waiting: Waiting[]; past: Row[]; owners: { id: string; name: string; connected: boolean }[]; calendars: MyCalendar[]; base: string; /** The address in links people open: your own, or Squall's. */ shown: string; me: string; tz: string; canEdit: boolean }) {
   const { pending, run } = useRun();
   const [type, setType] = useState<TypeRow | null>(null);
   const [qr, setQr] = useState<TypeRow | null>(null);
@@ -51,10 +52,12 @@ export function BookingsView({ types, upcoming, past, owners, calendars, base, s
   const [cancel, setCancel] = useState<{ row: Row; why: string; /** Everybody in the group. */ all?: number; /** Don't offer the time again. */ close?: boolean; /** The ones after it too. */ rest?: boolean } | null>(null);
   const [move, setMove] = useState<Moving | null>(null);
   const after = (b: Row) => (b.series ? upcoming.filter((x) => x.series === b.series && x.prospectId === b.prospectId && x.startsAt > b.startsAt).length : 0);
-  const fresh = (): TypeRow => ({ id: undefined, slug: "", name: "", description: "", minutes: 30, stepMinutes: 30, how: "phone", place: "", hostIds: [me], together: false, hours: OFFICE_HOURS, bufferMinutes: 0, noticeHours: 4, horizonDays: 30, dailyMax: null, seats: 1, questions: [], reminders: [{ minutes: 1440, channel: "email" }, { minutes: 60, channel: "sms" }], price: "", taxable: true, terms: "", active: true });
+  const fresh = (): TypeRow => ({ id: undefined, slug: "", name: "", description: "", minutes: 30, stepMinutes: 30, how: "phone", place: "", hostIds: [me], together: false, hours: OFFICE_HOURS, bufferMinutes: 0, noticeHours: 4, horizonDays: 30, dailyMax: null, seats: 1, waitlist: true, questions: [], reminders: [{ minutes: 1440, channel: "email" }, { minutes: 60, channel: "sms" }], price: "", taxable: true, terms: "", active: true });
   const ask = past.filter((b) => b.status === "booked");
   const old = past.filter((b) => b.status !== "booked");
-  const days = [...new Set(upcoming.map((b) => formatInTz(b.startsAt, tz, "yyyy-MM-dd")))];
+  /** Waiting for a time nobody is booked for any more. */
+  const alone = waiting.filter((w, i) => !upcoming.some((b) => b.typeId === w.typeId && b.startsAt === w.startsAt) && waiting.findIndex((x) => x.typeId === w.typeId && x.startsAt === w.startsAt) === i);
+  const days = [...new Set([...upcoming, ...alone].map((b) => b.startsAt).sort().map((at) => formatInTz(at, tz, "yyyy-MM-dd")))];
   const copy = (text: string, what: string) => void navigator.clipboard.writeText(text).then(() => toast.success(`${what} copied`), () => toast.error("Couldn't copy. Select the address instead."));
 
   const paidIn = (c: { row: Row; all?: number }) => (c.all ? upcoming.filter((b) => b.group === c.row.group) : [c.row]).filter((b) => b.paid);
@@ -89,7 +92,41 @@ export function BookingsView({ types, upcoming, past, owners, calendars, base, s
     );
   };
 
-  const group = (all: Row[], when: string, actions: React.ReactNode, each: (b: Row) => React.ReactNode) => {
+  const waitingFor = (t: { typeId: string | null; startsAt: string }) => waiting.filter((w) => w.typeId === t.typeId && w.startsAt === t.startsAt);
+  const queue = (rows: Waiting[], room: boolean) =>
+    rows.length > 0 && (
+      <details className="group" open={rows.length <= 5}>
+        <summary className="inline-flex min-h-8 cursor-pointer list-none items-center gap-1 text-[12.5px] text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">
+          <ChevronRight className="size-3.5 transition-transform group-open:rotate-90" />
+          {rows.length} waiting for a place
+        </summary>
+        <ul className="divide-y divide-border">
+          {rows.map((w) => (
+            <li key={w.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-2 text-[13.5px]">
+              <span className="min-w-0 flex-1 basis-40">
+                <Link href={`/outbound/prospects/${w.prospectId}`} className="font-medium hover:underline">
+                  {w.who}
+                </Link>
+                <span className="block truncate text-[12.5px] text-muted-foreground">{[w.company !== w.who ? w.company : null, w.told ? "Told that a place is open" : null].filter(Boolean).join(", ")}</span>
+              </span>
+              {canEdit && (
+                <span className="flex gap-1.5">
+                  {room && (
+                    <Button size="sm" variant="secondary" disabled={pending} onClick={() => run(() => bookMeetingAction(w.prospectId, w.typeId, w.startsAt))}>
+                      Give a place
+                    </Button>
+                  )}
+                  <Button size="sm" variant="ghost" disabled={pending} aria-label={`Take ${w.who} off the waitlist`} onClick={() => run(() => removeWaitingAction(w.id, w.prospectId))}>
+                    Remove
+                  </Button>
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      </details>
+    );
+  const group = (all: Row[], when: string, actions: React.ReactNode, each: (b: Row) => React.ReactNode, below?: React.ReactNode) => {
     const [b] = all;
     const Icon = HOW_ICON[b.how] ?? Video;
     return (
@@ -103,13 +140,16 @@ export function BookingsView({ types, upcoming, past, owners, calendars, base, s
           </span>
           {actions}
         </div>
-        <details className="group mt-1 sm:ml-44" open={all.length <= 5}>
+        <div className="mt-1 sm:ml-44">
+        <details className="group" open={all.length <= 5}>
           <summary className="inline-flex min-h-8 cursor-pointer list-none items-center gap-1 text-[12.5px] text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">
             <ChevronRight className="size-3.5 transition-transform group-open:rotate-90" />
             {ask.includes(b) ? `${all.length} to mark` : b.seats && b.seats > 1 ? `${all.length} of ${b.seats} places taken` : `${all.length} coming`}
           </summary>
           <ul className="divide-y divide-border">{all.map((x) => line(x, each(x), true))}</ul>
         </details>
+        {below}
+        </div>
       </li>
     );
   };
@@ -195,7 +235,7 @@ export function BookingsView({ types, upcoming, past, owners, calendars, base, s
           )}
           <Card>
             <CardHeader title="Coming up" />
-            {upcoming.length === 0 ? (
+            {days.length === 0 ? (
               <EmptyState title="Nothing booked" description={types.length ? "Send a booking page link to a prospect, or book one from their record." : "Make a booking page, then put its link in your emails and on your site."} />
             ) : (
               days.map((d) => (
@@ -204,6 +244,9 @@ export function BookingsView({ types, upcoming, past, owners, calendars, base, s
                   <ul className="divide-y divide-border">
                     {grouped(upcoming.filter((b) => formatInTz(b.startsAt, tz, "yyyy-MM-dd") === d)).map((all) => {
                       const [b] = all;
+                      const same = upcoming.filter((x) => x.typeId === b.typeId && x.startsAt === b.startsAt);
+                      // Two of us can each have a group at that time. The list is under the first.
+                      const queued = same[0] === b ? queue(waitingFor(b), !!b.seats && same.length < b.seats * new Set(same.map((x) => x.group)).size) : null;
                       if (b.group)
                         return group(
                           all,
@@ -217,6 +260,7 @@ export function BookingsView({ types, upcoming, past, owners, calendars, base, s
                             )}
                           </span>,
                           cancelOne,
+                          queued,
                         );
                       return line(
                         b,
@@ -240,6 +284,18 @@ export function BookingsView({ types, upcoming, past, owners, calendars, base, s
                         ),
                       );
                     })}
+                    {alone.filter((w) => formatInTz(w.startsAt, tz, "yyyy-MM-dd") === d).map((w) => (
+                      <li key={w.id} className="px-5 py-3 text-[13.5px]">
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                          <span className="w-36 shrink-0 whitespace-nowrap tabular-nums">{formatInTz(w.startsAt, tz, "h:mm a")}</span>
+                          <span className="min-w-0 flex-1 basis-40">
+                            <span className="font-medium">{types.find((t) => t.id === w.typeId)?.name}</span>
+                            <span className="block text-[12.5px] text-muted-foreground">Nobody booked</span>
+                          </span>
+                        </div>
+                        <div className="mt-1 sm:ml-44">{queue(waitingFor(w), true)}</div>
+                      </li>
+                    ))}
                   </ul>
                 </section>
               ))
@@ -348,7 +404,7 @@ export function BookingsView({ types, upcoming, past, owners, calendars, base, s
                   <Checkbox className="mt-0.5" checked={cancel.close} onCheckedChange={(c) => setCancel({ ...cancel, close: c === true })} />
                   <span>
                     Keep this time closed
-                    <span className="block text-[12.5px] text-muted-foreground">Otherwise the booking page offers it again right away.</span>
+                    <span className="block text-[12.5px] text-muted-foreground">Otherwise the booking page offers it again right away.{waitingFor(cancel.row).length > 0 && (cancel.close ? " People waiting for a place get an email that it's canceled." : " People waiting for a place get an email that it's open.")}</span>
                   </span>
                 </label>
               )}
