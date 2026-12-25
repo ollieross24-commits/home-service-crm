@@ -19,3 +19,9 @@ export async function setPortalOpenAction(id: string, open: boolean): Promise<Ac
 export async function confirmContactAction(id: string, what: "email" | "phone", value: string): Promise<ActionState> {
   return safeAction(async () => fromResult(await o.confirmContact(await requireActor(), { id, what, value }), "Saved", page(id)));
 }
+export async function askForFilesAction(id: string, what: string): Promise<ActionState> {
+  return safeAction(async () => fromResult(await o.askForFiles(await requireActor(), { prospectId: id, what }), "On their client page now", page(id)));
+}
+export async function dropFileRequestAction(prospectId: string, id: string): Promise<ActionState> {
+  return safeAction(async () => fromResult(await o.dropFileRequest(await requireActor(), { id }), "Taken off their client page", page(prospectId)));
+}

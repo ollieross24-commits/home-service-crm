@@ -1,3 +1,4 @@
+import { disposition } from "@/lib/shared-files";
 import { clientFile } from "@/server/domain/outbound/portal";
 import { clientIp, rateLimit } from "@/server/security/rate-limit";
 
@@ -9,9 +10,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ token: 
   const { token, id } = await params;
   const f = await clientFile(token, id);
   if (!f) return new Response("This file isn't here any more.", { status: 404, headers: PRIVATE });
-  // A name can have letters a header can't carry, so it goes along twice: plain, and in full.
-  const plain = f.name.replace(/[^\x20-\x7e]|["\\]/g, "_");
   return new Response(f.body as unknown as BodyInit, {
-    headers: { ...PRIVATE, "content-type": f.inline ? f.type : "application/octet-stream", "content-disposition": `${f.inline ? "inline" : "attachment"}; filename="${plain}"; filename*=UTF-8''${encodeURIComponent(f.name).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)}`, "cache-control": "private, no-store" },
+    headers: { ...PRIVATE, "content-type": f.inline ? f.type : "application/octet-stream", "content-disposition": disposition(f.name, f.inline), "cache-control": "private, no-store" },
   });
 }

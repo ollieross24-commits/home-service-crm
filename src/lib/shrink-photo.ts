@@ -6,10 +6,10 @@
 export const PHOTO_MAX_EDGE = 1600;
 export const PHOTO_SEND_LIMIT = 3.8 * 1024 * 1024;
 
-export async function shrinkPhoto(file: File): Promise<File | null> {
+export async function shrinkPhoto(file: File, maxEdge = PHOTO_MAX_EDGE): Promise<File | null> {
   try {
     const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" } as ImageBitmapOptions);
-    const scale = Math.min(1, PHOTO_MAX_EDGE / Math.max(bitmap.width, bitmap.height));
+    const scale = Math.min(1, maxEdge / Math.max(bitmap.width, bitmap.height));
     const w = Math.round(bitmap.width * scale);
     const h = Math.round(bitmap.height * scale);
     const canvas = document.createElement("canvas");

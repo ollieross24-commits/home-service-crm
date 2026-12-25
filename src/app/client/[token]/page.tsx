@@ -6,9 +6,11 @@ import { buttonVariants } from "@/components/ui/button";
 import { formatInTz } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
 import { fileSize } from "@/lib/shared-files";
+import { cn } from "@/lib/utils";
 import { clientPage, type ClientPage } from "@/server/domain/outbound/portal";
 import { ClientFrame, Lead, Reach, Title } from "../frame";
 import { AskAgain, Seen } from "../parts";
+import { SendFiles, SentNote } from "./send-files";
 
 type Props = { params: Promise<{ token: string }> };
 const load = cache((token: string) => clientPage(token));
@@ -47,15 +49,16 @@ export default async function ClientPageView({ params }: Props) {
   const waiting = waitingOn(d, on);
   const quietBills = d.bills.filter((b) => !b.nowDue && !b.soon);
   const read = d.proposals.filter((p) => p.state !== "sent");
-  const empty = !waiting.length && !d.meetings.length && !d.plans.length && !quietBills.length && !d.orders.length && !read.length && !d.courses.length && !d.files.length;
+  const empty = !waiting.length && !d.meetings.length && !d.plans.length && !quietBills.length && !d.orders.length && !read.length && !d.courses.length && !d.files.length && !d.sent.length;
   return (
     <ClientFrame org={d.org}>
       <Seen token={token} />
       <Title>{d.company}</Title>
       <Lead>{empty ? `This is your private page with ${d.org.name}. Proposals, payments, meetings and files show up here as you get them.` : `What you have with ${d.org.name}, in one place.`}</Lead>
+      <SentNote name={d.org.name} />
 
-      <div className={empty ? "mt-9 max-w-[32rem] border-t border-border pt-8" : "mt-9 grid gap-x-16 gap-y-12 lg:grid-cols-[minmax(0,1fr)_15rem]"}>
-        <div className={empty ? "hidden" : "min-w-0 space-y-11"}>
+      <div className={empty ? "mt-9 max-w-[32rem] space-y-10" : "mt-9 grid gap-x-16 gap-y-12 lg:grid-cols-[minmax(0,1fr)_15rem]"}>
+        <div className="min-w-0 space-y-11">
           {waiting.length > 0 && (
             <section aria-labelledby="cp-waiting" className="rounded-xl border border-border bg-surface px-5 pb-1.5 pt-5 sm:px-6">
               <h2 id="cp-waiting" className="text-heading font-semibold">
@@ -68,9 +71,13 @@ export default async function ClientPageView({ params }: Props) {
                       <p className="break-words text-title font-medium">{w.title}</p>
                       <p className="mt-0.5 text-lead text-muted-foreground">{w.why}</p>
                     </div>
-                    <a href={w.url} className={buttonVariants({ size: "lg" })} aria-label={`${w.act}: ${w.title}`}>
-                      {w.act}
-                    </a>
+                    {w.url ? (
+                      <a href={w.url} className={buttonVariants({ size: "lg" })} aria-label={`${w.act}: ${w.title}`}>
+                        {w.act}
+                      </a>
+                    ) : (
+                      <SendFiles token={token} request={w.key} about={w.title} label={w.act} main />
+                    )}
                   </li>
                 ))}
               </ul>
@@ -140,9 +147,29 @@ export default async function ClientPageView({ params }: Props) {
               ))}
             </Part>
           )}
+
+          <section aria-labelledby="cp-send">
+            <h2 id="cp-send" className={cn("text-heading font-semibold", d.sent.length > 0 && "border-b border-border pb-2.5")}>
+              {d.sent.length ? "Files you sent" : `Send ${d.org.name} a file`}
+            </h2>
+            {d.sent.length > 0 && (
+              <ul className="divide-y divide-border">
+                {d.sent.map((f) => (
+                  <li key={f.id} className="py-3">
+                    <p className="break-words text-title font-medium">{f.name}</p>
+                    <p className="mt-0.5 break-words text-lead text-muted-foreground">{`${f.what ? `${f.what}, sent` : "Sent"} ${day(f.at)}`}</p>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <p className={cn("max-w-[60ch] text-lead leading-relaxed text-muted-foreground", d.sent.length ? "border-t border-border pt-4" : "mt-1")}>{d.sent.length ? "Something else to send? PDFs and pictures, up to 4 MB each." : "PDFs and pictures, up to 4 MB each."}</p>
+            <div className="mt-3">
+              <SendFiles token={token} label="Choose files" />
+            </div>
+          </section>
         </div>
 
-        <aside aria-labelledby="cp-questions" className={empty ? undefined : "max-lg:border-t max-lg:border-border max-lg:pt-8"}>
+        <aside aria-labelledby="cp-questions" className={empty ? "border-t border-border pt-8" : "max-lg:border-t max-lg:border-border max-lg:pt-8"}>
           <h2 id="cp-questions" className="text-heading font-semibold">
             Questions?
           </h2>
@@ -157,7 +184,7 @@ export default async function ClientPageView({ params }: Props) {
   );
 }
 
-type Waiting = { key: string; title: string; why: string; act: string; url: string };
+type Waiting = { key: string; title: string; why: string; act: string; /** Null for a file to send, which happens right here. */ url: string | null };
 /** What only they can settle: first what's late, then money, then what's there to read. */
 function waitingOn(d: ClientPage, on: (day: string) => string): Waiting[] {
   return [
@@ -165,6 +192,7 @@ function waitingOn(d: ClientPage, on: (day: string) => string): Waiting[] {
     ...d.bills.filter((b) => b.nowDue || b.soon).map((b) => ({ key: b.url, title: b.title, why: b.nowDue ? `${formatMoney(b.nowDue, b.currency)} is due now, as agreed when you signed` : `Invoice ${b.number}: ${formatMoney(b.left, b.currency)}${b.due ? ` ${b.late ? "was" : "is"} due ${on(b.due)}` : " to pay"}`, act: "Pay", url: b.url })),
     ...d.requests.map((r) => ({ key: r.url, title: r.what, why: `${formatMoney(r.totalCents, r.currency)} to pay`, act: "Pay", url: r.url })),
     ...d.proposals.filter((p) => p.state === "sent").map((p) => ({ key: p.url, title: p.title, why: p.validUntil ? `A proposal to read and answer by ${on(p.validUntil)}` : "A proposal to read and answer", act: "Read it", url: p.url })),
+    ...d.asked.map((a) => ({ key: a.id, title: a.what, why: "A file to send", act: "Choose files", url: null })),
   ];
 }
 

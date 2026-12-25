@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { TZDate } from "@date-fns/tz";
 import { addDays, format, startOfDay } from "date-fns";
+import { askedFor, askedProblem } from "./file-requests";
 import { prospectRules, type ProspectRule } from "./outbound-filters";
 
 /**
@@ -11,7 +12,7 @@ import { prospectRules, type ProspectRule } from "./outbound-filters";
 
 // ---- What starts one ----
 
-export const TRIGGERS = ["added", "form", "tag", "untag", "score", "call", "replied", "clicked", "bounced", "booked", "canceled", "showed", "no_show", "deal_added", "deal_stage", "quiet", "won", "lost", "proposal_sent", "proposal_opened", "signed", "proposal_paid", "declined", "pay_asked", "course_started", "course_finished", "bought", "left_order", "pay_failed", "sub_ended", "app", "report", "date", "manual"] as const;
+export const TRIGGERS = ["added", "form", "tag", "untag", "score", "call", "replied", "clicked", "bounced", "booked", "canceled", "showed", "no_show", "deal_added", "deal_stage", "quiet", "won", "lost", "proposal_sent", "proposal_opened", "signed", "proposal_paid", "declined", "pay_asked", "file", "course_started", "course_finished", "bought", "left_order", "pay_failed", "sub_ended", "app", "report", "date", "manual"] as const;
 export type TriggerType = (typeof TRIGGERS)[number];
 /** `option` is what narrows it down: a tag, a call result, a link, a booking page, a stage, a course, a product, a date, or where they came from. */
 export type TriggerOption = "source" | "form" | "tag" | "outcome" | "link" | "booking" | "stage" | "course" | "product" | "app" | "date" | "score" | null;
@@ -40,6 +41,7 @@ export const TRIGGER_INFO: Record<TriggerType, { label: string; event: string | 
   proposal_paid: { label: "They pay for a proposal", event: "outbound.proposal_paid", option: null, any: "" },
   declined: { label: "They turn a proposal down", event: "outbound.proposal_declined", option: null, any: "" },
   pay_asked: { label: "You ask them for a payment", event: "outbound.pay_asked", option: null, any: "" },
+  file: { label: "They send you a file", event: "outbound.file_received", option: null, any: "" },
   course_started: { label: "They start a course", event: "outbound.course_started", option: "course", any: "Any course" },
   course_finished: { label: "They finish a course", event: "outbound.course_finished", option: "course", any: "Any course" },
   bought: { label: "They buy something", event: "outbound.order_paid", option: "product", any: "Any product" },
@@ -113,7 +115,7 @@ const sourceOf = (s: unknown) => (s === "manual" ? s : typeof s === "string" && 
 
 // ---- Steps ----
 
-export const STEP_TYPES = ["text", "email", "wait", "window", "wait_reply", "until", "if", "split", "tag", "points", "field", "deal", "close", "owner", "list", "todo", "call_back", "notify", "note", "report", "flow", "app", "stop"] as const;
+export const STEP_TYPES = ["text", "email", "wait", "window", "wait_reply", "until", "if", "split", "tag", "points", "field", "deal", "close", "owner", "list", "todo", "call_back", "notify", "note", "ask", "report", "flow", "app", "stop"] as const;
 export type StepType = (typeof STEP_TYPES)[number];
 export type StepOf = {
   text: { body: string };
@@ -141,6 +143,8 @@ export type StepOf = {
   call_back: { hours: number };
   notify: { title: string; userId: string };
   note: { body: string };
+  /** One thing a line. They wait on the client page until a file comes in. */
+  ask: { what: string };
   flow: { workflowId: string; leave: boolean };
   app: { appId: string };
   report: object;
@@ -170,6 +174,7 @@ export const STEP_INFO: Record<StepType, { label: string; group: "Message" | "Ti
   owner: { label: "Give them to someone", group: "Your team" },
   list: { label: "Move to a call list", group: "Update" },
   note: { label: "Add a note", group: "Update" },
+  ask: { label: "Ask for files", group: "Update" },
   todo: { label: "Add a to-do", group: "Your team" },
   call_back: { label: "Put in the call queue", group: "Your team" },
   notify: { label: "Alert someone", group: "Your team" },
@@ -206,6 +211,7 @@ export const stepInput: z.ZodType<Step> = z.lazy(() =>
     z.object({ id, type: z.literal("call_back"), hours }),
     z.object({ id, type: z.literal("notify"), title: z.string().trim().max(200), userId: ref }),
     z.object({ id, type: z.literal("note"), body: z.string().trim().max(2000) }),
+    z.object({ id, type: z.literal("ask"), what: z.string().trim().max(2000) }),
     z.object({ id, type: z.literal("flow"), workflowId: ref, leave: z.boolean() }),
     z.object({ id, type: z.literal("app"), appId: ref }),
     z.object({ id, type: z.literal("report") }),
@@ -218,7 +224,7 @@ export function newStep(type: StepType): Step {
   const base = { id: newId() };
   const make: { [K in StepType]: StepOf[K] } = {
     text: { body: "" }, email: { subject: "", body: "" }, wait: { minutes: 1440 }, window: { days: [1, 2, 3, 4, 5], from: "09:00", to: "17:00" }, split: { percent: 50, yes: [], no: [] }, field: { key: "", value: "" }, close: { status: "lost", reason: "" }, flow: { workflowId: "", leave: false }, wait_reply: { minutes: 2880, yes: [], no: [] }, until: { minutes: 2880, on: { type: "booked", value: "" }, yes: [], no: [] }, if: { rules: [], yes: [], no: [] },
-    tag: { add: "", remove: "" }, points: { n: 10 }, deal: { stageId: "" }, owner: { userIds: [], free: false }, list: { listId: "" }, todo: { title: "", hours: 24, userId: "" }, call_back: { hours: 0 }, notify: { title: "", userId: "" }, note: { body: "" }, app: { appId: "" }, report: {}, stop: {},
+    tag: { add: "", remove: "" }, points: { n: 10 }, deal: { stageId: "" }, owner: { userIds: [], free: false }, list: { listId: "" }, todo: { title: "", hours: 24, userId: "" }, call_back: { hours: 0 }, notify: { title: "", userId: "" }, note: { body: "" }, ask: { what: "" }, app: { appId: "" }, report: {}, stop: {},
   };
   return { ...base, type, ...make[type] } as Step;
 }
@@ -285,6 +291,8 @@ export function stepProblem(s: Step): string | null {
       return s.title ? null : "Write the alert";
     case "note":
       return s.body ? null : "Write the note";
+    case "ask":
+      return askedProblem(askedFor(s.what));
     case "app":
       return s.appId ? null : "Choose an app";
     default:
@@ -490,6 +498,26 @@ export const RECIPES: Recipe[] = [
           step("window"),
           step("email", { subject: "A reminder about your payment", body: "Hi {{first_name}},\n\nThis is a reminder about the payment I asked for. You can see what it's for and pay by card here:\n{{payment_link}}\n\nIf something isn't right, reply and tell me.\n\n{{my_name}}\n{{my_company}}" }),
           step("until", { minutes: 2880, on: { type: "bought", value: "" }, yes: [], no: [step("todo", { title: "Call about the payment you asked for", hours: 4 })] }),
+        ],
+      }),
+    ],
+  },
+  {
+    key: "files",
+    name: "Collect files from a new client",
+    what: "When a proposal is signed, asks for their logo and photos on their client page and emails them the link. It reminds them once after three days, and puts a call on your list two days later.",
+    trigger: on("signed"),
+    stopOnReply: false,
+    stopOnBooked: false,
+    steps: () => [
+      step("ask", { what: "Your logo, as large as you have it\nPhotos of your team and your recent work" }),
+      step("email", { subject: "A few files to get started", body: "Hi {{first_name}},\n\nTo get started I need a few files from you. The list is on your page, and you can send them right there from your phone or computer.\n\n[Send the files]({{portal_link}})\n\nIf you don't have something on the list, reply and tell me.\n\n{{my_name}}\n{{my_company}}" }),
+      step("until", {
+        minutes: 4320, on: { type: "file", value: "" }, yes: [],
+        no: [
+          step("window"),
+          step("email", { subject: "Still waiting for your files", body: "Hi {{first_name}},\n\nI can carry on as soon as I have the files on your page. A photo from your phone is fine if that's what you have.\n\n[Send the files]({{portal_link}})\n\n{{my_name}}\n{{my_company}}" }),
+          step("until", { minutes: 2880, on: { type: "file", value: "" }, yes: [], no: [step("todo", { title: "Call about the files you're waiting for", hours: 4 })] }),
         ],
       }),
     ],

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { systemDb, withTenant } from "@/server/db/client";
-import { conversations, files, memberships, messages, notifications, organizations, outboundDeals, outboundProspects, outboundWorkflowRuns, tasks } from "@/server/db/schema";
+import { conversations, files, memberships, messages, notifications, organizations, outboundDeals, outboundFileRequests, outboundProspects, outboundWorkflowRuns, tasks } from "@/server/db/schema";
 import * as o from "@/server/domain/outbound";
 import { getConversation, handleSmsEvent, listConversations, saveNumber, sendSms, unreadConversationCount, updateConversation } from "@/server/domain/inbox";
 import { saveWebChat, startChat, visitorWrites } from "@/server/domain/webchat";
@@ -121,6 +121,8 @@ async function annsProspect(s: S) {
   ids.conversations = conv.id;
   ids.messages = (await db.select().from(messages).where(eq(messages.conversationId, conv.id)))[0].id;
   ids.tasks = (await db.select().from(tasks).where(eq(tasks.entityId, id)))[0].id;
+  await o.askForFiles.orThrow(s.ann, { prospectId: id, what: "Zanzibar logo" });
+  ids.outbound_file_requests = (await db.select().from(outboundFileRequests).where(eq(outboundFileRequests.prospectId, id)))[0].id;
   ids.files = (await db.insert(files).values({ organizationId: org, storageKey: `x/${rnd()}`, filename: "zanzibar.pdf", contentType: "application/pdf", sizeBytes: 3, entityType: "prospect", entityId: id } as never).returning({ id: files.id }))[0].id;
   return { id, phone, ids };
 }

@@ -20,6 +20,19 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-client-files",
+    date: "2026-12-25",
+    title: "Get files from your Outbound clients",
+    summary: "Ask a client for their logo, photos or a signed form, and they send it from their own page.",
+    items: [
+      "Press \"Ask for files\" on the Client page card and write what you need. Squall offers to tell them right after.",
+      "What they send shows under Files on their record, with what it was for, and you get an alert.",
+      "Clients can also send something you didn't ask for. It takes PDFs and pictures, up to 4 MB each.",
+      "Workflows can ask for files, wait until one comes in, or start when it does. \"Collect files from a new client\" is ready to use.",
+    ],
+    href: "/outbound/prospects",
+  },
+  {
     id: "2026-12-client-page",
     date: "2026-12-25",
     title: "Give each Outbound client their own page",

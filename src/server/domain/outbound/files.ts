@@ -1,6 +1,6 @@
 import "server-only";
 import { z } from "zod";
-import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { files, organizations, outboundLinks, outboundMessages } from "@/server/db/schema";
 import { systemDb, type Tx } from "@/server/db/client";
 import { storage } from "@/server/integrations/storage";
@@ -19,6 +19,8 @@ import { agencyQuery, assertAgency, getProspect, isLiveAgency } from "./gate";
  */
 export const PROSPECT_FILE = "prospect";
 export const LINK_FILE = "outbound_link";
+/** `files.kind` of what a client sent from their page (portal.ts). Nobody on the team can upload one as that. */
+export const FROM_CLIENT = "from_client";
 const PER_PROSPECT = 100;
 const LINK_CAP = 200;
 
@@ -41,14 +43,14 @@ export async function roomForFile(actor: Actor, kind: typeof PROSPECT_FILE | typ
   await agencyQuery(actor, "leads.edit", async (tx) => {
     if (kind === PROSPECT_FILE) await getProspect(tx, actor, z.uuid().parse(prospectId));
     else if (!LINK_TYPES.split(",").includes(type)) throw invalid("Choose a PDF, or a JPG, PNG or WebP picture. Not every phone can open the others.");
-    const [{ n }] = await tx.select({ n: sql<number>`count(*)::int` }).from(files).where(and(mine(actor.organizationId, kind), kind === PROSPECT_FILE ? eq(files.entityId, prospectId!) : undefined));
+    const [{ n }] = await tx.select({ n: sql<number>`count(*)::int` }).from(files).where(and(mine(actor.organizationId, kind), kind === PROSPECT_FILE ? and(eq(files.entityId, prospectId!), ne(files.kind, FROM_CLIENT)) : undefined));
     if (n >= (kind === PROSPECT_FILE ? PER_PROSPECT : LINK_CAP)) throw precondition(kind === PROSPECT_FILE ? `A prospect can have ${PER_PROSPECT} files. Delete some first.` : `Your links can have ${LINK_CAP} files. Delete some links first.`);
   });
   await clearLooseFiles(actor.organizationId);
 }
 
 export const prospectFiles = (tx: Tx, organizationId: string, prospectId: string) =>
-  tx.select({ id: files.id, name: files.filename, type: files.contentType, bytes: files.sizeBytes, at: files.createdAt, sharedAt: files.sharedAt }).from(files).where(and(mine(organizationId, PROSPECT_FILE), eq(files.entityId, prospectId))).orderBy(desc(files.createdAt));
+  tx.select({ id: files.id, name: files.filename, type: files.contentType, bytes: files.sizeBytes, at: files.createdAt, sharedAt: files.sharedAt, kind: files.kind, caption: files.caption }).from(files).where(and(mine(organizationId, PROSPECT_FILE), eq(files.entityId, prospectId))).orderBy(desc(files.createdAt));
 
 /** The files somebody picked for an email, checked. Only this prospect's own can go. */
 export async function attachable(tx: Tx, organizationId: string, prospectId: string, ids: string[]): Promise<FileRef[]> {

@@ -186,6 +186,7 @@ export const THINGS: Record<string, Thing> = {
   outbound_goals: T("goal", "goals", "outbound", "leads.view", { by: ["user_id"], href: at("/outbound"), fields: { dials: F("Calls"), meetings: F("Meetings") } }),
   outbound_proposals: T("proposal", "proposals", "outbound", "leads.view", { by: ["number", "company"], href: byId("/outbound/proposals") }),
   outbound_proposal_templates: T("proposal template", "proposal templates", "outbound", "leads.view", { href: at("/outbound/proposals") }),
+  outbound_file_requests: T("file you asked for", "files you asked for", "outbound", "leads.view", { by: ["what"], href: (_, r) => (r.prospect_id ? `/outbound/prospects/${r.prospect_id}` : null), fields: { done_at: F("Came in", "time") } }),
   outbound_pay_requests: T("payment request", "payment requests", "outbound", "leads.view", { by: ["what", "total_cents"], href: (_, r) => (r.prospect_id ? `/outbound/prospects/${r.prospect_id}` : null) }),
   outbound_pages: T("page or form", "pages and forms", "outbound", "leads.view", { href: byId("/outbound/pages") }),
   outbound_posts: T("blog post", "blog posts", "outbound", "leads.view", { href: byId("/outbound/blog") }),

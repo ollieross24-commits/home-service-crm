@@ -2,9 +2,9 @@ import "server-only";
 import { z } from "zod";
 import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
-import { courseMembers, courses, files, invoices, organizations, outboundActivity, outboundBookings, outboundMessages, outboundOrders, outboundPayRequests, outboundPeople, outboundProposals, outboundProspects, outboundSubscriptions, user } from "@/server/db/schema";
+import { courseMembers, courses, files, invoices, organizations, outboundActivity, outboundBookings, outboundFileRequests, outboundMessages, outboundOrders, outboundPayRequests, outboundPeople, outboundProposals, outboundProspects, outboundSubscriptions, user } from "@/server/db/schema";
 import { systemDb, withSystemTenant, type Tx } from "@/server/db/client";
-import { storage } from "@/server/integrations/storage";
+import { sniffType, storage } from "@/server/integrations/storage";
 import { sendEmail } from "@/server/integrations/email";
 import { emailLayout } from "@/server/integrations/email/templates";
 import { longId, readSignedId } from "@/server/security/signed";
@@ -14,14 +14,17 @@ import { MEET_HOW, type MeetHow } from "@/lib/booking-slots";
 import { formatInTz } from "@/lib/dates";
 import { escapeHtml } from "@/lib/html";
 import { isExpired } from "@/lib/proposals";
-import { LINK_TYPES } from "@/lib/shared-files";
+import { SEND_LIMIT } from "@/lib/file-requests";
+import { FILE_EXT, LINK_TYPES, safeFileName } from "@/lib/shared-files";
 import type { Actor } from "../_core/actor";
 import { defineCommand } from "../_core/command";
-import { conflict, notFound } from "../_core/errors";
+import { conflict, invalid, notFound, precondition } from "../_core/errors";
 import { learnUrl } from "../courses";
 import { invoicePublicUrl } from "../invoices";
-import { PROSPECT_FILE } from "./files";
-import { assertAgency, getProspect, isLiveAgency, liveAgency, recordActivity, type Prospect } from "./gate";
+import { notifyAboutProspect } from "../notifications";
+import { FROM_CLIENT, PROSPECT_FILE } from "./files";
+import { openRequests } from "./file-requests";
+import { assertAgency, getProspect, isLiveAgency, liveAgency, recordActivity, visitorCtx, type Prospect } from "./gate";
 import { manageUrl } from "./bookings";
 import { buyerEmail, orderUrl } from "./orders";
 import { payUrl } from "./pay-links";
@@ -43,7 +46,7 @@ export const portalFace = (o: Org) => ({ name: o.name, slug: o.slug, phone: o.ph
 const db = () => systemDb() as unknown as Tx;
 
 /** The client behind a link. `gone` when it was a real link once: replaced since, or the page was turned off. */
-async function behind(token: string): Promise<{ org: Org; p: Prospect; gone: boolean } | null> {
+export async function behind(token: string): Promise<{ org: Org; p: Prospect; gone: boolean } | null> {
   const id = longId(String(token).split(".")[0] ?? "");
   if (!id) return null;
   const [p] = await db().select().from(P).where(eq(P.id, id));
@@ -63,6 +66,7 @@ async function addressesOf(tx: Tx, p: Prospect): Promise<string[]> {
 }
 
 const RECEIPTS = 24;
+const SENT_SHOWN = 30;
 /** A bill waits quietly until its day is this close. */
 const SOON_DAYS = 14;
 
@@ -80,7 +84,7 @@ export async function clientPage(token: string, now = new Date()) {
   // addresses on it, or when it paid for something the team asked them for.
   const ownOrder = or(known.length ? inArray(sql`lower(${O.email})`, known) : undefined, isNotNull(O.requestId)) ?? sql`false`;
 
-  const [proposals, requests, orders, plans, meetings, places, shared, [owner]] = await Promise.all([
+  const [proposals, requests, orders, plans, meetings, places, shared, asked, sent, [owner]] = await Promise.all([
     tx
       .select({ id: outboundProposals.id, title: outboundProposals.title, status: outboundProposals.status, validUntil: outboundProposals.validUntil, closedAt: outboundProposals.closedAt, sentAt: outboundProposals.sentAt, signed: outboundProposals.signed, inv: { number: invoices.number, status: invoices.status, total: invoices.totalCents, paid: invoices.amountPaidCents, back: invoices.amountRefundedCents, due: invoices.dueDate, token: invoices.publicToken } })
       .from(outboundProposals)
@@ -121,6 +125,9 @@ export async function clientPage(token: string, now = new Date()) {
           .limit(50)
       : [],
     tx.select({ id: F.id, name: F.filename, type: F.contentType, bytes: F.sizeBytes, at: F.sharedAt }).from(F).where(sharedWith(p)).orderBy(desc(F.sharedAt)).limit(100),
+    openRequests(tx, org.id, p.id),
+    // Names only. What came in through this page doesn't go out through it again.
+    tx.select({ id: F.id, name: F.filename, what: F.caption, at: F.createdAt }).from(F).where(and(eq(F.organizationId, org.id), eq(F.entityType, PROSPECT_FILE), eq(F.entityId, p.id), eq(F.kind, FROM_CLIENT), isNull(F.sharedAt), isNull(F.deletedAt))).orderBy(desc(F.createdAt)).limit(SENT_SHOWN),
     p.ownerId ? tx.select({ name: user.name }).from(user).where(eq(user.id, p.ownerId)) : [],
   ]);
 
@@ -147,6 +154,8 @@ export async function clientPage(token: string, now = new Date()) {
     meetings: meetings.map((m) => ({ url: manageUrl(m.id), title: m.title, startsAt: m.startsAt, how: MEET_HOW[m.how as MeetHow] ?? null, timezone: m.tz ?? p.timezone ?? org.timezone })),
     courses: places.map(({ m, title }) => ({ url: learnUrl(m), title, name: m.name, state: m.completedAt ? ("done" as const) : m.lastSeenAt ? ("going" as const) : ("new" as const) })),
     files: shared,
+    asked: asked.map(({ id, what }) => ({ id, what })),
+    sent,
   };
 }
 export type ClientPage = Extract<NonNullable<Awaited<ReturnType<typeof clientPage>>>, { gone: false }>;
@@ -183,6 +192,53 @@ export async function clientFile(token: string, id: string) {
   return body ? { body, name: r.filename, type: r.contentType, inline: LINK_TYPES.split(",").includes(r.contentType) } : null;
 }
 
+/** How many files can come in from one client, and in one day. The team's own files have their own room. */
+const FROM_THEM = 60;
+const FROM_THEM_A_DAY = 40;
+
+/**
+ * A file from whoever has the link to the page. It's kept with the client, and only the team can open it. `first` is
+ * the one that starts a batch of `count`, so ten files make one alert.
+ */
+export async function takeClientFile(token: string, v: { requestId: string | null; name: string; bytes: Uint8Array; first: boolean; count: number }) {
+  const f = await behind(token);
+  if (!f || f.gone) throw notFound("Page");
+  const { org, p } = f;
+  if (!v.bytes.byteLength) throw invalid("That file is empty.");
+  if (v.bytes.byteLength > SEND_LIMIT) throw invalid("That file is over 4 MB.");
+  const type = sniffType(v.bytes);
+  if (!type) throw invalid("Send a PDF or a picture (JPG, PNG, WebP or HEIC).");
+  if (!(await rateLimit(`client-send:${p.id}`, FROM_THEM_A_DAY, 86400))) throw precondition(`That's a lot of files for one day. Send the rest tomorrow, or get in touch with ${org.name}.`);
+  const R = outboundFileRequests;
+  const id = crypto.randomUUID();
+  const key = `${org.id}/${new Date().toISOString().slice(0, 7)}/${id}.${FILE_EXT[type]}`;
+  const name = safeFileName(v.name, type);
+  await storage().put(key, v.bytes, type);
+  try {
+    const { what, ownerId, tell } = await withSystemTenant({ organizationId: org.id, userId: null }, async (tx) => {
+      // Locked, and read again: the page may have been turned off while the file was on its way.
+      const [now] = await tx.select().from(P).where(and(eq(P.id, p.id), eq(P.organizationId, org.id))).for("update");
+      if (!now || now.portalOff || now.portalKey !== p.portalKey) throw notFound("Page");
+      const [{ n, lately }] = await tx.select({ n: sql<number>`count(*)::int`, lately: sql<number>`(count(*) filter (where ${F.createdAt} > now() - interval '10 minutes'))::int` }).from(F).where(and(eq(F.organizationId, org.id), eq(F.entityType, PROSPECT_FILE), eq(F.entityId, p.id), eq(F.kind, FROM_CLIENT), isNull(F.deletedAt)));
+      if (n >= FROM_THEM) throw precondition(`There's no room for more files here. Get in touch with ${org.name}.`);
+      const [r] = v.requestId && z.uuid().safeParse(v.requestId).success ? await tx.select().from(R).where(and(eq(R.id, v.requestId), eq(R.organizationId, org.id), eq(R.prospectId, p.id))) : [];
+      await tx.insert(F).values({ id, organizationId: org.id, storageKey: key, filename: name, contentType: type, sizeBytes: v.bytes.byteLength, entityType: PROSPECT_FILE, entityId: p.id, kind: FROM_CLIENT, caption: r?.what ?? null });
+      if (r && !r.doneAt) await tx.update(R).set({ doneAt: new Date() }).where(eq(R.id, r.id));
+      await recordActivity(tx, { organizationId: org.id, userId: null }, p.id, { kind: "portal", title: `Sent you a file: ${name}`, detail: r ? `You asked for: ${r.what}` : null });
+      // Their browser says what starts a batch. It can't keep a file quiet: after ten minutes without one, it counts anyway.
+      const tell = v.first || !lately;
+      if (tell) await visitorCtx(tx, org.id).emit({ type: "outbound.file_received", entityType: "outbound_prospect", entityId: p.id, payload: { fileId: id } });
+      return { what: r?.what ?? null, ownerId: now.ownerId, tell };
+    });
+    if (tell && (await rateLimit(`client-send-alert:${p.id}`, 6, 3600)))
+      await notifyAboutProspect(org.id, p.id, ownerId, "leads.edit", { type: "outbound.file", title: `${p.company} sent you ${v.count > 1 ? "files" : "a file"}`, body: what ? `You asked for: ${what}` : name, link: `/outbound/prospects/${p.id}` }).catch((e) => console.error(e));
+    return { id, name, what };
+  } catch (e) {
+    await storage().remove(key).catch((x) => console.error("file", x));
+    throw e;
+  }
+}
+
 export const shareFile = defineCommand({
   name: "outbound.shareFile",
   permission: "leads.edit",
@@ -203,7 +259,7 @@ export const shareFile = defineCommand({
 
 export async function portalOf(tx: Tx, p: Prospect) {
   const [org] = await tx.select({ slug: organizations.slug }).from(organizations).where(eq(organizations.id, p.organizationId));
-  return { url: portalUrl(p), off: p.portalOff, unchecked: p.unchecked as ("email" | "phone")[], openedAt: await lastOpened(tx, p.organizationId, p.id), again: `${appUrl()}/client/find/${org.slug}` };
+  return { url: portalUrl(p), off: p.portalOff, unchecked: p.unchecked as ("email" | "phone")[], openedAt: await lastOpened(tx, p.organizationId, p.id), again: `${appUrl()}/client/find/${org.slug}`, asked: await openRequests(tx, p.organizationId, p.id) };
 }
 
 async function mine(tx: Tx, actor: Actor, id: string) {
