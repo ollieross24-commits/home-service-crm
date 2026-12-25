@@ -149,7 +149,7 @@ test("email campaign: live audience count, draft, send (recorded as not sent), u
   const r = await request.get("/api/cron/events", { headers: { authorization: `Bearer ${env.CRON_SECRET}` } });
   expect(r.ok()).toBe(true);
   await page.reload();
-  await expect(page.getByText(/not sent: [1-9]/)).toBeVisible();
+  await expect(page.getByText(/Not sent: [1-9]/)).toBeVisible();
 
   const [mail] = await db`select html from outbound_emails where category = 'campaign' order by created_at desc limit 1`;
   const path = String(mail.html).match(/\/u\/[A-Za-z0-9_.-]+/)![0];

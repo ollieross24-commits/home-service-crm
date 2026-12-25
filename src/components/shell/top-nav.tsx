@@ -157,6 +157,7 @@ export function TopNav({
         {rest.length > 0 && (
           <NavigationMenu.Item value="more" className="relative">
             <NavigationMenu.Trigger
+              aria-label="More sections"
               className="topnav-tab group"
               data-current={rest.some((r) => r.items.some((i) => isActive(pathname, i.href))) || undefined}
             >

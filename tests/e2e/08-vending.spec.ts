@@ -120,7 +120,7 @@ test("a new vending business signs up, sets up a machine, restocks, gets a QR re
   await page.getByRole("button", { name: "Save payout" }).click();
   await page.getByRole("button", { name: "Pay", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Record payment" }).click();
-  await expect(page.getByText(/paid \d{4}-/)).toBeVisible();
+  await expect(page.getByText(/Paid [A-Z][a-z]{2} \d{1,2}, \d{4}/)).toBeVisible();
 
   await page.goto("/vending/profit");
   await expect(page.getByRole("cell", { name: "$13.80" }).first()).toBeVisible();

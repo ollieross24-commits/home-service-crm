@@ -1,3 +1,4 @@
+import { formatDay } from "../../src/lib/dates";
 import { expect, test } from "@playwright/test";
 import { OWNER, db, signIn } from "./support";
 
@@ -105,7 +106,7 @@ test("time → pay rate → CRA rates → pay run → approve → pay → stub",
 
   await page.getByRole("button", { name: "Record payment" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Record payment" }).click();
-  await expect(page.getByText(/^Paid \d{4}-\d{2}-\d{2}/)).toBeVisible();
+  await expect(page.getByText(/^Paid [A-Z][a-z]{2} \d{1,2}, \d{4}/)).toBeVisible();
 
   // Books, remittance and my stub
   const [bal] = await db`select coalesce(sum(debit_cents),0)::bigint as d, coalesce(sum(credit_cents),0)::bigint as c from journal_lines`;
@@ -113,7 +114,7 @@ test("time → pay rate → CRA rates → pay run → approve → pay → stub",
   await page.goto("/payroll?tab=remittances");
   await expect(page.getByRole("button", { name: /Record payment|Overdue/ })).toBeVisible();
   await page.goto("/payroll?tab=mine");
-  await expect(page.getByText(`Pay date ${today}`)).toBeVisible();
+  await expect(page.getByText(`Pay date ${formatDay(today)}`)).toBeVisible();
   await page.goto(`/time?week=${yesterday}`);
   await expect(page.getByText("Paid", { exact: true }).first()).toBeVisible();
 });
