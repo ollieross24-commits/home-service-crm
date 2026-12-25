@@ -17,7 +17,7 @@ import { Checkbox, Tabs, TabsContent, TabsList, TabsTrigger } from "@/components
 import { formatInTz } from "@/lib/dates";
 import { centsToInput, formatMoney, parseMoneyToCents } from "@/lib/money";
 import { newId } from "@/lib/outbound-workflows";
-import { STATUS_LABEL, newItem, proposalProblem, proposalTotals, shownStatus, type ProposalBody, type ProposalItem } from "@/lib/proposals";
+import { STATUS_LABEL, dueAtSigning, newItem, proposalProblem, proposalTotals, shownStatus, type ProposalBody, type ProposalItem, type ProposalPay } from "@/lib/proposals";
 import { useRun } from "@/lib/use-run";
 import { ChannelTabs, MessageFields, type Extras, type Template } from "../../message-fields";
 import { copyProposalAction, deleteProposalAction, deleteProposalTemplateAction, invoiceProposalAction, saveProposalAction, saveProposalTemplateAction, sendProposalAction, withdrawProposalAction } from "../actions";
@@ -29,7 +29,8 @@ type Props = {
   org: ProposalDoc["org"]; taxes: { name: string; bps: number }[]; templates: Template[]; extras: Extras;
   history: { sent: string | null; opened: string | null; last: string | null; opens: number; closed: string | null; reason: string | null };
   signed: { chosen: string[]; name: string; image: string | null; when: string; ip: string | null } | null;
-  invoice: { id: string; number: number | null } | null;
+  invoice: { id: string; number: number; status: string; due: number; now: number; left: number; paid: number } | null;
+  canCharge: boolean;
 };
 const copyText = (text: string, what: string) => navigator.clipboard.writeText(text).then(() => toast.success(`${what} copied`), () => toast.error(`Couldn't copy it. Here it is: ${text}`));
 
@@ -195,6 +196,7 @@ export function ProposalEditor(p: Props) {
                         </Field>
                       )}
                     </div>
+                    <PayAtSigning body={v.body} chosen={extras} currency={p.currency} canCharge={p.canCharge} canInvoice={p.canInvoice} onChange={(pay) => body({ pay })} />
                   </TabsContent>
                   <TabsContent value="terms" className="space-y-4">
                     <Field label="They can sign until" htmlFor="pp-until" hint="Leave empty for no last day.">
@@ -279,6 +281,51 @@ function Sections({ rows, onChange }: { rows: ProposalBody["sections"]; onChange
         <Plus /> Add a section
       </Button>
     </div>
+  );
+}
+
+/** What they pay right after they sign. Most of the time that's a deposit. */
+function PayAtSigning({ body: b, chosen, currency, canCharge, canInvoice, onChange }: { body: ProposalBody; chosen: string[]; currency: string; canCharge: boolean; canInvoice: boolean; onChange: (p: ProposalPay) => void }) {
+  const pay = b.pay ?? { percent: 0, firstMonth: false };
+  const once = b.items.some((i) => !i.monthly);
+  const monthly = b.items.some((i) => i.monthly);
+  if (!once && !monthly) return null;
+  const due = dueAtSigning(b, chosen);
+  return (
+    <section className="space-y-3 border-t border-border pt-5">
+      <h3 className="text-body font-medium">Paid when they sign</h3>
+      {once && (
+        <Select aria-label="How much of the one-time price" disabled={!canInvoice} value={pay.percent} onChange={(e) => onChange({ ...pay, percent: Number(e.target.value) })}>
+          <option value={0}>Nothing of the one-time price yet</option>
+          {[...new Set([10, 20, 25, 30, 40, 50, 75, pay.percent || 50])].filter((n) => n < 100).sort((x, y) => x - y).map((n) => (
+            <option key={n} value={n}>
+              {n}% of the one-time price
+            </option>
+          ))}
+          <option value={100}>All of the one-time price</option>
+        </Select>
+      )}
+      {monthly && (
+        <label className="flex items-center gap-2 text-body">
+          <Checkbox checked={pay.firstMonth} disabled={!canInvoice} onCheckedChange={(o) => onChange({ ...pay, firstMonth: o === true })} /> The first month
+        </label>
+      )}
+      <p className="text-small leading-5 text-muted-foreground">
+        {due.now > 0
+          ? `They pay ${formatMoney(due.now, currency)} by card right after signing.${due.total > due.now ? ` The other ${formatMoney(due.total - due.now, currency)} stays on their invoice.` : ""} Squall makes the customer and the invoice for you.`
+          : "They sign, and you make the invoice yourself afterwards."}
+      </p>
+      {!canInvoice && <p className="text-small leading-5 text-muted-foreground">Someone who can make invoices chooses this, here or in a template you start from.</p>}
+      {due.now > 0 && !canCharge && (
+        <Alert tone="warning">
+          Cards aren&apos;t set up yet, so they&apos;ll see the invoice and your other ways to pay. Connect Stripe under{" "}
+          <Link href="/settings/billing" className="underline underline-offset-4">
+            Settings, Billing
+          </Link>
+          .
+        </Alert>
+      )}
+    </section>
   );
 }
 
@@ -406,6 +453,14 @@ function TemplateDialog({ title, body, company, first, onClose }: { title: strin
   );
 }
 
+function billLine(i: NonNullable<Props["invoice"]>, money: (c: number) => string) {
+  if (i.status === "draft") return "Still a draft. They haven't seen it.";
+  if (i.status === "void") return "It was canceled.";
+  if (!i.left) return `Paid in full, ${money(i.paid)}.`;
+  if (i.now) return `${i.paid ? `${money(i.paid)} is paid. ` : ""}They haven't paid the ${money(i.now)} due at signing yet. Their proposal link still asks for it.`;
+  return `${i.paid ? `${money(i.paid)} is paid, and ` : ""}${money(i.left)} is still owed.`;
+}
+
 function SignedCard({ id, start, signed, invoice, canInvoice, currency, prospect, pending, run }: Props & { signed: NonNullable<Props["signed"]>; pending: boolean; run: ReturnType<typeof useRun>["run"] }) {
   const router = useRouter();
   const t = proposalTotals(start.body, signed.chosen);
@@ -413,14 +468,17 @@ function SignedCard({ id, start, signed, invoice, canInvoice, currency, prospect
   const due = t.once.total + (first ? t.monthly.total : 0);
   return (
     <Card>
-      <CardHeader title={`${signed.name} signed it`} description="The deal is won. Next, get paid and get them started." />
+      <CardHeader title={`${signed.name} signed it`} description={invoice && !invoice.left && invoice.paid ? "The deal is won and paid. Next, get them started." : "The deal is won. Next, get paid and get them started."} />
       <CardBody className="space-y-5">
         <div>
           <h3 className="mb-1 text-body font-medium">Invoice</h3>
           {invoice ? (
-            <Link href={`/invoices/${invoice.id}`} className={buttonVariants({ variant: "secondary" })}>
-              Open invoice {invoice.number ?? ""}
-            </Link>
+            <div className="space-y-3">
+              <p className="text-body text-muted-foreground">{billLine(invoice, (c) => formatMoney(c, currency))}</p>
+              <Link href={`/invoices/${invoice.id}`} className={buttonVariants({ variant: "secondary" })}>
+                Open invoice {invoice.number}
+              </Link>
+            </div>
           ) : canInvoice ? (
             <div className="space-y-3">
               {t.monthly.total > 0 && t.once.total > 0 && (

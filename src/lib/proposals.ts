@@ -20,6 +20,10 @@ export const itemInput = z.object({
 });
 export type ProposalItem = z.infer<typeof itemInput>;
 
+/** What they pay right after they sign: a part of the one-time price, the first month, or both. Left out = nothing yet. */
+export const payInput = z.object({ percent: z.number().int().min(0).max(100), firstMonth: z.boolean() });
+export type ProposalPay = z.infer<typeof payInput>;
+
 const uniqueIds = (rows: { id: string }[]) => new Set(rows.map((r) => r.id)).size === rows.length;
 export const bodyInput = z.object({
   sections: z.array(z.object({ id, heading: z.string().trim().max(120), text: z.string().trim().max(6000) })).max(20, "Use up to 20 sections").refine(uniqueIds, "Two sections have the same id"),
@@ -30,6 +34,7 @@ export const bodyInput = z.object({
   /** How long the monthly part runs at least. 0 = month to month. */
   months: z.number().int().min(0).max(60),
   terms: z.string().trim().max(20_000),
+  pay: payInput.optional(),
 });
 export type ProposalBody = z.infer<typeof bodyInput>;
 
@@ -54,6 +59,28 @@ export function proposalTotals(b: Pick<ProposalBody, "items" | "taxBps">, chosen
     return { subtotal: t.subtotalCents, tax: t.taxCents, total: t.totalCents };
   };
   return { once: sum(false), monthly: sum(true) };
+}
+/** The lines an invoice for it has: everything that's paid once, and the first month when that's asked for. */
+export const invoiceLines = (b: Pick<ProposalBody, "items">, chosen: readonly string[], firstMonth: boolean) => b.items.filter((i) => (!i.optional || chosen.includes(i.id)) && (!i.monthly || firstMonth));
+
+/** What's due right after signing, out of what the invoice comes to. Worked out the way the invoice is, to the cent. */
+export function dueAtSigning(b: Pick<ProposalBody, "items" | "taxBps" | "pay">, chosen: readonly string[]): { now: number; total: number } {
+  const none = { now: 0, total: 0 };
+  if (!b.pay || (!b.pay.percent && !b.pay.firstMonth)) return none;
+  const sum = (lines: ProposalItem[]) => computeTotals(lines.map((i) => ({ quantity: i.quantity, unitPriceCents: i.cents, taxRateBps: b.taxBps || null, included: true }))).totalCents;
+  const total = sum(invoiceLines(b, chosen, b.pay.firstMonth));
+  const once = sum(invoiceLines(b, chosen, false));
+  const now = total - once + Math.round((once * b.pay.percent) / 100);
+  // Cards can't be charged less than 50 cents.
+  return now < 50 ? none : { now, total };
+}
+/** Says in words what's due, for the line under the price. */
+export function payWords(b: Pick<ProposalBody, "items" | "pay">): string {
+  if (!b.pay) return "";
+  const { percent, firstMonth } = b.pay;
+  const once = percent > 0 && b.items.some((i) => !i.monthly) ? (percent === 100 ? "the one-time price" : `${percent}% of the one-time price`) : "";
+  const words = [once, firstMonth && b.items.some((i) => i.monthly) ? "the first month" : ""].filter(Boolean).join(" and ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
 }
 /** Only ids that are really extras on this proposal, in its own order. */
 export const cleanChoice = (b: Pick<ProposalBody, "items">, chosen: readonly string[]) => b.items.filter((i) => i.optional && chosen.includes(i.id)).map((i) => i.id);
@@ -86,7 +113,7 @@ type Start = { key: string; name: string; what: string; title: string; make: () 
 const section = (heading: string, text: string) => ({ id: newId(), heading, text });
 const line = (name: string, details: string, monthly = false, optional = false): ProposalItem => ({ ...newItem(monthly), name, details, optional });
 const TERMS = `## Payment
-The one-time part is due when you sign. The monthly part is billed on the same day each month, starting the day work begins.
+The one-time part is due when you sign, unless the price above says otherwise. The monthly part is billed on the same day each month, starting the day work begins.
 
 ## Changes
 Anything not listed here is quoted separately before we start it.

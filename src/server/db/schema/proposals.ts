@@ -14,7 +14,7 @@ const org = () =>
     .references(() => organizations.id, { onDelete: "cascade" });
 
 /** What was agreed, kept as it was at that moment. */
-export type SignedTerms = { chosen: string[]; company: string; contactName: string | null; email: string | null; onceCents: number; monthlyCents: number };
+export type SignedTerms = { chosen: string[]; company: string; contactName: string | null; email: string | null; onceCents: number; monthlyCents: number; /** What was due right away. */ dueCents?: number };
 
 export const outboundProposals = pgTable(
   "outbound_proposals",

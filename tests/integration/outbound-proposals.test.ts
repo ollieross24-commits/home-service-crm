@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { and, desc, eq } from "drizzle-orm";
 import { systemDb } from "@/server/db/client";
 import { customers, domainEvents, invoiceItems, invoices, notifications, organizations, outboundDeals, outboundMessages, outboundProposals, outboundProspects, signatures } from "@/server/db/schema";
@@ -6,7 +6,14 @@ import { addProspect, copyProposal, declineProposal, deleteProposal, deleteProsp
 import { signId } from "@/server/security/signed";
 import { BLANK, newItem, type ProposalBody } from "@/lib/proposals";
 import { createAgency } from "../support/agency";
-import { createOrgWithOwner } from "../support/factories";
+import { addMember, createOrgWithOwner } from "../support/factories";
+import { payments, outboundActivity } from "@/server/db/schema";
+import { handleProviderEvent, startCardCheckout } from "@/server/domain/payments";
+import { issueInvoice, voidInvoice } from "@/server/domain/invoices";
+import { setPaymentProviderForTests } from "@/server/integrations/payments";
+import type { CheckoutRequest, PaymentProvider } from "@/server/integrations/payments/types";
+import { payProposal } from "@/server/domain/outbound";
+import { processEvents } from "@/server/events/processor";
 
 const mail = vi.hoisted(() => ({ sent: [] as { to: string; html: string; text: string }[] }));
 vi.mock("resend", () => ({ Resend: class { emails = { send: async (m: { to: string; html: string; text: string }) => { mail.sent.push(m); return { data: { id: "x" }, error: null }; } }; } }));
@@ -169,5 +176,177 @@ describe("proposals", () => {
     for (const go of [() => proposalDetail(b.actor, id), () => saveProposal.orThrow(b.actor, { id, prospectId: b.prospectId, title: "x", body, validUntil: "" }), () => sendProposal(b.actor, { id, message: null }), () => saveProposal.orThrow(b.actor, { prospectId: a.prospectId, title: "x", body, validUntil: "" })]) await expect(go()).rejects.toThrow(/not found/i);
     const shop = await createOrgWithOwner();
     await expect(saveProposal.orThrow(shop.actor, { prospectId: a.prospectId, title: "x", body, validUntil: "" })).rejects.toThrow(/not found/i);
+  });
+});
+
+describe("paying when they sign", () => {
+  const seen: CheckoutRequest[] = [];
+  const cards = { on: true };
+  const fake: PaymentProvider = {
+    name: "stripe",
+    isConfigured: () => cards.on,
+    createCheckout: async (req) => (seen.push(req), { url: `https://checkout.test/${seen.length}`, ref: `cs_${req.invoiceId}_${seen.length}` }),
+    refund: async () => ({ ref: "re_x", status: "pending" }),
+    parseWebhook: async () => { throw new Error("not used"); },
+  };
+  beforeEach(() => { seen.length = 0; cards.on = true; setPaymentProviderForTests(fake); });
+  afterEach(() => setPaymentProviderForTests(null));
+
+  /** Stripe says the last checkout was paid. */
+  const paid = (account: string | null = null) => {
+    const req = seen.at(-1)!;
+    const ref = `cs_${req.invoiceId}_${seen.length}`;
+    return handleProviderEvent("stripe", `evt_${rnd()}`, "checkout.session.completed", {}, { kind: "payment.succeeded", eventId: "e", organizationId: req.organizationId, invoiceId: req.invoiceId, checkoutRef: ref, paymentRef: `pi_${ref}`, amountCents: req.amountCents, currency: "cad", tipCents: 0, feeCents: null, at: new Date() }, account);
+  };
+  const half = { ...body, pay: { percent: 50, firstMonth: true } };
+  const signed = async (s: Awaited<ReturnType<typeof setup>>, b: ProposalBody = half, o: object = {}) => {
+    const id = await s.make({ body: b });
+    await sendProposal(s.actor, { id, message: null });
+    await s.sign(id, o);
+    return id;
+  };
+  const invoiceOf = async (id: string) => (await systemDb().select().from(invoices).innerJoin(outboundProposals, eq(outboundProposals.invoiceId, invoices.id)).where(eq(outboundProposals.id, id)))[0]?.invoices;
+
+  it("makes a real invoice at signing, charges only the deposit, and leaves the rest on the invoice", async () => {
+    const s = await setup();
+    const id = await signed(s, half, { chosen: ["extr1"] });
+    // Website 2,500 once, care plan and blog posts 299 for the first month, 15% on everything.
+    const inv = await invoiceOf(id);
+    expect(inv).toMatchObject({ status: "open", totalCents: 321_885, amountPaidCents: 0 });
+    const due = 143_750 + 34_385;
+    expect((await s.get(id)).signed).toMatchObject({ dueCents: due });
+    const before = (await publicProposal(s.token(id)))!;
+    expect(before).toMatchObject({ canPay: true, bill: { now: due, left: 321_885, paid: 0 } });
+    expect(await payProposal(s.token(id))).toBe("https://checkout.test/1");
+    expect(seen[0]).toMatchObject({ amountCents: due, tipCents: 0, saveCard: false, invoiceId: inv.id });
+    expect(seen[0].successUrl).toMatch(/\/p\/proposal\/[^/]+\?checkout=success$/);
+    expect(await paid()).toBe("processed");
+    expect((await publicProposal(s.token(id)))!.bill).toMatchObject({ now: 0, left: 321_885 - due, paid: due });
+    expect(await invoiceOf(id)).toMatchObject({ status: "partially_paid", amountPaidCents: due });
+    await expect(payProposal(s.token(id))).rejects.toThrow(/already paid/);
+    // The rest goes through the invoice as usual.
+    await startCardCheckout(inv.publicToken, 0, { saveCard: false });
+    expect(seen[1].amountCents).toBe(321_885 - due);
+    expect(seen[1].successUrl).toContain("/p/invoice/");
+  });
+
+  it("puts the payment on their timeline and tells workflows once", async () => {
+    const s = await setup();
+    const id = await signed(s);
+    await payProposal(s.token(id));
+    await paid();
+    await startCardCheckout((await invoiceOf(id)).publicToken, 0, { saveCard: false });
+    await paid();
+    // The test database keeps older events, and they go first.
+    await processEvents({ limit: 20_000 });
+    const told = await systemDb().select().from(domainEvents).where(and(eq(domainEvents.organizationId, s.organizationId), eq(domainEvents.type, "outbound.proposal_paid")));
+    expect(told.map((e) => [e.entityId, e.payload])).toEqual([[s.prospectId, { proposalId: id }]]);
+    const lines = (await systemDb().select().from(outboundActivity).where(eq(outboundActivity.prospectId, s.prospectId))).map((a) => a.title);
+    expect(lines.filter((t) => t.startsWith("Paid $"))).toHaveLength(2);
+    expect((await invoiceOf(id)).status).toBe("paid");
+  });
+
+  it("does nothing extra when nothing is due, or only extras they left out", async () => {
+    const s = await setup();
+    for (const b of [body, { ...body, pay: { percent: 0, firstMonth: false } }, { ...body, items: [{ ...site, optional: true }], pay: { percent: 100, firstMonth: false } }]) {
+      const id = await signed(s, b);
+      expect(await invoiceOf(id)).toBeUndefined();
+      expect((await publicProposal(s.token(id)))!.bill).toBeNull();
+      await expect(payProposal(s.token(id))).rejects.toThrow(/not found/i);
+    }
+    expect(await systemDb().select().from(customers).where(eq(customers.organizationId, s.organizationId))).toHaveLength(0);
+  });
+
+  it("can't be paid before signing, after the invoice is canceled, on somebody else's link, or once the agency is closed", async () => {
+    const s = await setup();
+    const open = await s.make({ body: half });
+    await sendProposal(s.actor, { id: open, message: null });
+    await expect(payProposal(s.token(open))).rejects.toThrow(/not found/i);
+    await expect(payProposal(signId("book", open))).rejects.toThrow(/not found/i);
+    const id = await signed(s);
+    await systemDb().update(organizations).set({ billingStatus: "trialing" }).where(eq(organizations.id, s.organizationId));
+    await expect(payProposal(s.token(id))).rejects.toThrow(/not found/i);
+    await systemDb().update(organizations).set({ billingStatus: "exempt" }).where(eq(organizations.id, s.organizationId));
+    await voidInvoice.orThrow(s.actor, { id: (await invoiceOf(id)).id, reason: "Changed their mind" });
+    expect((await publicProposal(s.token(id)))!.bill).toBeNull();
+    await expect(payProposal(s.token(id))).rejects.toThrow(/not found/i);
+    expect(seen).toHaveLength(0);
+  });
+
+  it("never asks for more than what's left, also after money came in another way", async () => {
+    const s = await setup();
+    const id = await signed(s);
+    const inv = await invoiceOf(id);
+    const { recordPayment } = await import("@/server/domain/payments");
+    await recordPayment.orThrow(s.actor, { invoiceId: inv.id, amount: "1000", method: "etransfer" });
+    const { bill } = (await publicProposal(s.token(id)))!;
+    expect(bill).toMatchObject({ paid: 100_000, now: (await s.get(id)).signed!.dueCents! - 100_000 });
+    await payProposal(s.token(id));
+    expect(seen[0].amountCents).toBe(bill!.now);
+  });
+
+  it("matches a customer by email, not by a shared phone number, and switches on no messages", async () => {
+    const s = await setup();
+    const [p] = await systemDb().select().from(outboundProspects).where(eq(outboundProspects.id, s.prospectId));
+    const { createCustomer } = await import("@/server/domain/customers");
+    await createCustomer.orThrow(s.actor, { type: "residential", firstName: "Same", lastName: "Phone", phone: p.phone!, email: "other@example.com" });
+    const id = await signed(s);
+    const all = await systemDb().select().from(customers).where(eq(customers.organizationId, s.organizationId));
+    const made = all.find((c) => c.id !== all.find((x) => x.firstName === "Same")!.id)!;
+    expect((await invoiceOf(id)).customerId).toBe(made.id);
+    expect(made).toMatchObject({ companyName: "MacPhee Plumbing", smsOptIn: false, emailOptIn: false });
+    await signed(s);
+    expect(await systemDb().select().from(customers).where(eq(customers.organizationId, s.organizationId))).toHaveLength(2);
+  });
+
+  it("still signs when cards aren't set up, and shows the invoice instead", async () => {
+    cards.on = false;
+    const s = await setup();
+    const id = await signed(s);
+    expect(await publicProposal(s.token(id))).toMatchObject({ status: "signed", canPay: false, bill: { url: expect.stringContaining("/p/invoice/") } });
+    await expect(payProposal(s.token(id))).rejects.toThrow(/aren't set up/);
+    expect(await systemDb().select().from(payments).where(eq(payments.organizationId, s.organizationId))).toHaveLength(0);
+  });
+
+  it("two signatures at once make one invoice, and changing what's due means reading it again", async () => {
+    const s = await setup();
+    const id = await s.make({ body: half });
+    await sendProposal(s.actor, { id, message: null });
+    const old = (await publicProposal(s.token(id)))!.version;
+    await saveProposal.orThrow(s.actor, { id, prospectId: s.prospectId, title: "A new website", body: { ...half, pay: { percent: 100, firstMonth: true } }, validUntil: "" });
+    await expect(s.sign(id, { version: old })).rejects.toThrow(/changed since/);
+    const both = await Promise.allSettled([s.sign(id), s.sign(id)]);
+    expect(both.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    expect(await systemDb().select().from(invoices).where(eq(invoices.organizationId, s.organizationId))).toHaveLength(1);
+    await expect(invoiceProposal.orThrow(s.actor, { id, firstMonth: true })).rejects.toThrow(/already has/);
+    await expect(issueInvoice.orThrow(s.actor, { id: (await invoiceOf(id)).id })).resolves.toMatchObject({ alreadyIssued: true });
+  });
+
+  it("only somebody who can make invoices decides on it, and others can use what's in a template", async () => {
+    const s = await setup();
+    const rep = await addMember(s.actor, "sales", "Riley Rep");
+    const save = (b: ProposalBody, id?: string) => saveProposal.orThrow(rep.actor, { id, prospectId: s.prospectId, title: "By Riley", body: b, validUntil: "" });
+    await expect(save(half)).rejects.toThrow(/Someone who can make invoices/);
+    await expect(saveProposalTemplate.orThrow(rep.actor, { name: "Mine", title: "x", body: half })).rejects.toThrow(/Someone who can make invoices/);
+    const { id } = await save(body);
+    await expect(save(half, id)).rejects.toThrow(/Someone who can make invoices/);
+    // Set by the owner on this one: they can still fix the words, but not ask for more.
+    await saveProposal.orThrow(s.actor, { id, prospectId: s.prospectId, title: "By Riley", body: half, validUntil: "" });
+    await save({ ...half, terms: "Fixed a typo." }, id);
+    await expect(save({ ...half, pay: { percent: 100, firstMonth: true } }, id)).rejects.toThrow(/Someone who can make invoices/);
+    await saveProposalTemplate.orThrow(s.actor, { name: "Half now", title: "x", body: half });
+    await save(half);
+    await expect(save({ ...half, pay: { percent: 60, firstMonth: true } })).rejects.toThrow(/Someone who can make invoices/);
+  });
+
+  it("an address that isn't one, or a very long name, doesn't get in the way of signing", async () => {
+    const s = await setup();
+    const id = await s.make({ body: half });
+    await sendProposal(s.actor, { id, message: null });
+    await systemDb().update(outboundProspects).set({ email: "not an address", phone: "9".repeat(60), contactName: `${"Very".repeat(40)} ${"Long".repeat(40)}` }).where(eq(outboundProspects.id, s.prospectId));
+    await s.sign(id);
+    expect((await invoiceOf(id)).status).toBe("open");
+    expect(await payProposal(s.token(id))).toContain("checkout.test");
+    expect(seen[0].customerEmail).toBeNull();
   });
 });

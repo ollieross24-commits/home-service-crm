@@ -8,11 +8,14 @@ import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/input";
 import { Alert } from "@/components/ui/misc";
+import { formatMoney } from "@/lib/money";
+import { dueAtSigning } from "@/lib/proposals";
+import { ProposalPayment, type ProposalBill } from "./pay";
 import { declineProposalAction, openedAction, signProposalAction } from "./actions";
 
-type Props = { token: string; status: "sent" | "signed" | "declined" | "withdrawn" | "expired"; version: string; start: string[]; phone: string | null; doc: ProposalDoc; signature: { name: string; image: string | null; when: string } | null };
+type Props = { token: string; status: "sent" | "signed" | "declined" | "withdrawn" | "expired"; version: string; start: string[]; phone: string | null; doc: ProposalDoc; bill: ProposalBill | null; canPay: boolean; back: "success" | "cancelled" | null; signature: { name: string; image: string | null; when: string } | null };
 
-export function PublicProposalView({ token, status, version, start, phone, doc, signature }: Props) {
+export function PublicProposalView({ token, status, version, start, phone, doc, bill, canPay, back, signature }: Props) {
   const router = useRouter();
   const [chosen, setChosen] = useState(start);
   const [declining, setDeclining] = useState(false);
@@ -21,6 +24,7 @@ export function PublicProposalView({ token, status, version, start, phone, doc, 
   const [pending, go] = useTransition();
   const open = status === "sent";
   const us = doc.org.name;
+  const due = open ? dueAtSigning(doc.body, chosen).now : 0;
   const call = phone ? `Call ${us} at ${phone}` : `Ask ${us}`;
 
   useEffect(() => {
@@ -37,7 +41,8 @@ export function PublicProposalView({ token, status, version, start, phone, doc, 
     );
   return (
     <div className="mx-auto max-w-3xl space-y-5 pb-8 [&>*:not(article)]:print:hidden">
-      {status === "signed" && <Alert tone="success" title="Signed. Thank you">{us} will be in touch about what happens next. This page stays here as your copy.</Alert>}
+      {status === "signed" && bill && <ProposalPayment token={token} bill={bill} canPay={canPay} back={back} us={us} call={call} />}
+      {status === "signed" && !bill && <Alert tone="success" title="Signed. Thank you">{us} will be in touch about what happens next. This page stays here as your copy.</Alert>}
       {status === "declined" && <Alert title="You turned this proposal down">{call} if you change your mind.</Alert>}
       {status === "expired" && <Alert tone="warning" title="This proposal has expired">{call} for an up-to-date one.</Alert>}
       <ProposalDocument doc={doc} chosen={chosen} onChoose={open ? (id, on) => setChosen((c) => (on ? [...c, id] : c.filter((x) => x !== id))) : undefined}>
@@ -46,7 +51,7 @@ export function PublicProposalView({ token, status, version, start, phone, doc, 
       {open && (
         <SignForm
           title="Sign to go ahead"
-          button="Sign proposal"
+          button={due && canPay ? `Sign, then pay ${formatMoney(due, doc.org.currency)}` : "Sign proposal"}
           defaultName={doc.contactName ?? ""}
           signerLabel="You"
           agreeText={`I agree to this proposal and its terms for ${doc.company}, and I'm signing electronically.`}

@@ -46,6 +46,7 @@ The outbound part is only for the platform owner's own agency business. Reviews,
 - **Outbound → Messages → How emails look**: emails to many, workflow emails and meeting confirmations can carry your logo and brand color. Any email can have buttons, a preview, and a test sent to yourself. Emails to one person stay personal.
 - **Outbound → Connected apps**: other apps send prospects in through a private address, and a workflow step sends them on, both through Make or Zapier.
 - **Outbound → Proposals**: one-time and monthly prices, optional extras, online signing, then a customer and draft invoice in one step.
+- **Outbound → Proposals → Paid when they sign**: a share of the one-time price, the first month, or both, by card right after signing. Signing makes the customer and an open invoice for the whole amount, and the card payment is a part payment on it. Only an email address decides whether somebody is already a customer. Somebody without the right to make invoices can only use terms that are already on the proposal or in a template. Workflows can start on "They pay for a proposal". Not tried with real Stripe yet.
 - **Outbound → Reports**: activity, how far prospects get, sources, ads, team, messages, meetings and lost reasons.
 - **Outbound → Reports → Get this by email**: the main numbers in your inbox every Monday or on the 1st, next to the stretch before. Each person turns it on for themselves.
 - **Outbound → Clients**: sell Squall on your own plans. Open accounts for clients from a template, share a sign-up page, and see who is on a trial or paying.
@@ -62,6 +63,7 @@ The outbound part is only for the platform owner's own agency business. Reviews,
 - **Settings → Integrations → AI drafts**: free drafts for replies and prospect summaries through your own Cloudflare account. Nothing is sent until a person presses send.
 - **Settings → Website chat**: a chat button for the business's own website, one line of code. Messages land in the Inbox and new people become leads (prospects for the agency). Replies show in the visitor's window, and can also go by text if they asked for that.
 - **Safety**: a number that replied STOP can't be texted until it replies START, even without a customer record.
+- **Fixed: referral cards by themselves**: with "Give a customer their cards by themselves" on, no cards were made, because the event processor handed consumers the time of an event as text and the check on its age failed. It now hands over a real date.
 
 ## 2026-12-05 — Email estimates and invoices from your own Gmail
 - **Email** on an estimate, invoice or service plan opens a ready-written message in Gmail (or your phone or computer's mail app) with the customer's address, subject and link filled in. Press Send there: it comes from your own address and replies land in your inbox. Squall marks the estimate or invoice as sent; a draft invoice is issued first. Invoices with a balance get a payment reminder instead.

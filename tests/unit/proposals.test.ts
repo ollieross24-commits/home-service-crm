@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BLANK, STARTS, cleanChoice, fillBody, isExpired, newItem, proposalProblem, proposalTotals, shownStatus } from "@/lib/proposals";
+import { BLANK, STARTS, cleanChoice, dueAtSigning, fillBody, isExpired, newItem, payWords, proposalProblem, proposalTotals, shownStatus } from "@/lib/proposals";
 
 const item = (cents: number, x: object = {}) => ({ ...newItem(false), name: "Line", cents, ...x });
 
@@ -40,5 +40,20 @@ describe("proposals", () => {
     expect(shownStatus(p, "2026-12-25")).toBe("expired");
     expect(shownStatus({ ...p, firstOpenedAt: new Date() }, "2026-12-24")).toBe("opened");
     expect(shownStatus({ ...p, status: "signed" }, "2027-01-01")).toBe("signed");
+  });
+
+  it("works out what's due at signing the way the invoice does", () => {
+    const [once, extra, month] = [item(10_001), item(5000, { optional: true }), item(3333, { monthly: true })];
+    const body = { items: [once, extra, month], taxBps: 1500 };
+    const due = (percent: number, firstMonth: boolean, chosen: string[] = []) => dueAtSigning({ ...body, pay: { percent, firstMonth } }, chosen);
+    expect(dueAtSigning(body, [])).toEqual({ now: 0, total: 0 });
+    expect(due(0, false)).toEqual({ now: 0, total: 0 });
+    expect(due(50, false)).toEqual({ now: 5751, total: 11_501 });
+    expect(due(100, true)).toEqual({ now: 15_334, total: 15_334 });
+    expect(due(0, true)).toEqual({ now: 3833, total: 15_334 });
+    expect(due(100, false, [extra.id])).toEqual({ now: 17_251, total: 17_251 });
+    expect(dueAtSigning({ items: [item(200)], taxBps: 0, pay: { percent: 10, firstMonth: false } }, [])).toEqual({ now: 0, total: 0 });
+    expect(payWords({ ...body, pay: { percent: 50, firstMonth: true } })).toBe("50% of the one-time price and the first month");
+    expect(payWords({ items: [month], pay: { percent: 100, firstMonth: true } })).toBe("The first month");
   });
 });
