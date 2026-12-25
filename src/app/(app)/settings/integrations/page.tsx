@@ -15,6 +15,7 @@ import { organizations } from "@/server/db/schema";
 import { storageStatus } from "@/server/integrations/storage";
 import { listNumbers } from "@/server/domain/inbox";
 import { can } from "@/server/domain/_core/actor";
+import { connectAiAction, disconnectAiAction } from "./actions";
 import { QuoNumbers } from "./quo-numbers";
 import { AiConnect, EmailDomain, GmailConnect, MetaAds, QuoConnect } from "./connect-panels";
 import { gmailConnection, gmailOAuthConfigured } from "@/server/integrations/email/gmail-oauth";
@@ -25,7 +26,8 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { EmptyState } from "@/components/ui/misc";
-import { aiReady } from "@/server/domain/ai";
+import { personalAiReady } from "@/server/domain/ai";
+import { aiKey } from "@/server/integrations/ai";
 import { appUrl } from "@/lib/app-url";
 
 export const metadata: Metadata = { title: "Integrations" };
@@ -79,7 +81,7 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
     <div className="space-y-5">
       <GmailConnect configured={gmailOAuthConfigured()} canManage={manage} gmail={gmail ? { email: gmail.meta.email, status: gmail.meta.status } : null} notice={sp.gmail ?? null} why={sp.why ?? null} />
       <QuoConnect carry={carry} canManage={manage} quo={{ connected: quo.connected, own: quo.own, receiving: quo.receiving, numbers: quo.meta?.numbers ?? numbers.filter((n) => n.active).length, webhookUrl: quo.meta?.webhookUrl ?? null }} />
-      <AiConnect canManage={manage} connected={await aiReady(actor.organizationId)} />
+      <AiConnect canManage={manage} connected={Boolean(await aiKey(actor.organizationId))} ownKey={await personalAiReady(actor)} connect={connectAiAction} disconnect={disconnectAiAction} />
       <MetaAds canManage={manage} pixelId={orgRow.settings.metaPixelId ?? null} />
       <EmailDomain canManage={manage} sharedFrom={shared?.from ?? null} domain={ownDomain ? { domain: ownDomain.meta.domain, local: ownDomain.meta.local, status: ownDomain.meta.status, records: ownDomain.meta.records ?? [] } : null} />
       <Card>

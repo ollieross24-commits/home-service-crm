@@ -1,5 +1,5 @@
 import "server-only";
-import { getConnection, removeConnection, saveConnection } from "../credentials";
+import { clearPlatform, getConnection, getPlatform, removeConnection, saveConnection, setPlatform } from "../credentials";
 
 /**
  * Drafts written by Cloudflare Workers AI, on each business's own free Cloudflare account. The free plan stops at a daily
@@ -71,18 +71,35 @@ export const aiProvider = () => override ?? cloudflare;
 const ACCOUNT = /^[a-f0-9]{32}$/;
 const TOKEN = /^[A-Za-z0-9_-]{20,200}$/;
 
-/** Tries the key once before saving it, so a typo shows up now and not on the first draft. */
-export async function connectAi(organizationId: string, userId: string | null, raw: { accountId: string; token: string }) {
+/** Tries the key once before it is saved, so a typo shows up now and not on the first draft. */
+async function checkedKey(raw: AiSecret): Promise<AiSecret> {
   const accountId = raw.accountId.trim().toLowerCase();
   const token = raw.token.trim();
   if (!ACCOUNT.test(accountId)) throw new AiError("key", "The Account ID is 32 letters and numbers. Copy it from the Workers AI page in Cloudflare.");
   if (!TOKEN.test(token)) throw new AiError("key", "That doesn't look like a Cloudflare API token.");
   await aiProvider().complete({ accountId, token }, { system: "Answer with one word.", user: "Say hello.", maxTokens: 200 });
-  await saveConnection(organizationId, "ai", { at: new Date().toISOString() } satisfies AiMeta, { accountId, token } satisfies AiSecret, userId);
+  return { accountId, token };
+}
+
+const now = (): AiMeta => ({ at: new Date().toISOString() });
+
+export async function connectAi(organizationId: string, userId: string | null, raw: AiSecret) {
+  await saveConnection(organizationId, "ai", now(), await checkedKey(raw), userId);
 }
 
 export const disconnectAi = (organizationId: string) => removeConnection(organizationId, "ai");
 
 export async function aiKey(organizationId: string): Promise<AiSecret | null> {
   return (await getConnection<AiMeta, AiSecret>(organizationId, "ai").catch(() => null))?.secret ?? null;
+}
+
+/** One person's own key. It follows them into every business they open, and nobody else can use it. */
+export async function connectPersonalAi(userId: string, raw: AiSecret) {
+  await setPlatform(`ai:${userId}`, now(), await checkedKey(raw));
+}
+
+export const disconnectPersonalAi = (userId: string) => clearPlatform(`ai:${userId}`);
+
+export async function personalAiKey(userId: string): Promise<AiSecret | null> {
+  return (await getPlatform<AiMeta, AiSecret>(`ai:${userId}`).catch(() => null))?.secret ?? null;
 }

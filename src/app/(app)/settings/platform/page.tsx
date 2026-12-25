@@ -10,6 +10,9 @@ import { replySettings } from "@/server/integrations/email/replies";
 import { platformDomains } from "@/server/integrations/email/connect";
 import { SQUALL_PLANS } from "@/lib/squall-plans";
 import { formatMoney } from "@/lib/money";
+import { AiConnect } from "../integrations/connect-panels";
+import { personalAiReady } from "@/server/domain/ai";
+import { connectMyAiAction, disconnectMyAiAction } from "./actions";
 import { BillingSetup, DemoBusinesses, EmailProblems, EmailReplies, SharedEmail } from "./panels";
 
 export const metadata: Metadata = { title: "Squall admin" };
@@ -30,6 +33,14 @@ export default async function PlatformPage() {
         .
       </p>
       <DemoBusinesses demos={demos.map((d) => ({ id: d.id, name: d.name, createdAt: d.createdAt.toISOString() }))} currentId={actor.organizationId} />
+      <AiConnect
+        title="AI drafts for you"
+        description="Drafts replies, posts and prospect summaries in every business you open. Only your sign-in can use it. Teammates and other accounts don't see it."
+        canManage
+        connected={await personalAiReady(actor)}
+        connect={connectMyAiAction}
+        disconnect={disconnectMyAiAction}
+      />
       <BillingSetup
         ready={ready}
         mode={info.mode}

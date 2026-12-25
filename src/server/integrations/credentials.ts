@@ -9,7 +9,7 @@ import { decrypt, encrypt } from "@/server/security/crypto";
  * with DATA_ENCRYPTION_KEY and only ever decrypted on the server.
  */
 
-export type PlatformKey = "billing" | "email" | "email_replies" | "email_hook";
+export type PlatformKey = "billing" | "email" | "email_replies" | "email_hook" | `ai:${string}`;
 
 export async function getPlatform<T extends Record<string, unknown>, S = string>(key: PlatformKey): Promise<{ value: T; secret: S | null } | null> {
   const [row] = await systemDb().select().from(platformSettings).where(eq(platformSettings.key, key));

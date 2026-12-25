@@ -34,7 +34,7 @@ export default async function ReviewsPage({ searchParams }: { searchParams: Prom
         at: (r.answeredAt ?? r.createdAt).toISOString(), handledAt: r.handledAt?.toISOString() ?? null, handledBy: handledByName,
         words: r.quote && r.quoteAt ? { quote: r.quote, name: r.quoteName ?? "", at: r.quoteAt.toISOString(), shown: !!r.shownAt } : null,
       }))}
-      ai={can(actor, "marketing.manage") && (await aiReady(actor.organizationId))}
+      ai={can(actor, "marketing.manage") && (await aiReady(actor))}
       canText={can(actor, "inbox.send")}
       canSend={can(actor, "marketing.send")}
       canManage={can(actor, "marketing.manage")}

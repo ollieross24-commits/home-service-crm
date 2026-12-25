@@ -9,7 +9,7 @@ import type { Network } from "@/lib/social";
 
 /** What the editor needs besides the post itself. */
 export async function editorProps(actor: Actor, links: Partial<Record<Network, string>>) {
-  const [hook, ai] = await Promise.all([hookOf(actor.organizationId), aiReady(actor.organizationId)]);
+  const [hook, ai] = await Promise.all([hookOf(actor.organizationId), aiReady(actor)]);
   return {
     hook: hook && { service: hook.service, networks: hook.networks },
     canAuto: can(actor, "marketing.send"),

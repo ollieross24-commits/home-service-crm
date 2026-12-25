@@ -1,13 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { systemDb } from "@/server/db/client";
-import { integrationConnections, messages } from "@/server/db/schema";
-import { aiReady, draftReply, draftReviewReply, summarizeProspect } from "@/server/domain/ai";
+import { integrationConnections, messages, platformSettings, platformStaff } from "@/server/db/schema";
+import { aiReady, draftReply, draftReviewReply, draftSocialPost, summarizeProspect } from "@/server/domain/ai";
+import { setupOrganization } from "@/server/domain/organizations";
 import { saveNumber, sendSms } from "@/server/domain/inbox";
 import { addNote, addProspect } from "@/server/domain/outbound";
-import { clean, connectAi, setAiProviderForTests, type AiAsk } from "@/server/integrations/ai";
+import { clean, connectAi, connectPersonalAi, disconnectPersonalAi, setAiProviderForTests, type AiAsk } from "@/server/integrations/ai";
 import { setSmsProviderForTests } from "@/server/integrations/sms";
-import { createOrgWithOwner } from "../support/factories";
+import { actorFor, addMember, createOrgWithOwner } from "../support/factories";
 import { createAgency } from "../support/agency";
 
 const KEY = { accountId: "a".repeat(32), token: "tok_" + "x".repeat(36) };
@@ -30,7 +31,7 @@ describe("free AI drafts", () => {
     await saveNumber.orThrow(o.actor, { phone: phone() });
     const m = await sendSms(o.actor, { phone: phone(), body: "Hi, how did we do?" });
     const conv = m.ok ? m.data.conversationId : "";
-    expect(await aiReady(o.organizationId)).toBe(false);
+    expect(await aiReady(o.actor)).toBe(false);
     await expect(draftReply(o.actor, conv)).rejects.toThrow(/Connect the free AI/);
     await connectAi(o.organizationId, o.owner.id, KEY);
     const [row] = await systemDb().select().from(integrationConnections).where(eq(integrationConnections.organizationId, o.organizationId));
@@ -84,7 +85,32 @@ describe("free AI drafts", () => {
     await expect(connectAi(o.organizationId, null, KEY)).rejects.toThrow(/allowance is used up/);
     fetch.mockImplementation(async () => new Response("{}", { status: 401 }));
     await expect(connectAi(o.organizationId, null, KEY)).rejects.toThrow(/didn't accept the key/);
-    expect(await aiReady(o.organizationId)).toBe(false);
+    expect(await aiReady(o.actor)).toBe(false);
+  });
+
+  it("a Squall owner's own key covers all their businesses and nobody else", async () => {
+    const me = await createAgency("Mine");
+    const { organizationId: secondId } = await setupOrganization(me.owner.id, { name: "My second", province: "PE", timezone: "America/Halifax", industries: ["exterior_cleaning"] }, { additional: true });
+    const second = await actorFor(me.owner.id, secondId);
+    const { actor: teammate } = await addMember(second, "admin", "Terry");
+    const other = await createOrgWithOwner("Somebody else");
+    const otherOwner = await createAgency("Another Squall owner");
+    await connectPersonalAi(me.owner.id, KEY);
+
+    const [row] = await systemDb().select().from(platformSettings).where(eq(platformSettings.key, `ai:${me.owner.id}`));
+    expect(JSON.stringify(row)).not.toContain(KEY.token);
+    expect(await aiReady(me.actor)).toBe(true);
+    expect(await aiReady(second)).toBe(true);
+    for (const a of [teammate, other.actor, otherOwner.actor]) expect(await aiReady(a)).toBe(false);
+    await expect(draftSocialPost(teammate, "We washed a barn today")).rejects.toThrow(/Connect the free AI/);
+    expect(await draftSocialPost(second, "We washed a barn today")).toMatch(/When suits you/);
+
+    // Losing the Squall owner role ends it, and so does turning it off.
+    await systemDb().delete(platformStaff).where(eq(platformStaff.userId, me.owner.id));
+    expect(await aiReady(second)).toBe(false);
+    await systemDb().insert(platformStaff).values({ userId: me.owner.id, role: "owner" });
+    await disconnectPersonalAi(me.owner.id);
+    expect(await aiReady(second)).toBe(false);
   });
 
   it("cleans up what a model wraps around its answer", () => {
