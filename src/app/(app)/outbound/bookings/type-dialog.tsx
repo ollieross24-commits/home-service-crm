@@ -12,7 +12,7 @@ import { parseMoneyToCents } from "@/lib/money";
 import { useRun } from "@/lib/use-run";
 import { deleteTypeAction, saveTypeAction } from "./actions";
 
-export type TypeRow = { id: string | undefined; slug: string; name: string; description: string; minutes: number; stepMinutes: number; how: MeetHow; place: string; hostIds: string[]; /** All of them in every meeting. */ together: boolean; hours: Hours; bufferMinutes: number; noticeHours: number; horizonDays: number; dailyMax: number | null; seats: number; /** People can wait for a place in a full group. */ waitlist: boolean; questions: Question[]; reminders: Reminder[]; /** As typed. Empty means free. */ price: string; taxable: boolean; terms: string; active: boolean };
+export type TypeRow = { id: string | undefined; slug: string; name: string; description: string; minutes: number; stepMinutes: number; how: MeetHow; place: string; hostIds: string[]; /** All of them in every meeting. */ together: boolean; hours: Hours; bufferMinutes: number; noticeHours: number; horizonDays: number; dailyMax: number | null; seats: number; questions: Question[]; reminders: Reminder[]; /** As typed. Empty means free. */ price: string; taxable: boolean; terms: string; active: boolean };
 export type Charging = { currency: string; canCharge: boolean; chargesTax: boolean };
 
 const NOTICE = [[0, "No notice"], [1, "1 hour"], [4, "4 hours"], [24, "1 day"], [48, "2 days"], [168, "1 week"]] as const;
@@ -58,15 +58,6 @@ export function TypeDialog({ value, owners, money, onClose }: { value: TypeRow; 
           <Field label="People per time" htmlFor="ty-seats" hint={v.seats > 1 ? "They all come to the same meeting. The page shows how many places are left, never who else is coming. Set the open hours below to when you hold it." : "More than one makes it a group, like a workshop or a demo."}>
             <Input id="ty-seats" type="number" inputMode="numeric" min={1} max={100} className="w-24" value={v.seats || ""} onChange={(e) => set("seats", Number(e.target.value))} />
           </Field>
-          {v.seats > 1 && (
-            <label className="flex items-start gap-2 text-[13.5px]">
-              <Checkbox className="mt-0.5" checked={v.waitlist} onCheckedChange={(c) => set("waitlist", c === true)} />
-              <span>
-                Offer a waitlist when a time is full
-                <span className="block text-[12.5px] text-muted-foreground">When a place opens, everybody waiting gets an email, and the first to take it has it.</span>
-              </span>
-            </label>
-          )}
           {v.seats > 1 && v.how === "phone" && <p className="text-[13px] text-warning">A group meets by video or in person. Change how you meet.</p>}
           {v.how !== "phone" && (
             <Field label={v.how === "video" ? "Link to join" : "Address"} htmlFor="ty-place" required hint={v.how === "video" ? "Your Google Meet or Zoom room. They see it once they've booked." : undefined}>

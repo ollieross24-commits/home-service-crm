@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { getOrganization } from "@/server/domain/organizations";
 import { cardAccountFor } from "@/server/domain/payments";
 import { centsToInput, formatMoney } from "@/lib/money";
-import { connectedHosts, isGroupSlot, listBookingTypes, listBookings, listOwners, listWaiting, myCalendars } from "@/server/domain/outbound";
+import { connectedHosts, isGroupSlot, listBookingTypes, listBookings, listOwners, myCalendars } from "@/server/domain/outbound";
 import { can } from "@/server/domain/_core/actor";
 import { appUrl } from "@/lib/app-url";
 import { MEET_EVERY } from "@/lib/repeats";
@@ -15,7 +15,7 @@ export const metadata: Metadata = { title: "Meetings" };
 
 export default async function BookingsPage() {
   const actor = await requireOutboundPage("leads.view");
-  const [org, types, bookings, owners, calendars, connected, waiting] = await Promise.all([getOrganization(actor), listBookingTypes(actor), listBookings(actor), listOwners(actor), myCalendars(actor), connectedHosts(actor), listWaiting(actor)]);
+  const [org, types, bookings, owners, calendars, connected] = await Promise.all([getOrganization(actor), listBookingTypes(actor), listBookings(actor), listOwners(actor), myCalendars(actor), connectedHosts(actor)]);
   // Your own meetings only say who else is in them.
   const hostWords = (b: (typeof bookings.upcoming)[number]) => {
     const all = [{ id: b.hostId, name: b.host }, ...b.others];
@@ -33,9 +33,8 @@ export default async function BookingsPage() {
       canEdit={can(actor, "leads.edit")}
       owners={owners.map((o) => ({ id: o.id, name: o.name, connected: connected.includes(o.id) }))}
       calendars={calendars.map((c) => ({ ...c, readAt: c.readAt.toISOString() }))}
-      types={types.map((t) => ({ id: t.id, name: t.name, slug: t.slug, description: t.description ?? "", minutes: t.minutes, stepMinutes: t.stepMinutes, how: t.how as "phone", place: t.place ?? "", hostIds: t.hostIds, together: t.together, hours: t.hours, bufferMinutes: t.bufferMinutes, noticeHours: t.noticeHours, horizonDays: t.horizonDays, dailyMax: t.dailyMax, seats: t.seats, waitlist: t.waitlist, questions: t.questions, reminders: t.reminders, price: t.priceCents ? centsToInput(t.priceCents) : "", taxable: t.taxable, terms: t.terms ?? "", active: t.active }))}
+      types={types.map((t) => ({ id: t.id, name: t.name, slug: t.slug, description: t.description ?? "", minutes: t.minutes, stepMinutes: t.stepMinutes, how: t.how as "phone", place: t.place ?? "", hostIds: t.hostIds, together: t.together, hours: t.hours, bufferMinutes: t.bufferMinutes, noticeHours: t.noticeHours, horizonDays: t.horizonDays, dailyMax: t.dailyMax, seats: t.seats, questions: t.questions, reminders: t.reminders, price: t.priceCents ? centsToInput(t.priceCents) : "", taxable: t.taxable, terms: t.terms ?? "", active: t.active }))}
       upcoming={bookings.upcoming.map(row)}
-      waiting={waiting.map((w) => ({ id: w.id, typeId: w.typeId, startsAt: w.startsAt.toISOString(), told: w.toldAt !== null, prospectId: w.prospectId, who: w.contactName ?? w.company, company: w.company }))}
       past={bookings.past.map(row)}
     />
   );

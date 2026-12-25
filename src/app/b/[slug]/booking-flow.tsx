@@ -2,7 +2,7 @@
 import { useCallback, useState, useSyncExternalStore, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { BookingPrice } from "@/components/booking-price";
-import { SlotPicker, type Place } from "@/components/slot-picker";
+import { SlotPicker } from "@/components/slot-picker";
 import { Button } from "@/components/ui/button";
 import { EmailInput } from "@/components/email-input";
 import { Field } from "@/components/ui/field";
@@ -16,10 +16,9 @@ import { goPay } from "@/lib/go-pay";
 import { formatMoney } from "@/lib/money";
 import { formatPhone } from "@/lib/phone";
 import { bookAction, slotsAction } from "../actions";
-import { WaitForm } from "./wait-form";
 
 type T = { slug: string; name: string; how: string; questions: Question[]; texts: boolean; horizonDays: number };
-export type Known = { name: string | null; email: string | null; phone: string | null; company: string } | null;
+type Known = { name: string | null; email: string | null; phone: string | null; company: string } | null;
 
 /**
  * What they typed, kept in this tab only, for when they come back from the payment page to pick another time. Gone after
@@ -58,18 +57,15 @@ export function useZone(fallback: string) {
 }
 const zoneName = (tz: string) => tz.split("/").at(-1)!.replaceAll("_", " ");
 
-export function BookingFlow({ type, price, orgName, orgTimezone, known, prospect, asked = null }: { type: T; price: BookingPrice | null; orgName: string; orgTimezone: string; known: Known; prospect: string | null; /** The time their link was for, or "gone" when it can't be had any more. */ asked?: Place | "gone" | null }) {
+export function BookingFlow({ type, price, orgName, orgTimezone, known, prospect }: { type: T; price: BookingPrice | null; orgName: string; orgTimezone: string; known: Known; prospect: string | null }) {
   const router = useRouter();
   const tz = useZone(orgTimezone);
-  const link = asked === "gone" ? null : asked;
-  const [at, setAt] = useState<string | null>(link?.at ?? null);
-  /** Nothing left at that time, so they can only wait for a place. */
-  const [full, setFull] = useState(link?.left === 0);
-  const [form, setForm] = useState(!!link);
+  const [at, setAt] = useState<string | null>(null);
+  const [form, setForm] = useState(false);
   const [round, setRound] = useState(0);
   const [pending, start] = useTransition();
   const [errs, setErrs] = useState<Record<string, string[] | undefined>>({});
-  const [msg, setMsg] = useState<string | null>(asked === "gone" ? "That time can't be booked any more. Pick another one." : null);
+  const [msg, setMsg] = useState<string | null>(null);
   const [textOk, setTextOk] = useState(false);
   const [typed, setTyped] = useState<Typed>({});
   const load = useCallback((from: string, to: string) => slotsAction(type.slug, from, to), [type.slug]);
@@ -97,27 +93,23 @@ export function BookingFlow({ type, price, orgName, orgTimezone, known, prospect
       if (d?.stale) router.refresh();
       setMsg(r.message ?? "That didn't work. Try again.");
       setErrs(r.fieldErrors ?? {});
-      if (d?.taken) again(r.message!);
+      if (d?.taken) {
+        setAt(null);
+        setForm(false);
+        setRound((n) => n + 1);
+      }
     });
   };
-
-  const again = (why: string) => {
-    setMsg(why);
-    setAt(null);
-    setForm(false);
-    setRound((n) => n + 1);
-  };
-  if (form && at && full) return <WaitForm slug={type.slug} at={at} tz={tz} orgName={orgName} paid={!!price} known={known} onChange={() => setForm(false)} onGone={again} />;
 
   if (!form || !at)
     return (
       <div className="space-y-6">
         {msg && <Alert tone="warning">{msg}</Alert>}
-        <SlotPicker key={round} load={load} timezone={tz} value={at} onPick={(iso, left) => { setAt(iso); setFull(left === 0); }} horizonDays={type.horizonDays} start={link?.at} />
+        <SlotPicker key={round} load={load} timezone={tz} value={at} onPick={setAt} horizonDays={type.horizonDays} />
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-5">
           <p className="text-[13.5px] text-muted-foreground">Times are in {zoneName(tz)} time.</p>
           <Button size="lg" disabled={!at} onClick={() => { setMsg(null); setTyped((x) => (Object.keys(x).length ? x : kept(type.slug))); setForm(true); }}>
-            {!at ? "Pick a time" : full ? `Join the waitlist for ${formatInTz(at, tz, "h:mm a")}` : `Continue with ${formatInTz(at, tz, "h:mm a")}`}
+            {at ? `Continue with ${formatInTz(at, tz, "h:mm a")}` : "Pick a time"}
           </Button>
         </div>
       </div>

@@ -492,7 +492,7 @@ export const findDuplicates = (actor: Actor) =>
   });
 
 /** Tables whose rows follow the prospect when two are merged. */
-export const PROSPECT_TABLES = ["outbound_calls", "outbound_notes", "outbound_activity", "outbound_deals", "outbound_messages", "outbound_replies", "outbound_bookings", "outbound_workflow_runs", "outbound_submissions", "outbound_proposals", "client_accounts", "conversations", "affiliate_referrals", "course_members", "outbound_site_checks", "outbound_orders", "outbound_subscriptions", "outbound_pay_requests", "outbound_people", "outbound_file_requests", "outbound_ad_clicks", "outbound_ad_results", "outbound_waitlist"] as const;
+export const PROSPECT_TABLES = ["outbound_calls", "outbound_notes", "outbound_activity", "outbound_deals", "outbound_messages", "outbound_replies", "outbound_bookings", "outbound_workflow_runs", "outbound_submissions", "outbound_proposals", "client_accounts", "conversations", "affiliate_referrals", "course_members", "outbound_site_checks", "outbound_orders", "outbound_subscriptions", "outbound_pay_requests", "outbound_people", "outbound_file_requests", "outbound_ad_clicks", "outbound_ad_results"] as const;
 
 /** Folds one prospect into another. The kept one wins where both have a value; every "do not contact" survives. */
 export const mergeProspects = defineCommand({

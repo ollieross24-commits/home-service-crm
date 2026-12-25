@@ -1,7 +1,6 @@
 "use server";
 import { bookPublic, guestCancel, guestMove, isTaken, moveSlots, publicPlaces } from "@/server/domain/outbound/bookings";
 import { bookAndPay } from "@/server/domain/outbound/orders";
-import { isNoWait, joinWaitlist, leaveWaitlist } from "@/server/domain/outbound/waitlist";
 import { safeAction } from "@/server/actions/run";
 import { DomainError, precondition } from "@/server/domain/_core/errors";
 import { visitorBase } from "@/server/visitor-address";
@@ -43,30 +42,6 @@ export async function bookAction(slug: string, v: Guest & { site?: string; /** W
       if (e instanceof DomainError && e.code === "CONFLICT") return { ok: false, at: Date.now(), message: e.message, data: { stale: true } };
       throw e;
     }
-  });
-}
-/** Nothing in the answer says whether that address was on the list already. */
-export async function joinWaitlistAction(slug: string, v: Parameters<typeof joinWaitlist>[1] & { site?: string }): Promise<ActionState> {
-  return safeAction(async () => {
-    if (v.site) return { ok: true, at: Date.now() };
-    const email = String(v.email ?? "").trim().toLowerCase();
-    const ok = (await rateLimit(`wait:${await ip()}`, 10, 3600)) && (await rateLimit(`wait:to:${email.slice(0, 200)}`, 5, 86400)) && (await rateLimit(`wait:all:${String(slug).slice(0, 80)}`, 120, 3600));
-    if (!ok) throw precondition("That's a lot of tries. Try again later, or call us.");
-    try {
-      await joinWaitlist(String(slug), v, await viaCode());
-      return { ok: true, at: Date.now() };
-    } catch (e) {
-      if (isNoWait(e)) return { ok: false, at: Date.now(), message: e.message, data: { taken: true } };
-      throw e;
-    }
-  });
-}
-export async function leaveWaitlistAction(token: string): Promise<ActionState> {
-  return safeAction(async () => {
-    if (!(await rateLimit(`meet:${await ip()}`, 20, 3600))) throw precondition("Too many changes. Call us instead.");
-    await leaveWaitlist(String(token));
-    revalidatePath(`/b/w/${token}`);
-    return { ok: true, at: Date.now() };
   });
 }
 export async function cancelMeetingAction(token: string, reason: string, rest = false): Promise<ActionState> {

@@ -191,7 +191,7 @@ export const THINGS: Record<string, Thing> = {
   outbound_pages: T("page or form", "pages and forms", "outbound", "leads.view", { href: byId("/outbound/pages") }),
   outbound_posts: T("blog post", "blog posts", "outbound", "leads.view", { href: byId("/outbound/blog") }),
   outbound_sites: T("web address", "web addresses", "outbound", "leads.view", { by: ["host"], href: at("/outbound/pages"), fields: { host: F("Address") } }),
-  outbound_booking_types: T("booking page", "booking pages", "outbound", "leads.view", { href: at("/outbound/bookings"), fields: { minutes: F("Length", "minutes"), seats: F("People per time"), waitlist: F("Waitlist when full", "yesno"), daily_max: F("Most in a day") } }),
+  outbound_booking_types: T("booking page", "booking pages", "outbound", "leads.view", { href: at("/outbound/bookings"), fields: { minutes: F("Length", "minutes"), seats: F("People per time"), daily_max: F("Most in a day") } }),
   outbound_products: T("product", "products", "outbound", "leads.view", { href: byId("/outbound/shop") }),
   outbound_coupons: T("coupon", "coupons", "outbound", "leads.view", { by: ["code"], href: at("/outbound/shop") }),
   outbound_shops: T("shop page", "shop pages", "outbound", "leads.view", { by: ["title"], href: at("/outbound/shop") }),
