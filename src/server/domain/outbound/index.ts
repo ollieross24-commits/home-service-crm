@@ -38,6 +38,7 @@ export * from "./contacts";
 export * from "./messages";
 export { fixEmails } from "./email-check";
 export * from "./files";
+export { askForFiles, dropFileRequest } from "./file-requests";
 export { confirmContact, replacePortalLink, setPortalOpen, shareFile } from "./portal";
 export * from "./people";
 export * from "./waiting";

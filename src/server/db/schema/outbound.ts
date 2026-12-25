@@ -178,6 +178,22 @@ export const outboundPeople = pgTable(
   (t) => [index("outbound_people_prospect_idx").on(t.prospectId, t.createdAt), index("outbound_people_phone_idx").on(t.organizationId, t.phone)],
 );
 
+/** Something a client is asked to send: their logo, photos, a signed form. It's on their client page until a file comes in for it. */
+export const outboundFileRequests = pgTable(
+  "outbound_file_requests",
+  {
+    id: id(),
+    organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+    prospectId: uuid("prospect_id").notNull().references(() => outboundProspects.id, { onDelete: "cascade" }),
+    what: text("what").notNull(),
+    /** When the first file for it came in. */
+    doneAt: tstz("done_at"),
+    createdBy: uuid("created_by").references(() => user.id, { onDelete: "set null" }),
+    ...timestamps(),
+  },
+  (t) => [index("outbound_file_requests_prospect_idx").on(t.prospectId, t.createdAt)],
+);
+
 /** A business's own fields on a prospect ("Trucks on the road", "Uses ServiceTitan"). */
 export const outboundFields = pgTable(
   "outbound_fields",

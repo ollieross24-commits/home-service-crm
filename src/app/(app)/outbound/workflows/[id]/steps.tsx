@@ -1,13 +1,14 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowDown, ArrowUp, Bell, CalendarClock, CircleCheck, CircleStop, Clock, Copy, GitBranch, Hourglass, Kanban, ListTodo, ListTree, Gauge, Mail, MessageSquare, MessageSquareReply, MoreHorizontal, PhoneForwarded, Plus, ScanSearch, Share2, StickyNote, Split, Tag, TextCursorInput, Trash2, UserRound, Workflow, type LucideIcon } from "lucide-react";
+import { ArrowDown, ArrowUp, Bell, CalendarClock, CircleCheck, CircleStop, Clock, Copy, FileInput, GitBranch, Hourglass, Kanban, ListTodo, ListTree, Gauge, Mail, MessageSquare, MessageSquareReply, MoreHorizontal, PhoneForwarded, Plus, ScanSearch, Share2, StickyNote, Split, Tag, TextCursorInput, Trash2, UserRound, Workflow, type LucideIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dropdown, DropdownContent, DropdownGroup, DropdownItem, DropdownLabel, DropdownTrigger } from "@/components/ui/dropdown";
 import { Field } from "@/components/ui/field";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/switch";
+import { askedFor } from "@/lib/file-requests";
 import type { FilterField } from "@/lib/outbound-filters";
 import { MAX_DEPTH, OWN_DETAILS, STEP_INFO, STEP_TYPES, WAITABLE, WEEK, branches, clockText, dayNames, isFork, newId, newStep, stepProblem, waitLabel, type Step, type StepOf, type StepType } from "@/lib/outbound-workflows";
 import { cn } from "@/lib/utils";
@@ -19,7 +20,7 @@ import { TriggerPick } from "./trigger-pick";
 
 type Named = { id: string; name: string };
 export type StepCtx = { names: Names; all: FilterField[]; tags: string[]; owners: Named[]; lists: Named[]; stages: Named[]; apps: Named[]; /** The other workflows. */ flows: Named[]; fields: FieldDef[]; templates: Template[]; extras: Extras; here: Record<string, number>; readOnly: boolean };
-const ICON: Record<StepType, LucideIcon> = { text: MessageSquare, email: Mail, wait: Clock, wait_reply: MessageSquareReply, until: Hourglass, if: GitBranch, stop: CircleStop, tag: Tag, points: Gauge, deal: Kanban, owner: UserRound, list: ListTree, note: StickyNote, todo: ListTodo, call_back: PhoneForwarded, notify: Bell, app: Share2, report: ScanSearch, window: CalendarClock, split: Split, field: TextCursorInput, close: CircleCheck, flow: Workflow };
+const ICON: Record<StepType, LucideIcon> = { text: MessageSquare, email: Mail, wait: Clock, wait_reply: MessageSquareReply, until: Hourglass, if: GitBranch, stop: CircleStop, tag: Tag, points: Gauge, deal: Kanban, owner: UserRound, list: ListTree, note: StickyNote, ask: FileInput, todo: ListTodo, call_back: PhoneForwarded, notify: Bell, app: Share2, report: ScanSearch, window: CalendarClock, split: Split, field: TextCursorInput, close: CircleCheck, flow: Workflow };
 const GROUPS = ["Message", "Timing", "Update", "Your team", "Other apps"] as const;
 
 const nameOf = (rows: Named[], id: string) => rows.find((r) => r.id === id)?.name ?? "someone who left";
@@ -76,6 +77,8 @@ function sentence(s: Step, c: StepCtx): string {
       return `Alert ${s.userId ? nameOf(c.owners, s.userId) : "the owner"}: ${s.title}`;
     case "note":
       return `Note: ${line(s.body)}`;
+    case "ask":
+      return `Ask for: ${askedFor(s.what).join(", ")}`;
     case "app":
       return `Send to ${ctxName(c.apps, s.appId)}`;
     case "report":
@@ -363,6 +366,12 @@ function StepFields({ s, set, ctx }: { s: Step; set: (s: Step) => void; ctx: Ste
       return (
         <Field label="Note" htmlFor={`${id}-note`}>
           <Textarea id={`${id}-note`} rows={3} value={s.body} onChange={(e) => set({ ...s, body: e.target.value })} maxLength={2000} />
+        </Field>
+      );
+    case "ask":
+      return (
+        <Field label="What you need, one thing a line" htmlFor={`${id}-ask`} hint={`It goes on their client page, where they can send it. They aren't told by this step, so add an email or a text with {{portal_link}} after it.`}>
+          <Textarea id={`${id}-ask`} rows={3} value={s.what} onChange={(e) => set({ ...s, what: e.target.value })} maxLength={2000} placeholder={"Your logo\nPhotos of your team"} />
         </Field>
       );
     case "app":

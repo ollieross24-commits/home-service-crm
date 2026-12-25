@@ -7,12 +7,14 @@ import { memberships, outboundDeals, outboundMessages, outboundNotes, outboundPr
 import { systemDb, withSystemTenant, type Tx } from "@/server/db/client";
 import { batchInput } from "@/lib/batches";
 import { CLOSE_DATE, OWN_DETAILS, STEP_INFO, TIMED, TRIGGER_INFO, after, branches, datesFor, enter, findStep, flat, goodTime, stepInput, stepProblem, triggerInput, triggerMatches, waitLabel, workflowProblem, zoned, MAX_STEPS, type Step, type Trigger } from "@/lib/outbound-workflows";
+import { askedFor } from "@/lib/file-requests";
 import { isConnect } from "@/lib/outbound";
 import { defineCommand } from "../_core/command";
 import type { Actor } from "../_core/actor";
 import { DomainError, invalid, notFound, precondition } from "../_core/errors";
 import { notifyUser } from "../notifications";
 import { agencyQuery, assertAgency, assertList, assertMember, liveAgency, recordActivity, visitorCtx, type Prospect } from "./gate";
+import { addRequests } from "./file-requests";
 import { changeScore, changeTags, cleanTag, fieldsIn, mergeCustom, ruleSql, targetIds, targetInput } from "./contacts";
 import { appPayload, outApp, sendToApp, type AppSend } from "./apps";
 import { freshReport, reportFor } from "./site-checks";
@@ -556,6 +558,11 @@ async function doStep(tx: Tx, s: Exclude<Step, { type: "wait" | "window" | "wait
     case "note":
       await tx.insert(outboundNotes).values({ organizationId: org, prospectId: p.id, body: s.body, userId: null });
       return "Note added";
+    case "ask": {
+      if (p.portalOff) return "Nothing asked for. Their client page is off";
+      const added = await addRequests(tx, { organizationId: org, userId: null }, p, askedFor(s.what));
+      return added.length ? `Asked for ${added.join(", ")}` : "Nothing asked for. They were asked for it already";
+    }
     case "app": {
       const a = await outApp(tx, org, s.appId);
       apps.push({ appId: a.id, name: a.name, body: appPayload(p, workflow.name, now) });
