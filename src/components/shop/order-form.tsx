@@ -11,10 +11,12 @@ import { Checkbox } from "@/components/ui/switch";
 import { goPay } from "@/lib/go-pay";
 import { formatMoney } from "@/lib/money";
 import { MAX_EACH, couponWords, laterSum, laterWords, orderSum, repeatWords, type CartItem, type Coupon, type Every, type OrderLine } from "@/lib/shop";
+import { choiceName, firstChoice, itemKey, picked, type Option, type ShownChoice } from "@/lib/shop-options";
 import { cn } from "@/lib/utils";
 import { Stepper } from "./cart";
+import { ChoicePicker } from "./choices";
 
-export type FormProduct = { id: string; name: string; priceCents: number; every: Every | null; payments: number | null; taxBps: number | null; ships: boolean; left: number | null; addon: { id: string; text: string | null } | null };
+export type FormProduct = { id: string; name: string; priceCents: number; every: Every | null; payments: number | null; taxBps: number | null; ships: boolean; left: number | null; options: Option[]; choices: ShownChoice[]; addon: { id: string; text: string | null } | null };
 export type FormTill = { shopId: string; currency: string; shippingCents: number; terms: string | null; open: boolean };
 const never = () => () => {};
 const EMPTY = { name: "", email: "", phone: "", company: "", line1: "", line2: "", city: "", region: "", postalCode: "", country: "CA" as "CA" | "US" };
@@ -23,7 +25,7 @@ const EMPTY = { name: "", email: "", phone: "", company: "", line1: "", line2: "
  * What somebody is buying, who they are, and the button that takes them to Stripe to pay. The card itself is only ever
  * typed in on Stripe's own page.
  */
-export function OrderForm({ till, products, items, onItems, onStale, onLeave, orgName, back, uid, wide, preview }: { till: FormTill; products: FormProduct[]; items: CartItem[]; onItems: (i: CartItem[]) => void; /** Looks the products up again, when a price or what's left has changed. */ onStale?: () => void; /** Just before they go to pay. */ onLeave?: () => void; orgName: string; back: string; uid: string; /** Two columns when there's room. */ wide?: boolean; preview?: boolean }) {
+export function OrderForm({ till, products, items, onItems, onStale, onLeave, orgName, back, uid, keep, wide, preview }: { till: FormTill; products: FormProduct[]; items: CartItem[]; onItems: (i: CartItem[]) => void; /** Looks the products up again, when a price or what's left has changed. */ onStale?: () => void; /** Just before they go to pay. */ onLeave?: () => void; orgName: string; back: string; uid: string; /** The product this form is for, which can't be taken out. */ keep?: string; /** Two columns when there's room. */ wide?: boolean; preview?: boolean }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [checking, check] = useTransition();
@@ -41,17 +43,18 @@ export function OrderForm({ till, products, items, onItems, onStale, onLeave, or
 
   const rows = items.flatMap((i) => {
     const p = products.find((x) => x.id === i.id);
-    return p ? [{ p, quantity: i.quantity }] : [];
+    const x = p && picked(p, i.choice);
+    return p && x ? [{ p, key: itemKey(i), choice: i.choice, words: x.values.join(", "), name: x.values.length ? choiceName(p.name, x.values) : p.name, priceCents: x.priceCents, left: x.left, quantity: i.quantity }] : [];
   });
-  const lines: OrderLine[] = rows.map(({ p, quantity }) => ({ productId: p.id, name: p.name, unitCents: p.priceCents, quantity: p.every ? 1 : quantity, taxBps: p.taxBps, ...(p.every ? { every: p.every, payments: p.payments } : {}) }));
+  const lines: OrderLine[] = rows.map(({ p, name, priceCents, quantity }) => ({ productId: p.id, name, unitCents: priceCents, quantity: p.every ? 1 : quantity, taxBps: p.taxBps, ...(p.every ? { every: p.every, payments: p.payments } : {}) }));
   const later = laterSum(lines);
   const ships = rows.some((r) => r.p.ships);
   const sum = orderSum(lines, coupon, ships ? till.shippingCents : 0);
-  const offers = rows.flatMap(({ p }) => {
+  const offers = [...new Set(rows.map((r) => r.p))].flatMap((p) => {
     const o = p.addon && !items.some((i) => i.id === p.addon!.id) ? products.find((x) => x.id === p.addon!.id && x.left !== 0 && !(x.every && later)) : null;
     return o ? [{ o, text: p.addon!.text }] : [];
   });
-  const change = (id: string, quantity: number) => onItems(quantity < 1 ? items.filter((i) => i.id !== id) : items.map((i) => (i.id === id ? { ...i, quantity } : i)));
+  const change = (key: string, quantity: number) => onItems(quantity < 1 ? items.filter((i) => itemKey(i) !== key) : items.map((i) => (itemKey(i) === key ? { ...i, quantity } : i)));
 
   useEffect(() => {
     const first = Object.keys(errs).find((k) => errs[k]);
@@ -73,7 +76,7 @@ export function OrderForm({ till, products, items, onItems, onStale, onLeave, or
     setMsg(null);
     start(async () => {
       const { line1, line2, city, region, postalCode, country, ...who } = v;
-      const r = await startOrderAction({ shopId: till.shopId, items: rows.map((x) => ({ id: x.p.id, quantity: x.quantity })), coupon: coupon?.code ?? "", ...who, shipTo: ships ? { line1, line2, city, region, postalCode, country } : null, agreed, total: sum.totalCents, later: later?.totalCents ?? 0, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, back, site });
+      const r = await startOrderAction({ shopId: till.shopId, items: rows.map((x) => ({ id: x.p.id, choice: x.choice, quantity: x.quantity })), coupon: coupon?.code ?? "", ...who, shipTo: ships ? { line1, line2, city, region, postalCode, country } : null, agreed, total: sum.totalCents, later: later?.totalCents ?? 0, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, back, site });
       if (r.ok) {
         onLeave?.();
         return goPay((r.data as { url: string }).url);
@@ -104,22 +107,25 @@ export function OrderForm({ till, products, items, onItems, onStale, onLeave, or
   const summary = (
     <section aria-label="Your order" className={cn("space-y-5", wide && "@3xl:order-2 @3xl:self-start @3xl:rounded-lg @3xl:bg-surface-2 @3xl:p-6")}>
       <ul className="divide-y divide-border border-b border-border [&>li:first-child]:pt-0">
-        {rows.map(({ p, quantity }) => {
-          const max = Math.min(MAX_EACH, p.left ?? MAX_EACH);
+        {rows.map(({ p, key, words, name, priceCents, left, quantity }) => {
+          const max = Math.min(MAX_EACH, left ?? MAX_EACH);
           return (
-            <li key={p.id} className="py-4">
+            <li key={key} className="py-4">
               <div className="flex items-baseline justify-between gap-4 text-[16px]">
-                <p className="min-w-0 font-medium">{p.name}</p>
+                <p className="min-w-0 font-medium">
+                  {p.name}
+                  {words && <span className="block text-[14.5px] font-normal text-muted-foreground">{words}</span>}
+                </p>
                 <p className="shrink-0 text-right tabular-nums">
-                  {money(p.priceCents * (p.every ? 1 : quantity))}
+                  {money(priceCents * (p.every ? 1 : quantity))}
                   {p.every && <span className="block text-[14px] text-muted-foreground">{repeatWords(p)}</span>}
                 </p>
               </div>
-              {p.left !== null && quantity > p.left && <p className="mt-1 text-[14px] text-danger">{p.left ? `Only ${p.left} left` : "Sold out"}</p>}
+              {left !== null && quantity > left && <p className="mt-1 text-[14px] text-danger">{left ? `Only ${left} left` : "Sold out"}</p>}
               <div className={cn("flex items-center gap-4", !p.every && "mt-2.5")}>
-                {!p.every && <Stepper value={quantity} max={max} onChange={(n) => change(p.id, n)} label={`How many of ${p.name}`} />}
-                {(wide || rows.length > 1) && (
-                  <button type="button" onClick={() => change(p.id, 0)} className="min-h-11 text-[14.5px] text-muted-foreground underline underline-offset-4 hover:text-foreground" aria-label={`Remove ${p.name}`}>
+                {!p.every && <Stepper value={quantity} max={max} onChange={(n) => change(key, n)} label={`How many of ${name}`} />}
+                {(wide || rows.length > 1) && p.id !== keep && (
+                  <button type="button" onClick={() => change(key, 0)} className="min-h-11 text-[14.5px] text-muted-foreground underline underline-offset-4 hover:text-foreground" aria-label={`Remove ${name}`}>
                     Remove
                   </button>
                 )}
@@ -129,13 +135,7 @@ export function OrderForm({ till, products, items, onItems, onStale, onLeave, or
         })}
       </ul>
       {offers.map(({ o, text }) => (
-        <div key={o.id} className="rounded-md border border-dashed border-border-strong p-4">
-          <p className="text-[15.5px] font-medium">{o.name}</p>
-          {text && <p className="mt-1 text-[14.5px] leading-snug text-muted-foreground">{text}</p>}
-          <Button type="button" variant="secondary" size="lg" className="mt-3 text-[15px]" onClick={() => onItems([...items, { id: o.id, quantity: 1, ...(o.every ? { repeats: true as const } : {}) }])}>
-            Add for {money(o.priceCents)} {repeatWords(o)}
-          </Button>
-        </div>
+        <Offer key={o.id} product={o} text={text} currency={till.currency} onAdd={(choice) => onItems([...items, { id: o.id, ...(choice ? { choice } : {}), quantity: 1, ...(o.every ? { repeats: true as const } : {}) }])} />
       ))}
       <div>
         {coupon ? (
@@ -228,10 +228,44 @@ export function OrderForm({ till, products, items, onItems, onStale, onLeave, or
   );
 }
 
+/** Something that goes well with what they're buying. Never added by itself. */
+function Offer({ product: p, text, currency, onAdd }: { product: FormProduct; text: string | null; currency: string; onAdd: (choice?: string) => void }) {
+  const [choice, setChoice] = useState<string>();
+  const now = p.choices.find((c) => c.id === choice) ?? firstChoice(p);
+  const { priceCents, left } = now ?? p;
+  return (
+    <div className="rounded-md border border-dashed border-border-strong p-4">
+      <p className="text-[15.5px] font-medium">{p.name}</p>
+      {text && <p className="mt-1 text-[14.5px] leading-snug text-muted-foreground">{text}</p>}
+      {now && (
+        <div className="mt-3">
+          <ChoicePicker product={p} value={now.id} onChange={setChoice} currency={currency} />
+        </div>
+      )}
+      <Button type="button" variant="secondary" size="lg" className="mt-3 text-[15px]" disabled={left === 0} onClick={() => onAdd(now?.id)}>
+        {left === 0 ? "Sold out" : `Add for ${formatMoney(priceCents, currency)} ${repeatWords(p)}`.trim()}
+      </Button>
+    </div>
+  );
+}
+
 /** One product with its own order form, for a landing page. */
 export function BuyNow(p: { till: FormTill; products: FormProduct[]; productId: string; orgName: string; back: string; uid: string; preview?: boolean }) {
-  const [items, setItems] = useState<CartItem[]>([{ id: p.productId, quantity: 1 }]);
   const main = p.products.find((x) => x.id === p.productId);
+  const [items, setItems] = useState<CartItem[]>([]);
   if (!main || main.left === 0) return <p className="text-[17px] font-semibold">{main ? "Sold out" : "This isn't for sale right now."}</p>;
-  return <OrderForm till={p.till} products={p.products} items={items} onItems={(i) => setItems(i.some((x) => x.id === p.productId) ? i : [{ id: p.productId, quantity: 1 }, ...i])} orgName={p.orgName} back={p.back} uid={p.uid} preview={p.preview} />;
+  // What they picked, or the first one when that's gone after a refresh.
+  const mine = items.find((i) => i.id === p.productId);
+  const now = main.choices.find((c) => c.id === mine?.choice) ?? firstChoice(main);
+  const one: CartItem = { id: p.productId, ...(now ? { choice: now.id } : {}), quantity: mine?.quantity ?? 1 };
+  const all = [one, ...items.filter((i) => i.id !== p.productId)];
+  return (
+    <div className="space-y-6">
+      {now && <ChoicePicker product={main} value={now.id} currency={p.till.currency} onChange={(choice) => {
+        const left = main.choices.find((c) => c.id === choice)?.left ?? null;
+        setItems([{ ...one, choice, quantity: left === null ? one.quantity : Math.max(1, Math.min(one.quantity, left)) }, ...all.slice(1)]);
+      }} />}
+      <OrderForm till={p.till} products={p.products} items={all} onItems={(i) => setItems(i.some((x) => x.id === p.productId) ? i : [one, ...i])} orgName={p.orgName} back={p.back} uid={p.uid} keep={p.productId} preview={p.preview} />
+    </div>
+  );
 }

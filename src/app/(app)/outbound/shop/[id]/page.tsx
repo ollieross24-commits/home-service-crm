@@ -8,6 +8,7 @@ import { can } from "@/server/domain/_core/actor";
 import { DomainError } from "@/server/domain/_core/errors";
 import { listCourses } from "@/server/domain/courses";
 import { getOrganization } from "@/server/domain/organizations";
+import { draftOf } from "@/lib/shop-options";
 import { listBookingTypes, listTags, productDetail, shopHome } from "@/server/domain/outbound";
 import { requireOutboundPage } from "../../gate";
 import { ProductEditor } from "./editor";
@@ -50,7 +51,7 @@ export default async function ProductEditorPage({ params }: { params: Promise<{ 
         tags={tags.map((t) => t.tag)}
         start={{
           name: p?.name ?? "", slug: p?.slug ?? "", summary: p?.summary ?? "", body: p?.body ?? "", imageId: p?.imageId ?? "", imageAlt: p?.imageAlt ?? "", price: p ? (p.priceCents / 100).toFixed(2) : "", every: (p?.every ?? "") as "" | "month" | "year", payments: p?.payments ? String(p.payments) : "", taxable: p?.taxable ?? true, ships: p?.ships ?? false,
-          stock: p?.stock != null ? String(p.stock) : "", listed: p?.listed ?? true, thanks: p?.thanks ?? "", link: p?.link ?? "", linkLabel: p?.linkLabel ?? "", courseId: p?.courseId ?? "", bookingId: p?.bookingId ?? "", tag: p?.tag ?? "", addonId: p?.addonId ?? "", addonText: p?.addonText ?? "",
+          stock: p?.stock != null ? String(p.stock) : "", stockWas: p?.stock != null ? String(p.stock) : "", ...draftOf(p?.options ?? [], p?.choices ?? []), listed: p?.listed ?? true, thanks: p?.thanks ?? "", link: p?.link ?? "", linkLabel: p?.linkLabel ?? "", courseId: p?.courseId ?? "", bookingId: p?.bookingId ?? "", tag: p?.tag ?? "", addonId: p?.addonId ?? "", addonText: p?.addonText ?? "",
         }}
       />
     </>

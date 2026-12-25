@@ -4,6 +4,7 @@ import Link from "next/link";
 import { cartAction } from "@/app/shop/actions";
 import { Button } from "@/components/ui/button";
 import { markPaying, useCart } from "./cart";
+import { picked } from "@/lib/shop-options";
 import { OrderForm, type FormProduct, type FormTill } from "./order-form";
 
 const never = () => () => {};
@@ -14,7 +15,7 @@ export function CartPage({ slug, till, orgName, browse }: { slug: string; till: 
   const ready = useSyncExternalStore(never, () => true, () => false);
   const [products, setProducts] = useState<FormProduct[] | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
-  const ids = items.map((i) => i.id).sort().join(",");
+  const ids = [...new Set(items.map((i) => i.id))].sort().join(",");
 
   const look = useCallback(async () => {
     const r = await cartAction(slug, ids.split(",").filter(Boolean));
@@ -47,7 +48,7 @@ export function CartPage({ slug, till, orgName, browse }: { slug: string; till: 
         </Button>
       </div>
     );
-  const gone = items.filter((i) => !products.some((p) => p.id === i.id));
+  const gone = items.filter((i) => !products.some((p) => p.id === i.id && picked(p, i.choice)));
   if (gone.length === items.length) return <p className="py-10 text-[17px]">What you picked isn&apos;t for sale any more. {back}</p>;
   return (
     <>

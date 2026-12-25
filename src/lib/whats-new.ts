@@ -20,6 +20,19 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-product-options",
+    date: "2026-12-25",
+    title: "Sizes, colors and packages in your Outbound shop",
+    summary: "One product can come in several kinds, each with its own price and stock.",
+    items: [
+      "Open a product and press \"Add an option\", like Size or How many. Squall makes a row for every combination.",
+      "Untick the ones you don't have. Buyers never see those, and a sold out one says so.",
+      "It works in the shop, in a Buy section on a landing page, and for something you offer next to another product.",
+      "Fixed: saving a product no longer puts back what somebody bought while you had the page open.",
+    ],
+    href: "/outbound/shop?tab=products",
+  },
+  {
     id: "2026-12-repeat-meetings",
     date: "2026-12-25",
     title: "Outbound meetings that repeat",

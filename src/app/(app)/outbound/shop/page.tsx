@@ -12,6 +12,7 @@ import { publicBase } from "@/server/own-address";
 import { formatInTz } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
 import { repeatWords, requestWhen, type Repeat } from "@/lib/shop";
+import { leftInAll, pricesDiffer } from "@/lib/shop-options";
 import { cn } from "@/lib/utils";
 import { can } from "@/server/domain/_core/actor";
 import { listOrders, listPayRequests, listSubscriptions, shopHome } from "@/server/domain/outbound";
@@ -223,22 +224,26 @@ export default async function ShopAdminPage({ searchParams }: { searchParams: Pr
                 </TR>
               </THead>
               <TBody>
-                {products.map((p, i) => (
+                {products.map((p, i) => {
+                  const kinds = p.choices.filter((c) => c.on).map((c) => ({ ...c, left: c.stock }));
+                  const left = p.choices.length ? leftInAll(kinds) : p.stock;
+                  return (
                   <TR key={p.id}>
                     <TD>
                       <Link href={`/outbound/shop/${p.id}`} className="font-medium hover:underline">
                         {p.name}
                       </Link>
-                      {p.live && !p.listed && <p className="text-[12.5px] text-muted-foreground">Only by link</p>}
+                      {(kinds.length > 0 || (p.live && !p.listed)) && <p className="text-[12.5px] text-muted-foreground">{[kinds.length ? `${kinds.length} ${kinds.length === 1 ? "choice" : "choices"}` : null, p.live && !p.listed ? "only by link" : null].filter(Boolean).join(", ").replace(/^./, (c) => c.toUpperCase())}</p>}
                     </TD>
                     <TD className="text-right tabular-nums">
+                      {pricesDiffer({ choices: kinds }) && "From "}
                       {money(p.priceCents)}
                       {p.every && <span className="block text-[12.5px] text-muted-foreground">{repeatWords(p as Repeat)}</span>}
                     </TD>
                     <TD className="text-right tabular-nums max-sm:hidden">{p.sold}</TD>
-                    <TD className="text-right tabular-nums max-sm:hidden">{p.stock ?? "–"}</TD>
+                    <TD className="text-right tabular-nums max-sm:hidden">{left ?? "–"}</TD>
                     <TD className="text-right">
-                      <Badge tone={!p.live ? "neutral" : p.stock === 0 ? "warning" : "success"}>{!p.live ? "Off sale" : p.stock === 0 ? "Sold out" : "On sale"}</Badge>
+                      <Badge tone={!p.live ? "neutral" : left === 0 ? "warning" : "success"}>{!p.live ? "Off sale" : left === 0 ? "Sold out" : "On sale"}</Badge>
                     </TD>
                     {edit && (
                       <TD className="w-10 text-right">
@@ -246,7 +251,8 @@ export default async function ShopAdminPage({ searchParams }: { searchParams: Pr
                       </TD>
                     )}
                   </TR>
-                ))}
+                  );
+                })}
               </TBody>
             </Table>
           )}

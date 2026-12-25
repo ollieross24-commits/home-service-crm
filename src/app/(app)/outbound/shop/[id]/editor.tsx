@@ -14,12 +14,14 @@ import { Alert, PageHeader } from "@/components/ui/misc";
 import { Checkbox } from "@/components/ui/switch";
 import { formatMoney, parseMoneyToCents } from "@/lib/money";
 import { MAX_PAYMENTS, productProblem, type Every } from "@/lib/shop";
+import { leftInAll, shownOptions, type DraftChoice, type Option, type ShownChoice } from "@/lib/shop-options";
 import { useRun } from "@/lib/use-run";
 import { Picture } from "../../pages/pictures/picture";
 import { deleteProductAction, saveProductAction, setProductLiveAction } from "../actions";
 import { copyLink } from "../parts";
+import { ProductOptions } from "./options";
 
-type Draft = { name: string; slug: string; summary: string; body: string; imageId: string; imageAlt: string; price: string; every: "" | Every; payments: string; taxable: boolean; ships: boolean; stock: string; listed: boolean; thanks: string; link: string; linkLabel: string; courseId: string; bookingId: string; tag: string; addonId: string; addonText: string };
+type Draft = { name: string; slug: string; summary: string; body: string; imageId: string; imageAlt: string; price: string; every: "" | Every; payments: string; taxable: boolean; ships: boolean; stock: string; /** What the stock was when the page opened. */ stockWas: string; options: Option[]; choices: DraftChoice[]; listed: boolean; thanks: string; link: string; linkLabel: string; courseId: string; bookingId: string; tag: string; addonId: string; addonText: string };
 type Named = { id: string; name: string };
 type Props = { id: string | null; live: boolean; sold: number; base: string; canEdit: boolean; chargesTax: boolean; shop: ShopFaceProps; org: SellerFace; till: { shopId: string; currency: string; shippingCents: number; terms: string | null }; courses: Named[]; bookings: Named[]; others: Named[]; tags: string[]; start: Draft };
 
@@ -31,8 +33,14 @@ export function ProductEditor({ id, live, sold, base, canEdit, chargesTax, shop,
   const [deleting, setDeleting] = useState(false);
   const set = (p: Partial<Draft>) => setV((x) => ({ ...x, ...p }));
   const dirty = JSON.stringify(v) !== saved;
-  const cents = parseMoneyToCents(v.price) ?? 0;
-  const problem = productProblem({ name: v.name, priceCents: cents, summary: v.summary, body: v.body, every: v.every, ships: v.ships });
+  const whole = (t: string) => (/^\d+$/.test(t.trim()) ? Number(t) : null);
+  const kinds = v.choices.map((c) => ({ id: c.id, values: c.at.map((x, i) => v.options[i].values[x].trim()), priceCents: parseMoneyToCents(c.price) ?? 0, left: whole(c.stock), on: c.on }));
+  const forSale: ShownChoice[] = kinds.filter((c) => c.on);
+  // The preview waits for a name before it shows one.
+  const named = forSale.filter((c) => c.values.every(Boolean));
+  const cents = v.options.length ? Math.min(...(forSale.length ? forSale : kinds).map((c) => c.priceCents)) : parseMoneyToCents(v.price) ?? 0;
+  const problem = productProblem({ name: v.name, priceCents: cents, summary: v.summary, body: v.body, every: v.every, ships: v.ships, options: v.options, choices: kinds });
+  const priced = v.options.length ? v.choices.every((c) => c.price.trim()) : !!v.price.trim();
   const times = v.every && /^\d+$/.test(v.payments.trim()) && Number(v.payments) > 1 ? Number(v.payments) : null;
   const link = `${base}/${v.slug}`;
   const gives = !!(v.thanks.trim() || v.link.trim() || v.courseId || v.bookingId || v.ships);
@@ -46,10 +54,13 @@ export function ProductEditor({ id, live, sold, base, canEdit, chargesTax, shop,
 
   const save = (then?: (id: string) => void) =>
     run(
-      () => saveProductAction({ id: id ?? undefined, ...v }, !!then),
+      () => saveProductAction({ id: id ?? undefined, ...v, price: v.choices[0]?.price ?? v.price, choices: v.choices.map(({ at, ...c }) => ({ ...c, values: at.map((x, i) => v.options[i].values[x]) })) }, !!then),
       (r) => {
-        const d = r.data as { id: string; slug: string };
-        const next = { ...v, slug: d.slug };
+        const d = r.data as { id: string; slug: string; stock: number | null; choices: { id: string; stock: number | null }[] };
+        const typed = (n: number | null | undefined) => (n == null ? "" : String(n));
+        // Some may have sold since the page opened, so the stock is what the server says it is now.
+        const stock = v.options.length ? v.stock : typed(d.stock);
+        const next = { ...v, slug: d.slug, stock, stockWas: stock, choices: v.choices.map((c) => { const now = typed(d.choices.find((x) => x.id === c.id)?.stock); return { ...c, stock: now, was: now }; }) };
         setV(next);
         setSaved(JSON.stringify(next));
         if (then) then(d.id);
@@ -87,7 +98,7 @@ export function ProductEditor({ id, live, sold, base, canEdit, chargesTax, shop,
         actions={
           canEdit ? (
             <>
-              <Button variant={live ? "primary" : "secondary"} onClick={() => save()} loading={pending} disabled={!dirty || !v.name.trim() || !v.price.trim()}>
+              <Button variant={live ? "primary" : "secondary"} onClick={() => save()} loading={pending} disabled={!dirty || !v.name.trim() || !priced}>
                 {dirty ? "Save" : "Saved"}
               </Button>
               {!live && (
@@ -140,14 +151,22 @@ export function ProductEditor({ id, live, sold, base, canEdit, chargesTax, shop,
               <Field label="Name" htmlFor="pr-name" required>
                 <Input id="pr-name" value={v.name} onChange={(e) => set({ name: e.target.value })} maxLength={120} placeholder="Google listing tune-up" />
               </Field>
-              <div className="grid gap-4 sm:grid-cols-2">
+              {!v.options.length && <div className="grid gap-4 sm:grid-cols-2">
                 <Field label={`Price (${till.currency.toUpperCase()})`} htmlFor="pr-price" required>
                   <Input id="pr-price" inputMode="decimal" value={v.price} onChange={(e) => set({ price: e.target.value })} maxLength={12} placeholder="249.00" />
                 </Field>
                 <Field label="How many you have" htmlFor="pr-stock" hint="Empty means no limit.">
                   <Input id="pr-stock" inputMode="numeric" value={v.stock} onChange={(e) => set({ stock: e.target.value })} maxLength={7} />
                 </Field>
-              </div>
+              </div>}
+              <ProductOptions
+                value={{ options: v.options, choices: v.choices }}
+                price={v.price}
+                stock={v.stock}
+                currency={till.currency}
+                // Without options the first choice's price and stock go on as the product's own.
+                onChange={(d) => set(d.options.length ? d : { ...d, price: v.choices[0]?.price ?? v.price, stock: v.choices[0]?.stock ?? v.stock })}
+              />
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field label="They pay" htmlFor="pr-every" hint={v.every ? "Their card is charged by itself each time." : undefined}>
                   <Select id="pr-every" value={v.every} onChange={(e) => set({ every: e.target.value as Draft["every"], ...(e.target.value ? { ships: false } : {}) })}>
@@ -157,7 +176,7 @@ export function ProductEditor({ id, live, sold, base, canEdit, chargesTax, shop,
                   </Select>
                 </Field>
                 {v.every && (
-                  <Field label="Number of payments" htmlFor="pr-payments" hint={times ? `${formatMoney(cents * times, till.currency)} in all. Buyers can't stop halfway on their own.` : "Empty means until they stop. They can do that themselves on their order page."}>
+                  <Field label="Number of payments" htmlFor="pr-payments" hint={times ? `${formatMoney(cents * times, till.currency)} in all${v.options.length ? " for the lowest price" : ""}. Buyers can't stop halfway on their own.` : "Empty means until they stop. They can do that themselves on their order page."}>
                     <Input id="pr-payments" inputMode="numeric" value={v.payments} onChange={(e) => set({ payments: e.target.value })} maxLength={String(MAX_PAYMENTS).length} placeholder="Until they stop" />
                   </Field>
                 )}
@@ -237,7 +256,7 @@ export function ProductEditor({ id, live, sold, base, canEdit, chargesTax, shop,
                 org={org}
                 till={till}
                 listed={v.listed}
-                product={{ id: id ?? "new", slug: v.slug, name: v.name || "Its name", summary: v.summary || null, body: v.body, imageId: v.imageId || null, imageAlt: v.imageAlt, priceCents: cents, every: v.every || null, payments: times, taxBps: v.taxable && chargesTax ? 1 : null, ships: v.ships, left: /^\d+$/.test(v.stock.trim()) ? Number(v.stock) : null }}
+                product={{ id: id ?? "new", slug: v.slug, name: v.name || "Its name", summary: v.summary || null, body: v.body, imageId: v.imageId || null, imageAlt: v.imageAlt, priceCents: cents, every: v.every || null, payments: times, taxBps: v.taxable && chargesTax ? 1 : null, ships: v.ships, options: shownOptions(named.length ? v.options.map((o) => ({ name: o.name, values: o.values.map((x) => x.trim()) })) : [], named), choices: named, left: named.length ? leftInAll(named) : whole(v.stock) }}
               />
             </div>
           </div>
