@@ -30,6 +30,7 @@ import {
   DropdownSeparator,
   DropdownTrigger,
 } from "@/components/ui/dropdown";
+import { HistoryItem } from "@/components/history-item";
 import { Checkbox } from "@/components/ui/switch";
 import { Input, Textarea } from "@/components/ui/input";
 import { Field } from "@/components/ui/field";
@@ -93,11 +94,13 @@ export function JobStatusActions({
   status,
   canEdit,
   canDelete,
+  history,
 }: {
   jobId: string;
   status: string;
   canEdit: boolean;
   canDelete: boolean;
+  history: boolean;
 }) {
   const { run, pending } = useRun();
   const [cancelOpen, setCancelOpen] = useState(false);
@@ -129,7 +132,7 @@ export function JobStatusActions({
           <CheckCircle2 /> Complete job
         </Button>
       )}
-      {(canEdit || canDelete) && (
+      {(canEdit || canDelete || history) && (
         <Dropdown>
           <DropdownTrigger asChild>
             <Button
@@ -162,6 +165,7 @@ export function JobStatusActions({
                 <XCircle /> Cancel job
               </DropdownItem>
             )}
+            {history && <HistoryItem record={`jobs:${jobId}`} />}
             {canDelete && status !== "completed" && (
               <>
                 <DropdownSeparator />

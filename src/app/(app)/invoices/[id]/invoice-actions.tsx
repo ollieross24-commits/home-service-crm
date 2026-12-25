@@ -8,6 +8,7 @@ import { SelectField, TextField } from "@/components/form-fields";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogContent, DialogFooter } from "@/components/ui/dialog";
 import { Dropdown, DropdownContent, DropdownItem, DropdownSeparator, DropdownTrigger } from "@/components/ui/dropdown";
+import { HistoryItem } from "@/components/history-item";
 import { Alert } from "@/components/ui/misc";
 import { TextDocButton } from "@/components/crm/text-doc-button";
 import { EmailDocButton } from "@/components/crm/email-doc-button";
@@ -27,7 +28,7 @@ export function InvoiceActions({
   cardsOn = false,
 }: {
   invoice: { id: string; status: string; balanceCents: number; publicUrl: string; email: string | null };
-  perms: { send: boolean; collect: boolean; void: boolean };
+  perms: { send: boolean; collect: boolean; void: boolean; history: boolean };
   /** The business's own email domain is verified, so Squall can send it for them. */
   emailConnected?: boolean;
   /** For applying a gift certificate: the customer to tell, and whether texting is set up. */
@@ -122,6 +123,7 @@ export function InvoiceActions({
               </DropdownItem>
             </>
           )}
+          {perms.history && <HistoryItem record={`invoices:${invoice.id}`} />}
           {perms.void && invoice.status !== "void" && (
             <>
               <DropdownSeparator />

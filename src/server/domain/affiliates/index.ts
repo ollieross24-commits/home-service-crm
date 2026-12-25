@@ -1,7 +1,8 @@
 import "server-only";
 import { z } from "zod";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
-import { systemDb } from "@/server/db/client";
+import { systemDb, withSystemTenant } from "@/server/db/client";
+import { noteExport } from "../history/exports";
 import { affiliateCommissions, affiliateDays, affiliatePayouts, affiliatePrograms, affiliateReferrals, affiliates, clientAccounts, clientPlans, organizations, outboundBookingTypes, outboundPages, outboundProspects } from "@/server/db/schema";
 import { CODE, DEFAULT_TERMS, TARGET_PATH, termsText, type AffiliateStatus, type AffiliateTarget, type AffiliateTerms } from "@/lib/affiliates";
 import { appUrl } from "@/lib/app-url";
@@ -103,8 +104,8 @@ export async function saveProgram(actor: Actor, raw: z.input<typeof programInput
   const choices = await targetChoices(actor.organizationId);
   if (liveTargets(v, choices).length !== v.targets.length) throw invalid("One of those pages isn't live any more. Take it off and save again.");
   const old = await getProgram(actor.organizationId);
-  if (old) await systemDb().update(P).set(v).where(eq(P.id, old.id));
-  else await systemDb().insert(P).values({ organizationId: actor.organizationId, ...v, slug: `${slugify(actor.organizationName).slice(0, 40) || "affiliates"}-${crypto.randomUUID().slice(0, 4)}` });
+  if (old) await withSystemTenant(actor, (tx) => tx.update(P).set(v).where(eq(P.id, old.id)));
+  else await withSystemTenant(actor, (tx) => tx.insert(P).values({ organizationId: actor.organizationId, ...v, slug: `${slugify(actor.organizationName).slice(0, 40) || "affiliates"}-${crypto.randomUUID().slice(0, 4)}` }));
 }
 
 // ---------- People ----------
@@ -152,11 +153,12 @@ export async function saveAffiliate(actor: Actor, raw: z.input<typeof affiliateI
     if (taken) throw invalid("That link is taken. Try another one.", { code: ["That link is taken"] });
   }
   if (old) {
-    await db.update(A).set({ ...v, ...(typed ? { code: typed } : {}), ...(v.payTo !== old.payTo ? { payToChangedAt: null } : {}) }).where(eq(A.id, old.id));
+    await withSystemTenant(actor, (tx) => tx.update(A).set({ ...v, ...(typed ? { code: typed } : {}), ...(v.payTo !== old.payTo ? { payToChangedAt: null } : {}) }).where(eq(A.id, old.id)));
     return { id: old.id };
   }
   const now = new Date();
-  const [a] = await db.insert(A).values({ organizationId: actor.organizationId, ...v, code: typed || (await freeCode(v.name)), status: "active", approvedAt: now }).returning({ id: A.id });
+  const code = typed || (await freeCode(v.name));
+  const [a] = await withSystemTenant(actor, (tx) => tx.insert(A).values({ organizationId: actor.organizationId, ...v, code, status: "active", approvedAt: now }).returning({ id: A.id }));
   return a;
 }
 
@@ -166,7 +168,7 @@ export async function setAffiliateStatus(actor: Actor, id: string, status: Exclu
   const a = await own(actor, id);
   if (!["active", "paused", "declined"].includes(status)) throw invalid("Choose what to do");
   if (status === "declined" && a.status !== "pending") throw precondition("They're already in. Pause them instead.");
-  await systemDb().update(A).set({ status, ...(status === "active" && !a.approvedAt ? { approvedAt: new Date() } : {}) }).where(eq(A.id, a.id));
+  await withSystemTenant(actor, (tx) => tx.update(A).set({ status, ...(status === "active" && !a.approvedAt ? { approvedAt: new Date() } : {}) }).where(eq(A.id, a.id)));
   return { name: a.name };
 }
 
@@ -177,7 +179,7 @@ export async function removeAffiliate(actor: Actor, id: string) {
   const [c] = await systemDb().select({ id: C.id }).from(C).where(eq(C.affiliateId, a.id)).limit(1);
   const [o] = await systemDb().select({ id: O.id }).from(O).where(eq(O.affiliateId, a.id)).limit(1);
   if (c || o) throw precondition("They've earned commission, so their record stays. Pause them instead.");
-  await systemDb().delete(A).where(eq(A.id, a.id));
+  await withSystemTenant(actor, (tx) => tx.delete(A).where(eq(A.id, a.id)));
 }
 
 const portalPurpose = (version: number) => `affiliate:${version}`;
@@ -187,7 +189,7 @@ const portalUrl = (a: Pick<Affiliate, "id" | "keyVersion">) => `${appUrl()}/p/af
 export async function newPortalLink(actor: Actor, id: string) {
   await guard(actor);
   const a = await own(actor, id);
-  await systemDb().update(A).set({ keyVersion: sql`${A.keyVersion} + 1` }).where(eq(A.id, a.id));
+  await withSystemTenant(actor, (tx) => tx.update(A).set({ keyVersion: sql`${A.keyVersion} + 1` }).where(eq(A.id, a.id)));
   return { url: portalUrl({ id: a.id, keyVersion: a.keyVersion + 1 }) };
 }
 
@@ -224,13 +226,13 @@ export async function addAmount(actor: Actor, raw: z.input<typeof amountInput>) 
   const minus = v.amount.startsWith("-") || v.amount.startsWith("−");
   const cents = money("the amount", 1).parse(v.amount.replace(/^[-−]/, "")) * (minus ? -1 : 1);
   const now = new Date();
-  await systemDb().insert(C).values({ organizationId: actor.organizationId, affiliateId: a.id, kind: "manual", note: v.note, fullCents: cents, cents, earnedAt: now, availableAt: now });
+  await withSystemTenant(actor, (tx) => tx.insert(C).values({ organizationId: actor.organizationId, affiliateId: a.id, kind: "manual", note: v.note, fullCents: cents, cents, earnedAt: now, availableAt: now }));
 }
 
 /** Cancels one commission that hasn't been paid out, or brings it back. */
 export async function voidCommission(actor: Actor, id: string, reason: string | null) {
   await guard(actor);
-  await systemDb().transaction(async (tx) => {
+  await withSystemTenant(actor, async (tx) => {
     await lockCommissions(tx as never);
     const [c] = await tx.select().from(C).where(and(eq(C.id, z.uuid().parse(id)), eq(C.organizationId, actor.organizationId)));
     if (!c) throw notFound("Commission");
@@ -253,7 +255,7 @@ export async function recordPayout(actor: Actor, raw: z.input<typeof payoutInput
   await guard(actor);
   const v = payoutInput.parse(raw);
   const a = await own(actor, v.affiliateId);
-  return systemDb().transaction(async (tx) => {
+  return withSystemTenant(actor, async (tx) => {
     await lockCommissions(tx as never);
     const due = await tx.select({ id: C.id, cents: C.cents }).from(C).where(and(eq(C.affiliateId, a.id), isNull(C.payoutId), isNull(C.voidedAt), sql`${C.availableAt} <= ${now.toISOString()}::timestamptz`));
     const total = due.reduce((n, c) => n + c.cents, 0);
@@ -267,7 +269,7 @@ export async function recordPayout(actor: Actor, raw: z.input<typeof payoutInput
 /** Recorded by mistake: the commissions in it are owed again. */
 export async function undoPayout(actor: Actor, id: string) {
   await guard(actor);
-  await systemDb().transaction(async (tx) => {
+  await withSystemTenant(actor, async (tx) => {
     await lockCommissions(tx as never);
     const gone = await tx.delete(O).where(and(eq(O.id, z.uuid().parse(id)), eq(O.organizationId, actor.organizationId))).returning({ id: O.id });
     if (!gone.length) throw notFound("Payout");
@@ -407,6 +409,7 @@ export async function affiliateDetail(actor: Actor, id: string, now = new Date()
 export async function exportPayouts(actor: Actor) {
   await guard(actor);
   const rows = await systemDb().select({ o: O, a: A }).from(O).innerJoin(A, eq(A.id, O.affiliateId)).where(eq(O.organizationId, actor.organizationId)).orderBy(asc(O.paidOn), asc(O.createdAt));
+  await noteExport(actor, "affiliate_payouts", rows.length);
   return toCsv([["Paid on", "Name", "Company", "Email", "Amount (CAD)", "How", "Reference"], ...rows.map(({ o, a }) => [o.paidOn, a.name, a.company, a.email, (o.cents / 100).toFixed(2), o.method, o.reference])]);
 }
 

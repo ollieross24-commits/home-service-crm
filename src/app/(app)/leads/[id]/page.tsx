@@ -111,7 +111,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
             members: members.map((m) => ({ userId: m.userId, name: m.name })),
             services: services.map((s) => ({ id: s.id, name: s.name })),
           }}
-          perms={{ edit: can(actor, "leads.edit"), convert: can(actor, "customers.create"), estimate: can(actor, "estimates.create"), del: can(actor, "leads.delete") }}
+          perms={{ edit: can(actor, "leads.edit"), convert: can(actor, "customers.create"), estimate: can(actor, "estimates.create"), del: can(actor, "leads.delete"), history: can(actor, "audit.view") }}
         />
       </div>
 

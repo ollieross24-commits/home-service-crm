@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogContent, DialogFooter } from "@/components/ui/dialog";
 import { Dropdown, DropdownContent, DropdownItem, DropdownSeparator, DropdownTrigger } from "@/components/ui/dropdown";
+import { HistoryItem } from "@/components/history-item";
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui/field";
 import { Checkbox } from "@/components/ui/switch";
@@ -21,7 +22,7 @@ export function EstimateActions({
   emailConnected = false,
 }: {
   estimate: { id: string; status: string; publicUrl: string; recipientEmail: string | null; jobId: string | null; optional: { id: string; name: string; selected: boolean }[] };
-  perms: { send: boolean; edit: boolean; create: boolean; del: boolean; accept: boolean };
+  perms: { send: boolean; edit: boolean; create: boolean; del: boolean; accept: boolean; history: boolean };
   /** The business's own email domain is verified, so Squall can send it for them. */
   emailConnected?: boolean;
 }) {
@@ -92,6 +93,7 @@ export function EstimateActions({
               <Files /> Duplicate
             </DropdownItem>
           )}
+          {perms.history && <HistoryItem record={`estimates:${estimate.id}`} />}
           {perms.del && !["accepted", "converted"].includes(estimate.status) && (
             <>
               <DropdownSeparator />

@@ -1,4 +1,5 @@
 import "server-only";
+import { noteExport } from "../history/exports";
 import { z } from "zod";
 import { and, asc, desc, eq, inArray, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { conversationNotes, conversations, memberships, outboundActivity, outboundCalls, outboundDeals, outboundFields, outboundLists, outboundNotes, outboundProposals, outboundProspects, outboundViews, tasks, user } from "@/server/db/schema";
@@ -526,6 +527,7 @@ export const exportProspects = (actor: Actor, f: Audience) =>
     const fields = await fieldsIn(tx, actor.organizationId);
     const lists = new Map((await tx.select({ id: outboundLists.id, name: outboundLists.name }).from(outboundLists).where(eq(outboundLists.organizationId, actor.organizationId))).map((l) => [l.id, l.name]));
     const rows = await tx.select().from(P).where(audienceSql(actor.organizationId, f)).orderBy(asc(P.company)).limit(50_000);
+    await noteExport(actor, "outbound_prospects", rows.length, null, tx);
     const deals = new Map((await tx.select({ id: outboundDeals.prospectId, monthly: sql<number>`coalesce(sum(${outboundDeals.monthlyCents}), 0)::int`, setup: sql<number>`coalesce(sum(${outboundDeals.setupFeeCents}), 0)::int` }).from(outboundDeals).where(and(eq(outboundDeals.organizationId, actor.organizationId), inArray(outboundDeals.status, ["open", "won"]))).groupBy(outboundDeals.prospectId)).map((d) => [d.id, d]));
     const others = new Map<string, string[]>();
     for (let i = 0; i < rows.length; i += 5000)

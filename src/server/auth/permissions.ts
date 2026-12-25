@@ -52,7 +52,7 @@ export const PERMISSION_GROUPS = {
   marketing: { label: "Marketing", perms: { view: "View campaigns", manage: "Create campaigns", send: "Send campaigns" } },
   automations: { label: "Automations", perms: { view: "View automations", manage: "Manage automations" } },
   settings: { label: "Settings", perms: { view: "View settings", manage: "Manage company settings", integrations: "Manage integrations", billing: "Manage payment setup" } },
-  audit: { label: "Audit log", perms: { view: "View audit log" } },
+  audit: { label: "Change history", perms: { view: "See who changed what" } },
   api: { label: "API", perms: { manage: "Manage API keys" } },
 } as const;
 

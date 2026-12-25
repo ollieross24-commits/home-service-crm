@@ -20,6 +20,19 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-change-history",
+    date: "2026-12-25",
+    title: "See who changed what, and when",
+    summary: "The change history now reads in plain words, with the old and the new value, and covers far more than before.",
+    items: [
+      "It also shows who downloaded a list or report, and who deleted a note or a file.",
+      "Narrow it down by person, by kind, by what happened and by day.",
+      "Open the three dots on a customer, lead, estimate, job or invoice to see everything that happened to that one.",
+      "It never shows passwords, private links or what a deleted note said, and people only see what they can open anyway.",
+    ],
+    href: "/settings/audit",
+  },
+  {
     id: "2026-12-team-notes",
     date: "2026-12-25",
     title: "Write notes to your team inside a conversation",

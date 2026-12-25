@@ -151,7 +151,7 @@ export default async function CustomerPage({ params, searchParams }: { params: P
           }}
           sources={sources.map((s) => ({ id: s.id, name: s.name }))}
           customFields={fields.map((f) => ({ key: f.key, label: f.label, type: f.type, options: f.options, required: f.required }))}
-          perms={{ edit: can(actor, "customers.edit"), archive: can(actor, "customers.delete"), merge: can(actor, "customers.merge"), estimate: can(actor, "estimates.create"), job: can(actor, "jobs.create") }}
+          perms={{ edit: can(actor, "customers.edit"), archive: can(actor, "customers.delete"), merge: can(actor, "customers.merge"), estimate: can(actor, "estimates.create"), job: can(actor, "jobs.create"), history: can(actor, "audit.view") }}
         />
       </div>
 

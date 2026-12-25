@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogContent, DialogFooter } from "@/components/ui/dialog";
 import { Dropdown, DropdownContent, DropdownItem, DropdownSeparator, DropdownTrigger } from "@/components/ui/dropdown";
+import { HistoryItem } from "@/components/history-item";
 import { ActionForm, FormError, SubmitButton } from "@/components/action-form";
 import { SelectField, TextField } from "@/components/form-fields";
 import { Checkbox } from "@/components/ui/switch";
@@ -49,7 +50,7 @@ export function CustomerActions({
   customer: { id: string; displayName: string; archived: boolean; form: CustomerFormValues };
   sources: { id: string; name: string }[];
   customFields: CustomFieldDef[];
-  perms: { edit: boolean; archive: boolean; merge: boolean; estimate: boolean; job: boolean };
+  perms: { edit: boolean; archive: boolean; merge: boolean; estimate: boolean; job: boolean; history: boolean };
 }) {
   const router = useRouter();
   const [editOpen, setEditOpen] = useState(false);
@@ -74,7 +75,7 @@ export function CustomerActions({
           <Pencil /> <span className="max-sm:hidden">Edit</span>
         </Button>
       )}
-      {(perms.archive || perms.merge) && (
+      {(perms.archive || perms.merge || perms.history) && (
         <Dropdown>
           <DropdownTrigger asChild>
             <Button variant="secondary" size="icon" aria-label="More actions">
@@ -87,6 +88,7 @@ export function CustomerActions({
                 <Combine /> Merge a duplicate into this customer
               </DropdownItem>
             )}
+            {perms.history && <HistoryItem record={`customers:${customer.id}`} />}
             {perms.archive && (
               <>
                 <DropdownSeparator />

@@ -176,6 +176,7 @@ export default async function JobPage({
               status={job.status}
               canEdit={can(actor, "jobs.edit")}
               canDelete={can(actor, "jobs.delete")}
+              history={can(actor, "audit.view")}
             />
           )}
         </div>
