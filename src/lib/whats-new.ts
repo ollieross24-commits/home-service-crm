@@ -20,19 +20,18 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
-    id: "2026-12-cleaner-look",
+    id: "2026-12-page-numbers",
     date: "2026-12-25",
-    title: "A cleaner, easier to read Squall",
-    summary: "Every screen has been tidied up, on the computer, on phones and in dark mode.",
+    title: "See where your page visitors come from",
+    summary: "Each landing page and form now shows who sends you people, and how far they get.",
     items: [
-      "The menu at the top always fits. What has no room moves under More, so your account menu is never cut off.",
-      "Small and grey text is darker and easier to read.",
-      "Dates read like Jan 8, 2027 everywhere, on invoices and estimates too.",
-      "Settings are sorted into groups, so things are quicker to find.",
-      "Statuses use plain words, and what you've picked looks the same on every screen.",
-      "Pick campaign tags by tapping them.",
-      "If a page doesn't load, you get a Try again button and keep your menu.",
+      "Press the visits next to a page to see Google, Facebook, your ads, your flyer and the rest, with how many filled in the form.",
+      "Follow people from visit to form, meeting and client, so you know which step to fix.",
+      "Compare phones with computers, and get a note when the form is hard to fill in on a phone.",
+      "Make a link for one flyer, truck or ad, and its visits show under that name.",
+      "Sources are counted from now on. Older visits only show in the total.",
     ],
+    href: "/outbound/pages",
   },
   {
     id: "2026-12-picture-library",
@@ -86,6 +85,21 @@ export const WHATS_NEW: WhatsNewEntry[] = [
       "Cards are only made. Nothing is sent to anyone.",
     ],
     href: "/customers/referral-cards",
+  },
+  {
+    id: "2026-12-cleaner-look",
+    date: "2026-12-25",
+    title: "A cleaner, easier to read Squall",
+    summary: "Every screen has been tidied up, on the computer, on phones and in dark mode.",
+    items: [
+      "The menu at the top always fits. What has no room moves under More, so your account menu is never cut off.",
+      "Small and grey text is darker and easier to read.",
+      "Dates read like Jan 8, 2027 everywhere, on invoices and estimates too.",
+      "Settings are sorted into groups, so things are quicker to find.",
+      "Statuses use plain words, and what you've picked looks the same on every screen.",
+      "Pick campaign tags by tapping them.",
+      "If a page doesn't load, you get a Try again button and keep your menu.",
+    ],
   },
   {
     id: "2026-12-own-web-address",

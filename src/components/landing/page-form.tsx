@@ -7,7 +7,8 @@ import { Alert } from "@/components/ui/misc";
 import { Checkbox } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { answerProblem, askedFields, stepsOf, type PageField } from "@/lib/landing-pages";
-import { submitPageAction } from "@/app/l/actions";
+import { BLOG, sourceOf } from "@/lib/page-numbers";
+import { startedFormAction, submitPageAction } from "@/app/l/actions";
 import { trackLead } from "@/app/f/[publicId]/meta-pixel";
 
 const AUTO: Partial<Record<PageField["kind"], { type?: string; auto?: string }>> = { name: { auto: "name" }, company: { auto: "organization" }, email: { type: "email", auto: "email" }, phone: { type: "tel", auto: "tel" }, website: { type: "text", auto: "url" }, city: { auto: "address-level2" } };
@@ -39,6 +40,14 @@ export function PageFormView({ slug, name, form, orgName, uid, preview, from }: 
     const y = top.current?.getBoundingClientRect().top ?? 0;
     if (y < 0) top.current?.scrollIntoView({ block: "start" });
   }, [step]);
+  const via = () => (from ? BLOG : sourceOf(new URLSearchParams(window.location.search), document.referrer, window.location.host));
+  /** Counted once, and only that it happened. A form under a blog post has no visits of its own to compare with. */
+  const begun = useRef(false);
+  const begin = () => {
+    if (begun.current || preview || from) return;
+    begun.current = true;
+    void startedFormAction(slug, via()).catch(() => {});
+  };
   const go = (to: number) => {
     moved.current = true;
     setErrs({});
@@ -67,7 +76,7 @@ export function PageFormView({ slug, name, form, orgName, uid, preview, from }: 
     const q = new URLSearchParams(window.location.search);
     const utm = (k: string) => q.get(`utm_${k}`) ?? undefined;
     start(async () => {
-      const r = await submitPageAction(slug, { answers: values, agreed, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, from: utm("source") || !from ? { source: utm("source"), medium: utm("medium"), campaign: utm("campaign") } : from, site });
+      const r = await submitPageAction(slug, { answers: values, agreed, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, from: utm("source") || !from ? { source: utm("source"), medium: utm("medium"), campaign: utm("campaign") } : from, via: via(), site });
       if (!r.ok) {
         setErrs(r.fieldErrors ?? {});
         // Shown on the step it's about.
@@ -85,7 +94,7 @@ export function PageFormView({ slug, name, form, orgName, uid, preview, from }: 
   };
 
   return (
-    <form onSubmit={submit} noValidate className="space-y-4 [&_input]:h-11 [&_input]:text-title [&_label]:text-lead [&_select]:h-11 [&_select]:text-title [&_textarea]:text-title">
+    <form onSubmit={submit} onChange={begin} noValidate className="space-y-4 [&_input]:h-11 [&_input]:text-title [&_label]:text-lead [&_select]:h-11 [&_select]:text-title [&_textarea]:text-title">
       {steps.length > 1 && (
         <div ref={top} tabIndex={-1} className="scroll-mt-6 outline-none">
           <p className="text-body text-muted-foreground" aria-live="polite">

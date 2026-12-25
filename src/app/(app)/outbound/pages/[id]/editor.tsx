@@ -74,7 +74,10 @@ export function Editor({ id, live, savedSlug, start, base, at, tz, canEdit, org,
   const answers = (
     <div className="space-y-4">
       <p className="text-body text-muted-foreground">
-        {stats.views} {stats.views === 1 ? "visit" : "visits"}, {stats.sentIn} filled in.
+        {stats.views} {stats.views === 1 ? "visit" : "visits"}, {stats.sentIn} filled in.{" "}
+        <Link href={`/outbound/pages/${id}/numbers`} className="font-medium text-foreground underline underline-offset-4">
+          See where they came from
+        </Link>
       </p>
       {people.length > 0 && (
         <ul className="divide-y divide-border border-y border-border">

@@ -137,7 +137,7 @@ describe("affiliates", () => {
   it("credits a new prospect from a form, follows them to their account, and skips people already on file", async () => {
     const s = await setUp();
     const slug = `p-${rnd()}`;
-    await systemDb().insert(outboundPages).values({ organizationId: s.organizationId, kind: "form", name: "Ask", slug, live: true, blocks: [], form: { fields: [{ id: "name1", kind: "name", label: "Name", required: true, options: [] }, { id: "mail1", kind: "email", label: "Email", required: true, options: [] }], button: "Send", after: "thanks" } as never, style: {} as never });
+    await systemDb().insert(outboundPages).values({ organizationId: s.organizationId, kind: "form", name: "Ask", slug, live: true, blocks: [], form: { fields: [{ id: "name1", kind: "name", label: "Name", required: true, options: [] }, { id: "mail1", kind: "email", label: "Email", required: true, options: [] }], button: "Send", after: "thanks", thanksTitle: "Thanks", thanksBody: "" } as never, style: {} as never });
     const mail = `lee-${rnd()}@x.test`;
     await submitPage(slug, { answers: { name1: "Lee", mail1: mail } }, s.code);
     await submitPage(slug, { answers: { name1: "Lee", mail1: mail } }, s.code);
