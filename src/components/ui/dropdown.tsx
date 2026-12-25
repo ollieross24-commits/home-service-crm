@@ -24,7 +24,7 @@ export function DropdownItem({ className, ...props }: ComponentProps<typeof M.It
   return (
     <M.Item
       className={cn(
-        "flex cursor-default select-none items-center gap-2 rounded px-2 py-1.5 text-[13.5px] outline-none data-[highlighted]:bg-surface-2 data-[disabled]:opacity-50 [&_svg]:size-4 [&_svg]:text-muted-foreground",
+        "flex cursor-default select-none items-center gap-2 rounded px-2 py-1.5 text-body outline-none data-[highlighted]:bg-surface-2 data-[disabled]:opacity-50 [&_svg]:size-4 [&_svg]:text-muted-foreground",
         className,
       )}
       {...props}
@@ -33,7 +33,7 @@ export function DropdownItem({ className, ...props }: ComponentProps<typeof M.It
 }
 
 export function DropdownLabel({ className, ...props }: ComponentProps<typeof M.Label>) {
-  return <M.Label className={cn("px-2 py-1.5 text-[12px] font-medium text-muted-foreground", className)} {...props} />;
+  return <M.Label className={cn("px-2 py-1.5 text-caption font-medium text-muted-foreground", className)} {...props} />;
 }
 
 export function DropdownSeparator() {

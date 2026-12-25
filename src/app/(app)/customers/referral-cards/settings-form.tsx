@@ -40,7 +40,7 @@ export function CardSettingsForm({ cfg, currencySymbol, canSettings, canIssue, t
     <Card>
       <CardHeader title="Referral cards" description="Each customer gets a small set of numbered cards. New customers use one on their first visit. The customer can use their own after enough of the others were used by new customers." actions={<Ticket className="size-5 text-muted-foreground" aria-hidden />} />
       <CardBody className="space-y-4">
-        <label className="flex items-center gap-2 text-[14px] font-medium">
+        <label className="flex items-center gap-2 text-body font-medium">
           <Switch
             checked={on}
             disabled={!canSettings || pending}
@@ -63,10 +63,10 @@ export function CardSettingsForm({ cfg, currencySymbol, canSettings, canIssue, t
             <Input id="rc-needed" inputMode="numeric" value={needed} onChange={(e) => setNeeded(e.target.value)} disabled={!canSettings} />
           </Field>
         </div>
-        <p className="text-[13px] text-muted-foreground">
+        <p className="text-small text-muted-foreground">
           With these numbers: each customer gets {per} cards. Once {need} {need === 1 ? "is" : "are"} used by different new customers, they can use one of their own.
         </p>
-        <label className="flex items-start gap-2 text-[13.5px]">
+        <label className="flex items-start gap-2 text-body">
           <Switch checked={auto} disabled={!canSettings || pending} onCheckedChange={setAuto} aria-label="Hand out cards automatically" className="mt-0.5" />
           <span>
             Give a customer their cards by themselves once their first bill is paid
@@ -74,9 +74,9 @@ export function CardSettingsForm({ cfg, currencySymbol, canSettings, canIssue, t
           </span>
         </label>
         <Field label="Extra terms (optional)" htmlFor="rc-extra" hint="Added to the end of the terms customers see, for example an expiry date or the area you serve. Up to 1,000 characters.">
-          <textarea id="rc-extra" value={extra} onChange={(e) => setExtra(e.target.value)} disabled={!canSettings} maxLength={1000} rows={3} className="w-full rounded-md border border-border bg-surface px-3 py-2 text-[14px] disabled:opacity-60" />
+          <textarea id="rc-extra" value={extra} onChange={(e) => setExtra(e.target.value)} disabled={!canSettings} maxLength={1000} rows={3} className="w-full rounded-md border border-border bg-surface px-3 py-2 text-body disabled:opacity-60" />
         </Field>
-        <details className="rounded-lg border border-border bg-surface-2/50 px-3 py-2 text-[13.5px]">
+        <details className="rounded-lg border border-border bg-surface-2/50 px-3 py-2 text-body">
           <summary className="cursor-pointer font-medium">Terms and privacy customers will see</summary>
           <div className="mt-3 space-y-3 text-muted-foreground">
             {[...terms, ...privacy].map((s) => (
@@ -89,7 +89,7 @@ export function CardSettingsForm({ cfg, currencySymbol, canSettings, canIssue, t
                 ))}
               </div>
             ))}
-            <p className="rounded-md bg-surface-2 p-2 text-[12.5px]">
+            <p className="rounded-md bg-surface-2 p-2 text-small">
               This is general starter wording written from your settings. It isn&apos;t legal advice, so have it checked for where you work. Customers reach it from the link on each card, and it is printed on the cards.
             </p>
           </div>

@@ -30,6 +30,7 @@ import {
   DropdownSeparator,
   DropdownTrigger,
 } from "@/components/ui/dropdown";
+import { HistoryItem } from "@/components/history-item";
 import { Checkbox } from "@/components/ui/switch";
 import { Input, Textarea } from "@/components/ui/input";
 import { Field } from "@/components/ui/field";
@@ -93,11 +94,13 @@ export function JobStatusActions({
   status,
   canEdit,
   canDelete,
+  history,
 }: {
   jobId: string;
   status: string;
   canEdit: boolean;
   canDelete: boolean;
+  history: boolean;
 }) {
   const { run, pending } = useRun();
   const [cancelOpen, setCancelOpen] = useState(false);
@@ -129,7 +132,7 @@ export function JobStatusActions({
           <CheckCircle2 /> Complete job
         </Button>
       )}
-      {(canEdit || canDelete) && (
+      {(canEdit || canDelete || history) && (
         <Dropdown>
           <DropdownTrigger asChild>
             <Button
@@ -162,6 +165,7 @@ export function JobStatusActions({
                 <XCircle /> Cancel job
               </DropdownItem>
             )}
+            {history && <HistoryItem record={`jobs:${jobId}`} />}
             {canDelete && status !== "completed" && (
               <>
                 <DropdownSeparator />
@@ -304,7 +308,7 @@ export function ScheduleCard({
           )
         }
       />
-      <CardBody className="space-y-2 text-[13.5px]">
+      <CardBody className="space-y-2 text-body">
         {when ? (
           <p className="font-medium">{when}</p>
         ) : (
@@ -406,7 +410,7 @@ export function Checklist({
   return (
     <div className="space-y-2">
       {items.length > 0 && (
-        <div className="mb-2 flex items-center gap-2 text-[12.5px] text-muted-foreground">
+        <div className="mb-2 flex items-center gap-2 text-small text-muted-foreground">
           <div className="h-1.5 flex-1 rounded bg-surface-2">
             <div
               className="h-1.5 rounded bg-success"
@@ -417,7 +421,7 @@ export function Checklist({
         </div>
       )}
       {items.length === 0 && (
-        <p className="text-[13.5px] text-muted-foreground">
+        <p className="text-body text-muted-foreground">
           No checklist for this job.
         </p>
       )}
@@ -426,7 +430,7 @@ export function Checklist({
           <li key={i.id}>
             <label
               className={cn(
-                "flex min-h-10 items-center gap-3 rounded-md px-2 text-[14px] hover:bg-surface-2",
+                "flex min-h-10 items-center gap-3 rounded-md px-2 text-body hover:bg-surface-2",
                 i.done && "text-muted-foreground line-through",
               )}
             >

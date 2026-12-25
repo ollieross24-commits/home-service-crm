@@ -1,4 +1,5 @@
 import {
+  bigint,
   boolean,
   date,
   index,
@@ -35,6 +36,8 @@ export type OrgSettings = {
   onboardingSigner?: { name: string; title?: string };
   /** Secret in the URL card-reader platforms (Nayax, Cantaloupe, via Zapier/Make…) post live vending sales to. */
   vendingFeedToken?: string;
+  /** Outbound: people who can't see reports only see their own prospects. */
+  ownProspectsOnly?: boolean;
   /** Pages each role sees in its menu, by role key. Missing = every page the role is allowed. */
   roleMenus?: Record<string, string[]>;
   bookingIntervalMinutes?: number;
@@ -42,6 +45,10 @@ export type OrgSettings = {
   minJobDurationMinutes?: number;
   defaultTravelBufferMinutes?: number;
   googleReviewUrl?: string;
+  /** Review requests: whether to ask for stars on our own page first. */
+  reviews?: import("@/lib/reviews").ReviewSettings;
+  /** The chat bubble on the business's own website. */
+  webChat?: import("@/lib/web-chat").WebChatSettings;
   confirmationTerms?: string;
   invoiceDueDays?: number;
   estimateValidDays?: number;
@@ -109,7 +116,12 @@ export type OrgSettings = {
   trades?: { lightingMode?: "seasonal" | "permanent" | "both"; binArea?: string; detailingMode?: "mobile" | "shop" | "both" };
 };
 
-export type Branding = { primaryColor?: string; accentColor?: string };
+export type Branding = {
+  primaryColor?: string;
+  accentColor?: string;
+  /** How emails to prospects that go out by themselves look. Missing means plain. */
+  emailLook?: "plain" | "logo";
+};
 
 export const organizations = pgTable("organizations", {
   id: id(),
@@ -271,6 +283,8 @@ export const auditLogs = pgTable(
     after: jsonb("after"),
     ip: text("ip"),
     createdAt: tstz("created_at").notNull().defaultNow(),
+    /** The order within one transaction, where every entry has the same time. */
+    seq: bigint("seq", { mode: "number" }).generatedAlwaysAsIdentity(),
   },
   (t) => [
     index("audit_logs_org_created_idx").on(t.organizationId, t.createdAt),
@@ -420,8 +434,39 @@ export const outboundEmails = pgTable(
     sentAt: tstz("sent_at"),
     createdAt: tstz("created_at").notNull().defaultNow(),
   },
-  (t) => [index("outbound_emails_org_idx").on(t.organizationId, t.createdAt)],
+  (t) => [index("outbound_emails_org_idx").on(t.organizationId, t.createdAt), index("outbound_emails_provider_idx").on(t.providerMessageId)],
 );
+
+/** Addresses emails can't go to: they come back, or the person marked one as spam. One row per address and business. */
+export const emailProblems = pgTable(
+  "email_problems",
+  {
+    id: id(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    /** Always lower case. */
+    address: text("address").notNull(),
+    /** bounced | spam */
+    kind: text("kind").notNull(),
+    /** In plain words, for the screen. */
+    reason: text("reason").notNull(),
+    at: tstz("at").notNull(),
+    /** How often it stopped working. Goes up when it comes back after somebody tried again. */
+    times: integer("times").notNull().default(1),
+    /** Somebody said to try again. */
+    clearedAt: tstz("cleared_at"),
+    ...timestamps(),
+  },
+  (t) => [uniqueIndex("email_problems_address_uq").on(t.organizationId, t.address)],
+);
+
+/** Whether a domain can get email at all, as the internet's address book said. Shared by everybody, names nobody. */
+export const mailDomains = pgTable("mail_domains", {
+  domain: text("domain").primaryKey(),
+  ok: boolean("ok").notNull(),
+  checkedAt: tstz("checked_at").notNull(),
+});
 
 export const notifications = pgTable(
   "notifications",

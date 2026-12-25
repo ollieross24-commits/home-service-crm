@@ -54,14 +54,14 @@ export default async function PerformancePage({
       <div>
         <Link
           href="/field"
-          className="inline-flex items-center gap-1 text-[13px] text-muted-foreground hover:text-foreground"
+          className="inline-flex items-center gap-1 text-small text-muted-foreground hover:text-foreground"
         >
           <ChevronLeft className="size-4" aria-hidden /> My day
         </Link>
-        <h1 className="mt-1 text-[22px] font-semibold tracking-tight">
+        <h1 className="mt-1 text-page font-semibold tracking-tight">
           My performance
         </h1>
-        <p className="text-[13.5px] text-muted-foreground">
+        <p className="text-body text-muted-foreground">
           What you earned on your jobs, and what that works out to for each hour
           you were on site.
         </p>
@@ -76,7 +76,7 @@ export default async function PerformancePage({
             href={`/field/performance?p=${p.key}`}
             aria-current={p.key === period ? "page" : undefined}
             className={cn(
-              "flex-1 rounded-md px-3 py-1.5 text-center text-[13.5px] font-medium",
+              "flex-1 rounded-md px-3 py-1.5 text-center text-body font-medium",
               p.key === period
                 ? "bg-surface shadow-sm"
                 : "text-muted-foreground hover:text-foreground",
@@ -97,10 +97,10 @@ export default async function PerformancePage({
         <>
           <section
             aria-label="Summary"
-            className="earn-card overflow-hidden rounded-xl border border-border"
+            className="overflow-hidden rounded-xl border border-border"
           >
             <div className="p-4">
-              <p className="text-[12.5px] text-muted-foreground">
+              <p className="text-small text-muted-foreground">
                 Commission per hour worked
               </p>
               <p className="earn-figure text-[40px] font-semibold leading-tight tabular">
@@ -108,7 +108,7 @@ export default async function PerformancePage({
                   ? "—"
                   : `${formatMoney(data.perHourCents)}/h`}
               </p>
-              <p className="text-[12.5px] text-muted-foreground">
+              <p className="text-small text-muted-foreground">
                 {data.timedJobs === 0
                   ? "Tap Start and Complete on your jobs so we can time them."
                   : `Your commission divided by your time on site, from ${data.timedJobs} timed ${data.timedJobs === 1 ? "job" : "jobs"} (${data.gpsVerified} checked by GPS at the house).`}
@@ -137,10 +137,10 @@ export default async function PerformancePage({
                       className="flex items-center gap-3 px-4 py-3 hover:bg-surface-2"
                     >
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-[14px] font-medium">
+                        <p className="truncate text-body font-medium">
                           {j.customerName}
                         </p>
-                        <p className="truncate text-[12.5px] text-muted-foreground">
+                        <p className="truncate text-small text-muted-foreground">
                           {formatInTz(
                             new Date(j.completedAt),
                             actor.timezone,
@@ -151,7 +151,7 @@ export default async function PerformancePage({
                             "No pay on this job"}
                         </p>
                         {j.onSite && (
-                          <p className="mt-0.5 flex items-center gap-1 text-[12px] text-muted-foreground">
+                          <p className="mt-0.5 flex items-center gap-1 text-caption text-muted-foreground">
                             <MapPinCheck
                               className={cn(
                                 "size-3.5",
@@ -194,8 +194,8 @@ function Stat({
 }) {
   return (
     <div className={cn("p-3.5", border && "border-l border-border")}>
-      <p className="text-[12px] text-muted-foreground">{label}</p>
-      <p className="text-[18px] font-semibold tabular">{value}</p>
+      <p className="text-caption text-muted-foreground">{label}</p>
+      <p className="text-heading font-semibold tabular">{value}</p>
     </div>
   );
 }

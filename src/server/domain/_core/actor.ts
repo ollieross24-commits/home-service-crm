@@ -17,6 +17,8 @@ export type Actor = {
   permissions: readonly string[];
   /** Business types the organization runs (decides which modules show). */
   industries?: readonly string[];
+  /** Only works with their own prospects, because the business switched that on and they can't see reports. */
+  ownProspectsOnly?: boolean;
 };
 
 export function can(actor: Actor, perm: Permission): boolean {

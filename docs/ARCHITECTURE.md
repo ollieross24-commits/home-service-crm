@@ -20,7 +20,7 @@ Status: **Draft — awaiting owner approval** · Last updated: 2026-11-30
 | SMS / calls | Quo API | Owner already uses it. |
 | Email | Resend | Simple API, domain verification, webhooks. |
 | PDFs | @react-pdf/renderer | Estimates, invoices, agreements, job sheets, pay stubs. |
-| AI | None — no AI features in the app (owner decision, Dec 2026). | |
+| AI | Drafts only, through a free Cloudflare Workers AI account each business connects itself. A person sends every draft. | Owner decision, 2026-12-23: AI is fine only if it's free. |
 | Errors | Sentry | |
 | Tests | Vitest, pgTAP, Playwright | |
 
@@ -91,7 +91,7 @@ Not being built. The original design was: Claude with tool definitions mapped to
 
 - **Docker is unavailable in the build sandbox**, so local development runs on plain PostgreSQL 16 rather than the Supabase CLI stack. Production still targets Supabase Postgres (or any Postgres 15+).
 - **Tenant isolation** is enforced with Postgres row-level security keyed on transaction-local settings (`app.org_id`, `app.user_id`). Requests use the `crm_app` role (subject to RLS); migrations, auth, webhooks and background jobs use the owner role and must filter by organization explicitly.
-- **Audit logs** are written by database triggers, so every change to sensitive tables is captured with the acting user even if application code forgets.
+- **Audit logs** are written by database triggers, so every change to sensitive tables is captured with the acting user even if application code forgets. An update keeps only the columns that changed plus what names the row; keys, tokens, pictures and note texts are replaced by a marker. `src/lib/change-history.ts` holds the words for every followed table, who may read about it, and which columns may show their value; a test fails when a followed table is missing there. Changes through `systemDb()` have no person on them, so use `withSystemTenant(actor, …)` for what somebody does. List downloads are recorded with `noteExport`.
 - **Next.js 16** with Cache Components disabled: nearly every view is per-user live data.
 - **Forms** submit through server actions; validation errors keep the user's input.
 

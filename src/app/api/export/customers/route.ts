@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getActor } from "@/server/auth/context";
 import { can } from "@/server/domain/_core/actor";
 import { listCustomers } from "@/server/domain/customers";
+import { noteExport } from "@/server/domain/history/exports";
 import { toCsv } from "@/lib/csv";
 
 export async function GET(req: Request) {
@@ -15,6 +16,7 @@ export async function GET(req: Request) {
     rows.push(...r.rows);
     if (rows.length >= r.total || r.rows.length === 0) break;
   }
+  await noteExport(actor, "customers", rows.length);
   const csv = toCsv([
     ["Name", "Company", "Type", "Email", "Phone", "Address", "Tags", "Source", "Jobs", "Lifetime revenue", "Last service", "Created"],
     ...rows.map((c) => [c.displayName, c.companyName, c.type, c.email, c.phone, c.address, c.tags.join("; "), c.sourceName, c.jobCount, (c.lifetimeRevenueCents / 100).toFixed(2), c.lastServiceAt, c.createdAt]),

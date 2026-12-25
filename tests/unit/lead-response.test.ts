@@ -1,5 +1,43 @@
 import { describe, expect, it } from "vitest";
+import { composeMissedText, matchMissedTemplate, voicemailExcerpt, type LeadResponseSettings } from "@/lib/lead-response";
 import { parseQuoEvent } from "@/server/integrations/sms/quo";
+
+const missed = (o: Partial<NonNullable<LeadResponseSettings["missed"]>> = {}) => ({ enabled: true, delayMinutes: 2, template: "auto", custom: "", useVoicemail: true, ...o });
+
+describe("missed-call text choice (no AI, keywords only)", () => {
+  it("matches a reply to what the caller said", () => {
+    expect(matchMissedTemplate("Hi can I get a quote for my house").key).toBe("quote");
+    expect(matchMissedTemplate("I need to cancel my appointment tomorrow").key).toBe("reschedule");
+    expect(matchMissedTemplate("my basement is flooding, urgent").key).toBe("urgent");
+    expect(matchMissedTemplate("question about my invoice").key).toBe("payment");
+  });
+  it("urgent wins a tie, and no voicemail means the general reply", () => {
+    expect(matchMissedTemplate("urgent quote please").key).toBe("urgent");
+    expect(matchMissedTemplate(null).key).toBe("general");
+    expect(matchMissedTemplate("").key).toBe("general");
+  });
+  it("quotes the voicemail only when there is one", () => {
+    const withVm = composeMissedText(missed({ template: "voicemail" }), { company: "Acme", transcript: "Hello, call me about the gutters." });
+    expect(withVm.text).toContain("call me about the gutters");
+    expect(withVm.template).toBe("voicemail");
+    const none = composeMissedText(missed({ template: "voicemail" }), { company: "Acme", transcript: null });
+    expect(none.template).toBe("general");
+    expect(none.text).not.toContain("{");
+  });
+  it("ignores the transcript when the owner turned that off", () => {
+    const r = composeMissedText(missed({ useVoicemail: false }), { company: "Acme", transcript: "I need a quote" });
+    expect(r.template).toBe("general");
+  });
+  it("renders a custom message with variables", () => {
+    const r = composeMissedText(missed({ template: "custom", custom: "Hi from {company}. Re: {voicemail}" }), { company: "Acme", transcript: "boiler" });
+    expect(r.text).toBe("Hi from Acme. Re: boiler");
+  });
+  it("shortens long voicemails at a sentence", () => {
+    const t = "I'd like a quote for the front windows. " + "Also the back ones and the gutters and the soffits and everything else you do. ".repeat(4);
+    expect(voicemailExcerpt(t).length).toBeLessThanOrEqual(141);
+    expect(voicemailExcerpt(t).endsWith(".")).toBe(true);
+  });
+});
 
 describe("Quo call events", () => {
   const call = (type: string, o: Record<string, unknown>) => parseQuoEvent({ id: "EV1", type, data: { object: o } } as never);

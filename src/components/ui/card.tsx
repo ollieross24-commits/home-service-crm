@@ -11,8 +11,8 @@ export function CardHeader({ title, description, actions, className }: { title: 
     // keeps its buttons on the same line, centred with it, instead of pushing them onto a second row on a phone.
     <div className={cn("flex flex-wrap justify-between gap-x-4 gap-y-2 border-b border-border px-5 py-3.5", description ? "items-start" : "items-center", className)}>
       <div className={cn("flex-1", description ? "min-w-[min(100%,14rem)]" : "min-w-[min(100%,8rem)]")}>
-        <h2 className="text-[14.5px] font-semibold leading-6">{title}</h2>
-        {description && <p className="mt-0.5 text-[13px] text-muted-foreground">{description}</p>}
+        <h2 className="text-lead font-semibold leading-6">{title}</h2>
+        {description && <p className="mt-0.5 text-small text-muted-foreground">{description}</p>}
       </div>
       {actions && <div className="flex max-w-full flex-wrap items-center gap-2">{actions}</div>}
     </div>

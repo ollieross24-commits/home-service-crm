@@ -1,4 +1,5 @@
 import "server-only";
+import { noteExport } from "../history/exports";
 import { q } from "@/server/db/qualified";
 import { z } from "zod";
 import { and, asc, desc, eq, gte, ilike, isNull, lt, or, sql, type SQL } from "drizzle-orm";
@@ -378,6 +379,7 @@ export async function exportLeadsCsv(actor: Actor, f: LeadFilters = {}) {
       .where(leadWhere(actor, f))
       .orderBy(desc(leads.createdAt)),
   );
+  await noteExport(actor, "leads", rows.length);
   const { toCsv } = await import("@/lib/csv");
   return toCsv([
     CSV_HEADERS,

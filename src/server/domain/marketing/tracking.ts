@@ -14,6 +14,17 @@ export function trackingUrl(code: string) {
   return `${appUrl()}/r/${code}`;
 }
 
+/** The network a link was made for, when it's one that goes under social posts. */
+export const socialOf = (target: string) => (target.startsWith("social:") ? target.slice(7) : null);
+
+/** Short, readable, no look-alike characters, so it fits on a sign if someone types it. */
+export const newCode = () =>
+  generateToken(8)
+    .replace(/[^a-zA-Z0-9]/g, "")
+    .replace(/[0OIl1]/g, "x")
+    .slice(0, 7)
+    .toLowerCase();
+
 /** Each named code with its scans, the leads it brought in, and how many of those became customers. */
 export async function listTrackingLinks(actor: Actor) {
   return query(actor, ["marketing.view", "settings.view"], async (tx) => {
@@ -37,12 +48,7 @@ export const createTrackingLink = defineCommand({
   permission: ["marketing.manage", "settings.manage"],
   input: z.object({ name: z.string().trim().min(2, "Name it after where it goes, like \"$50 off yard sign\"").max(80), offer: optText(200) }),
   run: async ({ tx, actor }, v) => {
-    // Short, readable, no look-alike characters, so it fits on a sign if someone types it.
-    const code = generateToken(8)
-      .replace(/[^a-zA-Z0-9]/g, "")
-      .replace(/[0OIl1]/g, "x")
-      .slice(0, 7)
-      .toLowerCase();
+    const code = newCode();
     const [row] = await tx.insert(trackingLinks).values({ organizationId: actor.organizationId, name: v.name, offer: v.offer, code }).returning();
     return { ...row, url: trackingUrl(row.code) };
   },
@@ -65,17 +71,17 @@ export async function recordScan(code: string): Promise<string | null> {
     .update(trackingLinks)
     .set({ scans: sql`${trackingLinks.scans} + 1`, lastScanAt: new Date() })
     .where(eq(trackingLinks.code, code))
-    .returning({ organizationId: trackingLinks.organizationId });
+    .returning({ organizationId: trackingLinks.organizationId, target: trackingLinks.target });
   if (!row) return null;
   const [org] = await db.select({ slug: organizations.slug }).from(organizations).where(eq(organizations.id, row.organizationId));
-  return org ? `/q/${org.slug}?src=qr&t=${code}` : null;
+  return org ? `/q/${org.slug}?${socialOf(row.target) ? "" : "src=qr&"}t=${code}` : null;
 }
 
 /** The link a quote request came through, if the code belongs to that business. */
 export async function trackingLinkFor(organizationId: string, code: string | undefined) {
   if (!code || !/^[a-z0-9]{4,16}$/.test(code)) return null;
   const [row] = await systemDb()
-    .select({ id: trackingLinks.id, name: trackingLinks.name, offer: trackingLinks.offer })
+    .select({ id: trackingLinks.id, name: trackingLinks.name, offer: trackingLinks.offer, target: trackingLinks.target })
     .from(trackingLinks)
     .where(and(eq(trackingLinks.organizationId, organizationId), eq(trackingLinks.code, code)));
   return row ?? null;

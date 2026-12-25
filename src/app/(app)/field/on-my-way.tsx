@@ -53,7 +53,7 @@ export function OnMyWayText({ jobId, quo, phone, customerName, techName, company
           <Button variant="ghost" size="sm" loading={pending} onClick={() => send(true)}>
             <Clock /> {sent === "late" ? "Sent. Text again" : "Running late"}
           </Button>
-          <span className="text-[12px] text-muted-foreground">Sends from your business number when you tap.</span>
+          <span className="text-caption text-muted-foreground">Sends from your business number when you tap.</span>
         </>
       ) : (
         <>
@@ -63,7 +63,7 @@ export function OnMyWayText({ jobId, quo, phone, customerName, techName, company
       <a href={smsLink(phone, onMyWayMessage({ ...base, late: true }))} className={buttonVariants({ variant: "ghost", size: "sm" })}>
         <Clock /> Running late
       </a>
-      <span className="text-[12px] text-muted-foreground">Opens your messages. You tap send.</span>
+      <span className="text-caption text-muted-foreground">Opens your messages. You tap send.</span>
         </>
       )}
     </div>

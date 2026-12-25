@@ -40,7 +40,7 @@ export function WeatherForm({ saved, industries, canEdit }: { saved: WxSettings 
           <CardHeader title="Weather warnings" description="When the forecast should warn you off a day of outside work. Forecasts show on the calendar and jobs either way." />
           <CardBody className="space-y-4">
             <FormError />
-            <label className="flex items-center gap-3 text-[14px]">
+            <label className="flex items-center gap-3 text-body">
               <Switch checked={on} onCheckedChange={setOn} disabled={!canEdit} />
               Warn me about bad weather
             </label>
@@ -86,7 +86,7 @@ export function WeatherForm({ saved, industries, canEdit }: { saved: WxSettings 
                 hint="When the day won't get above it."
               />
             </fieldset>
-            <div className="space-y-1 text-[13px] text-muted-foreground">
+            <div className="space-y-1 text-small text-muted-foreground">
               <p>{on ? "Leave a field blank to never warn about it. Thunderstorms always warn." : "Warnings are off. These limits are kept for when you turn them back on."}</p>
               {defaults ? (
                 <p className="flex flex-wrap items-baseline gap-x-3">
@@ -94,7 +94,7 @@ export function WeatherForm({ saved, industries, canEdit }: { saved: WxSettings 
                     Default for {list(outside.map((i) => lower(industryLabel(i))))}: {rulesWords(defaults)}.
                   </span>
                   {canEdit && !atDefaults && (
-                    <Button type="button" variant="link" size="sm" className="text-[13px]" onClick={() => setVals(fill(defaults))}>
+                    <Button type="button" variant="link" size="sm" className="text-small" onClick={() => setVals(fill(defaults))}>
                       Use the default
                     </Button>
                   )}

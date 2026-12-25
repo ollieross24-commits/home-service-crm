@@ -13,6 +13,8 @@ import { Alert, EmptyState } from "@/components/ui/misc";
 import { Checkbox } from "@/components/ui/switch";
 import { formatMoney } from "@/lib/money";
 import { adjustmentAction, approveRunAction, markPaidAction, recalcAction } from "../actions";
+import { formatDay } from "@/lib/dates";
+import { codeWords } from "@/lib/code-words";
 
 type Stub = {
   id: string; userId: string; name: string; province: string; hours: number; jobs: number;
@@ -47,7 +49,7 @@ export function RunView({ run, stubs, perms, today }: { run: { id: string; statu
           ["Employer CPP + EI", sum("employerCents")],
         ].map(([l, v]) => (
           <Card key={l as string} className="p-4">
-            <p className="text-[12.5px] text-muted-foreground">{l}</p>
+            <p className="text-small text-muted-foreground">{l}</p>
             <p className="mt-1 text-xl font-semibold tabular">{m(v as number)}</p>
           </Card>
         ))}
@@ -90,7 +92,7 @@ export function RunView({ run, stubs, perms, today }: { run: { id: string; statu
               actions={
                 <div className="flex items-center gap-2">
                   {s.paidAt ? (
-                    <Badge tone="success">Paid {s.paidAt}{s.paymentMethod ? ` · ${s.paymentMethod.replace("_", " ")}` : ""}</Badge>
+                    <Badge tone="success">Paid {formatDay(s.paidAt)}{s.paymentMethod ? ` · ${codeWords(s.paymentMethod)}` : ""}</Badge>
                   ) : !draft && perms.pay ? (
                     <Button size="sm" onClick={() => setPayFor(s)}>
                       <Wallet /> Record payment
@@ -111,10 +113,10 @@ export function RunView({ run, stubs, perms, today }: { run: { id: string; statu
                 </Alert>
               ))}
               <details className="group">
-                <summary className="flex cursor-pointer list-none items-center gap-1 text-[13px] text-muted-foreground">
+                <summary className="flex cursor-pointer list-none items-center gap-1 text-small text-muted-foreground">
                   <ChevronDown className="size-4 transition group-open:rotate-180" /> {s.lines.length} earnings lines
                 </summary>
-                <div className="mt-2 space-y-1 text-[13px]">
+                <div className="mt-2 space-y-1 text-small">
                   {s.lines.map((l) => (
                     <div key={l.id} className="flex justify-between gap-3">
                       <span className="text-muted-foreground">{l.description}{l.quantity && l.kind === "hourly" ? ` · ${l.quantity} h` : ""}</span>
@@ -123,7 +125,7 @@ export function RunView({ run, stubs, perms, today }: { run: { id: string; statu
                   ))}
                 </div>
               </details>
-              <div className="grid grid-cols-2 gap-x-6 gap-y-1 text-[13.5px] sm:grid-cols-4">
+              <div className="grid grid-cols-2 gap-x-6 gap-y-1 text-body sm:grid-cols-4">
                 <Kv k="Gross" v={s.grossCents} />
                 <Kv k="Vacation pay" v={s.vacationCents} />
                 <Kv k="CPP" v={-s.cppCents} />
@@ -150,7 +152,7 @@ export function RunView({ run, stubs, perms, today }: { run: { id: string; statu
                 <input type="hidden" name="userId" value={adjFor.userId} />
                 <TextField name="description" label="Description" placeholder="Stat holiday pay, bonus, tool reimbursement…" required />
                 <TextField name="amount" label="Amount (negative to deduct)" inputMode="decimal" required />
-                <label className="flex items-center gap-2 text-[13.5px]">
+                <label className="flex items-center gap-2 text-body">
                   <Checkbox name="taxable" defaultChecked /> Taxable (uncheck for expense reimbursements)
                 </label>
               </DialogBody>

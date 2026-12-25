@@ -186,7 +186,8 @@ export function cardAccountFor(org: { billingStatus: string; stripeAccountId: st
   return null;
 }
 
-export async function startCardCheckout(token: string, tipCents: number, opts: { saveCard: boolean }) {
+/** `part` asks for less than the whole balance, like a deposit, and sends them back to the page they came from. */
+export async function startCardCheckout(token: string, tipCents: number, opts: { saveCard: boolean; part?: { amountCents: number; backTo: string } }) {
   const provider = paymentProvider();
   const db = systemDb();
   const [row] = await db
@@ -201,14 +202,16 @@ export async function startCardCheckout(token: string, tipCents: number, opts: {
   const balance = row.invoice.totalCents - row.invoice.amountPaidCents;
   if (balance <= 0) throw precondition("This invoice is already paid.");
   if (tipCents < 0 || tipCents > Math.max(balance, 50_000)) throw invalid("Choose a valid tip.");
-  const url = invoicePublicUrl(token);
+  const amountCents = Math.min(balance, opts.part?.amountCents ?? balance);
+  if (amountCents <= 0) throw precondition("This is already paid.");
+  const url = opts.part?.backTo ?? invoicePublicUrl(token);
   const session = await provider.createCheckout({
     organizationId: row.org.id,
     invoiceId: row.invoice.id,
     invoiceNumber: row.invoice.number,
     customerId: row.customer.id,
     customerEmail: row.customer.email,
-    amountCents: balance,
+    amountCents,
     tipCents,
     currency: row.org.currency,
     description: `${row.org.name} — invoice #${row.invoice.number}`,
@@ -221,10 +224,24 @@ export async function startCardCheckout(token: string, tipCents: number, opts: {
   await withSystemTenant({ organizationId: row.org.id }, (tx) =>
     tx
       .insert(payments)
-      .values({ organizationId: row.org.id, invoiceId: row.invoice.id, customerId: row.customer.id, provider: "stripe", method: "card", status: "pending", amountCents: balance, tipCents, providerCheckoutRef: session.ref, providerAccount: acct.account })
+      .values({ organizationId: row.org.id, invoiceId: row.invoice.id, customerId: row.customer.id, provider: "stripe", method: "card", status: "pending", amountCents, tipCents, providerCheckoutRef: session.ref, providerAccount: acct.account })
       .onConflictDoNothing(),
   );
   return session.url;
+}
+
+/** Records a card payment that already went through, on an invoice made for it, and books it. Refunds then work as on any invoice. */
+export async function recordPaidCheckout(tx: Tx, orgId: string, v: { invoiceId: string; amountCents: number; paymentRef: string; checkoutRef: string | null; account: string | null; at: Date }) {
+  const [inv] = await tx.select().from(invoices).where(and(eq(invoices.id, v.invoiceId), eq(invoices.organizationId, orgId)));
+  if (!inv) throw notFound("Invoice");
+  const [p] = await tx
+    .insert(payments)
+    .values({ organizationId: orgId, invoiceId: inv.id, customerId: inv.customerId, provider: "stripe", method: "card", status: "succeeded", amountCents: v.amountCents, providerRef: v.paymentRef, providerCheckoutRef: v.checkoutRef, providerAccount: v.account, receivedAt: v.at })
+    .returning();
+  await postPayment(tx, orgId, p, inv.number);
+  await recomputeInvoice(tx, inv.id);
+  await emitRaw(tx, orgId, "payment.received", "payment", p.id, { invoiceId: inv.id, customerId: inv.customerId, amountCents: p.amountCents, tipCents: 0, method: "card" });
+  return p;
 }
 
 // ---------- Webhooks ----------
@@ -263,6 +280,11 @@ async function applyEvent(ev: ProviderEvent, account: string | null): Promise<st
     return o?.id ?? null;
   }
 
+  if (ev.kind === "subscription.changed") {
+    const { syncByRef } = await import("../outbound/subscriptions");
+    return syncByRef(ev.subscriptionRef, account);
+  }
+
   if (ev.kind === "terminal.sale") {
     const orgId = await orgForStripeAccount(account);
     if (!orgId) return null;
@@ -274,6 +296,12 @@ async function applyEvent(ev: ProviderEvent, account: string | null): Promise<st
     // A gift certificate bought on the business's website, not tied to an invoice.
     const { completeGiftPurchase } = await import("../gift-certificates/online");
     return completeGiftPurchase({ giftCertificateId: ev.giftCertificateId, account, paymentRef: ev.paymentRef, checkoutRef: ev.checkoutRef, amountCents: ev.amountCents, currency: ev.currency, at: ev.at });
+  }
+
+  if (ev.kind === "payment.succeeded" && ev.orderId) {
+    // Something bought in the agency's shop. Its invoice is made now that it's paid.
+    const { completeOrder } = await import("../outbound/orders");
+    return completeOrder({ orderId: ev.orderId, subscriptionRef: ev.subscriptionRef ?? null, account, paymentRef: ev.paymentRef, checkoutRef: ev.checkoutRef, amountCents: ev.amountCents, currency: ev.currency, at: ev.at });
   }
 
   if (ev.kind === "payment.succeeded" || ev.kind === "payment.failed") {

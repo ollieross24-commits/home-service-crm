@@ -1,10 +1,11 @@
 import "server-only";
 import { z } from "zod";
+import { sql } from "drizzle-orm";
 import { withSystemTenant, withTenant, type Tx } from "@/server/db/client";
 import { domainEvents } from "@/server/db/schema";
 import type { Permission } from "@/server/auth/permissions";
 import { assertCan, type Actor } from "./actor";
-import { DomainError, type Result, type FieldErrors } from "./errors";
+import { DomainError, notFound, precondition, type Result, type FieldErrors } from "./errors";
 import { scheduleEventProcessing } from "@/server/events/schedule";
 
 export type EmitInput = {
@@ -67,6 +68,38 @@ export function toResult(e: unknown): Result<never> {
   return { ok: false, error: { code: "INTERNAL", message: "Something went wrong. Nothing was saved." } };
 }
 
+/** Every id somewhere in what a command was given. */
+function idsIn(v: unknown, found = new Set<string>()): Set<string> {
+  if (typeof v === "string") {
+    // Any way of writing one that Postgres reads as an id: with or without dashes, capitals or braces.
+    const bare = v.trim().replace(/[{}-]/g, "").toLowerCase();
+    if (/^[0-9a-f]{32}$/.test(bare)) found.add(bare);
+  } else if (Array.isArray(v)) for (const x of v) idsIn(x, found);
+  else if (v && typeof v === "object" && !(v instanceof Date)) for (const x of Object.values(v)) idsIn(x, found);
+  return found;
+}
+
+/**
+ * Somebody who only works with their own prospects can't change another one, or anything attached to it: no id of it
+ * gets in, whichever command it's given to. What they read is already limited by the database.
+ */
+export async function assertTheirs(tx: Tx, actor: Pick<Actor, "ownProspectsOnly" | "userId">, input: unknown, message?: string) {
+  if (!actor.ownProspectsOnly || !actor.userId) return;
+  const ids = [...idsIn(input)];
+  if (!ids.length) return;
+  const [r] = await tx.execute<{ hidden: boolean }>(sql`select app_not_theirs(${actor.userId}, ${`{${ids.join(",")}}`}::uuid[]) as hidden`);
+  if (r.hidden) throw message ? precondition(message) : notFound("Prospect");
+}
+
+/** A part of a query that has to count everybody's to be right, such as which times are taken. Give back numbers, not names. */
+export async function countingEverybody<T>(tx: Tx, actor: Pick<Actor, "ownProspectsOnly" | "userId">, fn: () => Promise<T>): Promise<T> {
+  if (!actor.ownProspectsOnly) return fn();
+  await tx.execute(sql`select set_config('app.only_mine', '', true)`);
+  const out = await fn();
+  await tx.execute(sql`select set_config('app.only_mine', ${actor.userId ?? ""}, true)`);
+  return out;
+}
+
 function makeContext(actor: Actor, tx: Tx, emitted: { count: number }): CommandContext {
   return {
     actor,
@@ -93,9 +126,10 @@ export function defineCommand<S extends z.ZodType, O>(def: CommandDef<S, O>): Co
     await (await import("../billing/gate")).assertPlanAllows(actor, def.name, input);
     const emitted = { count: 0 };
     const runner = actor.type === "system" ? withSystemTenant : withTenant;
-    const out = await runner({ organizationId: actor.organizationId, userId: actor.userId }, (tx) =>
-      def.run(makeContext(actor, tx, emitted), input),
-    );
+    const out = await runner({ organizationId: actor.organizationId, userId: actor.userId }, async (tx) => {
+      await assertTheirs(tx, actor, input);
+      return def.run(makeContext(actor, tx, emitted), input);
+    });
     if (emitted.count > 0) scheduleEventProcessing();
     return out;
   };
@@ -116,5 +150,5 @@ export function defineCommand<S extends z.ZodType, O>(def: CommandDef<S, O>): Co
 export async function query<T>(actor: Actor, permission: Permission | Permission[] | null, fn: (tx: Tx) => Promise<T>): Promise<T> {
   if (permission) assertCan(actor, permission);
   const runner = actor.type === "system" ? withSystemTenant : withTenant;
-  return runner({ organizationId: actor.organizationId, userId: actor.userId }, fn);
+  return runner({ organizationId: actor.organizationId, userId: actor.userId, onlyMine: actor.ownProspectsOnly }, fn);
 }

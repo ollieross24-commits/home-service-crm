@@ -15,7 +15,7 @@ export function HideFirstWeek() {
           if (!r.ok) toast.error(r.message);
         })
       }
-      className="shrink-0 rounded-md px-2 py-1 text-[13px] text-muted-foreground hover:bg-surface-2 hover:text-foreground disabled:opacity-50"
+      className="shrink-0 rounded-md px-2 py-1 text-small text-muted-foreground hover:bg-surface-2 hover:text-foreground disabled:opacity-50"
     >
       Hide
     </button>

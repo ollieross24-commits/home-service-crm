@@ -123,9 +123,9 @@ export function RainDayJobs({ jobs, canMove }: { jobs: RainJob[]; canMove: boole
                   <Link href={`/jobs/${j.id}`} className="font-medium hover:text-primary hover:underline">
                     <span className="text-muted-foreground tabular">#{j.number}</span> {j.customer}
                   </Link>
-                  <p className="mt-0.5 text-[12.5px] text-muted-foreground">{j.when}</p>
+                  <p className="mt-0.5 text-small text-muted-foreground">{j.when}</p>
                   {j.people && (
-                    <p className="flex items-center gap-1 text-[12.5px] text-muted-foreground">
+                    <p className="flex items-center gap-1 text-small text-muted-foreground">
                       <UserRound className="size-3 shrink-0" aria-hidden />
                       <span className="sr-only">With </span>
                       <span className="truncate">{j.people}</span>
@@ -134,13 +134,13 @@ export function RainDayJobs({ jobs, canMove }: { jobs: RainJob[]; canMove: boole
                 </div>
                 <WxChip view={j.view} />
               </div>
-              <p className="mt-1 text-[12.5px] font-medium text-danger">{j.view.verdict.reasons.join(" · ")}</p>
+              <p className="mt-1 text-small font-medium text-danger">{j.view.verdict.reasons.join(" · ")}</p>
 
               {j.blocked ? (
-                <p className="mt-3 text-[13px] text-muted-foreground">{j.blocked}</p>
+                <p className="mt-3 text-small text-muted-foreground">{j.blocked}</p>
               ) : j.moves.length ? (
                 <fieldset className="mt-3">
-                  <legend className="mb-1.5 text-[12px] font-medium text-muted-foreground">Better times</legend>
+                  <legend className="mb-1.5 text-caption font-medium text-muted-foreground">Better times</legend>
                   <div className="grid gap-1.5 sm:grid-cols-3">
                     {j.moves.map((m, i) => (
                       <label
@@ -159,15 +159,15 @@ export function RainDayJobs({ jobs, canMove }: { jobs: RainJob[]; canMove: boole
                           onChange={() => setPick((p) => ({ ...p, [j.id]: i }))}
                         />
                         <span className="min-w-0 flex-1">
-                          <span className="block text-[13px] font-medium">
+                          <span className="block text-small font-medium">
                             {m.day} · <span className="tabular">{m.time}</span>
                           </span>
-                          <span className="block truncate text-[12px] text-muted-foreground">{m.note}</span>
+                          <span className="block truncate text-caption text-muted-foreground">{m.note}</span>
                         </span>
                         {m.view ? (
                           <WxChip view={m.view} />
                         ) : (
-                          <span className="inline-flex h-[22px] shrink-0 items-center gap-1 rounded-full border border-dashed border-border px-2 text-[11.5px] text-muted-foreground" title="Too far out for a forecast yet">
+                          <span className="inline-flex h-[22px] shrink-0 items-center gap-1 rounded-full border border-dashed border-border px-2 text-caption text-muted-foreground" title="Too far out for a forecast yet">
                             <CloudOff className="size-3" aria-hidden /> No forecast
                           </span>
                         )}
@@ -176,7 +176,7 @@ export function RainDayJobs({ jobs, canMove }: { jobs: RainJob[]; canMove: boole
                   </div>
                 </fieldset>
               ) : canMove ? (
-                <p className="mt-3 text-[13px] text-muted-foreground">No open time with better weather in the next 10 days. Pick one on the calendar.</p>
+                <p className="mt-3 text-small text-muted-foreground">No open time with better weather in the next 10 days. Pick one on the calendar.</p>
               ) : null}
 
               <div className="mt-3 flex flex-wrap items-center gap-1.5">
@@ -209,7 +209,7 @@ export function RainDayJobs({ jobs, canMove }: { jobs: RainJob[]; canMove: boole
       <Dialog open={confirmAll} onOpenChange={setConfirmAll}>
         <DialogContent title={`Move ${ready.length} jobs?`} description="Each job keeps its people and length. Customers aren't messaged, so let them know yourself.">
           <DialogBody>
-            <ul className="space-y-2 text-[13px]">
+            <ul className="space-y-2 text-small">
               {ready.map((j) => {
                 const c = chosen(j)!;
                 return (

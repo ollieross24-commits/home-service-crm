@@ -1,3 +1,4 @@
+import { taskWords } from "@/lib/repeats";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -21,7 +22,7 @@ import { NAV_ICONS } from "@/components/shell/icons";
 
 /** Icons for the create chips on phones, by module. Only these get a chip. */
 const QUICK_ICON: Record<string, string> = { jobs: "Briefcase", leads: "Magnet", estimates: "FileText", customers: "Users", expenses: "ShoppingBag", invoices: "Receipt" };
-import { formatInTz, greeting } from "@/lib/dates";
+import { formatInTz } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
 import { fmtTz } from "@/lib/tz-input";
 import { outstandingPayroll } from "@/server/domain/payroll";
@@ -150,13 +151,10 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     <div className="space-y-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-[13px] text-muted-foreground">{formatInTz(new Date(), tz, "EEEE, MMMM d, yyyy")}</p>
-          <h1 className="mt-0.5 text-[22px] font-semibold tracking-tight">
-            {greeting(tz)}, {actor.userName.split(" ")[0]}
-          </h1>
-          <p className="text-[13.5px] text-muted-foreground">
+          <h1 className="text-page font-semibold tracking-tight">{formatInTz(new Date(), tz, "EEEE, MMMM d")}</h1>
+          <p className="mt-0.5 text-body text-muted-foreground">
             {d.todayJobs.length ? `${d.todayJobs.length} job${d.todayJobs.length > 1 ? "s" : ""} today` : "No jobs today"}
-            {attention.length ? ` · ${plural(attention.reduce((s, a) => s + a.n, 0), "thing needs", "things need")} attention` : ""}
+            {attention.length ? `, ${plural(attention.reduce((s, a) => s + a.n, 0), "thing needs", "things need")} attention` : ""}
           </p>
         </div>
         <Suspense fallback={null}>
@@ -172,7 +170,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           {quick.map((a) => {
             const Icon = NAV_ICONS[QUICK_ICON[a.module] ?? "FileText"];
             return (
-              <Link key={a.href} href={a.href} className="inline-flex h-11 shrink-0 items-center gap-2 rounded-full border border-border bg-surface px-4 text-[14.5px] font-medium shadow-[var(--shadow-sm)] transition-colors hover:border-border-strong active:scale-[0.97]">
+              <Link key={a.href} href={a.href} className="inline-flex h-11 shrink-0 items-center gap-2 rounded-full border border-border bg-surface px-4 text-lead font-medium shadow-[var(--shadow-sm)] transition-colors hover:border-border-strong active:scale-[0.97]">
                 {Icon && <Icon className="size-[18px] text-primary" aria-hidden />}
                 {a.label.replace(/^New /, "").replace(/^\w/, (c) => c.toUpperCase())}
               </Link>
@@ -193,7 +191,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           {due && (
             <Kpi
               label="Due for service"
-              value={formatMoney(due.waitingCents, actor.currency, { showCents: false })}
+              value={formatMoney(due.waitingCents, actor.currency)}
               sub={due.count ? `${plural(due.count, "customer")} to book again` : due.soon ? `${due.soon} due in the next month` : "Nobody due right now"}
               hint="What your due and overdue customers usually spend"
               href="/customers/due"
@@ -207,22 +205,22 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           <CardHeader
             title="Today's jobs"
             actions={
-              <Link href={`/calendar?view=day`} className="text-[13px] text-primary hover:underline">
+              <Link href={`/calendar?view=day`} className="text-small text-primary hover:underline">
                 Open calendar
               </Link>
             }
           />
           {d.todayJobs.length === 0 ? (
-            <CardBody className="text-[13.5px] text-muted-foreground">Nothing scheduled today.</CardBody>
+            <CardBody className="text-body text-muted-foreground">Nothing scheduled today.</CardBody>
           ) : (
             <ul className="divide-y divide-border">
               {d.todayJobs.map((j) => (
                 <li key={j.id}>
                   <Link href={`/jobs/${j.id}`} className="flex items-center gap-3 px-5 py-2.5 hover:bg-surface-2/60">
-                    <span className="w-16 shrink-0 text-[13px] tabular text-muted-foreground">{fmtTz(j.startsAt, tz, "h:mm a")}</span>
+                    <span className="w-16 shrink-0 text-small tabular text-muted-foreground">{fmtTz(j.startsAt, tz, "h:mm a")}</span>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-[13.5px] font-medium">{j.customerName}</p>
-                      <p className="truncate text-[12.5px] text-muted-foreground">{j.address ?? j.title}</p>
+                      <p className="truncate text-body font-medium">{j.customerName}</p>
+                      <p className="truncate text-small text-muted-foreground">{j.address ?? j.title}</p>
                     </div>
                     <div className="hidden -space-x-1.5 sm:flex">
                       {j.assignees.map((a) => (
@@ -233,7 +231,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
                       <JobWeather id={j.id} />
                     </Suspense>
                     <JobStatusBadge status={j.status} />
-                    {d.showMoney && <span className="hidden w-20 text-right text-[13px] tabular md:block">{formatMoney(j.totalCents)}</span>}
+                    {d.showMoney && <span className="hidden w-20 text-right text-small tabular md:block">{formatMoney(j.totalCents)}</span>}
                   </Link>
                 </li>
               ))}
@@ -245,12 +243,12 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           <CardHeader title="Needs attention" />
           <CardBody className="space-y-1.5">
             {attention.length === 0 && (
-              <p className="flex items-center gap-2 text-[13.5px] text-muted-foreground">
-                <CheckCircle2 className="size-4 text-success" /> All clear.
+              <p className="flex items-center gap-2 text-body text-muted-foreground">
+                <CheckCircle2 className="size-4 text-success" /> All clear
               </p>
             )}
             {attention.map((a) => (
-              <Link key={a.label} href={a.href} className="flex items-center gap-2.5 rounded-md px-2 py-1.5 text-[13.5px] hover:bg-surface-2">
+              <Link key={a.label} href={a.href} className="flex items-center gap-2.5 rounded-md px-2 py-1.5 text-body hover:bg-surface-2">
                 <a.icon className="size-4 text-warning" />
                 <span className="font-semibold tabular">{a.n}</span> {a.label}
               </Link>
@@ -268,7 +266,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           <CardHeader title="Crew today" />
           <ul className="divide-y divide-border">
             {d.crewToday.map((m) => (
-              <li key={m.userId} className="flex items-center gap-2.5 px-5 py-2 text-[13.5px]">
+              <li key={m.userId} className="flex items-center gap-2.5 px-5 py-2 text-body">
                 <Avatar name={m.name} color={m.color} size={24} />
                 <span className="flex-1 truncate">{m.name}</span>
                 {m.jobs === 0 ? (
@@ -291,7 +289,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             id: t.id,
             title: t.title,
             dueAt: t.dueAt ? t.dueAt.toISOString() : null,
-            href: t.entityType && t.entityId ? `/${t.entityType === "customer" ? "customers" : t.entityType === "lead" ? "leads" : t.entityType === "job" ? "jobs" : "estimates"}/${t.entityId}` : null,
+            href: t.entityType && t.entityId ? `/${t.entityType === "customer" ? "customers" : t.entityType === "lead" ? "leads" : t.entityType === "job" ? "jobs" : t.entityType === "outbound_prospect" ? "outbound/prospects" : "estimates"}/${t.entityId}` : null,
+            repeat: taskWords(t.repeat),
           }))}
         />
       </div>
@@ -299,13 +298,13 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       {d.showMoney && (
         <div className="grid gap-5 lg:grid-cols-2">
           <Card>
-            <CardHeader title={`Team leaderboard · ${p.label.toLowerCase()}`} description="Completed revenue, split between people on each job" />
+            <CardHeader title={`Team leaderboard, ${p.label.toLowerCase()}`} description="Completed revenue, split between people on each job" />
             {d.leaderboard.length === 0 ? (
-              <CardBody className="text-[13.5px] text-muted-foreground">No completed jobs yet this period.</CardBody>
+              <CardBody className="text-body text-muted-foreground">No completed jobs yet this period.</CardBody>
             ) : (
               <ol className="divide-y divide-border">
                 {d.leaderboard.map((r, i) => (
-                  <li key={r.userId} className="flex items-center gap-2.5 px-5 py-2 text-[13.5px]">
+                  <li key={r.userId} className="flex items-center gap-2.5 px-5 py-2 text-body">
                     <span className="w-4 text-muted-foreground tabular">{i + 1}</span>
                     <Avatar name={r.name} size={24} />
                     <span className="flex-1 truncate">{r.name}</span>
@@ -317,9 +316,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             )}
           </Card>
           <Card>
-            <CardHeader title={`Money · ${p.label.toLowerCase()}`} actions={<Link href="/profit" className="text-[13px] text-primary hover:underline">Books</Link>} />
+            <CardHeader title={`Money, ${p.label.toLowerCase()}`} actions={<Link href="/profit" className="text-small text-primary hover:underline">Books</Link>} />
             {money ? (
-              <CardBody className="space-y-2 text-[13.5px]">
+              <CardBody className="space-y-2 text-body">
                 <MoneyRow label="Collected (before tax)" v={money.cvc.collectedCents} />
                 <MoneyRow label="Expenses" v={-money.pl.operatingExpensesCents} />
                 <MoneyRow label="Net profit" v={money.pl.netProfitCents} strong />
@@ -327,13 +326,13 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
                 {money.crew && money.crew.count > 0 && <MoneyRow label={`Crew pay approved, not yet paid (${money.crew.count})`} v={-money.crew.totalCents} />}
                 {money.arr !== null && <MoneyRow label="Service plans, yearly value" v={money.arr} />}
                 {money.last && (
-                  <p className="pt-1 text-[12.5px] text-muted-foreground">
+                  <p className="pt-1 text-small text-muted-foreground">
                     Last payment: {formatMoney(money.last.payment.amountCents)} from {money.last.customerName}, {fmtTz(money.last.payment.receivedAt ?? money.last.payment.createdAt, tz, "MMM d")}
                   </p>
                 )}
               </CardBody>
             ) : (
-              <CardBody className="text-[13px] text-muted-foreground">You don&apos;t have access to the books.</CardBody>
+              <CardBody className="text-small text-muted-foreground">You don&apos;t have access to the books.</CardBody>
             )}
           </Card>
         </div>
@@ -354,9 +353,9 @@ function MoneyRow({ label, v, strong }: { label: string; v: number; strong?: boo
 function Kpi({ label, value, sub, hint, href }: { label: string; value: string; sub?: string; hint?: string; href?: string }) {
   const body = (
     <>
-      <p className="text-[12px] font-medium text-muted-foreground">{label}</p>
-      <p className="mt-1 text-[22px] font-semibold tabular">{value}</p>
-      {sub && <p className="text-[12px] text-subtle-foreground">{sub}</p>}
+      <p className="text-caption font-medium text-muted-foreground">{label}</p>
+      <p className="mt-1 text-page font-semibold tabular">{value}</p>
+      {sub && <p className="text-caption text-subtle-foreground">{sub}</p>}
     </>
   );
   if (href)

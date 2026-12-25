@@ -38,7 +38,7 @@ function CustomFieldInput({ f, v }: { f: CustomFieldDef; v: unknown }) {
   const name = `cf_${f.key}`;
   if (f.type === "checkbox")
     return (
-      <label className="flex items-center gap-2 text-[13.5px]">
+      <label className="flex items-center gap-2 text-body">
         <Checkbox name={name} defaultChecked={v === true} /> {f.label}
       </label>
     );
@@ -68,7 +68,7 @@ function DuplicateRetry() {
     <Alert tone="warning" title="This might be someone you already have">
       {state.message}
       <div className="mt-2">
-        <button type="submit" name="allowDuplicate" value="true" disabled={pending} className="text-[13px] font-medium text-primary hover:underline">
+        <button type="submit" name="allowDuplicate" value="true" disabled={pending} className="text-small font-medium text-primary hover:underline">
           Create a new customer anyway
         </button>
       </div>
@@ -102,7 +102,7 @@ export function CustomerForm({
         <div className="grid gap-3 sm:grid-cols-2">
           <TextField name="firstName" label={type === "commercial" ? "Contact first name" : "First name"} defaultValue={initial?.firstName ?? ""} autoFocus />
           <TextField name="lastName" label="Last name" defaultValue={initial?.lastName ?? ""} />
-          <label className="flex items-center gap-2 text-[13px] sm:col-span-2">
+          <label className="flex items-center gap-2 text-small sm:col-span-2">
             <Checkbox checked={type === "commercial"} onCheckedChange={(v) => setType(v ? "commercial" : "residential")} /> This is a business
           </label>
           {type === "commercial" && <TextField name="companyName" label="Business name" defaultValue={initial?.companyName ?? ""} className="sm:col-span-2" />}
@@ -122,7 +122,7 @@ export function CustomerForm({
         )}
 
         <details className="group rounded-md border border-border" open={editing && hasExtras(initial, customFields)}>
-          <summary className="flex cursor-pointer list-none items-center gap-1.5 px-3 py-2.5 text-[13px] font-medium">
+          <summary className="flex cursor-pointer list-none items-center gap-1.5 px-3 py-2.5 text-small font-medium">
             More details <span className="font-normal text-muted-foreground">(optional)</span>
             <ChevronDown className="ml-auto size-4 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden />
           </summary>
@@ -143,7 +143,7 @@ export function CustomerForm({
                 <CustomFieldInput key={f.key} f={f} v={initial?.customFields?.[f.key]} />
               ))}
             </div>
-            <div className="space-y-2 text-[13px]">
+            <div className="space-y-2 text-small">
               <p className="font-medium">Messages they get</p>
               <label className="flex items-center gap-2">
                 <Checkbox name="smsOptIn" defaultChecked={initial?.smsOptIn ?? true} /> Appointment texts (reminders, on-the-way)

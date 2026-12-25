@@ -16,7 +16,9 @@ const sent: string[] = [];
 const fake: SmsProvider = { name: "quo", isConfigured: () => true, send: async (i) => (sent.push(`${i.to}|${i.body}`), { providerMessageId: `AC${Math.random()}`, status: "queued" }), parseWebhook: () => ({ kind: "ignored", eventId: "x", type: "x" }) };
 afterEach(() => setSmsProviderForTests(null));
 const ip = () => `10.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}`;
-const phone = () => `902555${Math.floor(1000 + Math.random() * 8999)}`;
+// Never the same one twice: a neighbour with the referrer's own phone rightly gets no credit.
+let nextPhone = Math.floor(1000 + Math.random() * 4000);
+const phone = () => `902555${nextPhone++}`;
 
 async function org(name: string) {
   const o = await createOrgWithOwner(name);

@@ -95,7 +95,7 @@ export function AgreementsCard({
                   <Input value={pdfTitle} onChange={(e) => setPdfTitle(e.target.value)} placeholder="Onboarding form" />
                 </Field>
                 <Field label="PDF file" required hint="Up to 4 MB. It is kept exactly as uploaded, with a signature page added.">
-                  <input type="file" accept="application/pdf,.pdf" onChange={(e) => setPdfFile(e.target.files?.[0] ?? null)} className="block w-full text-[14px] file:mr-3 file:rounded-md file:border file:border-border file:bg-surface file:px-3 file:py-2 file:text-[13.5px]" />
+                  <input type="file" accept="application/pdf,.pdf" onChange={(e) => setPdfFile(e.target.files?.[0] ?? null)} className="block w-full text-body file:mr-3 file:rounded-md file:border file:border-border file:bg-surface file:px-3 file:py-2 file:text-body" />
                 </Field>
               </div>
             )}
@@ -104,7 +104,7 @@ export function AgreementsCard({
               <Field label="Agreements to send" required hint="Tick more than one to send them together">
                 <div className="space-y-1.5">
                   {templates.map((t) => (
-                    <label key={t.id} className="flex items-center gap-2 text-[14px]">
+                    <label key={t.id} className="flex items-center gap-2 text-body">
                       <Checkbox checked={picked.includes(t.id)} onCheckedChange={() => toggle(t.id)} />
                       {t.name}
                     </label>
@@ -165,7 +165,7 @@ export function AgreementsCard({
             </div>
             )}
             {mode === "template" && hasNoCompete && warnNoCompete && <Alert tone="warning">{warnNoCompete}</Alert>}
-            <label className="flex items-start gap-2 text-[13.5px]">
+            <label className="flex items-start gap-2 text-body">
               <Checkbox checked={f.isMinor} onCheckedChange={(v) => set("isMinor", v === true)} className="mt-0.5" />
               <span>
                 <strong>This employee is a minor.</strong> A parent or guardian co-signs before the employee does.
@@ -219,13 +219,13 @@ export function AgreementsCard({
             </Button>
           </div>
         )}
-        {rows.length === 0 && !open && <p className="text-[13.5px] text-muted-foreground">No agreements yet.</p>}
+        {rows.length === 0 && !open && <p className="text-body text-muted-foreground">No agreements yet.</p>}
         <ul className="divide-y divide-border">
           {rows.map((r) => (
             <li key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3">
               <div className="min-w-0 flex-1 basis-56">
-                <p className="truncate text-[14px] font-medium">{r.title}</p>
-                <p className="text-[12.5px] text-muted-foreground">
+                <p className="truncate text-body font-medium">{r.title}</p>
+                <p className="text-small text-muted-foreground">
                   {r.status === "signed" ? `Signed ${fmt(r.signedAt)} ${r.signedVia === "in_person" ? "in person" : "by link"}` : r.status === "void" ? "Withdrawn" : r.sentAt ? `Sent ${fmt(r.sentAt)}, waiting for a signature` : "Ready, waiting for a signature"}
                 </p>
               </div>

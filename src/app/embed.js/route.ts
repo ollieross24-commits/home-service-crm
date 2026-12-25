@@ -1,16 +1,22 @@
-import { FORM_CSS } from "@/lib/form-embed";
+import { FORM_CSS, POPUP_CSS } from "@/lib/form-embed";
 
 /**
  * One-line embed: <div data-crm-form="FORM_ID"></div><script src="https://APP/embed.js" async></script>
  *
  * The form is drawn right on the customer's page, inside a shadow root so the site's CSS can't break it, and is sent
  * with fetch: visitors never leave the site. Add data-mode="iframe" to the div to get the older iframe version.
+ *
+ * With data-popup the form opens over the page instead: "after:8" (seconds), "scroll:50" (percent), "leave" or "button".
+ * data-crm-page="ADDRESS" does the same for a form or landing page made under Outbound, in a frame. Whoever closed one
+ * doesn't get it by itself again for data-again days, and whoever sent it in never does. That's kept in the visitor's
+ * own browser. Any element with data-open-form="FORM_ID" opens it too.
  */
 export function GET(req: Request) {
   const origin = new URL(req.url).origin;
   const js = `(function(){
   var ORIGIN=${JSON.stringify(origin)};
   var CSS=${JSON.stringify(FORM_CSS)};
+  var POPCSS=${JSON.stringify(POPUP_CSS)};
   var MAXP=6;
   var CAM='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>';
   // Phone photos are several MB; redraw each at 1600px max as JPEG so a set fits in one request.
@@ -113,6 +119,7 @@ export function GET(req: Request) {
     form.appendChild(h("div",{"class":"sqf-hp","aria-hidden":"true"},[h("input",{name:"_gotcha",tabindex:"-1",autocomplete:"off"})]));
     var btn=h("button",{type:"submit",text:data.submitLabel||"Send"});form.appendChild(btn);
     var msg=h("div",{"class":"sqf-err",role:"alert"});form.appendChild(msg);
+    if(data.popup)wrap.setAttribute("data-popup",data.title?"titled":"plain");
     wrap.appendChild(form);root.appendChild(wrap);
     form.addEventListener("submit",function(ev){
       ev.preventDefault();msg.textContent="";
@@ -147,6 +154,7 @@ export function GET(req: Request) {
         .then(function(r){return r.json()})
         .then(function(r){
           if(r.ok){
+            if(data.popup)data.popup();
             if(r.redirectUrl&&/^https?:\\/\\//.test(r.redirectUrl)){window.location.href=r.redirectUrl;return;}
             wrap.innerHTML="";var done=h("div",{"class":"sqf-done",role:"status"});done.innerHTML=TICK;done.appendChild(h("p",{text:r.message||"Thanks! We'll be in touch."}));wrap.appendChild(done);
             try{el.dispatchEvent(new CustomEvent("squall:submitted",{bubbles:true}))}catch(e){}
@@ -158,16 +166,84 @@ export function GET(req: Request) {
         .catch(function(){msg.textContent="Couldn't send. Check your connection and try again.";btn.disabled=false;btn.textContent=data.submitLabel||"Send";});
     });
   }
+  // A frame can't see the address of the page it's on, so which ad or link brought them goes along.
+  function cameFrom(){
+    try{
+      var had=new URLSearchParams(location.search),out=new URLSearchParams();
+      ["utm_source","utm_medium","utm_campaign","gclid","gbraid","wbraid","fbclid"].forEach(function(k){var v=had.get(k);if(v)out.set(k,v.slice(0,500))});
+      var q=out.toString();return q?"?"+q:"";
+    }catch(e){return "";}
+  }
+  function num(v,least,most,otherwise){var n=parseInt(v,10);return isNaN(n)?otherwise:Math.min(most,Math.max(least,n));}
+  function popup(el,kind,id){
+    var KEY="squall-popup-"+id;var how=(el.getAttribute("data-popup")||"").split(":");var days=num(el.getAttribute("data-again"),0,365,14);
+    var dlg=null,sent=false,typed=false,loading=false,before="";
+    function seen(){try{var v=localStorage.getItem(KEY);return v==="sent"||(!!v&&Date.now()-Number(v)<days*864e5)}catch(e){return false}}
+    function keep(v){try{localStorage.setItem(KEY,v)}catch(e){}}
+    function done(){sent=true;keep("sent");}
+    function build(data){
+      var root=el.attachShadow({mode:"open"});var css=h("style",{});css.textContent=POPCSS;root.appendChild(css);
+      dlg=h("dialog",{tabindex:"-1","aria-label":(data&&data.title)||el.getAttribute("data-title")||"Form"});
+      var x=h("button",{type:"button","class":"x","aria-label":"Close"});x.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+      x.addEventListener("click",function(){dlg.close()});
+      if(data&&data.design&&data.design.theme==="dark")x.style.color="#eef1f6";
+      dlg.appendChild(h("div",{"class":"bar"},[x]));
+      if(data){
+        // It floats over the page, so it always needs a background of its own.
+        var look={};for(var k in data.design)look[k]=data.design[k];if(look.background==="transparent")look.background="";look.card="plain";
+        var holder=h("div",{});dlg.appendChild(holder);data.design=look;data.popup=done;render(holder,id,data,++count);
+      }else{
+        var f=h("iframe",{title:el.getAttribute("data-title")||"Form",src:ORIGIN+"/l/"+encodeURIComponent(id)+cameFrom(),style:"height:"+num(el.getAttribute("data-height"),200,2000,560)+"px"});dlg.appendChild(f);
+        window.addEventListener("message",function(e){if(e.origin===ORIGIN&&e.source===f.contentWindow&&e.data&&e.data.squallForm==="sent")done();});
+      }
+      dlg.addEventListener("input",function(){typed=true});
+      // A tap beside it closes it, but never throws away something half written.
+      dlg.addEventListener("click",function(e){if(e.target===dlg&&(!typed||sent))dlg.close()});
+      dlg.addEventListener("close",function(){window.__squallPopup=false;document.documentElement.style.overflow=before;if(!sent)keep(String(Date.now()));});
+      root.appendChild(dlg);
+    }
+    function show(asked){
+      if(dlg&&dlg.open||loading||!window.HTMLDialogElement)return;
+      if(!asked&&(window.__squallPopup||seen()))return;
+      function go(){if(!asked&&window.__squallPopup)return;window.__squallPopup=true;before=document.documentElement.style.overflow;document.documentElement.style.overflow="hidden";dlg.showModal();dlg.focus();}
+      if(dlg){go();return;}
+      if(kind==="page"){build(null);go();return;}
+      loading=true;
+      fetch(ORIGIN+"/api/forms/"+encodeURIComponent(id)).then(function(r){return r.json()}).then(function(d){loading=false;if(d&&d.ok){build(d);go();}else if(asked)sorry(d&&d.message);}).catch(function(){loading=false;if(asked)sorry();});
+    }
+    function sorry(m){var old=el.previousElementSibling;if(old&&old.getAttribute("role")==="alert")old.remove();el.parentNode.insertBefore(h("p",{role:"alert",text:m||"This form can't open right now. Please try again."}),el);}
+    document.addEventListener("click",function(e){var t=e.target&&e.target.closest&&e.target.closest("[data-open-form]");if(t&&t.getAttribute("data-open-form")===id){e.preventDefault();show(true);}});
+    if(how[0]==="button"){
+      var color=/^#[0-9a-f]{6}$/i.test(el.getAttribute("data-color")||"")?el.getAttribute("data-color"):"#0f766e";
+      var b=h("button",{type:"button",text:el.getAttribute("data-button")||"Get in touch",style:"font-family:inherit;font-size:16px;font-weight:600;line-height:1.2;color:#fff;background:"+color+";border:0;border-radius:8px;padding:14px 22px;cursor:pointer"});
+      b.addEventListener("click",function(){show(true)});el.parentNode.insertBefore(b,el);return;
+    }
+    if(seen())return;
+    if(how[0]==="scroll"){
+      var pct=num(how[1],1,100,50);
+      var onScroll=function(){var d=document.documentElement;if((window.scrollY+window.innerHeight)/d.scrollHeight*100>=pct){window.removeEventListener("scroll",onScroll);show(false);}};
+      window.addEventListener("scroll",onScroll,{passive:true});
+    }else if(how[0]==="leave"){
+      // A phone has no mouse to follow out of the window, so there it's a matter of time.
+      if(window.matchMedia&&matchMedia("(hover:none)").matches)setTimeout(function(){show(false)},30000);
+      else setTimeout(function(){var out=function(e){if(!e.relatedTarget&&e.clientY<=0){document.removeEventListener("mouseout",out);show(false);}};document.addEventListener("mouseout",out);},3000);
+    }else setTimeout(function(){show(false)},num(how[1],0,600,8)*1000);
+  }
   var count=0;
   function mount(el){
     if(el.getAttribute("data-crm-mounted"))return;
     var id=el.getAttribute("data-crm-form");if(!id)return;
     el.setAttribute("data-crm-mounted","1");
+    if(el.hasAttribute("data-popup")){popup(el,"form",id);return;}
     if(el.getAttribute("data-mode")==="iframe"){iframe(el,id);return;}
     var n=++count;
     fetch(ORIGIN+"/api/forms/"+encodeURIComponent(id)).then(function(r){return r.json()}).then(function(d){if(d&&d.ok)render(el,id,d,n);else el.textContent=d&&d.message||"This form isn't available.";}).catch(function(){iframe(el,id)});
   }
-  function run(){var els=document.querySelectorAll("[data-crm-form]");for(var i=0;i<els.length;i++)mount(els[i]);}
+  function mountPage(el){
+    var id=el.getAttribute("data-crm-page");if(!id||el.getAttribute("data-crm-mounted"))return;
+    el.setAttribute("data-crm-mounted","1");popup(el,"page",id);
+  }
+  function run(){[].forEach.call(document.querySelectorAll("[data-crm-form]"),mount);[].forEach.call(document.querySelectorAll("[data-crm-page]"),mountPage);}
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",run);else run();
 })();`;
   return new Response(js, { headers: { "content-type": "application/javascript; charset=utf-8", "cache-control": "public, max-age=300", "access-control-allow-origin": "*" } });

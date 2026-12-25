@@ -25,5 +25,5 @@ Written December 2026 after a full look through the app. Ordered by how much eac
 
 11. Canadian payroll rates loaded and checked by an accountant. Payroll should not be relied on before then.
 12. Bank reconciliation screen, and Stripe fees in the books.
-13. Zapier or outgoing webhooks.
+13. Zapier or outgoing webhooks for customers, jobs and invoices. Outbound prospects and social posts already have them.
 14. French.

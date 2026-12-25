@@ -9,7 +9,7 @@ export function DnsRecords({ records }: { records: DnsRecord[] }) {
   if (!records.length) return null;
   const copy = (v: string) => navigator.clipboard.writeText(v).then(() => toast.success("Copied"), () => toast.error("Couldn't copy"));
   return (
-    <ul className="divide-y divide-border rounded-lg border border-border text-[13px]">
+    <ul className="divide-y divide-border rounded-lg border border-border text-small">
       {records.map((r, i) => (
         <li key={i} className="grid gap-1.5 px-3 py-2.5 sm:grid-cols-[4.5rem_minmax(0,1fr)_auto] sm:items-center sm:gap-3">
           <span className="font-medium">
@@ -20,7 +20,7 @@ export function DnsRecords({ records }: { records: DnsRecord[] }) {
             <button type="button" onClick={() => copy(r.name)} className="block max-w-full truncate text-left text-muted-foreground hover:text-foreground" title="Copy name">
               {r.name}
             </button>
-            <button type="button" onClick={() => copy(r.value)} className="block max-w-full truncate text-left font-mono text-[12px] hover:text-primary" title="Copy value">
+            <button type="button" onClick={() => copy(r.value)} className="block max-w-full truncate text-left font-mono text-caption hover:text-primary" title="Copy value">
               {r.value}
             </button>
           </div>

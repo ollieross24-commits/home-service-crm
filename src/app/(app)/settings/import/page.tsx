@@ -17,7 +17,7 @@ export default async function ImportPage() {
     <div className="space-y-4">
       <ImportFlow />
       {bySource.length > 0 && (
-        <section className="rounded-lg border border-border bg-surface px-5 py-3.5 text-[13.5px]">
+        <section className="rounded-lg border border-border bg-surface px-5 py-3.5 text-body">
           <h2 className="font-semibold">Brought in so far</h2>
           <ul className="mt-1 space-y-0.5 text-muted-foreground">
             {bySource.map(([src, rows]) => (

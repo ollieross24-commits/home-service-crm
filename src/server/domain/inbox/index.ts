@@ -5,18 +5,22 @@ import { and, asc, desc, eq, gt, ilike, inArray, isNull, or, sql } from "drizzle
 import { systemDb, withSystemTenant, type Tx } from "@/server/db/client";
 import { CARD_KINDS } from "@/lib/chat-cards";
 import { resolveCard } from "./cards";
-import { chatChannels, chatMembers, chatMessages, conversations, customers, leads, memberships, messageTemplates, messages, messagingNumbers, organizations, user, webhookEvents } from "@/server/db/schema";
+import { chatChannels, chatMembers, chatMessages, conversationNotes, conversations, customers, leads, memberships, messageTemplates, messages, messagingNumbers, organizations, outboundProspects, roles, user, webhookEvents } from "@/server/db/schema";
+import { hasPermission } from "@/server/auth/permissions";
 import { smsProvider, type SmsEvent } from "@/server/integrations/sms";
 import { scheduleEventProcessing } from "@/server/events/schedule";
 import { normalizePhone, toE164 } from "@/lib/phone";
-import { defineCommand, query } from "../_core/command";
+import { assertTheirs, defineCommand, query } from "../_core/command";
 import { assertCan, can, type Actor } from "../_core/actor";
 import { forbidden, invalid, notFound, precondition, type Result } from "../_core/errors";
 import { notifyMembersWithPermission, notifyUser } from "../notifications";
+import { alertMentioned } from "../notifications/mentions";
+import { teamThatSees } from "../outbound/seen-by";
+import { findMentions } from "@/lib/mentions";
 
 export const STOP_WORDS = /^\s*(stop|stopall|unsubscribe|cancel|end|quit|arret|arrêt)\s*[.!]*\s*$/i;
 export const START_WORDS = /^\s*(start|unstop|yes)\s*[.!]*\s*$/i;
-const preview = (s: string) => (s.length > 140 ? `${s.slice(0, 137)}…` : s);
+export const preview = (s: string) => (s.length > 140 ? `${s.slice(0, 137)}…` : s);
 
 // ---------- Numbers (settings) ----------
 
@@ -61,7 +65,7 @@ export async function listConversations(actor: Actor, f: { filter?: Conversation
           f.filter === "closed" ? eq(conversations.status, "closed") : f.filter === "all" ? undefined : eq(conversations.status, "open"),
           f.filter === "unread" ? gt(conversations.unreadCount, 0) : undefined,
           f.filter === "mine" ? eq(conversations.assignedTo, actor.userId!) : undefined,
-          q ? or(ilike(customers.displayName, `%${q}%`), ilike(conversations.contactName, `%${q}%`), digits.length >= 3 ? ilike(conversations.contactPhone, `%${digits}%`) : undefined, ilike(conversations.lastMessagePreview, `%${q}%`)) : undefined,
+          q ? or(ilike(customers.displayName, `%${q}%`), ilike(conversations.contactName, `%${q}%`), digits.length >= 3 ? or(and(eq(conversations.channel, "sms"), ilike(conversations.contactPhone, `%${digits}%`)), ilike(conversations.visitorPhone, `%${digits}%`)) : undefined, ilike(conversations.visitorEmail, `%${q}%`), ilike(conversations.lastMessagePreview, `%${q}%`)) : undefined,
         ),
       )
       .orderBy(sql`${conversations.lastMessageAt} desc nulls last`)
@@ -80,9 +84,10 @@ export async function unreadConversationCount(actor: Actor) {
 export async function getConversation(actor: Actor, id: string) {
   return query(actor, "inbox.view", async (tx) => {
     const [row] = await tx
-      .select({ c: conversations, customer: { id: customers.id, displayName: customers.displayName, smsOptIn: customers.smsOptIn, email: customers.email }, assigneeName: user.name })
+      .select({ c: conversations, customer: { id: customers.id, displayName: customers.displayName, smsOptIn: customers.smsOptIn, email: customers.email }, prospect: { id: outboundProspects.id, company: outboundProspects.company, dndSms: outboundProspects.dndSms }, assigneeName: user.name })
       .from(conversations)
       .leftJoin(customers, eq(customers.id, conversations.customerId))
+      .leftJoin(outboundProspects, eq(outboundProspects.id, conversations.prospectId))
       .leftJoin(user, eq(user.id, conversations.assignedTo))
       .where(and(eq(conversations.id, id), eq(conversations.organizationId, actor.organizationId)));
     if (!row) throw notFound("Conversation");
@@ -91,11 +96,51 @@ export async function getConversation(actor: Actor, id: string) {
       .from(messages)
       .leftJoin(user, eq(user.id, messages.sentBy))
       .where(eq(messages.conversationId, id))
-      .orderBy(asc(messages.createdAt))
+      .orderBy(desc(messages.createdAt))
       .limit(500);
-    return { ...row, messages: msgs };
+    const notes = await tx
+      .select({ n: conversationNotes, who: user.name })
+      .from(conversationNotes)
+      .leftJoin(user, eq(user.id, conversationNotes.userId))
+      .where(eq(conversationNotes.conversationId, id))
+      .orderBy(desc(conversationNotes.createdAt))
+      .limit(200);
+    return { ...row, messages: msgs.reverse(), notes: notes.reverse() };
   });
 }
+
+/** A note between teammates inside a conversation. The other side never gets it. */
+export const addConversationNote = defineCommand({
+  name: "inbox.addNote",
+  permission: "inbox.send",
+  input: z.object({ conversationId: z.uuid(), body: z.string().trim().min(1, "Write a note").max(5000) }),
+  run: async ({ tx, actor }, v) => {
+    const [c] = await tx
+      .select({ c: conversations, customer: customers.displayName, company: outboundProspects.company })
+      .from(conversations)
+      .leftJoin(customers, eq(customers.id, conversations.customerId))
+      .leftJoin(outboundProspects, eq(outboundProspects.id, conversations.prospectId))
+      .where(and(eq(conversations.id, v.conversationId), eq(conversations.organizationId, actor.organizationId)));
+    if (!c) throw notFound("Conversation");
+    const [n] = await tx.insert(conversationNotes).values({ organizationId: actor.organizationId, conversationId: c.c.id, userId: actor.userId, body: v.body }).returning({ id: conversationNotes.id });
+    const sees = await teamThatSees(actor.organizationId, c.c.prospectId);
+    const about = c.customer ?? c.company ?? c.c.contactName ?? (c.c.channel === "web" ? "a website chat" : c.c.contactPhone);
+    return { id: n.id, missed: await alertMentioned(actor, v.body, { about, link: `/inbox/${c.c.id}`, opens: (m) => m.may("inbox.view") && sees(m.userId) }) };
+  },
+});
+
+export const deleteConversationNote = defineCommand({
+  name: "inbox.deleteNote",
+  permission: "inbox.send",
+  input: z.object({ id: z.uuid() }),
+  run: async ({ tx, actor }, { id }) => {
+    const [n] = await tx.select().from(conversationNotes).where(and(eq(conversationNotes.id, id), eq(conversationNotes.organizationId, actor.organizationId)));
+    if (!n) throw notFound("Note");
+    if (n.userId !== actor.userId && !can(actor, "team.manage")) throw forbidden();
+    await tx.delete(conversationNotes).where(eq(conversationNotes.id, n.id));
+    return { conversationId: n.conversationId };
+  },
+});
 
 export const markConversationRead = defineCommand({
   name: "inbox.markRead",
@@ -124,23 +169,32 @@ export const updateConversation = defineCommand({
       set.assignedTo = to;
     }
     if (input.customerId !== undefined) set.customerId = input.customerId;
+    if (set.status === "closed" && c.prospectId) {
+      const { answered } = await import("../outbound/waiting");
+      await answered(tx, actor.organizationId, { prospectId: c.prospectId });
+    }
     if (Object.keys(set).length) await tx.update(conversations).set(set).where(eq(conversations.id, c.id));
     if (set.assignedTo && set.assignedTo !== actor.userId && set.assignedTo !== c.assignedTo) {
       await emit({ type: "conversation.assigned", entityType: "conversation", entityId: c.id, payload: { assignedTo: set.assignedTo } });
-      await notifyUser(actor.organizationId, set.assignedTo, { type: "conversation.assigned", title: `${actor.userName} assigned you a conversation`, body: c.contactName ?? c.contactPhone, link: `/inbox/${c.id}` });
+      await notifyUser(actor.organizationId, set.assignedTo, { type: "conversation.assigned", title: `${actor.userName} assigned you a conversation`, body: c.contactName ?? (c.channel === "web" ? "Website chat" : c.contactPhone), link: `/inbox/${c.id}` });
     }
   },
 });
 
 async function ensureConversation(tx: Tx, orgId: string, phone: string, hints: { customerId?: string | null; name?: string | null }) {
+  const { prospectByPhone } = await import("../outbound/messages");
   const [existing] = await tx.select().from(conversations).where(and(eq(conversations.organizationId, orgId), eq(conversations.channel, "sms"), eq(conversations.contactPhone, phone)));
   if (existing) {
     if (!existing.customerId && hints.customerId) await tx.update(conversations).set({ customerId: hints.customerId }).where(eq(conversations.id, existing.id));
-    return { ...existing, customerId: existing.customerId ?? hints.customerId ?? null };
+    // A number first seen in the inbox can become a prospect later.
+    const late = existing.customerId || hints.customerId || existing.prospectId ? null : await prospectByPhone(tx, orgId, normalizePhone(phone)!);
+    if (late) await tx.update(conversations).set({ prospectId: late.id, contactName: existing.contactName ?? late.contactName ?? late.company }).where(eq(conversations.id, existing.id));
+    return { ...existing, customerId: existing.customerId ?? hints.customerId ?? null, prospectId: existing.prospectId ?? late?.id ?? null };
   }
   let customerId = hints.customerId ?? null;
   let name = hints.name ?? null;
   let leadId: string | null = null;
+  let prospectId: string | null = null;
   const digits = normalizePhone(phone)!;
   if (!customerId) {
     const [cust] = await tx
@@ -157,12 +211,16 @@ async function ensureConversation(tx: Tx, orgId: string, phone: string, hints: {
       if (lead) {
         leadId = lead.id;
         name ??= lead.name;
+      } else {
+        const p = await prospectByPhone(tx, orgId, digits);
+        prospectId = p?.id ?? null;
+        name ??= p?.contactName ?? p?.company ?? null;
       }
     }
   }
   const [c] = await tx
     .insert(conversations)
-    .values({ organizationId: orgId, channel: "sms", contactPhone: phone, contactName: name, customerId, leadId })
+    .values({ organizationId: orgId, channel: "sms", contactPhone: phone, contactName: name, customerId, leadId, prospectId })
     .onConflictDoUpdate({ target: [conversations.organizationId, conversations.channel, conversations.contactPhone], set: { updatedAt: new Date() } })
     .returning();
   return c;
@@ -199,9 +257,20 @@ const recordOutbound = defineCommand({
       if (!phone) throw invalid("That isn't a valid mobile number", { phone: ["Enter a 10-digit number"] });
       conv = await ensureConversation(tx, actor.organizationId, phone, { customerId: input.customerId, name });
     }
+    if (conv.channel !== "sms") throw invalid("This is a website chat. Answer it in the chat, or start a text to their number.");
     if (conv.customerId) {
       const [cust] = await tx.select({ smsOptIn: customers.smsOptIn }).from(customers).where(eq(customers.id, conv.customerId));
       if (cust && !cust.smsOptIn) throw precondition("This customer has opted out of texts (replied STOP). They need to text START to opt back in.");
+    }
+    const { prospectByPhone } = await import("../outbound/messages");
+    const prospect = await prospectByPhone(tx, actor.organizationId, normalizePhone(conv.contactPhone)!);
+    await assertTheirs(tx, actor, [conv.prospectId, prospect?.id], "Somebody else on your team is working with that number.");
+    if (prospect?.dndSms) throw precondition("This prospect asked not to be texted. They need to text START to change that.");
+    // Somebody who is neither a customer nor a prospect has no record to mark, so what they last asked for is read from the conversation.
+    if (!conv.customerId && !prospect) {
+      const said = await tx.select({ body: messages.body }).from(messages).where(and(eq(messages.conversationId, conv.id), eq(messages.direction, "inbound"))).orderBy(desc(messages.createdAt)).limit(100);
+      const last = said.find((m) => STOP_WORDS.test(m.body) || START_WORDS.test(m.body));
+      if (last && STOP_WORDS.test(last.body)) throw precondition("They replied STOP, so they can't be texted. They need to text START to change that.");
     }
     // The number this conversation already uses, when it's still active; otherwise the business's first active number
     // (a conversation can point at a number that was later disconnected or re-added).
@@ -217,7 +286,9 @@ const recordOutbound = defineCommand({
       .returning({ id: messages.id });
     await tx.update(conversations).set({ lastMessageAt: new Date(), lastMessagePreview: preview(input.body), unreadCount: 0, numberId: num?.id ?? null }).where(eq(conversations.id, conv.id));
     await emit({ type: "sms.queued", entityType: "message", entityId: m.id, payload: { conversationId: conv.id, category: input.category } });
-    return { messageId: m.id, conversationId: conv.id, to: conv.contactPhone, from: num?.e164 ?? null, fromNumberId: num?.providerNumberId ?? null, body: input.body };
+    // A person wrote this to a prospect, so they've had their answer once it's out.
+    const answers = prospect && input.category === "manual" ? normalizePhone(conv.contactPhone) : null;
+    return { messageId: m.id, conversationId: conv.id, to: conv.contactPhone, from: num?.e164 ?? null, fromNumberId: num?.providerNumberId ?? null, body: input.body, answers };
   },
 });
 
@@ -232,11 +303,12 @@ export async function sendSms(actor: Actor, raw: z.input<typeof sendInput>): Pro
   await ensureQuoNumbers(actor.organizationId, actor.userId).catch(() => null);
   const rec = await recordOutbound(actor, raw);
   if (!rec.ok) return rec;
-  const { messageId, conversationId, to, from, fromNumberId, body } = rec.data;
+  const { messageId, conversationId, to, from, fromNumberId, body, answers } = rec.data;
   const db = systemDb();
   const provider = smsProvider();
   const fail = async (status: "not_sent" | "failed", error: string) => {
     await db.update(messages).set({ status, error }).where(eq(messages.id, messageId));
+    if (status === "failed") await tellTextFailed(actor.organizationId, messageId);
     return { ok: true as const, data: { messageId, conversationId, status, error } };
   };
   const [org] = await db.select({ settings: organizations.settings }).from(organizations).where(eq(organizations.id, actor.organizationId));
@@ -248,10 +320,21 @@ export async function sendSms(actor: Actor, raw: z.input<typeof sendInput>): Pro
   try {
     const r = await provider.send({ from, fromNumberId, to, body, apiKey: apiKey ?? undefined });
     await db.update(messages).set({ status: r.status, providerMessageId: r.providerMessageId, provider: provider.name }).where(eq(messages.id, messageId));
+    if (answers) {
+      const { answered } = await import("../outbound/waiting");
+      await withSystemTenant({ organizationId: actor.organizationId, userId: null }, (tx) => answered(tx, actor.organizationId, { phone: answers })).catch((e) => console.error(e));
+    }
     return { ok: true, data: { messageId, conversationId, status: r.status } };
   } catch (e) {
     return fail("failed", e instanceof Error ? e.message : String(e));
   }
+}
+
+/** Lets a workflow act on it. Never in the way of the text itself. */
+async function tellTextFailed(organizationId: string, messageId: string) {
+  const { textFailed } = await import("../outbound/waiting");
+  await withSystemTenant({ organizationId, userId: null }, (tx) => textFailed(tx, organizationId, messageId)).catch((e) => console.error(e));
+  scheduleEventProcessing();
 }
 
 // ---------- Inbound (webhook) ----------
@@ -275,16 +358,36 @@ export async function handleSmsEvent(provider: string, ev: SmsEvent, payload: un
   };
   if (ev.kind === "ignored") return done("ignored");
   if (ev.kind === "status") {
+    const [was] = await db.select({ status: messages.status }).from(messages).where(and(eq(messages.provider, provider), eq(messages.providerMessageId, ev.providerMessageId), mine(messages.organizationId)));
     const [m] = await db
       .update(messages)
       .set({ status: ev.status, error: ev.error ?? null, deliveredAt: ev.status === "delivered" ? new Date() : undefined })
       .where(and(eq(messages.provider, provider), eq(messages.providerMessageId, ev.providerMessageId), mine(messages.organizationId)))
-      .returning({ org: messages.organizationId });
+      .returning({ id: messages.id, org: messages.organizationId });
+    if (m && ev.status === "failed" && was?.status !== "failed") await tellTextFailed(m.org, m.id);
     return done(m ? "status_updated" : "unknown_message", m?.org);
   }
 
-  // Call events are no longer used: missed calls are answered by Quo's own auto-reply.
-  if (ev.kind === "call_text" || ev.kind === "call") return done("ignored");
+  if (ev.kind === "call_text") {
+    const { attachCallText } = await import("../lead-response");
+    return done(await attachCallText(ev.callId, { transcript: ev.transcript, summary: ev.summary }, onlyOrg), onlyOrg);
+  }
+  if (ev.kind === "call") {
+    const callTo = toE164(ev.to);
+    const callFrom = toE164(ev.from);
+    if (!callTo || !callFrom) return done("bad_number");
+    // An incoming call lands on the business number; a call the business made goes out from it.
+    const ours = ev.direction === "incoming" ? callTo : callFrom;
+    const [line] = await db.select().from(messagingNumbers).where(and(eq(messagingNumbers.provider, provider), eq(messagingNumbers.e164, ours), eq(messagingNumbers.active, true), mine(messagingNumbers.organizationId)));
+    if (!line) return done("unknown_number");
+    const lr = await import("../lead-response");
+    if (ev.direction === "outgoing") {
+      await lr.cancelMissedCallFor(line.organizationId, callTo);
+      return done("callback", line.organizationId);
+    }
+    if (!ev.missed && !ev.ai) return done("answered", line.organizationId);
+    return done(await lr.recordMissedCall(line.organizationId, { callId: ev.callId, from: callFrom, to: callTo, at: ev.at, voicemail: ev.voicemail, ai: ev.ai }), line.organizationId);
+  }
 
   const to = toE164(ev.to);
   const from = toE164(ev.from);
@@ -308,6 +411,8 @@ export async function handleSmsEvent(provider: string, ev: SmsEvent, payload: un
     if (conv.customerId && STOP_WORDS.test(ev.body)) consent = "opted_out";
     else if (conv.customerId && START_WORDS.test(ev.body)) consent = "opted_in";
     if (consent) await tx.update(customers).set({ smsOptIn: consent === "opted_in" }).where(eq(customers.id, conv.customerId!));
+    const { prospectTexted } = await import("../outbound/messages");
+    await prospectTexted(tx, num.organizationId, normalizePhone(from)!, ev.body, STOP_WORDS.test(ev.body) ? "stop" : START_WORDS.test(ev.body) ? "start" : null);
     await tx.execute(sql`insert into domain_events (organization_id, type, entity_type, entity_id, payload)
       values (${num.organizationId}, 'sms.received', 'conversation', ${conv.id}, ${JSON.stringify({ messageId: m.id, consent })}::jsonb)`);
     return { conv, consent };
@@ -316,7 +421,7 @@ export async function handleSmsEvent(provider: string, ev: SmsEvent, payload: un
   if (!out) return done("duplicate", num.organizationId);
   const who = out.conv.contactName ?? out.conv.contactPhone;
   if (out.conv.assignedTo) await notifyUser(num.organizationId, out.conv.assignedTo, { type: "sms.received", title: `Text from ${who}`, body: preview(ev.body), link: `/inbox/${out.conv.id}` });
-  else await notifyMembersWithPermission(num.organizationId, "inbox.send", { type: "sms.received", title: `Text from ${who}`, body: preview(ev.body), link: `/inbox/${out.conv.id}` });
+  else await notifyMembersWithPermission(num.organizationId, "inbox.send", { type: "sms.received", title: `Text from ${who}`, body: preview(ev.body), link: `/inbox/${out.conv.id}` }, { aboutProspect: out.conv.prospectId });
   return done(out.consent ?? "received", num.organizationId);
 }
 
@@ -476,10 +581,11 @@ export const postChat = defineCommand({
     const recipients = new Set<string>();
     if (channel.kind === "direct") for (const u of channel.directKey!.split(":")) if (u !== actor.userId) recipients.add(u);
     if (channel.kind === "group") for (const r of await tx.select({ u: chatMembers.userId }).from(chatMembers).where(eq(chatMembers.channelId, channel.id))) if (r.u !== actor.userId) recipients.add(r.u);
-    const mentions = [...input.body.matchAll(/@([\p{L}'-]+(?: [\p{L}'-]+)?)/gu)].map((x) => x[1].toLowerCase());
-    if (mentions.length) {
-      const team = await tx.select({ userId: memberships.userId, name: user.name }).from(memberships).innerJoin(user, eq(user.id, memberships.userId)).where(and(eq(memberships.organizationId, actor.organizationId), eq(memberships.status, "active")));
-      for (const t of team) if (t.userId !== actor.userId && mentions.some((n) => t.name.toLowerCase() === n || t.name.toLowerCase().split(" ")[0] === n.split(" ")[0])) recipients.add(t.userId);
+    // Everybody in a group or a direct chat hears about it already, and nobody outside may read along.
+    if (channel.kind === "channel" && input.body.includes("@")) {
+      const all = await tx.select({ userId: memberships.userId, name: user.name, permissions: roles.permissions }).from(memberships).innerJoin(user, eq(user.id, memberships.userId)).innerJoin(roles, eq(roles.id, memberships.roleId)).where(and(eq(memberships.organizationId, actor.organizationId), eq(memberships.status, "active")));
+      const team = all.filter((m) => hasPermission(m.permissions, "inbox.team_chat"));
+      for (const u of findMentions(input.body, team).flatMap((h) => h.userIds)) if (u !== actor.userId) recipients.add(u);
     }
     const title = channel.kind === "direct" ? `Message from ${actor.userName}` : channel.kind === "group" ? `${actor.userName} in ${channel.name}` : `${actor.userName} mentioned you in #${channel.name}`;
     const text = input.body ? preview(input.body) : `Shared ${card!.title}`;

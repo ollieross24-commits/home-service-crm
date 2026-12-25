@@ -2,48 +2,70 @@ import "server-only";
 import { z } from "zod";
 import { TZDate } from "@date-fns/tz";
 import { addDays, startOfDay, subDays } from "date-fns";
-import { and, asc, desc, eq, gte, ilike, inArray, isNull, lte, or, sql } from "drizzle-orm";
-import { organizations, outboundCalls, outboundLists, outboundProspects, outboundScripts, tasks, user } from "@/server/db/schema";
-import type { Tx } from "@/server/db/client";
-import { defineCommand, query } from "../_core/command";
-import type { Actor } from "../_core/actor";
+import { and, asc, desc, eq, gte, inArray, isNull, like, lte, ne, or, sql } from "drizzle-orm";
+import { outboundCalls, outboundDeals, outboundLists, outboundProposals, outboundProspects, outboundScripts, outboundStages, tasks, user } from "@/server/db/schema";
+import { assertTheirs, countingEverybody, defineCommand, query } from "../_core/command";
+import { can, type Actor } from "../_core/actor";
 import { notFound, precondition } from "../_core/errors";
 import { moneyInput, optText } from "../_core/schemas";
+import { badAddress } from "@/server/integrations/email/problems";
 import { normalizePhone } from "@/lib/phone";
-import { parseCsv } from "@/lib/csv";
-import { OUTCOMES, STAGES, STARTER_SCRIPTS, afterCall, callStats, bestHour, inCallingWindow, localHour, readProspectRows, timezoneForRegion, type Outcome, type Stage } from "@/lib/outbound";
+import { OUTCOMES, STARTER_SCRIPTS, afterCall, callStats, bestHour, inCallingWindow, isConnect, localHour, timezoneForRegion, type Outcome, type Stage } from "@/lib/outbound";
+import { agencyQuery, assertAgency, assertList, detailsChanged, getProspect } from "./gate";
+import { prospectDeals, setLifecycle } from "./deals";
+import { prospectMeetings } from "./bookings";
+import { peopleOf, personByPhone } from "./people";
+import { answered, waitingFor } from "./waiting";
+import { goalsOf, teamProgress } from "./goals";
+import { homeOf, myTodos, nextMeetings } from "./home";
+import { prospectFiles } from "./files";
+import { portalOf } from "./portal";
+import { prospectThread } from "./messages";
+import { checkEmailPictures } from "./pictures";
+import { prospectRuns } from "./workflows";
+import { prospectProposals } from "./proposals";
+import { prospectRequests } from "./pay-requests";
+import { prospectReport, reportPoints } from "./site-checks";
+import { audienceSql, fieldsIn, prospectTasks, timeline, type Audience } from "./contacts";
 
 /**
- * Outbound calling for an agency that sells by cold call. Two locks guard it: the business must be an outbound
- * agency, and it must be the platform owner's own (billing "exempt"). Hidden menus are not the gate: every command
- * and query in here checks again. Nothing here sends a message to a prospect; calls start when someone taps a
- * tel: link, and email goes out from the owner's own mail app.
+ * Prospects, calls, lists, scripts and the numbers. Pipelines are in deals.ts and the rest of the contact record in
+ * contacts.ts. Calls start only when someone taps a tel: link.
  */
-
-export async function assertAgency(tx: Tx, actor: Actor) {
-  const [o] = await tx.select({ industries: organizations.industries, billingStatus: organizations.billingStatus }).from(organizations).where(eq(organizations.id, actor.organizationId));
-  if (!o || !o.industries.includes("agency") || o.billingStatus !== "exempt") throw notFound("Page");
-}
-
-/** Reads inside the gate. */
-async function agencyQuery<T>(actor: Actor, perm: "leads.view" | "leads.edit", fn: (tx: Tx) => Promise<T>) {
-  return query(actor, perm, async (tx) => {
-    await assertAgency(tx, actor);
-    return fn(tx);
-  });
-}
-
-/** Whether this business may use outbound at all (for pages: notFound() when false). */
-export async function agencyEnabled(actor: Actor): Promise<boolean> {
-  return query(actor, null, async (tx) => {
-    try {
-      await assertAgency(tx, actor);
-      return true;
-    } catch {
-      return false;
-    }
-  });
-}
+export * from "./gate";
+export * from "./deals";
+export * from "./contacts";
+export * from "./messages";
+export { fixEmails } from "./email-check";
+export * from "./files";
+export { askForFiles, dropFileRequest } from "./file-requests";
+export { confirmContact, replacePortalLink, setPortalOpen, shareFile } from "./portal";
+export * from "./people";
+export * from "./waiting";
+export * from "./goals";
+export { saveHome } from "./home";
+export { setOwner, setOwnProspectsOnly, whoSeesWhat } from "./sharing";
+export * from "./prospect-imports";
+export * from "./mail-look";
+export { deleteSaved, listSaved, saveSaved } from "./saved";
+export * from "./blog";
+export * from "./bookings";
+export * from "./calendars";
+export * from "./workflows";
+export * from "./pages";
+export { pageNumbers, type PageNumbers } from "./page-numbers";
+export { addEmailCopy, addPageImage, deletePictures, listPictures, pageImage, savePicture } from "./pictures";
+export * from "./proposals";
+export * from "./reports";
+export * from "./report-mail";
+export * from "./apps";
+export * from "./ads";
+export * from "./site-checks";
+export { checkAddress, recheckSites, removeSite, saveSite, yourAddress, type SiteState, type YourAddress } from "./sites";
+export * from "./shop";
+export * from "./orders";
+export * from "./subscriptions";
+export { askToPay, cancelPayRequest, listPayRequests, sendPayRequest, type RequestState } from "./pay-requests";
 
 const phoneField = z
   .string()
@@ -75,16 +97,22 @@ export const addProspect = defineCommand({
   name: "outbound.addProspect",
   permission: "leads.create",
   input: z.object(prospectFields),
-  run: async ({ tx, actor }, v) => {
+  run: async ({ tx, actor, emit }, v) => {
     await assertAgency(tx, actor);
+    await assertList(tx, actor, v.listId);
     const phone = cleanPhone(v.phone);
     if (v.phone && !phone) throw precondition("That phone number needs 10 digits.");
     const dup = phone ? await tx.select({ id: outboundProspects.id, company: outboundProspects.company }).from(outboundProspects).where(and(eq(outboundProspects.organizationId, actor.organizationId), eq(outboundProspects.phone, phone))) : [];
-    if (dup.length) throw precondition(`${dup[0].company} already has that number.`);
+    const taken = dup[0] ?? (phone ? await personByPhone(tx, actor.organizationId, phone) : null);
+    if (taken) {
+      await assertTheirs(tx, actor, taken.id, "Somebody on your team already has that number.");
+      throw precondition(`${taken.company} already has that number.`);
+    }
     const [row] = await tx
       .insert(outboundProspects)
       .values({ organizationId: actor.organizationId, ...v, phone, timezone: v.timezone ?? timezoneForRegion(v.region), ownerId: actor.userId })
       .returning({ id: outboundProspects.id });
+    await emit({ type: "outbound.prospect_added", entityType: "outbound_prospect", entityId: row.id, payload: { source: "manual" } });
     return row;
   },
 });
@@ -93,42 +121,32 @@ export const updateProspect = defineCommand({
   name: "outbound.updateProspect",
   permission: "leads.edit",
   input: z.object({ id: z.uuid(), ...prospectFields }),
-  run: async ({ tx, actor }, { id, ...v }) => {
+  run: async ({ tx, actor, emit }, { id, source, ...v }) => {
     await assertAgency(tx, actor);
+    await assertList(tx, actor, v.listId);
     const phone = cleanPhone(v.phone);
     if (v.phone && !phone) throw precondition("That phone number needs 10 digits.");
+    const [was] = await tx.select({ city: outboundProspects.city, niche: outboundProspects.niche }).from(outboundProspects).where(and(eq(outboundProspects.id, id), eq(outboundProspects.organizationId, actor.organizationId))).for("update");
     const res = await tx
       .update(outboundProspects)
-      .set({ ...v, phone, timezone: v.timezone ?? timezoneForRegion(v.region) })
+      // The form doesn't show where they came from, so leaving it out must not wipe it.
+      .set({ ...v, ...(source ? { source } : {}), phone, timezone: v.timezone ?? timezoneForRegion(v.region) })
       .where(and(eq(outboundProspects.id, id), eq(outboundProspects.organizationId, actor.organizationId)))
-      .returning({ id: outboundProspects.id });
-    if (!res.length) throw notFound("Prospect");
+      .returning({ city: outboundProspects.city, niche: outboundProspects.niche });
+    if (!was || !res.length) throw notFound("Prospect");
+    await detailsChanged({ emit }, id, was, res[0]);
   },
 });
 
 export const deleteProspect = defineCommand({
   name: "outbound.deleteProspect",
-  permission: "leads.edit",
+  permission: "leads.delete",
   input: z.object({ id: z.uuid() }),
   run: async ({ tx, actor }, { id }) => {
     await assertAgency(tx, actor);
+    // A signed proposal is a record of what was agreed, so it stays. The rest goes with them.
+    await tx.delete(outboundProposals).where(and(eq(outboundProposals.prospectId, id), eq(outboundProposals.organizationId, actor.organizationId), ne(outboundProposals.status, "signed")));
     await tx.delete(outboundProspects).where(and(eq(outboundProspects.id, id), eq(outboundProspects.organizationId, actor.organizationId)));
-  },
-});
-
-export const setProspectStage = defineCommand({
-  name: "outbound.setStage",
-  permission: "leads.edit",
-  input: z.object({ id: z.uuid(), stage: z.enum(STAGES), setupFee: moneyInput.optional(), monthly: moneyInput.optional(), lostReason: optText(200) }),
-  run: async ({ tx, actor }, v) => {
-    await assertAgency(tx, actor);
-    const set: Partial<typeof outboundProspects.$inferInsert> = { stage: v.stage, lostReason: v.stage === "lost" ? v.lostReason ?? "Lost" : null };
-    if (v.setupFee !== undefined) set.setupFeeCents = v.setupFee;
-    if (v.monthly !== undefined) set.monthlyCents = v.monthly;
-    // A deal that's moved on stops being chased by the dialer.
-    if (v.stage === "won" || v.stage === "lost" || v.stage === "meeting" || v.stage === "proposal") set.nextCallAt = null;
-    const res = await tx.update(outboundProspects).set(set).where(and(eq(outboundProspects.id, v.id), eq(outboundProspects.organizationId, actor.organizationId))).returning({ id: outboundProspects.id });
-    if (!res.length) throw notFound("Prospect");
   },
 });
 
@@ -138,35 +156,9 @@ export const setProspectDnc = defineCommand({
   input: z.object({ id: z.uuid(), dnc: z.boolean() }),
   run: async ({ tx, actor }, v) => {
     await assertAgency(tx, actor);
-    const set = v.dnc ? { dnc: true, stage: "lost", lostReason: "Do not call", nextCallAt: null } : { dnc: false };
+    const set = v.dnc ? { dnc: true, stage: "lost", lostReason: "Do not call", nextCallAt: null, waitingSince: null } : { dnc: false };
     const res = await tx.update(outboundProspects).set(set).where(and(eq(outboundProspects.id, v.id), eq(outboundProspects.organizationId, actor.organizationId))).returning({ id: outboundProspects.id });
     if (!res.length) throw notFound("Prospect");
-  },
-});
-
-export const importProspects = defineCommand({
-  name: "outbound.import",
-  permission: "leads.create",
-  input: z.object({ csv: z.string().min(1, "Paste or choose a CSV").max(3_000_000), listId: z.union([z.uuid(), z.literal(""), z.null()]).optional().transform((v) => v || null) }),
-  run: async ({ tx, actor }, v) => {
-    await assertAgency(tx, actor);
-    const { rows, skipped, missing } = readProspectRows(parseCsv(v.csv));
-    if (missing) throw precondition(missing);
-    const existing = await tx.select({ phone: outboundProspects.phone }).from(outboundProspects).where(and(eq(outboundProspects.organizationId, actor.organizationId), sql`${outboundProspects.phone} is not null`));
-    const seen = new Set(existing.map((e) => e.phone));
-    const toAdd: (typeof outboundProspects.$inferInsert)[] = [];
-    let duplicates = 0;
-    for (const r of rows) {
-      const phone = normalizePhone(r.phone);
-      if (phone && seen.has(phone)) {
-        duplicates++;
-        continue;
-      }
-      if (phone) seen.add(phone);
-      toAdd.push({ organizationId: actor.organizationId, listId: v.listId, company: r.company.slice(0, 160), contactName: r.contactName, title: r.title, phone, email: r.email, website: r.website, city: r.city, region: r.region, niche: r.niche, timezone: timezoneForRegion(r.region), source: "CSV import", ownerId: actor.userId });
-    }
-    for (let i = 0; i < toAdd.length; i += 500) await tx.insert(outboundProspects).values(toAdd.slice(i, i + 500));
-    return { added: toAdd.length, duplicates, skipped };
   },
 });
 
@@ -174,10 +166,10 @@ export const logCall = defineCommand({
   name: "outbound.logCall",
   permission: "leads.edit",
   input: z.object({ prospectId: z.uuid(), outcome: z.enum(OUTCOMES), note: optText(2000), callbackAt: z.union([z.string(), z.date(), z.null()]).optional(), setupFee: moneyInput.optional(), monthly: moneyInput.optional() }),
-  run: async ({ tx, actor }, v) => {
+  run: async (ctx, v) => {
+    const { tx, actor } = ctx;
     await assertAgency(tx, actor);
-    const [p] = await tx.select().from(outboundProspects).where(and(eq(outboundProspects.id, v.prospectId), eq(outboundProspects.organizationId, actor.organizationId)));
-    if (!p) throw notFound("Prospect");
+    const p = await getProspect(tx, actor, v.prospectId);
     if (p.dnc) throw precondition("This prospect is marked do not call.");
     const now = new Date();
     const cb = v.callbackAt ? new Date(v.callbackAt) : null;
@@ -186,16 +178,17 @@ export const logCall = defineCommand({
     const attempts = p.attempts + 1;
     const res = afterCall({ outcome: v.outcome as Outcome, stage: p.stage as Stage, attempts, now, callbackAt: cb });
     await tx.insert(outboundCalls).values({ organizationId: actor.organizationId, prospectId: p.id, userId: actor.userId, outcome: v.outcome, note: v.note, callbackAt: v.outcome === "callback" ? res.nextCallAt : null, localHour: localHour(p.timezone, now) });
-    const set: Partial<typeof outboundProspects.$inferInsert> = { attempts, lastCalledAt: now, lastOutcome: v.outcome, stage: res.stage, lostReason: res.lostReason, nextCallAt: res.nextCallAt };
+    const set: Partial<typeof outboundProspects.$inferInsert> = { attempts, lastCalledAt: now, lastOutcome: v.outcome, nextCallAt: res.nextCallAt };
     if (res.dnc) set.dnc = true;
-    if (v.setupFee !== undefined) set.setupFeeCents = v.setupFee;
-    if (v.monthly !== undefined) set.monthlyCents = v.monthly;
     await tx.update(outboundProspects).set(set).where(eq(outboundProspects.id, p.id));
-    // A new call replaces any earlier callback reminder for this prospect.
+    if (isConnect(v.outcome)) await answered(tx, actor.organizationId, { prospectId: p.id });
+    if (res.stage !== p.stage || v.outcome === "meeting") await setLifecycle(ctx, p.id, res.stage, { setupFeeCents: v.setupFee, monthlyCents: v.monthly, lostReason: res.lostReason });
+    await ctx.emit({ type: "outbound.call_logged", entityType: "outbound_prospect", entityId: p.id, payload: { prospectId: p.id, outcome: v.outcome } });
+    // A new call replaces any earlier callback reminder for this prospect. Their other to-dos stay.
     await tx
       .update(tasks)
       .set({ completedAt: now, completedBy: actor.userId })
-      .where(and(eq(tasks.organizationId, actor.organizationId), eq(tasks.entityType, "outbound_prospect"), eq(tasks.entityId, p.id), isNull(tasks.completedAt)));
+      .where(and(eq(tasks.organizationId, actor.organizationId), eq(tasks.entityType, "outbound_prospect"), eq(tasks.entityId, p.id), like(tasks.sourceKey, "outbound:callback:%"), isNull(tasks.completedAt)));
     if (v.outcome === "callback" && res.nextCallAt) {
       await tx.insert(tasks).values({
         organizationId: actor.organizationId,
@@ -238,7 +231,7 @@ export const archiveList = defineCommand({
 
 // ---- Scripts ----
 
-export const SCRIPT_KINDS = ["opener", "voicemail", "objection", "email"] as const;
+export const SCRIPT_KINDS = ["opener", "voicemail", "objection", "email", "text"] as const;
 
 export const saveScript = defineCommand({
   name: "outbound.saveScript",
@@ -246,6 +239,7 @@ export const saveScript = defineCommand({
   input: z.object({ id: z.uuid().optional(), kind: z.enum(SCRIPT_KINDS), title: z.string().trim().min(1, "Give it a title").max(160), body: z.string().trim().max(6000) }),
   run: async ({ tx, actor }, v) => {
     await assertAgency(tx, actor);
+    if (v.kind === "email") await checkEmailPictures(tx, actor.organizationId, v.body);
     if (v.id) {
       const res = await tx.update(outboundScripts).set({ kind: v.kind, title: v.title, body: v.body }).where(and(eq(outboundScripts.id, v.id), eq(outboundScripts.organizationId, actor.organizationId))).returning({ id: outboundScripts.id });
       if (!res.length) throw notFound("Script");
@@ -292,42 +286,22 @@ export const seedScriptsIfEmpty = defineCommand({
   },
 });
 
-export type ProspectFilter = { q?: string; stage?: string; listId?: string; page?: number };
+export type ProspectFilter = Audience & { page?: number };
 const PAGE = 50;
 
 export const listProspects = (actor: Actor, f: ProspectFilter) =>
   agencyQuery(actor, "leads.view", async (tx) => {
-    const conds = [eq(outboundProspects.organizationId, actor.organizationId)];
-    if (f.stage && (STAGES as readonly string[]).includes(f.stage)) conds.push(eq(outboundProspects.stage, f.stage));
-    if (f.listId) conds.push(eq(outboundProspects.listId, f.listId));
-    if (f.q?.trim()) {
-      const like = `%${f.q.trim().replace(/[%_]/g, "")}%`;
-      const digits = f.q.replace(/\D/g, "");
-      conds.push(or(ilike(outboundProspects.company, like), ilike(outboundProspects.contactName, like), ilike(outboundProspects.city, like), digits.length >= 4 ? ilike(outboundProspects.phone, `%${digits}%`) : sql`false`)!);
-    }
-    const where = and(...conds);
+    const where = audienceSql(actor.organizationId, f);
     const [{ n }] = await tx.select({ n: sql<number>`count(*)::int` }).from(outboundProspects).where(where);
-    const rows = await tx.select().from(outboundProspects).where(where).orderBy(desc(outboundProspects.createdAt)).limit(PAGE).offset(Math.max(0, (f.page ?? 0)) * PAGE);
-    return { rows, total: n, pageSize: PAGE };
+    const rows = await tx.select({ p: outboundProspects, owner: user.name }).from(outboundProspects).leftJoin(user, eq(user.id, outboundProspects.ownerId)).where(where).orderBy(desc(outboundProspects.createdAt), desc(outboundProspects.id)).limit(PAGE).offset(Math.max(0, f.page ?? 0) * PAGE);
+    return { rows: rows.map((r) => ({ ...r.p, owner: r.owner })), total: n, pageSize: PAGE };
   });
 
 export const prospectDetail = (actor: Actor, id: string) =>
   agencyQuery(actor, "leads.view", async (tx) => {
-    const [p] = await tx.select().from(outboundProspects).where(and(eq(outboundProspects.id, id), eq(outboundProspects.organizationId, actor.organizationId)));
-    if (!p) throw notFound("Prospect");
-    const calls = await tx
-      .select({ id: outboundCalls.id, outcome: outboundCalls.outcome, note: outboundCalls.note, callbackAt: outboundCalls.callbackAt, createdAt: outboundCalls.createdAt, who: user.name })
-      .from(outboundCalls)
-      .leftJoin(user, eq(user.id, outboundCalls.userId))
-      .where(eq(outboundCalls.prospectId, p.id))
-      .orderBy(desc(outboundCalls.createdAt));
-    return { prospect: p, calls };
-  });
-
-export const pipelineBoard = (actor: Actor) =>
-  agencyQuery(actor, "leads.view", async (tx) => {
-    const rows = await tx.select().from(outboundProspects).where(and(eq(outboundProspects.organizationId, actor.organizationId), inArray(outboundProspects.stage, ["contacted", "meeting", "proposal", "won", "lost"]))).orderBy(desc(outboundProspects.updatedAt)).limit(400);
-    return rows;
+    const prospect = await getProspect(tx, actor, id);
+    const org = actor.organizationId;
+    return { prospect, emailProblem: await badAddress(tx, org, prospect.email), files: await prospectFiles(tx, org, id), portal: await portalOf(tx, prospect), people: await peopleOf(tx, org, [id]), messages: await prospectThread(tx, org, id), meetings: await prospectMeetings(tx, org, id), runs: await prospectRuns(tx, org, id), proposals: await prospectProposals(tx, actor, id), payRequests: await prospectRequests(tx, org, id), deals: await prospectDeals(tx, actor, id), timeline: await timeline(tx, org, id), tasks: await prospectTasks(tx, org, id), report: await prospectReport(tx, prospect), fields: await fieldsIn(tx, org) };
   });
 
 /**
@@ -350,7 +324,10 @@ export const dialerQueue = (actor: Actor, opts: { listId?: string; limit?: numbe
     const ranked = rows
       .map((r) => ({ r, b: bucket(r), open: inCallingWindow(r.timezone, now) ? 0 : 1 }))
       .sort((a, b) => a.b - b.b || a.open - b.open || (a.r.nextCallAt?.getTime() ?? 0) - (b.r.nextCallAt?.getTime() ?? 0) || a.r.createdAt.getTime() - b.r.createdAt.getTime());
-    return ranked.slice(0, opts.limit ?? 100).map((x) => ({ ...x.r, bucket: (x.b === 0 ? "callback" : x.b === 1 ? "follow_up" : "fresh") as "callback" | "follow_up" | "fresh", windowOpen: x.open === 0 }));
+    const top = ranked.slice(0, opts.limit ?? 100);
+    const points = await reportPoints(tx, actor.organizationId, top.map((x) => x.r));
+    const others = await peopleOf(tx, actor.organizationId, top.map((x) => x.r.id));
+    return top.map((x) => ({ ...x.r, others: others.filter((e) => e.prospectId === x.r.id && e.phone && !e.dnc).map((e) => ({ id: e.id, name: e.name, title: e.title, phone: e.phone! })), points: points.get(x.r.id) ?? [], bucket: (x.b === 0 ? "callback" : x.b === 1 ? "follow_up" : "fresh") as "callback" | "follow_up" | "fresh", windowOpen: x.open === 0 }));
   });
 
 export const outboundHome = (actor: Actor) =>
@@ -359,11 +336,14 @@ export const outboundHome = (actor: Actor) =>
     const tz = actor.timezone;
     const dayStart = startOfDay(new TZDate(now.getTime(), tz));
     const weekStart = subDays(dayStart, 6);
-    const calls = await tx
-      .select({ outcome: outboundCalls.outcome, localHour: outboundCalls.localHour, createdAt: outboundCalls.createdAt, userId: outboundCalls.userId, who: user.name })
-      .from(outboundCalls)
-      .leftJoin(user, eq(user.id, outboundCalls.userId))
-      .where(and(eq(outboundCalls.organizationId, actor.organizationId), gte(outboundCalls.createdAt, subDays(dayStart, 29))));
+    // Somebody who only sees their own prospects gets their own calls, also to people who were given to someone else since.
+    const byWhom = actor.ownProspectsOnly && actor.userId ? eq(outboundCalls.userId, actor.userId) : undefined;
+    const calls = await countingEverybody(tx, actor, async () =>
+      tx
+        .select({ outcome: outboundCalls.outcome, localHour: outboundCalls.localHour, createdAt: outboundCalls.createdAt })
+        .from(outboundCalls)
+        .where(and(eq(outboundCalls.organizationId, actor.organizationId), byWhom, gte(outboundCalls.createdAt, subDays(dayStart, 29)))),
+    );
     const today = callStats(calls.filter((c) => c.createdAt >= dayStart));
     const week = callStats(calls.filter((c) => c.createdAt >= weekStart));
     const days = Array.from({ length: 7 }, (_, i) => {
@@ -371,15 +351,10 @@ export const outboundHome = (actor: Actor) =>
       const to = addDays(from, 1);
       return { day: from, dials: calls.filter((c) => c.createdAt >= from && c.createdAt < to).length };
     });
-    const reps = new Map<string, { name: string; dials: number; connects: number; meetings: number }>();
-    for (const c of calls.filter((x) => x.createdAt >= weekStart)) {
-      const k = c.userId ?? "none";
-      const e = reps.get(k) ?? { name: c.who ?? "Someone", dials: 0, connects: 0, meetings: 0 };
-      e.dials++;
-      if (["callback", "meeting", "not_interested", "dnc"].includes(c.outcome)) e.connects++;
-      if (c.outcome === "meeting") e.meetings++;
-      reps.set(k, e);
-    }
+    const waiting = await waitingFor(tx, actor.organizationId);
+    const team = await countingEverybody(tx, actor, () => teamProgress(tx, actor, now));
+    // Who a goal can be set for, for somebody who may.
+    const goals = can(actor, "leads.edit") && can(actor, "reports.view") ? await goalsOf(tx, actor.organizationId) : null;
     const due = await tx
       .select({ id: outboundProspects.id, company: outboundProspects.company, contactName: outboundProspects.contactName, nextCallAt: outboundProspects.nextCallAt, phone: outboundProspects.phone, lastOutcome: outboundProspects.lastOutcome })
       .from(outboundProspects)
@@ -388,15 +363,24 @@ export const outboundHome = (actor: Actor) =>
       .limit(12);
     const [pipe] = await tx
       .select({
-        open: sql<number>`count(*) filter (where stage in ('meeting','proposal'))::int`,
-        openMonthly: sql<number>`coalesce(sum(monthly_cents) filter (where stage in ('meeting','proposal')),0)::int`,
-        wonCount: sql<number>`count(*) filter (where stage = 'won')::int`,
-        wonMonthly: sql<number>`coalesce(sum(monthly_cents) filter (where stage = 'won'),0)::int`,
-        wonSetup: sql<number>`coalesce(sum(setup_fee_cents) filter (where stage = 'won'),0)::int`,
         total: sql<number>`count(*)::int`,
         ready: sql<number>`count(*) filter (where stage in ('new','contacted') and dnc = false and phone is not null and (next_call_at is null or next_call_at <= now()))::int`,
       })
       .from(outboundProspects)
       .where(eq(outboundProspects.organizationId, actor.organizationId));
-    return { today, week, days, best: bestHour(calls), reps: [...reps.values()].sort((a, b) => b.dials - a.dials), due, now, pipe };
+    const inMeeting = sql`${outboundDeals.status} = 'open' and ${outboundStages.role} in ('meeting','proposal')`;
+    const [money] = await tx
+      .select({
+        open: sql<number>`count(*) filter (where ${inMeeting})::int`,
+        openMonthly: sql<number>`coalesce(sum(${outboundDeals.monthlyCents}) filter (where ${inMeeting}),0)::int`,
+        wonCount: sql<number>`count(distinct ${outboundDeals.prospectId}) filter (where ${outboundDeals.status} = 'won')::int`,
+        wonMonthly: sql<number>`coalesce(sum(${outboundDeals.monthlyCents}) filter (where ${outboundDeals.status} = 'won'),0)::int`,
+        wonSetup: sql<number>`coalesce(sum(${outboundDeals.setupFeeCents}) filter (where ${outboundDeals.status} = 'won'),0)::int`,
+      })
+      .from(outboundDeals)
+      .innerJoin(outboundStages, eq(outboundStages.id, outboundDeals.stageId))
+      .where(eq(outboundDeals.organizationId, actor.organizationId));
+    const mine = await homeOf(tx, actor);
+    const [meetings, todos] = actor.userId ? [await nextMeetings(tx, actor, now), await myTodos(tx, actor)] : [[], []];
+    return { mine, meetings, todos, today, week, days, best: bestHour(calls), team, goals, waiting, due, now, pipe: { ...pipe, ...money } };
   });

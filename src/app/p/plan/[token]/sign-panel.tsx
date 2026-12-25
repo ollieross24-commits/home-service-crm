@@ -19,12 +19,12 @@ export function SignPanel({ token, defaultName }: { token: string; defaultName: 
   const [pending, start] = useTransition();
   return (
     <div className="space-y-4 rounded-lg border border-border bg-surface p-5 sm:p-6">
-      <h2 className="text-[17px] font-semibold">Sign the agreement</h2>
+      <h2 className="text-heading font-semibold">Sign the agreement</h2>
       <Field label="Your full name" required>
         <Input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
       </Field>
       <SignaturePad ref={pad} />
-      <label className="flex items-start gap-2 text-[13.5px]">
+      <label className="flex items-start gap-2 text-body">
         <Checkbox checked={agree} onCheckedChange={(v) => setAgree(v === true)} className="mt-0.5" />
         <span>I have read and agree to this maintenance agreement.</span>
       </label>

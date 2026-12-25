@@ -63,9 +63,9 @@ export function PublicEstimate(p: Props) {
         <PrintDocButton />
       </div>
       {state === "accepted" && (
-        <Alert tone="success" title="Thank you — this estimate is accepted.">
+        <Alert tone="success" title="Thank you, this estimate is accepted">
           {bookingLine}
-          {p.org.name} will be in touch{p.org.phone ? ` — questions? Call ${p.org.phone}` : ""}.
+          {p.org.name} will be in touch.{p.org.phone ? ` Questions? Call ${p.org.phone}.` : ""}
         </Alert>
       )}
       {state === "declined" && <Alert tone="info" title="You declined this estimate.">If you change your mind, contact {p.org.name}{p.org.phone ? ` at ${p.org.phone}` : ""}.</Alert>}
@@ -120,7 +120,7 @@ export function PublicEstimate(p: Props) {
           onDeclined={() => setState("declined")}
         />
       )}
-      <p className="pb-6 text-center text-[12px] text-subtle-foreground">
+      <p className="pb-6 text-center text-caption text-subtle-foreground">
         {p.org.name}
         {p.org.website ? ` · ${p.org.website}` : ""}
       </p>
@@ -241,16 +241,16 @@ function AcceptPanel({ token, tz, company, allowBooking, defaultName, defaultEma
   return (
     <div className="space-y-5 rounded-lg border border-border bg-surface p-5 sm:p-6">
       <div>
-        <h2 className="text-[17px] font-semibold">Accept this estimate</h2>
-        <p className="text-[13.5px] text-muted-foreground">Choose any add-ons above, {allowBooking ? "pick a time, " : ""}then sign below.</p>
+        <h2 className="text-heading font-semibold">Accept this estimate</h2>
+        <p className="text-body text-muted-foreground">Choose any add-ons above, {allowBooking ? "pick a time, " : ""}then sign below.</p>
       </div>
 
       {allowBooking && times && times.days.length > 0 && (
         <div className="space-y-2">
-          <p className="flex items-center gap-2 text-[14px] font-medium">
+          <p className="flex items-center gap-2 text-body font-medium">
             <CalendarCheck className="size-4 text-primary" /> Pick a time that suits you <span className="font-normal text-muted-foreground">(optional)</span>
           </p>
-          <p className="text-[13px] text-muted-foreground">
+          <p className="text-small text-muted-foreground">
             Choose the stretch of the day you&apos;ll be around. We arrive sometime in that window, not on the dot, and {company} will reach out to confirm.
             {times.days.some((d) => d.nearby) && " Days marked “We’re nearby” are when we’re already working close to you."}
           </p>
@@ -268,20 +268,20 @@ function AcceptPanel({ token, tz, company, allowBooking, defaultName, defaultEma
                     setSlot(null);
                   }}
                   className={cn(
-                    "shrink-0 rounded-md border px-3 py-2 text-center text-[12.5px]",
+                    "shrink-0 rounded-md border px-3 py-2 text-center text-small",
                     full ? "border-border bg-surface-2 text-subtle-foreground" : day === d.date ? "border-primary bg-primary-soft text-primary-soft-foreground" : "border-border hover:bg-surface-2",
                   )}
                 >
                   <span className="block font-semibold">{fmtDay(d.date, "EEE")}</span>
                   {fmtDay(d.date, "MMM d")}
-                  <span className="mt-0.5 block text-[11px] font-normal">{dayAvailability(d)}</span>
-                  {d.nearby && <span className="mt-0.5 block text-[10.5px] font-medium text-primary">We&apos;re nearby</span>}
+                  <span className="mt-0.5 block text-micro font-normal">{dayAvailability(d)}</span>
+                  {d.nearby && <span className="mt-0.5 block text-micro font-medium text-primary">We&apos;re nearby</span>}
                 </button>
               );
             })}
           </div>
           {everyDayFull ? (
-            <p className="text-[13px] text-muted-foreground">Online times are fully booked right now. Accept and {company} will be in touch to find a time.</p>
+            <p className="text-small text-muted-foreground">Online times are fully booked right now. Accept and {company} will be in touch to find a time.</p>
           ) : (
             <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
               {daySlots.map((s) => (
@@ -290,7 +290,7 @@ function AcceptPanel({ token, tz, company, allowBooking, defaultName, defaultEma
                   type="button"
                   aria-pressed={slot === s}
                   onClick={() => setSlot(slot === s ? null : s)}
-                  className={cn("rounded-md border px-2 py-2 text-[13px] tabular", slot === s ? "border-primary bg-primary text-primary-foreground" : "border-border hover:bg-surface-2")}
+                  className={cn("rounded-md border px-2 py-2 text-small tabular", slot === s ? "border-primary bg-primary text-primary-foreground" : "border-border hover:bg-surface-2")}
                 >
                   {windowLabel(s, times.windowMinutes, tz)}
                 </button>
@@ -298,13 +298,13 @@ function AcceptPanel({ token, tz, company, allowBooking, defaultName, defaultEma
             </div>
           )}
           {slot && times && (
-            <p className="rounded-md bg-primary-soft px-3 py-2 text-[13px] text-primary-soft-foreground">
+            <p className="rounded-md bg-primary-soft px-3 py-2 text-small text-primary-soft-foreground">
               Asking for {windowSentence(slot, times.windowMinutes, tz)}. {company} will reach out to confirm it.
             </p>
           )}
         </div>
       )}
-      {allowBooking && !times && <p className="text-[13px] text-muted-foreground">Loading open times…</p>}
+      {allowBooking && !times && <p className="text-small text-muted-foreground">Loading open times…</p>}
 
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Your full name" required>
@@ -316,14 +316,14 @@ function AcceptPanel({ token, tz, company, allowBooking, defaultName, defaultEma
       </div>
       <div>
         <div className="mb-1 flex items-center justify-between">
-          <span className="text-[13px] font-medium">Signature</span>
+          <span className="text-small font-medium">Signature</span>
           <Button type="button" variant="ghost" size="sm" onClick={clear}>
             <Eraser /> Clear
           </Button>
         </div>
         <canvas ref={canvas} className="h-36 w-full touch-none rounded-md border border-border-strong bg-white" aria-label="Draw your signature" />
       </div>
-      <label className="flex items-start gap-2 text-[13.5px]">
+      <label className="flex items-start gap-2 text-body">
         <Checkbox checked={agree} onCheckedChange={(v) => setAgree(v === true)} className="mt-0.5" />
         <span>I accept this estimate and agree to the terms above.</span>
       </label>

@@ -9,7 +9,7 @@ import { decrypt, encrypt } from "@/server/security/crypto";
  * with DATA_ENCRYPTION_KEY and only ever decrypted on the server.
  */
 
-export type PlatformKey = "billing" | "email";
+export type PlatformKey = "billing" | "email" | "email_replies" | "email_hook";
 
 export async function getPlatform<T extends Record<string, unknown>, S = string>(key: PlatformKey): Promise<{ value: T; secret: S | null } | null> {
   const [row] = await systemDb().select().from(platformSettings).where(eq(platformSettings.key, key));
@@ -30,7 +30,7 @@ export async function clearPlatform(key: PlatformKey) {
   await systemDb().delete(platformSettings).where(eq(platformSettings.key, key));
 }
 
-export type OrgProvider = "quo" | "email_domain" | "gmail";
+export type OrgProvider = "quo" | "email_domain" | "gmail" | "ai" | "social";
 
 export async function getConnection<T extends Record<string, unknown>, S = Record<string, string>>(organizationId: string, provider: OrgProvider) {
   const [row] = await systemDb()

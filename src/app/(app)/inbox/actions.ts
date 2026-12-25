@@ -4,9 +4,11 @@ import { revalidatePath } from "next/cache";
 import { requireActor } from "@/server/auth/context";
 import { CARD_KINDS, type CardKind } from "@/lib/chat-cards";
 import { shareableRecords } from "@/server/domain/inbox/cards";
-import { createChannel, createGroup, deleteChat, deleteTemplate, markConversationRead, openDirect, postChat, saveTemplate, sendSms, updateConversation } from "@/server/domain/inbox";
+import { addConversationNote, createChannel, createGroup, deleteChat, deleteConversationNote, deleteTemplate, markConversationRead, openDirect, postChat, saveTemplate, sendSms, updateConversation } from "@/server/domain/inbox";
+import { isWebChat, replyToChat } from "@/server/domain/webchat";
 import { formObject, fromResult, safeAction } from "@/server/actions/run";
 import type { ActionState } from "@/lib/action-state";
+import { noteSaved } from "@/lib/mentions";
 
 const STATUS_MSG = { sent: "Sent", queued: "Sending…", not_sent: "Saved, but not sent", failed: "Couldn't send" } as const;
 
@@ -14,7 +16,16 @@ export async function sendAction(_: ActionState, fd: FormData): Promise<ActionSt
   let goTo: string | null = null;
   const st = await safeAction(async () => {
     const o = formObject(fd) as Record<string, string>;
-    const r = await sendSms(await requireActor(), { conversationId: o.conversationId || undefined, customerId: o.customerId || undefined, phone: o.phone || undefined, body: o.body ?? "" });
+    const actor = await requireActor();
+    if (o.conversationId && (await isWebChat(actor, o.conversationId))) {
+      const w = await replyToChat(actor, { conversationId: o.conversationId, body: o.body ?? "", alsoText: o.alsoText === "1" });
+      if (!w.ok) return fromResult(w);
+      revalidatePath(`/inbox/${w.data.conversationId}`);
+      const t = w.data.text;
+      // The reply is in the chat either way, so the box empties and a text that didn't go is said on its own.
+      return { ok: true, message: t ? t.note : "Sent", at: Date.now(), data: { ...w.data, warn: t ? !t.ok : false } };
+    }
+    const r = await sendSms(actor, { conversationId: o.conversationId || undefined, customerId: o.customerId || undefined, phone: o.phone || undefined, body: o.body ?? "" });
     if (!r.ok) return fromResult(r);
     if (!o.conversationId) goTo = `/inbox/${r.data.conversationId}`;
     revalidatePath(`/inbox/${r.data.conversationId}`);
@@ -23,6 +34,19 @@ export async function sendAction(_: ActionState, fd: FormData): Promise<ActionSt
   });
   if (goTo) redirect(goTo);
   return st;
+}
+
+export async function addConversationNoteAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return safeAction(async () => {
+    const conversationId = String(fd.get("conversationId") ?? "");
+    const r = await addConversationNote(await requireActor(), { conversationId, body: String(fd.get("body") ?? "") });
+    return fromResult(r, r.ok ? noteSaved(r.data.missed) : undefined, `/inbox/${conversationId}`);
+  });
+}
+
+export async function deleteConversationNoteAction(id: string) {
+  const r = await deleteConversationNote(await requireActor(), { id });
+  return fromResult(r, "Note deleted", r.ok ? `/inbox/${r.data.conversationId}` : undefined);
 }
 
 export async function markReadAction(id: string) {

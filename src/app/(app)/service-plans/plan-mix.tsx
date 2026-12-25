@@ -64,7 +64,7 @@ export function PlanMix({
       <div
         role="tablist"
         aria-label="Group plans by"
-        className="mb-4 inline-flex rounded-lg bg-surface-2 p-0.5 text-[12.5px]"
+        className="mb-4 inline-flex rounded-lg bg-surface-2 p-0.5 text-small"
       >
         {(
           [
@@ -89,7 +89,7 @@ export function PlanMix({
         ))}
       </div>
       {total === 0 ? (
-        <p className="py-10 text-center text-[13px] text-muted-foreground">
+        <p className="py-10 text-center text-small text-muted-foreground">
           No active plans yet.
         </p>
       ) : (
@@ -127,19 +127,19 @@ export function PlanMix({
               ))}
             </svg>
             <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
-              <p className="text-[18px] font-semibold tabular">
+              <p className="text-heading font-semibold tabular">
                 {formatMoney(focus ? focus.arrCents : total, currency, {
                   showCents: false,
                 })}
               </p>
-              <p className="max-w-28 truncate text-[11.5px] text-muted-foreground">
+              <p className="max-w-28 truncate text-caption text-muted-foreground">
                 {focus
                   ? focus.name
                   : `${plans} ${plans === 1 ? "plan" : "plans"} a year`}
               </p>
             </div>
           </div>
-          <ul className="mt-4 space-y-1.5 text-[13px]">
+          <ul className="mt-4 space-y-1.5 text-small">
             {slices.map((s, i) => (
               <li
                 key={s.name}
@@ -161,7 +161,7 @@ export function PlanMix({
                     <span className="text-muted-foreground"> · {s.count}</span>
                   )}
                 </span>
-                <span className="w-10 text-right text-[12px] text-muted-foreground tabular">
+                <span className="w-10 text-right text-caption text-muted-foreground tabular">
                   {Math.round((s.arrCents / total) * 100)}%
                 </span>
                 <span className="w-20 text-right font-medium tabular">

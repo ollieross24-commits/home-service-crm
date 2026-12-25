@@ -13,6 +13,7 @@ import { AutoRefresh } from "@/components/crm/auto-refresh";
 import { fmtTz } from "@/lib/tz-input";
 import { CampaignBuilder } from "../builder";
 import { LaunchPanel, StopButton } from "./launch";
+import { codeWords } from "@/lib/code-words";
 
 export const metadata: Metadata = { title: "Campaign" };
 const TONE = { queued: "primary", sent: "success", failed: "danger", not_sent: "warning", skipped: undefined } as const;
@@ -28,7 +29,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
   const counts = d.recipients.reduce<Record<string, number>>((m, r) => ((m[r.r.status] = (m[r.r.status] ?? 0) + 1), m), {});
   return (
     <>
-      <PageHeader title={c.name} description={`${c.channel === "sms" ? "Text" : "Email"} campaign · ${c.status}${c.scheduledAt ? ` · scheduled ${fmtTz(c.scheduledAt, actor.timezone, "MMM d, h:mm a")}` : ""}`} />
+      <PageHeader title={c.name} description={`${c.channel === "sms" ? "Text" : "Email"} campaign, ${codeWords(c.status).toLowerCase()}${c.scheduledAt ? ` for ${fmtTz(c.scheduledAt, actor.timezone, "MMM d, h:mm a")}` : ""}`} />
       {!connected && (
         <Alert tone="warning" className="mb-4">
           {c.channel === "sms" ? "Quo isn't connected" : "Email isn't connected"}, so messages will be recorded as not sent.
@@ -51,14 +52,14 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
           <div className="flex flex-wrap items-center gap-2">
             {(["sent", "queued", "not_sent", "failed", "skipped"] as const).map((k) => (
               <Badge key={k} tone={TONE[k]}>
-                {k.replace("_", " ")}: {counts[k] ?? 0}
+                {codeWords(k)}: {counts[k] ?? 0}
               </Badge>
             ))}
             {can(actor, "marketing.send") && (c.status === "sending" || c.status === "scheduled") && <StopButton id={c.id} />}
           </div>
           <Card>
             <CardHeader title="Message" />
-            <p className="whitespace-pre-wrap px-5 pb-4 text-[14px]">{c.channel === "sms" ? `${c.smsBody} Reply STOP to opt out.` : `${c.emailSubject}\n\n${c.emailBody}`}</p>
+            <p className="whitespace-pre-wrap px-5 py-4 text-body">{c.channel === "sms" ? `${c.smsBody} Reply STOP to opt out.` : `${c.emailSubject}\n\n${c.emailBody}`}</p>
           </Card>
           <Card>
             <CardHeader title={`Recipients · ${d.recipients.length}`} />
@@ -78,8 +79,8 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
                     <TD className="hidden sm:table-cell">{r.address}</TD>
                     <TD className="hidden md:table-cell">{r.consentBasis === "express" ? "Opted in" : "Customer (implied)"}</TD>
                     <TD>
-                      <Badge tone={TONE[r.status]}>{r.status.replace("_", " ")}</Badge>
-                      {r.detail && r.detail !== "sending" && <span className="ml-2 text-[12px] text-muted-foreground">{r.detail}</span>}
+                      <Badge tone={TONE[r.status]}>{codeWords(r.status)}</Badge>
+                      {r.detail && r.detail !== "sending" && <span className="ml-2 text-caption text-muted-foreground">{r.detail}</span>}
                     </TD>
                   </TR>
                 ))}

@@ -35,7 +35,7 @@ export function HoursForm({ hours, canEdit }: { hours: Hours; canEdit: boolean }
           <FormError />
           {DAYS.map(([d, label]) => (
             <div key={d} className="flex flex-wrap items-center gap-3 py-1">
-              <label className="flex w-36 items-center gap-2.5 text-[13.5px]">
+              <label className="flex w-36 items-center gap-2.5 text-body">
                 <Switch checked={open[d]} disabled={!canEdit} onCheckedChange={(v) => setOpen((o) => ({ ...o, [d]: v }))} aria-label={`${label} open`} />
                 {label}
               </label>
@@ -47,7 +47,7 @@ export function HoursForm({ hours, canEdit }: { hours: Hours; canEdit: boolean }
                   <Input type="time" name={`${d}_close`} defaultValue={hours[d]?.close ?? "17:00"} step={1800} className="w-32" disabled={!canEdit} aria-label={`${label} closes`} />
                 </div>
               ) : (
-                <span className="text-[13px] text-muted-foreground">Closed</span>
+                <span className="text-small text-muted-foreground">Closed</span>
               )}
             </div>
           ))}
@@ -116,7 +116,7 @@ export function HolidaysCard({
         ) : (
           <ul className="divide-y divide-border rounded-md border border-border">
             {[...upcoming, ...past].map((h) => (
-              <li key={h.id} className={`flex items-center gap-3 px-3 py-2 text-[13.5px] ${h.date < today ? "opacity-50" : ""}`}>
+              <li key={h.id} className={`flex items-center gap-3 px-3 py-2 text-body ${h.date < today ? "opacity-50" : ""}`}>
                 <span className="w-32 tabular text-muted-foreground">{format(parseISO(h.date), "EEE, MMM d, yyyy")}</span>
                 <span className="flex-1">{h.name}</span>
                 {canEdit && (

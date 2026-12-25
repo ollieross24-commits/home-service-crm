@@ -100,21 +100,21 @@ function RunCard({ date, today, members, canRun, activeCount, stops }: Props & {
         </div>
         {members.length > 0 && (
           <fieldset>
-            <legend className="mb-1.5 text-[13.5px] font-medium">Who is clearing</legend>
+            <legend className="mb-1.5 text-body font-medium">Who is clearing</legend>
             <div className="flex flex-wrap gap-x-4 gap-y-1.5">
               {members.map((m) => (
-                <label key={m.userId} className="flex items-center gap-2 text-[14px]">
+                <label key={m.userId} className="flex items-center gap-2 text-body">
                   <Checkbox checked={crew.includes(m.userId)} onCheckedChange={(v) => setCrew((c) => (v ? [...c, m.userId] : c.filter((x) => x !== m.userId)))} /> {m.name}
                 </label>
               ))}
             </div>
-            <p className="mt-1 text-[12.5px] text-muted-foreground">Leave everyone unticked to assign the walks later.</p>
+            <p className="mt-1 text-small text-muted-foreground">Leave everyone unticked to assign the walks later.</p>
           </fieldset>
         )}
         <Button onClick={go} loading={pending} disabled={activeCount === 0}>
           Plan run for {activeCount} {activeCount === 1 ? "walk" : "walks"}
         </Button>
-        {stops.length > 0 && <p className="text-[12.5px] text-muted-foreground">Walks already planned for this day are skipped, so running it again is safe.</p>}
+        {stops.length > 0 && <p className="text-small text-muted-foreground">Walks already planned for this day are skipped, so running it again is safe.</p>}
       </CardBody>
     </Card>
   );
@@ -128,12 +128,12 @@ function StopRow({ s, appUrl }: { s: Stop; appUrl: string }) {
   const hasPhotos = s.before > 0 && s.after > 0;
   return (
     <li className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
-      <span className="w-16 shrink-0 text-[13px] tabular text-muted-foreground">{s.at}</span>
+      <span className="w-16 shrink-0 text-small tabular text-muted-foreground">{s.at}</span>
       <span className="min-w-0 basis-[calc(100%-5rem)] sm:flex-1 sm:basis-0">
-        <Link href={`/jobs/${s.id}`} className="block truncate text-[14.5px] font-medium hover:underline">
+        <Link href={`/jobs/${s.id}`} className="block truncate text-lead font-medium hover:underline">
           {s.customer}
         </Link>
-        <span className="block truncate text-[12.5px] text-muted-foreground">{s.address || "No address"}</span>
+        <span className="block truncate text-small text-muted-foreground">{s.address || "No address"}</span>
       </span>
       <span className="flex flex-wrap items-center gap-1.5 pl-[4.75rem] sm:shrink-0 sm:pl-0">
         <Badge tone={st.tone}>{st.label}</Badge>
@@ -148,7 +148,7 @@ function StopRow({ s, appUrl }: { s: Stop; appUrl: string }) {
         {s.totalCents === 0 && <Badge>Seasonal</Badge>}
       </span>
       {s.status === "completed" && e164 && hasPhotos && (
-        <a href={`sms:${e164}?&body=${body}`} className="ml-[4.75rem] shrink-0 sm:ml-0 rounded-md border border-border-strong bg-surface px-2.5 py-1 text-[12.5px] font-medium hover:bg-surface-2">
+        <a href={`sms:${e164}?&body=${body}`} className="ml-[4.75rem] shrink-0 sm:ml-0 rounded-md border border-border-strong bg-surface px-2.5 py-1 text-small font-medium hover:bg-surface-2">
           Text photos
         </a>
       )}
@@ -168,7 +168,7 @@ function BillCard({ bill }: { bill: { count: number; totalCents: number } }) {
     <Card>
       <CardHeader title="Invoice cleared walks" description="Every cleared walk that is not invoiced yet, from any storm. Seasonal visits are $0 and are billed with the season fee below." actions={<Receipt className="size-5 text-muted-foreground" aria-hidden />} />
       <CardBody className="space-y-3">
-        <p className="text-[14px]">
+        <p className="text-body">
           {bill.count === 0 ? (
             <span className="text-muted-foreground">Nothing to invoice right now.</span>
           ) : (
@@ -177,13 +177,13 @@ function BillCard({ bill }: { bill: { count: number; totalCents: number } }) {
             </>
           )}
         </p>
-        <label className="flex items-center gap-2 text-[13.5px]">
+        <label className="flex items-center gap-2 text-body">
           <Checkbox checked={email} onCheckedChange={(v) => setEmail(v === true)} /> Also email each invoice to the customer
         </label>
         <Button onClick={go} loading={pending} disabled={bill.count === 0}>
           {email ? "Invoice and email" : "Make the invoices"}
         </Button>
-        {!email && bill.count > 0 && <p className="text-[12.5px] text-muted-foreground">Invoices are made and left unsent. Send them from Invoices whenever you like.</p>}
+        {!email && bill.count > 0 && <p className="text-small text-muted-foreground">Invoices are made and left unsent. Send them from Invoices whenever you like.</p>}
       </CardBody>
     </Card>
   );
@@ -299,16 +299,16 @@ function ClientRow({ c, canManage, canBill, season, today }: { c: Client; canMan
     });
   const seasonal = c.contract === "seasonal";
   return (
-    <li className="space-y-2 px-4 py-3 text-[13.5px]">
+    <li className="space-y-2 px-4 py-3 text-body">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
         <span className="min-w-0 basis-full sm:flex-1 sm:basis-0">
-          <Link href={`/customers/${c.customerId}`} className={`block truncate text-[14.5px] font-medium hover:underline ${c.active ? "" : "text-muted-foreground line-through"}`}>
+          <Link href={`/customers/${c.customerId}`} className={`block truncate text-lead font-medium hover:underline ${c.active ? "" : "text-muted-foreground line-through"}`}>
             {c.name}
           </Link>
-          <span className="block truncate text-[12.5px] text-muted-foreground">{c.address || "No address on file"}{c.what ? ` · ${c.what}` : ""}</span>
+          <span className="block truncate text-small text-muted-foreground">{c.address || "No address on file"}{c.what ? ` · ${c.what}` : ""}</span>
         </span>
         <Badge tone={seasonal ? "info" : "neutral"}>{seasonal ? `Season ${formatMoney(c.priceCents)}` : `${formatMoney(c.priceCents)} per visit`}</Badge>
-        <span className="text-[12.5px] text-muted-foreground">{c.minutes} min</span>
+        <span className="text-small text-muted-foreground">{c.minutes} min</span>
         {c.billedSeason === season && seasonal && (
           <Badge tone="success">
             <Check className="size-3" aria-hidden /> Billed {season}
@@ -368,7 +368,7 @@ function ClientRow({ c, canManage, canBill, season, today }: { c: Client; canMan
           <Button size="sm" variant="secondary" onClick={bill} loading={pending}>
             <CheckCircle2 /> Bill the {season} season fee
           </Button>
-          <label className="flex items-center gap-2 text-[12.5px] text-muted-foreground">
+          <label className="flex items-center gap-2 text-small text-muted-foreground">
             <Checkbox checked={email} onCheckedChange={(v) => setEmail(v === true)} /> Email it too
           </label>
         </div>

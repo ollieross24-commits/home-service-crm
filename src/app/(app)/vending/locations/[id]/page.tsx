@@ -13,6 +13,8 @@ import { centsToInput, formatMoney } from "@/lib/money";
 import { formatPhone } from "@/lib/phone";
 import { KIND_LABEL, STATUS_LABEL, STATUS_TONE } from "../../machines/labels";
 import { NewSite } from "../new-site";
+import { formatDayRange } from "@/lib/dates";
+import { codeWords } from "@/lib/code-words";
 
 export const metadata: Metadata = { title: "Location" };
 
@@ -72,7 +74,7 @@ export default async function SitePage({ params }: { params: Promise<{ id: strin
               <CardHeader
                 title="Payouts to this host"
                 actions={
-                  <Link href={`/vending/payouts?site=${s.id}`} className="text-[13px] text-primary hover:underline">
+                  <Link href={`/vending/payouts?site=${s.id}`} className="text-small text-primary hover:underline">
                     Calculate a payout
                   </Link>
                 }
@@ -93,12 +95,12 @@ export default async function SitePage({ params }: { params: Promise<{ id: strin
                     {payouts.map(({ p }) => (
                       <TR key={p.id}>
                         <TD className="tabular">
-                          {p.periodStart} – {p.periodEnd}
+                          {formatDayRange(p.periodStart, p.periodEnd)}
                         </TD>
                         <TD className="text-right tabular">{formatMoney(p.grossCents - p.taxCents)}</TD>
                         <TD className="text-right tabular font-medium">{formatMoney(p.amountCents)}</TD>
                         <TD>
-                          <Badge tone={p.status === "paid" ? "success" : p.status === "void" ? undefined : "warning"}>{p.status}</Badge>
+                          <Badge tone={p.status === "paid" ? "success" : p.status === "void" ? undefined : "warning"}>{codeWords(p.status)}</Badge>
                         </TD>
                       </TR>
                     ))}
@@ -110,7 +112,7 @@ export default async function SitePage({ params }: { params: Promise<{ id: strin
         </div>
         <Card>
           <CardHeader title="Host" />
-          <CardBody className="space-y-1.5 text-[13.5px]">
+          <CardBody className="space-y-1.5 text-body">
             {d.hostName ? (
               <Link href={`/customers/${s.hostCustomerId}`} className="font-medium text-primary hover:underline">
                 {d.hostName}

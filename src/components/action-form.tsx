@@ -76,7 +76,7 @@ export function FormError() {
   const { state } = useFormState();
   if (state.ok !== false || !state.message) return null;
   return (
-    <p role="alert" className="rounded-md border border-danger/30 bg-danger-soft px-3 py-2 text-[13px] text-danger">
+    <p role="alert" className="rounded-md border border-danger/30 bg-danger-soft px-3 py-2 text-small text-danger">
       {state.message}
     </p>
   );

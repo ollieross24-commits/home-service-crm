@@ -61,10 +61,10 @@ export function ApplyGiftButton({ invoiceId, currency, customer, canEmail, canTe
                 <Field label="Certificate number" htmlFor="gcode">
                   <Input id="gcode" name="code" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="RW-AB12-CD34" autoCapitalize="characters" autoComplete="off" spellCheck={false} className="font-mono" required />
                 </Field>
-                {looking && <p className="text-[13px] text-muted-foreground">Checking…</p>}
-                {preview && !preview.found && <p className="text-[13px] text-danger">That number isn&apos;t one of yours. Check it and try again.</p>}
+                {looking && <p className="text-small text-muted-foreground">Checking…</p>}
+                {preview && !preview.found && <p className="text-small text-danger">That number isn&apos;t one of yours. Check it and try again.</p>}
                 {found && (
-                  <div className="rounded-lg border border-border bg-surface-2 px-3 py-2.5 text-[13.5px]">
+                  <div className="rounded-lg border border-border bg-surface-2 px-3 py-2.5 text-body">
                     <p className="font-medium">
                       {found.code}
                       {found.toName ? ` · for ${found.toName}` : ""}
@@ -86,7 +86,7 @@ export function ApplyGiftButton({ invoiceId, currency, customer, canEmail, canTe
                       </div>
                     </Field>
                     {usable && (
-                      <dl className="space-y-1 rounded-lg border border-border px-3 py-2.5 text-[13.5px]">
+                      <dl className="space-y-1 rounded-lg border border-border px-3 py-2.5 text-body">
                         <div className="flex justify-between">
                           <dt>Bill balance after</dt>
                           <dd className="tabular font-medium">{money(found.invoiceBalanceCents - cents)}</dd>
@@ -98,8 +98,8 @@ export function ApplyGiftButton({ invoiceId, currency, customer, canEmail, canTe
                       </dl>
                     )}
                     <div className="space-y-2 border-t border-border pt-3">
-                      <p className="text-[13px] font-medium">Tell {customer.name.split(" ")[0] || "the customer"} the new balances</p>
-                      <label className={`flex items-start gap-2 text-[13.5px] ${emailOk ? "" : "opacity-60"}`}>
+                      <p className="text-small font-medium">Tell {customer.name.split(" ")[0] || "the customer"} the new balances</p>
+                      <label className={`flex items-start gap-2 text-body ${emailOk ? "" : "opacity-60"}`}>
                         <Checkbox name="notifyEmail" checked={email && emailOk} onCheckedChange={(v) => setEmail(v === true)} disabled={!emailOk} className="mt-0.5" />
                         <span>
                           Email them{emailOk ? ` at ${customer.email}` : ""}, with the updated certificate attached
@@ -107,7 +107,7 @@ export function ApplyGiftButton({ invoiceId, currency, customer, canEmail, canTe
                           {customer.email && !canEmail && <span className="block text-muted-foreground">Email isn&apos;t set up for your business yet.</span>}
                         </span>
                       </label>
-                      <label className={`flex items-start gap-2 text-[13.5px] ${textOk ? "" : "opacity-60"}`}>
+                      <label className={`flex items-start gap-2 text-body ${textOk ? "" : "opacity-60"}`}>
                         <Checkbox name="notifySms" checked={text && textOk} onCheckedChange={(v) => setText(v === true)} disabled={!textOk} className="mt-0.5" />
                         <span>
                           Text them

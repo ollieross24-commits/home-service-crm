@@ -43,6 +43,13 @@ const toMin = (hhmm: string) => {
   return h * 60 + m;
 };
 
+/** Whether the business is inside its opening hours right now, and not on a closed holiday. */
+export function isOpenNow(rules: OrgSchedulingRules, now: Date): boolean {
+  const l = localParts(now, rules.timezone);
+  const h = rules.businessHours[DAY_KEYS[l.dow]];
+  return !!h && !rules.holidays.has(l.date) && l.minutes >= toMin(h.open) && l.minutes < toMin(h.close);
+}
+
 /** Business rules for a booking window. Double-booking is checked separately (and enforced by the database). */
 export function checkBookingWindow(rules: OrgSchedulingRules, start: Date, end: Date, opts: { now?: Date; minNoticeHours?: number | null } = {}): BookingProblem[] {
   const problems: BookingProblem[] = [];

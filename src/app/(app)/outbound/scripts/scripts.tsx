@@ -11,13 +11,14 @@ import { Dialog, DialogBody, DialogContent, DialogFooter } from "@/components/ui
 import { Field } from "@/components/ui/field";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { SCRIPT_VARIABLES } from "@/lib/outbound";
+import { SavedCodes } from "../saved-codes";
 import { deleteScriptAction, saveScriptAction, seedScriptsAction } from "../actions";
 
-type Kind = "opener" | "voicemail" | "objection" | "email";
+type Kind = "opener" | "voicemail" | "objection" | "email" | "text";
 type Script = { id: string; kind: Kind; title: string; body: string };
-const KIND: Record<Kind, string> = { opener: "Opener", voicemail: "Voicemail", objection: "Objection", email: "Email" };
+const KIND: Record<Kind, string> = { opener: "Opener", voicemail: "Voicemail", objection: "Objection", email: "Email", text: "Text" };
 
-export function Scripts({ scripts, canEdit }: { scripts: Script[]; canEdit: boolean }) {
+export function Scripts({ scripts, canEdit, saved }: { saved: { key: string; name: string }[]; scripts: Script[]; canEdit: boolean }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [edit, setEdit] = useState<(Omit<Script, "id"> & { id: string | null }) | null>(null);
@@ -59,10 +60,10 @@ export function Scripts({ scripts, canEdit }: { scripts: Script[]; canEdit: bool
             <Card key={s.id}>
               <CardBody className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <h3 className="truncate text-[14.5px] font-semibold">{s.title}</h3>
+                  <h3 className="truncate text-lead font-semibold">{s.title}</h3>
                   <Badge tone={s.kind === "objection" ? "warning" : "primary"}>{KIND[s.kind]}</Badge>
                 </div>
-                <p className="whitespace-pre-wrap text-[13.5px] leading-6 text-muted-foreground">{s.body}</p>
+                <p className="whitespace-pre-wrap text-body leading-6 text-muted-foreground">{s.body}</p>
                 {canEdit && (
                   <div className="flex gap-2 pt-1">
                     <Button size="sm" variant="secondary" onClick={() => { setMsg(null); setEdit(s); }}>
@@ -93,12 +94,13 @@ export function Scripts({ scripts, canEdit }: { scripts: Script[]; canEdit: bool
                     ))}
                   </Select>
                 </Field>
-                <Field label={edit.kind === "objection" ? "What they say" : "Title"} htmlFor="sc-title" required>
+                <Field label={edit.kind === "objection" ? "What they say" : edit.kind === "email" ? "Subject" : "Title"} htmlFor="sc-title" required>
                   <Input id="sc-title" value={edit.title} onChange={(e) => setEdit({ ...edit, title: e.target.value })} placeholder={edit.kind === "objection" ? "We already have someone" : "Cold call opener"} />
                 </Field>
-                <Field label={edit.kind === "objection" ? "What you say back" : "Script"} htmlFor="sc-body">
+                <Field label={edit.kind === "objection" ? "What you say back" : edit.kind === "email" || edit.kind === "text" ? "Message" : "Script"} htmlFor="sc-body">
                   <Textarea id="sc-body" rows={8} value={edit.body} onChange={(e) => setEdit({ ...edit, body: e.target.value })} />
                 </Field>
+                <SavedCodes saved={saved} />
               </>
             )}
           </DialogBody>

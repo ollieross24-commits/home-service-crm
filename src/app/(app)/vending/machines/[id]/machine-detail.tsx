@@ -17,6 +17,8 @@ import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { formatMoney } from "@/lib/money";
 import { addRevenueAction, importRevenueAction, recordVisitAction, saveSlotsAction, sellMachineAction, setMachineStatusAction } from "../../actions";
 import { MachineForm, type MachineValues } from "../machine-form";
+import { formatDay } from "@/lib/dates";
+import { codeWords } from "@/lib/code-words";
 
 type Slot = { id: string; code: string; productId: string | null; productName: string | null; capacity: number; level: number; price: string; effectivePriceCents: number };
 type Props = {
@@ -48,8 +50,8 @@ export function MachineDetail(p: Props) {
       <div className="space-y-4">
         {sold && (
           <Card>
-            <CardBody className="text-[14px]">
-              Sold on {p.machine.soldOn} for <strong>{formatMoney(p.machine.salePriceCents ?? 0)}</strong>
+            <CardBody className="text-body">
+              Sold on {formatDay(p.machine.soldOn)} for <strong>{formatMoney(p.machine.salePriceCents ?? 0)}</strong>
               {p.machine.purchaseCostCents != null && <> · margin {formatMoney((p.machine.salePriceCents ?? 0) - p.machine.purchaseCostCents)}</>}
               {p.machine.saleInvoiceId && (
                 <>
@@ -91,7 +93,7 @@ export function MachineDetail(p: Props) {
                     <TD className="whitespace-nowrap tabular">{r.period}</TD>
                     <TD>
                       {CHANNEL[r.channel as keyof typeof CHANNEL]}
-                      {r.source === "csv" && <span className="ml-1 text-[11.5px] text-muted-foreground">imported</span>}
+                      {r.source === "csv" && <span className="ml-1 text-caption text-muted-foreground">imported</span>}
                     </TD>
                     <TD className="text-right tabular">{formatMoney(r.grossCents)}</TD>
                     <TD className="hidden text-right tabular sm:table-cell">{formatMoney(r.feesCents)}</TD>
@@ -138,12 +140,12 @@ export function MachineDetail(p: Props) {
       <div className="space-y-4">
         <Card>
           <CardHeader title="Machine" />
-          <CardBody className="space-y-2 text-[13.5px]">
+          <CardBody className="space-y-2 text-body">
             {p.machine.serial && <p>Serial {p.machine.serial}</p>}
             {p.machine.paymentProvider && <p>Card reader: {p.machine.paymentProvider}</p>}
             {p.machine.readerId ? <p className="text-success">Live card sales on (reader {p.machine.readerId})</p> : <p className="text-muted-foreground">No reader linked. Add its ID to get card sales live.</p>}
             {kiosk && p.machine.rentalCapacity != null && <p>Holds {p.machine.rentalCapacity} rental units</p>}
-            {p.machine.purchaseCostCents != null && <p>Cost {formatMoney(p.machine.purchaseCostCents)}{p.machine.purchasedOn ? ` (${p.machine.purchasedOn})` : ""}</p>}
+            {p.machine.purchaseCostCents != null && <p>Cost {formatMoney(p.machine.purchaseCostCents)}{p.machine.purchasedOn ? ` on ${formatDay(p.machine.purchasedOn)}` : ""}</p>}
             {p.machine.notes && <p className="whitespace-pre-wrap text-muted-foreground">{p.machine.notes}</p>}
             {p.perms.manage && !sold && (
               <div className="flex flex-wrap gap-2 pt-1">
@@ -182,15 +184,15 @@ export function MachineDetail(p: Props) {
             <CardHeader title="QR code" description="Stick it on the machine. Customers scan it to report a sold-out item, lost money or a problem." />
             <CardBody className="space-y-2">
               <div className="mx-auto size-44 rounded-lg border border-border bg-white p-2" role="img" aria-label={`QR code for ${p.machine.code}`} dangerouslySetInnerHTML={{ __html: p.qr.svg }} />
-              <p className="text-center text-[12.5px] font-semibold">{p.machine.code}</p>
+              <p className="text-center text-small font-semibold">{p.machine.code}</p>
               <div className="flex flex-wrap justify-center gap-2">
-                <a href={p.qr.png} download={`${p.machine.code}-qr.png`} className="inline-flex items-center gap-1 rounded-md border border-border px-2.5 py-1 text-[13px] hover:bg-surface-2">
+                <a href={p.qr.png} download={`${p.machine.code}-qr.png`} className="inline-flex items-center gap-1 rounded-md border border-border px-2.5 py-1 text-small hover:bg-surface-2">
                   <Download className="size-3.5" /> PNG
                 </a>
-                <a href={`/print/machine/${p.machine.id}`} target="_blank" className="inline-flex items-center gap-1 rounded-md border border-border px-2.5 py-1 text-[13px] hover:bg-surface-2">
+                <a href={`/print/machine/${p.machine.id}`} target="_blank" className="inline-flex items-center gap-1 rounded-md border border-border px-2.5 py-1 text-small hover:bg-surface-2">
                   <Printer className="size-3.5" /> Print sticker
                 </a>
-                <a href={p.qr.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-md border border-border px-2.5 py-1 text-[13px] hover:bg-surface-2">
+                <a href={p.qr.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-md border border-border px-2.5 py-1 text-small hover:bg-surface-2">
                   Open page
                 </a>
               </div>
@@ -200,15 +202,15 @@ export function MachineDetail(p: Props) {
         <Card>
           <CardHeader title="Problem reports" />
           {p.reports.length === 0 ? (
-            <CardBody className="text-[13px] text-muted-foreground">None yet.</CardBody>
+            <CardBody className="text-small text-muted-foreground">None yet.</CardBody>
           ) : (
-            <ul className="divide-y divide-border text-[13px]">
+            <ul className="divide-y divide-border text-small">
               {p.reports.map((r) => (
                 <li key={r.id} className="px-5 py-2.5">
-                  <Badge tone={r.status === "open" ? (r.refund ? "danger" : "warning") : undefined}>{r.status}</Badge> <span className="font-medium">{r.kind.replace(/_/g, " ")}</span>
+                  <Badge tone={r.status === "open" ? (r.refund ? "danger" : "warning") : undefined}>{codeWords(r.status)}</Badge> <span className="font-medium">{r.kind.replace(/_/g, " ")}</span>
                   {r.slotCode && ` · ${r.slotCode}`}
                   <span className="block text-muted-foreground">{r.message}</span>
-                  <span className="block text-[11.5px] text-subtle-foreground">
+                  <span className="block text-caption text-subtle-foreground">
                     {r.at}
                     {r.resolution ? ` · ${r.resolution}` : ""}
                   </span>
@@ -241,11 +243,11 @@ export function MachineDetail(p: Props) {
                 <TextField name="price" label="Sale price ($)" inputMode="decimal" required />
                 <TextField name="soldOn" label="Sold on" type="date" defaultValue={p.today} required />
               </div>
-              <label className="flex items-center gap-2 text-[13.5px]">
+              <label className="flex items-center gap-2 text-body">
                 <Checkbox name="chargeTax" defaultChecked /> Add 15% tax
               </label>
               <TextField name="note" label="Note on invoice" />
-              {p.machine.purchaseCostCents != null && <p className="text-[12.5px] text-muted-foreground">You paid {formatMoney(p.machine.purchaseCostCents)} for it.</p>}
+              {p.machine.purchaseCostCents != null && <p className="text-small text-muted-foreground">You paid {formatMoney(p.machine.purchaseCostCents)} for it.</p>}
             </DialogBody>
             <DialogFooter>
               <SubmitButton>Sell and create invoice</SubmitButton>
@@ -316,17 +318,17 @@ function VisitForm({ machineId, slots, routeStopId, onDone }: { machineId: strin
       </Table>
       <CardBody className="space-y-3 border-t border-border">
         <div className="grid gap-3 sm:grid-cols-[180px_1fr]">
-          <label className="text-[13.5px]">
+          <label className="text-body">
             <span className="mb-1 block font-medium">Cash collected ($)</span>
             <Input aria-label="Cash collected" inputMode="decimal" value={cash} onChange={(e) => setCash(e.target.value)} placeholder="0.00" />
           </label>
-          <label className="text-[13.5px]">
+          <label className="text-body">
             <span className="mb-1 block font-medium">Notes</span>
             <Textarea aria-label="Visit notes" rows={1} value={notes} onChange={(e) => setNotes(e.target.value)} />
           </label>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-[13.5px] text-muted-foreground">
+          <p className="text-body text-muted-foreground">
             {totals.units} sold · should have taken in {formatMoney(totals.money)} (cash + card)
           </p>
           <Button
@@ -392,7 +394,7 @@ function SlotsEditor({ machineId, slots, products }: { machineId: string; slots:
               </Button>
             </div>
           ))}
-          {products.length === 0 && <p className="text-[13px] text-muted-foreground">Add products first under Products & stock.</p>}
+          {products.length === 0 && <p className="text-small text-muted-foreground">Add products first under Products & stock.</p>}
           <div className="flex gap-2">
             <Button size="sm" variant="secondary" onClick={() => setRows([...rows, { code: nextCode(), productId: rows.at(-1)?.productId ?? "", capacity: rows.at(-1)?.capacity ?? "10", price: "" }])}>
               <Plus /> Add slot
@@ -450,8 +452,8 @@ function RevenueForm({ machineId, kiosk, today }: { machineId: string; kiosk: bo
         </ActionForm>
         {showCsv && (
           <div className="mt-3 space-y-2 border-t border-border pt-3">
-            <p className="text-[12.5px] text-muted-foreground">Columns: machine code, from (YYYY-MM-DD), to, gross, fees, {kiosk ? "rentals, units lost" : "transactions"}. One row per machine and period.</p>
-            <Textarea aria-label="CSV" rows={4} value={csv} onChange={(e) => setCsv(e.target.value)} placeholder={"VM-0001,2026-11-01,2026-11-30,230.00,11.50,92"} className="font-mono text-[12px]" />
+            <p className="text-small text-muted-foreground">Columns: machine code, from (YYYY-MM-DD), to, gross, fees, {kiosk ? "rentals, units lost" : "transactions"}. One row per machine and period.</p>
+            <Textarea aria-label="CSV" rows={4} value={csv} onChange={(e) => setCsv(e.target.value)} placeholder={"VM-0001,2026-11-01,2026-11-30,230.00,11.50,92"} className="font-mono text-caption" />
             <Button
               size="sm"
               loading={pending}

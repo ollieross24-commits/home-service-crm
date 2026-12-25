@@ -14,7 +14,7 @@ export function DeleteAccount({ removed, blockedBy, staffOwner }: { removed: str
   return (
     <Card className="border-danger/40">
       <CardHeader title="Delete my account" description="Erases your sign-in, name and email from Squall. This can't be undone." />
-      <CardBody className="space-y-3 text-[13.5px]">
+      <CardBody className="space-y-3 text-body">
         <p>Work you did inside a business, like jobs, notes and pay stubs, stays with that business under &ldquo;Deleted user&rdquo;, because the business may need to keep it.</p>
         {removed.length > 0 && (
           <Alert tone="warning">

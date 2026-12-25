@@ -29,7 +29,7 @@ export function AddStaff({ canGiveOwner }: { canGiveOwner: boolean }) {
         </SelectField>
         <SubmitButton>Add</SubmitButton>
       </div>
-      <p className="text-[12.5px] text-muted-foreground">They need a Squall account first. They&apos;ll see Admin the next time they open Squall.</p>
+      <p className="text-small text-muted-foreground">They need a Squall account first. They&apos;ll see Admin the next time they open Squall.</p>
     </ActionForm>
   );
 }

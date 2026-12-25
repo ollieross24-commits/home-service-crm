@@ -8,7 +8,7 @@ import { EmptyState, PageHeader } from "@/components/ui/misc";
 import { UrlSelect } from "@/components/ui/search-input";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { formatMoney } from "@/lib/money";
-import { todayIso } from "@/lib/dates";
+import { todayIso, formatDayRange, formatDay } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Vending profit" };
@@ -27,7 +27,7 @@ function range(today: string, p: string) {
 function Kpi({ label, v, strong }: { label: string; v: number; strong?: boolean }) {
   return (
     <Card className="p-4">
-      <p className="text-[12.5px] text-muted-foreground">{label}</p>
+      <p className="text-small text-muted-foreground">{label}</p>
       <p className={cn("mt-1 text-xl tabular", strong ? "font-bold" : "font-semibold", v < 0 && "text-danger")}>{formatMoney(v)}</p>
     </Card>
   );
@@ -42,7 +42,7 @@ export default async function VendingProfitPage({ searchParams }: { searchParams
   const t = d.totals;
   return (
     <>
-      <PageHeader title="Vending profit" description={`${from} to ${to}. Product cost comes from what sold between visits; host commissions are each location's payouts split by machine sales.`} />
+      <PageHeader title="Vending profit" description={`${formatDayRange(from, to)}. Product cost comes from what sold between visits; host commissions are each location's payouts split by machine sales.`} />
       <div className="mb-4">
         <Suspense>
           <UrlSelect param="period" label="Period" options={[{ value: "", label: "This month" }, { value: "quarter", label: "This quarter" }, { value: "year", label: "This year" }, { value: "last_year", label: "Last year" }]} />
@@ -125,7 +125,7 @@ export default async function VendingProfitPage({ searchParams }: { searchParams
                     </Link>
                   </TD>
                   <TD>{s.buyer ?? "—"}</TD>
-                  <TD className="tabular">{s.soldOn}</TD>
+                  <TD className="tabular">{formatDay(s.soldOn)}</TD>
                   <TD className="text-right tabular">{formatMoney(s.priceCents)}</TD>
                   <TD className="text-right tabular">{s.costCents != null ? formatMoney(s.costCents) : "—"}</TD>
                   <TD className="text-right tabular font-medium">{s.marginCents != null ? formatMoney(s.marginCents) : "—"}</TD>

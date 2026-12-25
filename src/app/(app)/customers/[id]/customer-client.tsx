@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogContent, DialogFooter } from "@/components/ui/dialog";
 import { Dropdown, DropdownContent, DropdownItem, DropdownSeparator, DropdownTrigger } from "@/components/ui/dropdown";
+import { HistoryItem } from "@/components/history-item";
 import { ActionForm, FormError, SubmitButton } from "@/components/action-form";
 import { SelectField, TextField } from "@/components/form-fields";
 import { Checkbox } from "@/components/ui/switch";
@@ -49,7 +50,7 @@ export function CustomerActions({
   customer: { id: string; displayName: string; archived: boolean; form: CustomerFormValues };
   sources: { id: string; name: string }[];
   customFields: CustomFieldDef[];
-  perms: { edit: boolean; archive: boolean; merge: boolean; estimate: boolean; job: boolean };
+  perms: { edit: boolean; archive: boolean; merge: boolean; estimate: boolean; job: boolean; history: boolean };
 }) {
   const router = useRouter();
   const [editOpen, setEditOpen] = useState(false);
@@ -74,7 +75,7 @@ export function CustomerActions({
           <Pencil /> <span className="max-sm:hidden">Edit</span>
         </Button>
       )}
-      {(perms.archive || perms.merge) && (
+      {(perms.archive || perms.merge || perms.history) && (
         <Dropdown>
           <DropdownTrigger asChild>
             <Button variant="secondary" size="icon" aria-label="More actions">
@@ -87,6 +88,7 @@ export function CustomerActions({
                 <Combine /> Merge a duplicate into this customer
               </DropdownItem>
             )}
+            {perms.history && <HistoryItem record={`customers:${customer.id}`} />}
             {perms.archive && (
               <>
                 <DropdownSeparator />
@@ -128,7 +130,7 @@ export function CustomerActions({
         <DialogContent title="Merge duplicate customer" description={`Everything from the duplicate moves to ${customer.displayName}, then the duplicate is removed.`}>
           <DialogBody>
             <CustomerPicker value={dupe} onChange={setDupe} />
-            {dupe?.id === customer.id && <p className="text-[12.5px] text-danger">Choose a different customer.</p>}
+            {dupe?.id === customer.id && <p className="text-small text-danger">Choose a different customer.</p>}
           </DialogBody>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setMergeOpen(false)}>
@@ -165,20 +167,20 @@ export function AddressList({ customerId, addresses, canEdit }: { customerId: st
   const a = editing === "new" ? null : editing;
   return (
     <div className="space-y-2">
-      {addresses.length === 0 && <p className="text-[13.5px] text-muted-foreground">No addresses yet.</p>}
+      {addresses.length === 0 && <p className="text-body text-muted-foreground">No addresses yet.</p>}
       {addresses.map((ad) => {
         const q = encodeURIComponent([ad.line1, ad.city, ad.province, ad.postalCode].filter(Boolean).join(", "));
         return (
           <div key={ad.id} className="rounded-md border border-border p-3">
             <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0 text-[13.5px]">
+              <div className="min-w-0 text-body">
                 <p className="font-medium">
                   {ad.label && <span className="mr-1.5 text-muted-foreground">{ad.label}:</span>}
                   {ad.line1}
                   {ad.line2 && `, ${ad.line2}`}
                 </p>
                 <p className="text-muted-foreground">{[ad.city, ad.province, ad.postalCode].filter(Boolean).join(", ")}</p>
-                {ad.accessNotes && <p className="mt-1 text-[12.5px] text-warning">{ad.accessNotes}</p>}
+                {ad.accessNotes && <p className="mt-1 text-small text-warning-text">{ad.accessNotes}</p>}
               </div>
               {ad.isPrimary && (
                 <Badge tone="primary">
@@ -239,7 +241,7 @@ export function AddressList({ customerId, addresses, canEdit }: { customerId: st
                   </div>
                   <TextField name="accessNotes" label="Access notes" defaultValue={a?.accessNotes ?? ""} className="sm:col-span-2" />
                 </div>
-                <label className="flex items-center gap-2 text-[13.5px]">
+                <label className="flex items-center gap-2 text-body">
                   <Checkbox name="isPrimary" defaultChecked={a?.isPrimary ?? addresses.length === 0} /> Primary address
                 </label>
               </DialogBody>

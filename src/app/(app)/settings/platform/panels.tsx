@@ -1,5 +1,6 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { ActionForm, FormError, SubmitButton } from "@/components/action-form";
 import { TextField } from "@/components/form-fields";
 import { RunButton } from "@/components/run-button";
@@ -7,7 +8,7 @@ import { DnsRecords, type DnsRecord } from "@/components/dns-records";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { switchBusinessAction } from "@/app/businesses/actions";
-import { addEmailDomainAction, connectEmailAction, createDemoAction, deleteDemoAction, disconnectEmailAction, sendTestEmailAction, setUpBillingAction } from "./actions";
+import { addEmailDomainAction, connectEmailAction, createDemoAction, deleteDemoAction, disconnectEmailAction, sendTestEmailAction, setUpBillingAction, stopWatchingEmailsAction, testRepliesAction, turnOffRepliesAction, turnOnRepliesAction, watchEmailsAction } from "./actions";
 
 export function BillingSetup({ ready, mode, keyPresent, plans, savedAt }: { ready: boolean; mode: string; keyPresent: boolean; plans: { name: string; people: string; price: string }[]; savedAt: string | null }) {
   return (
@@ -17,7 +18,7 @@ export function BillingSetup({ ready, mode, keyPresent, plans, savedAt }: { read
         description="What businesses pay you each month. One click creates the plans and the payment webhook in your Stripe account."
         actions={ready ? <Badge tone="success">On</Badge> : <Badge tone="warning">Off</Badge>}
       />
-      <CardBody className="space-y-4 text-[13.5px]">
+      <CardBody className="space-y-4 text-body">
         <ul className="grid gap-2 sm:grid-cols-2">
           {plans.map((p) => (
             <li key={p.name} className="flex items-baseline justify-between rounded-lg bg-surface-2 px-3 py-2">
@@ -35,7 +36,7 @@ export function BillingSetup({ ready, mode, keyPresent, plans, savedAt }: { read
             <RunButton run={setUpBillingAction} variant={ready ? "secondary" : "primary"} confirm={ready ? "Redo the Stripe setup? The payment webhook is replaced with a fresh one." : undefined}>
               {ready ? "Redo setup" : "Turn on subscriptions"}
             </RunButton>
-            <span className="text-[12.5px] text-muted-foreground">
+            <span className="text-small text-muted-foreground">
               Stripe {mode} mode{savedAt ? ` · set up ${new Date(savedAt).toLocaleDateString()}` : ""}. Until this is on, nobody is asked to pay.
             </span>
           </div>
@@ -56,7 +57,7 @@ export function SharedEmail({ connected, from, fromEnv, domains, gmail }: { conn
         description="Sends sign-in emails, team invitations and alerts to staff, and delivers for each business's own verified domain. Businesses can't email customers from Squall's address."
         actions={connected ? verified || fromEnv ? <Badge tone="success">Sending</Badge> : <Badge tone="warning">Domain not verified</Badge> : gmail ? <Badge tone="success">Sending from Gmail</Badge> : <Badge tone="warning">Not connected</Badge>}
       />
-      <CardBody className="space-y-4 text-[13.5px]">
+      <CardBody className="space-y-4 text-body">
         {connected && (
           <p>
             Sending as <span className="font-medium">{from}</span>
@@ -117,6 +118,112 @@ export function SharedEmail({ connected, from, fromEnv, domains, gmail }: { conn
   );
 }
 
+export function EmailProblems({ canSend, on, replies }: { canSend: boolean; on: boolean; replies: boolean }) {
+  return (
+    <Card>
+      <CardHeader
+        title="Emails that come back"
+        description="Squall stops emailing an address that doesn't work, or somebody who marked an email as spam. That keeps your emails, and those of every business on Squall, out of spam folders."
+        actions={on ? <Badge tone="success">On</Badge> : <Badge tone={canSend ? "warning" : "neutral"}>Off</Badge>}
+      />
+      <CardBody className="space-y-3 text-body">
+        {!canSend ? (
+          <p className="text-muted-foreground">Connect Resend above first. It&apos;s the one that notices.</p>
+        ) : (
+          <>
+            {!on && <p>This sets up a connection in your Resend account. It uses the one webhook that Resend&apos;s free plan covers, together with email replies, and needs a key with Full access.</p>}
+            {on ? (
+              !replies && (
+                <RunButton run={stopWatchingEmailsAction} variant="secondary" confirm="Turn this off? Squall will keep emailing addresses that don't work.">
+                  Turn off
+                </RunButton>
+              )
+            ) : (
+              <RunButton run={watchEmailsAction}>Turn on</RunButton>
+            )}
+          </>
+        )}
+        <p className="text-small text-muted-foreground">Businesses that send from their own Gmail aren&apos;t covered. Those notices land in their Gmail inbox.</p>
+      </CardBody>
+    </Card>
+  );
+}
+
+/** Looks for the test email every few seconds, for as long as somebody is likely to be watching. */
+function useWaiting(waiting: boolean) {
+  const router = useRouter();
+  useEffect(() => {
+    if (!waiting) return;
+    let left = 30;
+    const t = setInterval(() => {
+      if (--left <= 0) clearInterval(t);
+      if (!document.hidden) router.refresh();
+    }, 4000);
+    return () => clearInterval(t);
+  }, [waiting, router]);
+}
+
+export function EmailReplies({ canSend, state }: { canSend: boolean; state: { domain: string; test: string; on: boolean } | null }) {
+  useWaiting(!!state && !state.on);
+  return (
+    <Card>
+      <CardHeader
+        title="Email replies"
+        description="When a prospect answers an email you sent from Squall, the answer shows on their page, stops workflows that wait for a reply, and still reaches your own mailbox."
+        actions={state?.on ? <Badge tone="success">On</Badge> : state ? <Badge tone="warning">Waiting for the test</Badge> : <Badge tone="neutral">Off</Badge>}
+      />
+      <CardBody className="space-y-4 text-body">
+        {state ? (
+          <>
+            <p>
+              {state.on ? (
+                <>
+                  Emails to prospects list <span className="font-medium">{state.domain}</span> as a second reply address, after your own. Emails sent before you switched this on don&apos;t have it.
+                </>
+              ) : (
+                <>
+                  A test email is on its way to <span className="break-all font-medium">{state.test}</span>. When it comes back, replies are on. If nothing happens within a few minutes, check the address in Resend, or send any email there yourself.
+                </>
+              )}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {!state.on && (
+                <RunButton run={testRepliesAction} variant="secondary">
+                  Send another test
+                </RunButton>
+              )}
+              <RunButton run={turnOffRepliesAction} variant={state.on ? "secondary" : "ghost"} confirm="Turn off email replies? Answers still reach your own mailbox, but not Squall.">
+                Turn off
+              </RunButton>
+            </div>
+          </>
+        ) : !canSend ? (
+          <p className="text-muted-foreground">Connect Resend above first. It receives the replies, on its free plan too.</p>
+        ) : (
+          <ActionForm action={turnOnRepliesAction} className="space-y-3">
+            <FormError />
+            <ol className="list-decimal space-y-1 pl-5 text-muted-foreground">
+              <li>
+                Open{" "}
+                <a href="https://resend.com/emails" target="_blank" rel="noreferrer" className="text-primary underline-offset-4 hover:underline">
+                  Emails in Resend
+                </a>{" "}
+                and pick the Receiving tab.
+              </li>
+              <li>Under the button with three dots, choose Receiving address. Copy it and paste it here.</li>
+            </ol>
+            <TextField name="address" label="Receiving address" placeholder="anything@yourid.resend.app" autoComplete="off" spellCheck={false} required />
+            <p className="text-small text-muted-foreground">Resend counts every email that comes in like one that goes out. Its free plan covers 100 a day and 3,000 a month together. When those are used up, Squall&apos;s own emails don&apos;t go out either until the next day or month. It also covers one webhook, which this shares with the notices about emails that come back.</p>
+            <div className="flex justify-end">
+              <SubmitButton>Turn on replies</SubmitButton>
+            </div>
+          </ActionForm>
+        )}
+      </CardBody>
+    </Card>
+  );
+}
+
 export function DemoBusinesses({ demos, currentId }: { demos: { id: string; name: string; createdAt: string }[]; currentId: string }) {
   return (
     <Card>
@@ -124,7 +231,7 @@ export function DemoBusinesses({ demos, currentId }: { demos: { id: string; name
       {demos.length > 0 && (
         <ul className="divide-y divide-border border-b border-border">
           {demos.map((d) => (
-            <li key={d.id} className="flex flex-wrap items-center gap-2 px-5 py-3 text-[14px]">
+            <li key={d.id} className="flex flex-wrap items-center gap-2 px-5 py-3 text-body">
               <span className="min-w-0 flex-1 truncate font-medium">{d.name}</span>
               {d.id === currentId ? (
                 <Badge tone="success">Open now</Badge>
@@ -144,7 +251,7 @@ export function DemoBusinesses({ demos, currentId }: { demos: { id: string; name
       )}
       <CardBody className="flex flex-wrap items-center gap-3">
         <RunButton run={createDemoAction}>Create demo business</RunButton>
-        <span className="text-[12.5px] text-muted-foreground">Takes a few seconds. It opens when it&apos;s ready and stays in your business switcher.</span>
+        <span className="text-small text-muted-foreground">Takes a few seconds. It opens when it&apos;s ready and stays in your business switcher.</span>
       </CardBody>
     </Card>
   );

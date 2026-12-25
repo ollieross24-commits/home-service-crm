@@ -60,8 +60,8 @@ export default async function GiftCertificatesPage({ searchParams }: { searchPar
           ["Waiting to ship", String(d.stats.toShip)],
         ].map(([k, v]) => (
           <Card key={k} className="p-3.5">
-            <p className="text-[12px] text-muted-foreground">{k}</p>
-            <p className="mt-0.5 text-[20px] font-semibold tabular">{v}</p>
+            <p className="text-caption text-muted-foreground">{k}</p>
+            <p className="mt-0.5 text-page font-semibold tabular">{v}</p>
           </Card>
         ))}
       </div>
@@ -93,7 +93,7 @@ export default async function GiftCertificatesPage({ searchParams }: { searchPar
                 return (
                   <TR key={c.id}>
                     <TD>
-                      <Link href={`/gift-certificates/${c.id}`} className="font-mono text-[13px] font-medium text-primary hover:underline">
+                      <Link href={`/gift-certificates/${c.id}`} className="font-mono text-small font-medium text-primary hover:underline">
                         {c.code}
                       </Link>
                       {c.source === "online" && <Badge className="ml-2">Online</Badge>}

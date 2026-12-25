@@ -52,13 +52,13 @@ export default async function OnboardingPage() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-5">
-      <Link href="/field" className="inline-flex items-center gap-1 text-[13px] text-muted-foreground hover:text-foreground">
+      <Link href="/field" className="inline-flex items-center gap-1 text-small text-muted-foreground hover:text-foreground">
         <ChevronLeft className="size-4" aria-hidden /> My day
       </Link>
       <header className="space-y-3">
         <div>
-          <h1 className="text-[24px] font-semibold tracking-tight">Getting started at {companyName}</h1>
-          <p className="text-[14px] text-muted-foreground">
+          <h1 className="text-figure font-semibold tracking-tight">Getting started at {companyName}</h1>
+          <p className="text-body text-muted-foreground">
             {items.length === 0
               ? "Nothing to do here yet."
               : requiredDone === required.length
@@ -92,11 +92,11 @@ export default async function OnboardingPage() {
                         {d ? <CircleCheck className="size-5" aria-hidden /> : <Icon className="size-5" aria-hidden />}
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block text-[15px] font-semibold">
+                        <span className="block text-lead font-semibold">
                           <span className="sr-only">Step {i + 1}: </span>
                           {item.title}
                         </span>
-                        <span className="block text-[12.5px] text-muted-foreground">
+                        <span className="block text-small text-muted-foreground">
                           {d
                             ? `${item.kind === "agreement" ? `Signed as ${d.signedName}` : "Done"} on ${formatInTz(d.completedAt, actor.timezone, "MMM d, yyyy")}`
                             : `${VERB[item.kind]}${item.required ? "" : " (optional)"}`}
@@ -109,7 +109,7 @@ export default async function OnboardingPage() {
                           <iframe src={player} title={item.title} className="size-full" allow="fullscreen; picture-in-picture" allowFullScreen loading="lazy" />
                         </div>
                       ) : item.kind === "video" && item.url ? (
-                        <a href={item.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-[14px] font-medium text-primary underline-offset-4 hover:underline">
+                        <a href={item.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-body font-medium text-primary underline-offset-4 hover:underline">
                           <PlayCircle className="size-4" aria-hidden /> Open the video
                         </a>
                       ) : null}
@@ -117,31 +117,31 @@ export default async function OnboardingPage() {
                         <div className="space-y-3">
                           {item.fileKey && (
                             <>
-                              <a href={`/api/onboarding/${item.id}/file`} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center gap-2 text-[14px] font-medium text-primary underline-offset-4 hover:underline">
+                              <a href={`/api/onboarding/${item.id}/file`} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center gap-2 text-body font-medium text-primary underline-offset-4 hover:underline">
                                 <ExternalLink className="size-4" aria-hidden /> Open the PDF to read it
                               </a>
                               <iframe src={`/api/onboarding/${item.id}/file`} title={item.title} className="hidden h-[32rem] w-full rounded-lg border border-border sm:block" loading="lazy" />
                             </>
                           )}
                           {(d?.signedBody ?? item.body) && !(item.fileKey && d) && (
-                            <div className="max-h-80 overflow-y-auto whitespace-pre-wrap rounded-lg border border-border bg-surface-2/50 p-4 text-[14px] leading-relaxed">
+                            <div className="max-h-80 overflow-y-auto whitespace-pre-wrap rounded-lg border border-border bg-surface-2/50 p-4 text-body leading-relaxed">
                               {d?.signedBody ?? item.body}
                             </div>
                           )}
                           {signer && (
-                            <p className="text-[13px] text-muted-foreground">
+                            <p className="text-small text-muted-foreground">
                               For {companyName}: {signer.name}
                               {signer.title ? `, ${signer.title}` : ""}
                             </p>
                           )}
                           {d && (
-                            <a href={`/api/onboarding/${item.id}/signed/${d.userId}`} className="inline-flex min-h-10 items-center gap-2 text-[14px] font-medium text-primary underline-offset-4 hover:underline">
+                            <a href={`/api/onboarding/${item.id}/signed/${d.userId}`} className="inline-flex min-h-10 items-center gap-2 text-body font-medium text-primary underline-offset-4 hover:underline">
                               <Download className="size-4" aria-hidden /> Download your signed copy (PDF)
                             </a>
                           )}
                         </div>
                       ) : (
-                        item.body && <p className="whitespace-pre-wrap text-[14px] leading-relaxed text-muted-foreground">{item.body}</p>
+                        item.body && <p className="whitespace-pre-wrap text-body leading-relaxed text-muted-foreground">{item.body}</p>
                       )}
                       {!d && item.kind !== "agreement" && <CompleteItem itemId={item.id} kind={item.kind} />}
                     </div>

@@ -36,7 +36,7 @@ export function LogoDrop({ current, canEdit }: { current: string | null; canEdit
 
   return (
     <div className="space-y-1.5">
-      <p className="text-[13px] font-medium">Logo</p>
+      <p className="text-small font-medium">Logo</p>
       <div className="flex items-center gap-3">
         <label
           onDragOver={(e) => {
@@ -63,7 +63,7 @@ export function LogoDrop({ current, canEdit }: { current: string | null; canEdit
               <ImagePlus className="size-6" aria-hidden />
             </span>
           )}
-          <span className="min-w-0 text-[13px]">
+          <span className="min-w-0 text-small">
             <span className="block font-medium">{pending ? "Saving…" : src ? "Drop a new logo to replace it" : "Drop your logo here"}</span>
             <span className="block text-muted-foreground">or tap to choose a file. PNG, JPG, WebP or SVG.</span>
           </span>

@@ -34,7 +34,7 @@ export function NewText({ customer, phone, templates, showTemplates }: { custome
               {customer ? (
                 <>
                   <input type="hidden" name="customerId" value={customer.id} />
-                  <p className="text-[13.5px] text-muted-foreground">To {formatPhone(customer.phone)}</p>
+                  <p className="text-body text-muted-foreground">To {formatPhone(customer.phone)}</p>
                 </>
               ) : (
                 <TextField name="phone" label="Mobile number" defaultValue={phone} placeholder="(902) 555-0100" inputMode="tel" required autoFocus />
@@ -54,8 +54,8 @@ export function NewText({ customer, phone, templates, showTemplates }: { custome
             {templates.map((t) => (
               <li key={t.id} className="flex items-start gap-3 px-5 py-3">
                 <div className="min-w-0 flex-1">
-                  <p className="text-[14px] font-medium">{t.name}</p>
-                  <p className="whitespace-pre-wrap text-[13px] text-muted-foreground">{t.body}</p>
+                  <p className="text-body font-medium">{t.name}</p>
+                  <p className="whitespace-pre-wrap text-small text-muted-foreground">{t.body}</p>
                 </div>
                 <Button
                   variant="ghost"

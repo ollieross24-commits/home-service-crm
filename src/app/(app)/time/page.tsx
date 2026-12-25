@@ -13,6 +13,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { TimeClock } from "@/components/crm/time-clock";
 import { fmtTz, isoToLocalInput } from "@/lib/tz-input";
 import { Timesheet } from "./timesheet";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 
 export const metadata: Metadata = { title: "Time clock" };
 
@@ -38,13 +39,13 @@ export default async function TimePage({ searchParams }: { searchParams: Promise
       {can(actor, "team.time_clock") && <TimeClock entry={entry ? { clockInAt: entry.clockInAt.toISOString(), breakMinutes: entry.breakMinutes, breakStartedAt: entry.breakStartedAt?.toISOString() ?? null } : null} />}
       <div className="flex flex-wrap items-center gap-2">
         <Link href={`/time?week=${prev}${sp.person ? `&person=${sp.person}` : ""}`} className={buttonVariants({ variant: "secondary", size: "sm" })}>
-          ← Previous week
+          <ChevronLeft aria-hidden /> Previous week
         </Link>
-        <span className="text-[14px] font-medium">
+        <span className="text-body font-medium">
           {fmtTz(weekStart, tz, "MMM d")} – {fmtTz(addDays(weekStart, 6), tz, "MMM d, yyyy")}
         </span>
         <Link href={`/time?week=${next}${sp.person ? `&person=${sp.person}` : ""}`} className={buttonVariants({ variant: "secondary", size: "sm" })}>
-          Next week →
+          Next week <ChevronRight aria-hidden />
         </Link>
         {manager && (
           <Suspense>

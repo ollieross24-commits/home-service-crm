@@ -26,9 +26,9 @@ export default async function ReferralCardTermsPage({ params }: { params: Promis
       <h2 className="text-xl font-semibold">{heading}</h2>
       {items.map((s) => (
         <div key={s.title} className="space-y-1.5">
-          <h3 className="text-[15px] font-semibold">{s.title}</h3>
+          <h3 className="text-lead font-semibold">{s.title}</h3>
           {s.body.map((p, i) => (
-            <p key={i} className="text-[14.5px] leading-relaxed text-muted-foreground">
+            <p key={i} className="text-lead leading-relaxed text-muted-foreground">
               {p}
             </p>
           ))}
@@ -39,11 +39,11 @@ export default async function ReferralCardTermsPage({ params }: { params: Promis
   return (
     <div className="mx-auto w-full max-w-prose space-y-8">
       <header className="space-y-1">
-        <Link href={`/rc/${token}`} className="text-[13px] text-primary hover:underline">
+        <Link href={`/rc/${token}`} className="text-small text-primary hover:underline">
           Back to your card
         </Link>
         <h1 className="text-2xl font-semibold">{org.name} referral cards</h1>
-        <p className="text-[14px] text-muted-foreground">
+        <p className="text-body text-muted-foreground">
           Terms and privacy notice. Jump to <a href="#privacy" className="text-primary hover:underline">privacy</a>.
         </p>
       </header>

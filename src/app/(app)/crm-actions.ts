@@ -1,9 +1,11 @@
 "use server";
+import type { TaskEvery } from "@/lib/repeats";
 import { requireActor } from "@/server/auth/context";
 import { addAddress, createCustomer, customerAddresses, customerOptions, findDuplicates } from "@/server/domain/customers";
-import { addNote, deleteNote, toggleNotePin, createTask, setTaskDone, deleteTask } from "@/server/domain/notes";
+import { addNote, deleteNote, toggleNotePin, createTask, setTaskDone, stopRepeating, deleteTask } from "@/server/domain/notes";
 import { fromResult } from "@/server/actions/run";
 import { revalidatePath } from "next/cache";
+import { noteSaved } from "@/lib/mentions";
 import { eq } from "drizzle-orm";
 import { systemDb } from "@/server/db/client";
 import { organizations } from "@/server/db/schema";
@@ -27,7 +29,8 @@ export async function duplicatesAction(p: { email?: string; phone?: string; excl
 
 export async function addNoteAction(entityType: "customer" | "lead" | "job" | "estimate", entityId: string, body: string, path: string) {
   const actor = await requireActor();
-  return fromResult(await addNote(actor, { entityType, entityId, body }), "Note added", path);
+  const r = await addNote(actor, { entityType, entityId, body });
+  return fromResult(r, r.ok ? noteSaved(r.data.missed) : undefined, path);
 }
 
 export async function deleteNoteAction(id: string, path: string) {
@@ -38,7 +41,7 @@ export async function pinNoteAction(id: string, pinned: boolean, path: string) {
   return fromResult(await toggleNotePin(await requireActor(), { id, pinned }), pinned ? "Pinned" : "Unpinned", path);
 }
 
-export async function createTaskAction(p: { title: string; dueAt?: string | null; assigneeId?: string | null; entityType?: "customer" | "lead" | "job" | "estimate" | null; entityId?: string | null }, path: string) {
+export async function createTaskAction(p: { title: string; dueAt?: string | null; assigneeId?: string | null; entityType?: "customer" | "lead" | "job" | "estimate" | null; entityId?: string | null; repeat?: TaskEvery | null }, path: string) {
   return fromResult(await createTask(await requireActor(), p), "Task added", path);
 }
 
@@ -46,6 +49,10 @@ export async function setTaskDoneAction(id: string, done: boolean, path: string)
   const res = await setTaskDone(await requireActor(), { id, done });
   revalidatePath(path);
   return fromResult(res);
+}
+
+export async function stopRepeatingAction(id: string, path: string) {
+  return fromResult(await stopRepeating(await requireActor(), { id }), "It won't come back after this one", path);
 }
 
 export async function deleteTaskAction(id: string, path: string) {

@@ -1,0 +1,1 @@
+ALTER TABLE "outbound_campaigns" ADD COLUMN "batches" jsonb;

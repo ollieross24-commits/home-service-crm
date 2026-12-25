@@ -5,6 +5,7 @@ import { and, eq } from "drizzle-orm";
 import type { Tx } from "@/server/db/client";
 import { checklistTemplates, jobIndicators, leadSources, leadStages, outboundScripts, serviceCategories, services } from "@/server/db/schema";
 import { STARTER_SCRIPTS } from "@/lib/outbound";
+import { defaultPipeline } from "@/server/domain/outbound/deals";
 
 export const DEFAULT_LEAD_SOURCES = [
   ["door_knock", "Door Knock"],
@@ -47,6 +48,7 @@ export async function seedOrgDefaults(tx: Tx, organizationId: string, industries
   await tx.insert(leadSources).values(DEFAULT_LEAD_SOURCES.map(([key, name], i) => ({ organizationId, key, name, isSystem: true, sortOrder: i })));
   await tx.insert(leadStages).values((service ? DEFAULT_LEAD_STAGES : VENDING_LEAD_STAGES).map((s, i) => ({ organizationId, ...s, sortOrder: i })));
   if (vending) await seedVendingServices(tx, organizationId);
+  if (industries.includes("agency")) await defaultPipeline(tx, organizationId);
   if (industries.includes("agency")) await tx.insert(outboundScripts).values(STARTER_SCRIPTS.map((x, i) => ({ organizationId, ...x, sortOrder: i })));
   if (!service) return;
   const picked = pickedServices ?? [];

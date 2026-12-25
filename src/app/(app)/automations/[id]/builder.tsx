@@ -172,15 +172,15 @@ export function Builder(p: Props) {
     <div className="-mx-4 -mb-28 -mt-5 flex min-h-[calc(100dvh-56px-88px)] flex-col sm:-mx-6 lg:-mx-8 lg:-mb-5 lg:h-[calc(100dvh-56px)]">
       {/* Header: name, versions, save */}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-surface px-4 py-3 sm:px-6">
-        <Link href="/automations" className="inline-flex items-center gap-1 text-[13px] text-muted-foreground hover:text-foreground" aria-label="All automations">
+        <Link href="/automations" className="inline-flex items-center gap-1 text-small text-muted-foreground hover:text-foreground" aria-label="All automations">
           <ArrowLeft className="size-4" />
         </Link>
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-[16px] font-semibold">{p.automation.name}</h1>
-          <p className="text-[12.5px] text-muted-foreground">{enabled ? "On" : "Off"} · {saved.length} version{saved.length === 1 ? "" : "s"}</p>
+          <h1 className="truncate text-title font-semibold">{p.automation.name}</h1>
+          <p className="text-small text-muted-foreground">{enabled ? "On" : "Off"} · {saved.length} version{saved.length === 1 ? "" : "s"}</p>
         </div>
         <div className="flex items-center gap-2">
-          {problems.length > 0 && <span className="hidden text-[12.5px] text-warning sm:inline">{problems.length === 1 ? "1 thing to fix" : `${problems.length} things to fix`}</span>}
+          {problems.length > 0 && <span className="hidden text-small text-warning-text sm:inline">{problems.length === 1 ? "1 thing to fix" : `${problems.length} things to fix`}</span>}
           {!ro && (
             <Button onClick={save} loading={pending} disabled={problems.length > 0 || (!dirtyFlow && !dirtyTrigger && !isNew)}>
               <Check /> Save
@@ -199,8 +199,8 @@ export function Builder(p: Props) {
                 aria-selected={v.id === currentId}
                 onClick={() => pick(v.id)}
                 className={cn(
-                  "flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-[12.5px] font-medium",
-                  v.id === currentId ? "border-foreground bg-foreground text-background" : "border-border bg-surface text-muted-foreground hover:text-foreground",
+                  "flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-small font-medium",
+                  v.id === currentId ? "border-primary bg-primary-soft text-primary" : "border-border bg-surface text-muted-foreground hover:text-foreground",
                 )}
               >
                 {isLive && <span className="size-1.5 rounded-full bg-success" aria-hidden />}
@@ -211,7 +211,7 @@ export function Builder(p: Props) {
             );
           })}
           {!ro && (
-            <button type="button" onClick={newVersion} className="flex shrink-0 items-center gap-1 rounded-full border border-dashed border-border-strong px-3 py-1 text-[12.5px] font-medium text-muted-foreground hover:text-foreground">
+            <button type="button" onClick={newVersion} className="flex shrink-0 items-center gap-1 rounded-full border border-dashed border-border-strong px-3 py-1 text-small font-medium text-muted-foreground hover:text-foreground">
               <Plus className="size-3.5" /> New version
             </button>
           )}
@@ -222,7 +222,7 @@ export function Builder(p: Props) {
         {/* Palette */}
         {!ro && (
           <div className="flex shrink-0 gap-1.5 overflow-x-auto border-b border-border bg-surface px-3 py-2 [scrollbar-width:none] lg:w-52 lg:flex-col lg:overflow-visible lg:border-b-0 lg:border-r lg:p-3">
-            <p className="hidden px-1 pb-1 text-[12px] font-medium text-muted-foreground lg:block">Steps. Drag onto the canvas or tap to add</p>
+            <p className="hidden px-1 pb-1 text-caption font-medium text-muted-foreground lg:block">Steps. Drag onto the canvas or tap to add</p>
             {STEP_TYPES.map((t) => {
               const Icon = ICON[t];
               return (
@@ -233,14 +233,14 @@ export function Builder(p: Props) {
                   onDragStart={(e) => e.dataTransfer.setData("application/x-step", t)}
                   onClick={() => addStep(t)}
                   aria-label={`Add ${STEP_INFO[t].label}`}
-                  className="flex shrink-0 cursor-grab items-center gap-2 rounded-lg border border-border bg-surface px-2.5 py-2 text-left text-[13px] shadow-sm hover:bg-surface-2 active:cursor-grabbing"
+                  className="flex shrink-0 cursor-grab items-center gap-2 rounded-lg border border-border bg-surface px-2.5 py-2 text-left text-small shadow-sm hover:bg-surface-2 active:cursor-grabbing"
                 >
                   <span className="grid size-6 shrink-0 place-items-center rounded-md text-white" style={{ background: TINT[t] }}>
                     <Icon className="size-3.5" aria-hidden />
                   </span>
                   <span>
                     <span className="block font-medium leading-tight">{STEP_INFO[t].label}</span>
-                    <span className="hidden text-[11.5px] text-muted-foreground lg:block">{STEP_INFO[t].hint}</span>
+                    <span className="hidden text-caption text-muted-foreground lg:block">{STEP_INFO[t].hint}</span>
                   </span>
                 </button>
               );
@@ -265,11 +265,11 @@ export function Builder(p: Props) {
         <aside className="w-full shrink-0 overflow-y-auto border-t border-border bg-surface lg:w-[400px] lg:border-l lg:border-t-0">
           <div className="space-y-4 p-4">
             <div className="space-y-2 rounded-lg border border-border p-3">
-              <label className="block text-[12px] font-medium text-muted-foreground" htmlFor="version-name">
+              <label className="block text-caption font-medium text-muted-foreground" htmlFor="version-name">
                 Version name
               </label>
               <Input id="version-name" value={version.name} onChange={(e) => setName(e.target.value)} disabled={ro} />
-              <div className="flex flex-wrap items-center gap-2 text-[12.5px]">
+              <div className="flex flex-wrap items-center gap-2 text-small">
                 {live ? (
                   <span className="inline-flex items-center gap-1 font-medium text-success">
                     <span className="size-1.5 rounded-full bg-success" /> Live. New runs use this version.
@@ -321,7 +321,7 @@ export function Builder(p: Props) {
               </div>
             </div>
             {problems.length > 0 && (
-              <ul className="space-y-1 rounded-lg border border-warning/50 bg-warning-soft px-3 py-2 text-[12.5px]" aria-label="Things to fix">
+              <ul className="space-y-1 rounded-lg border border-warning/50 bg-warning-soft px-3 py-2 text-small" aria-label="Things to fix">
                 {problems.map((x) => (
                   <li key={x}>{x}</li>
                 ))}
@@ -341,7 +341,7 @@ export function Builder(p: Props) {
                 onDelete={() => (removeStep(sel.id), setSel(null))}
               />
             ) : sel?.kind === "edge" ? (
-              <div className="space-y-2 text-[13px]">
+              <div className="space-y-2 text-small">
                 <p className="font-semibold">Line selected</p>
                 <p className="text-muted-foreground">Remove it to break the chain here, then drag from a step&apos;s bottom dot to another step to reconnect.</p>
                 {!ro && (
@@ -352,21 +352,21 @@ export function Builder(p: Props) {
               </div>
             ) : (
               <div className="space-y-3">
-                <p className="flex items-center gap-2 text-[14px] font-semibold">
+                <p className="flex items-center gap-2 text-body font-semibold">
                   <Zap className="size-4 text-primary" aria-hidden /> When this happens
                 </p>
-                <p className="text-[13px] text-muted-foreground">{p.automation.when}. The steps below run in order, top to bottom.</p>
-                {p.warning && <p className="rounded-lg border border-warning/50 bg-warning-soft px-3 py-2 text-[12.5px]">{p.warning}</p>}
-                <label className="flex items-center gap-2 text-[14px]">
+                <p className="text-small text-muted-foreground">{p.automation.when}. The steps below run in order, top to bottom.</p>
+                {p.warning && <p className="rounded-lg border border-warning/50 bg-warning-soft px-3 py-2 text-small">{p.warning}</p>}
+                <label className="flex items-center gap-2 text-body">
                   <Switch checked={enabled} onCheckedChange={setEnabled} disabled={ro} aria-label={`Turn ${p.automation.name} on`} /> {enabled ? "On" : "Off"}
                 </label>
                 <div>
-                  <label htmlFor="trigger-hours" className="mb-1 block text-[13px] font-medium">
+                  <label htmlFor="trigger-hours" className="mb-1 block text-small font-medium">
                     Send hours {p.automation.timing}
                   </label>
                   <Input id="trigger-hours" type="number" min={0} step="0.5" inputMode="decimal" value={hours} onChange={(e) => setHours(e.target.value)} disabled={ro} className="w-32" />
                 </div>
-                <p className="text-[12.5px] text-muted-foreground">Turning it off cancels anything still waiting to go out.</p>
+                <p className="text-small text-muted-foreground">Turning it off cancels anything still waiting to go out.</p>
               </div>
             )}
           </div>
@@ -647,16 +647,15 @@ function Node(p: {
       )}
       style={{ left: p.x, top: p.y, width: NODE_W, height: NODE_H }}
     >
-      <span className="absolute inset-y-0 left-0 w-1 rounded-l-xl" style={{ background: p.tint }} aria-hidden />
       <span className="grid size-9 shrink-0 place-items-center rounded-lg text-white" style={{ background: p.tint }}>
         <Icon className="size-4.5" aria-hidden />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="flex items-center gap-2 text-[13.5px] font-semibold">
+        <span className="flex items-center gap-2 text-body font-semibold">
           {p.title}
-          {p.badge && <span className={cn("rounded-full px-1.5 py-px text-[10.5px] font-medium", p.badge === "On" ? "bg-success-soft text-success" : "bg-surface-2 text-muted-foreground")}>{p.badge}</span>}
+          {p.badge && <span className={cn("rounded-full px-1.5 py-px text-micro font-medium", p.badge === "On" ? "bg-success-soft text-success" : "bg-surface-2 text-muted-foreground")}>{p.badge}</span>}
         </span>
-        <span className="block truncate text-[12px] text-muted-foreground">{p.summary}</span>
+        <span className="block truncate text-caption text-muted-foreground">{p.summary}</span>
       </span>
       {p.hasIn && <span className="absolute -top-[5px] left-1/2 size-2.5 -translate-x-1/2 rounded-full border-2 border-surface bg-muted-foreground" aria-hidden />}
       {!p.ro && (
@@ -705,7 +704,7 @@ function StepInspector({
         <span className="grid size-7 place-items-center rounded-md text-white" style={{ background: TINT[step.type] }}>
           <Icon className="size-4" aria-hidden />
         </span>
-        <p className="flex-1 text-[14px] font-semibold">{STEP_INFO[step.type].label}</p>
+        <p className="flex-1 text-body font-semibold">{STEP_INFO[step.type].label}</p>
         {!ro && (
           <Button size="sm" variant="danger-ghost" onClick={onDelete} aria-label="Delete step">
             <Trash2 />
@@ -720,8 +719,8 @@ function StepInspector({
       {step.type === "delay" && <DelayEditor c={step.config as StepConfig["delay"]} ro={ro} onChange={onChange} />}
       {step.type === "wait_reply" && (
         <div className="space-y-2">
-          <p className="text-[13px] text-muted-foreground">Waits, then checks the inbox. If they&apos;ve texted back since the last step, the rest stops so they don&apos;t get chased after answering.</p>
-          <label className="block text-[13px] font-medium" htmlFor="wait-hours">
+          <p className="text-small text-muted-foreground">Waits, then checks the inbox. If they&apos;ve texted back since the last step, the rest stops so they don&apos;t get chased after answering.</p>
+          <label className="block text-small font-medium" htmlFor="wait-hours">
             Hours to wait
           </label>
           <Input id="wait-hours" type="number" min={1} max={720} value={(step.config as StepConfig["wait_reply"]).hours} disabled={ro} onChange={(e) => onChange({ hours: Math.max(1, Math.min(720, Number(e.target.value) || 1)) })} className="w-32" />
@@ -750,7 +749,7 @@ function Chips({ fields, onPick, disabled }: { fields: string[]; onPick: (k: str
   return (
     <div className="flex flex-wrap gap-1" aria-label="Insert a field">
       {fields.map((f) => (
-        <button key={f} type="button" disabled={disabled} onMouseDown={(e) => e.preventDefault()} onClick={() => onPick(f)} className="rounded-md border border-border bg-surface-2 px-1.5 py-0.5 text-[11.5px] font-medium text-muted-foreground hover:border-primary hover:text-primary disabled:opacity-50">
+        <button key={f} type="button" disabled={disabled} onMouseDown={(e) => e.preventDefault()} onClick={() => onPick(f)} className="rounded-md border border-border bg-surface-2 px-1.5 py-0.5 text-caption font-medium text-muted-foreground hover:border-primary hover:text-primary disabled:opacity-50">
           + {FIELD_LABEL[f] ?? f}
         </button>
       ))}
@@ -777,7 +776,7 @@ function MessageEditor({ c, ro, fields, company, promotional, automationId, onCh
             ["email", "Email", Mail, c.email.on],
           ] as const
         ).map(([k, label, Ico, on]) => (
-          <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={cn("flex items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-[13px]", tab === k ? "bg-surface font-medium shadow-sm" : "text-muted-foreground")}>
+          <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={cn("flex items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-small", tab === k ? "bg-surface font-medium shadow-sm" : "text-muted-foreground")}>
             <Ico className="size-3.5" aria-hidden /> {label}
             <span className={cn("size-1.5 rounded-full", on ? "bg-success" : "bg-border-strong")} aria-label={on ? "on" : "off"} />
           </button>
@@ -786,7 +785,7 @@ function MessageEditor({ c, ro, fields, company, promotional, automationId, onCh
 
       {tab === "sms" ? (
         <div className="space-y-2" role="tabpanel">
-          <label className="flex items-center gap-2 text-[13.5px]">
+          <label className="flex items-center gap-2 text-body">
             <Switch checked={c.sms.on} disabled={ro} onCheckedChange={(on) => onChange({ ...c, sms: { ...c.sms, on } })} aria-label="Send a text" /> Send a text
           </label>
           <Textarea
@@ -801,16 +800,16 @@ function MessageEditor({ c, ro, fields, company, promotional, automationId, onCh
           <Chips fields={fields} disabled={ro || !c.sms.on} onPick={sms} />
           {c.sms.on && c.sms.body.trim() && (
             <div className="rounded-xl bg-surface-2 p-3">
-              <p className="mb-1.5 text-[11.5px] text-muted-foreground">
+              <p className="mb-1.5 text-caption text-muted-foreground">
                 Preview · {text.length} characters · {segments} text{segments === 1 ? "" : "s"}
               </p>
-              <p className="w-fit max-w-[90%] whitespace-pre-wrap rounded-2xl rounded-bl-md bg-primary px-3 py-2 text-[13px] text-primary-foreground">{text}</p>
+              <p className="w-fit max-w-[90%] whitespace-pre-wrap rounded-2xl rounded-bl-md bg-primary px-3 py-2 text-small text-primary-foreground">{text}</p>
             </div>
           )}
         </div>
       ) : (
         <div className="space-y-2" role="tabpanel">
-          <label className="flex items-center gap-2 text-[13.5px]">
+          <label className="flex items-center gap-2 text-body">
             <Switch checked={c.email.on} disabled={ro} onCheckedChange={(on) => onChange({ ...c, email: { ...c.email, on } })} aria-label="Send an email" /> Send an email
           </label>
           <Input
@@ -834,26 +833,26 @@ function MessageEditor({ c, ro, fields, company, promotional, automationId, onCh
           <Chips fields={fields} disabled={ro || !c.email.on} onPick={focus === "subject" ? subject : body} />
           {c.email.on && c.email.body.trim() && (
             <div className="overflow-hidden rounded-xl border border-border">
-              <p className="border-b border-border bg-surface-2 px-3 py-2 text-[12.5px]">
+              <p className="border-b border-border bg-surface-2 px-3 py-2 text-small">
                 <span className="text-muted-foreground">Subject: </span>
                 <span className="font-medium">{renderTemplate(c.email.subject, vars)}</span>
               </p>
-              <p className="whitespace-pre-wrap px-3 py-2.5 text-[13px]">{renderTemplate(c.email.body, vars)}</p>
+              <p className="whitespace-pre-wrap px-3 py-2.5 text-small">{renderTemplate(c.email.body, vars)}</p>
             </div>
           )}
         </div>
       )}
 
       {c.sms.on && c.email.on && (
-        <label className="flex items-start gap-2 rounded-lg border border-border p-2.5 text-[13px]">
+        <label className="flex items-start gap-2 rounded-lg border border-border p-2.5 text-small">
           <input type="checkbox" className="mt-0.5" checked={c.emailIfNoText} disabled={ro} onChange={(e) => onChange({ ...c, emailIfNoText: e.target.checked })} />
           <span>
             Only email when the text can&apos;t go out
-            <span className="block text-[12px] text-muted-foreground">No mobile number or they opted out of texts. Off sends both.</span>
+            <span className="block text-caption text-muted-foreground">No mobile number or they opted out of texts. Off sends both.</span>
           </span>
         </label>
       )}
-      {promotional && <p className="text-[12px] text-muted-foreground">Only goes to customers who haven&apos;t opted out. &ldquo;Reply STOP to opt out.&rdquo; is added to texts.</p>}
+      {promotional && <p className="text-caption text-muted-foreground">Only goes to customers who haven&apos;t opted out. &ldquo;Reply STOP to opt out.&rdquo; is added to texts.</p>}
       {!ro && (
         <Button
           size="sm"
@@ -881,7 +880,7 @@ function NotifyEditor({ c, team, ro, fields, onChange }: { c: { title: string; b
     <div className="space-y-2">
       {team && (
         <>
-          <label className="block text-[13px] font-medium" htmlFor="notify-group">
+          <label className="block text-small font-medium" htmlFor="notify-group">
             Who
           </label>
           <Select id="notify-group" value={c.group} disabled={ro} onChange={(e) => onChange({ ...c, group: e.target.value } as never)}>
@@ -893,13 +892,13 @@ function NotifyEditor({ c, team, ro, fields, onChange }: { c: { title: string; b
           </Select>
         </>
       )}
-      {!team && <p className="text-[13px] text-muted-foreground">Owners and admins get it in their notifications, linked to the job, invoice or lead.</p>}
-      <label className="block text-[13px] font-medium" htmlFor="notify-title">
+      {!team && <p className="text-small text-muted-foreground">Owners and admins get it in their notifications, linked to the job, invoice or lead.</p>}
+      <label className="block text-small font-medium" htmlFor="notify-title">
         Title
       </label>
       <Input id="notify-title" value={c.title} disabled={ro} onChange={(e) => onChange({ ...c, title: e.target.value } as never)} />
       <Chips fields={fields} disabled={ro} onPick={title} />
-      <label className="block text-[13px] font-medium" htmlFor="notify-body">
+      <label className="block text-small font-medium" htmlFor="notify-body">
         Details (optional)
       </label>
       <Textarea id="notify-body" rows={3} value={c.body} disabled={ro} onChange={(e) => onChange({ ...c, body: e.target.value } as never)} />
@@ -911,14 +910,14 @@ function TaskEditor({ c, ro, fields, members, onChange }: { c: StepConfig["creat
   const title = inserter("task-title", c.title, (v) => onChange({ ...c, title: v }));
   return (
     <div className="space-y-2">
-      <label className="block text-[13px] font-medium" htmlFor="task-title">
+      <label className="block text-small font-medium" htmlFor="task-title">
         Task
       </label>
       <Input id="task-title" value={c.title} disabled={ro} onChange={(e) => onChange({ ...c, title: e.target.value })} />
       <Chips fields={fields} disabled={ro} onPick={title} />
       <div className="grid grid-cols-2 gap-2">
         <div>
-          <label className="mb-1 block text-[13px] font-medium" htmlFor="task-who">
+          <label className="mb-1 block text-small font-medium" htmlFor="task-who">
             Assign to
           </label>
           <Select id="task-who" value={c.assigneeId ?? ""} disabled={ro} onChange={(e) => onChange({ ...c, assigneeId: e.target.value || null })}>
@@ -931,7 +930,7 @@ function TaskEditor({ c, ro, fields, members, onChange }: { c: StepConfig["creat
           </Select>
         </div>
         <div>
-          <label className="mb-1 block text-[13px] font-medium" htmlFor="task-due">
+          <label className="mb-1 block text-small font-medium" htmlFor="task-due">
             Due in (hours)
           </label>
           <Input id="task-due" type="number" min={0} max={720} value={c.dueInHours} disabled={ro} onChange={(e) => onChange({ ...c, dueInHours: Math.max(0, Math.min(720, Number(e.target.value) || 0)) })} />
@@ -951,7 +950,7 @@ function DelayEditor({ c, ro, onChange }: { c: StepConfig["delay"]; ro: boolean;
   const [unit, setUnit] = useState<number>(c.minutes % 1440 === 0 ? 1440 : c.minutes % 60 === 0 ? 60 : 1);
   return (
     <div className="space-y-2">
-      <p className="text-[13px] text-muted-foreground">Pauses before the next step.</p>
+      <p className="text-small text-muted-foreground">Pauses before the next step.</p>
       <div className="flex gap-2">
         <Input aria-label="Wait for" type="number" min={1} value={c.minutes / unit} disabled={ro} onChange={(e) => onChange({ minutes: Math.max(1, Math.round((Number(e.target.value) || 1) * unit)) })} className="w-28" />
         <Select

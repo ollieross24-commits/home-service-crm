@@ -75,7 +75,7 @@ test("first run: owner creates account and business", async ({ page }) => {
   await page.getByRole("link", { name: "Open Squall" }).click();
 
   await page.waitForURL(/\/dashboard/);
-  await expect(page.getByRole("heading", { name: /Good (morning|afternoon|evening), Ollie/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^[A-Z][a-z]+day, [A-Z][a-z]+ \d{1,2}$/ })).toBeVisible();
   // The checklist follows the goal they picked: prices first, then a customer and a quote.
   await expect(page.getByRole("heading", { name: "Your first week" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Open price book" })).toHaveCount(0); // window cleaning already has a price

@@ -15,6 +15,7 @@ export function UploadButton({
   multiple = true,
   onUploaded,
   variant = "secondary",
+  size,
 }: {
   kind: string;
   entityType?: string | null;
@@ -25,6 +26,7 @@ export function UploadButton({
   multiple?: boolean;
   onUploaded: (files: { id: string; contentType: string; name: string }[]) => void;
   variant?: "secondary" | "primary" | "ghost";
+  size?: "sm";
 }) {
   const ref = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -52,7 +54,7 @@ export function UploadButton({
             if (entityId) fd.append("entityId", entityId);
             const res = await fetch("/api/files", { method: "POST", body: fd });
             const body = await res.json().catch(() => ({}));
-            if (!res.ok) toast.error(`${f.name}: ${body.error ?? "upload failed"}`);
+            if (!res.ok) toast.error(`${f.name}: ${body.error ?? (res.status === 413 ? "it's too big. Try one under 4 MB" : "upload failed")}`);
             else done.push({ id: body.id, contentType: body.contentType, name: f.name });
           }
           setBusy(false);
@@ -62,7 +64,7 @@ export function UploadButton({
           }
         }}
       />
-      <Button type="button" variant={variant} disabled={busy} onClick={() => ref.current?.click()}>
+      <Button type="button" variant={variant} size={size} disabled={busy} onClick={() => ref.current?.click()}>
         {busy ? <Loader2 className="animate-spin" /> : camera ? <Camera /> : <FileUp />} {label}
       </Button>
     </>

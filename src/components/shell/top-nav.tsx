@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { NavigationMenu } from "radix-ui";
 import { ArrowUpRight, ChevronDown, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -39,13 +39,25 @@ export function TopNav({
     ? []
     : groups.filter((g) => !isPinned(g) && g.key !== "system");
 
+  const { root, list, fit } = useFit();
+  const total = pinned.length + menus.length;
+  const shown = Math.min(fit ?? total, total);
+  const pinnedShown = pinned.slice(0, shown);
+  const menusShown = menus.slice(0, Math.max(0, shown - pinned.length));
+  // Whatever has no room in the bar moves to one "More" menu, so nothing is ever pushed off the screen.
+  const rest: { key: string; label: string | null; items: NavItem[] }[] = [
+    ...(pinned.length > shown ? [{ key: "pinned", label: null, items: pinned.slice(shown) }] : []),
+    ...menus.slice(menusShown.length).map((g) => ({ key: g.key, label: g.label, items: g.items })),
+  ];
+
   return (
     <NavigationMenu.Root
-      className="relative hidden lg:block"
+      ref={root}
+      className={cn("relative hidden min-w-0 flex-1 lg:block", fit === null && "overflow-x-clip")}
       delayDuration={80}
     >
-      <NavigationMenu.List className="flex items-center gap-0.5">
-        {pinned.map((item) => (
+      <NavigationMenu.List ref={list} className="flex items-center gap-0.5">
+        {pinnedShown.map((item) => (
           <NavigationMenu.Item key={item.key}>
             <NavigationMenu.Link asChild active={isActive(pathname, item.href)}>
               <Link href={item.href} className="topnav-tab">
@@ -54,7 +66,7 @@ export function TopNav({
             </NavigationMenu.Link>
           </NavigationMenu.Item>
         ))}
-        {menus.map((g) => {
+        {menusShown.map((g) => {
           const active = g.items.some((i) => isActive(pathname, i.href));
           const keys = new Set(g.items.map((i) => i.key));
           const create = quickActions.filter(
@@ -94,14 +106,14 @@ export function TopNav({
                       <div className="space-y-4 rounded-lg bg-surface-2/70 p-3">
                         {create.length > 0 && (
                           <div>
-                            <p className="mb-1 text-[12px] font-medium text-muted-foreground">
+                            <p className="mb-1 text-caption font-medium text-muted-foreground">
                               Create
                             </p>
                             {create.map((a) => (
                               <NavigationMenu.Link asChild key={a.href}>
                                 <Link
                                   href={a.href}
-                                  className="flex items-center gap-2 rounded-md px-1.5 py-1.5 text-[13.5px] hover:bg-surface hover:text-primary"
+                                  className="flex items-center gap-2 rounded-md px-1.5 py-1.5 text-body hover:bg-surface hover:text-primary"
                                 >
                                   <Plus
                                     className="size-3.5 text-primary"
@@ -115,14 +127,14 @@ export function TopNav({
                         )}
                         {(g.setup?.length ?? 0) > 0 && (
                           <div>
-                            <p className="mb-1 text-[12px] font-medium text-muted-foreground">
+                            <p className="mb-1 text-caption font-medium text-muted-foreground">
                               Set up
                             </p>
                             {g.setup!.map((s) => (
                               <NavigationMenu.Link asChild key={s.href}>
                                 <Link
                                   href={s.href}
-                                  className="flex items-center justify-between gap-2 rounded-md px-1.5 py-1.5 text-[13.5px] hover:bg-surface hover:text-primary"
+                                  className="flex items-center justify-between gap-2 rounded-md px-1.5 py-1.5 text-body hover:bg-surface hover:text-primary"
                                 >
                                   {s.label}
                                   <ArrowUpRight
@@ -142,9 +154,85 @@ export function TopNav({
             </NavigationMenu.Item>
           );
         })}
+        {rest.length > 0 && (
+          <NavigationMenu.Item value="more" className="relative">
+            <NavigationMenu.Trigger
+              aria-label="More sections"
+              className="topnav-tab group"
+              data-current={rest.some((r) => r.items.some((i) => isActive(pathname, i.href))) || undefined}
+            >
+              More
+              <ChevronDown className="size-3.5 opacity-60 transition-transform duration-200 group-data-[state=open]:rotate-180" aria-hidden />
+            </NavigationMenu.Trigger>
+            <NavigationMenu.Content className="absolute left-0 top-full z-50 pt-2">
+              <Panel wide={rest.length > 1}>
+                <div className={cn("max-h-[calc(100vh-6rem)] gap-x-2 overflow-y-auto p-2", rest.length > 1 && "columns-2")}>
+                  {rest.map((r) => (
+                    <div key={r.key} className="mb-3 break-inside-avoid last:mb-0">
+                      {r.label && <p className="px-2.5 pb-1 pt-2 text-caption font-medium text-muted-foreground">{r.label}</p>}
+                      <ul>
+                        {r.items.map((item) => (
+                          <PanelLink key={item.key} item={item} active={isActive(pathname, item.href)} compact />
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
+              </Panel>
+            </NavigationMenu.Content>
+          </NavigationMenu.Item>
+        )}
       </NavigationMenu.List>
     </NavigationMenu.Root>
   );
+}
+
+const MORE_WIDTH = 84;
+
+/** How many tabs fit in the bar. `null` until they have been measured, while all of them are drawn. */
+function useFit() {
+  const root = useRef<HTMLElement>(null);
+  const list = useRef<HTMLUListElement>(null);
+  const widths = useRef<number[]>([]);
+  const [fit, setFit] = useState<number | null>(null);
+
+  const place = useCallback(() => {
+    const room = root.current?.clientWidth ?? 0;
+    if (!room || !list.current) return;
+    if (!widths.current.length) widths.current = [...list.current.children].map((c) => (c as HTMLElement).offsetWidth + 2);
+    const w = widths.current;
+    const all = w.reduce((a, b) => a + b, 0);
+    if (all <= room) return setFit(w.length);
+    let used = MORE_WIDTH;
+    let n = 0;
+    while (n < w.length && used + w[n] <= room) used += w[n++];
+    setFit(n);
+  }, []);
+
+  useLayoutEffect(() => {
+    if (fit === null) place();
+  }, [fit, place]);
+
+  useEffect(() => {
+    const el = root.current;
+    if (!el) return;
+    const seen = new ResizeObserver(place);
+    seen.observe(el);
+    // The tabs get their real widths once the typeface is in.
+    let live = true;
+    if (document.fonts.status !== "loaded")
+      document.fonts.ready.then(() => {
+        if (!live) return;
+        widths.current = [];
+        setFit(null);
+      });
+    return () => {
+      live = false;
+      seen.disconnect();
+    };
+  }, [place]);
+
+  return { root, list, fit };
 }
 
 /** The open menu, sitting right under its own tab. Slides left just enough if it would run off the screen. */
@@ -167,25 +255,23 @@ function Panel({ wide, children }: { wide: boolean; children: ReactNode }) {
   );
 }
 
-function PanelLink({ item, active }: { item: NavItem; active: boolean }) {
+function PanelLink({ item, active, compact }: { item: NavItem; active: boolean; compact?: boolean }) {
   const Icon = NAV_ICONS[item.icon];
   return (
     <li>
       <NavigationMenu.Link asChild active={active}>
         <Link
           href={item.href}
-          className="group/link flex items-start gap-3 rounded-lg px-2.5 py-2 hover:bg-surface-2 data-[active]:bg-primary-soft/60"
+          className={cn("group/link flex gap-3 rounded-lg px-2.5 hover:bg-surface-2 data-[active]:bg-primary-soft/60", compact ? "items-center py-1.5" : "items-start py-2")}
         >
-          <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md bg-surface-2 text-muted-foreground group-hover/link:bg-primary-soft group-hover/link:text-primary group-data-[active]/link:text-primary">
+          <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-md bg-surface-2 text-muted-foreground group-hover/link:bg-primary-soft group-hover/link:text-primary group-data-[active]/link:text-primary", !compact && "mt-0.5")}>
             {Icon && <Icon className="size-4" aria-hidden />}
           </span>
           <span className="min-w-0">
-            <span className="block text-[14px] font-medium leading-5">
+            <span className="block text-body font-medium leading-5">
               {item.label}
             </span>
-            <span className="block text-[12.5px] leading-5 text-muted-foreground">
-              {item.description}
-            </span>
+            {!compact && <span className="block text-small leading-5 text-muted-foreground">{item.description}</span>}
           </span>
         </Link>
       </NavigationMenu.Link>

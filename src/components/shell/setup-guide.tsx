@@ -134,7 +134,7 @@ export function SetupGuide({ industries }: { industries: readonly string[] }) {
       {onPage && box ? (
         <div
           aria-hidden
-          className="pointer-events-none fixed z-[60] rounded-xl ring-2 ring-primary transition-all duration-300"
+          className="pointer-events-none fixed z-[60] rounded-xl ring-2 ring-primary transition-[top,left,width,height] duration-300 motion-reduce:transition-none"
           style={{ top: box.top - pad, left: box.left - pad, width: box.width + pad * 2, height: box.height + pad * 2, boxShadow: "0 0 0 9999px rgb(0 0 0 / 0.45)" }}
         />
       ) : (
@@ -147,10 +147,10 @@ export function SetupGuide({ industries }: { industries: readonly string[] }) {
       >
         <div className="flex items-start gap-3">
           <div className="min-w-0 flex-1">
-            <p className="text-[12.5px] font-medium text-muted-foreground">
+            <p className="text-small font-medium text-muted-foreground">
               Setup {at + 1} of {stops.length}
             </p>
-            <h2 id="guide-title" className="mt-0.5 text-[17px] font-semibold tracking-tight">
+            <h2 id="guide-title" className="mt-0.5 text-heading font-semibold tracking-tight">
               {stop.title}
             </h2>
           </div>
@@ -158,9 +158,9 @@ export function SetupGuide({ industries }: { industries: readonly string[] }) {
             <X className="size-4" />
           </button>
         </div>
-        <p className="mt-1.5 text-[14.5px] leading-relaxed text-muted-foreground">{stop.body}</p>
+        <p className="mt-1.5 text-lead leading-relaxed text-muted-foreground">{stop.body}</p>
         <div className="mt-3 h-1 overflow-hidden rounded-full bg-surface-2" aria-hidden>
-          <div className="h-full rounded-full bg-primary transition-all duration-300" style={{ width: `${((at + 1) / stops.length) * 100}%` }} />
+          <div className="h-full rounded-full bg-primary transition-[width] duration-300" style={{ width: `${((at + 1) / stops.length) * 100}%` }} />
         </div>
         <div className="mt-3 flex items-center gap-2">
           {at > 0 && (

@@ -7,6 +7,8 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState, PageHeader } from "@/components/ui/misc";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
+import { formatDay } from "@/lib/dates";
+import { codeWords } from "@/lib/code-words";
 
 export const metadata: Metadata = { title: "Routes" };
 
@@ -46,13 +48,13 @@ export default async function RoutesPage() {
                       {r.name}
                     </Link>
                   </TD>
-                  <TD className="tabular">{r.date}</TD>
+                  <TD className="tabular">{formatDay(r.date)}</TD>
                   <TD className="hidden sm:table-cell">{driver ?? "—"}</TD>
                   <TD className="text-right tabular">
                     {done}/{stops}
                   </TD>
                   <TD>
-                    <Badge tone={r.status === "done" ? "success" : r.status === "in_progress" ? "warning" : "primary"}>{r.status.replace("_", " ")}</Badge>
+                    <Badge tone={r.status === "done" ? "success" : r.status === "in_progress" ? "warning" : "primary"}>{codeWords(r.status)}</Badge>
                   </TD>
                 </TR>
               ))}

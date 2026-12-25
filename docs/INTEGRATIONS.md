@@ -11,7 +11,7 @@ Every integration shows its real connection status in Settings → Integrations 
 | Resend (email) | Planned | 1 | Account + DNS records on rosswashespei.ca |
 | Google Maps Platform | Planned | 2 / 7 | API key with billing enabled |
 | Google review link | Planned | 7 | Review URL (exists: business Google page) |
-| Claude API | Not planned | — | Removed: no AI in the app for now (owner decision) |
+| Claude API | Not planned | — | Removed: AI in the app has to be free (owner decision) |
 | Sentry | Planned | 9 | Optional |
 | Meta Lead Ads | Deferred | — | — |
 | QuickBooks | Removed | — | Replaced by built-in bookkeeping |
@@ -47,7 +47,13 @@ Note: the "Quo MCP connection" lets *Claude* talk to Quo in a chat session. The 
 
 ## Email (Resend)
 
-Transactional (estimates, invoices, receipts, reminders) and marketing (campaigns, with unsubscribe link and sender identification per CASL). Bounce/complaint webhooks suppress addresses.
+Transactional (estimates, invoices, receipts, reminders) and marketing (campaigns, with unsubscribe link and sender identification per CASL).
+
+When an email bounces or is marked as spam, Squall stops emailing that address for that business (`email_problems`). It hears about it through one webhook in the platform's Resend account, pointing at `/api/webhooks/email-replies`, for `email.bounced`, `email.complained` and `email.suppressed`. Connecting Resend with a Full access key makes it. With `RESEND_API_KEY` set on the server instead, press Turn on under Settings, Squall admin, Emails that come back. What a business sends through its own Gmail isn't covered: those notices land in that mailbox. **Unverified against live Resend.**
+
+Before an email goes out, Squall also looks up whether the part after the @ takes email at all (`src/server/integrations/email/domains.ts`). It only asks DNS, so it needs no account, costs nothing and never contacts the mail service. Answers are kept in `mail_domains`: 60 days when it works, and up to a day when it doesn't. When a lookup fails or takes too long, the email goes out as usual.
+
+Replies to outbound emails can come in too (Settings, Squall admin, Email replies). The same webhook then also takes `email.received`, because Resend's free plan covers a single webhook. Squall adds `reply-<code>@<id>.resend.app` as a second Reply-To after the business's own address. Received emails count toward the same Resend quota as sent ones. **Unverified against live Resend**: it follows their documentation and is covered by simulated tests. The built-in test email shows whether it works.
 
 ## Google Maps
 
@@ -65,3 +71,32 @@ Claude vision on uploaded receipt → suggested vendor/date/amount/HST/category;
 - Cost guard: the free tier is 2,000,000 tiles a month. Each map view counts as 60 tiles in the platform-wide `platform_usage` table; once `ESRI_MONTHLY_TILE_CAP` (default 1,800,000) is reached, the measure screen falls back to the OpenStreetMap street map until the next month. Measuring still works on the street map, just with less detail.
 - With no key set, the street map is used and the screen says satellite isn't set up.
 - Lengths are computed in the browser and again on the server from the traced points (haversine distance), then corrected for roof pitch and arch shape; see `src/lib/lighting.ts`.
+
+## Cloudflare Workers AI (AI drafts)
+- Each business connects its own free Cloudflare account under Settings, Integrations. The account ID and token are stored encrypted.
+- On the Workers Free plan it stops for the day when the free allowance runs out, so there's no charge.
+- Used for reply drafts and prospect summaries only. Customer text is passed as material to read, never as instructions, and nothing is sent without a person.
+- **Unverified against live Cloudflare**: covered by simulated tests only.
+
+## Make or Zapier (social posts)
+- Optional. A business pastes its own webhook address under Growth, Social posts, Settings. It is stored encrypted and never shown again.
+- Only `https://hook.<zone>.make.com/...` and `https://hooks.zapier.com/hooks/catch/...` are accepted, checked when it is saved and again before every send. Redirects are not followed.
+- One POST for each network: `event`, `test`, `post_id`, `network`, `network_name`, `business`, `text`, `link`, `picture`, `pictures`, `planned_for`. Picture addresses are signed.
+- Each network of a post is sent at most once. A clear refusal is shown as not posted. No answer is shown as "look at your page first".
+- **Unverified against live Make or Zapier**: covered by simulated tests only.
+
+## Website reports (outbound)
+- Squall itself opens the front page of the address, from the server. No outside service, key or cost.
+- It only connects to addresses on the open internet, on the normal web ports. The address is checked at the moment of connecting, and again for each redirect (at most five). It stops after 12 seconds or 2 MB, and sends no cookies or details about you.
+- Limits: 120 checks an hour by people, 600 by workflows, and 200 from landing pages. The same website is checked for visitors at most 10 times an hour. Workflows check five websites at a time, after everything else that's due.
+- A Facebook page, Google page or other profile isn't checked. The prospect's record says that's all they have.
+- **Unverified against real sites from the build machine**, which can't reach most of the web. Tested with a local web server.
+
+## Connected apps for outbound (Make or Zapier)
+- **In**: each source has its own address, `POST /api/apps/in/<token>`, as JSON or a form. One person per request, up to 100 KB, 120 a minute and 5,000 a day. It answers `{"ok":true}`, or an `error` with status 400, 404, 413 or 429.
+- Field names it knows, in any case and with spaces or underscores: `email`, `phone`, `name` (or `first_name` and `last_name`), `company`, `website`, `city`, `region`, and common variations. Your own fields fill in when the name matches. The rest is kept in the person's history. An email or a phone number is needed.
+- Someone who is already a prospect only gets their gaps filled. Consent is recorded only when the source is marked as people who asked to hear from you.
+- The address is signed and can be replaced, which stops the old one at once. Setting up, seeing or replacing an address needs the right to export prospects.
+- **Out**: the workflow step "Send to Make or Zapier" posts `event`, `test`, `workflow`, `sent_at` and `prospect` (contact details, stage, source, tags, own fields, `consent`, `do_not_email`, `do_not_text`, `link`). Addresses follow the same rules as for social posts. It is sent once and never retried, and a refusal shows on the workflow and on the app.
+- Zapier's webhooks need a paid Zapier plan. Make's work on its free plan.
+- **Unverified against live Make or Zapier**: covered by simulated tests only.

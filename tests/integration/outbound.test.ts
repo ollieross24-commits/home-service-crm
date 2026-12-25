@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { systemDb } from "@/server/db/client";
-import { organizations, outboundProspects, platformStaff, tasks } from "@/server/db/schema";
+import { organizations, outboundDeals, outboundProspects, platformStaff, tasks } from "@/server/db/schema";
 import { setupOrganization } from "@/server/domain/organizations";
-import { addProspect, dialerQueue, importProspects, logCall, outboundHome, setProspectDnc } from "@/server/domain/outbound";
+import { bringIn } from "../support/import";
+import { addProspect, dialerQueue, logCall, outboundHome, setProspectDnc } from "@/server/domain/outbound";
 import { setSmsProviderForTests, type SmsProvider } from "@/server/integrations/sms";
 import { actorFor, createOrgWithOwner, createUser } from "../support/factories";
 
@@ -50,9 +51,9 @@ describe("outbound agency", () => {
   it("a full dialer session: import, call, callback task, do-not-call, and no message is ever sent", async () => {
     setSmsProviderForTests(fake);
     const a = await agency();
-    const csv = "Company,Contact,Phone,City,Province\nIsland HVAC,Dana Smith,902-555-0142,Charlottetown,PE\nMaple Roofing,Lee Wong,902-555-0143,Summerside,PE\nIsland HVAC again,Dana,(902) 555-0142,Charlottetown,PE\n,Nobody,9025550199,x,PE\n";
-    const imp = await importProspects.orThrow(a.actor, { csv });
-    expect(imp).toEqual({ added: 2, duplicates: 1, skipped: 1 });
+    const csv = "Company,Contact,Phone,City,Province\nIsland HVAC,Dana Smith,902-555-0142,Charlottetown,PE\nMaple Roofing,Lee Wong,902-555-0143,Summerside,PE\nIsland HVAC again,Dana,(902) 555-0142,Charlottetown,PE\n,,9025550199,x,PE\n";
+    const { counts } = await bringIn(a.actor, csv);
+    expect(counts).toMatchObject({ rows: 4, added: 2, already: 1, unnamed: 1 });
 
     const queue = await dialerQueue(a.actor);
     expect(queue).toHaveLength(2);
@@ -75,7 +76,9 @@ describe("outbound agency", () => {
     const after = await systemDb().select().from(tasks).where(and(eq(tasks.organizationId, a.organizationId), eq(tasks.entityId, first.id)));
     expect(after.every((t) => t.completedAt)).toBe(true);
     const [p1] = await systemDb().select().from(outboundProspects).where(eq(outboundProspects.id, first.id));
-    expect(p1).toMatchObject({ stage: "meeting", monthlyCents: 50000, setupFeeCents: 150000, attempts: 2 });
+    expect(p1).toMatchObject({ stage: "meeting", attempts: 2 });
+    const [deal] = await systemDb().select().from(outboundDeals).where(eq(outboundDeals.prospectId, first.id));
+    expect(deal).toMatchObject({ status: "open", monthlyCents: 50000, setupFeeCents: 150000 });
 
     // do not call blocks everything
     await logCall.orThrow(a.actor, { prospectId: second.id, outcome: "dnc" } as never);

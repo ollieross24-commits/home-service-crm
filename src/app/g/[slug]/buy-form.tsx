@@ -4,6 +4,7 @@ import { Gift, Mail, Phone, Truck } from "lucide-react";
 import { Alert } from "@/components/ui/misc";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody } from "@/components/ui/card";
+import { EmailInput } from "@/components/email-input";
 import { Field } from "@/components/ui/field";
 import { Input, Textarea } from "@/components/ui/input";
 import { CertificateSide, type CertificateView } from "@/components/gift-certificates/certificate-art";
@@ -102,19 +103,19 @@ export function BuyForm({ slug, org, open, cfg, embed, preview }: { slug: string
               <CertificateSide side="front" c={view} />
             </div>
           )}
-          {cfg.intro && <p className="text-[14px] text-muted-foreground">{cfg.intro}</p>}
+          {cfg.intro && <p className="text-body text-muted-foreground">{cfg.intro}</p>}
           {error && <Alert tone="danger">{error}</Alert>}
           <Card>
             <CardBody className="space-y-3">
-              <h2 className="text-[15px] font-semibold">Amount</h2>
+              <h2 className="text-lead font-semibold">Amount</h2>
               <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Amount">
                 {cfg.amounts.map((a) => (
-                  <button key={a} type="button" role="radio" aria-checked={picked === a} onClick={() => setPicked(a)} className={cn("min-w-20 rounded-lg border px-4 py-2.5 text-[15px] font-medium", picked === a ? "border-primary bg-primary/10 text-primary" : "border-border hover:bg-surface-2")}>
+                  <button key={a} type="button" role="radio" aria-checked={picked === a} onClick={() => setPicked(a)} className={cn("min-w-20 rounded-lg border px-4 py-2.5 text-lead font-medium", picked === a ? "border-primary bg-primary/10 text-primary" : "border-border hover:bg-surface-2")}>
                     {formatMoney(a * 100, org.currency, { showCents: false })}
                   </button>
                 ))}
                 {cfg.allowCustom && (
-                  <button type="button" role="radio" aria-checked={picked === "custom"} onClick={() => setPicked("custom")} className={cn("rounded-lg border px-4 py-2.5 text-[15px] font-medium", picked === "custom" ? "border-primary bg-primary/10 text-primary" : "border-border hover:bg-surface-2")}>
+                  <button type="button" role="radio" aria-checked={picked === "custom"} onClick={() => setPicked("custom")} className={cn("rounded-lg border px-4 py-2.5 text-lead font-medium", picked === "custom" ? "border-primary bg-primary/10 text-primary" : "border-border hover:bg-surface-2")}>
                     Other amount
                   </button>
                 )}
@@ -129,7 +130,7 @@ export function BuyForm({ slug, org, open, cfg, embed, preview }: { slug: string
 
           <Card>
             <CardBody className="space-y-3">
-              <h2 className="text-[15px] font-semibold">Who is it for?</h2>
+              <h2 className="text-lead font-semibold">Who is it for?</h2>
               <div className="grid gap-3 sm:grid-cols-2">
                 <Field label="Their name" htmlFor="gto">
                   <Input id="gto" value={f.toName} onChange={set("toName")} placeholder="Optional" />
@@ -142,7 +143,7 @@ export function BuyForm({ slug, org, open, cfg, embed, preview }: { slug: string
                 <Textarea id="gmsg" rows={2} maxLength={300} value={f.message} onChange={set("message")} placeholder="Happy birthday!" />
               </Field>
               <Field label="Email it straight to them" htmlFor="grec" hint="Optional. We send them the certificate too." error={err("recipientEmail")}>
-                <Input id="grec" type="email" value={f.recipientEmail} onChange={set("recipientEmail")} placeholder="their@email.com" />
+                <EmailInput id="grec" value={f.recipientEmail} onChange={set("recipientEmail")} placeholder="their@email.com" />
               </Field>
             </CardBody>
           </Card>
@@ -150,19 +151,19 @@ export function BuyForm({ slug, org, open, cfg, embed, preview }: { slug: string
           {cfg.shippingEnabled && (
             <Card>
               <CardBody className="space-y-3">
-                <h2 className="text-[15px] font-semibold">How should it arrive?</h2>
+                <h2 className="text-lead font-semibold">How should it arrive?</h2>
                 <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Delivery">
                   <button type="button" role="radio" aria-checked={delivery === "digital"} onClick={() => setDelivery("digital")} className={cn("rounded-lg border p-3 text-left", delivery === "digital" ? "border-primary bg-primary/10" : "border-border hover:bg-surface-2")}>
                     <span className="flex items-center gap-2 font-medium">
                       <Mail className="size-4" /> Email
                     </span>
-                    <span className="mt-0.5 block text-[13px] text-muted-foreground">Digital copy right away, plus a version to print. Free.</span>
+                    <span className="mt-0.5 block text-small text-muted-foreground">Digital copy right away, plus a version to print. Free.</span>
                   </button>
                   <button type="button" role="radio" aria-checked={delivery === "shipped"} onClick={() => setDelivery("shipped")} className={cn("rounded-lg border p-3 text-left", delivery === "shipped" ? "border-primary bg-primary/10" : "border-border hover:bg-surface-2")}>
                     <span className="flex items-center gap-2 font-medium">
                       <Truck className="size-4" /> Mail me a printed one
                     </span>
-                    <span className="mt-0.5 block text-[13px] text-muted-foreground">+ {money(Math.round(cfg.shippingDollars * 100))}. You still get the digital copy now.</span>
+                    <span className="mt-0.5 block text-small text-muted-foreground">+ {money(Math.round(cfg.shippingDollars * 100))}. You still get the digital copy now.</span>
                   </button>
                 </div>
                 {delivery === "shipped" && (
@@ -196,16 +197,16 @@ export function BuyForm({ slug, org, open, cfg, embed, preview }: { slug: string
 
           <Card>
             <CardBody className="space-y-3">
-              <h2 className="text-[15px] font-semibold">Your details</h2>
+              <h2 className="text-lead font-semibold">Your details</h2>
               <div className="grid gap-3 sm:grid-cols-2">
                 <Field label="Your name" htmlFor="bn" error={err("buyerName")}>
                   <Input id="bn" value={f.buyerName} onChange={set("buyerName")} autoComplete="name" required />
                 </Field>
                 <Field label="Your email" htmlFor="be" hint="Your receipt and the printable certificate go here." error={err("buyerEmail")}>
-                  <Input id="be" type="email" value={f.buyerEmail} onChange={set("buyerEmail")} autoComplete="email" required />
+                  <EmailInput id="be" value={f.buyerEmail} onChange={set("buyerEmail")} autoComplete="email" required />
                 </Field>
               </div>
-              <dl className="space-y-1 border-t border-border pt-3 text-[14px]">
+              <dl className="space-y-1 border-t border-border pt-3 text-body">
                 <div className="flex justify-between">
                   <dt>Gift certificate</dt>
                   <dd className="tabular">{validAmount ? money(valueCents) : "—"}</dd>
@@ -216,7 +217,7 @@ export function BuyForm({ slug, org, open, cfg, embed, preview }: { slug: string
                     <dd className="tabular">{money(shipCents)}</dd>
                   </div>
                 )}
-                <div className="flex justify-between text-[16px] font-semibold">
+                <div className="flex justify-between text-title font-semibold">
                   <dt>Total</dt>
                   <dd className="tabular">{validAmount ? money(valueCents + shipCents) : "—"}</dd>
                 </div>
@@ -224,7 +225,7 @@ export function BuyForm({ slug, org, open, cfg, embed, preview }: { slug: string
               <Button type="submit" size="lg" className="w-full" loading={pending} disabled={!validAmount}>
                 Pay {validAmount ? money(valueCents + shipCents) : ""} by card
               </Button>
-              <p className="text-center text-[12.5px] text-muted-foreground">Secure payment by Stripe. No expiry date. Not redeemable for cash.</p>
+              <p className="text-center text-small text-muted-foreground">Secure payment by Stripe. No expiry date. Not redeemable for cash.</p>
             </CardBody>
           </Card>
         </form>

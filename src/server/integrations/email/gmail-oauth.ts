@@ -75,7 +75,7 @@ export async function disconnectGmail(organizationId: string) {
 }
 
 export type GmailAttachment = { filename: string; content: Buffer; contentType: string };
-export type GmailMessage = { from: string; to: string; subject: string; html: string; text?: string; replyTo?: string; attachments?: GmailAttachment[] };
+export type GmailMessage = { from: string; to: string; subject: string; html: string; text?: string; replyTo?: string; headers?: Record<string, string>; attachments?: GmailAttachment[] };
 
 /** Sends one email through the business's Gmail. Marks the connection for reconnecting if Google refuses the token. */
 export async function sendViaGmail(organizationId: string, refreshToken: string, email: string, m: GmailMessage) {
@@ -89,12 +89,12 @@ export async function sendViaGmail(organizationId: string, refreshToken: string,
     }
     throw e;
   }
-  const raw = await new MailComposer({ from: m.from, to: m.to, subject: m.subject, html: m.html, text: m.text, replyTo: m.replyTo, attachments: m.attachments }).compile().build();
-  const res = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/messages/send", {
-    method: "POST",
-    headers: { authorization: `Bearer ${access}`, "content-type": "application/json" },
-    body: JSON.stringify({ raw: raw.toString("base64url") }),
-  });
+  const raw = await new MailComposer({ from: m.from, to: m.to, subject: m.subject, html: m.html, text: m.text, replyTo: m.replyTo, headers: m.headers, attachments: m.attachments }).compile().build();
+  // Google wants bigger ones, with files on them, through its upload address and as they are.
+  const res =
+    raw.byteLength > 1024 * 1024
+      ? await fetch("https://gmail.googleapis.com/upload/gmail/v1/users/me/messages/send?uploadType=media", { method: "POST", headers: { authorization: `Bearer ${access}`, "content-type": "message/rfc822" }, body: raw as unknown as BodyInit })
+      : await fetch("https://gmail.googleapis.com/gmail/v1/users/me/messages/send", { method: "POST", headers: { authorization: `Bearer ${access}`, "content-type": "application/json" }, body: JSON.stringify({ raw: raw.toString("base64url") }) });
   const json = (await res.json().catch(() => ({}))) as { id?: string; error?: { message?: string } };
   if (!res.ok) throw new Error(json.error?.message ?? `Gmail said ${res.status}`);
   return json.id ?? null;

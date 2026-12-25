@@ -36,7 +36,7 @@ export function CalendarCard({ initialUrl, technician }: { initialUrl: string | 
         description={technician ? "See your booked jobs in Google, Apple or Outlook Calendar. New and moved jobs update on their own." : "See booked jobs in Google, Apple or Outlook Calendar. New and moved jobs update on their own."}
         actions={<CalendarSync className="size-5 text-muted-foreground" aria-hidden />}
       />
-      <CardBody className="space-y-3 text-[13.5px]">
+      <CardBody className="space-y-3 text-body">
         {url ? (
           <>
             <CopyField label="Calendar link" value={url} />

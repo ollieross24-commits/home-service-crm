@@ -14,7 +14,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
   return (
     <InboxShell actor={actor} filter={filter} q={sp.q}>
       <div className="flex flex-1 items-center justify-center">
-        <EmptyState icon={<MessageSquare />} title="Pick a conversation" description="Texts from customers show up here as they arrive." />
+        <EmptyState icon={<MessageSquare />} title="Pick a conversation" description="Texts and website chats show up here as they arrive." />
       </div>
     </InboxShell>
   );

@@ -16,7 +16,7 @@ export default async function BatchInvoicePage() {
     <>
       <Link
         href="/invoices"
-        className="mb-2 inline-flex items-center gap-1 text-[13px] text-muted-foreground hover:text-foreground"
+        className="mb-2 inline-flex items-center gap-1 text-small text-muted-foreground hover:text-foreground"
       >
         <ChevronLeft className="size-4" aria-hidden /> Invoices
       </Link>

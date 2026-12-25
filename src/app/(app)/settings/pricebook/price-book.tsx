@@ -60,12 +60,12 @@ export function PriceBook({ services, categories, canEdit }: { services: Service
                     {sv.name}
                     {!sv.active && <Badge>Hidden</Badge>}
                   </span>
-                  {sv.description && <p className="max-w-md truncate text-[12.5px] text-muted-foreground">{sv.description}</p>}
+                  {sv.description && <p className="max-w-md truncate text-small text-muted-foreground">{sv.description}</p>}
                 </TD>
                 <TD className="hidden text-muted-foreground md:table-cell">{sv.categoryName ?? "—"}</TD>
                 <TD className="text-right tabular">
                   {sv.defaultPriceCents ? formatMoney(sv.defaultPriceCents) : <span className="text-muted-foreground">Quote</span>}
-                  <span className="block text-[11.5px] text-muted-foreground">{UNITS[sv.unit]}</span>
+                  <span className="block text-caption text-muted-foreground">{UNITS[sv.unit]}</span>
                 </TD>
                 <TD className="hidden text-right tabular text-muted-foreground sm:table-cell">{sv.defaultDurationMinutes} min</TD>
                 <TD>
@@ -111,7 +111,7 @@ export function PriceBook({ services, categories, canEdit }: { services: Service
                 </div>
                 <div className="flex gap-6">
                   <input type="hidden" name="taxable" value="on" />
-                  <label className="flex items-center gap-2 text-[13.5px]">
+                  <label className="flex items-center gap-2 text-body">
                     <Checkbox name="active" defaultChecked={s?.active ?? true} /> Available
                   </label>
                 </div>

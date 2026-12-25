@@ -110,14 +110,14 @@ export default async function PlansPage({
             }
             aria-current={tab === t.key ? "page" : undefined}
             className={cn(
-              "flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13.5px] font-medium",
+              "flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-body font-medium",
               tab === t.key
                 ? "bg-primary-soft text-foreground"
                 : "text-muted-foreground hover:text-foreground",
             )}
           >
             {t.label}
-            <span className="text-[12px] text-subtle-foreground tabular">
+            <span className="text-caption text-muted-foreground tabular">
               {t.n}
             </span>
           </Link>
@@ -199,7 +199,7 @@ export default async function PlansPage({
       <Card className="mb-5">
         <CardHeader title="Renewals, next 60 days" />
         {a.renewals60.length === 0 ? (
-          <CardBody className="pt-0 text-[13.5px] text-muted-foreground">
+          <CardBody className="text-body text-muted-foreground">
             No plans end in the next 60 days.
           </CardBody>
         ) : (
@@ -208,7 +208,7 @@ export default async function PlansPage({
               <li key={r.id}>
                 <Link
                   href={`/service-plans/${r.id}`}
-                  className="flex items-center gap-3 px-5 py-2.5 text-[13.5px] hover:bg-surface-2/60"
+                  className="flex items-center gap-3 px-5 py-2.5 text-body hover:bg-surface-2/60"
                 >
                   <span className="min-w-0 flex-1 truncate font-medium">
                     {r.name}
@@ -257,7 +257,7 @@ export default async function PlansPage({
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <p className="truncate font-semibold">{t.name}</p>
-                    <p className="text-[12.5px] text-muted-foreground">
+                    <p className="text-small text-muted-foreground">
                       {t.frequency === "custom"
                         ? `Every ${t.customEvery} ${t.customUnit}`
                         : FREQUENCY_LABEL[t.frequency as Frequency]}{" "}
@@ -265,20 +265,20 @@ export default async function PlansPage({
                     </p>
                   </div>
                   <p className="text-right">
-                    <span className="block text-[17px] font-semibold tabular">
+                    <span className="block text-heading font-semibold tabular">
                       {formatMoney(t.annualCents, cur, { showCents: false })}
                     </span>
-                    <span className="text-[12px] text-muted-foreground">
+                    <span className="text-caption text-muted-foreground">
                       a year
                     </span>
                   </p>
                 </div>
                 {t.description && (
-                  <p className="mt-2 text-[13px] text-muted-foreground">
+                  <p className="mt-2 text-small text-muted-foreground">
                     {t.description}
                   </p>
                 )}
-                <p className="mt-2 text-[12.5px] text-subtle-foreground">
+                <p className="mt-2 text-small text-subtle-foreground">
                   {t.items.map((i) => i.name).join(", ")} ·{" "}
                   {formatMoney(t.perVisitCents, cur)} a visit
                 </p>
@@ -315,7 +315,7 @@ export default async function PlansPage({
                 className="min-w-52 flex-1 sm:max-w-xs"
               />
             </Suspense>
-            <span className="ml-auto text-[12.5px] text-muted-foreground">
+            <span className="ml-auto text-small text-muted-foreground">
               {rows.length} {rows.length === 1 ? "plan" : "plans"}
             </span>
           </div>
@@ -355,7 +355,7 @@ export default async function PlansPage({
                           >
                             {r.plan.name}
                           </Link>
-                          <p className="text-[12.5px] text-muted-foreground">
+                          <p className="text-small text-muted-foreground">
                             {r.plan.frequency === "custom"
                               ? `Every ${r.plan.customEvery} ${r.plan.customUnit}`
                               : FREQUENCY_LABEL[r.plan.frequency as Frequency]}
@@ -383,7 +383,7 @@ export default async function PlansPage({
                                   style={{ width: `${(done / total) * 100}%` }}
                                 />
                               </div>
-                              <span className="text-[12px] text-muted-foreground tabular">
+                              <span className="text-caption text-muted-foreground tabular">
                                 {done} of {total} visits
                               </span>
                             </div>
@@ -416,9 +416,9 @@ function Kpi({
 }) {
   return (
     <div className="border-b border-r border-border px-4 py-3 last:border-r-0">
-      <p className="text-[12px] text-muted-foreground">{label}</p>
-      <p className="mt-0.5 text-[20px] font-semibold tabular">{value}</p>
-      <p className="text-[12px] text-subtle-foreground">{sub}</p>
+      <p className="text-caption text-muted-foreground">{label}</p>
+      <p className="mt-0.5 text-page font-semibold tabular">{value}</p>
+      <p className="text-caption text-subtle-foreground">{sub}</p>
     </div>
   );
 }

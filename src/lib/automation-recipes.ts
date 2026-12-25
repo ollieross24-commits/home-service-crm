@@ -1,3 +1,5 @@
+import { ASK_EMAIL, ASK_SUBJECT, ASK_TEXT } from "@/lib/reviews";
+
 /** The fixed set of automations a business can turn on. Shared by the server engine and the settings screen. */
 export type RecipeKey = "review_request" | "appointment_reminder" | "invoice_overdue" | "estimate_follow_up" | "new_lead_reply";
 
@@ -38,9 +40,9 @@ export const RECIPES: Recipe[] = [
     timing: "after",
     defaultOffsetMinutes: 3 * 60,
     defaultChannel: "sms_then_email",
-    sms: "Hi {first_name}, thanks for choosing {company}! If you were happy with the work, would you leave us a quick review? {review_link}",
-    emailSubject: "How did we do, {first_name}?",
-    email: "Hi {first_name},\n\nThanks for choosing {company}. If you were happy with the work, a quick review would mean a lot to us:\n\n{review_link}\n\nThank you!\n{company}",
+    sms: ASK_TEXT,
+    emailSubject: ASK_SUBJECT,
+    email: ASK_EMAIL,
     promotional: true,
     fields: ["first_name", "company", "review_link", "job_number"],
   },

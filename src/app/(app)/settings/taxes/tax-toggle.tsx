@@ -11,7 +11,7 @@ export function TaxToggle({ on, canEdit }: { on: boolean; canEdit: boolean }) {
   return (
     <Card>
       <CardHeader title="Tax" description="Tax filing and rules are up to you. The app only adds a 15% tax line when you want it." />
-      <CardBody className="space-y-2 text-[14px]">
+      <CardBody className="space-y-2 text-body">
         <label className="flex items-center gap-3">
           <Switch
             checked={value}
@@ -27,7 +27,7 @@ export function TaxToggle({ on, canEdit }: { on: boolean; canEdit: boolean }) {
           />
           Add 15% tax to new estimates, invoices, jobs and plans
         </label>
-        <p className="text-[13px] text-muted-foreground">You can still switch tax on or off on any single estimate or invoice.</p>
+        <p className="text-small text-muted-foreground">You can still switch tax on or off on any single estimate or invoice.</p>
       </CardBody>
     </Card>
   );

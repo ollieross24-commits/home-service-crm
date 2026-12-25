@@ -38,7 +38,7 @@ export function WxIcon({ kind, className, plain }: { kind: WxKind; className?: s
 /** Chip and row colours for a verdict. "ok" stays quiet. */
 export const WX_TONE: Record<WxLevel, string> = {
   ok: "border border-border bg-surface-2 text-muted-foreground",
-  watch: "bg-warning-soft text-[color:oklch(0.5_0.12_60)] dark:text-warning",
+  watch: "bg-warning-soft text-warning-text",
   bad: "bg-danger-soft text-danger",
 };
 
@@ -68,7 +68,7 @@ export function WxChip({ view, label, small, className }: { view: WxView; label?
       title={words}
       className={cn(
         "inline-flex shrink-0 items-center rounded-full font-medium whitespace-nowrap",
-        small ? "h-[18px] gap-0.5 px-1.5 text-[11px]" : "h-[22px] gap-1 px-2 text-[12px]",
+        small ? "h-[18px] gap-0.5 px-1.5 text-micro" : "h-[22px] gap-1 px-2 text-caption",
         WX_TONE[view.verdict.level],
         className,
       )}
@@ -117,7 +117,7 @@ export function WxWarning({ view, className, children }: { view: WxView; classNa
   if (view.verdict.level === "ok") return null;
   const bad = view.verdict.level === "bad";
   return (
-    <div role={bad ? "alert" : undefined} className={cn("flex items-start gap-2 rounded-md px-3 py-2 text-[13px]", WX_TONE[view.verdict.level], "border-0", className)}>
+    <div role={bad ? "alert" : undefined} className={cn("flex items-start gap-2 rounded-md px-3 py-2 text-small", WX_TONE[view.verdict.level], "border-0", className)}>
       <WxIcon kind={view.summary.sky.kind} plain className="mt-0.5" />
       <div className="min-w-0 flex-1">
         <p className="font-medium">{bad ? "Probably not a good time to work outside" : "Weather to keep an eye on"}</p>
@@ -131,7 +131,7 @@ export function WxWarning({ view, className, children }: { view: WxView; classNa
 /** MET Norway's forecasts are free to use with credit (CC BY 4.0). */
 export function WxCredit({ className }: { className?: string }) {
   return (
-    <a href="https://www.met.no/en" target="_blank" rel="noreferrer" className={cn("text-[11.5px] text-muted-foreground hover:underline", className)}>
+    <a href="https://www.met.no/en" target="_blank" rel="noreferrer" className={cn("text-caption text-muted-foreground hover:underline", className)}>
       Forecast by MET Norway
     </a>
   );

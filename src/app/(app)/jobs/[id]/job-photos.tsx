@@ -58,10 +58,10 @@ export function JobPhotos({
         </div>
       )}
       {photos.length === 0 && (
-        <p className="text-[13.5px] text-muted-foreground">No photos yet.</p>
+        <p className="text-body text-muted-foreground">No photos yet.</p>
       )}
       {photos.some((p) => p.kind === "photo_before" || p.kind === "photo_after") && (
-        <p className="text-[12.5px] text-muted-foreground">
+        <p className="text-small text-muted-foreground">
           Your customer sees the first before photo with the first after photo, and so on, on their job page and invoice.
         </p>
       )}
@@ -70,7 +70,7 @@ export function JobPhotos({
         if (!list.length) return null;
         return (
           <div key={g.key}>
-            <p className="mb-1.5 text-[12.5px] font-medium text-muted-foreground">
+            <p className="mb-1.5 text-small font-medium text-muted-foreground">
               {g.label}
             </p>
             <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">

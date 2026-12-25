@@ -89,7 +89,7 @@ export function RevenuePanel({ initial, forecast, tz, currency, canSetGoal }: { 
   const noun = PERIODS.find((p) => p.key === panel.period)!.noun;
 
   return (
-    <section aria-label="Money" className={cn("money-panel overflow-hidden rounded-[20px] border border-border bg-surface", pending && "opacity-80")}>
+    <section aria-label="Money" className={cn("overflow-hidden rounded-xl border border-border bg-surface", pending && "opacity-80")}>
       {/* What to look at: every measure with its total, plus the forecast. Scrolls sideways on a phone. */}
       <div className="flex gap-1.5 overflow-x-auto border-b border-border p-2 [scrollbar-width:none]" role="tablist" aria-label="Measure">
         {METRICS.map((x) => {
@@ -101,7 +101,7 @@ export function RevenuePanel({ initial, forecast, tz, currency, canSetGoal }: { 
           );
         })}
         {forecast && (
-          <MetricTab selected={metric === "forecast"} onSelect={() => setMetric("forecast")} label="Next 12 months" accent>
+          <MetricTab selected={metric === "forecast"} onSelect={() => setMetric("forecast")} label="Next 12 months">
             {forecast.status === "ready" ? shortMoney(forecast.total.expected, currency) : <span className="inline-flex items-center gap-1 text-muted-foreground"><Lock className="size-3" aria-hidden /> Soon</span>}
           </MetricTab>
         )}
@@ -120,7 +120,7 @@ export function RevenuePanel({ initial, forecast, tz, currency, canSetGoal }: { 
                   role="tab"
                   aria-selected={panel.period === p.key}
                   onClick={() => load(p.key, 0)}
-                  className={cn("rounded-md px-3 py-1 text-[12.5px] font-medium transition-colors", panel.period === p.key ? "bg-surface text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}
+                  className={cn("rounded-md px-3 py-1 text-small font-medium transition-colors", panel.period === p.key ? "bg-surface text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}
                 >
                   {p.label}
                 </button>
@@ -130,7 +130,7 @@ export function RevenuePanel({ initial, forecast, tz, currency, canSetGoal }: { 
               <button type="button" aria-label={`Previous ${noun}`} onClick={() => load(panel.period, panel.offset + 1)} className="flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-surface-2 hover:text-foreground">
                 <ChevronLeft className="size-4" />
               </button>
-              <span className="min-w-0 px-1 text-center text-[12.5px] font-medium tabular">{rangeLabel(panel, tz)}</span>
+              <span className="min-w-0 px-1 text-center text-small font-medium tabular">{rangeLabel(panel, tz)}</span>
               <button type="button" aria-label={`Next ${noun}`} disabled={panel.offset === 0} onClick={() => load(panel.period, panel.offset - 1)} className="flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-surface-2 hover:text-foreground disabled:opacity-30">
                 <ChevronRight className="size-4" />
               </button>
@@ -143,7 +143,7 @@ export function RevenuePanel({ initial, forecast, tz, currency, canSetGoal }: { 
   );
 }
 
-function MetricTab({ selected, onSelect, label, accent, children }: { selected: boolean; onSelect: () => void; label: string; accent?: boolean; children: ReactNode }) {
+function MetricTab({ selected, onSelect, label, children }: { selected: boolean; onSelect: () => void; label: string; children: ReactNode }) {
   return (
     <button
       type="button"
@@ -152,12 +152,11 @@ function MetricTab({ selected, onSelect, label, accent, children }: { selected: 
       onClick={onSelect}
       className={cn(
         "shrink-0 rounded-xl px-3.5 py-2 text-left transition-colors",
-        selected ? "bg-foreground text-background" : "hover:bg-surface-2",
-        accent && !selected && "bg-primary-soft/60",
+        selected ? "bg-primary-soft" : "hover:bg-surface-2",
       )}
     >
-      <span className={cn("block text-[12px] font-medium", selected ? "opacity-75" : "text-muted-foreground")}>{label}</span>
-      <span className="block text-[15px] font-semibold tabular">{children}</span>
+      <span className={cn("block text-caption font-medium", selected ? "text-primary" : "text-muted-foreground")}>{label}</span>
+      <span className="block text-lead font-semibold tabular">{children}</span>
     </button>
   );
 }
@@ -176,13 +175,13 @@ function MeasureView({ panel, metric, noun, currency, canSetGoal, onGoalSaved }:
     <>
       <div className="grid gap-5 px-4 pt-4 sm:px-6 lg:grid-cols-[minmax(0,1fr)_auto]">
         <div>
-          <p className="text-[13px] text-muted-foreground">
+          <p className="text-small text-muted-foreground">
             {m.label} <span className="text-subtle-foreground">· {m.help}</span>
           </p>
           <p className="money-figure mt-1 tabular" aria-live="polite">
             {formatMoney(shown, currency)}
           </p>
-          <p className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] text-muted-foreground">
+          <p className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-small text-muted-foreground">
             {change !== null && (
               <span className={cn("inline-flex items-center gap-1 font-semibold", good ? "text-success" : "text-danger")}>
                 {change >= 0 ? <TrendingUp className="size-4" aria-hidden /> : <TrendingDown className="size-4" aria-hidden />}
@@ -296,7 +295,7 @@ function LineChart({
     <div>
       <div className={cn("relative touch-pan-y", height)} onPointerMove={empty ? undefined : onMove} onPointerLeave={() => setHover(null)} aria-hidden={ariaHidden}>
         {empty ? (
-          <p className="absolute inset-0 flex items-center justify-center rounded-xl border border-dashed border-border text-[13.5px] text-muted-foreground">{empty}</p>
+          <p className="absolute inset-0 flex items-center justify-center rounded-xl border border-dashed border-border text-body text-muted-foreground">{empty}</p>
         ) : (
           <>
             <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible text-primary">
@@ -337,7 +336,7 @@ function LineChart({
               })}
             </svg>
             {visibleRules.map((r) => (
-              <span key={r.y} className={cn("pointer-events-none absolute right-0 -translate-y-full pb-0.5 text-[11px] font-medium tabular", r.tone === "done" ? "text-success" : r.tone === "next" ? "text-warning" : "text-subtle-foreground")} style={{ top: `${(y(r.y) / H) * 100}%` }}>
+              <span key={r.y} className={cn("pointer-events-none absolute right-0 -translate-y-full pb-0.5 text-micro font-medium tabular", r.tone === "done" ? "text-success" : r.tone === "next" ? "text-warning-text" : "text-subtle-foreground")} style={{ top: `${(y(r.y) / H) * 100}%` }}>
                 {r.label}
               </span>
             ))}
@@ -349,7 +348,7 @@ function LineChart({
                 <span className="pointer-events-none absolute inset-y-0 w-px bg-border-strong" style={{ left: `${(x(hover) / W) * 100}%` }} />
                 <span className="pointer-events-none absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-surface bg-primary shadow" style={{ left: `${(x(hover) / W) * 100}%`, top: `${(y(hv) / H) * 100}%` }} />
                 <div
-                  className={cn("pointer-events-none absolute top-0 z-10 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-[12.5px] shadow-md", hover > n / 2 ? "-translate-x-full -ml-2" : "ml-2")}
+                  className={cn("pointer-events-none absolute top-0 z-10 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-small shadow-md", hover > n / 2 ? "-translate-x-full -ml-2" : "ml-2")}
                   style={{ left: `${(x(hover) / W) * 100}%` }}
                 >
                   <p className="text-muted-foreground">{tip(hover).title}</p>
@@ -364,7 +363,7 @@ function LineChart({
           </>
         )}
       </div>
-      <div className="relative mt-1.5 h-4 text-[11px] text-subtle-foreground" aria-hidden>
+      <div className="relative mt-1.5 h-4 text-micro text-subtle-foreground" aria-hidden>
         {labels.map((l, i) =>
           l ? (
             <span key={i} className={cn("absolute whitespace-nowrap", i === 0 ? "" : i === n - 1 ? "-translate-x-full" : "-translate-x-1/2")} style={{ left: `${(x(i) / W) * 100}%` }}>
@@ -391,8 +390,8 @@ function ForecastView({ f, currency }: { f: RevenueForecast; currency: string })
           <Lock className="size-5" aria-hidden />
         </span>
         <div>
-          <h3 className="text-[16px] font-semibold">Your 1-year forecast unlocks after {f.monthsNeed} full months of finished jobs</h3>
-          <p className="mt-1 max-w-prose text-[13.5px] text-muted-foreground">
+          <h3 className="text-title font-semibold">Your 1-year forecast unlocks after {f.monthsNeed} full months of finished jobs</h3>
+          <p className="mt-1 max-w-prose text-body text-muted-foreground">
             It learns how fast you&apos;re growing, spots the revenue walls ahead (like needing a helper, then a crew), and shows when you&apos;re likely to break each one. Then the goal is to beat it.
           </p>
         </div>
@@ -400,7 +399,7 @@ function ForecastView({ f, currency }: { f: RevenueForecast; currency: string })
           <div className="h-2 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-valuemin={0} aria-valuemax={f.monthsNeed} aria-valuenow={f.monthsHave} aria-label="Months of history">
             <div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
           </div>
-          <p className="mt-1.5 text-[12.5px] text-muted-foreground">
+          <p className="mt-1.5 text-small text-muted-foreground">
             {f.firstSale ? `${f.monthsHave} of ${f.monthsNeed} months so far` : "Starts counting from your first finished job"}
           </p>
         </div>
@@ -435,11 +434,11 @@ function ForecastView({ f, currency }: { f: RevenueForecast; currency: string })
     <>
       <div className="grid gap-5 px-4 pt-4 sm:px-6 lg:grid-cols-[minmax(0,1fr)_280px]">
         <div>
-          <p className="text-[13px] text-muted-foreground">
+          <p className="text-small text-muted-foreground">
             Expected revenue · {monthName(f.months[0].key)} to {monthName(f.months[f.months.length - 1].key)}
           </p>
           <p className="money-figure mt-1 tabular">{formatMoney(f.total.expected, currency, { showCents: false })}</p>
-          <p className="mt-2 text-[13px] text-muted-foreground">
+          <p className="mt-2 text-small text-muted-foreground">
             Likely between {shortMoney(f.total.low, currency)} and {shortMoney(f.total.high, currency)}
             {vsLast !== null && (
               <>
@@ -452,12 +451,12 @@ function ForecastView({ f, currency }: { f: RevenueForecast; currency: string })
               </>
             )}
           </p>
-          <p className="mt-1 text-[13px] text-muted-foreground">
+          <p className="mt-1 text-small text-muted-foreground">
             {f.growth >= 0.003 ? `Growing about ${(f.growth * 100).toFixed(1)}% a month` : f.growth <= -0.003 ? `Shrinking about ${(Math.abs(f.growth) * 100).toFixed(1)}% a month` : "Holding steady"}
             {f.seasonal ? ", with your busy and slow seasons built in" : ""}.
             {f.newPlansCents > 0 && ` Includes ${shortMoney(f.newPlansCents, currency)} from service plans you'll sign at your current pace.`}
           </p>
-          <p className="mt-1 text-[13px] text-muted-foreground">
+          <p className="mt-1 text-small text-muted-foreground">
             {planned || closedCount
               ? [planned ? `${planned} planned change${planned === 1 ? "" : "s"}` : null, closedCount ? `closed ${closedCount} month${closedCount === 1 ? "" : "s"}` : null].filter(Boolean).join(" and ") + " included. "
               : "Planning a hire or closing for winter? "}
@@ -488,7 +487,7 @@ function ForecastView({ f, currency }: { f: RevenueForecast; currency: string })
                 : { title: `${monthName(labels[i], { month: "long", year: "numeric" })} · expected`, lines: [formatMoney(expected[i] ?? 0, currency, { showCents: false }), `${shortMoney(low[i] ?? 0, currency)} – ${shortMoney(high[i] ?? 0, currency)}`, ...(f.months[i - n]?.changes ?? [])] }
           }
         />
-        <p className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-[11.5px] text-muted-foreground">
+        <p className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-caption text-muted-foreground">
           <span className="inline-flex items-center gap-1.5"><span className="h-0.5 w-4 rounded bg-primary" aria-hidden />Real</span>
           <span className="inline-flex items-center gap-1.5"><span className="h-0 w-4 border-t-2 border-dashed border-primary" aria-hidden />Expected</span>
           <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-4 rounded-sm bg-primary/15" aria-hidden />Likely range</span>
@@ -509,8 +508,8 @@ function ForecastView({ f, currency }: { f: RevenueForecast; currency: string })
 
       {/* The walls: the monthly revenue levels where service businesses stall until they add people. */}
       <div className="mt-4 border-t border-border px-4 py-4 sm:px-6">
-        <h3 className="text-[13.5px] font-semibold">Revenue walls</h3>
-        <p className="mt-0.5 text-[12.5px] text-muted-foreground">
+        <h3 className="text-body font-semibold">Revenue walls</h3>
+        <p className="mt-0.5 text-small text-muted-foreground">
           Growth usually stalls just under each one, then takes off once you push past it.{" "}
           <Link href="/settings/growth" className="font-medium text-primary underline-offset-4 hover:underline">
             Plan your goal
@@ -522,14 +521,14 @@ function ForecastView({ f, currency }: { f: RevenueForecast; currency: string })
               <span className={cn("grid size-8 shrink-0 place-items-center rounded-full", b.status === "broken" ? "bg-success-soft text-success" : b.status === "next" ? "bg-warning-soft text-warning" : "bg-surface-2 text-subtle-foreground")}>
                 {b.status === "broken" ? <Check className="size-4" aria-hidden /> : <Flag className="size-4" aria-hidden />}
               </span>
-              <span className="min-w-0 text-[13px]">
+              <span className="min-w-0 text-small">
                 <span className="block font-semibold tabular">{shortMoney(b.cents, currency)} a month</span>
                 <span className="block text-muted-foreground">{b.label}</span>
-                <span className={cn("mt-0.5 block text-[12.5px] font-medium", b.status === "broken" ? "text-success" : b.status === "next" ? "text-warning" : "text-subtle-foreground")}>
+                <span className={cn("mt-0.5 block text-small font-medium", b.status === "broken" ? "text-success" : b.status === "next" ? "text-warning-text" : "text-subtle-foreground")}>
                   {b.status === "broken" ? `Broken in ${monthName(b.brokenIn!, { month: "long", year: "numeric" })}` : b.expectedIn === f.months[0].key ? "Breaking through it now. Hold it for three months to make it stick." : b.expectedIn ? `Expected to break in ${monthName(b.expectedIn, { month: "long", year: "numeric" })}` : b.status === "next" ? "Your next wall. Not reached this year at your current pace." : "Further out"}
                 </span>
                 {b.status === "next" && (
-                  <span className="mt-1 block text-[12.5px]">
+                  <span className="mt-1 block text-small">
                     To break it: {b.how.slice(0, 2).map((x) => x.charAt(0).toLowerCase() + x.slice(1)).join("; ")}.
                   </span>
                 )}
@@ -538,7 +537,7 @@ function ForecastView({ f, currency }: { f: RevenueForecast; currency: string })
           ))}
         </ol>
         {next && !next.expectedIn && f.growth > 0 && (
-          <p className="mt-3 text-[12.5px] text-muted-foreground">Beating your forecast month after month is how you pull the {shortMoney(next.cents, currency)} wall into this year.</p>
+          <p className="mt-3 text-small text-muted-foreground">Beating your forecast month after month is how you pull the {shortMoney(next.cents, currency)} wall into this year.</p>
         )}
       </div>
     </>
@@ -551,19 +550,19 @@ function BeatIt({ pace, month, currency }: { pace: NonNullable<RevenueForecast["
   const ahead = Math.round(pace.ahead * 100);
   return (
     <div className="self-start rounded-2xl border border-border bg-surface-2/50 p-3.5">
-      <p className="flex items-center gap-1.5 text-[13px] font-semibold">
+      <p className="flex items-center gap-1.5 text-small font-semibold">
         <Target className="size-4 text-primary" aria-hidden /> Beat your forecast
       </p>
-      <p className="mt-1 text-[12.5px] text-muted-foreground">
+      <p className="mt-1 text-small text-muted-foreground">
         {monthName(month, { month: "long" })} is expected to bring in {formatMoney(pace.expected, currency, { showCents: false })}.
       </p>
       <div className="mt-2.5 h-2 overflow-hidden rounded-full bg-surface" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label="This month against the forecast">
         <div className={cn("goal-fill h-full rounded-full", pace.beaten ? "bg-success" : "bg-primary")} style={{ width: `${pct}%` }} />
       </div>
-      <p className="mt-2 text-[12.5px]">
+      <p className="mt-2 text-small">
         <span className="font-semibold tabular">{formatMoney(pace.soFar, currency, { showCents: false })}</span> <span className="text-muted-foreground">so far</span>
       </p>
-      <p className={cn("mt-0.5 text-[12.5px] font-medium", pace.early && !pace.beaten ? "text-muted-foreground" : pace.beaten || ahead >= 0 ? "text-success" : "text-danger")}>
+      <p className={cn("mt-0.5 text-small font-medium", pace.early && !pace.beaten ? "text-muted-foreground" : pace.beaten || ahead >= 0 ? "text-success" : "text-danger")}>
         {pace.beaten ? "Forecast beaten. Everything from here is extra." : pace.early ? `${pct}% of the way there. Too early in the month to call the pace.` : ahead >= 0 ? `On pace for ${shortMoney(pace.pace, currency)}, ${ahead}% ahead` : `On pace for ${shortMoney(pace.pace, currency)}, ${Math.abs(ahead)}% behind`}
       </p>
     </div>
@@ -587,12 +586,12 @@ function Goal({ goal, currency, canSet, onSaved }: { goal: Panel["goal"]; curren
   if (editing || (!goal && canSet)) {
     return editing ? (
       <form action={save} className="self-start rounded-2xl border border-border bg-surface-2/50 p-3 lg:w-64">
-        <label htmlFor="goal" className="text-[13px] font-medium">
+        <label htmlFor="goal" className="text-small font-medium">
           Monthly revenue goal
         </label>
         <div className="mt-2 flex gap-2">
-          <input id="goal" name="goal" type="number" min={0} step={100} defaultValue={goal ? goal.cents / 100 : ""} placeholder="10000" className="h-9 w-full rounded-md border border-border bg-surface px-2.5 text-[14px] tabular" autoFocus />
-          <button disabled={pending} className="h-9 rounded-md bg-primary px-3 text-[13px] font-medium text-primary-foreground">
+          <input id="goal" name="goal" type="number" min={0} step={100} defaultValue={goal ? goal.cents / 100 : ""} placeholder="10000" className="h-9 w-full rounded-md border border-border bg-surface px-2.5 text-body tabular" autoFocus />
+          <button disabled={pending} className="h-9 rounded-md bg-primary px-3 text-small font-medium text-primary-foreground">
             Save
           </button>
         </div>
@@ -600,7 +599,7 @@ function Goal({ goal, currency, canSet, onSaved }: { goal: Panel["goal"]; curren
     ) : (
       <button type="button" onClick={() => setEditing(true)} className="flex items-center gap-3 self-start rounded-2xl border border-dashed border-border-strong p-3 text-left hover:bg-surface-2/60 lg:w-64">
         <Target className="size-5 text-primary" aria-hidden />
-        <span className="text-[13px]">
+        <span className="text-small">
           <span className="block font-medium">Set a monthly goal</span>
           <span className="text-muted-foreground">Watch the ring fill as jobs finish.</span>
         </span>
@@ -617,12 +616,12 @@ function Goal({ goal, currency, canSet, onSaved }: { goal: Panel["goal"]; curren
       <svg viewBox="0 0 64 64" className="size-16 shrink-0 -rotate-90" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label="Goal progress">
         <circle cx="32" cy="32" r={r} fill="none" strokeWidth="7" className="stroke-surface" />
         <circle cx="32" cy="32" r={r} fill="none" strokeWidth="7" strokeLinecap="round" className={cn("goal-ring", pct >= 100 ? "stroke-success" : "stroke-primary")} strokeDasharray={c} strokeDashoffset={c * (1 - pct / 100)} />
-        <text x="32" y="32" textAnchor="middle" dominantBaseline="central" className="rotate-90 fill-foreground text-[15px] font-semibold" style={{ transformOrigin: "32px 32px" }}>
+        <text x="32" y="32" textAnchor="middle" dominantBaseline="central" className="rotate-90 fill-foreground text-lead font-semibold" style={{ transformOrigin: "32px 32px" }}>
           {pct}%
         </text>
       </svg>
-      <div className="min-w-0 text-[12.5px]">
-        <p className="flex items-center gap-1 text-[13px] font-medium">
+      <div className="min-w-0 text-small">
+        <p className="flex items-center gap-1 text-small font-medium">
           This month&apos;s goal
           {canSet && (
             <button type="button" onClick={() => setEditing(true)} aria-label="Change goal" className="rounded p-1 text-muted-foreground hover:bg-surface">

@@ -383,3 +383,68 @@ Maps every requirement in the Master Build Prompt to a status. Statuses: Not sta
 | L6 | Lighting (P11) | Install/takedown pairing, light storage per house carried to next season, permanent systems with warranty | Tested |
 | N1 | Bins (P11) | Import pickup schedule (GeoJSON/CSV/ICS) or draw zones; holiday changes; clean date after pickup day; book from the list | Tested |
 | D1 | Detailing (P11) | Vehicles with size guessed from make/model; prices per size with step-up; condition extras; quote a vehicle; check-in checklist | Tested |
+| OB1 | Outbound (agency only) | Prospects: custom fields, tags, score, notes, to-dos, smart lists, bulk changes, merge, consent record | Tested |
+| OB2 | Outbound (agency only) | Pipelines with own stages, several deals per prospect, forecast | Tested |
+| OB3 | Outbound (agency only) | Email and text to one or many, templates, scheduling, tap counts, consent and quiet hours | Tested |
+| OB4 | Outbound (agency only) | Booking pages: hours, buffers, questions, reminders, move and cancel links, calendar file | Tested |
+| OB5 | Outbound (agency only) | Workflows: triggers, waits, checks, messages, tags, to-dos, ready-made ones | Tested |
+| OB6 | Outbound (agency only) | Landing pages and forms, embed code, ad and campaign tracking | Tested |
+| OB7 | Outbound (agency only) | Proposals: one-time and monthly prices, extras, online signing, customer and draft invoice | Tested |
+| OB8 | Outbound (agency only) | Reports: activity, funnel, sources, ads, team, messages, meetings, lost reasons | Tested |
+| OB9 | Outbound (agency only) | Client accounts: own plans and prices, templates, sign-up page, trials | Tested |
+| OB10 | Reviews | Star rating first, reasons and an alert below four stars, Google link always shown | Tested |
+| OB11 | Lead response | Missed call text back | Tested |
+| OB13 | Inbox | Chat button for the business's own website, answered from the Inbox | Tested |
+| OB14 | Clients | Affiliates: program, links, credit on forms, bookings and sign-ups, commission, refunds, payouts, private page | Tested (Stripe simulated) |
+| OB15 | Outbound | Courses: lessons, quizzes, timed opening, public sign-up, Training in client accounts, certificates, workflow triggers | Tested |
+| OB16 | Growth | Social posts: calendar, ideas, words per network, job photo before and afters, reminders, repeats, counted links, optional hand-off to Make or Zapier | Tested (Make and Zapier simulated) |
+| OB17 | Outbound (agency only) | Connected apps: private addresses for people coming in, a workflow step and trigger, Make and Zapier only for people going out | Tested (Make and Zapier simulated) |
+| OB18 | Outbound (agency only) | Split tests: two versions of a landing page, counts for each, a verdict, keep either one | Tested |
+| OB19 | Outbound (agency only) | Website reports: check a prospect's front page, a page to send them, talking points in the dialer, a visitor version, a workflow step and trigger | Tested |
+| OB20 | Outbound (agency only) | Forms in steps with follow-up questions that depend on earlier answers | Tested |
+| OB21 | Outbound (agency only) | Bulk emails with two subjects, half each, opens and taps side by side | Tested (email simulated) |
+| OB22 | Outbound (agency only) | Booking pages leave out times people are busy in their own Google, Apple or Outlook calendar | Tested (calendar files simulated) |
+| OB23 | Outbound (agency only) | Outbound report by email, every Monday or once a month, for each person who turns it on | Tested (email simulated) |
+| OB24 | Outbound (agency only) | Buttons in emails, a preview and a test to yourself, and a look with your logo for emails that go out by themselves | Tested (email simulated) |
+| OB25 | Outbound (agency only) | Workflows that start before or after a date, every year, or when a deal sits still, with steps for good hours, two groups, filling in a detail, closing a deal and starting another workflow | Tested |
+| OB26 | Reviews | Reviews on the business's own website: customers agree and can take it back, the business picks, average of every rating shown | Tested |
+| OB27 | Outbound | Group bookings: several people per time, places left on the page, one list per group, cancel or finish for everyone | Tested |
+| OB28 | Outbound (agency only) | Blog: posts from an outline, now or on a date, pictures and videos, topics, a form or booking button after each post, RSS feed and sitemap | Tested |
+| OB29 | Outbound (agency only) | A discussion in each course: posts and replies, also about one lesson, a stranger's first post waits for an OK, pins, "This helped", replies by email only for people who ask | Tested (email simulated) |
+| OB30 | Outbound (agency only) | Shop: products, stock, shipping, tax and discount codes, a shop page and a Buy section on landing pages, card payment, an order page that hands over links, courses and booking pages, paid invoices, follow-up for people who leave | Tested (Stripe and email simulated) |
+| OB31 | Outbound (agency only) | Paid bookings: a price, tax and cancel terms on a booking page, the time held while somebody pays, receipt and paid invoice, late payments flagged, refunds by hand | Tested (Stripe and email simulated) |
+| OB32 | Outbound (agency only) | Subscriptions: products paid monthly or yearly, or in a fixed number of payments, with receipts, declined cards, changing the card or stopping from the order page, courses that close and reopen, a list with monthly income | Tested (Stripe and email simulated) |
+| OB33 | Outbound (agency only) | Meetings with several hosts: times when everybody is free, one meeting on the list, all of them alerted, paid holds, moves and cancellations for everybody | Tested (email simulated) |
+| OB34 | Outbound (agency only) | Ready-made emails and texts in every message box, with the booking page filled in; undo when one replaces your own words; save your own to use again | Tested |
+| OB35 | Outbound (agency only) | Files: photos and PDFs on a prospect, attached to an email, never without its file; trigger links that open a file until the link is deleted | Tested (email simulated) |
+| OB36 | Outbound (agency only) | Several people at one prospect: own number, email, consent and stops; switch the main contact; texts and stop links go by person; shown in the dialer, search and export; kept when prospects are merged | Tested (email and texts simulated) |
+| OB37 | Outbound (agency only) | Import a contact list with any columns: match them to fields, own fields and tags, skip or fill in people on file, keep people at one business together, undo; prospects in the top search | Tested |
+| OB38 | Outbound (agency only) | Email replies come in by themselves: shown on the prospect, workflows and notifications, out of office and unsubscribe understood, faked senders marked, answered counts in bulk results and reports | Tested (Resend simulated) |
+| OB39 | Outbound (agency only) | Who is waiting for an answer (texts, emails, website chat) on the home page, as a filter and in workflows; weekly and monthly goals for each person with progress | Tested |
+| OB40 | Outbound (agency only) | Hand new prospects to several people in turn, split a group evenly, change the owner; a switch so callers only see their own prospects, enforced in the database | Tested |
+| OB41 | Outbound (agency only) | Bulk emails, texts and adding to a workflow in batches, with the next and last batch shown | Tested |
+| OB42 | Outbound (agency only) | A home page each person arranges: cards, their order, smart lists as numbers, own meetings and to-dos | Tested |
+| OB43 | Website forms, Outbound forms | Open as a pop-up on any website: after a time, after scrolling, on leaving or from a button; not again after closing or sending | Tested |
+| OB44 | Outbound (agency only) | Saved details: words written once and used in messages, workflows, pages, scripts and proposals; can't be deleted while in use | Tested |
+| OB45 | Outbound (agency only) | Points for form answers and a workflow step that changes a score; only people with enough points go on to the booking page | Tested |
+| OB46 | Outbound (agency only) | Countdown to one real deadline on a landing page, with closing words when it's over; workflows that start when a score reaches a number | Tested |
+| OB47 | Outbound (agency only) | Workflow step that waits until something happens, with one branch for when it does and one for when the time is up | Tested |
+| OB48 | Outbound (agency only) | Public pages on the agency's own web address: written down, checked, used in links while it works, and closed to everything but those pages. Not tried with a real domain yet | Tested |
+| OB49 | Outbound (agency only) | Proposals that ask for a deposit, the whole one-time price or the first month by card right after signing, with the rest on an invoice. Not tried with real Stripe yet | Tested |
+| OB50 | Outbound (agency only) | Asking a prospect for an amount by link, paid once by card, with a receipt, an invoice, a reminder workflow and a way to cancel. Not tried with real Stripe yet | Tested |
+| OB51 | Outbound (agency only) | A picture library for pages, the blog, courses and the shop: upload several, search, reuse, see where each is used, and clear out the rest | Tested |
+| OB52 | Outbound (agency only) | Numbers for each landing page and form: sources, phone or computer, how far people get, the pages after it, and links that name their source | Tested |
+| OB53 | Outbound (agency only) | Pictures inside emails, from the library, with a link behind them if wanted, in single, bulk, saved and workflow emails | Tested, not with real mail apps |
+| OB54 | Outbound (agency only) | Quizzes: a result for each number of points, with its own button and tag, the points shown if wanted, and counts per result | Tested |
+| OB55 | Email (every business) | Emails that come back or get marked as spam: the address is stopped, shown on the customer or prospect, counted in results and reports, and can be tried again | Tested, not with real Resend |
+| OB56 | Email (every business) | Slips like gmial.com are caught while typing and before a bulk email, and an address whose domain takes no email is left out | Tested, not with real domain lookups |
+| OB57 | Inbox and notes (every business) | Notes inside a conversation that only the team sees, and @mentions with an alert in notes and team chat, only for people who can open the page | Tested |
+| OB58 | Settings, change history (every business) | Who added, changed, deleted or downloaded what, with old and new values, by person, kind, action and day, and per record; only for things somebody may open | Tested |
+| OB59 | Outbound, client page | One private link per client with proposals, payments, subscriptions, meetings, courses and shared files; sent, copied, replaced, turned off, or asked for again by a client who lost it | Tested |
+| OB60 | Outbound, files from clients | Ask a client for files by hand or from a workflow; they send PDFs and pictures from their page, kept with the prospect, with one alert per batch | Tested |
+| OB61 | Outbound, files in forms | A form question that takes up to five photos or PDFs, sent before the answers, kept with the prospect and never shown on a client page by itself; thrown out after a day when the form never came | Tested |
+| OB62 | Outbound, meetings and tasks that repeat | A series booked in one go with a preview of its dates, one email for all of them, and one or the rest moved or canceled; tasks for every business that make the next one when they are checked off | Tested |
+| OB63 | Outbound, product options | Sizes, colors and packages with their own price and stock, picked in the shop, on landing pages and in offers; stock that sold meanwhile survives a save | Tested (Stripe simulated) |
+| OB64 | Outbound, more workflow steps | Steps for a proposal, a payment, a course place, a meeting's result, stopping messages and taking away an owner; skipping ahead when something happens; nine more ways to start; {{proposal_link}} in messages | Tested (Stripe and Quo simulated) |
+| OB65 | Outbound, ad results | Which Google, Facebook and Instagram ad taps became leads, meetings, clients and purchases; a private file for Google Ads; sending to Meta with a test, retries and a shown problem | Tested (Google and Meta simulated) |
+| OB12 | AI drafts | Free reply drafts and prospect summaries through the business's own Cloudflare account | Tested |

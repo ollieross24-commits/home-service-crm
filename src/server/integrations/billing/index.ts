@@ -15,13 +15,25 @@ export type SubscriptionUpdate = {
   trialEnd: Date | null;
 };
 
-export type PaidInvoice = { id: string; customerId: string | null; amountCents: number; currency: string; paidAt: Date };
+export type PaidInvoice = {
+  id: string;
+  customerId: string | null;
+  amountCents: number;
+  currency: string;
+  paidAt: Date;
+  /** The part of amountCents that isn't tax. */
+  beforeTaxCents?: number;
+  /** Stripe's ids for the payments behind the invoice (only when asked for). A refund names one of these. */
+  paymentRefs?: string[];
+};
+/** Money that went back to a business: a refund, or a card dispute the platform lost. */
+export type MoneyBack = { paymentRef: string; cents: number };
 
 /** The platform charging businesses for the CRM (Stripe Billing on the platform's own account). */
 export interface BillingProvider {
   isConfigured(): boolean;
   ensureCustomer(org: { id: string; name: string; email: string | null; customerId: string | null }): Promise<string>;
-  createCheckout(o: { customerId: string; organizationId: string; trialEnd: Date | null; successUrl: string; cancelUrl: string; plan?: string; couponId?: string | null; extraBusinesses?: number }): Promise<string>;
+  createCheckout(o: { customerId: string; organizationId: string; trialEnd: Date | null; successUrl: string; cancelUrl: string; plan?: string; /** A client on an agency's own plan: this price instead of a Squall plan, plus a one-time setup fee. */ custom?: { name: string; cents: number; setupCents: number } | null; couponId?: string | null; extraBusinesses?: number }): Promise<string>;
   /**
    * Makes a percent-off coupon (for a number of months, or for good) and puts it on the running subscription if
    * there is one. Returns the coupon id so a later checkout can use it. percent null removes the discount.
@@ -34,9 +46,13 @@ export interface BillingProvider {
   setExtraBusinesses?(subscriptionId: string, quantity: number): Promise<void>;
   parseWebhook(raw: string, signature: string | null): SubscriptionUpdate | null | Promise<SubscriptionUpdate | null>;
   /** Paid subscription invoices since a date, newest first: what businesses actually paid Squall. */
-  listPaidInvoices?(since: Date): Promise<PaidInvoice[]>;
+  listPaidInvoices?(since: Date, o?: { payments?: boolean }): Promise<PaidInvoice[]>;
+  /** Refunds and lost disputes since a date, on any payment. */
+  listMoneyBack?(since: Date): Promise<MoneyBack[]>;
   /** Moves a running subscription to another plan (when the team grows or shrinks past a size). */
   changePlan?(subscriptionId: string, plan: string): Promise<boolean>;
+  /** Moves a running subscription onto a price of its own (a client on an agency's plan). */
+  changeCustomPlan?(subscriptionId: string, plan: { name: string; cents: number }): Promise<void>;
   /** Whether a subscription is set to stop at the end of its period, and when that period ends. */
   getSubscription?(subscriptionId: string): Promise<{ cancelAtPeriodEnd: boolean; periodEnd: Date | null }>;
   /** Stops (or keeps) a subscription renewing at the end of the period it's in. */
@@ -107,6 +123,8 @@ export async function setUpBilling(webhookUrl: string) {
 }
 
 const client = () => new Stripe(process.env.STRIPE_SECRET_KEY!);
+/** Stripe gives a linked record as its id, or whole when expanded. */
+const refId = (x: string | { id: string } | null | undefined) => (typeof x === "string" ? x : (x?.id ?? null));
 
 export const stripeBilling: BillingProvider = {
   isConfigured: () => Boolean(process.env.STRIPE_SECRET_KEY && process.env.STRIPE_BILLING_PRICE_ID && process.env.STRIPE_BILLING_WEBHOOK_SECRET),
@@ -133,7 +151,12 @@ export const stripeBilling: BillingProvider = {
       customer: o.customerId,
       client_reference_id: o.organizationId,
       line_items: [
-        { price: await priceId(o.plan), quantity: 1 },
+        ...(o.custom
+          ? [
+              { price_data: { currency: "cad", unit_amount: o.custom.cents, recurring: { interval: "month" as const }, product_data: { name: o.custom.name } }, quantity: 1 },
+              ...(o.custom.setupCents > 0 ? [{ price_data: { currency: "cad", unit_amount: o.custom.setupCents, product_data: { name: "Setup fee" } }, quantity: 1 }] : []),
+            ]
+          : [{ price: await priceId(o.plan), quantity: 1 }]),
         ...(o.extraBusinesses && process.env.STRIPE_BILLING_EXTRA_PRICE_ID ? [{ price: process.env.STRIPE_BILLING_EXTRA_PRICE_ID, quantity: o.extraBusinesses }] : []),
       ],
       subscription_data: { metadata: { organization_id: o.organizationId }, trial_end: trialEnd },
@@ -160,15 +183,35 @@ export const stripeBilling: BillingProvider = {
     if (o.subscriptionId) await c.subscriptions.update(o.subscriptionId, { discounts: [{ coupon: coupon.id }] });
     return coupon.id;
   },
-  async listPaidInvoices(since) {
+  async listPaidInvoices(since, o) {
     const out: PaidInvoice[] = [];
-    const list = client().invoices.list({ status: "paid", created: { gte: Math.floor(since.getTime() / 1000) }, limit: 100 });
+    const list = client().invoices.list({ status: "paid", created: { gte: Math.floor(since.getTime() / 1000) }, limit: 100, ...(o?.payments ? { expand: ["data.payments"] } : {}) });
     for await (const inv of list) {
       // Only subscription bills: the platform account can hold other payments too.
       const sub = (inv as unknown as { subscription?: unknown }).subscription ?? inv.parent?.subscription_details?.subscription;
-      if (!sub || inv.amount_paid <= 0) continue;
+      // Nor what an agency's own customers pay for something in its shop.
+      if (!sub || inv.amount_paid <= 0 || inv.parent?.subscription_details?.metadata?.squall === "shop") continue;
       const paidAt = inv.status_transitions?.paid_at ?? inv.created;
-      out.push({ id: inv.id!, customerId: typeof inv.customer === "string" ? inv.customer : (inv.customer?.id ?? null), amountCents: inv.amount_paid, currency: inv.currency, paidAt: new Date(paidAt * 1000) });
+      out.push({ id: inv.id!, customerId: typeof inv.customer === "string" ? inv.customer : (inv.customer?.id ?? null), amountCents: inv.amount_paid, currency: inv.currency, paidAt: new Date(paidAt * 1000),
+        // Paid in part from a credit balance: the tax is taken off in the same proportion.
+        beforeTaxCents: inv.total > 0 && inv.total_excluding_tax != null ? Math.round((inv.amount_paid * inv.total_excluding_tax) / inv.total) : inv.amount_paid,
+        paymentRefs: (inv.payments?.data ?? []).flatMap((p) => refId(p.payment.payment_intent) ?? refId(p.payment.charge) ?? []),
+      });
+      if (out.length >= 5000) break;
+    }
+    return out;
+  },
+  async listMoneyBack(since) {
+    const out: MoneyBack[] = [];
+    const created = { gte: Math.floor(since.getTime() / 1000) };
+    for await (const r of client().refunds.list({ created, limit: 100 })) {
+      const ref = refId(r.payment_intent) ?? refId(r.charge);
+      if (ref && (r.status === "succeeded" || r.status === "pending")) out.push({ paymentRef: ref, cents: r.amount });
+      if (out.length >= 5000) break;
+    }
+    for await (const d of client().disputes.list({ created, limit: 100 })) {
+      const ref = refId(d.payment_intent) ?? refId(d.charge);
+      if (ref && d.status === "lost") out.push({ paymentRef: ref, cents: d.amount });
       if (out.length >= 5000) break;
     }
     return out;
@@ -183,6 +226,15 @@ export const stripeBilling: BillingProvider = {
     if (!item || item.price.id === price) return false;
     await client().subscriptions.update(subscriptionId, { items: [{ id: item.id, price }], proration_behavior: "create_prorations" });
     return true;
+  },
+  async changeCustomPlan(subscriptionId, plan) {
+    const c = client();
+    const sub = await c.subscriptions.retrieve(subscriptionId);
+    // The plan line, not an extra-business line that may sit next to it.
+    const item = sub.items.data.find((i) => i.price.id !== process.env.STRIPE_BILLING_EXTRA_PRICE_ID);
+    if (!item) throw new Error("The subscription has no plan line");
+    const product = await c.products.create({ name: plan.name, metadata: { squall: "client_plan" } });
+    await c.subscriptions.update(subscriptionId, { items: [{ id: item.id, price_data: { currency: "cad", product: product.id, unit_amount: plan.cents, recurring: { interval: "month" } } }], proration_behavior: "none" });
   },
   async getSubscription(subscriptionId) {
     const sub = await client().subscriptions.retrieve(subscriptionId);
@@ -223,6 +275,7 @@ export const stripeBilling: BillingProvider = {
     const base = { eventId: e.id, type: e.type };
     if (e.type.startsWith("customer.subscription.")) {
       const sub = e.data.object as Stripe.Subscription;
+      if (sub.metadata?.squall === "shop") return null;
       const periodEnd = (sub as unknown as { current_period_end?: number }).current_period_end ?? sub.items?.data?.[0]?.current_period_end;
       return {
         ...base,
@@ -236,7 +289,7 @@ export const stripeBilling: BillingProvider = {
     }
     if (e.type === "checkout.session.completed") {
       const s = e.data.object as Stripe.Checkout.Session;
-      if (s.mode !== "subscription") return null;
+      if (s.mode !== "subscription" || s.metadata?.squall === "shop") return null;
       return { ...base, organizationId: s.client_reference_id ?? s.metadata?.organization_id ?? null, customerId: typeof s.customer === "string" ? s.customer : (s.customer?.id ?? null), subscriptionId: typeof s.subscription === "string" ? s.subscription : (s.subscription?.id ?? null), status: null, periodEnd: null, trialEnd: null };
     }
     return null;

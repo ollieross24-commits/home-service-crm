@@ -71,8 +71,8 @@ export function LogPanel({ prospectId, tz, disabled, onLogged }: { prospectId: s
             onClick={() => (INSTANT.includes(o) ? submit(o) : setPick(o))}
             className={cn("rounded-lg border px-3 py-2.5 text-left transition-[background-color,box-shadow] active:scale-[0.98] disabled:opacity-50", TONE[OUTCOME_INFO[o].tone], pick === o && "ring-2 ring-primary")}
           >
-            <span className="block text-[13.5px] font-medium">{OUTCOME_INFO[o].label}</span>
-            <span className="block text-[12px] text-muted-foreground">{OUTCOME_INFO[o].hint}</span>
+            <span className="block text-body font-medium">{OUTCOME_INFO[o].label}</span>
+            <span className="block text-caption text-muted-foreground">{OUTCOME_INFO[o].hint}</span>
           </button>
         ))}
       </div>
@@ -81,7 +81,7 @@ export function LogPanel({ prospectId, tz, disabled, onLogged }: { prospectId: s
       </Field>
       {pick === "callback" && (
         <div className="space-y-2 rounded-lg border border-border bg-surface-2/50 p-3">
-          <p className="text-[13px] font-medium">Call back when? (their local time)</p>
+          <p className="text-small font-medium">Call back when? (their local time)</p>
           <div className="flex flex-wrap gap-2">
             {chips.map((c) => (
               <Button key={c.label} type="button" size="sm" variant={when === c.iso ? "primary" : "secondary"} onClick={() => { setWhen(c.iso); setCustom(""); }}>
@@ -102,7 +102,7 @@ export function LogPanel({ prospectId, tz, disabled, onLogged }: { prospectId: s
       )}
       {pick === "meeting" && (
         <div className="grid grid-cols-2 gap-2 rounded-lg border border-border bg-surface-2/50 p-3">
-          <p className="col-span-2 text-[13px] font-medium">What might this be worth? (optional)</p>
+          <p className="col-span-2 text-small font-medium">What might this be worth? (optional)</p>
           <Field label="Setup fee" htmlFor="lp-setup">
             <Input id="lp-setup" inputMode="decimal" value={setup} onChange={(e) => setSetup(e.target.value)} placeholder="1500" />
           </Field>

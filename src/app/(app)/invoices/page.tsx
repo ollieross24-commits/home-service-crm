@@ -14,6 +14,7 @@ import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { InvoiceStatusBadge } from "@/components/crm/status";
 import { formatMoney } from "@/lib/money";
 import { fmtTz } from "@/lib/tz-input";
+import { formatDay } from "@/lib/dates";
 
 export const metadata: Metadata = { title: "Invoices" };
 
@@ -86,7 +87,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
                     </Link>
                   </TD>
                   <TD className="hidden text-muted-foreground sm:table-cell">{i.issuedAt ? fmtTz(i.issuedAt, actor.timezone, "MMM d, yyyy") : "—"}</TD>
-                  <TD className="hidden text-muted-foreground md:table-cell">{i.dueDate ?? "—"}</TD>
+                  <TD className="hidden text-muted-foreground md:table-cell">{formatDay(i.dueDate) ?? "—"}</TD>
                   <TD>
                     <InvoiceStatusBadge status={i.status} overdue={i.overdue} />
                   </TD>
@@ -107,9 +108,9 @@ function Kpi({ label, value, sub, href, danger }: { label: string; value: string
   return (
     <Link href={href}>
       <Card className="px-4 py-3 hover:border-border-strong">
-        <p className="text-[12px] font-medium text-muted-foreground">{label}</p>
-        <p className={`mt-1 text-[20px] font-semibold tabular ${danger ? "text-danger" : ""}`}>{value}</p>
-        {sub && <p className="text-[12px] text-subtle-foreground">{sub}</p>}
+        <p className="text-caption font-medium text-muted-foreground">{label}</p>
+        <p className={`mt-1 text-page font-semibold tabular ${danger ? "text-danger" : ""}`}>{value}</p>
+        {sub && <p className="text-caption text-subtle-foreground">{sub}</p>}
       </Card>
     </Link>
   );

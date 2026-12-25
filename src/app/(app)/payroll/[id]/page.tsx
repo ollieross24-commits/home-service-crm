@@ -4,8 +4,9 @@ import { requirePagePermission } from "@/server/auth/context";
 import { can } from "@/server/domain/_core/actor";
 import { getPayRun } from "@/server/domain/payroll";
 import { PageHeader } from "@/components/ui/misc";
-import { todayIso } from "@/lib/dates";
+import { todayIso, formatDayRange, formatDay } from "@/lib/dates";
 import { RunView } from "./run-view";
+import { codeWords } from "@/lib/code-words";
 
 export const metadata: Metadata = { title: "Pay run" };
 
@@ -18,7 +19,7 @@ export default async function PayRunPage({ params }: { params: Promise<{ id: str
   type Calc = { missingRules?: string[]; problems?: string[]; ruleSets?: string[] };
   return (
     <>
-      <PageHeader title={`Pay run ${d.run.periodStart} – ${d.run.periodEnd}`} description={`Pay date ${d.run.payDate} · ${d.run.frequency}${d.run.ruleSets.length ? ` · rates: ${d.run.ruleSets.join(", ")}` : ""}`} />
+      <PageHeader title={`Pay run ${formatDayRange(d.run.periodStart, d.run.periodEnd)}`} description={`Pay date ${formatDay(d.run.payDate)} · ${codeWords(d.run.frequency)}${d.run.ruleSets.length ? ` · rates: ${d.run.ruleSets.join(", ")}` : ""}`} />
       <RunView
         today={todayIso(actor.timezone)}
         run={{ id: d.run.id, status: d.run.status }}

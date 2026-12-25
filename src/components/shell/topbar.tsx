@@ -53,8 +53,7 @@ export function Topbar({
 
   return (
     <header className="topbar sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 px-3 sm:px-5 lg:h-[60px] lg:gap-4">
-
-      <div className="min-w-0 shrink lg:shrink-0">
+      <div className="min-w-0 shrink lg:max-w-52 lg:shrink-0">
         <BusinessSwitcher businesses={switcher.businesses} currentId={switcher.currentId} canAdd={switcher.canAdd} bar />
       </div>
       <TopNav groups={groups} quickActions={quickActions} />
@@ -62,11 +61,11 @@ export function Topbar({
       <button
         type="button"
         onClick={() => setPaletteOpen(true)}
-        className="hidden h-9 w-full max-w-md items-center gap-2 rounded-lg border sm:flex border-border bg-surface/70 px-3 text-[13.5px] text-subtle-foreground hover:border-border-strong lg:ml-auto lg:w-56 xl:w-72"
+        className="hidden h-9 w-full max-w-md items-center gap-2 rounded-lg border border-border bg-surface/70 px-3 text-body text-subtle-foreground hover:border-border-strong sm:flex lg:w-9 lg:shrink-0 lg:justify-center lg:px-0 xl:w-56 xl:justify-start xl:px-3 2xl:w-72"
       >
-        <Search className="size-4" />
-        <span className="flex-1 truncate text-left">Search customers, jobs…</span>
-        <span className="hidden sm:inline">
+        <Search className="size-4 shrink-0" aria-hidden />
+        <span className="flex-1 truncate text-left lg:sr-only xl:not-sr-only xl:flex-1 xl:truncate">Search customers, jobs…</span>
+        <span className="lg:hidden xl:inline">
           <Kbd>Ctrl K</Kbd>
         </span>
       </button>
@@ -75,7 +74,7 @@ export function Topbar({
       </button>
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} navItems={groups.flatMap((g) => g.items)} actions={quickActions} />
 
-      <div className="flex items-center gap-1.5 sm:ml-auto lg:ml-0">
+      <div className="flex shrink-0 items-center gap-1.5 sm:ml-auto lg:ml-0">
         {quickActions.length > 0 && (
           <Dropdown>
             <DropdownTrigger asChild>
@@ -108,9 +107,9 @@ export function Topbar({
           </DropdownTrigger>
           <DropdownContent className="w-60">
             <div className="px-2 py-2">
-              <p className="truncate text-[13.5px] font-medium">{user.name}</p>
-              <p className="truncate text-[12.5px] text-muted-foreground">{user.email}</p>
-              {roleName && <p className="mt-0.5 text-[12px] text-subtle-foreground">{roleName} · {orgName}</p>}
+              <p className="truncate text-body font-medium">{user.name}</p>
+              <p className="truncate text-small text-muted-foreground">{user.email}</p>
+              {roleName && <p className="mt-0.5 text-caption text-subtle-foreground">{roleName} · {orgName}</p>}
             </div>
             <DropdownSeparator />
             <DropdownItem asChild>

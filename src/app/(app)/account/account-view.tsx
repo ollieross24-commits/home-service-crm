@@ -127,8 +127,8 @@ export function AccountView({ name, email, sessions, currentToken: current }: { 
               <li key={s.id} className="flex items-center gap-3 px-5 py-3">
                 <Icon className="size-5 text-muted-foreground" />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-[13.5px]">{describeAgent(s.userAgent)}</p>
-                  <p className="text-[12.5px] text-muted-foreground">
+                  <p className="truncate text-body">{describeAgent(s.userAgent)}</p>
+                  <p className="text-small text-muted-foreground">
                     {s.ipAddress ?? "Unknown IP"} · active <TimeAgo date={s.updatedAt} />
                   </p>
                 </div>

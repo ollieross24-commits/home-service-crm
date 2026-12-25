@@ -10,6 +10,7 @@ import { Card } from "@/components/ui/card";
 import { EmptyState, PageHeader } from "@/components/ui/misc";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { fmtTz } from "@/lib/tz-input";
+import { codeWords } from "@/lib/code-words";
 
 export const metadata: Metadata = { title: "Marketing" };
 const TONE = { draft: undefined, scheduled: "primary", sending: "warning", sent: "success", cancelled: undefined } as const;
@@ -21,7 +22,7 @@ export default async function MarketingPage() {
     <>
       <PageHeader
         title="Marketing"
-        description="Text and email campaigns to your customers. Only people who opted in, or who bought from you in the last two years, are included — as Canada's anti-spam law (CASL) requires."
+        description="Text and email campaigns to your customers. Only people who opted in, or who bought from you in the last two years, are included, as Canada's anti-spam law (CASL) requires."
         actions={
           can(actor, "marketing.manage") && (
             <Link href="/marketing/new" className={buttonVariants()}>
@@ -55,7 +56,7 @@ export default async function MarketingPage() {
                   </TD>
                   <TD>{c.channel === "sms" ? "Text" : "Email"}</TD>
                   <TD>
-                    <Badge tone={TONE[c.status]}>{c.status}</Badge>
+                    <Badge tone={TONE[c.status]}>{codeWords(c.status)}</Badge>
                   </TD>
                   <TD className="text-right tabular">{c.status === "draft" || c.status === "scheduled" ? "—" : c.recipientCount}</TD>
                   <TD className="hidden text-right tabular sm:table-cell">

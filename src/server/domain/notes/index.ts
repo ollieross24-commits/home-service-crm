@@ -1,13 +1,16 @@
 import "server-only";
+import { TASK_EVERY_KEYS } from "@/lib/repeats";
+import { markTask, repeatFrom, stopTask } from "./repeat";
 import { z } from "zod";
 import { and, asc, desc, eq, isNull, lte, or, sql } from "drizzle-orm";
 import type { Permission } from "@/server/auth/permissions";
 import type { Tx } from "@/server/db/client";
-import { notes, tasks, user } from "@/server/db/schema";
+import { customers, estimates, jobAssignments, jobs, leads, notes, tasks, user } from "@/server/db/schema";
 import { defineCommand, query } from "../_core/command";
 import { assertCan, type Actor } from "../_core/actor";
 import { notFound } from "../_core/errors";
 import { optText, uuidOrNull } from "../_core/schemas";
+import { alertMentioned } from "../notifications/mentions";
 
 const ENTITY_EDIT: Record<string, Permission[]> = {
   customer: ["customers.edit"],
@@ -17,6 +20,28 @@ const ENTITY_EDIT: Record<string, Permission[]> = {
 };
 
 const entityType = z.enum(["customer", "lead", "job", "estimate"]);
+type Kind = z.output<typeof entityType>;
+
+/** What a note is about, and who may open that page. Null when it isn't one of this business's. */
+async function subject(tx: Tx, org: string, kind: Kind, id: string): Promise<{ about: string; link: string; opens: (m: { userId: string; may: (p: Permission) => boolean }) => boolean } | null> {
+  if (kind === "customer") {
+    const [c] = await tx.select({ name: customers.displayName }).from(customers).where(and(eq(customers.id, id), eq(customers.organizationId, org), isNull(customers.deletedAt)));
+    return c ? { about: c.name, link: `/customers/${id}`, opens: (m) => m.may("customers.view") } : null;
+  }
+  if (kind === "lead") {
+    const [l] = await tx.select({ name: leads.displayName }).from(leads).where(and(eq(leads.id, id), eq(leads.organizationId, org)));
+    return l ? { about: l.name, link: `/leads/${id}`, opens: (m) => m.may("leads.view") } : null;
+  }
+  if (kind === "estimate") {
+    const [e] = await tx.select({ number: estimates.number }).from(estimates).where(and(eq(estimates.id, id), eq(estimates.organizationId, org)));
+    return e ? { about: `estimate #${e.number}`, link: `/estimates/${id}`, opens: (m) => m.may("estimates.view") } : null;
+  }
+  const [j] = await tx.select({ number: jobs.number, sales: jobs.salespersonId, by: jobs.createdBy }).from(jobs).where(and(eq(jobs.id, id), eq(jobs.organizationId, org)));
+  if (!j) return null;
+  // The same rule as visibilityFilter in jobs: everything, or only the ones that are theirs.
+  const on = new Set((await tx.select({ u: jobAssignments.userId }).from(jobAssignments).where(and(eq(jobAssignments.jobId, id), eq(jobAssignments.active, true)))).map((a) => a.u));
+  return { about: `job #${j.number}`, link: `/jobs/${id}`, opens: (m) => m.may("jobs.view") || (m.may("jobs.view_assigned") && (on.has(m.userId) || j.sales === m.userId || j.by === m.userId)) };
+}
 
 export const addNote = defineCommand({
   name: "notes.add",
@@ -24,9 +49,11 @@ export const addNote = defineCommand({
   input: z.object({ entityType, entityId: z.uuid(), body: z.string().trim().min(1, "Write something").max(5000), pinned: z.boolean().default(false) }),
   run: async ({ tx, actor, emit }, input) => {
     assertCan(actor, ENTITY_EDIT[input.entityType]);
+    const s = await subject(tx, actor.organizationId, input.entityType, input.entityId);
+    if (!s) throw notFound("What the note is about");
     const [row] = await tx.insert(notes).values({ organizationId: actor.organizationId, ...input, authorId: actor.userId }).returning({ id: notes.id });
     await emit({ type: "note.added", entityType: input.entityType, entityId: input.entityId, payload: { noteId: row.id } });
-    return row;
+    return { ...row, missed: await alertMentioned(actor, input.body, s) };
   },
 });
 
@@ -79,11 +106,11 @@ export const taskInput = z.object({
 export const createTask = defineCommand({
   name: "tasks.create",
   permission: null,
-  input: taskInput.extend({ sourceKey: z.string().max(200).optional() }),
+  input: taskInput.extend({ sourceKey: z.string().max(200).optional(), repeat: z.enum(TASK_EVERY_KEYS).nullish() }),
   run: async ({ tx, actor, emit }, input) => {
     const [row] = await tx
       .insert(tasks)
-      .values({ organizationId: actor.organizationId, ...input, assigneeId: input.assigneeId ?? actor.userId, createdBy: actor.userId })
+      .values({ organizationId: actor.organizationId, ...input, repeat: repeatFrom(input.repeat, input.dueAt, actor.timezone), assigneeId: input.assigneeId ?? actor.userId, createdBy: actor.userId })
       .onConflictDoNothing({ target: [tasks.organizationId, tasks.sourceKey] })
       .returning({ id: tasks.id });
     if (row) await emit({ type: "task.created", entityType: "task", entityId: row.id, payload: { assigneeId: input.assigneeId ?? actor.userId, title: input.title } });
@@ -103,14 +130,19 @@ export const setTaskDone = defineCommand({
   name: "tasks.setDone",
   permission: null,
   input: z.object({ id: z.uuid(), done: z.boolean() }),
-  run: async ({ tx, actor }, input) => {
+  run: async ({ tx, actor, emit }, input) => {
     await assertMyTask(tx, actor, input.id);
-    const res = await tx
-      .update(tasks)
-      .set({ completedAt: input.done ? new Date() : null, completedBy: input.done ? actor.userId : null })
-      .where(and(eq(tasks.id, input.id), eq(tasks.organizationId, actor.organizationId)))
-      .returning({ id: tasks.id });
-    if (!res.length) throw notFound("Task");
+    if (!(await markTask({ tx, actor, emit }, input.id, input.done))) throw notFound("Task");
+  },
+});
+
+export const stopRepeating = defineCommand({
+  name: "tasks.stopRepeating",
+  permission: null,
+  input: z.object({ id: z.uuid() }),
+  run: async ({ tx, actor }, { id }) => {
+    await assertMyTask(tx, actor, id);
+    await stopTask(tx, actor, id);
   },
 });
 

@@ -15,10 +15,14 @@ export function DialogContent({
   children,
   className,
   size = "md",
+  onOpenAutoFocus,
+  onCloseAutoFocus,
   ...props
 }: ComponentProps<typeof D.Content> & { title: ReactNode; description?: ReactNode; size?: "sm" | "md" | "lg" | "xl" }) {
   const width = { sm: "sm:max-w-sm", md: "sm:max-w-lg", lg: "sm:max-w-2xl", xl: "sm:max-w-4xl" }[size];
   const close = useRef<HTMLButtonElement>(null);
+  /** Most dialogs here open without a DialogTrigger, so we remember what to go back to for people using a keyboard. */
+  const opener = useRef<Element | null>(null);
   const sheet = useSheetDrag<HTMLDivElement>(() => close.current?.click());
   return (
     <D.Portal>
@@ -33,6 +37,17 @@ export function DialogContent({
             width,
             className,
           )}
+          onOpenAutoFocus={(e) => {
+            opener.current = document.activeElement;
+            onOpenAutoFocus?.(e);
+          }}
+          onCloseAutoFocus={(e) => {
+            onCloseAutoFocus?.(e);
+            const back = opener.current;
+            if (e.defaultPrevented || !(back instanceof HTMLElement) || back === document.body || !back.isConnected) return;
+            e.preventDefault();
+            back.focus({ preventScroll: true });
+          }}
           {...props}
         >
         <div data-sheet-handle className="touch-none select-none pt-2 sm:hidden" aria-hidden>
@@ -40,8 +55,8 @@ export function DialogContent({
         </div>
         <div data-sheet-handle className="flex items-start justify-between gap-4 border-b border-border px-5 py-4 max-sm:touch-none max-sm:pt-2">
           <div>
-            <D.Title className="text-[15px] font-semibold">{title}</D.Title>
-            {description ? <D.Description className="mt-1 text-[13px] text-muted-foreground">{description}</D.Description> : <D.Description className="sr-only">{typeof title === "string" ? title : "Dialog"}</D.Description>}
+            <D.Title className="text-lead font-semibold">{title}</D.Title>
+            {description ? <D.Description className="mt-1 text-small text-muted-foreground">{description}</D.Description> : <D.Description className="sr-only">{typeof title === "string" ? title : "Dialog"}</D.Description>}
           </div>
           <D.Close ref={close} className="-m-2 grid size-11 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-surface-2 hover:text-foreground sm:size-9" aria-label="Close">
             <X className="size-[18px]" />
@@ -60,7 +75,7 @@ export function DialogBody({ className, ...props }: ComponentProps<"div">) {
 
 export function DialogFooter({ className, ...props }: ComponentProps<"div">) {
   // Stays pinned to the bottom of a long form so the main action is always in reach.
-  return <div className={cn("sticky bottom-0 z-10 flex items-center justify-end gap-2 border-t border-border bg-surface px-5 py-3", className)} {...props} />;
+  return <div className={cn("sticky bottom-0 z-10 flex items-center justify-end gap-2 border-t border-border bg-surface px-5 py-3 sm:rounded-b-xl", className)} {...props} />;
 }
 
 export function Sheet({ children, ...props }: ComponentProps<typeof D.Root>) {
@@ -79,7 +94,7 @@ export function SheetContent({ title, children, side = "right", className }: { t
         )}
       >
         <div className="flex items-center justify-between border-b border-border px-4 py-3">
-          <D.Title className="text-[15px] font-semibold">{title}</D.Title>
+          <D.Title className="text-lead font-semibold">{title}</D.Title>
           <D.Description className="sr-only">{typeof title === "string" ? title : "Panel"}</D.Description>
           <D.Close className="rounded p-1 text-muted-foreground hover:bg-surface-2" aria-label="Close">
             <X className="size-4" />

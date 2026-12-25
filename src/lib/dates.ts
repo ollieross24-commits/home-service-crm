@@ -37,3 +37,24 @@ export function timeRangeInTz(start: Date | string | number, end: Date | string 
   const same = formatInTz(start, tz, "a") === formatInTz(end, tz, "a");
   return `${formatInTz(start, tz, same ? "h:mm" : "h:mm a")} – ${formatInTz(end, tz, "h:mm a")}`;
 }
+
+/** "2027-01-08" as "Jan 8, 2027". Anything that isn't a plain calendar date comes back as it was. */
+export function formatDay(day: string): string;
+export function formatDay(day: string | null | undefined): string | null;
+export function formatDay(day: string | null | undefined) {
+  if (!isIsoDay(day)) return day ?? null;
+  const [y, m, d] = day.split("-").map(Number);
+  return format(new Date(y, m - 1, d), "MMM d, yyyy");
+}
+
+/** "Jan 1 – 14, 2027", with the month or year repeated only when it changes. */
+export function formatDayRange(from: string, to: string) {
+  if (!isIsoDay(from) || !isIsoDay(to)) return `${from} – ${to}`;
+  if (from === to) return formatDay(from);
+  const [y, m, d] = from.split("-").map(Number);
+  const start = new Date(y, m - 1, d);
+  const end = formatDay(to);
+  if (from.slice(0, 4) !== to.slice(0, 4)) return `${formatDay(from)} – ${end}`;
+  if (from.slice(0, 7) !== to.slice(0, 7)) return `${format(start, "MMM d")} – ${end}`;
+  return `${format(start, "MMM d")} – ${end.replace(/^\w+ /, "")}`;
+}

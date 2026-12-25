@@ -155,7 +155,7 @@ export function AddressField({
                     e.preventDefault();
                     choose(p);
                   }}
-                  className={cn("flex cursor-pointer items-start gap-2 px-3 py-2 text-[13.5px]", i === active ? "bg-primary-soft" : "hover:bg-surface-2")}
+                  className={cn("flex cursor-pointer items-start gap-2 px-3 py-2 text-body", i === active ? "bg-primary-soft" : "hover:bg-surface-2")}
                 >
                   <MapPin className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
                   {p.label}
@@ -166,7 +166,7 @@ export function AddressField({
         </div>
       </Field>
 
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px]">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-small">
         <button type="button" onClick={() => setPicker(true)} className="inline-flex items-center gap-1 font-medium text-primary hover:underline">
           <MapPin className="size-3.5" aria-hidden /> Pick on map
         </button>

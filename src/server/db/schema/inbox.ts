@@ -4,6 +4,7 @@ import { id, softDelete, timestamps, tstz } from "./_helpers";
 import { organizations } from "./core";
 import { user } from "./auth";
 import { customers, leads } from "./crm";
+import { outboundProspects } from "./outbound";
 import type { ChatCard } from "@/lib/chat-cards";
 
 const org = () =>
@@ -30,7 +31,10 @@ export const messagingNumbers = pgTable(
 
 export const conversationStatus = pgEnum("conversation_status", ["open", "closed"]);
 
-/** One SMS thread per outside phone number per organization. */
+/**
+ * One thread per outside person: a text thread per phone number, or a chat from the business's website
+ * (channel "web", where contact_phone is only a made-up unique value and nobody has proved who they are).
+ */
 export const conversations = pgTable(
   "conversations",
   {
@@ -41,15 +45,24 @@ export const conversations = pgTable(
     contactName: text("contact_name"),
     customerId: uuid("customer_id").references(() => customers.id, { onDelete: "set null" }),
     leadId: uuid("lead_id").references(() => leads.id, { onDelete: "set null" }),
+    prospectId: uuid("prospect_id").references(() => outboundProspects.id, { onDelete: "set null" }),
     numberId: uuid("number_id").references(() => messagingNumbers.id, { onDelete: "set null" }),
     assignedTo: uuid("assigned_to").references(() => user.id, { onDelete: "set null" }),
     status: conversationStatus("status").notNull().default("open"),
     unreadCount: integer("unread_count").notNull().default(0),
     lastMessageAt: tstz("last_message_at"),
     lastMessagePreview: text("last_message_preview"),
+    /** Website chats: a hash of the secret the visitor's browser holds, and what they typed about themselves. */
+    visitorKey: text("visitor_key"),
+    visitorEmail: text("visitor_email"),
+    visitorPhone: text("visitor_phone"), // 10 digits
+    /** They asked for answers by text when they've left the page. */
+    visitorTextOk: boolean("visitor_text_ok").notNull().default(false),
+    visitorPage: text("visitor_page"),
+    visitorSeenAt: tstz("visitor_seen_at"),
     ...timestamps(),
   },
-  (t) => [uniqueIndex("conversations_org_channel_phone_uq").on(t.organizationId, t.channel, t.contactPhone), index("conversations_org_last_idx").on(t.organizationId, t.lastMessageAt)],
+  (t) => [uniqueIndex("conversations_org_channel_phone_uq").on(t.organizationId, t.channel, t.contactPhone), index("conversations_org_last_idx").on(t.organizationId, t.lastMessageAt), index("conversations_prospect_idx").on(t.prospectId), uniqueIndex("conversations_visitor_key_uq").on(t.visitorKey)],
 );
 
 export const messageDirection = pgEnum("message_direction", ["inbound", "outbound"]);
@@ -80,6 +93,25 @@ export const messages = pgTable(
     index("messages_conversation_idx").on(t.conversationId, t.createdAt),
     uniqueIndex("messages_provider_id_uq").on(t.provider, t.providerMessageId).where(sql`provider_message_id is not null`),
   ],
+);
+
+/**
+ * What the team writes to each other inside a conversation. Kept apart from the messages on purpose, so a note can
+ * never be sent, shown to a visitor, put into a reply the AI drafts or counted as an answer.
+ */
+export const conversationNotes = pgTable(
+  "conversation_notes",
+  {
+    id: id(),
+    organizationId: org(),
+    conversationId: uuid("conversation_id")
+      .notNull()
+      .references(() => conversations.id, { onDelete: "cascade" }),
+    userId: uuid("user_id").references(() => user.id, { onDelete: "set null" }),
+    body: text("body").notNull(),
+    createdAt: tstz("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("conversation_notes_conversation_idx").on(t.conversationId, t.createdAt)],
 );
 
 /** Saved replies for the inbox. */

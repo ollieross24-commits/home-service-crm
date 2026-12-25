@@ -102,8 +102,8 @@ function ImportDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o:
             </Alert>
           ) : (
             <>
-              <input ref={fileRef} type="file" accept=".csv,text/csv" className="block w-full text-[13.5px] file:mr-3 file:rounded-md file:border file:border-border-strong file:bg-surface file:px-3 file:py-1.5" aria-label="CSV file" />
-              <label className="flex items-center gap-2 text-[13.5px]">
+              <input ref={fileRef} type="file" accept=".csv,text/csv" className="block w-full text-body file:mr-3 file:rounded-md file:border file:border-border-strong file:bg-surface file:px-3 file:py-1.5" aria-label="CSV file" />
+              <label className="flex items-center gap-2 text-body">
                 <Checkbox checked={allowDup} onCheckedChange={(v) => setAllowDup(v === true)} /> Import duplicates too
               </label>
             </>
@@ -185,11 +185,11 @@ export function LeadsBoard({ stages, leads, canEdit }: { stages: Stage[]; leads:
             className={cn("flex w-72 shrink-0 flex-col rounded-lg border border-border bg-surface-2/60", dragOver === s.id && "border-primary bg-primary-soft/40")}
           >
             <header className="flex items-center justify-between px-3 py-2.5">
-              <span className="flex items-center gap-2 text-[13.5px] font-semibold">
+              <span className="flex items-center gap-2 text-body font-semibold">
                 <Dot color={s.color} /> {s.name}
                 <span className="font-normal text-muted-foreground">{items.length}</span>
               </span>
-              {value > 0 && <span className="text-[12px] tabular text-muted-foreground">{formatMoney(value, "CAD", { showCents: false })}</span>}
+              {value > 0 && <span className="text-caption tabular text-muted-foreground">{formatMoney(value, "CAD", { showCents: false })}</span>}
             </header>
             <ul className="flex min-h-24 flex-1 flex-col gap-2 px-2 pb-2">
               {items.map((l) => (
@@ -199,17 +199,17 @@ export function LeadsBoard({ stages, leads, canEdit }: { stages: Stage[]; leads:
                   onDragStart={(e) => e.dataTransfer.setData("text/lead", l.id)}
                   className="cursor-grab rounded-md border border-border bg-surface p-2.5 shadow-sm active:cursor-grabbing"
                 >
-                  <Link href={`/leads/${l.id}`} className="block text-[13.5px] font-medium hover:text-primary">
+                  <Link href={`/leads/${l.id}`} className="block text-body font-medium hover:text-primary">
                     {l.displayName}
                   </Link>
-                  {(l.addressLine1 || l.city) && <p className="truncate text-[12.5px] text-muted-foreground">{[l.addressLine1, l.city].filter(Boolean).join(", ")}</p>}
+                  {(l.addressLine1 || l.city) && <p className="truncate text-small text-muted-foreground">{[l.addressLine1, l.city].filter(Boolean).join(", ")}</p>}
                   <div className="mt-1.5 flex flex-wrap items-center gap-1">
                     {l.sourceName && <Badge>{l.sourceName}</Badge>}
                     {l.estimatedValueCents ? <Badge tone="success">{formatMoney(l.estimatedValueCents, "CAD", { showCents: false })}</Badge> : null}
                     {l.customerId && <Badge tone="primary">Customer</Badge>}
                     {l.openTasks > 0 && <Badge tone="warning">{l.openTasks} task{l.openTasks > 1 ? "s" : ""}</Badge>}
                   </div>
-                  <div className="mt-2 flex items-center justify-between text-[11.5px] text-subtle-foreground">
+                  <div className="mt-2 flex items-center justify-between text-caption text-subtle-foreground">
                     <span><TimeAgo date={l.stageChangedAt} suffix={false} strict /> in stage</span>
                     <span className="flex items-center gap-1">
                       {l.phone && (
@@ -222,7 +222,7 @@ export function LeadsBoard({ stages, leads, canEdit }: { stages: Stage[]; leads:
                           aria-label={`Move ${l.displayName}`}
                           value={l.stageId}
                           onChange={(e) => doMove(l.id, e.target.value)}
-                          className="h-6 rounded border border-border bg-surface px-1 text-[11.5px]"
+                          className="h-6 rounded border border-border bg-surface px-1 text-caption"
                         >
                           {stages.map((st) => (
                             <option key={st.id} value={st.id}>
@@ -266,7 +266,7 @@ export function LeadsTable({ leads }: { leads: Lead[] }) {
                 <Link href={`/leads/${l.id}`} className="font-medium hover:text-primary hover:underline">
                   {l.displayName}
                 </Link>
-                {(l.addressLine1 || l.city) && <p className="text-[12.5px] text-muted-foreground">{[l.addressLine1, l.city].filter(Boolean).join(", ")}</p>}
+                {(l.addressLine1 || l.city) && <p className="text-small text-muted-foreground">{[l.addressLine1, l.city].filter(Boolean).join(", ")}</p>}
               </TD>
               <TD>
                 <span className="flex items-center gap-1.5 whitespace-nowrap">

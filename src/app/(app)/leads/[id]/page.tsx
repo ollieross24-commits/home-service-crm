@@ -1,3 +1,4 @@
+import { taskWords } from "@/lib/repeats";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -14,6 +15,7 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Alert } from "@/components/ui/misc";
 import { buttonVariants } from "@/components/ui/button";
+import { asTeam } from "@/lib/mentions";
 import { NotesPanel, TasksPanel } from "@/components/crm/notes-tasks";
 import { formatMoney } from "@/lib/money";
 import { formatPhone, toE164 } from "@/lib/phone";
@@ -48,13 +50,12 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
     <div className="space-y-5">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div>
-          <p className="text-[13px] text-muted-foreground">
+          <p className="text-small text-muted-foreground">
             <Link href="/leads" className="hover:underline">
               Leads
-            </Link>{" "}
-            /
+            </Link>
           </p>
-          <h1 className="mt-0.5 text-[22px] font-semibold tracking-tight">{l.displayName}</h1>
+          <h1 className="mt-0.5 text-page font-semibold tracking-tight">{l.displayName}</h1>
           <div className="mt-1.5 flex flex-wrap gap-1.5">
             <Badge tone={data.stageKind === "won" ? "success" : data.stageKind === "lost" ? "neutral" : "primary"}>{data.stageName}</Badge>
             {data.sourceName && <Badge>Source: {data.sourceName}</Badge>}
@@ -110,7 +111,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
             members: members.map((m) => ({ userId: m.userId, name: m.name })),
             services: services.map((s) => ({ id: s.id, name: s.name })),
           }}
-          perms={{ edit: can(actor, "leads.edit"), convert: can(actor, "customers.create"), estimate: can(actor, "estimates.create"), del: can(actor, "leads.delete") }}
+          perms={{ edit: can(actor, "leads.edit"), convert: can(actor, "customers.create"), estimate: can(actor, "estimates.create"), del: can(actor, "leads.delete"), history: can(actor, "audit.view") }}
         />
       </div>
 
@@ -128,7 +129,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
       )}
       {l.customerId && (
         <Alert tone="success">
-          Converted to a customer —{" "}
+          Converted to a customer:{" "}
           <Link className="text-primary hover:underline" href={`/customers/${l.customerId}`}>
             open customer
           </Link>
@@ -140,7 +141,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
         <div className="space-y-5 xl:col-span-2">
           <Card>
             <CardHeader title="Details" />
-            <CardBody className="grid gap-x-8 gap-y-2 text-[13.5px] sm:grid-cols-2">
+            <CardBody className="grid gap-x-8 gap-y-2 text-body sm:grid-cols-2">
               <D label="Address" value={[l.addressLine1, l.city, l.province, l.postalCode].filter(Boolean).join(", ") || "—"} extra={l.addressLine1 ? <a className="text-primary hover:underline" target="_blank" rel="noreferrer" href={`https://www.google.com/maps/search/?api=1&query=${mapQ}`}>Map</a> : null} />
               <D label="Owner" value={data.ownerName ?? "—"} />
               <D label="Interested in" value={l.servicesInterested.join(", ") || "—"} />
@@ -175,7 +176,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
           <Card>
             <CardHeader title="Notes" />
             <CardBody>
-              <NotesPanel entityType="lead" entityId={id} path={path} canEdit={can(actor, "leads.edit")} notes={notes.map((n) => ({ id: n.id, body: n.body, pinned: n.pinned, createdAt: n.createdAt.toISOString(), authorName: n.authorName }))} />
+              <NotesPanel team={asTeam(members, actor.userId)} entityType="lead" entityId={id} path={path} canEdit={can(actor, "leads.edit")} notes={notes.map((n) => ({ id: n.id, body: n.body, pinned: n.pinned, createdAt: n.createdAt.toISOString(), authorName: n.authorName }))} />
             </CardBody>
           </Card>
         </div>
@@ -187,7 +188,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
               entityId={id}
               path={path}
               members={members.map((m) => ({ userId: m.userId, name: m.name }))}
-              tasks={tasks.map((t) => ({ id: t.task.id, title: t.task.title, dueAt: t.task.dueAt?.toISOString() ?? null, completedAt: t.task.completedAt?.toISOString() ?? null, assigneeName: t.assigneeName }))}
+              tasks={tasks.map((t) => ({ id: t.task.id, title: t.task.title, dueAt: t.task.dueAt?.toISOString() ?? null, completedAt: t.task.completedAt?.toISOString() ?? null, assigneeName: t.assigneeName, repeat: taskWords(t.task.repeat) }))}
             />
           </CardBody>
         </Card>

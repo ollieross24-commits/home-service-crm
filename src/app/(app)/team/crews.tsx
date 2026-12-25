@@ -51,7 +51,7 @@ export function CrewsPanel({
           <EmptyState
             icon={<Users />}
             title="No crews yet"
-            description="Group people who work together so you can schedule them as a team. Optional — you can also assign people one by one."
+            description="Group people who work together so you can schedule them as a team. Optional: you can also assign people one by one."
           />
         </Card>
       ) : (
@@ -100,16 +100,16 @@ export function CrewsPanel({
                 {cr.members.map((m) => (
                   <li
                     key={m.userId}
-                    className="flex items-center gap-2 text-[13.5px]"
+                    className="flex items-center gap-2 text-body"
                   >
                     <Avatar name={m.name} size={24} /> {m.name}{" "}
                     {m.isLead && (
-                      <span className="text-[12px] text-primary">Lead</span>
+                      <span className="text-caption text-primary">Lead</span>
                     )}
                   </li>
                 ))}
                 {cr.members.length === 0 && (
-                  <li className="text-[13px] text-muted-foreground">
+                  <li className="text-small text-muted-foreground">
                     No members
                   </li>
                 )}
@@ -144,14 +144,14 @@ export function CrewsPanel({
                   />
                 </div>
                 <fieldset>
-                  <legend className="mb-1.5 text-[13px] font-medium">
+                  <legend className="mb-1.5 text-small font-medium">
                     Members
                   </legend>
                   <div className="grid gap-1.5 sm:grid-cols-2">
                     {members.map((m) => (
                       <label
                         key={m.userId}
-                        className="flex items-center gap-2 rounded-md border border-border px-2.5 py-1.5 text-[13.5px]"
+                        className="flex items-center gap-2 rounded-md border border-border px-2.5 py-1.5 text-body"
                       >
                         <Checkbox
                           name="memberIds[]"

@@ -27,16 +27,16 @@ export function AudienceCard({ id, initial, trades, canManage }: { id: string; i
     });
   };
   const toggle = (t: ServiceTrade) => save({ ...aud, trades: aud.trades.includes(t) ? aud.trades.filter((x) => x !== t) : [...aud.trades, t] });
-  const pill = "rounded-full border border-border px-3 py-1.5 text-[13px] text-muted-foreground aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary disabled:opacity-60";
+  const pill = "rounded-full border border-border px-3 py-1.5 text-small text-muted-foreground aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary disabled:opacity-60";
   return (
     <section aria-label="Who gets this" className="mx-auto mb-4 w-full max-w-5xl rounded-xl border border-border bg-surface p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-[14px] font-semibold">Who gets this</h2>
-        <p className="text-[12.5px] text-muted-foreground">{audienceWords(aud)}</p>
+        <h2 className="text-body font-semibold">Who gets this</h2>
+        <p className="text-small text-muted-foreground">{audienceWords(aud)}</p>
       </div>
       {trades.length > 1 && (
         <div className="mt-3">
-          <p className="mb-1.5 text-[12.5px] text-muted-foreground">Trades. Pick none to include them all.</p>
+          <p className="mb-1.5 text-small text-muted-foreground">Trades. Pick none to include them all.</p>
           <div className="flex flex-wrap gap-1.5">
             {trades.map((t) => (
               <button key={t} type="button" aria-pressed={aud.trades.includes(t)} disabled={!canManage || pending} onClick={() => toggle(t)} className={pill}>
@@ -47,7 +47,7 @@ export function AudienceCard({ id, initial, trades, canManage }: { id: string; i
         </div>
       )}
       <div className="mt-3">
-        <p className="mb-1.5 text-[12.5px] text-muted-foreground">{aud.trades.length ? "Within those trades" : "Service plans"}</p>
+        <p className="mb-1.5 text-small text-muted-foreground">{aud.trades.length ? "Within those trades" : "Service plans"}</p>
         <div role="group" aria-label="Service plan" className="flex flex-wrap gap-1.5">
           {PLANS.map((p) => (
             <button key={p.key} type="button" title={p.hint} aria-pressed={aud.plan === p.key} disabled={!canManage || pending} onClick={() => save({ ...aud, plan: p.key })} className={pill}>

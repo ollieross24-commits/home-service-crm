@@ -41,7 +41,7 @@ function DuplicateRetry() {
     <Alert tone="warning" title="Possible duplicate">
       {state.message}
       <div className="mt-2">
-        <button type="submit" name="allowDuplicate" value="true" disabled={pending} className="text-[13px] font-medium text-primary hover:underline">
+        <button type="submit" name="allowDuplicate" value="true" disabled={pending} className="text-small font-medium text-primary hover:underline">
           Add the lead anyway
         </button>
       </div>
@@ -98,10 +98,10 @@ export function LeadForm({ opts, initial, onDone, defaultStageId }: { opts: Lead
           <TextField name="estimatedValue" label="Estimated value ($)" inputMode="decimal" defaultValue={centsToInput(initial?.estimatedValueCents)} />
         </div>
         <fieldset>
-          <legend className="mb-1.5 text-[13px] font-medium">Interested in</legend>
+          <legend className="mb-1.5 text-small font-medium">Interested in</legend>
           <div className="flex flex-wrap gap-x-4 gap-y-2">
             {opts.services.map((s) => (
-              <label key={s.id} className="flex items-center gap-2 text-[13.5px]">
+              <label key={s.id} className="flex items-center gap-2 text-body">
                 <Checkbox name="servicesInterested[]" value={s.name} defaultChecked={initial?.servicesInterested.includes(s.name)} /> {s.name}
               </label>
             ))}

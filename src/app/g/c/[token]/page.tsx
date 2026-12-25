@@ -43,9 +43,9 @@ export default async function GiftCopy({ params, searchParams }: { params: Promi
               <div className="mb-4 rounded-xl border border-border bg-surface p-4 text-center">
                 <CheckCircle2 className="mx-auto size-9 text-success" />
                 <h2 className="mt-2 text-lg font-semibold">Thank you{cert.purchaserName ? `, ${cert.purchaserName.split(" ")[0]}` : ""}!</h2>
-                <p className="mt-1 text-[14px] text-muted-foreground">Your receipt and a printable copy are on their way to {cert.purchaserEmail ?? "your email"}. You can also print it right here.</p>
+                <p className="mt-1 text-body text-muted-foreground">Your receipt and a printable copy are on their way to {cert.purchaserEmail ?? "your email"}. You can also print it right here.</p>
                 {cert.delivery === "shipped" && (
-                  <p className="mt-2 inline-flex items-center gap-1.5 text-[14px]">
+                  <p className="mt-2 inline-flex items-center gap-1.5 text-body">
                     <Truck className="size-4" /> A printed copy will be mailed to you.
                   </p>
                 )}
@@ -53,8 +53,8 @@ export default async function GiftCopy({ params, searchParams }: { params: Promi
             )}
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <div>
-                <p className="font-mono text-[15px] font-semibold">{cert.code}</p>
-                <p className="text-[13px] text-muted-foreground">
+                <p className="font-mono text-lead font-semibold">{cert.code}</p>
+                <p className="text-small text-muted-foreground">
                   {formatMoney(Math.max(0, (cert.valueCents ?? 0) - cert.usedCents), cert.currency)} left of {formatMoney(cert.valueCents ?? 0, cert.currency)}
                 </p>
               </div>
@@ -69,7 +69,7 @@ export default async function GiftCopy({ params, searchParams }: { params: Promi
         )}
       </div>
       {!pending && cert.status !== "void" && <CertificatePrintSheet view={view} />}
-      <p className="mt-2 text-center text-[12.5px] text-muted-foreground print:hidden">Tell us the number when you book, or hand the printed copy to your technician.</p>
+      <p className="mt-2 text-center text-small text-muted-foreground print:hidden">Tell us the number when you book, or hand the printed copy to your technician.</p>
     </div>
   );
 }

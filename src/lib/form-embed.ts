@@ -96,6 +96,9 @@ export const FORM_CSS = `
 .sqf .sqf-done{text-align:center;padding:24px 8px}
 .sqf .sqf-done svg{width:44px;height:44px;color:var(--sqf-accent)}
 .sqf .sqf-done p{margin:10px 0 0;font-size:16px}
+.sqf[data-popup]{border-radius:0}
+.sqf[data-popup=titled] h3{padding-right:36px}
+.sqf[data-popup=plain]{padding-top:56px}
 .sqf .sqf-hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
 .sqf .sqf-photos{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .sqf .sqf-ph{position:relative;aspect-ratio:1;border-radius:var(--sqf-radius);overflow:hidden;border:1px solid var(--sqf-line)}
@@ -110,3 +113,38 @@ export const FORM_CSS = `
 .sqf .sqf-fine{margin-top:10px;font-size:12px;color:var(--sqf-muted);text-align:center}
 @media (min-width:560px){.sqf .sqf-grid{grid-template-columns:1fr 1fr}.sqf .sqf-wide{grid-column:1/-1}.sqf .sqf-photos{grid-template-columns:repeat(4,1fr)}}
 `;
+
+/** The window a form opens in over somebody's website. On a phone it comes up from the bottom. */
+export const POPUP_CSS = `
+dialog{border:0;padding:0;margin:auto;width:min(520px,calc(100vw - 32px));max-width:none;max-height:calc(100dvh - 32px);overflow:auto;overscroll-behavior:contain;border-radius:14px;background:#fff;box-shadow:0 24px 60px -12px rgba(15,23,42,.45);font:16px/1.45 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
+dialog:focus{outline:none}
+dialog::backdrop{background:rgba(15,23,42,.55)}
+.bar{position:sticky;top:0;z-index:1;height:0;display:flex;justify-content:flex-end}
+.x{all:unset;box-sizing:border-box;flex:none;width:40px;height:40px;margin:8px 8px 0 0;display:grid;place-items:center;border-radius:50%;cursor:pointer;color:#1a1d24}
+.x:hover{background:rgba(127,136,150,.18)}
+.x:focus-visible{outline:2px solid currentColor;outline-offset:-2px}
+.x svg{width:22px;height:22px}
+iframe{display:block;width:100%;max-height:calc(100dvh - 32px);border:0}
+@media (max-width:560px){dialog{width:100%;margin:auto 0 0;max-height:88dvh;border-radius:14px 14px 0 0}iframe{max-height:88dvh}}
+@media (prefers-reduced-motion:no-preference){dialog[open]{animation:up .2s cubic-bezier(.2,.8,.2,1)}@keyframes up{from{opacity:0;transform:translateY(12px)}}}
+`;
+
+export const POPUP_WHEN = { after: "After a few seconds", scroll: "After scrolling down", leave: "When they're about to leave", button: "When they tap a button" } as const;
+export type PopupWhen = keyof typeof POPUP_WHEN;
+export type Popup = { when: PopupWhen; seconds: string; percent: string; text: string; again: string };
+export const FIRST_POPUP: Popup = { when: "after", seconds: "8", percent: "50", text: "Get in touch", again: "14" };
+
+const attr = (s: string) => s.replace(/[&"<>]/g, (c) => ({ "&": "&amp;", '"': "&quot;", "<": "&lt;", ">": "&gt;" })[c]!);
+/** The code somebody pastes on their website for a form that opens over the page. */
+export function popupCode(p: Popup, of: { form: string } | { page: string; height: number }, more: { script: string; title: string; color?: string }) {
+  const when = p.when === "after" ? `after:${Number(p.seconds) || 0}` : p.when === "scroll" ? `scroll:${Number(p.percent) || 50}` : p.when;
+  const a: [string, string | null][] = [
+    ...("form" in of ? ([["data-crm-form", of.form]] as [string, string][]) : ([["data-crm-page", of.page], ["data-height", String(of.height)]] as [string, string][])),
+    ["data-popup", when],
+    ["data-title", more.title || null],
+    ["data-button", p.when === "button" ? p.text.trim() || FIRST_POPUP.text : null],
+    ["data-color", p.when === "button" && HEX.test(more.color ?? "") ? more.color! : null],
+    ["data-again", p.when === "button" ? null : p.again],
+  ];
+  return `<div ${a.flatMap(([k, v]) => (v === null ? [] : [`${k}="${attr(v)}"`])).join(" ")}></div>\n<script src="${attr(more.script)}" async></script>`;
+}

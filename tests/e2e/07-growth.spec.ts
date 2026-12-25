@@ -149,7 +149,7 @@ test("email campaign: live audience count, draft, send (recorded as not sent), u
   const r = await request.get("/api/cron/events", { headers: { authorization: `Bearer ${env.CRON_SECRET}` } });
   expect(r.ok()).toBe(true);
   await page.reload();
-  await expect(page.getByText(/not sent: [1-9]/)).toBeVisible();
+  await expect(page.getByText(/Not sent: [1-9]/)).toBeVisible();
 
   const [mail] = await db`select html from outbound_emails where category = 'campaign' order by created_at desc limit 1`;
   const path = String(mail.html).match(/\/u\/[A-Za-z0-9_.-]+/)![0];
@@ -253,7 +253,8 @@ test("canvassing: a 'come back' door gets a date, a reminder ahead of time, and 
   expect(n).toBe(1);
 
   // The come-back list, the door banner, and My day
-  await page.getByRole("button", { name: /12 Oak St/ }).click();
+  // The row in the list, not the pin on the map, which is called "12 Oak St: Come back".
+  await page.getByRole("button", { name: /12 Oak St\s+You/ }).click();
   await expect(page.getByText(/Come back tomorrow at/)).toBeVisible();
   await page.goto("/field");
   const doors = page.getByRole("region", { name: "Doors to go back to" });

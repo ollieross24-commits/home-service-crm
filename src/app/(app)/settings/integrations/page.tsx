@@ -16,7 +16,7 @@ import { storageStatus } from "@/server/integrations/storage";
 import { listNumbers } from "@/server/domain/inbox";
 import { can } from "@/server/domain/_core/actor";
 import { QuoNumbers } from "./quo-numbers";
-import { EmailDomain, GmailConnect, MetaAds, QuoConnect } from "./connect-panels";
+import { AiConnect, EmailDomain, GmailConnect, MetaAds, QuoConnect } from "./connect-panels";
 import { gmailConnection, gmailOAuthConfigured } from "@/server/integrations/email/gmail-oauth";
 import { RedirectButton } from "@/app/billing/redirect-button";
 import { connectStripeAction } from "@/app/billing/actions";
@@ -25,6 +25,7 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { EmptyState } from "@/components/ui/misc";
+import { aiReady } from "@/server/domain/ai";
 import { appUrl } from "@/lib/app-url";
 
 export const metadata: Metadata = { title: "Integrations" };
@@ -78,6 +79,7 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
     <div className="space-y-5">
       <GmailConnect configured={gmailOAuthConfigured()} canManage={manage} gmail={gmail ? { email: gmail.meta.email, status: gmail.meta.status } : null} notice={sp.gmail ?? null} why={sp.why ?? null} />
       <QuoConnect carry={carry} canManage={manage} quo={{ connected: quo.connected, own: quo.own, receiving: quo.receiving, numbers: quo.meta?.numbers ?? numbers.filter((n) => n.active).length, webhookUrl: quo.meta?.webhookUrl ?? null }} />
+      <AiConnect canManage={manage} connected={await aiReady(actor.organizationId)} />
       <MetaAds canManage={manage} pixelId={orgRow.settings.metaPixelId ?? null} />
       <EmailDomain canManage={manage} sharedFrom={shared?.from ?? null} domain={ownDomain ? { domain: ownDomain.meta.domain, local: ownDomain.meta.local, status: ownDomain.meta.status, records: ownDomain.meta.records ?? [] } : null} />
       <Card>
@@ -87,8 +89,8 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
             <li key={i.name} className="flex flex-col gap-1 px-5 py-3.5 sm:flex-row sm:items-start sm:gap-4">
               <div className="min-w-0 flex-1">
                 <p className="font-medium">{i.name}</p>
-                <p className="text-[13px] text-muted-foreground">{i.purpose}</p>
-                <p className="mt-1 text-[12.5px] text-subtle-foreground">{i.detail}</p>
+                <p className="text-small text-muted-foreground">{i.purpose}</p>
+                <p className="mt-1 text-small text-subtle-foreground">{i.detail}</p>
               </div>
               <div className="flex shrink-0 items-center gap-2">
                 {i.name.startsWith("Stripe") && i.status !== "connected" && can(actor, "settings.billing") && connectProvider().isConfigured() && <RedirectButton action={connectStripeAction} variant="secondary">Connect Stripe</RedirectButton>}
@@ -124,7 +126,7 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
                   <TD className="max-w-72 truncate">{e.subject}</TD>
                   <TD>
                     <Badge tone={e.status === "sent" || e.status === "delivered" ? "success" : e.status === "not_sent" ? "warning" : e.status === "queued" ? "neutral" : "danger"} title={e.error ?? undefined}>
-                      {e.status === "not_sent" ? "Not sent" : e.status}
+                      {e.status === "not_sent" ? "Not sent" : e.status === "bounced" ? "came back" : e.status}
                     </Badge>
                   </TD>
                   <TD className="hidden text-muted-foreground md:table-cell">{formatDistanceToNow(e.createdAt, { addSuffix: true })}</TD>

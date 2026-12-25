@@ -1,0 +1,233 @@
+"use client";
+import { useRef, useState } from "react";
+import { ImagePlus, SquareMousePointer } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
+import { Input, Select, Textarea } from "@/components/ui/input";
+import { changePicture, type EmailPicture } from "@/lib/email-pictures";
+import { MESSAGE_TAGS } from "@/lib/outbound-messages";
+import { readyMessages } from "@/lib/ready-messages";
+import { isoToLocalInput, localInputToIso } from "@/lib/tz-input";
+import { useRun } from "@/lib/use-run";
+import { cn } from "@/lib/utils";
+import type { EmailPreview } from "@/server/domain/outbound";
+import { saveScriptAction } from "./actions";
+import { ButtonMaker, LinkOptions, PictureMaker, PictureStrip } from "./email-parts";
+import { previewEmailAction } from "./message-actions";
+import { PicturePicker } from "./pages/pictures/picker";
+import { readyForEmail } from "./pages/pictures/upload";
+import { SeenEmail } from "./seen-email";
+
+export type Words = { channel: "email" | "sms"; subject: string; body: string };
+export type Template = { id: string; kind: string; title: string; body: string };
+/** What a message can be filled in with: own fields, saved details, booking pages, courses and trigger links on top of the usual ones. */
+export type Extras = { fields: { key: string; label: string }[]; links: { key: string; name: string }[]; books: { key: string; name: string }[]; courses: { key: string; name: string }[]; saved: { key: string; name: string }[] };
+
+export function ChannelTabs({ value, onChange, allow = ["sms", "email"] }: { value: "email" | "sms"; onChange: (c: "email" | "sms") => void; allow?: ("email" | "sms")[] }) {
+  return (
+    <div role="group" aria-label="Send as" className="inline-flex rounded-lg bg-surface-2 p-0.5">
+      {allow.map((c) => (
+        <button key={c} type="button" aria-pressed={value === c} onClick={() => onChange(c)} className={cn("h-8 rounded-md px-3 text-small text-muted-foreground", value === c && "bg-surface font-medium text-foreground shadow-sm")}>
+          {c === "sms" ? "Text" : "Email"}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Saved message, subject, words, buttons and fill-ins, and how an email will look. `auto` is for emails that go out by themselves, which follow the business's look. */
+export function MessageFields({ id, v, set, templates, extras, rows = 5, actions, underSubject, auto = false, ready: ready_ = true }: { auto?: boolean; /** Offer the ready-made ones, and saving this one. Not where the message has to carry a link of its own. */ ready?: boolean; underSubject?: React.ReactNode; id: string; v: Words; set: (v: Words) => void; templates: Template[]; extras: Extras; rows?: number; actions?: React.ReactNode }) {
+  const body = useRef<HTMLTextAreaElement>(null);
+  const mine = templates.filter((t) => t.kind === (v.channel === "email" ? "email" : "text"));
+  const ready = ready_ ? readyMessages(v.channel, extras.books[0]?.key ?? null) : [];
+  const [making, setMaking] = useState(false);
+  const [picking, setPicking] = useState(false);
+  /** The picture being added or changed. `at` is the one in the message it replaces. */
+  const [picture, setPicture] = useState<{ id: string; alt: string; to: string | null; at: EmailPicture | null } | null>(null);
+  const [readying, setReadying] = useState(false);
+  /** The preview, and the words it was made from: once those change it's out of date. */
+  const [seen, setSeen] = useState<(EmailPreview & { of: string }) | null>(null);
+  const now = `${v.subject}\n${v.body}`;
+  const { pending, run } = useRun();
+  const put = (text: string, before = v.body.slice(0, body.current?.selectionStart ?? v.body.length), after = v.body.slice(body.current?.selectionEnd ?? v.body.length)) => {
+    set({ ...v, body: before + text + after });
+    const at = before.length + text.length;
+    requestAnimationFrame(() => {
+      body.current?.focus();
+      body.current?.setSelectionRange(at, at);
+    });
+  };
+  /** Puts a message in the box. What was there can come back. */
+  const start = (m: { subject: string; body: string }) => {
+    const before = v;
+    set({ ...v, subject: v.channel === "email" ? m.subject : v.subject, body: m.body });
+    if (before.body.trim() && before.body !== m.body && !mine.some((t) => t.body === before.body) && !ready.some((r) => r.body === before.body)) toast("Your own words were replaced", { action: { label: "Undo", onClick: () => set(before) } });
+  };
+  const saving = useRun();
+  const title = (v.channel === "email" ? v.subject : v.body.replace(/\s+/g, " ").slice(0, 60)).trim();
+  // Only words of their own, and only once.
+  const save = ready_ && !!title && !!v.body.trim() && !mine.some((t) => t.body.trim() === v.body.trim()) && !ready.some((r) => r.body === v.body);
+  // A button or a picture needs a line of its own.
+  const putAlone = (text: string) => {
+    const before = v.body.slice(0, body.current?.selectionEnd ?? v.body.length).trimEnd();
+    const after = v.body.slice(body.current?.selectionEnd ?? v.body.length).trimStart();
+    put(text, before && `${before}\n\n`, `\n\n${after}`);
+    setMaking(false);
+    setPicture(null);
+  };
+  const takePicture = async (p: { id: string; alt: string; mail?: boolean }) => {
+    setReadying(true);
+    const problem = p.mail ? null : await readyForEmail(p.id);
+    setReadying(false);
+    if (problem) return void toast.error(problem);
+    setMaking(false);
+    setPicture({ id: p.id, alt: p.alt, to: null, at: null });
+  };
+  if (seen?.of === now && v.channel === "email") return <SeenEmail id={id} seen={seen} draft={{ subject: v.subject, body: v.body, auto }} onBack={() => setSeen(null)} />;
+  return (
+    <div className="space-y-3">
+      {v.channel === "email" && (
+        <Field label="Subject" htmlFor={`${id}-subject`}>
+          <Input id={`${id}-subject`} value={v.subject} onChange={(e) => set({ ...v, subject: e.target.value })} maxLength={200} />
+        </Field>
+      )}
+      {v.channel === "email" && underSubject}
+      <Field label="Message" htmlFor={`${id}-body`}>
+        <Textarea ref={body} id={`${id}-body`} rows={rows} value={v.body} onChange={(e) => set({ ...v, body: e.target.value })} maxLength={v.channel === "sms" ? 1000 : 10_000} />
+      </Field>
+      <PictureStrip
+        body={v.body}
+        onBody={(b) => {
+          setPicture(null);
+          set({ ...v, body: b });
+        }}
+        onEdit={(p) => {
+          setMaking(false);
+          setPicture({ id: p.id, alt: p.alt, to: p.to, at: p });
+        }}
+      />
+      <div className="flex flex-wrap items-center gap-2">
+        {(mine.length > 0 || ready.length > 0) && (
+          <Select
+            aria-label="Start from a message"
+            className="h-8 w-52 text-small"
+            value=""
+            onChange={(e) => {
+              const t = mine.find((x) => x.id === e.target.value);
+              const r = ready.find((x) => x.name === e.target.value);
+              if (t) start({ subject: t.title, body: t.body });
+              else if (r) start(r);
+            }}
+          >
+            <option value="">Start from a message</option>
+            {mine.length > 0 && (
+              <optgroup label="Saved by you">
+                {mine.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.title}
+                  </option>
+                ))}
+              </optgroup>
+            )}
+            {[...new Set(ready.map((r) => r.group))].map((g) => (
+              <optgroup key={g} label={g}>
+                {ready.filter((r) => r.group === g).map((r) => (
+                  <option key={r.name} value={r.name}>
+                    {r.name}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+          </Select>
+        )}
+        <Select aria-label="Insert a detail" className="h-8 w-auto max-w-48 text-small" value="" onChange={(e) => e.target.value && put(`{{${e.target.value}}}`)}>
+          <option value="">Insert a detail</option>
+          {MESSAGE_TAGS.map((t) => (
+            <option key={t} value={t}>
+              {LABEL[t]}
+            </option>
+          ))}
+          {extras.fields.length > 0 && (
+            <optgroup label="Your fields">
+              {extras.fields.map((f) => (
+                <option key={f.key} value={`custom.${f.key}`}>
+                  {f.label}
+                </option>
+              ))}
+            </optgroup>
+          )}
+          {extras.saved.length > 0 && (
+            <optgroup label="Saved details">
+              {extras.saved.map((d) => (
+                <option key={d.key} value={`saved.${d.key}`}>
+                  {d.name}
+                </option>
+              ))}
+            </optgroup>
+          )}
+          <LinkOptions extras={extras} />
+        </Select>
+        {v.channel === "email" && (
+          <>
+            <Button type="button" size="sm" variant="ghost" aria-expanded={making} onClick={() => {
+              setPicture(null);
+              setMaking(!making);
+            }}>
+              <SquareMousePointer /> Add a button
+            </Button>
+            <Button type="button" size="sm" variant="ghost" loading={readying} onClick={() => setPicking(true)}>
+              {!readying && <ImagePlus />} Add a picture
+            </Button>
+            <Button type="button" size="sm" variant="ghost" loading={pending} disabled={!v.body.trim()} onClick={() => run(() => previewEmailAction({ subject: v.subject, body: v.body, auto }), (r) => setSeen({ ...(r.data as EmailPreview), of: now }))}>
+              Preview
+            </Button>
+          </>
+        )}
+        {save && (
+          <Button type="button" size="sm" variant="ghost" loading={saving.pending} onClick={() => saving.run(() => saveScriptAction(null, v.channel === "email" ? "email" : "text", title, v.body))}>
+            Save to use again
+          </Button>
+        )}
+        {actions}
+        {v.channel === "sms" && v.body.length > 0 && <span className="ml-auto text-small tabular-nums text-muted-foreground">{v.body.length} characters</span>}
+      </div>
+      {making && v.channel === "email" && <ButtonMaker id={id} extras={extras} onAdd={putAlone} onClose={() => setMaking(false)} />}
+      {picture && v.channel === "email" && (
+        <PictureMaker
+          key={`${picture.id}${picture.at?.at ?? ""}`}
+          id={id}
+          extras={extras}
+          picture={{ ...picture, isNew: !picture.at }}
+          onDone={(text) => {
+            // Typing in the box meanwhile moves the picture, so what's there now has to be the same one.
+            const at = picture.at;
+            if (!at) putAlone(text);
+            else if (v.body.startsWith(at.raw, at.at)) set({ ...v, body: changePicture(v.body, at, text) });
+            setPicture(null);
+          }}
+          onClose={() => setPicture(null)}
+        />
+      )}
+      <PicturePicker open={picking} onClose={() => setPicking(false)} onPick={(p) => void takePicture(p)} after={() => document.getElementById(`${id}-pa`)?.focus()} />
+    </div>
+  );
+}
+
+const LABEL: Record<(typeof MESSAGE_TAGS)[number], string> = { first_name: "Their first name", company: "Their business", city: "Their city", niche: "Their niche", my_name: "Your first name", my_company: "Your business", my_phone: "Your phone", website_report: "Their website report", payment_link: "Link to pay what you asked for", proposal_link: "Link to their proposal", portal_link: "Link to their client page" };
+
+/** Now, or a time in the business's own time zone. */
+export function WhenField({ id, value, onChange, tz }: { id: string; value: string | null; onChange: (iso: string | null) => void; tz: string }) {
+  return value === null ? (
+    <Button type="button" size="sm" variant="ghost" onClick={() => onChange(new Date(Date.now() + 24 * 3600_000).toISOString())}>
+      Send later
+    </Button>
+  ) : (
+    <span className="flex items-center gap-1">
+      <Input id={id} aria-label="Send at" type="datetime-local" className="h-8 w-52 text-small" value={isoToLocalInput(value, tz)} onChange={(e) => onChange(localInputToIso(e.target.value, tz) ?? value)} />
+      <Button type="button" size="sm" variant="ghost" onClick={() => onChange(null)}>
+        Send now instead
+      </Button>
+    </span>
+  );
+}

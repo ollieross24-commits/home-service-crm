@@ -51,12 +51,13 @@ export const systemSql = (): postgres.Sql => clients().ownerSql;
  * scoped to one organization and acting user.
  */
 export async function withTenant<T>(
-  scope: { organizationId: string; userId: string | null },
+  /** `onlyMine` hides other people's prospects from everything read here (see migration 0114). */
+  scope: { organizationId: string; userId: string | null; onlyMine?: boolean },
   fn: (tx: Tx) => Promise<T>,
 ): Promise<T> {
   return clients().appDb.transaction(async (tx) => {
     await tx.execute(
-      sql`select set_config('app.org_id', ${scope.organizationId}, true), set_config('app.user_id', ${scope.userId ?? ""}, true)`,
+      sql`select set_config('app.org_id', ${scope.organizationId}, true), set_config('app.user_id', ${scope.userId ?? ""}, true), set_config('app.only_mine', ${(scope.onlyMine && scope.userId) || ""}, true)`,
     );
     return fn(tx);
   });

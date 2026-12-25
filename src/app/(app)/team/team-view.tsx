@@ -216,12 +216,12 @@ export function TeamView(props: {
                             {m.name}
                           </Link>{" "}
                           {m.userId === props.me.userId && (
-                            <span className="text-[12px] font-normal text-muted-foreground">
+                            <span className="text-caption font-normal text-muted-foreground">
                               (you)
                             </span>
                           )}
                         </p>
-                        <p className="truncate text-[12.5px] text-muted-foreground">
+                        <p className="truncate text-small text-muted-foreground">
                           {m.email}
                         </p>
                       </div>
@@ -234,7 +234,7 @@ export function TeamView(props: {
                     {props.canManageRoles && m.userId !== props.me.userId ? (
                       <Select
                         aria-label={`Role for ${m.name}`}
-                        className="h-8 w-36 text-[13px]"
+                        className="h-8 w-36 text-small"
                         value={m.roleId}
                         disabled={pending}
                         onChange={(e) =>
@@ -350,7 +350,7 @@ export function TeamView(props: {
                     <TD>
                       <p className="font-medium">{i.name ?? i.email}</p>
                       {i.name && (
-                        <p className="text-[12.5px] text-muted-foreground">
+                        <p className="text-small text-muted-foreground">
                           {i.email}
                         </p>
                       )}
@@ -405,7 +405,7 @@ export function TeamView(props: {
                   <p className="flex items-center gap-1.5 font-semibold">
                     <ShieldCheck className="size-4 text-primary" /> {r.name}
                   </p>
-                  <p className="mt-1 text-[13px] text-muted-foreground">
+                  <p className="mt-1 text-small text-muted-foreground">
                     {r.description ?? "Custom role"}
                   </p>
                 </div>
@@ -415,7 +415,7 @@ export function TeamView(props: {
                   <Badge tone="info">Custom</Badge>
                 )}
               </div>
-              <p className="mt-3 text-[12.5px] text-subtle-foreground">
+              <p className="mt-3 text-small text-subtle-foreground">
                 {r.permissions.includes("*")
                   ? "All permissions"
                   : `${r.permissions.length} permissions`}{" "}
@@ -447,7 +447,7 @@ export function TeamView(props: {
             </Card>
           ))}
         </div>
-        <p className="mt-3 text-[13px] text-muted-foreground">
+        <p className="mt-3 text-small text-muted-foreground">
           Money stays private by default: only roles with &ldquo;See financial
           widgets&rdquo; see revenue and profit. Technicians land on My day and
           only see what they earn on their own jobs.
@@ -471,7 +471,7 @@ export function TeamView(props: {
           {inviteLink ? (
             <>
               <DialogBody>
-                <p className="text-[13.5px]">
+                <p className="text-body">
                   Share this link with them. It works once and expires in 7
                   days.
                 </p>
@@ -516,7 +516,7 @@ export function TeamView(props: {
                 <TextField
                   name="name"
                   label="Name"
-                  hint="Optional — pre-fills their account."
+                  hint="Optional. Pre-fills their account."
                 />
                 <TextField
                   name="phone"
@@ -524,7 +524,7 @@ export function TeamView(props: {
                   type="tel"
                   inputMode="tel"
                   autoComplete="tel"
-                  hint="Optional — we also text them the invitation from your Quo number."
+                  hint="Optional. We also text them the invitation from your Quo number."
                 />
                 <SelectField
                   name="roleId"
@@ -683,7 +683,7 @@ function RoleEditor({
                   key={g.key}
                   className="rounded-md border border-border p-3"
                 >
-                  <legend className="px-1 text-[13px] font-semibold">
+                  <legend className="px-1 text-small font-semibold">
                     <label className="flex items-center gap-2">
                       <Checkbox
                         checked={all}
@@ -697,7 +697,7 @@ function RoleEditor({
                     </label>
                   </legend>
                   {scoped && (
-                    <div role="radiogroup" aria-label={`Which ${g.label.toLowerCase()} they can see`} className="mb-2 mt-1 grid grid-cols-3 rounded-lg bg-surface-2 p-0.5 text-[12.5px]">
+                    <div role="radiogroup" aria-label={`Which ${g.label.toLowerCase()} they can see`} className="mb-2 mt-1 grid grid-cols-3 rounded-lg bg-surface-2 p-0.5 text-small">
                       {[
                         { v: "all", label: "All" },
                         { v: "own", label: g.key === "jobs" ? "Assigned only" : "On their jobs" },
@@ -717,7 +717,7 @@ function RoleEditor({
                     </div>
                   )}
                   {scoped && seeing === "own" && (
-                    <p className="mb-2 text-[12px] text-muted-foreground">
+                    <p className="mb-2 text-caption text-muted-foreground">
                       {g.key === "jobs" ? "Only jobs they're assigned to, sold or booked. The schedule shows only those too." : "Only customers who have a job they can see."}
                     </p>
                   )}
@@ -725,7 +725,7 @@ function RoleEditor({
                     {rest.map((p) => (
                       <label
                         key={p.code}
-                        className="flex items-center gap-2 text-[13px] text-muted-foreground"
+                        className="flex items-center gap-2 text-small text-muted-foreground"
                       >
                         <Checkbox
                           checked={selected.has(p.code)}
@@ -741,7 +741,7 @@ function RoleEditor({
           </div>
         </DialogBody>
         <DialogFooter>
-          <span className="mr-auto text-[12.5px] text-muted-foreground">
+          <span className="mr-auto text-small text-muted-foreground">
             {selected.size} selected
           </span>
           <Button type="button" variant="ghost" onClick={onDone}>

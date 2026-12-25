@@ -15,6 +15,8 @@ const authUrl = process.env.BETTER_AUTH_URL || siteUrl;
 const nextConfig: NextConfig = {
   env: {
     ...(siteUrl ? { APP_URL: siteUrl } : {}),
+    // Whether somebody set it by hand, or it's Vercel's guess. See src/server/own-address.ts.
+    APP_URL_SET: process.env.APP_URL ? "1" : "",
     ...(authUrl ? { BETTER_AUTH_URL: authUrl } : {}),
   },
   typedRoutes: false,
@@ -34,11 +36,20 @@ const nextConfig: NextConfig = {
         ],
       },
       // The app itself must never be shown inside another site (clickjacking).
-      { source: "/((?!f/|q/|g/|embed\\.js).*)", headers: [{ key: "Content-Security-Policy", value: "frame-ancestors 'self'; base-uri 'self'; object-src 'self'" }, { key: "X-Frame-Options", value: "SAMEORIGIN" }] },
+      { source: "/((?!f/|q/|g/|b/|l/|p/report/|chat/|praise/|embed\\.js|chat\\.js).*)", headers: [{ key: "Content-Security-Policy", value: "frame-ancestors 'self'; base-uri 'self'; object-src 'self'" }, { key: "X-Frame-Options", value: "SAMEORIGIN" }] },
       // Public website forms are made to be embedded anywhere.
       { source: "/f/:path*", headers: [{ key: "Content-Security-Policy", value: "frame-ancestors *" }] },
       { source: "/q/:path*", headers: [{ key: "Content-Security-Policy", value: "frame-ancestors *" }] },
       { source: "/g/:path*", headers: [{ key: "Content-Security-Policy", value: "frame-ancestors *" }] },
+      { source: "/l/:path*", headers: [{ key: "Content-Security-Policy", value: "frame-ancestors *" }] },
+      { source: "/chat/:path*", headers: [{ key: "Content-Security-Policy", value: "frame-ancestors *" }] },
+      // Reviews on the business's own website. Nothing there can be pressed.
+      { source: "/praise/:path*", headers: [{ key: "Content-Security-Policy", value: "frame-ancestors *; base-uri 'self'; object-src 'self'" }] },
+      { source: "/b/:path*", headers: [{ key: "Content-Security-Policy", value: "frame-ancestors *" }] },
+      // A landing page's form can lead here from inside another site. There's nothing to press on it but links.
+      { source: "/p/report/:path*", headers: [{ key: "Content-Security-Policy", value: "frame-ancestors *; base-uri 'self'; object-src 'self'" }] },
+      // A booked meeting is private, unlike the page to book one.
+      { source: "/b/m/:path*", headers: [{ key: "Content-Security-Policy", value: "frame-ancestors 'self'" }, { key: "X-Frame-Options", value: "SAMEORIGIN" }] },
       // A bought certificate is private, unlike the page that sells them.
       { source: "/g/c/:path*", headers: [{ key: "Content-Security-Policy", value: "frame-ancestors 'self'" }, { key: "X-Frame-Options", value: "SAMEORIGIN" }] },
     ];

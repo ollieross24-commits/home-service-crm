@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addBusinessDays, afterCall, bestHour, callStats, fillScript, inCallingWindow, readProspectRows, timezoneForRegion, MAX_ATTEMPTS } from "@/lib/outbound";
-import { parseCsv } from "@/lib/csv";
+import { addBusinessDays, afterCall, bestHour, callStats, fillScript, inCallingWindow, timezoneForRegion, MAX_ATTEMPTS } from "@/lib/outbound";
 
 const fri = new Date("2026-12-18T15:00:00Z");
 
@@ -39,14 +38,7 @@ describe("outbound call rules", () => {
     expect(fillScript("Hi {{first_name}} at {{company}} {{nope}}", { first_name: "Dana", company: "Island HVAC" })).toBe("Hi Dana at Island HVAC {{nope}}");
   });
 
-  it("reads a prospect CSV by header names, skipping rows with no business", () => {
-    const t = parseCsv("Business Name,Owner,Phone Number,Province\nIsland HVAC,Dana,902-555-0142,PE\n,Nobody,9025550100,PE\n");
-    const r = readProspectRows(t);
-    expect(r.rows).toHaveLength(1);
-    expect(r.skipped).toBe(1);
-    expect(r.rows[0]).toMatchObject({ company: "Island HVAC", contactName: "Dana", region: "PE" });
-    expect(readProspectRows(parseCsv("Name,Phone\n")).missing).toBeNull();
-    expect(readProspectRows(parseCsv("Foo,Bar\n1,2")).missing).toMatch(/Company/);
+  it("knows the time zone of a province", () => {
     expect(timezoneForRegion("pe")).toBe("America/Halifax");
   });
 

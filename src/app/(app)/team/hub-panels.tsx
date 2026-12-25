@@ -157,7 +157,7 @@ export function OnboardingPanel({
                     >
                       <Avatar name={p.name} color={p.color} size={30} />
                       <div className="min-w-40 flex-1">
-                        <p className="text-[14px] font-medium">{p.name}</p>
+                        <p className="text-body font-medium">{p.name}</p>
                         <div className="mt-1 flex items-center gap-2">
                           <div
                             className="h-1.5 w-32 overflow-hidden rounded-full bg-surface-2"
@@ -175,7 +175,7 @@ export function OnboardingPanel({
                               style={{ width: `${pct}%` }}
                             />
                           </div>
-                          <span className="text-[12.5px] text-muted-foreground tabular">
+                          <span className="text-small text-muted-foreground tabular">
                             {n} of {required.length} required
                           </span>
                         </div>
@@ -189,7 +189,7 @@ export function OnboardingPanel({
                               key={i.id}
                               title={`${i.title}: ${ok ? "done" : "not yet"}`}
                               className={cn(
-                                "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[12px]",
+                                "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-caption",
                                 ok
                                   ? "border-success/30 bg-success-soft text-success"
                                   : "border-border text-muted-foreground",
@@ -268,7 +268,7 @@ export function OnboardingPanel({
                             <Icon className="size-4" aria-hidden />
                           </span>
                           <div className="min-w-0 flex-1">
-                            <p className="flex flex-wrap items-center gap-2 text-[14px] font-medium">
+                            <p className="flex flex-wrap items-center gap-2 text-body font-medium">
                               {i.title}{" "}
                               {i.required ? (
                                 <Badge tone="info">Required</Badge>
@@ -276,7 +276,7 @@ export function OnboardingPanel({
                                 <Badge>Optional</Badge>
                               )}
                             </p>
-                            <p className="text-[12.5px] text-muted-foreground">
+                            <p className="text-small text-muted-foreground">
                               {k === "agreement"
                                 ? `Signed by ${signed} of ${audience.length}`
                                 : `Done by ${signed} of ${audience.length}`}
@@ -309,7 +309,7 @@ export function OnboardingPanel({
                               )}
                             </p>
                             {k === "agreement" && signed > 0 && (
-                              <details className="mt-1.5 text-[12.5px]">
+                              <details className="mt-1.5 text-small">
                                 <summary className="cursor-pointer text-primary hover:underline">Signed copies</summary>
                                 <ul className="mt-1 space-y-0.5">
                                   {data.done
@@ -423,7 +423,7 @@ export function OnboardingPanel({
                   rows={4}
                   defaultValue={"id" in editing ? (editing.body ?? "") : ""}
                 />
-                <label className="flex items-center gap-2 text-[13.5px]">
+                <label className="flex items-center gap-2 text-body">
                   <Checkbox
                     name="required"
                     defaultChecked={"id" in editing ? editing.required : true}
@@ -473,7 +473,7 @@ function SignerCard({
               <p className="signature text-[30px] leading-none">
                 {signer.name}
               </p>
-              <p className="mt-1 border-t border-border pt-1 text-[12.5px] text-muted-foreground">
+              <p className="mt-1 border-t border-border pt-1 text-small text-muted-foreground">
                 {signer.name}
                 {signer.title ? `, ${signer.title}` : ""} for {companyName}
               </p>
@@ -509,7 +509,7 @@ function SignerCard({
             <SubmitButton>Save signature</SubmitButton>
           </ActionForm>
         ) : (
-          <p className="text-[13.5px] text-muted-foreground">
+          <p className="text-body text-muted-foreground">
             The owner hasn&apos;t added a company signature yet.
           </p>
         )}
@@ -582,9 +582,9 @@ export function LeaderboardPanel({
               <Avatar name={r.name} color={r.color} size={30} />
               <div className="min-w-0 flex-1">
                 <div className="flex items-baseline justify-between gap-2">
-                  <p className="truncate text-[14px] font-medium">{r.name}</p>
+                  <p className="truncate text-body font-medium">{r.name}</p>
                   {showMoney && (
-                    <p className="text-[15px] font-semibold tabular">
+                    <p className="text-lead font-semibold tabular">
                       {fmt((r.revenueCents ?? 0) + (r.soldCents ?? 0))}
                     </p>
                   )}
@@ -595,7 +595,7 @@ export function LeaderboardPanel({
                     style={{ width: `${Math.max(3, (score(r) / top) * 100)}%` }}
                   />
                 </div>
-                <p className="mt-1 text-[12.5px] text-muted-foreground">
+                <p className="mt-1 text-small text-muted-foreground">
                   {r.jobs} {r.jobs === 1 ? "job" : "jobs"} done
                   {showMoney && r.revenueCents
                     ? ` (${fmt(r.revenueCents)})`
@@ -678,7 +678,7 @@ export function MenusPanel({
         actions={
           <Select
             aria-label="Role"
-            className="h-8 w-44 text-[13px]"
+            className="h-8 w-44 text-small"
             value={roleKey}
             onChange={(e) => setRoleKey(e.target.value)}
           >
@@ -694,7 +694,7 @@ export function MenusPanel({
         <div className="space-y-4">
           {groups.map((g) => (
             <fieldset key={g}>
-              <legend className="mb-1.5 text-[12.5px] font-medium text-muted-foreground">
+              <legend className="mb-1.5 text-small font-medium text-muted-foreground">
                 {g}
               </legend>
               <div className="grid gap-1.5 sm:grid-cols-2">
@@ -703,7 +703,7 @@ export function MenusPanel({
                   .map((p) => (
                     <label
                       key={p.key}
-                      className="flex items-center gap-2 rounded-md border border-border px-2.5 py-2 text-[13.5px] has-[[data-state=checked]]:border-primary/40 has-[[data-state=checked]]:bg-primary-soft/50"
+                      className="flex items-center gap-2 rounded-md border border-border px-2.5 py-2 text-body has-[[data-state=checked]]:border-primary/40 has-[[data-state=checked]]:bg-primary-soft/50"
                     >
                       <Checkbox
                         checked={current.has(p.key)}
@@ -735,7 +735,7 @@ export function MenusPanel({
           )}
         </div>
         <div>
-          <p className="mb-1.5 text-[12.5px] font-medium text-muted-foreground">
+          <p className="mb-1.5 text-small font-medium text-muted-foreground">
             Preview: what {role.name} sees
           </p>
           <div className="rounded-lg border border-border bg-surface-2/60 p-2">
@@ -746,11 +746,11 @@ export function MenusPanel({
               if (!items.length) return null;
               return (
                 <div key={g} className="mb-2 last:mb-0">
-                  <p className="px-2 pb-0.5 pt-1 text-[11.5px] text-subtle-foreground">
+                  <p className="px-2 pb-0.5 pt-1 text-caption text-subtle-foreground">
                     {g}
                   </p>
                   {items.map((p) => (
-                    <p key={p.key} className="rounded-md px-2 py-1 text-[13px]">
+                    <p key={p.key} className="rounded-md px-2 py-1 text-small">
                       {p.label}
                     </p>
                   ))}
@@ -758,7 +758,7 @@ export function MenusPanel({
               );
             })}
             {current.size === 0 && (
-              <p className="px-2 py-1 text-[13px] text-muted-foreground">
+              <p className="px-2 py-1 text-small text-muted-foreground">
                 Nothing picked. They&apos;ll only see their account page.
               </p>
             )}

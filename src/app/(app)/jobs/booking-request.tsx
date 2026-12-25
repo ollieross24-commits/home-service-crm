@@ -73,7 +73,7 @@ export function BookingRequestActions({
     const l = send(message);
     return (
       <div className="space-y-2.5 rounded-lg border border-success/40 bg-success-soft px-4 py-3" role="status">
-        <p className="flex items-center gap-2 text-[14px] font-medium">
+        <p className="flex items-center gap-2 text-body font-medium">
           <Check className="size-4" aria-hidden />
           {done.kind === "declined" ? "Declined." : done.kind === "confirmed" ? "Confirmed." : "Booked for the new time."} Let {first || "them"} know:
         </p>
@@ -97,7 +97,7 @@ export function BookingRequestActions({
             Done
           </Button>
         </div>
-        <p className="text-[12.5px] text-muted-foreground">Text and Email open your own phone or mail app with a note you can change. Nothing is sent for you.</p>
+        <p className="text-small text-muted-foreground">Text and Email open your own phone or mail app with a note you can change. Nothing is sent for you.</p>
       </div>
     );
   }
@@ -118,7 +118,7 @@ export function BookingRequestActions({
       </div>
       {picking && (
         <div className="flex flex-wrap items-end gap-2 rounded-lg border border-border bg-surface px-3 py-3">
-          <label className="text-[13px] font-medium">
+          <label className="text-small font-medium">
             New start time
             <Input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} className="mt-1 w-auto" />
           </label>
@@ -133,12 +133,12 @@ export function BookingRequestActions({
         </div>
       )}
       {problem && (
-        <p className="text-[13px] text-danger" role="alert">
+        <p className="text-small text-danger" role="alert">
           {problem}
         </p>
       )}
       {showContact && (check.sms || check.mail || check.tel) && (
-        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-muted-foreground">
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-small text-muted-foreground">
           Check with {first || "them"} first:
           {check.sms && (
             <a href={check.sms} className="font-medium text-primary hover:underline">

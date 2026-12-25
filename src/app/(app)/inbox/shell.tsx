@@ -31,11 +31,11 @@ export async function InboxShell({ actor, activeId, filter, q, children }: { act
       <AutoRefresh />
       <aside className={cn("flex w-full flex-col border-r border-border bg-surface md:w-80 lg:w-96", activeId && "hidden md:flex")}>
         <div className="flex items-center gap-2 border-b border-border p-3">
-          <h1 className="text-[16px] font-semibold">Inbox</h1>
+          <h1 className="text-title font-semibold">Inbox</h1>
           <div className="ml-auto flex gap-1">
             {can(actor, "inbox.team_chat") && (
               <Link href="/inbox/team" className={buttonVariants({ variant: "ghost", size: "sm" })}>
-                <MessagesSquare /> Team{chatUnread > 0 && <span className="rounded-full bg-primary px-1.5 text-[11px] text-primary-foreground">{chatUnread}</span>}
+                <MessagesSquare /> Team{chatUnread > 0 && <span className="rounded-full bg-primary px-1.5 text-micro text-primary-foreground">{chatUnread}</span>}
               </Link>
             )}
             {can(actor, "inbox.send") && (
@@ -59,29 +59,31 @@ export async function InboxShell({ actor, activeId, filter, q, children }: { act
           <ConversationSearch />
           <div className="flex gap-1">
             {FILTERS.map((f) => (
-              <Link key={f.key} href={`/inbox${qs(f.key)}`} className={cn("rounded-md px-2.5 py-1 text-[13px]", filter === f.key ? "bg-primary-soft font-medium text-primary" : "text-muted-foreground hover:bg-surface-2")}>
+              <Link key={f.key} href={`/inbox${qs(f.key)}`} className={cn("rounded-md px-2.5 py-1 text-small", filter === f.key ? "bg-primary-soft font-medium text-primary" : "text-muted-foreground hover:bg-surface-2")}>
                 {f.label}
               </Link>
             ))}
           </div>
         </div>
         <ul className="flex-1 overflow-y-auto" aria-label="Conversations">
-          {rows.length === 0 && <li className="p-6 text-center text-[13.5px] text-muted-foreground">No conversations</li>}
+          {rows.length === 0 && <li className="p-6 text-center text-body text-muted-foreground">No conversations</li>}
           {rows.map(({ c, customerName, assigneeName }) => {
-            const name = customerName ?? c.contactName ?? formatPhone(c.contactPhone);
+            const web = c.channel === "web";
+            // In a website chat the name is only what somebody typed, so it never shows as one of your customers.
+            const name = web ? (c.contactName ?? "Website chat") : (customerName ?? c.contactName ?? formatPhone(c.contactPhone));
             const at = c.lastMessageAt ? fmtTz(c.lastMessageAt, actor.timezone, fmtTz(c.lastMessageAt, actor.timezone, "yyyy-MM-dd") === today ? "h:mm a" : "MMM d") : "";
             return (
               <li key={c.id}>
                 <Link href={`/inbox/${c.id}${qs(filter)}`} className={cn("block border-b border-border px-3 py-2.5 hover:bg-surface-2", c.id === activeId && "bg-primary-soft/60")}>
                   <div className="flex items-baseline gap-2">
-                    <span className={cn("min-w-0 flex-1 truncate text-[14px]", c.unreadCount > 0 ? "font-semibold" : "font-medium")}>{name}</span>
-                    <span className="shrink-0 text-[11.5px] text-muted-foreground">{at}</span>
+                    <span className={cn("min-w-0 flex-1 truncate text-body", c.unreadCount > 0 ? "font-semibold" : "font-medium")}>{name}</span>
+                    <span className="shrink-0 text-caption text-muted-foreground">{at}</span>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className={cn("min-w-0 flex-1 truncate text-[13px]", c.unreadCount > 0 ? "text-foreground" : "text-muted-foreground")}>{c.lastMessagePreview}</span>
-                    {c.unreadCount > 0 && <span className="rounded-full bg-primary px-1.5 text-[11px] font-medium text-primary-foreground">{c.unreadCount}</span>}
+                    <span className={cn("min-w-0 flex-1 truncate text-small", c.unreadCount > 0 ? "text-foreground" : "text-muted-foreground")}>{c.lastMessagePreview}</span>
+                    {c.unreadCount > 0 && <span className="rounded-full bg-primary px-1.5 text-micro font-medium text-primary-foreground">{c.unreadCount}</span>}
                   </div>
-                  {assigneeName && <p className="text-[11.5px] text-subtle-foreground">→ {assigneeName}</p>}
+                  {(web || assigneeName) && <p className="text-caption text-subtle-foreground">{[web && "Website chat", assigneeName && `→ ${assigneeName}`].filter(Boolean).join(" ")}</p>}
                 </Link>
               </li>
             );

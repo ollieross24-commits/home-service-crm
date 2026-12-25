@@ -25,7 +25,7 @@ export default async function LightingPage() {
         title="Lighting"
         description="Houses measured on the satellite map, ready to quote."
         actions={
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             {can(actor, "settings.view") && (
               <Button asChild variant="secondary">
                 <Link href="/lighting/settings">
@@ -89,7 +89,7 @@ export default async function LightingPage() {
           </Table>
         )}
       </Card>
-      <h2 className="mb-2 mt-6 text-[15px] font-semibold">Photo mockups</h2>
+      <h2 className="mb-2 mt-6 text-lead font-semibold">Photo mockups</h2>
       <Card>
         {mockups.length === 0 ? (
           <EmptyState title="No mockups yet" description="Take a photo of the house, draw the lights on it and show the customer before they decide." />

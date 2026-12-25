@@ -1,4 +1,5 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import { z } from "zod";
 import { and, eq, isNotNull } from "drizzle-orm";
 import { addDays } from "date-fns";
@@ -82,6 +83,19 @@ export async function calendarFeedFor(token: string, now: Date = new Date()): Pr
       description: [`Job #${j.number}`, j.customerPhone ? `Phone: ${j.customerPhone}` : null, `${appUrl()}/jobs/${j.id}`].filter(Boolean).join("\n"),
       url: `${appUrl()}/jobs/${j.id}`,
     });
+  }
+  // Meetings booked on the outbound agency's booking pages. Empty for everyone else.
+  const { isGroupSlot, meetingsForFeed } = await import("../outbound/bookings");
+  const groups = new Map<string, Awaited<ReturnType<typeof meetingsForFeed>>>();
+  for (const b of await meetingsForFeed(m.userId, m.organizationId, addDays(now, -14), addDays(now, 180))) groups.set(b.slot, [...(groups.get(b.slot) ?? []), b]);
+  for (const [slot, [b, ...more]] of groups) {
+    // A group is one meeting on the calendar, with who's coming inside it.
+    if (isGroupSlot(slot)) {
+      const all = [b, ...more];
+      events.push({ uid: `group-${createHash("sha256").update(`${slot}|${m.userId}`).digest("hex").slice(0, 32)}@squall`, start: b.startsAt, end: b.endsAt, summary: `${b.title}: ${all.length} ${all.length === 1 ? "person" : "people"}`, location: b.place, description: [...all.map((x) => x.contactName ?? x.company ?? "Prospect"), `${appUrl()}/outbound/bookings`].join("\n"), url: `${appUrl()}/outbound/bookings` });
+      continue;
+    }
+    events.push({ uid: `meeting-${b.id}@squall`, start: b.startsAt, end: b.endsAt, summary: `${b.title}: ${b.contactName ?? b.company ?? "Prospect"}`, location: b.how === "phone" ? null : b.place, description: [b.company, b.phone ? `Phone: ${b.phone}` : null, `${appUrl()}/outbound/prospects/${b.prospectId}`].filter(Boolean).join("\n"), url: `${appUrl()}/outbound/prospects/${b.prospectId}` });
   }
   return buildIcs(`${actor.organizationName} jobs`, events, now);
 }

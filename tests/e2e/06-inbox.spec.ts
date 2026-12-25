@@ -73,7 +73,7 @@ test("texting a customer is recorded honestly; replies arrive by signed webhook;
 
   expect(await send("e2e2", "STOP")).toBe("opted_out");
   await page.reload();
-  await expect(page.getByText(/replied STOP/)).toBeVisible();
+  await expect(page.getByText("They asked not to be texted. You can text them again once they text START.")).toBeVisible();
   await expect(page.getByLabel("Message", { exact: true })).toHaveCount(0);
   const [c] = await db`select sms_opt_in from customers where id = ${cust.id}`;
   expect(c.sms_opt_in).toBe(false);

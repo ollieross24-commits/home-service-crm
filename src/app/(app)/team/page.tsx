@@ -34,7 +34,8 @@ export default async function TeamPage({
   const pages = NAV.filter((g) => g.key !== "system").flatMap((g) =>
     g.items
       .filter(
-        (i) => allowsIndustry(i.industry, actor.industries),
+        // Training shows for everyone in a client account, so there's nothing to choose.
+        (i) => !i.training && allowsIndustry(i.industry, actor.industries),
       )
       .map((i) => ({
         key: i.key,

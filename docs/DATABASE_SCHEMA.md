@@ -24,7 +24,7 @@ Status: **Draft — awaiting owner approval** · Last updated: 2026-11-30
 | role_permissions | role_id, permission code |
 | invitations | email, role, token hash, expires_at, accepted_at |
 | api_keys | hashed key, scopes, last_used_at, revoked_at |
-| audit_logs | actor, action, table, record_id, before/after JSONB, ip |
+| audit_logs | actor, action (insert, update, delete, export), table, record_id, before/after JSONB (what changed, without secrets), seq (order within one transaction), ip |
 
 ### Team
 | employees | membership_id (nullable for non-login crew), pay_type, active |

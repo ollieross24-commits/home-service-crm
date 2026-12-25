@@ -24,7 +24,7 @@ export function AdminNav() {
               <Link
                 href={href}
                 aria-current={on ? "page" : undefined}
-                className={cn("block whitespace-nowrap rounded-md px-3 py-1.5 text-[13.5px] font-medium", on ? "bg-primary-soft text-primary-soft-foreground" : "text-muted-foreground hover:bg-surface-2 hover:text-foreground")}
+                className={cn("block whitespace-nowrap rounded-md px-3 py-1.5 text-body font-medium", on ? "bg-primary-soft text-primary-soft-foreground" : "text-muted-foreground hover:bg-surface-2 hover:text-foreground")}
               >
                 {label}
               </Link>

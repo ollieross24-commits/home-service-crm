@@ -15,7 +15,7 @@ export default async function PrintDayPage({ searchParams }: { searchParams: Pro
   const full = await Promise.all(scheduled.map((j) => getJob(actor, j.id)));
   return (
     <div className="space-y-6">
-      <h1 className="text-[20px] font-bold print:hidden">
+      <h1 className="text-page font-bold print:hidden">
         Job sheets · {formatInTz(from, actor.timezone, "EEEE, MMMM d, yyyy")} · {full.length} jobs
       </h1>
       {full.length === 0 && <p>No jobs scheduled this day.</p>}

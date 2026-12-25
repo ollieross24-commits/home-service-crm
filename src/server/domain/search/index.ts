@@ -1,10 +1,13 @@
 import "server-only";
 import { customerVisibility } from "../customers";
-import { and, eq, ilike, or } from "drizzle-orm";
-import { customers, estimates, jobs, leads, memberships, user } from "@/server/db/schema";
+import { and, eq, ilike, or, sql } from "drizzle-orm";
+import { customers, estimates, jobs, leads, memberships, outboundProspects, user } from "@/server/db/schema";
 import { isNull, desc } from "drizzle-orm";
 import { query } from "../_core/command";
 import { can, type Actor } from "../_core/actor";
+import { audienceSql } from "../outbound/contacts";
+import { agencyQuery } from "../outbound/gate";
+import { formatPhone } from "@/lib/phone";
 
 export type SearchResult = { type: string; id: string; title: string; subtitle?: string; href: string };
 
@@ -46,6 +49,20 @@ const providers: Provider[] = [
         .limit(5),
     );
     return rows.map((r) => ({ type: "Leads", id: r.id, title: r.name, subtitle: r.address ?? undefined, href: `/leads/${r.id}` }));
+  },
+  // Outbound sales: the business, its main contact, or anybody else there. Refused, so empty, for everyone but the agency.
+  async (actor, q) => {
+    if (!can(actor, "leads.view")) return [];
+    const l = `%${q.replace(/[\\%_]/g, "\\$&")}%`;
+    const rows = await agencyQuery(actor, "leads.view", (tx) =>
+      tx
+        .select({ id: outboundProspects.id, company: outboundProspects.company, contact: outboundProspects.contactName, phone: outboundProspects.phone, other: sql<string | null>`(select e.name from outbound_people e where e.prospect_id = outbound_prospects.id and (e.name ilike ${l} or e.email ilike ${l}) limit 1)` })
+        .from(outboundProspects)
+        .where(audienceSql(actor.organizationId, { q }))
+        .orderBy(desc(outboundProspects.updatedAt))
+        .limit(6),
+    );
+    return rows.map((r) => ({ type: "Prospects", id: r.id, title: r.company, subtitle: r.other ?? r.contact ?? (r.phone ? formatPhone(r.phone) : undefined), href: `/outbound/prospects/${r.id}` }));
   },
   async (actor, q) => {
     if (!can(actor, "jobs.view")) return [];

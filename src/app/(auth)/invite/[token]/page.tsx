@@ -15,7 +15,7 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
     return (
       <div className="space-y-4">
         <Alert tone="danger" title={msg}>Ask the person who invited you to send a new one.</Alert>
-        <Link href="/login" className="text-[13px] text-primary hover:underline">
+        <Link href="/login" className="text-small text-primary hover:underline">
           Go to sign in
         </Link>
       </div>
@@ -25,8 +25,8 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-[18px] font-semibold">Join {inv.organizationName}</h1>
-        <p className="mt-1 text-[13.5px] text-muted-foreground">
+        <h1 className="text-heading font-semibold">Join {inv.organizationName}</h1>
+        <p className="mt-1 text-body text-muted-foreground">
           You&apos;ve been invited as <strong className="text-foreground">{inv.roleName}</strong>.
         </p>
       </div>

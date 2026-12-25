@@ -45,7 +45,7 @@ export function UrlSelect({ param, options, className, label }: { param: string;
         next.delete("page");
         router.replace(`${path}?${next.toString()}`);
       }}
-      className={cn("h-9 rounded-md border border-border-strong bg-surface px-2.5 text-[13.5px] shadow-sm", className)}
+      className={cn("h-9 rounded-md border border-border-strong bg-surface px-2.5 text-body shadow-sm", className)}
     >
       {options.map((o) => (
         <option key={o.value} value={o.value}>

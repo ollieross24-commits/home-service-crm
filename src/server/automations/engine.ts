@@ -11,6 +11,7 @@ import { estimatePublicUrl } from "@/server/domain/estimates";
 import { invoicePublicUrl } from "@/server/domain/invoices";
 import { sendEmail } from "@/server/integrations/email";
 import { unsubscribeUrl } from "@/server/domain/marketing";
+import { reviewLinkForJob } from "@/server/domain/reviews";
 import { emailLayout } from "@/server/integrations/email/templates";
 import { escapeHtml } from "@/lib/html";
 import { formatMoney } from "@/lib/money";
@@ -126,6 +127,9 @@ export async function scheduleFromEvent(e: { organizationId: string; type: strin
   if (map.recipe === "new_lead_reply") {
     const [o] = await systemDb().select({ settings: organizations.settings }).from(organizations).where(eq(organizations.id, e.organizationId));
     if (o?.settings.leadResponse?.speed?.enabled) return "skipped" as const;
+    // Somebody in the website chat is already being answered there.
+    const [l] = await systemDb().select({ from: leads.utmSource }).from(leads).where(eq(leads.id, e.entityId));
+    if (l?.from === "website-chat") return "skipped" as const;
   }
   const a = await enabled(e.organizationId, map.recipe);
   if (!a) return "skipped" as const;
@@ -173,6 +177,9 @@ export async function scheduleTimeBased(organizationId: string, now = new Date()
 
 type Ctx = { vars: Record<string, string>; customerId: string | null; phone: string | null; email: string | null; smsOk: boolean; emailOk: boolean; skip?: string };
 
+/** Ask for stars on our own page first, unless the business chose to send people straight to Google. */
+const starsFirst = (org: Org) => org.settings.reviews?.starsFirst ?? true;
+
 const firstName = (n: string | null | undefined) => (n ?? "").split(" ")[0] || "there";
 
 async function buildContext(recipe: RecipeKey, entityId: string, org: Org, dedupeKey: string): Promise<Ctx> {
@@ -198,13 +205,18 @@ async function buildContext(recipe: RecipeKey, entityId: string, org: Org, dedup
       else if (!j.j.startsAt || !dedupeKey.endsWith(j.j.startsAt.toISOString())) ctx.skip = "Job was moved (a new reminder is planned for the new time)";
     } else {
       if (j.j.status !== "completed") ctx.skip = "Job is no longer completed";
-      else if (!org.settings.googleReviewUrl) ctx.skip = "No review link set (Settings → Operations)";
+      else if (!org.settings.googleReviewUrl) ctx.skip = "No review link set (Growth → Reviews)";
       else if (c) {
         const [recent] = await db.execute<{ n: number }>(sql`
           select count(*)::int as n from automation_runs r join jobs j on j.id = r.entity_id
           where r.organization_id = ${org.id} and r.automation_id in (select id from automations where organization_id = ${org.id} and recipe = 'review_request')
             and r.status = 'sent' and j.customer_id = ${c.id} and r.executed_at > now() - interval '180 days'`);
         if (recent.n > 0) ctx.skip = "Customer was asked for a review in the last 6 months";
+      }
+      if (!ctx.skip && starsFirst(org)) {
+        const link = await reviewLinkForJob(org.id, j.j.id, c?.id ?? null);
+        ctx.vars.review_link = link.url;
+        if (link.answered) ctx.skip = "They already rated you";
       }
     }
     return ctx;
