@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { createElement } from "react";
 import { RichText } from "@/components/learn/rich-text";
 import { systemDb } from "@/server/db/client";
-import { organizations, outboundImages, outboundPosts, outboundSubmissions } from "@/server/db/schema";
+import { organizations, outboundPosts, outboundSubmissions } from "@/server/db/schema";
 import { addPageImage, blogFeed, blogHome, blogSitemap, countPostView, deletePost, liveBlogs, postDetail, publicBlog, publicPost, publishPost, saveBlog, saveBookingType, savePage, savePost, setPageLive, submitPage, type PostInput } from "@/server/domain/outbound";
 import { POST_STARTS, articlePieces, pictureLine, postProblem, postSummary, readMinutes } from "@/lib/blog";
 import { DEFAULT_STYLE, newField, startForm } from "@/lib/landing-pages";
@@ -167,19 +167,12 @@ describe("the blog", () => {
     await expect(settings(other, { slug })).rejects.toThrow(/taken/);
   });
 
-  it("keeps the pictures a post uses, and takes only this business's own", async () => {
+  it("takes only this business's own pictures", async () => {
     const [a, b] = [await agency(), await agency()];
     const own = await addPageImage.orThrow(a.actor, { dataUrl: PNG });
-    const inside = await addPageImage.orThrow(a.actor, { dataUrl: PNG });
-    const spare = await addPageImage.orThrow(a.actor, { dataUrl: PNG });
-    await save(a, { coverId: own.id, body: `Look:\n\n${pictureLine(inside.id.toUpperCase(), "Van")}` });
-    await systemDb().update(outboundImages).set({ createdAt: new Date(Date.now() - 3 * 86400_000) }).where(eq(outboundImages.organizationId, a.organizationId));
-    await addPageImage.orThrow(a.actor, { dataUrl: PNG });
-    const left = (await systemDb().select({ id: outboundImages.id }).from(outboundImages).where(eq(outboundImages.organizationId, a.organizationId))).map((x) => x.id);
-    expect(left).toEqual(expect.arrayContaining([own.id, inside.id]));
-    expect(left).not.toContain(spare.id);
+    await save(a, { coverId: own.id, body: `Look:\n\n${pictureLine(own.id.toUpperCase(), "Van")}` });
     await expect(save(b, { coverId: own.id })).rejects.toThrow(/not found/i);
-    await expect(save(b, { body: `Look:\n\n${pictureLine(inside.id, "Van")}` })).rejects.toThrow(/not found/i);
+    await expect(save(b, { body: `Look:\n\n${pictureLine(own.id, "Van")}` })).rejects.toThrow(/not found/i);
   });
 
   it("is only for the agency, and only its own people", async () => {

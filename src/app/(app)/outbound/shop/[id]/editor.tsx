@@ -15,7 +15,7 @@ import { Checkbox } from "@/components/ui/switch";
 import { formatMoney, parseMoneyToCents } from "@/lib/money";
 import { MAX_PAYMENTS, productProblem, type Every } from "@/lib/shop";
 import { useRun } from "@/lib/use-run";
-import { Picture } from "../../pages/[id]/blocks";
+import { Picture } from "../../pages/pictures/picture";
 import { deleteProductAction, saveProductAction, setProductLiveAction } from "../actions";
 import { copyLink } from "../parts";
 
@@ -170,7 +170,7 @@ export function ProductEditor({ id, live, sold, base, canEdit, chargesTax, shop,
                 <Textarea id="pr-body" rows={8} value={v.body} onChange={(e) => set({ body: e.target.value })} maxLength={8000} />
               </Field>
               <div className="space-y-3">
-                <Picture value={v.imageId} onChange={(imageId) => set({ imageId })} />
+                <Picture value={v.imageId} onChange={(imageId, alt) => set({ imageId, imageAlt: alt || v.imageAlt })} />
                 {v.imageId && (
                   <Field label="What's in the picture" htmlFor="pr-alt" hint="Read aloud to people who can't see it.">
                     <Input id="pr-alt" value={v.imageAlt} onChange={(e) => set({ imageAlt: e.target.value })} maxLength={200} />

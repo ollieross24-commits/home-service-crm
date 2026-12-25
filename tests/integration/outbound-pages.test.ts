@@ -160,17 +160,6 @@ describe("pictures and other people's things", () => {
     for (const bad of ["data:image/svg+xml;base64,PHN2Zz4=", `data:image/png;base64,${Buffer.from("<html>").toString("base64")}`, "https://a.test/x.png"]) await expect(addPageImage.orThrow(s.actor, { dataUrl: bad })).rejects.toThrow(/picture/);
   });
 
-  it("clears out pictures no page uses, after a day", async () => {
-    const s = await setup();
-    const used = await addPageImage.orThrow(s.actor, { dataUrl: PNG });
-    const loose = await addPageImage.orThrow(s.actor, { dataUrl: PNG });
-    await s.make({ blocks: [{ ...heroForm, side: "image", image: used.id } as Block] });
-    await systemDb().update(outboundImages).set({ createdAt: new Date(Date.now() - 2 * 86400_000) }).where(eq(outboundImages.organizationId, s.organizationId));
-    await addPageImage.orThrow(s.actor, { dataUrl: PNG });
-    expect(await pageImage(used.id)).toBeTruthy();
-    expect(await pageImage(loose.id)).toBeNull();
-  });
-
   it("can't use or touch another business's things", async () => {
     const [a, b] = [await setup(), await setup()];
     const p = await a.make();

@@ -19,7 +19,7 @@ import { DEFAULT_STYLE, pageTokens, videoEmbed } from "@/lib/landing-pages";
 import { useRun } from "@/lib/use-run";
 import type { AgencyPost } from "@/server/domain/courses/talk";
 import { copyCourseAction, deleteCourseAction, saveCourseAction, setCourseLiveAction } from "../actions";
-import { Picture } from "../../pages/[id]/blocks";
+import { Picture } from "../../pages/pictures/picture";
 import { LessonsEditor } from "./lessons";
 import { People, type Person } from "./people";
 import { Talk } from "./talk";

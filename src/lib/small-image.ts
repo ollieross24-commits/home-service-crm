@@ -25,3 +25,17 @@ export async function toSmallImage(file: File, maxSide = 512, square = false): P
     URL.revokeObjectURL(url);
   }
 }
+
+/** An even smaller copy of a picture we just made, for lists. Undefined when it wouldn't save anything. */
+export async function toThumb(dataUrl: string, maxSide = 400): Promise<string | undefined> {
+  const img = new Image();
+  img.src = dataUrl;
+  await img.decode();
+  const scale = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+  canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+  canvas.getContext("2d")!.drawImage(img, 0, 0, canvas.width, canvas.height);
+  const out = canvas.toDataURL("image/webp", 0.8);
+  return out.length < Math.min(dataUrl.length, 400_000) ? out : undefined;
+}

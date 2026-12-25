@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Images } from "lucide-react";
 import { listPages, yourAddress } from "@/server/domain/outbound";
 import { can } from "@/server/domain/_core/actor";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { EmptyState, PageHeader } from "@/components/ui/misc";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
@@ -17,7 +19,17 @@ export default async function PagesPage() {
   const [rows, address] = await Promise.all([listPages(actor), yourAddress(actor)]);
   return (
     <>
-      <PageHeader title="Pages and forms" description="Send your ads and links here. Whoever fills in the form becomes a prospect, with where they came from." />
+      <PageHeader
+        title="Pages and forms"
+        description="Send your ads and links here. Whoever fills in the form becomes a prospect, with where they came from."
+        actions={
+          <Button asChild variant="secondary">
+            <Link href="/outbound/pages/pictures">
+              <Images /> Pictures
+            </Link>
+          </Button>
+        }
+      />
       <div className="grid gap-4 lg:grid-cols-[1.7fr_1fr]">
         <div className="space-y-4 self-start">
           <Card>
