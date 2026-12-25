@@ -1,7 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { and, asc, count, desc, eq, gt, ilike, inArray, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm";
-import { courseMembers, courses, invoices, organizations, outboundBookingTypes, outboundBookings, outboundCoupons, outboundEmails, outboundOrders, outboundProducts, outboundProspects, outboundShops, outboundSubscriptions } from "@/server/db/schema";
+import { courseMembers, courses, invoices, organizations, outboundBookingTypes, outboundBookings, outboundCoupons, outboundEmails, outboundOrders, outboundPayRequests, outboundProducts, outboundProspects, outboundShops, outboundSubscriptions } from "@/server/db/schema";
 import { systemDb, withSystemTenant, type Tx } from "@/server/db/client";
 import { appUrl } from "@/lib/app-url";
 import { formatInTz } from "@/lib/dates";
@@ -30,6 +30,7 @@ import { announcePaid, confirmTime, holdTime, manageUrl, priceOf, releaseTime, t
 import { changeTags } from "./contacts";
 import { agencyQuery, assertAgency, liveAgency, recordActivity, visitorCtx } from "./gate";
 import { intakeProspect, plainName } from "./intake";
+import { payPath } from "./pay-links";
 import { heldNow, shopFace, taxOn, type Product } from "./shop";
 
 /**
@@ -41,6 +42,7 @@ const O = outboundOrders;
 const P = outboundProducts;
 const C = outboundCoupons;
 const S = outboundSubscriptions;
+const A = outboundPayRequests;
 export type Subscription = typeof S.$inferSelect;
 export type Order = typeof O.$inferSelect;
 type Org = typeof organizations.$inferSelect;
@@ -83,12 +85,13 @@ const POSTAL = { CA: /^[A-Z]\d[A-Z] ?\d[A-Z]\d$/i, US: /^\d{5}(-\d{4})?$/ };
 const place = z
   .object({ line1: z.string().trim().min(3, "Enter the street address").max(120), line2: z.string().trim().max(120).default(""), city: z.string().trim().min(2, "Enter the city").max(80), region: z.string().trim().min(2, "Enter the province or state").max(40), postalCode: z.string().trim().max(12), country: z.enum(["CA", "US"]) })
   .refine((v) => POSTAL[v.country].test(v.postalCode), { path: ["postalCode"], message: "Check the postal code" });
+export const buyerEmail = z.string().trim().toLowerCase().max(200).pipe(z.email("Enter a full email address, like name@business.com"));
 const orderInput = z.object({
   shopId: z.uuid(),
   items: z.array(z.object({ id: z.uuid(), quantity: z.number().int().min(1).max(MAX_EACH) })).min(1, "Pick something first").max(MAX_LINES),
   coupon: z.string().max(60).default(""),
   name: z.string().trim().min(2, "Enter your name").max(80),
-  email: z.string().trim().toLowerCase().max(200).pipe(z.email("Enter a full email address, like name@business.com")),
+  email: buyerEmail,
   phone: z.string().trim().max(40).default(""),
   company: z.string().trim().max(120).default(""),
   shipTo: place.nullish(),
@@ -189,7 +192,7 @@ export async function startOrder(raw: OrderInput, affiliate: string | null = nul
 }
 
 /** Stripe's page for an order. When it can't be opened there's no order. */
-async function payPage(order: Order, description: string, details: string, account: string | null, back: string, base?: string): Promise<{ url: string }> {
+export async function payPage(order: Order, description: string, details: string, account: string | null, back: string, base?: string): Promise<{ url: string }> {
   const later = laterSum(order.lines);
   try {
     const session = await paymentProvider().createOrderCheckout!({
@@ -236,7 +239,7 @@ export async function bookAndPay(slug: string, raw: z.input<typeof publicBooking
 }
 
 /** Closes the payment page of an order nobody paid yet, so what it was holding is for sale again. False when it can't be closed, like when it was just paid. */
-async function letGo(o: Order, now = new Date()): Promise<boolean> {
+export async function letGo(o: Order, now = new Date()): Promise<boolean> {
   const provider = paymentProvider();
   if (o.status !== "pending" || !o.checkoutRef || !provider.cancelOrderCheckout) return false;
   try {
@@ -304,6 +307,7 @@ async function finish(orderId: string, ev: Paid | null, at: Date, sub: Subscript
     const ctx: CommandContext = { tx, actor: systemActor(org), emit: visitor.emit };
     const number = await nextNumber(tx, org.id, "order");
     const what = itemsText(o.lines);
+    const asked = o.requestId ? await settleRequest(tx, o, at) : null;
     const invoice = ev && o.totalCents > 0 ? await bill(ctx, o, number, ev) : null;
 
     // What's left of each, and what the buyer is due.
@@ -340,14 +344,17 @@ async function finish(orderId: string, ev: Paid | null, at: Date, sub: Subscript
     const booked = meeting && o.bookingId ? await confirmTime(visitor, org, o.bookingId, who, { name: o.name, email: o.email, phone: o.phone }) : null;
     const problem = meeting && !booked ? `They paid for ${formatInTz(new Date(meeting.at), org.timezone, "EEEE, MMMM d 'at' h:mm a")}, but that time was given to somebody else before the payment came through. Book them another time, or refund them.` : short.length ? `Sold more than you had of ${short.join(", ")}.` : null;
     const plan = sub && later ? await startSubscription(tx, o, who.id, sub, later) : null;
-    const [paid] = await tx.update(O).set({ status: "paid", number, paidAt: at, invoiceId: invoice?.id ?? null, prospectId: who.id, places, problem: [problem, plan?.twice].filter(Boolean).join(" ") || null, subscriptionId: plan?.row.id ?? null, billRef: sub?.paid[0]?.ref ?? null }).where(eq(O.id, o.id)).returning();
-    await recordActivity(tx, visitor.actor, who.id, { kind: "order", title: `${meeting ? "Paid for" : "Bought"} ${what}`.slice(0, 200), detail: `${formatMoney(o.totalCents, o.currency)}, order ${number}`, link: `/outbound/shop/orders/${o.id}` });
-    await visitor.emit({ type: "outbound.order_paid", entityType: "outbound_prospect", entityId: who.id, payload: { prospectId: who.id, orderId: o.id, productIds: meeting ? [] : ids, totalCents: o.totalCents } });
+    const [paid] = await tx.update(O).set({ status: "paid", number, paidAt: at, invoiceId: invoice?.id ?? null, prospectId: who.id, places, problem: [problem, plan?.twice, asked].filter(Boolean).join(" ") || null, subscriptionId: plan?.row.id ?? null, billRef: sub?.paid[0]?.ref ?? null }).where(eq(O.id, o.id)).returning();
+    await recordActivity(tx, visitor.actor, who.id, { kind: "order", title: `${meeting || o.requestId ? "Paid for" : "Bought"} ${what}`.slice(0, 200), detail: `${formatMoney(o.totalCents, o.currency)}, order ${number}`, link: `/outbound/shop/orders/${o.id}` });
+    await visitor.emit({ type: "outbound.order_paid", entityType: "outbound_prospect", entityId: who.id, payload: { prospectId: who.id, orderId: o.id, productIds: meeting || o.requestId ? [] : ids, totalCents: o.totalCents } });
     return { org, o: paid, mismatch: false as const, who, mail, invoice, products, booked, plan: plan?.row ?? null };
   });
   scheduleEventProcessing();
   if (!done) return;
   // The order is safe. Nothing after this may undo it.
+  // Paid in the last second, while they had already started again: that second page closes, so it can't be paid too.
+  if (done.o.requestId && !done.mismatch)
+    for (const x of await systemDb().select().from(O).where(and(eq(O.organizationId, done.org.id), eq(O.requestId, done.o.requestId), eq(O.status, "pending"), ne(O.id, done.o.id), gt(O.expiresAt, new Date())))) await letGo(x).catch((e) => console.error("second payment page", e));
   const tell = (title: string, body: string) => {
     const n = { type: "outbound.order", title, body, link: `/outbound/shop/orders/${done.o.id}` };
     const owner = done.mismatch ? null : done.who.ownerId ?? done.products.find((p) => p.createdBy)?.createdBy;
@@ -364,7 +371,21 @@ async function finish(orderId: string, ev: Paid | null, at: Date, sub: Subscript
   for (const { c, m } of done.mail) if (c.live) await sendCourseLink(done.org, c, m).catch((e) => console.error("course link", e));
   // Whoever takes the meeting just heard about it.
   if (done.booked && !done.o.problem) return;
-  await tell(`${formatMoney(done.o.totalCents, done.o.currency)} order from ${done.who.contactName ?? done.who.company}`, [`${itemsText(done.o.lines)}.`, done.o.shipTo ? "It needs to be sent." : null, done.o.problem].filter(Boolean).join(" "));
+  const name = done.who.contactName ?? done.who.company;
+  const sum = formatMoney(done.o.totalCents, done.o.currency);
+  await tell(done.o.requestId ? `${name} paid ${sum}` : `${sum} order from ${name}`, [`${itemsText(done.o.lines)}.`, done.o.shipTo ? "It needs to be sent." : null, done.o.problem].filter(Boolean).join(" "));
+}
+
+/** The request this pays is settled. What somebody should know when it was paid twice, or paid after it was canceled. */
+async function settleRequest(tx: Tx, o: Order, at: Date): Promise<string | null> {
+  const [r] = await tx.select({ id: A.id, status: A.status }).from(A).where(and(eq(A.id, o.requestId!), eq(A.organizationId, o.organizationId))).for("update");
+  if (!r) return null;
+  if (r.status === "paid") {
+    const [first] = await tx.select({ number: O.number }).from(O).where(and(eq(O.requestId, r.id), eq(O.organizationId, o.organizationId), eq(O.status, "paid"))).orderBy(asc(O.paidAt)).limit(1);
+    return `This was already paid${first?.number ? ` with order ${first.number}` : ""}, so they paid twice. Refund one of the two.`;
+  }
+  await tx.update(A).set({ status: "paid", closedAt: at }).where(eq(A.id, r.id));
+  return r.status === "canceled" ? "You canceled this request while they were paying it. Refund them if they shouldn't have paid." : null;
 }
 
 /** Written down with the order that started it. From here on Stripe charges the card, and subscriptions.ts keeps up with it. */
@@ -421,6 +442,8 @@ export async function sendOrderEmail(org: Org, o: Order, invoiceToken: string | 
     ? { subject: `Your payment to ${org.name}`, thanks: `we got your payment for ${plan.line.name}.`, more: next!, button: "See your plan", url: orderUrl(plan.orderId), keep: KEEP_PLAN }
     : plan
     ? { subject: `Your order from ${org.name}`, thanks: "thanks for your order.", more: `Everything that comes with it is on your order page. ${next}`, button: "Open your order", url: orderUrl(o.id), keep: KEEP_PLAN }
+    : o.requestId
+    ? { subject: `Your receipt from ${org.name}`, thanks: "thanks, we got your payment.", more: "This email is your receipt.", button: "Open your receipt", url: orderUrl(o.id), keep: "Anyone with the link can open your receipt." }
     : !m
     ? { subject: `Your order from ${org.name}`, thanks: "thanks for your order.", more: "Everything that comes with it is on your order page.", button: "Open your order", url: orderUrl(o.id), keep: "Keep this email. Anyone with the link can open your order." }
     : m.url
@@ -474,9 +497,11 @@ export async function sweepOrders(now = new Date()): Promise<number> {
       if (!o.prospectId || o.problem) return;
       // They tried again, so the later order speaks for them.
       if ((await tx.select({ id: O.id }).from(O).where(and(eq(O.prospectId, o.prospectId), eq(O.organizationId, x.org), ne(O.id, o.id), gt(O.createdAt, o.createdAt))).limit(1)).length) return;
+      // Nobody waits for this payment any more, so nobody follows up on it either.
+      if (o.requestId && !(await tx.select({ id: A.id }).from(A).where(and(eq(A.id, o.requestId), eq(A.organizationId, x.org), eq(A.status, "open")))).length) return;
       const ctx = visitorCtx(tx, x.org);
       await recordActivity(tx, ctx.actor, o.prospectId, { kind: "order", title: `Started to pay for ${itemsText(o.lines)}, didn't finish`.slice(0, 200), detail: formatMoney(o.totalCents, o.currency), link: `/outbound/shop/orders/${o.id}` });
-      await ctx.emit({ type: "outbound.order_left", entityType: "outbound_prospect", entityId: o.prospectId, payload: { prospectId: o.prospectId, orderId: o.id, productIds: o.lines.filter((l) => !l.meeting).map((l) => l.productId) } });
+      await ctx.emit({ type: "outbound.order_left", entityType: "outbound_prospect", entityId: o.prospectId, payload: { prospectId: o.prospectId, orderId: o.id, productIds: o.requestId ? [] : o.lines.filter((l) => !l.meeting).map((l) => l.productId) } });
     }).catch((e) => console.error("order sweep", e));
   if (n) scheduleEventProcessing();
   return n;
@@ -493,6 +518,7 @@ export async function publicOrder(token: string) {
   if (!o || !org) return null;
   const [shop] = await db.select().from(outboundShops).where(eq(outboundShops.organizationId, org.id));
   const [inv] = o.invoiceId ? await db.select({ refunded: invoices.amountRefundedCents }).from(invoices).where(eq(invoices.id, o.invoiceId)) : [];
+  const [asked] = o.requestId ? await db.select({ status: A.status }).from(A).where(and(eq(A.id, o.requestId), eq(A.organizationId, org.id))) : [];
   const refunded = !!inv && o.totalCents > 0 && inv.refunded >= o.totalCents;
   const base = {
     org: { ...shopFace(org), email: org.email }, style: shop?.style ?? DEFAULT_STYLE, shopId: shop?.id ?? "", slug: shop?.slug ?? "", shop: shop?.live ? shop.slug : null,
@@ -504,6 +530,8 @@ export async function publicOrder(token: string) {
     receipt: true,
     due: [] as Due[],
     meeting: await meetingOf(db, o),
+    /** Somebody asked them for this payment. The way back to it while it's still waiting. */
+    asked: o.requestId ? { again: asked?.status === "open" ? payPath(o.requestId) : null } : null,
     plan: await planOf(db, o),
   };
   // What they stopped paying for isn't handed out any more.

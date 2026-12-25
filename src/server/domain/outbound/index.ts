@@ -21,6 +21,7 @@ import { prospectFiles } from "./files";
 import { prospectThread } from "./messages";
 import { prospectRuns } from "./workflows";
 import { prospectProposals } from "./proposals";
+import { prospectRequests } from "./pay-requests";
 import { prospectReport, reportPoints } from "./site-checks";
 import { audienceSql, fieldsIn, prospectTasks, timeline, type Audience } from "./contacts";
 
@@ -55,6 +56,7 @@ export { checkAddress, recheckSites, removeSite, saveSite, yourAddress, type Sit
 export * from "./shop";
 export * from "./orders";
 export * from "./subscriptions";
+export { askToPay, cancelPayRequest, listPayRequests, sendPayRequest, type RequestState } from "./pay-requests";
 
 const phoneField = z
   .string()
@@ -287,7 +289,7 @@ export const prospectDetail = (actor: Actor, id: string) =>
   agencyQuery(actor, "leads.view", async (tx) => {
     const prospect = await getProspect(tx, actor, id);
     const org = actor.organizationId;
-    return { prospect, files: await prospectFiles(tx, org, id), people: await peopleOf(tx, org, [id]), messages: await prospectThread(tx, org, id), meetings: await prospectMeetings(tx, org, id), runs: await prospectRuns(tx, org, id), proposals: await prospectProposals(tx, actor, id), deals: await prospectDeals(tx, actor, id), timeline: await timeline(tx, org, id), tasks: await prospectTasks(tx, org, id), report: await prospectReport(tx, prospect), fields: await fieldsIn(tx, org) };
+    return { prospect, files: await prospectFiles(tx, org, id), people: await peopleOf(tx, org, [id]), messages: await prospectThread(tx, org, id), meetings: await prospectMeetings(tx, org, id), runs: await prospectRuns(tx, org, id), proposals: await prospectProposals(tx, actor, id), payRequests: await prospectRequests(tx, org, id), deals: await prospectDeals(tx, actor, id), timeline: await timeline(tx, org, id), tasks: await prospectTasks(tx, org, id), report: await prospectReport(tx, prospect), fields: await fieldsIn(tx, org) };
   });
 
 /**

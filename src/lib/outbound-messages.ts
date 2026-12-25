@@ -8,7 +8,7 @@ import { firstNameOf } from "./outbound";
 export type MessageVars = Record<string, string | null | undefined>;
 
 /** What can go between {{ }} in a message, besides own fields ({{custom.trucks}}) and trigger links ({{link.price_list}}), saved details ({{saved.offer}}), booking pages ({{book.intro}}) and courses ({{course.setup}}). */
-export const MESSAGE_TAGS = ["first_name", "company", "city", "niche", "my_name", "my_company", "my_phone", "website_report"] as const;
+export const MESSAGE_TAGS = ["first_name", "company", "city", "niche", "my_name", "my_company", "my_phone", "website_report", "payment_link"] as const;
 
 export const prospectVars = (p: { contactName: string | null; company: string; city: string | null; niche: string | null; custom: Record<string, unknown> }, me: { name: string | null; company: string; phone: string | null }): MessageVars => ({
   // "Hi there" reads fine when nobody knows the name. Every other gap stops the message instead.
@@ -69,7 +69,7 @@ export const plainWords = (body: string) => body.replace(NAMED, (m, words: strin
 
 /** The words of the first button whose address wouldn't work, if any. */
 export function brokenButton(body: string): string | null {
-  for (const [, words, to] of body.matchAll(NAMED)) if (!/^\{\{\s*(website_report|(link|book|course|custom|saved)\.[a-z0-9_]+)\s*\}\}$/i.test(to) && !(/^https?:\/\/[^\s<>"']+$/i.test(to) && URL.canParse(to))) return words;
+  for (const [, words, to] of body.matchAll(NAMED)) if (!/^\{\{\s*(website_report|payment_link|(link|book|course|custom|saved)\.[a-z0-9_]+)\s*\}\}$/i.test(to) && !(/^https?:\/\/[^\s<>"']+$/i.test(to) && URL.canParse(to))) return words;
   return null;
 }
 

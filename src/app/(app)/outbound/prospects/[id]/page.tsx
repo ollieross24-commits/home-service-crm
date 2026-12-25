@@ -13,7 +13,9 @@ import { can } from "@/server/domain/_core/actor";
 import { DomainError } from "@/server/domain/_core/errors";
 import { PageHeader } from "@/components/ui/misc";
 import { formatInTz } from "@/lib/dates";
+import { formatMoney } from "@/lib/money";
 import { shownStatus } from "@/lib/proposals";
+import { requestWhen } from "@/lib/shop";
 import { requireOutboundPage } from "../../gate";
 import { ProspectView } from "./prospect-view";
 
@@ -59,6 +61,8 @@ export default async function ProspectPage({ params }: { params: Promise<{ id: s
         courses={taught.filter((c) => c.live)}
         types={types.filter((t) => t.active).map((t) => ({ id: t.id, key: t.key, name: t.name, priced: t.priceCents > 0 }))}
         proposals={d.proposals.map((x) => ({ id: x.id, number: x.number, title: x.title, shown: shownStatus(x, formatInTz(new Date(), actor.timezone, "yyyy-MM-dd")) }))}
+        requests={d.payRequests.rows.map((r) => ({ id: r.id, what: r.what, total: formatMoney(r.totalCents, r.currency), status: r.status, url: r.url, when: requestWhen(r, actor.timezone), orderId: r.order?.id ?? null }))}
+        till={{ can: can(actor, "leads.edit") && can(actor, "payments.collect"), ready: d.payRequests.canCharge, chargesTax: d.payRequests.chargesTax, currency: actor.currency }}
         report={d.report && { ...d.report, openedAt: d.report.openedAt?.toISOString() ?? null, createdAt: d.report.createdAt.toISOString() }}
         runs={d.runs.map((r) => ({ ...r, dueAt: r.dueAt.toISOString(), createdAt: r.createdAt.toISOString() }))}
         workflows={workflows.filter((w) => w.enabledAt).map((w) => ({ id: w.id, name: w.name }))}

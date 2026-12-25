@@ -216,6 +216,7 @@ function ButtonMaker({ id, extras, onAdd, onClose }: { id: string; extras: Extra
           <Select id={`${id}-bt`} value={to} onChange={(e) => setTo(e.target.value)}>
             <option value="web">A web address</option>
             <option value="website_report">Their website report</option>
+            <option value="payment_link">What you asked them to pay</option>
             <LinkOptions extras={extras} />
           </Select>
         </Field>
@@ -242,7 +243,7 @@ function ButtonMaker({ id, extras, onAdd, onClose }: { id: string; extras: Extra
   );
 }
 
-const LABEL: Record<(typeof MESSAGE_TAGS)[number], string> = { first_name: "Their first name", company: "Their business", city: "Their city", niche: "Their niche", my_name: "Your first name", my_company: "Your business", my_phone: "Your phone", website_report: "Their website report" };
+const LABEL: Record<(typeof MESSAGE_TAGS)[number], string> = { first_name: "Their first name", company: "Their business", city: "Their city", niche: "Their niche", my_name: "Your first name", my_company: "Your business", my_phone: "Your phone", website_report: "Their website report", payment_link: "Link to pay what you asked for" };
 
 /** Now, or a time in the business's own time zone. */
 export function WhenField({ id, value, onChange, tz }: { id: string; value: string | null; onChange: (iso: string | null) => void; tz: string }) {
