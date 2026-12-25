@@ -31,7 +31,7 @@ type Named = { id: string; name: string };
 type Draft = { kind: "page" | "form"; name: string; slug: string; blocks: Block[]; form: PageForm; style: PageStyle; listed: boolean; description: string; pixelId: string; tag: string; listId: string; ownerId: string };
 type Person = { id: string; prospectId: string | null; company: string | null; name: string | null; answers: { label: string; answer: string }[]; points: number | null; from: { source?: string; medium?: string; campaign?: string }; isNew: boolean; createdAt: string };
 
-export function Editor({ id, live, savedSlug, start, base, tz, canEdit, org, lists, owners, tags, fields, bookings, products, sells, pages, stats, people, test, past, versionOf, saved: details }: { saved: { key: string; name: string; value: string }[]; id: string | null; live: boolean; savedSlug: string | null; start: Draft; base: string; tz: string; canEdit: boolean; org: ViewData["org"]; lists: Named[]; owners: Named[]; tags: string[]; fields: { key: string; label: string }[]; bookings: Named[]; products: Named[]; sells: ViewData["sells"]; pages: Named[]; stats: { views: number; sentIn: number }; people: Person[]; test: Test | null; past: PastTest[]; versionOf: (Named & { running: boolean }) | null }) {
+export function Editor({ id, live, savedSlug, start, base, at, tz, canEdit, org, lists, owners, tags, fields, bookings, products, sells, pages, stats, people, test, past, versionOf, saved: details }: { saved: { key: string; name: string; value: string }[]; id: string | null; live: boolean; savedSlug: string | null; start: Draft; base: string; /** What comes before a page's own part of the address. */ at: string; tz: string; canEdit: boolean; org: ViewData["org"]; lists: Named[]; owners: Named[]; tags: string[]; fields: { key: string; label: string }[]; bookings: Named[]; products: Named[]; sells: ViewData["sells"]; pages: Named[]; stats: { views: number; sentIn: number }; people: Person[]; test: Test | null; past: PastTest[]; versionOf: (Named & { running: boolean }) | null }) {
   const router = useRouter();
   const { pending, run } = useRun();
   const [v, setV] = useState(start);
@@ -45,7 +45,8 @@ export function Editor({ id, live, savedSlug, start, base, tz, canEdit, org, lis
   const words = Object.fromEntries(details.map((d) => [d.key, d.value]));
   const problem = pageProblem(v, Object.keys(words));
   const isForm = v.kind === "form";
-  const link = savedSlug ? `${base}/l/${savedSlug}` : null;
+  // A form sits inside another website, and only Squall's own address may be shown that way.
+  const link = savedSlug ? (isForm ? `${base}/l/${savedSlug}` : `${at}${savedSlug}`) : null;
   const copy = (text: string, what: string) => void navigator.clipboard.writeText(text).then(() => toast.success(`${what} copied`), () => toast.error("Couldn't copy. Select the address instead."));
   // As tall as the longest step, so nothing scrolls inside the frame.
   const steps = stepsOf(v.form.fields).map((s) => s.reduce((n, f) => n + (f.kind === "long" ? 150 : f.kind === "checks" || f.kind === "choice" ? 60 + f.options.length * 36 : 92), 0));
@@ -195,7 +196,7 @@ export function Editor({ id, live, savedSlug, start, base, tz, canEdit, org, lis
               <fieldset disabled={!canEdit} className="min-w-0">
                 {!isForm && (
                   <TabsContent value="content">
-                    <BlockList blocks={v.blocks} onChange={(blocks) => set({ blocks })} bookings={bookings} products={products} readOnly={!canEdit} />
+                    <BlockList blocks={v.blocks} onChange={(blocks) => set({ blocks })} bookings={bookings} products={products} tz={tz} readOnly={!canEdit} />
                     {canEdit && <SavedCodes saved={details} className="mt-5" />}
                   </TabsContent>
                 )}
@@ -219,7 +220,7 @@ export function Editor({ id, live, savedSlug, start, base, tz, canEdit, org, lis
                     <Input id="pg-name" value={v.name} onChange={(e) => set({ name: e.target.value })} maxLength={100} />
                   </Field>
                   {!isForm && (
-                    <Field label="Address" htmlFor="pg-slug" hint={live ? "Changing it breaks links you've already shared." : `${base.replace(/^https?:\/\//, "")}/l/${v.slug || "your-page"}`}>
+                    <Field label="Address" htmlFor="pg-slug" hint={live ? "Changing it breaks links you've already shared." : `${(isForm ? `${base}/l/` : at).replace(/^https?:\/\//, "")}${v.slug || "your-page"}`}>
                       <Input id="pg-slug" value={v.slug} onChange={(e) => set({ slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-") })} maxLength={60} placeholder="free-website-review" />
                     </Field>
                   )}

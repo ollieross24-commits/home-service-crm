@@ -1,4 +1,5 @@
 "use server";
+import { revalidatePath } from "next/cache";
 import { requireActor } from "@/server/auth/context";
 import * as o from "@/server/domain/outbound";
 import { fromResult, safeAction } from "@/server/actions/run";
@@ -31,4 +32,21 @@ export async function endTestAction(pageId: string, keep: "a" | "b", said: strin
 }
 export async function addPageImageAction(dataUrl: string): Promise<ActionState> {
   return safeAction(async () => fromResult(await o.addPageImage(await requireActor(), { dataUrl }), undefined, []));
+}
+
+// ---- Your own web address ----
+
+export async function saveSiteAction(v: Parameters<typeof o.saveSite>[1]): Promise<ActionState> {
+  return safeAction(async () => fromResult(await o.saveSite(await requireActor(), v), "Saved", LIST));
+}
+export async function removeSiteAction(): Promise<ActionState> {
+  return safeAction(async () => fromResult(await o.removeSite(await requireActor(), {}), "Your links use Squall's address again", LIST));
+}
+export async function checkSiteAction(): Promise<ActionState> {
+  return safeAction(async () => {
+    const { problem } = await o.checkAddress(await requireActor());
+    revalidatePath(LIST);
+    // What's wrong shows on the page, where it stays.
+    return problem ? { ok: true, at: Date.now() } : { ok: true, at: Date.now(), message: "It works. Your links use it from now on" };
+  });
 }

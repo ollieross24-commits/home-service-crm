@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowDown, ArrowUp, Bell, CalendarClock, CircleCheck, CircleStop, Clock, Copy, GitBranch, Kanban, ListTodo, ListTree, Gauge, Mail, MessageSquare, MessageSquareReply, MoreHorizontal, PhoneForwarded, Plus, ScanSearch, Share2, StickyNote, Split, Tag, TextCursorInput, Trash2, UserRound, Workflow, type LucideIcon } from "lucide-react";
+import { ArrowDown, ArrowUp, Bell, CalendarClock, CircleCheck, CircleStop, Clock, Copy, GitBranch, Hourglass, Kanban, ListTodo, ListTree, Gauge, Mail, MessageSquare, MessageSquareReply, MoreHorizontal, PhoneForwarded, Plus, ScanSearch, Share2, StickyNote, Split, Tag, TextCursorInput, Trash2, UserRound, Workflow, type LucideIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dropdown, DropdownContent, DropdownGroup, DropdownItem, DropdownLabel, DropdownTrigger } from "@/components/ui/dropdown";
@@ -9,15 +9,17 @@ import { Field } from "@/components/ui/field";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/switch";
 import type { FilterField } from "@/lib/outbound-filters";
-import { MAX_DEPTH, OWN_DETAILS, STEP_INFO, STEP_TYPES, WEEK, branches, clockText, dayNames, isFork, newId, newStep, stepProblem, waitLabel, type Step, type StepOf, type StepType } from "@/lib/outbound-workflows";
+import { MAX_DEPTH, OWN_DETAILS, STEP_INFO, STEP_TYPES, WAITABLE, WEEK, branches, clockText, dayNames, isFork, newId, newStep, stepProblem, waitLabel, type Step, type StepOf, type StepType } from "@/lib/outbound-workflows";
 import { cn } from "@/lib/utils";
 import { MessageFields, type Extras, type Template } from "../../message-fields";
 import { People } from "../../people-picker";
 import { RuleRows, rulesText, type FieldDef } from "../../rule-rows";
+import { triggerText, type Names } from "../words";
+import { TriggerPick } from "./trigger-pick";
 
 type Named = { id: string; name: string };
-export type StepCtx = { all: FilterField[]; tags: string[]; owners: Named[]; lists: Named[]; stages: Named[]; apps: Named[]; /** The other workflows. */ flows: Named[]; fields: FieldDef[]; templates: Template[]; extras: Extras; here: Record<string, number>; readOnly: boolean };
-const ICON: Record<StepType, LucideIcon> = { text: MessageSquare, email: Mail, wait: Clock, wait_reply: MessageSquareReply, if: GitBranch, stop: CircleStop, tag: Tag, points: Gauge, deal: Kanban, owner: UserRound, list: ListTree, note: StickyNote, todo: ListTodo, call_back: PhoneForwarded, notify: Bell, app: Share2, report: ScanSearch, window: CalendarClock, split: Split, field: TextCursorInput, close: CircleCheck, flow: Workflow };
+export type StepCtx = { names: Names; all: FilterField[]; tags: string[]; owners: Named[]; lists: Named[]; stages: Named[]; apps: Named[]; /** The other workflows. */ flows: Named[]; fields: FieldDef[]; templates: Template[]; extras: Extras; here: Record<string, number>; readOnly: boolean };
+const ICON: Record<StepType, LucideIcon> = { text: MessageSquare, email: Mail, wait: Clock, wait_reply: MessageSquareReply, until: Hourglass, if: GitBranch, stop: CircleStop, tag: Tag, points: Gauge, deal: Kanban, owner: UserRound, list: ListTree, note: StickyNote, todo: ListTodo, call_back: PhoneForwarded, notify: Bell, app: Share2, report: ScanSearch, window: CalendarClock, split: Split, field: TextCursorInput, close: CircleCheck, flow: Workflow };
 const GROUPS = ["Message", "Timing", "Update", "Your team", "Other apps"] as const;
 
 const nameOf = (rows: Named[], id: string) => rows.find((r) => r.id === id)?.name ?? "someone who left";
@@ -52,6 +54,8 @@ function sentence(s: Step, c: StepCtx): string {
       return `${s.leave ? "Take them out of" : "Start"} ${c.flows.find((f) => f.id === s.workflowId)?.name ?? "a workflow that was deleted"}`;
     case "wait_reply":
       return `Wait up to ${waitLabel(s.minutes)} for a reply`;
+    case "until":
+      return `Wait up to ${waitLabel(s.minutes)} until ${triggerText({ ...s.on, rules: [] }, c.names).replace(/^./, (x) => x.toLowerCase())}`;
     case "if":
       return s.rules.length ? `If ${rulesText(c.all, s.rules)}` : "Check something";
     case "tag":
@@ -166,7 +170,7 @@ export function StepList({ steps, onChange, ctx, level }: { steps: Step[]; onCha
   );
 }
 
-const sideLabel = (s: Step, side: "yes" | "no") => (s.type === "if" ? (side === "yes" ? "If so" : "If not") : s.type === "split" ? (side === "yes" ? `Group A, ${s.percent}%` : `Group B, ${100 - s.percent}%`) : side === "yes" ? "They reply" : "No reply");
+const sideLabel = (s: Step, side: "yes" | "no") => (s.type === "if" ? (side === "yes" ? "If so" : "If not") : s.type === "split" ? (side === "yes" ? `Group A, ${s.percent}%` : `Group B, ${100 - s.percent}%`) : s.type === "until" ? (side === "yes" ? "As soon as it happens" : "If it doesn't happen in time") : side === "yes" ? "They reply" : "No reply");
 
 function Menu({ onAdd, level }: { onAdd: (t: StepType) => void; level: number }) {
   // A fork at the deepest level would have nowhere to go.
@@ -246,6 +250,14 @@ function StepFields({ s, set, ctx }: { s: Step; set: (s: Step) => void; ctx: Ste
       return <Duration id={id} label="Wait for" minutes={s.minutes} onChange={(minutes) => set({ ...s, minutes })} />;
     case "wait_reply":
       return <Duration id={id} label="Wait up to" minutes={s.minutes} onChange={(minutes) => set({ ...s, minutes })} />;
+    case "until":
+      return (
+        <>
+          <TriggerPick id={id} label="Wait until" types={WAITABLE} t={s.on} onType={(on) => set({ ...s, on })} onValue={(value) => set({ ...s, on: { ...s.on, value } })} names={ctx.names} tags={ctx.tags} />
+          <Duration id={id} label="For up to" minutes={s.minutes} onChange={(minutes) => set({ ...s, minutes })} />
+          <p className="text-small leading-5 text-muted-foreground">Counts what happens once they get to this step. If it may have happened already, add Check something before this step.</p>
+        </>
+      );
     case "window":
       return <GoodTime id={id} s={s} set={(v) => set({ ...s, ...v })} />;
     case "split":

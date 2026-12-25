@@ -235,6 +235,14 @@ export const tagsIn = async (tx: Tx, organizationId: string) =>
 
 export const listTags = (actor: Actor) => agencyQuery(actor, "leads.view", (tx) => tagsIn(tx, actor.organizationId));
 
+/** Adds to a prospect's score, or takes off below zero. Workflows can wait for it to reach a number. */
+export async function changeScore(ctx: Parameters<typeof changeTags>[0], prospectId: string, by: number): Promise<number> {
+  const [r] = await ctx.tx.update(P).set({ score: sql`${P.score} + ${by}` }).where(and(eq(P.id, prospectId), eq(P.organizationId, ctx.actor.organizationId))).returning({ score: P.score });
+  if (!r) throw notFound("Prospect");
+  if (by) await ctx.emit({ type: "outbound.score_changed", entityType: "outbound_prospect", entityId: prospectId, payload: { prospectId, from: r.score - by, to: r.score } });
+  return r.score;
+}
+
 export async function changeTags(ctx: { tx: Tx; actor: Pick<Actor, "organizationId" | "userId">; emit: Emit }, p: Pick<Prospect, "id" | "tags">, add: string[], remove: string[] = []) {
   const added = [...new Set(add)].filter((t) => !p.tags.includes(t));
   const removed = remove.filter((t) => p.tags.includes(t));

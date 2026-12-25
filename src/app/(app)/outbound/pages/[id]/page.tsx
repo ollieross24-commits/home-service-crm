@@ -8,6 +8,8 @@ import { DomainError } from "@/server/domain/_core/errors";
 import { can } from "@/server/domain/_core/actor";
 import { getOrganization } from "@/server/domain/organizations";
 import { appUrl } from "@/lib/app-url";
+import { pageAt } from "@/lib/own-address";
+import { ownAddress } from "@/server/own-address";
 import { DEFAULT_STYLE, TEMPLATES, startForm } from "@/lib/landing-pages";
 import { requireOutboundPage } from "../../gate";
 import { Editor } from "./editor";
@@ -26,6 +28,7 @@ export default async function PageEditorPage({ params, searchParams }: { params:
         throw e;
       });
   const [org, lists, owners, tags, fields, types, pages, products, sells, saved] = await Promise.all([getOrganization(actor), listOutboundLists(actor), listOwners(actor), listTags(actor), listFields(actor), listBookingTypes(actor), listPages(actor), listProducts(actor), shopPreview(actor), listSaved(actor)]);
+  const own = await ownAddress(actor.organizationId);
   const t = fresh ? TEMPLATES.find((x) => x.key === from) : undefined;
   const made = t?.make(org.name) ?? { name: "", blocks: [], form: startForm(org.name) };
   const p = found?.page;
@@ -41,6 +44,7 @@ export default async function PageEditorPage({ params, searchParams }: { params:
         live={p?.live ?? false}
         savedSlug={p?.slug ?? null}
         base={appUrl()}
+        at={pageAt(own ?? appUrl(), !!own)}
         tz={actor.timezone}
         canEdit={can(actor, "leads.edit")}
         start={{
@@ -57,7 +61,7 @@ export default async function PageEditorPage({ params, searchParams }: { params:
           listId: p?.listId ?? "",
           ownerId: p?.ownerId ?? "",
         }}
-        org={{ name: org.name, phone: org.phone, logoUrl: org.logoData ? `/api/logo/${org.id}` : org.logoUrl }}
+        org={{ name: org.name, phone: org.phone, logoUrl: org.logoData ? `/api/logo/${org.id}` : org.logoUrl, timezone: actor.timezone }}
         lists={lists.map((l) => ({ id: l.id, name: l.name }))}
         owners={owners}
         tags={tags.map((x) => x.tag)}

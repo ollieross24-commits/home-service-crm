@@ -114,3 +114,23 @@ export const outboundImages = pgTable(
   },
   (t) => [index("outbound_images_org_idx").on(t.organizationId)],
 );
+
+/** The agency's own web address for what visitors see: landing pages, booking pages, the shop, the blog and courses. */
+export const outboundSites = pgTable(
+  "outbound_sites",
+  {
+    id: id(),
+    organizationId: org(),
+    /** Only the name, like go.example.com. Unique across every business. */
+    host: text("host").notNull(),
+    /** What the address itself opens: nothing | page | shop | blog. */
+    home: text("home").notNull().default("nothing"),
+    homePageId: uuid("home_page_id").references(() => outboundPages.id, { onDelete: "set null" }),
+    /** When it last proved to lead here. */
+    verifiedAt: tstz("verified_at"),
+    /** What went wrong at the last check. While there's something here, links use Squall's address. */
+    problem: text("problem"),
+    ...timestamps(),
+  },
+  (t) => [uniqueIndex("outbound_sites_org_uq").on(t.organizationId), uniqueIndex("outbound_sites_host_uq").on(t.host)],
+);

@@ -12,18 +12,18 @@ import { Field } from "@/components/ui/field";
 import { Input, Select } from "@/components/ui/input";
 import { Alert, PageHeader } from "@/components/ui/misc";
 import { Switch } from "@/components/ui/switch";
-import { CLOSE_DATE, SOURCES, TRIGGERS, TRIGGER_INFO, workflowProblem, type Step, type Trigger } from "@/lib/outbound-workflows";
+import { CLOSE_DATE, SOURCES, TRIGGERS, workflowProblem, type Step, type Trigger } from "@/lib/outbound-workflows";
 import { useRun } from "@/lib/use-run";
 import type { Extras, Template } from "../../message-fields";
 import { RuleRows, filterFields, readyRules, type FieldDef } from "../../rule-rows";
 import { copyWorkflowAction, deleteWorkflowAction, saveWorkflowAction, switchWorkflowAction } from "../actions";
-import { triggerOptions, type Names } from "../words";
+import { type Names } from "../words";
 import { RunList, type RunRow } from "./run-list";
 import { StepList, type StepCtx } from "./steps";
+import { TriggerPick } from "./trigger-pick";
 
 type Named = { id: string; name: string };
 type Form = { name: string; trigger: Trigger; steps: Step[]; again: boolean; stopOnReply: boolean; stopOnBooked: boolean };
-const OPTION_LABEL = { source: "From", form: "Form", tag: "Tag", outcome: "Result", link: "Link", booking: "Booking page", stage: "Stage", course: "Course", product: "Product", app: "App", date: "Date" } as const;
 
 export function Builder({ id, on, start, here, runs, canEdit, tz, lists, owners, tags, fields, names, templates, extras, sendTo, flows }: { flows: Named[]; id: string | null; on: boolean; start: Form; here: Record<string, number>; runs: RunRow[]; canEdit: boolean; tz: string; lists: Named[]; owners: Named[]; tags: string[]; fields: FieldDef[]; names: Names; templates: Template[]; extras: Extras; sendTo: Named[] }) {
   const router = useRouter();
@@ -36,10 +36,8 @@ export function Builder({ id, on, start, here, runs, canEdit, tz, lists, owners,
   const problem = workflowProblem(v.steps, v.trigger);
   const set = (p: Partial<Form>) => setV((x) => ({ ...x, ...p }));
   const trigger = (p: Partial<Trigger>) => set({ trigger: { ...v.trigger, ...p } });
-  const info = TRIGGER_INFO[v.trigger.type];
   /** Coming round every year means going through again, so that switch stays on. */
   const yearly = !!v.trigger.yearly;
-  const options = triggerOptions(v.trigger.type, names, tags);
   const active = runs.filter((r) => r.status === "active").length;
 
   const save = (then?: (id: string) => void) => {
@@ -61,7 +59,7 @@ export function Builder({ id, on, start, here, runs, canEdit, tz, lists, owners,
     if (to && (dirty || !id)) save(go);
     else go(id!);
   };
-  const ctx: StepCtx = { all, tags, owners, lists, stages: names.stages, apps: sendTo, flows, fields, templates, extras, here, readOnly: !canEdit };
+  const ctx: StepCtx = { all, names, tags, owners, lists, stages: names.stages, apps: sendTo, flows, fields, templates, extras, here, readOnly: !canEdit };
 
   return (
     <>
@@ -104,30 +102,16 @@ export function Builder({ id, on, start, here, runs, canEdit, tz, lists, owners,
           <CardHeader title="When this happens" />
           <CardBody className="space-y-3">
             <fieldset disabled={!canEdit} className="space-y-3">
-              <div className="grid gap-3 sm:grid-cols-2">
-                <Field label="Start when" htmlFor="wf-trigger">
-                  <Select id="wf-trigger" value={v.trigger.type} onChange={(e) => trigger({ type: e.target.value as Trigger["type"], value: "", days: e.target.value === "quiet" ? 7 : undefined, yearly: undefined })}>
-                    {TRIGGERS.map((t) => (
-                      <option key={t} value={t}>
-                        {TRIGGER_INFO[t].label}
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
-                {info.option && (
-                  <Field label={OPTION_LABEL[info.option]} htmlFor="wf-option">
-                    <Select id="wf-option" value={v.trigger.value} onChange={(e) => trigger({ value: e.target.value, ...(e.target.value === CLOSE_DATE ? { yearly: undefined } : {}) })}>
-                      <option value="">{info.any}</option>
-                      {v.trigger.value && !options.some((o) => o.value === v.trigger.value) && <option value={v.trigger.value}>{info.option === "tag" ? v.trigger.value : "Deleted"}</option>}
-                      {options.map((o) => (
-                        <option key={o.value} value={o.value}>
-                          {o.label}
-                        </option>
-                      ))}
-                    </Select>
-                  </Field>
-                )}
-              </div>
+              <TriggerPick
+                id="wf"
+                label="Start when"
+                types={TRIGGERS}
+                t={v.trigger}
+                onType={(t) => trigger({ ...t, days: t.type === "quiet" ? 7 : undefined, yearly: undefined })}
+                onValue={(value) => trigger({ value, ...(value === CLOSE_DATE ? { yearly: undefined } : {}) })}
+                names={names}
+                tags={tags}
+              />
               {v.trigger.type === "quiet" && (
                 <>
                   <Field label="Days without changing stage" htmlFor="wf-days">
@@ -136,6 +120,7 @@ export function Builder({ id, on, start, here, runs, canEdit, tz, lists, owners,
                   <p className="text-small text-muted-foreground">Deals that are already past this when you turn it on don&apos;t start it. Tick those people on the Prospects page and add them yourself.</p>
                 </>
               )}
+              {v.trigger.type === "score" && <p className="text-small text-muted-foreground">Starts when somebody goes from below this number to it or past it. Form answers and the step Change their score give points.</p>}
               {v.trigger.type === "date" && <DateRules t={v.trigger} onChange={trigger} onYearly={(yearly) => set({ trigger: { ...v.trigger, yearly }, ...(yearly ? { again: true } : {}) })} own={names.dates.length > 0} />}
               {v.trigger.type === "app" && !names.apps.length && (
                 <p className="text-small text-muted-foreground">

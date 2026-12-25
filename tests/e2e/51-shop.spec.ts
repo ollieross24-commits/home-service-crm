@@ -117,7 +117,7 @@ test("put products on sale, a visitor orders with a code, and the order shows up
   await db`insert into outbound_orders (organization_id, status, lines, currency, items_cents, discount_cents, shipping_cents, tax_cents, total_cents, name, email, expires_at) values
     (${org}, 'left', ${db.json([{ productId: cards, name: "Review cards, box of 50", unitCents: 4900, quantity: 1, taxBps: 1500 }])}, 'CAD', 4900, 0, 950, 878, 6728, 'Lee Left', 'lee@left.test', now())`;
   await page.goto("/outbound/shop");
-  await expect(page.getByText("from 2 orders in the last 30 days")).toBeVisible();
+  await expect(page.getByText("from 2 payments in the last 30 days")).toBeVisible();
   await expect(page.getByText("1 person started to pay and didn't finish.")).toBeVisible();
   await shot(page, "shop-admin-orders");
   await page.getByRole("link", { name: "1 still to send" }).click();

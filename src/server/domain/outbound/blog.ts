@@ -4,7 +4,6 @@ import { z } from "zod";
 import { and, desc, eq, inArray, isNotNull, lte, ne, sql } from "drizzle-orm";
 import { organizations, outboundBlogs, outboundBookingTypes, outboundImages, outboundPages, outboundPostDays, outboundPosts } from "@/server/db/schema";
 import { systemDb, type Tx } from "@/server/db/client";
-import { appUrl } from "@/lib/app-url";
 import { MAX_BODY, pictureIds, postProblem, postSummary, readMinutes } from "@/lib/blog";
 import { escapeHtml } from "@/lib/html";
 import { DEFAULT_STYLE, styleInput } from "@/lib/landing-pages";
@@ -14,6 +13,7 @@ import type { Actor } from "../_core/actor";
 import { invalid, notFound, precondition } from "../_core/errors";
 import { agencyQuery, assertAgency, isLiveAgency, liveAgency } from "./gate";
 import { publicPage } from "./pages";
+import { publicBase } from "@/server/own-address";
 
 /**
  * The agency's blog. A post shows once its moment has passed, so nothing has to run for one that was planned ahead.
@@ -277,23 +277,23 @@ const xml = (s: string) => escapeHtml(s.replace(/[\u0000-\u0008\u000b\u000c\u000
 export async function blogFeed(slug: string): Promise<string | null> {
   const f = await openBlog(slug);
   if (!f) return null;
-  const home = `${appUrl()}/blog/${f.blog.slug}`;
+  const home = `${await publicBase(f.org.id)}/blog/${f.blog.slug}`;
   const posts = await f.db.select(listed).from(P).where(out(f.org.id)).orderBy(desc(P.publishedAt)).limit(20);
   const items = posts.map((p) => `<item><title>${xml(p.title)}</title><link>${home}/${p.slug}</link><guid>${home}/${p.slug}</guid><pubDate>${p.publishedAt!.toUTCString()}</pubDate>${p.topic ? `<category>${xml(p.topic)}</category>` : ""}<description>${xml(postSummary(p, 300))}</description></item>`);
   return `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"><channel><title>${xml(f.blog.title)}</title><link>${home}</link><atom:link href="${home}/feed.xml" rel="self" type="application/rss+xml"/><description>${xml(f.blog.intro ?? f.blog.title)}</description>${items.join("")}</channel></rss>`;
 }
 
-/** The addresses of blogs with something to read, for robots.txt. */
-export async function liveBlogs(): Promise<string[]> {
-  const rows = await systemDb().select({ slug: L.slug, org: organizations }).from(L).innerJoin(organizations, eq(organizations.id, L.organizationId)).where(sql`exists (select 1 from outbound_posts p where p.organization_id = ${L.organizationId} and p.published_at <= now())`).orderBy(L.slug).limit(500);
-  return rows.filter((r) => isLiveAgency(r.org)).map((r) => r.slug);
+/** Blogs with something to read, for robots.txt. All of them, or one business's. */
+export async function liveBlogs(organizationId?: string): Promise<{ slug: string; home: string }[]> {
+  const rows = await systemDb().select({ slug: L.slug, org: organizations }).from(L).innerJoin(organizations, eq(organizations.id, L.organizationId)).where(and(organizationId ? eq(L.organizationId, organizationId) : undefined, sql`exists (select 1 from outbound_posts p where p.organization_id = ${L.organizationId} and p.published_at <= now())`)).orderBy(L.slug).limit(500);
+  return Promise.all(rows.filter((r) => isLiveAgency(r.org)).map(async (r) => ({ slug: r.slug, home: `${await publicBase(r.org.id)}/blog/${r.slug}` })));
 }
 
 /** Every post for search engines. */
 export async function blogSitemap(slug: string): Promise<string | null> {
   const f = await openBlog(slug);
   if (!f) return null;
-  const home = `${appUrl()}/blog/${f.blog.slug}`;
+  const home = `${await publicBase(f.org.id)}/blog/${f.blog.slug}`;
   const posts = await f.db.select({ slug: P.slug, updatedAt: P.updatedAt }).from(P).where(out(f.org.id)).orderBy(desc(P.publishedAt)).limit(1000);
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${home}</loc></url>${posts.map((p) => `<url><loc>${home}/${p.slug}</loc><lastmod>${p.updatedAt.toISOString()}</lastmod></url>`).join("")}</urlset>`;
 }

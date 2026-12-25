@@ -6,14 +6,14 @@ import { and, asc, desc, eq, exists, gte, inArray, lte, ne, notExists, or, sql, 
 import { memberships, outboundDeals, outboundMessages, outboundNotes, outboundProspects, outboundStages, outboundWorkflowRuns, outboundWorkflows, tasks } from "@/server/db/schema";
 import { systemDb, withSystemTenant, type Tx } from "@/server/db/client";
 import { batchInput } from "@/lib/batches";
-import { CLOSE_DATE, OWN_DETAILS, STEP_INFO, TIMED, after, datesFor, enter, findStep, flat, goodTime, stepInput, stepProblem, triggerInput, triggerMatches, waitLabel, workflowProblem, zoned, MAX_STEPS, type Step, type Trigger } from "@/lib/outbound-workflows";
+import { CLOSE_DATE, OWN_DETAILS, STEP_INFO, TIMED, TRIGGER_INFO, after, branches, datesFor, enter, findStep, flat, goodTime, stepInput, stepProblem, triggerInput, triggerMatches, waitLabel, workflowProblem, zoned, MAX_STEPS, type Step, type Trigger } from "@/lib/outbound-workflows";
 import { isConnect } from "@/lib/outbound";
 import { defineCommand } from "../_core/command";
 import type { Actor } from "../_core/actor";
 import { DomainError, invalid, notFound, precondition } from "../_core/errors";
 import { notifyUser } from "../notifications";
 import { agencyQuery, assertAgency, assertList, assertMember, liveAgency, recordActivity, visitorCtx, type Prospect } from "./gate";
-import { changeTags, cleanTag, fieldsIn, mergeCustom, ruleSql, targetIds, targetInput } from "./contacts";
+import { changeScore, changeTags, cleanTag, fieldsIn, mergeCustom, ruleSql, targetIds, targetInput } from "./contacts";
 import { appPayload, outApp, sendToApp, type AppSend } from "./apps";
 import { freshReport, reportFor } from "./site-checks";
 import { insertDeal, moveDealTx } from "./deals";
@@ -266,17 +266,18 @@ export async function onWorkflowEvent(e: WorkflowEvent): Promise<{ started: numb
     let stopped = 0;
     // Reaching them by phone counts as an answer too: nobody wants the "tried to call you" email after a talk.
     const spoke = e.type === "outbound.call_logged" && (isConnect(String(payload.outcome)) || payload.outcome === "wrong_number");
-    if (e.type === "outbound.replied" || e.type === "outbound.booked" || spoke) {
-      const reply = e.type === "outbound.replied";
-      const live = await tx.select({ r: R, onReply: W.stopOnReply, onBooked: W.stopOnBooked }).from(R).innerJoin(W, eq(W.id, R.workflowId)).where(and(eq(R.organizationId, org), eq(R.prospectId, p.id), eq(R.status, "active"), lte(R.createdAt, at))).for("update", { of: R });
-      for (const { r, onReply, onBooked } of live) {
-        const s = r.stepId ? findStep(r.steps, r.stepId) : null;
-        if (reply && r.waiting && s?.type === "wait_reply") {
-          const next = enter(r.steps, s, true);
-          await tx.update(R).set({ stepId: next, waiting: false, dueAt: at, log: wrote(r.log, "They replied") }).where(eq(R.id, r.id));
-          moved.push(r.id);
-        } else if (e.type === "outbound.booked" ? onBooked : onReply) stopped += await endRuns(tx, org, eq(R.id, r.id), reply ? "They replied" : spoke ? "You reached them by phone" : "They booked a meeting");
-      }
+    const reply = e.type === "outbound.replied";
+    const ends = reply || spoke || e.type === "outbound.booked";
+    const live = await tx.select({ r: R, onReply: W.stopOnReply, onBooked: W.stopOnBooked }).from(R).innerJoin(W, eq(W.id, R.workflowId)).where(and(eq(R.organizationId, org), eq(R.prospectId, p.id), eq(R.status, "active"), lte(R.createdAt, at), ends ? undefined : eq(R.waiting, true))).for("update", { of: R });
+    for (const { r, onReply, onBooked } of live) {
+      const s = r.stepId ? findStep(r.steps, r.stepId) : null;
+      // Somebody waiting for exactly this goes on, also when it would otherwise take them out.
+      const here = !r.waiting || !s ? null : s.type === "wait_reply" && reply ? "They replied" : s.type === "until" && triggerMatches({ ...s.on, rules: [] }, e.type, payload) ? `It happened: ${TRIGGER_INFO[s.on.type].label}` : null;
+      if (here && s && branches(s)) {
+        const next = enter(r.steps, s, true);
+        await tx.update(R).set({ stepId: next, waiting: false, dueAt: at, log: wrote(r.log, here) }).where(eq(R.id, r.id));
+        moved.push(r.id);
+      } else if (ends && (e.type === "outbound.booked" ? onBooked : onReply)) stopped += await endRuns(tx, org, eq(R.id, r.id), reply ? "They replied" : spoke ? "You reached them by phone" : "They booked a meeting");
     }
 
     let started = 0;
@@ -393,13 +394,14 @@ export async function advanceRun(runId: string, now = new Date(), deep = 0): Pro
         const [p] = await tx.select().from(P).where(and(eq(P.id, run.prospectId), eq(P.organizationId, run.organizationId)));
         if (!p) return;
         if (p.dnc) return void (await endRuns(tx, run.organizationId, eq(R.id, run.id), "Marked do not call"));
-        if (s.type === "wait" || s.type === "wait_reply") {
+        if (s.type === "wait" || s.type === "wait_reply" || s.type === "until") {
           if (!waiting) {
             await tx.update(R).set({ stepId: s.id, waiting: true, log, attempts: 0, dueAt: new Date(now.getTime() + s.minutes * 60_000) }).where(eq(R.id, run.id));
             return;
           }
           waiting = false;
           if (s.type === "wait_reply") say(`No reply after ${waitLabel(s.minutes)}`);
+          if (s.type === "until") say(`Didn't happen in ${waitLabel(s.minutes)}: ${TRIGGER_INFO[s.on.type].label}`);
           stepId = s.type === "wait" ? after(run.steps, s.id) : enter(run.steps, s, false);
           continue;
         }
@@ -470,7 +472,7 @@ export async function advanceRun(runId: string, now = new Date(), deep = 0): Pro
 type StepCtx = { run: Run; workflow: Workflow; p: Prospect; now: Date; alerts: { userId: string; title: string; body: string; link: string }[]; sent: string[]; apps: AppSend[]; /** Runs of other workflows this one started. */ next: string[] };
 
 /** Does one step and says what it did. */
-async function doStep(tx: Tx, s: Exclude<Step, { type: "wait" | "window" | "wait_reply" | "if" | "split" | "report" | "stop" }>, { run, workflow, p, now, alerts, sent, apps, next }: StepCtx): Promise<string> {
+async function doStep(tx: Tx, s: Exclude<Step, { type: "wait" | "window" | "wait_reply" | "until" | "if" | "split" | "report" | "stop" }>, { run, workflow, p, now, alerts, sent, apps, next }: StepCtx): Promise<string> {
   const org = run.organizationId;
   /** The person it's for: the one chosen, else whoever owns the prospect, else whoever made the workflow, as long as they still work here. */
   const who = async (chosen = "") => {
@@ -495,8 +497,8 @@ async function doStep(tx: Tx, s: Exclude<Step, { type: "wait" | "window" | "wait
       return [add ? `Tagged ${add}` : null, s.remove ? `Removed ${s.remove}` : null].filter(Boolean).join(". ");
     }
     case "points": {
-      const [r] = await tx.update(P).set({ score: sql`${P.score} + ${s.n}` }).where(eq(P.id, p.id)).returning({ score: P.score });
-      return `Score ${s.n > 0 ? "up" : "down"} ${Math.abs(s.n)}, now ${r.score}`;
+      const score = await changeScore(ctx, p.id, s.n);
+      return `Score ${s.n > 0 ? "up" : "down"} ${Math.abs(s.n)}, now ${score}`;
     }
     case "deal": {
       const stage = await stageOf(tx, org, s.stageId);

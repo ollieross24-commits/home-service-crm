@@ -109,9 +109,9 @@ export function answerProblem(f: PageField, raw: string | string[] | undefined):
 
 // ---- The page ----
 
-export const BLOCK_TYPES = ["hero", "text", "points", "steps", "quote", "faq", "image", "video", "form", "booking", "buy", "button"] as const;
+export const BLOCK_TYPES = ["hero", "text", "points", "steps", "quote", "faq", "image", "video", "form", "booking", "buy", "countdown", "button"] as const;
 export type BlockType = (typeof BLOCK_TYPES)[number];
-export const BLOCK_INFO: Record<BlockType, string> = { hero: "Opening", text: "Text", points: "What they get", steps: "How it works", quote: "Quote", faq: "Questions", image: "Picture", video: "Video", form: "Form", booking: "Pick a time", buy: "Buy", button: "Button" };
+export const BLOCK_INFO: Record<BlockType, string> = { hero: "Opening", text: "Text", points: "What they get", steps: "How it works", quote: "Quote", faq: "Questions", image: "Picture", video: "Video", form: "Form", booking: "Pick a time", buy: "Buy", countdown: "Countdown", button: "Button" };
 
 const items = z.array(z.object({ title: line(160), body: line(600) })).max(12);
 const image = z.union([z.uuid(), z.literal("")]);
@@ -127,6 +127,8 @@ export const blockInput = z.discriminatedUnion("type", [
   z.object({ id, type: z.literal("form"), heading: line(160), body: line(500) }),
   z.object({ id, type: z.literal("booking"), heading: line(160), bookingId: z.union([z.uuid(), z.literal("")]) }),
   z.object({ id, type: z.literal("buy"), heading: line(160), body: line(500), productId: z.union([z.uuid(), z.literal("")]) }),
+  /** One moment that's the same for everybody, so what it says about the deadline is true. */
+  z.object({ id, type: z.literal("countdown"), heading: line(160), until: z.union([z.iso.datetime(), z.literal("")]), done: line(300) }),
   z.object({ id, type: z.literal("button"), label: line(40), url: httpsUrl }),
 ]);
 export type Block = z.infer<typeof blockInput>;
@@ -134,12 +136,15 @@ export function newBlock(type: BlockType, rid: string): Block {
   const pair = [{ title: "", body: "" }, { title: "", body: "" }, { title: "", body: "" }];
   const make: Record<BlockType, object> = {
     hero: { heading: "", sub: "", button: "", side: "form", image: "", alt: "" }, text: { heading: "", body: "" }, points: { heading: "", items: pair }, steps: { heading: "", items: pair }, quote: { body: "", name: "", role: "" }, faq: { heading: "", items: pair },
-    image: { image: "", alt: "", caption: "" }, video: { url: "", title: "" }, form: { heading: "", body: "" }, booking: { heading: "", bookingId: "" }, buy: { heading: "", body: "", productId: "" }, button: { label: "", url: "" },
+    image: { image: "", alt: "", caption: "" }, video: { url: "", title: "" }, form: { heading: "", body: "" }, booking: { heading: "", bookingId: "" }, buy: { heading: "", body: "", productId: "" }, countdown: { heading: "", until: "", done: "" }, button: { label: "", url: "" },
   };
   return { id: rid, type, ...make[type] } as Block;
 }
 /** Everything on a page that isn't words. */
-const NOT_WORDS = new Set(["id", "type", "side", "image", "url", "bookingId", "productId"]);
+const NOT_WORDS = new Set(["id", "type", "side", "image", "url", "bookingId", "productId", "until"]);
+/** Swaps a countdown that's over for its closing words, or leaves it out, so nobody sees an old deadline flash by first. */
+export const overCountdowns = (blocks: Block[], at = Date.now()): Block[] =>
+  blocks.flatMap((b) => (b.type !== "countdown" || !b.until || new Date(b.until).getTime() > at ? [b] : b.done ? [{ id: b.id, type: "text" as const, heading: "", body: b.done }] : []));
 /** A page's sections with the saved details filled in. */
 export function fillBlocks(blocks: Block[], saved: Saved): Block[] {
   const fill = (v: unknown, k = ""): unknown => (typeof v === "string" ? (NOT_WORDS.has(k) ? v : fillSaved(v, saved)) : Array.isArray(v) ? v.map((x) => fill(x)) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([key, x]) => [key, fill(x, key)])) : v);
@@ -225,6 +230,7 @@ export function pageProblem(p: PageDraft, saved?: string[]): string | null {
       if (b.type === "video" && !b.url) return `${what}: paste the link`;
       if (b.type === "booking" && !b.bookingId) return `${what}: choose a booking page`;
       if (b.type === "buy" && !b.productId) return `${what}: choose what you're selling`;
+      if (b.type === "countdown" && !b.until) return `${what}: choose when it ends`;
       if (b.type === "button" && (!b.label || !b.url)) return `${what}: add the words and the address`;
     }
   }

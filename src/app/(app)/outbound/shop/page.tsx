@@ -8,7 +8,7 @@ import { Alert, EmptyState, PageHeader } from "@/components/ui/misc";
 import { Pagination } from "@/components/ui/pagination";
 import { UrlSearchInput, UrlSelect } from "@/components/ui/search-input";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
-import { appUrl } from "@/lib/app-url";
+import { publicBase } from "@/server/own-address";
 import { formatInTz } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
 import { repeatWords, type Repeat } from "@/lib/shop";
@@ -28,6 +28,7 @@ export default async function ShopAdminPage({ searchParams }: { searchParams: Pr
   const sp = await searchParams;
   const actor = await requireOutboundPage("leads.view");
   const [{ shop, products, coupons, currency, canCharge, canEmail }, orders, subs] = await Promise.all([shopHome(actor), listOrders(actor, { q: sp.q, state: sp.state, page: Number(sp.page) || 1 }), listSubscriptions(actor)]);
+  const base = await publicBase(actor.organizationId);
   const edit = can(actor, "leads.edit");
   const tab: Tab = sp.tab && sp.tab in TABS ? (sp.tab as Tab) : orders.stats.any ? "orders" : "products";
   const money = (n: number) => formatMoney(n, currency);
@@ -56,7 +57,7 @@ export default async function ShopAdminPage({ searchParams }: { searchParams: Pr
           Connect your Gmail or your email domain under <Link href="/settings/integrations" className="text-primary underline underline-offset-2">Settings, Integrations</Link>. Buyers still see everything on their order page.
         </Alert>
       )}
-      <YourShop base={appUrl()} canEdit={edit} canOpen={products.some((p) => p.live && p.listed)} currency={currency} live={shop.live} shop={{ title: shop.title, slug: shop.slug, intro: shop.intro ?? "", style: shop.style, shipping: (shop.shippingCents / 100).toFixed(2), terms: shop.terms ?? "" }} />
+      <YourShop base={base} canEdit={edit} canOpen={products.some((p) => p.live && p.listed)} currency={currency} live={shop.live} shop={{ title: shop.title, slug: shop.slug, intro: shop.intro ?? "", style: shop.style, shipping: (shop.shippingCents / 100).toFixed(2), terms: shop.terms ?? "" }} />
 
       <nav aria-label="Shop" className="mb-4 mt-6 flex gap-1 border-b border-border">
         {(Object.keys(TABS) as Tab[]).filter((t) => t !== "subscriptions" || tab === t || subs.rows.length > 0 || products.some((p) => p.every)).map((t) => (
@@ -187,7 +188,7 @@ export default async function ShopAdminPage({ searchParams }: { searchParams: Pr
                     </TD>
                     {edit && (
                       <TD className="w-10 text-right">
-                        <ProductMenu id={p.id} name={p.name} live={p.live} first={i === 0} last={i === products.length - 1} link={`${appUrl()}/shop/${shop.slug}/${p.slug}`} />
+                        <ProductMenu id={p.id} name={p.name} live={p.live} first={i === 0} last={i === products.length - 1} link={`${base}/shop/${shop.slug}/${p.slug}`} />
                       </TD>
                     )}
                   </TR>

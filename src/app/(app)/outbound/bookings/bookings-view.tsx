@@ -41,7 +41,7 @@ const span = (t: TypeRow) => {
   return same && t.hours[open[0]]?.length === 1 ? `${days}, ${clock(t.hours[open[0]]![0][0])} to ${clock(t.hours[open[0]]![0][1])}` : days;
 };
 
-export function BookingsView({ types, upcoming, past, owners, calendars, base, money, me, tz, canEdit }: { money: Charging; types: TypeRow[]; upcoming: Row[]; past: Row[]; owners: { id: string; name: string; connected: boolean }[]; calendars: MyCalendar[]; base: string; me: string; tz: string; canEdit: boolean }) {
+export function BookingsView({ types, upcoming, past, owners, calendars, base, shown, money, me, tz, canEdit }: { money: Charging; types: TypeRow[]; upcoming: Row[]; past: Row[]; owners: { id: string; name: string; connected: boolean }[]; calendars: MyCalendar[]; base: string; /** The address in links people open: your own, or Squall's. */ shown: string; me: string; tz: string; canEdit: boolean }) {
   const { pending, run } = useRun();
   const [type, setType] = useState<TypeRow | null>(null);
   const [qr, setQr] = useState<TypeRow | null>(null);
@@ -254,7 +254,7 @@ export function BookingsView({ types, upcoming, past, owners, calendars, base, m
                     {!t.active && <Badge>Off</Badge>}
                   </div>
                   <div className="flex flex-wrap gap-1.5">
-                    <Button size="sm" variant="secondary" disabled={!t.active} onClick={() => copy(`${base}/b/${t.slug}`, "Link")}>
+                    <Button size="sm" variant="secondary" disabled={!t.active} onClick={() => copy(`${shown}/b/${t.slug}`, "Link")}>
                       <Copy /> Copy link
                     </Button>
                     <a href={`/b/${t.slug}`} target="_blank" rel="noreferrer" className={buttonVariants({ size: "sm", variant: "ghost" })}>
@@ -281,7 +281,7 @@ export function BookingsView({ types, upcoming, past, owners, calendars, base, m
         </div>
       </div>
 
-      {qr && <QrDialog url={`${base}/b/${qr.slug}`} name={qr.name} hint="Scanning it opens this booking page." onClose={() => setQr(null)} />}
+      {qr && <QrDialog url={`${shown}/b/${qr.slug}`} name={qr.name} hint="Scanning it opens this booking page." onClose={() => setQr(null)} />}
       {type && <TypeDialog key={type.id ?? "new"} value={type} owners={owners} money={money} onClose={() => setType(null)} />}
 
       <Dialog open={!!block} onOpenChange={(o) => !o && setBlock(null)}>

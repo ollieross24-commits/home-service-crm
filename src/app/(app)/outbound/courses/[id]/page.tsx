@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { ChevronLeft } from "lucide-react";
-import { appUrl } from "@/lib/app-url";
+import { publicBase } from "@/server/own-address";
 import { COURSE_STARTS, newLesson, newSection } from "@/lib/courses";
 import { can } from "@/server/domain/_core/actor";
 import { DomainError } from "@/server/domain/_core/errors";
@@ -42,7 +42,7 @@ export default async function CourseEditorPage({ params, searchParams }: { param
         live={c?.live ?? false}
         savedSlug={c?.slug ?? null}
         messageKey={c?.key ?? null}
-        base={appUrl()}
+        base={await publicBase(actor.organizationId)}
         tz={actor.timezone}
         canEdit={can(actor, "leads.edit")}
         tab={tab === "people" || tab === "settings" || (tab === "talk" && (found?.course.talk || talk?.posts.length)) ? tab : "lessons"}

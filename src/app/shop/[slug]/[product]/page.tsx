@@ -2,8 +2,8 @@ import type { Metadata, Viewport } from "next";
 import { cache } from "react";
 import { notFound } from "next/navigation";
 import { ProductView } from "@/components/shop/view";
-import { appUrl } from "@/lib/app-url";
 import { publicProduct } from "@/server/domain/outbound/shop";
+import { publicBase } from "@/server/own-address";
 
 type Props = { params: Promise<{ slug: string; product: string }> };
 const load = cache(publicProduct);
@@ -14,13 +14,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!f) return { title: "Page not found", robots: { index: false } };
   const { product: p, org, shop } = f;
   const description = p.summary ?? undefined;
+  const base = await publicBase(org.id);
   return {
     title: { absolute: `${p.name} | ${org.name}` },
     description,
     // One that isn't listed in the shop is only for people who were sent the link.
     robots: { index: f.listed, follow: f.listed },
-    alternates: { canonical: `${appUrl()}/shop/${shop.slug}/${p.slug}` },
-    openGraph: { title: p.name, description, siteName: org.name, type: "website", images: p.imageId ? [`${appUrl()}/api/page-image/${p.imageId}`] : undefined },
+    alternates: { canonical: `${base}/shop/${shop.slug}/${p.slug}` },
+    openGraph: { title: p.name, description, siteName: org.name, type: "website", images: p.imageId ? [`${base}/api/page-image/${p.imageId}`] : undefined },
   };
 }
 
@@ -32,14 +33,15 @@ export default async function ProductPage({ params }: Props) {
   const f = await load(slug, product);
   if (!f) notFound();
   const { product: p, org, shop, till, listed } = f;
+  const base = await publicBase(org.id);
   const about = {
     "@context": "https://schema.org",
     "@type": "Product",
     name: p.name,
     ...(p.summary ? { description: p.summary } : {}),
-    ...(p.imageId ? { image: `${appUrl()}/api/page-image/${p.imageId}` } : {}),
+    ...(p.imageId ? { image: `${base}/api/page-image/${p.imageId}` } : {}),
     // A price without "every month" next to it would mislead somebody in a search result.
-    ...(p.every ? {} : { offers: { "@type": "Offer", price: (p.priceCents / 100).toFixed(2), priceCurrency: till.currency.toUpperCase(), availability: `https://schema.org/${p.left === 0 ? "OutOfStock" : "InStock"}`, url: `${appUrl()}/shop/${shop.slug}/${p.slug}`, seller: { "@type": "Organization", name: org.name } } }),
+    ...(p.every ? {} : { offers: { "@type": "Offer", price: (p.priceCents / 100).toFixed(2), priceCurrency: till.currency.toUpperCase(), availability: `https://schema.org/${p.left === 0 ? "OutOfStock" : "InStock"}`, url: `${base}/shop/${shop.slug}/${p.slug}`, seller: { "@type": "Organization", name: org.name } } }),
   };
   return (
     <div className="[&>div]:min-h-dvh">

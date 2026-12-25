@@ -46,7 +46,7 @@ export type Order = typeof O.$inferSelect;
 type Org = typeof organizations.$inferSelect;
 
 const orderToken = (id: string) => signId("order", id);
-export const orderUrl = (id: string) => `${appUrl()}/order/${orderToken(id)}`;
+export const orderUrl = (id: string, base = appUrl()) => `${base}/order/${orderToken(id)}`;
 const itemsText = (lines: Pick<OrderLine, "name" | "quantity">[]) => lines.map((l) => (l.quantity > 1 ? `${l.quantity} × ${l.name}` : l.name)).join(", ");
 
 // ---- Coupons ----
@@ -104,7 +104,8 @@ const orderInput = z.object({
 });
 export type OrderInput = z.input<typeof orderInput>;
 
-export async function startOrder(raw: OrderInput, affiliate: string | null = null, now = new Date()): Promise<{ url: string }> {
+/** `base` is the address they were on, so they come back to the same one from the payment page. */
+export async function startOrder(raw: OrderInput, affiliate: string | null = null, now = new Date(), base?: string): Promise<{ url: string }> {
   const parsed = orderInput.safeParse(raw);
   if (!parsed.success) {
     const fieldErrors: Record<string, string[]> = {};
@@ -184,16 +185,16 @@ export async function startOrder(raw: OrderInput, affiliate: string | null = nul
     await finish(order.id, null, now);
     return { url: `/order/${orderToken(order.id)}` };
   }
-  return payPage(order, `Order from ${org.name}`, `${itemsText(order.lines)}${order.shippingCents ? ", shipping" : ""}${order.taxCents ? `, and ${formatMoney(order.taxCents, order.currency)} tax` : ""}`, acct!.account, v.back);
+  return payPage(order, `Order from ${org.name}`, `${itemsText(order.lines)}${order.shippingCents ? ", shipping" : ""}${order.taxCents ? `, and ${formatMoney(order.taxCents, order.currency)} tax` : ""}`, acct!.account, v.back, base);
 }
 
 /** Stripe's page for an order. When it can't be opened there's no order. */
-async function payPage(order: Order, description: string, details: string, account: string | null, back: string): Promise<{ url: string }> {
+async function payPage(order: Order, description: string, details: string, account: string | null, back: string, base?: string): Promise<{ url: string }> {
   const later = laterSum(order.lines);
   try {
     const session = await paymentProvider().createOrderCheckout!({
       organizationId: order.organizationId, orderId: order.id, buyerEmail: order.email, amountCents: order.totalCents, currency: order.currency, description: description.slice(0, 200), details: details.slice(0, 480),
-      successUrl: orderUrl(order.id), cancelUrl: `${orderUrl(order.id)}/cancel?to=${encodeURIComponent(back)}`, expiresAt: order.expiresAt, stripeAccount: account,
+      successUrl: orderUrl(order.id, base), cancelUrl: `${orderUrl(order.id, base)}/cancel?to=${encodeURIComponent(back)}`, expiresAt: order.expiresAt, stripeAccount: account,
       repeat: later && { every: later.every, cents: later.totalCents, name: later.payments ? `${later.line.name} (${later.payments} payments)`.slice(0, 200) : later.line.name },
     });
     await systemDb().update(O).set({ checkoutRef: session.ref }).where(eq(O.id, order.id));
@@ -210,7 +211,7 @@ async function payPage(order: Order, description: string, details: string, accou
 const GRACE = 5 * 60_000;
 
 /** Books a meeting that has a price: the time is held while they pay, and theirs once Stripe says they did. */
-export async function bookAndPay(slug: string, raw: z.input<typeof publicBookingInput>, seen: number, affiliate: string | null = null, now = new Date()): Promise<{ url: string }> {
+export async function bookAndPay(slug: string, raw: z.input<typeof publicBookingInput>, seen: number, affiliate: string | null = null, now = new Date(), base?: string): Promise<{ url: string }> {
   const email = String(raw.email ?? "").trim().toLowerCase();
   const expiresAt = new Date(now.getTime() + HOLD_MINUTES * 60_000);
   const [type] = await systemDb().select({ org: outboundBookingTypes.organizationId }).from(outboundBookingTypes).where(eq(outboundBookingTypes.slug, slug));
@@ -231,7 +232,7 @@ export async function bookAndPay(slug: string, raw: z.input<typeof publicBooking
       .returning();
     return { org, order, account: acct.account, when: formatInTz(b.startsAt, b.guestTimezone ?? org.timezone, "EEEE, MMMM d 'at' h:mm a") };
   });
-  return payPage(r.order, `${itemsText(r.order.lines)} with ${r.org.name}`, `${r.when}${r.order.taxCents ? `, including ${formatMoney(r.order.taxCents, r.order.currency)} tax` : ""}`, r.account, `/b/${slug}`);
+  return payPage(r.order, `${itemsText(r.order.lines)} with ${r.org.name}`, `${r.when}${r.order.taxCents ? `, including ${formatMoney(r.order.taxCents, r.order.currency)} tax` : ""}`, r.account, `/b/${slug}`, base);
 }
 
 /** Closes the payment page of an order nobody paid yet, so what it was holding is for sale again. False when it can't be closed, like when it was just paid. */

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { appUrl } from "@/lib/app-url";
+import { visitorBase } from "@/server/visitor-address";
 import { buyerCardChanged } from "@/server/domain/outbound";
 import { rateLimit } from "@/server/security/rate-limit";
 
@@ -7,5 +7,5 @@ import { rateLimit } from "@/server/security/rate-limit";
 export async function GET(_: Request, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   if (await rateLimit(`card:${token.slice(0, 80)}`, 12, 3600)) await buyerCardChanged(token).catch((e) => console.error("card changed", e));
-  return NextResponse.redirect(`${appUrl()}/order/${encodeURIComponent(token)}`, { status: 303, headers: { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } });
+  return NextResponse.redirect(`${await visitorBase()}/order/${encodeURIComponent(token)}`, { status: 303, headers: { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } });
 }

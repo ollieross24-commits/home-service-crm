@@ -827,6 +827,13 @@
       "when": 1798156067007,
       "tag": "0117_saved_details",
       "breakpoints": true
+    },
+    {
+      "idx": 118,
+      "version": "7",
+      "when": 1798165654341,
+      "tag": "0118_own_address",
+      "breakpoints": true
     }
   ]
 }

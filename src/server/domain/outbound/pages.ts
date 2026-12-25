@@ -7,7 +7,7 @@ import { systemDb, withSystemTenant, type Tx } from "@/server/db/client";
 import { scheduleEventProcessing } from "@/server/events/schedule";
 import { sniffType } from "@/server/integrations/storage";
 import { signBrief } from "@/server/security/signed";
-import { RECORD_KINDS, answerProblem, askedFields, blockInput, fillBlocks, formInput, pageProblem, pointsFor, sendsOn, showsForm, styleInput, type Block, type PageForm } from "@/lib/landing-pages";
+import { RECORD_KINDS, answerProblem, askedFields, blockInput, fillBlocks, formInput, overCountdowns, pageProblem, pointsFor, sendsOn, showsForm, styleInput, type Block, type PageForm } from "@/lib/landing-pages";
 import { normalizePhone } from "@/lib/phone";
 import { fillSaved, savedIn, type Saved } from "@/lib/saved-details";
 import type { Side } from "@/lib/split-test";
@@ -17,7 +17,7 @@ import type { Actor } from "../_core/actor";
 import { invalid, notFound, precondition } from "../_core/errors";
 import { notifyAboutProspect } from "../notifications";
 import { agencyQuery, assertAgency, assertList, assertMember, liveAgency, recordActivity, visitorCtx } from "./gate";
-import { changeTags, cleanTag, fieldsIn } from "./contacts";
+import { changeScore, changeTags, cleanTag, fieldsIn } from "./contacts";
 import { intakeProspect, plainName } from "./intake";
 import { publicSaved, savedOf } from "./saved";
 import { productsForPage } from "./shop";
@@ -298,7 +298,7 @@ export async function publicPage(slug: string, visitor: string | null = null) {
   // So do what each answer is worth, and which of your own fields it's saved to.
   const fields = p.form.fields.map((q) => ({ ...q, saveTo: "", points: undefined }));
   const saved: Saved = savedIn(JSON.stringify([p.blocks, button, p.description])).length ? await publicSaved(org.id) : {};
-  return { id: p.id, kind: p.kind as "page" | "form", name: p.name, slug: p.slug, blocks: fillBlocks(p.blocks, saved), form: { fields, button: fillSaved(button, saved), consent }, style: p.style, listed: p.listed, description: p.description && fillSaved(p.description, saved), pixelId: p.pixelId, test: t ? { id: t.id, side: (p === a ? "a" : "b") as Side } : null, books: Object.fromEntries(books.map((b) => [b.id, b.slug])) as Record<string, string>, sells, org: { id: org.id, name: org.name, phone: org.phone, timezone: org.timezone, logoUrl: org.logoData ? `/api/logo/${org.id}` : org.logoUrl } };
+  return { id: p.id, kind: p.kind as "page" | "form", name: p.name, slug: p.slug, blocks: fillBlocks(overCountdowns(p.blocks), saved), form: { fields, button: fillSaved(button, saved), consent }, style: p.style, listed: p.listed, description: p.description && fillSaved(p.description, saved), pixelId: p.pixelId, test: t ? { id: t.id, side: (p === a ? "a" : "b") as Side } : null, books: Object.fromEntries(books.map((b) => [b.id, b.slug])) as Record<string, string>, sells, org: { id: org.id, name: org.name, phone: org.phone, timezone: org.timezone, logoUrl: org.logoData ? `/api/logo/${org.id}` : org.logoUrl } };
 }
 export type PublicPage = NonNullable<Awaited<ReturnType<typeof publicPage>>>;
 
@@ -395,7 +395,7 @@ export async function submitPage(slug: string, raw: z.input<typeof submitInput>,
       await tx.select({ id: outboundProspects.id }).from(outboundProspects).where(eq(outboundProspects.id, p.id)).for("update");
       const [before] = await tx.select({ points: S.points }).from(S).where(and(eq(S.pageId, page.id), eq(S.prospectId, p.id), isNotNull(S.points))).orderBy(desc(S.createdAt)).limit(1);
       const change = points - (before?.points ?? 0);
-      if (change) await tx.update(outboundProspects).set({ score: sql`${outboundProspects.score} + ${change}` }).where(eq(outboundProspects.id, p.id));
+      if (change) await changeScore(ctx, p.id, change);
     }
     const [s] = await tx.insert(S).values({ organizationId: org.id, pageId: page.id, prospectId: p.id, answers, points, from: JSON.parse(JSON.stringify(v.from)), isNew, ...(test ?? {}) }).returning({ id: S.id });
     await recordActivity(tx, { organizationId: org.id, userId: null }, p.id, { kind: "form", title: `Filled in ${page.name}`, detail: [...answers.map((a) => `${a.label}: ${a.answer}`), ...(points === null ? [] : [`Points: ${points}`])].join("\n"), link: `/outbound/pages/${page.id}` });

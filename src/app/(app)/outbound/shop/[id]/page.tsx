@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { ChevronLeft } from "lucide-react";
-import { appUrl } from "@/lib/app-url";
+import { publicBase } from "@/server/own-address";
 import { can } from "@/server/domain/_core/actor";
 import { DomainError } from "@/server/domain/_core/errors";
 import { listCourses } from "@/server/domain/courses";
@@ -38,7 +38,7 @@ export default async function ProductEditorPage({ params }: { params: Promise<{ 
         id={p?.id ?? null}
         live={p?.live ?? false}
         sold={found?.sold ?? 0}
-        base={`${appUrl()}/shop/${shop.slug}`}
+        base={`${await publicBase(actor.organizationId)}/shop/${shop.slug}`}
         canEdit={can(actor, "leads.edit")}
         chargesTax={home.chargesTax}
         shop={{ title: shop.title, slug: shop.slug, intro: shop.intro, style: shop.style, live: shop.live }}

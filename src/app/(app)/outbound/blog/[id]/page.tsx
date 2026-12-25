@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { ChevronLeft } from "lucide-react";
-import { appUrl } from "@/lib/app-url";
+import { publicBase } from "@/server/own-address";
 import { POST_STARTS } from "@/lib/blog";
 import { can } from "@/server/domain/_core/actor";
 import { DomainError } from "@/server/domain/_core/errors";
@@ -40,7 +40,7 @@ export default async function PostEditorPage({ params, searchParams }: { params:
         id={p?.id ?? null}
         publishedAt={p?.publishedAt?.toISOString() ?? null}
         views={found?.views ?? 0}
-        base={`${appUrl()}/blog/${blog.slug}`}
+        base={`${await publicBase(actor.organizationId)}/blog/${blog.slug}`}
         tz={actor.timezone}
         canEdit={canEdit}
         ai={ai}
