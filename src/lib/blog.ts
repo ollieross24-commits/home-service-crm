@@ -34,8 +34,6 @@ export function articlePieces(body: string): ArticlePiece[] {
   return out;
 }
 
-export const pictureIds = (body: string) => [...new Set(articlePieces(body).flatMap((p) => (p.kind === "picture" ? [p.id] : [])))];
-
 const LIST = /^([-*]|\d{1,2}[.)])\s+/;
 
 /** The words alone, without the marks. */

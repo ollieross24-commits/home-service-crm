@@ -47,6 +47,7 @@ export * from "./bookings";
 export * from "./calendars";
 export * from "./workflows";
 export * from "./pages";
+export { addPageImage, deletePictures, listPictures, pageImage, savePicture } from "./pictures";
 export * from "./proposals";
 export * from "./reports";
 export * from "./report-mail";

@@ -30,8 +30,24 @@ export async function startTestAction(pageId: string): Promise<ActionState> {
 export async function endTestAction(pageId: string, keep: "a" | "b", said: string): Promise<ActionState> {
   return safeAction(async () => fromResult(await o.endTest(await requireActor(), { pageId, keep }), String(said).slice(0, 80), both(pageId)));
 }
-export async function addPageImageAction(dataUrl: string): Promise<ActionState> {
-  return safeAction(async () => fromResult(await o.addPageImage(await requireActor(), { dataUrl }), undefined, []));
+
+// ---- Pictures ----
+
+const PICTURES = `${LIST}/pictures`;
+export async function addPageImageAction(v: Parameters<typeof o.addPageImage>[1]): Promise<ActionState> {
+  return safeAction(async () => fromResult(await o.addPageImage(await requireActor(), v), undefined, []));
+}
+export async function listPicturesAction(): Promise<ActionState> {
+  return safeAction(async () => fromResult({ ok: true, data: await o.listPictures(await requireActor()) }, undefined, []));
+}
+export async function savePictureAction(v: Parameters<typeof o.savePicture>[1]): Promise<ActionState> {
+  return safeAction(async () => fromResult(await o.savePicture(await requireActor(), v), "Saved", [PICTURES]));
+}
+export async function deletePicturesAction(ids: string[]): Promise<ActionState> {
+  return safeAction(async () => {
+    const r = await o.deletePictures(await requireActor(), { ids });
+    return fromResult(r, r.ok && r.data.deleted > 1 ? `${r.data.deleted} pictures deleted` : "Deleted", [PICTURES]);
+  });
 }
 
 // ---- Your own web address ----

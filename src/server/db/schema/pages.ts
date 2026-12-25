@@ -110,9 +110,17 @@ export const outboundImages = pgTable(
     organizationId: org(),
     type: text("type").notNull(),
     data: text("data").notNull(),
+    /** For finding it again. Nobody outside the team sees this. */
+    name: text("name").notNull().default(""),
+    /** What it shows, filled in wherever it's used next. */
+    alt: text("alt").notNull().default(""),
+    /** A small copy for lists. Pictures from before there was a library don't have one. */
+    small: text("small"),
+    /** So the same picture isn't kept twice. */
+    hash: text("hash"),
     createdAt: tstz("created_at").notNull().defaultNow(),
   },
-  (t) => [index("outbound_images_org_idx").on(t.organizationId)],
+  (t) => [index("outbound_images_org_idx").on(t.organizationId, t.createdAt), index("outbound_images_hash_idx").on(t.organizationId, t.hash)],
 );
 
 /** The agency's own web address for what visitors see: landing pages, booking pages, the shop, the blog and courses. */

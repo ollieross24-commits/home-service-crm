@@ -15,10 +15,14 @@ export function DialogContent({
   children,
   className,
   size = "md",
+  onOpenAutoFocus,
+  onCloseAutoFocus,
   ...props
 }: ComponentProps<typeof D.Content> & { title: ReactNode; description?: ReactNode; size?: "sm" | "md" | "lg" | "xl" }) {
   const width = { sm: "sm:max-w-sm", md: "sm:max-w-lg", lg: "sm:max-w-2xl", xl: "sm:max-w-4xl" }[size];
   const close = useRef<HTMLButtonElement>(null);
+  /** Most dialogs here open without a DialogTrigger, so we remember what to go back to for people using a keyboard. */
+  const opener = useRef<Element | null>(null);
   const sheet = useSheetDrag<HTMLDivElement>(() => close.current?.click());
   return (
     <D.Portal>
@@ -33,6 +37,17 @@ export function DialogContent({
             width,
             className,
           )}
+          onOpenAutoFocus={(e) => {
+            opener.current = document.activeElement;
+            onOpenAutoFocus?.(e);
+          }}
+          onCloseAutoFocus={(e) => {
+            onCloseAutoFocus?.(e);
+            const back = opener.current;
+            if (e.defaultPrevented || !(back instanceof HTMLElement) || back === document.body || !back.isConnected) return;
+            e.preventDefault();
+            back.focus({ preventScroll: true });
+          }}
           {...props}
         >
         <div data-sheet-handle className="touch-none select-none pt-2 sm:hidden" aria-hidden>

@@ -1,10 +1,10 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
-import { and, desc, eq, inArray, isNotNull, lte, ne, sql } from "drizzle-orm";
-import { organizations, outboundBlogs, outboundBookingTypes, outboundImages, outboundPages, outboundPostDays, outboundPosts } from "@/server/db/schema";
+import { and, desc, eq, isNotNull, lte, ne, sql } from "drizzle-orm";
+import { organizations, outboundBlogs, outboundBookingTypes, outboundPages, outboundPostDays, outboundPosts } from "@/server/db/schema";
 import { systemDb, type Tx } from "@/server/db/client";
-import { MAX_BODY, pictureIds, postProblem, postSummary, readMinutes } from "@/lib/blog";
+import { MAX_BODY, PICTURE_WORDS, articlePieces, postProblem, postSummary, readMinutes } from "@/lib/blog";
 import { escapeHtml } from "@/lib/html";
 import { DEFAULT_STYLE, styleInput } from "@/lib/landing-pages";
 import { slugify } from "@/lib/utils";
@@ -13,6 +13,7 @@ import type { Actor } from "../_core/actor";
 import { invalid, notFound, precondition } from "../_core/errors";
 import { agencyQuery, assertAgency, isLiveAgency, liveAgency } from "./gate";
 import { publicPage } from "./pages";
+import { assertPictures } from "./pictures";
 import { publicBase } from "@/server/own-address";
 
 /**
@@ -43,12 +44,6 @@ async function ownBlog(tx: Tx, actor: Actor): Promise<Blog> {
     .values({ organizationId: actor.organizationId, title: `${org.name} blog`.slice(0, 100), slug: taken || base.length < 3 ? `${base}-${randomBytes(3).toString("hex")}` : base, style: { ...DEFAULT_STYLE, type: "slab", ...(accent && /^#[0-9a-f]{6}$/i.test(accent) ? { accent } : {}) } })
     .onConflictDoNothing({ target: L.organizationId });
   return (await mine())[0];
-}
-
-/** Pictures must be this business's own. */
-async function assertPictures(tx: Tx, organizationId: string, ids: string[]) {
-  const want = [...new Set(ids)];
-  if (want.length && (await tx.select({ id: outboundImages.id }).from(outboundImages).where(and(eq(outboundImages.organizationId, organizationId), inArray(outboundImages.id, want)))).length !== want.length) throw notFound("Picture");
 }
 
 function address(raw: string | undefined) {
@@ -118,7 +113,7 @@ export const savePost = defineCommand({
     // Also puts two saves at once in line, so they can't both take the same address.
     const blog = await ownBlog(tx, actor);
     await tx.select({ id: L.id }).from(L).where(eq(L.id, blog.id)).for("update");
-    await assertPictures(tx, org, [...(v.coverId ? [v.coverId] : []), ...pictureIds(v.body)]);
+    await assertPictures(tx, org, [{ id: v.coverId, alt: v.coverAlt }, ...articlePieces(v.body).flatMap((x) => (x.kind === "picture" ? [{ id: x.id, alt: x.alt === PICTURE_WORDS ? "" : x.alt }] : []))]);
     const taken = async (slug: string) => (await tx.select({ id: P.id }).from(P).where(and(eq(P.organizationId, org), eq(P.slug, slug), id ? ne(P.id, id) : undefined))).length > 0;
     let slug = address(raw);
     if (slug && (await taken(slug))) throw invalid("Another post has that address", { slug: ["Another post has that address"] });

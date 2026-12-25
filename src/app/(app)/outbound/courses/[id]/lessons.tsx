@@ -8,7 +8,7 @@ import { Switch } from "@/components/ui/switch";
 import { MAX_QUESTIONS, lessonProblem, lessonsOf, newLesson, newQuestion, newSection, type Lesson, type Question, type Section } from "@/lib/courses";
 import { videoEmbed } from "@/lib/landing-pages";
 import { cn } from "@/lib/utils";
-import { Picture } from "../../pages/[id]/blocks";
+import { Picture } from "../../pages/pictures/picture";
 
 /** Moves a lesson one place. At the edge of its section it goes on into the next one. */
 function moveLesson(sections: Section[], si: number, li: number, by: -1 | 1): Section[] {

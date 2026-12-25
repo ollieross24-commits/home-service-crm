@@ -40,14 +40,15 @@ test("write a post from an outline, put it out, and a reader fills in the form u
   await page.getByRole("button", { name: "Bold" }).click();
   await expect(box).toHaveValue(/# What to count\n1\. Every missed call\n2\. Every call you returned within ten minutes\n[\s\S]*\*\*went to somebody else\*\*/);
   await box.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(el.value.length, el.value.length));
-  await page.getByLabel("Picture for the post").setInputFiles({ name: "log.png", mimeType: "image/png", buffer: picture });
+  await page.getByRole("button", { name: "Picture in the post" }).click();
+  await page.getByRole("dialog").getByLabel("New picture").setInputFiles({ name: "log.png", mimeType: "image/png", buffer: picture });
   await expect(page.getByText("Say what's in each picture, for people who can't see it.")).toBeVisible();
   // What it asks for is already selected, so typing replaces it.
   await page.keyboard.type("A call log with nine missed calls");
   await expect(box).toHaveValue(/!\[A call log with nine missed calls\]\(picture:/);
   const preview = page.getByRole("region", { name: "The post as visitors see it" });
   await expect(preview.getByRole("img", { name: "A call log with nine missed calls", includeHidden: true })).toBeAttached();
-  await page.locator('fieldset input[type="file"]:not([aria-label="Picture for the post"])').setInputFiles({ name: "cover.png", mimeType: "image/png", buffer: picture });
+  await page.locator('fieldset input[type="file"]').setInputFiles({ name: "cover.png", mimeType: "image/png", buffer: picture });
   await page.getByLabel("What's in the picture").fill("A desk with a call log on the screen");
   await shot(page, "blog-editor");
   await page.getByRole("button", { name: "Publish" }).click();

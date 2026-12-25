@@ -5,7 +5,7 @@ import { courseMembers, courses, memberships, notifications, organizations, outb
 import { addCourseMember, copyCourse, courseDetail, deleteCourse, emailCourseLink, listCourses, newCourseLink, removeCourseMember, saveCourse, setCourseLive, type CourseInput } from "@/server/domain/courses";
 import { answerQuiz, finishLesson, hasTraining, joinCourse, learnerCertificate, learnerCourse, learnerLesson, markSeen, openTraining, previewLesson, publicCourse, training } from "@/server/domain/courses/learn";
 import { createClient } from "@/server/domain/clients";
-import { addPageImage, addProspect, mergeProspects, messageProspect, prospectDetail, saveWorkflow, setConsent, switchWorkflow } from "@/server/domain/outbound";
+import { addProspect, mergeProspects, messageProspect, prospectDetail, saveWorkflow, setConsent, switchWorkflow } from "@/server/domain/outbound";
 import { processEvents } from "@/server/events/processor";
 import { newLesson, newSection, type Lesson } from "@/lib/courses";
 import { newStep } from "@/lib/outbound-workflows";
@@ -80,19 +80,6 @@ describe("writing a course", () => {
     const [pic] = await systemDb().insert(outboundImages).values({ organizationId: other.organizationId, type: "image/png", data: "AA==" }).returning();
     await expect(saveCourse.orThrow(s.actor, { ...base({ coverId: pic.id }), id: s.courseId })).rejects.toThrow(/Picture/);
     await expect(saveCourse.orThrow(s.actor, { ...base({ sections: [newSection("A", [lesson("aaaa", { image: pic.id })])] }), id: s.courseId })).rejects.toThrow(/Picture/);
-  });
-
-  it("keeps pictures a course uses when old ones are cleared out", async () => {
-    const s = await setup();
-    const old = { organizationId: s.organizationId, type: "image/png", data: "AA==", createdAt: new Date(Date.now() - 3 * DAY) };
-    const [cover, inside, spare] = await systemDb().insert(outboundImages).values([old, old, old]).returning();
-    await saveCourse.orThrow(s.actor, { ...base({ coverId: cover.id, sections: [newSection("A", [lesson("aaaa", { image: inside.id })])] }), id: s.courseId });
-    const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
-    await addPageImage.orThrow(s.actor, { dataUrl: `data:image/png;base64,${png}` });
-    const left = (await systemDb().select({ id: outboundImages.id }).from(outboundImages).where(eq(outboundImages.organizationId, s.organizationId))).map((x) => x.id);
-    expect(left).toContain(cover.id);
-    expect(left).toContain(inside.id);
-    expect(left).not.toContain(spare.id);
   });
 });
 

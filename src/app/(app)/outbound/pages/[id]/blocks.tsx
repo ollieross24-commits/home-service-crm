@@ -1,17 +1,15 @@
 "use client";
-import { useRef, useState } from "react";
-import { ArrowDown, ArrowUp, ImagePlus, MoreHorizontal, Plus, Trash2, X } from "lucide-react";
-import { toast } from "sonner";
+import { useState } from "react";
+import { ArrowDown, ArrowUp, MoreHorizontal, Plus, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dropdown, DropdownContent, DropdownItem, DropdownTrigger } from "@/components/ui/dropdown";
 import { Field } from "@/components/ui/field";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { BLOCK_INFO, BLOCK_TYPES, newBlock, type Block, type BlockType } from "@/lib/landing-pages";
 import { newId } from "@/lib/outbound-workflows";
-import { toSmallImage } from "@/lib/small-image";
 import { isoToLocalInput, localInputToIso } from "@/lib/tz-input";
 import { cn } from "@/lib/utils";
-import { addPageImageAction } from "../actions";
+import { Picture } from "../pictures/picture";
 
 type Named = { id: string; name: string };
 
@@ -131,7 +129,7 @@ function BlockFields({ b, set, bookings, products, tz }: { tz: string; b: Block;
               <option value="none">Nothing</option>
             </Select>
           </Field>
-          {b.side === "image" && <Picture value={b.image} onChange={(image) => set({ ...b, image })} />}
+          {b.side === "image" && <Picture value={b.image} onChange={(image, alt) => set({ ...b, image, alt: alt || b.alt })} />}
           {b.side === "image" && input("alt", "What the picture shows", { max: 200, hint: "Read out to people who can't see it." })}
           {b.side !== "form" && input("button", "Button", { max: 40, hint: "Jumps to the form or your free times. Leave empty for no button." })}
         </>
@@ -178,7 +176,7 @@ function BlockFields({ b, set, bookings, products, tz }: { tz: string; b: Block;
     case "image":
       return (
         <>
-          <Picture value={b.image} onChange={(image) => set({ ...b, image })} />
+          <Picture value={b.image} onChange={(image, alt) => set({ ...b, image, alt: alt || b.alt })} />
           {input("alt", "What the picture shows", { max: 200, hint: "Read out to people who can't see it." })}
           {input("caption", "Caption", { max: 200 })}
         </>
@@ -249,48 +247,4 @@ function BlockFields({ b, set, bookings, products, tz }: { tz: string; b: Block;
         </>
       );
   }
-}
-
-export function Picture({ value, onChange, label = "Picture" }: { value: string; onChange: (id: string) => void; label?: string }) {
-  const file = useRef<HTMLInputElement>(null);
-  const [busy, setBusy] = useState(false);
-  const take = async (f: File | undefined) => {
-    if (!f) return;
-    if (!f.type.startsWith("image/")) return void toast.error("Choose a PNG, JPG or WebP picture.");
-    setBusy(true);
-    try {
-      const r = await addPageImageAction(await toSmallImage(f, 1600));
-      if (r.ok) onChange((r.data as { id: string }).id);
-      else toast.error(r.message ?? "Couldn't save the picture.");
-    } catch {
-      toast.error("We couldn't read that picture. Try a PNG or JPG.");
-    } finally {
-      setBusy(false);
-      if (file.current) file.current.value = "";
-    }
-  };
-  return (
-    <div>
-      <p className="mb-1.5 text-small font-medium">{label}</p>
-      <div className="flex items-center gap-3">
-        {value ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={`/api/page-image/${value}`} alt="" className="h-16 w-24 rounded-md border border-border object-cover" />
-        ) : (
-          <span className="grid h-16 w-24 place-items-center rounded-md border border-dashed border-border-strong text-muted-foreground">
-            <ImagePlus className="size-5" aria-hidden />
-          </span>
-        )}
-        <input ref={file} type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" aria-label="Picture file" onChange={(e) => void take(e.target.files?.[0])} />
-        <Button type="button" size="sm" variant="secondary" loading={busy} onClick={() => file.current?.click()}>
-          {value ? "Replace" : "Upload"}
-        </Button>
-        {value && (
-          <Button type="button" size="sm" variant="ghost" onClick={() => onChange("")}>
-            Remove
-          </Button>
-        )}
-      </div>
-    </div>
-  );
 }

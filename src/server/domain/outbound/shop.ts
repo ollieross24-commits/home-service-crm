@@ -2,7 +2,7 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { and, asc, desc, eq, gt, inArray, ne, sql } from "drizzle-orm";
-import { courses, organizations, outboundBookingTypes, outboundCoupons, outboundImages, outboundOrders, outboundProducts, outboundShops } from "@/server/db/schema";
+import { courses, organizations, outboundBookingTypes, outboundCoupons, outboundOrders, outboundProducts, outboundShops } from "@/server/db/schema";
 import { systemDb, type Tx } from "@/server/db/client";
 import { DEFAULT_STYLE, styleInput } from "@/lib/landing-pages";
 import { MAX_PAYMENTS, MAX_PRICE, MIN_CHARGE, cleanCode, productProblem, type Every } from "@/lib/shop";
@@ -16,6 +16,7 @@ import { emailStatus } from "@/server/integrations/email";
 import { cardAccountFor } from "../payments";
 import { cleanTag } from "./contacts";
 import { agencyQuery, assertAgency, isLiveAgency, liveAgency } from "./gate";
+import { assertPictures } from "./pictures";
 
 /**
  * What the agency sells online: the shop, its products and coupons, and what a visitor may see of them. Buying is in
@@ -118,8 +119,8 @@ async function productRow(tx: Tx, organizationId: string, id: string): Promise<P
 }
 
 /** The picture, course, booking page and add-on must be this business's own. */
-async function assertRefs(tx: Tx, org: string, v: { imageId: string | null; courseId: string | null; bookingId: string | null; addonId: string | null }) {
-  if (v.imageId && !(await tx.select({ id: outboundImages.id }).from(outboundImages).where(and(eq(outboundImages.id, v.imageId), eq(outboundImages.organizationId, org)))).length) throw notFound("Picture");
+async function assertRefs(tx: Tx, org: string, v: { imageId: string | null; courseId: string | null; bookingId: string | null; addonId: string | null; imageAlt?: string | null }) {
+  await assertPictures(tx, org, [{ id: v.imageId, alt: v.imageAlt }]);
   if (v.courseId && !(await tx.select({ id: courses.id }).from(courses).where(and(eq(courses.id, v.courseId), eq(courses.organizationId, org)))).length) throw notFound("Course");
   if (v.bookingId && !(await tx.select({ id: outboundBookingTypes.id }).from(outboundBookingTypes).where(and(eq(outboundBookingTypes.id, v.bookingId), eq(outboundBookingTypes.organizationId, org), eq(outboundBookingTypes.priceCents, 0)))).length) throw invalid("Pick a booking page without a price. They've already paid here.", { bookingId: ["Pick a booking page without a price"] });
   if (v.addonId && !(await tx.select({ id: P.id }).from(P).where(and(eq(P.id, v.addonId), eq(P.organizationId, org)))).length) throw notFound("Product");

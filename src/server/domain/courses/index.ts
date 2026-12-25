@@ -3,8 +3,8 @@ import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { and, asc, count, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { systemDb, type Tx } from "@/server/db/client";
-import { clientAccounts, courseMembers, coursePosts, courseProgress, courses, organizations, outboundImages, outboundProspects } from "@/server/db/schema";
-import { MAX_LESSONS, courseProblem, doneCount, lessonsOf, sectionsInput, type Section } from "@/lib/courses";
+import { clientAccounts, courseMembers, coursePosts, courseProgress, courses, organizations, outboundProspects } from "@/server/db/schema";
+import { MAX_LESSONS, courseProblem, doneCount, lessonsOf, sectionsInput } from "@/lib/courses";
 import { appUrl } from "@/lib/app-url";
 import { escapeHtml } from "@/lib/html";
 import { firstNameOf } from "@/lib/outbound";
@@ -19,6 +19,7 @@ import { cleanTag } from "../outbound/contacts";
 import { agencyQuery, assertAgency, getProspect, recordActivity, type Prospect } from "../outbound/gate";
 import { plainName } from "../outbound/intake";
 import { mailStopped } from "../outbound/people";
+import { assertPictures } from "../outbound/pictures";
 
 /**
  * Courses. The agency writes lessons, then adds people, lets anyone join from a public page, or shows a course inside
@@ -60,14 +61,6 @@ async function courseRow(tx: Tx, organizationId: string, id: string): Promise<Co
   return c;
 }
 
-/** Pictures must be this business's own. */
-async function assertPictures(tx: Tx, organizationId: string, coverId: string | null, sections: Section[]) {
-  const ids = [...new Set([coverId, ...lessonsOf(sections).map((l) => l.image)].filter((x): x is string => !!x))];
-  if (!ids.length) return;
-  const have = await tx.select({ id: outboundImages.id }).from(outboundImages).where(and(eq(outboundImages.organizationId, organizationId), inArray(outboundImages.id, ids)));
-  if (have.length !== ids.length) throw notFound("Picture");
-}
-
 async function freeKey(tx: Tx, organizationId: string, title: string) {
   const base = slugify(title).slice(0, 40).replace(/-+$/, "").replaceAll("-", "_") || "course";
   const taken = new Set((await tx.select({ key: C.key }).from(C).where(eq(C.organizationId, organizationId))).map((x) => x.key));
@@ -84,7 +77,7 @@ export const saveCourse = defineCommand({
   run: async ({ tx, actor }, { id, slug, ...v }) => {
     await assertAgency(tx, actor);
     const org = actor.organizationId;
-    await assertPictures(tx, org, v.coverId, v.sections);
+    await assertPictures(tx, org, [{ id: v.coverId }, ...lessonsOf(v.sections).map((l) => ({ id: l.image }))]);
     const address = slug ? slugify(slug).slice(0, 60) : "";
     if (slug && address.length < 3) throw invalid("Use at least 3 letters or numbers in the address", { slug: ["Use at least 3 letters or numbers"] });
     if (address) {

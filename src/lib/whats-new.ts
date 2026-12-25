@@ -35,6 +35,19 @@ export const WHATS_NEW: WhatsNewEntry[] = [
     ],
   },
   {
+    id: "2026-12-picture-library",
+    date: "2026-12-25",
+    title: "All your pictures in one place",
+    summary: "Upload a picture once, then use it on any page, blog post, course or product.",
+    items: [
+      "Press Pictures on Pages and forms to see them all. Upload several together, or drop them on the page.",
+      "Choose from yours when you add a picture, and search by name, by what it shows or by the page it's on.",
+      "Say what a picture shows once. It's filled in for you the next time you use it.",
+      "Each picture says where it's used, and one that's still used can't be deleted. Clear out the ones nothing uses together.",
+    ],
+    href: "/outbound/pages/pictures",
+  },
+  {
     id: "2026-12-ask-for-a-payment",
     date: "2026-12-25",
     title: "Ask a prospect for a payment",

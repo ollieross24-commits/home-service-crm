@@ -2,10 +2,9 @@ import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import { z } from "zod";
 import { and, desc, eq, gt, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
-import { outboundBookingTypes, outboundImages, outboundPageDays, outboundPageTests, outboundPages, outboundProducts, outboundProspects, outboundSubmissions } from "@/server/db/schema";
+import { outboundBookingTypes, outboundPageDays, outboundPageTests, outboundPages, outboundProducts, outboundProspects, outboundSubmissions } from "@/server/db/schema";
 import { systemDb, withSystemTenant, type Tx } from "@/server/db/client";
 import { scheduleEventProcessing } from "@/server/events/schedule";
-import { sniffType } from "@/server/integrations/storage";
 import { signBrief } from "@/server/security/signed";
 import { RECORD_KINDS, answerProblem, askedFields, blockInput, fillBlocks, formInput, overCountdowns, pageProblem, pointsFor, sendsOn, showsForm, styleInput, type Block, type PageForm } from "@/lib/landing-pages";
 import { normalizePhone } from "@/lib/phone";
@@ -20,6 +19,7 @@ import { agencyQuery, assertAgency, assertList, assertMember, liveAgency, record
 import { changeScore, changeTags, cleanTag, fieldsIn } from "./contacts";
 import { intakeProspect, plainName } from "./intake";
 import { publicSaved, savedOf } from "./saved";
+import { assertPictures } from "./pictures";
 import { productsForPage } from "./shop";
 import { visitorReport } from "./site-checks";
 
@@ -55,8 +55,7 @@ async function pageRow(tx: Tx, organizationId: string, id: string): Promise<Page
 
 /** Pictures, booking pages and the next page must be this business's own. */
 async function assertRefs(tx: Tx, organizationId: string, blocks: Block[], form: PageForm) {
-  const pics = [...new Set(blocks.flatMap((b) => ((b.type === "hero" || b.type === "image") && b.image ? [b.image] : [])))];
-  if (pics.length && (await tx.select({ id: outboundImages.id }).from(outboundImages).where(and(eq(outboundImages.organizationId, organizationId), inArray(outboundImages.id, pics)))).length !== pics.length) throw notFound("Picture");
+  await assertPictures(tx, organizationId, blocks.flatMap((b) => (b.type === "hero" || b.type === "image" ? [{ id: b.image, alt: b.alt }] : [])));
   const books = [...new Set([...blocks.flatMap((b) => (b.type === "booking" && b.bookingId ? [b.bookingId] : [])), ...(form.after === "book" && form.bookingId ? [form.bookingId] : [])])];
   if (books.length && (await tx.select({ id: outboundBookingTypes.id }).from(outboundBookingTypes).where(and(eq(outboundBookingTypes.organizationId, organizationId), inArray(outboundBookingTypes.id, books)))).length !== books.length) throw notFound("Booking page");
   const sells = [...new Set(blocks.flatMap((b) => (b.type === "buy" && b.productId ? [b.productId] : [])))];
@@ -211,30 +210,6 @@ export const endTest = defineCommand({
 
 /** Which version a visitor gets. Worked out from where they're coming from each time, so nothing is stored about them. */
 export const sideFor = (testId: string, visitor: string): Side => (createHash("sha256").update(`${testId}:${visitor}`).digest()[0] % 2 ? "b" : "a");
-
-/** Keeps a picture for a page. The browser shrinks it first; this checks that it really is a picture. */
-export const addPageImage = defineCommand({
-  name: "outbound.addPageImage",
-  permission: "leads.edit",
-  input: z.object({ dataUrl: z.string().max(2_800_000, "That picture is too big. Try a smaller one.") }),
-  run: async ({ tx, actor }, { dataUrl }) => {
-    await assertAgency(tx, actor);
-    const m = /^data:image\/(?:png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl);
-    const type = m ? sniffType(Buffer.from(m[1].slice(0, 64), "base64")) : null;
-    if (!m || !type || !["image/png", "image/jpeg", "image/webp"].includes(type)) throw invalid("Choose a PNG, JPG or WebP picture.");
-    // Pictures no page, product, course or post uses any more make room for new ones.
-    await tx.execute(sql`delete from outbound_images i where i.organization_id = ${actor.organizationId} and i.created_at < now() - interval '1 day' and not exists (select 1 from outbound_pages p where p.organization_id = i.organization_id and p.blocks::text like '%' || i.id::text || '%') and not exists (select 1 from courses c where c.organization_id = i.organization_id and (c.cover_id = i.id or c.sections::text like '%' || i.id::text || '%')) and not exists (select 1 from outbound_posts b where b.organization_id = i.organization_id and (b.cover_id = i.id or lower(b.body) like '%' || i.id::text || '%')) and not exists (select 1 from outbound_products s where s.organization_id = i.organization_id and s.image_id = i.id)`);
-    const [{ n }] = await tx.select({ n: sql<number>`count(*)::int` }).from(outboundImages).where(eq(outboundImages.organizationId, actor.organizationId));
-    if (n >= 500) throw precondition("You have 500 pictures on your pages, products, courses and blog. Take some off first.");
-    const [r] = await tx.insert(outboundImages).values({ organizationId: actor.organizationId, type, data: m[1] }).returning({ id: outboundImages.id });
-    return r;
-  },
-});
-
-export async function pageImage(id: string) {
-  const [i] = await systemDb().select({ type: outboundImages.type, data: outboundImages.data }).from(outboundImages).where(eq(outboundImages.id, id));
-  return i ?? null;
-}
 
 // ---- Reading ----
 

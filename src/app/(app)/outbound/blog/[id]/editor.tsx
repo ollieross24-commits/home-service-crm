@@ -14,11 +14,10 @@ import { Input, Textarea } from "@/components/ui/input";
 import { Alert, PageHeader } from "@/components/ui/misc";
 import { MAX_BODY, PICTURE_WORDS, pictureLine, postProblem, postState, postSummary, readMinutes } from "@/lib/blog";
 import { formatInTz } from "@/lib/dates";
-import { toSmallImage } from "@/lib/small-image";
 import { isoToLocalInput, localInputToIso } from "@/lib/tz-input";
 import { useRun } from "@/lib/use-run";
-import { addPageImageAction } from "../../pages/actions";
-import { Picture } from "../../pages/[id]/blocks";
+import { PicturePicker } from "../../pages/pictures/picker";
+import { Picture } from "../../pages/pictures/picture";
 import { deletePostAction, draftPostAction, publishPostAction, savePostAction } from "../actions";
 
 type Draft = { title: string; slug: string; summary: string; body: string; coverId: string; coverAlt: string; topic: string; author: string };
@@ -150,7 +149,7 @@ export function PostEditor({ id, publishedAt, views, base, tz, canEdit, ai, topi
               </Field>
               <Body value={v.body} onChange={(body) => set({ body })} onAsk={ai ? () => setAsking(true) : undefined} />
               <div className="space-y-3">
-                <Picture label="Main picture" value={v.coverId} onChange={(coverId) => set({ coverId })} />
+                <Picture label="Main picture" value={v.coverId} onChange={(coverId, alt) => set({ coverId, coverAlt: alt || v.coverAlt })} />
                 {v.coverId && (
                   <Field label="What's in the picture" htmlFor="po-alt" hint="Read aloud to people who can't see it.">
                     <Input id="po-alt" value={v.coverAlt} onChange={(e) => set({ coverAlt: e.target.value })} maxLength={200} />
@@ -248,8 +247,7 @@ const TOOLS = [
 /** The words, with buttons for people who don't want to remember the marks. */
 function Body({ value, onChange, onAsk }: { value: string; onChange: (v: string) => void; onAsk?: () => void }) {
   const box = useRef<HTMLTextAreaElement>(null);
-  const file = useRef<HTMLInputElement>(null);
-  const [busy, setBusy] = useState(false);
+  const [picking, setPicking] = useState(false);
   /** Puts new words in place of what's selected, then selects part of them so typing goes on from there. */
   const put = (from: number, to: number, text: string, select: [number, number]) => {
     onChange(value.slice(0, from) + text + value.slice(to));
@@ -276,23 +274,13 @@ function Body({ value, onChange, onAsk }: { value: string; onChange: (v: string)
       .join("\n");
     put(from, to, text, [text.length, text.length]);
   };
-  const picture = async (f: File | undefined) => {
-    if (!f) return;
-    if (!f.type.startsWith("image/")) return void toast.error("Choose a PNG, JPG or WebP picture.");
+  /** On a line of its own. Without words for it yet, the place to write them is selected. */
+  const picture = (p: { id: string; alt: string }) => {
     const [a, b] = at();
-    setBusy(true);
-    try {
-      const r = await addPageImageAction(await toSmallImage(f, 1600));
-      if (!r.ok) return void toast.error(r.message ?? "Couldn't save the picture.");
-      const before = a && !value.slice(0, a).endsWith("\n\n") ? "\n\n" : "";
-      const line = pictureLine((r.data as { id: string }).id, PICTURE_WORDS);
-      put(a, b, `${before}${line}\n\n`, [before.length + 2, before.length + 2 + PICTURE_WORDS.length]);
-    } catch {
-      toast.error("We couldn't read that picture. Try a PNG or JPG.");
-    } finally {
-      setBusy(false);
-      if (file.current) file.current.value = "";
-    }
+    const before = a && !value.slice(0, a).endsWith("\n\n") ? "\n\n" : "";
+    const line = pictureLine(p.id, p.alt || PICTURE_WORDS);
+    const end = before.length + line.length + 2;
+    put(a, b, `${before}${line}\n\n`, p.alt ? [end, end] : [before.length + 2, before.length + 2 + PICTURE_WORDS.length]);
   };
   const use = (tool: (typeof TOOLS)[number]["key"]) => {
     if (tool === "bold") return wrap("**", "**", "bold words");
@@ -307,8 +295,7 @@ function Body({ value, onChange, onAsk }: { value: string; onChange: (v: string)
             <Icon />
           </Button>
         ))}
-        <input ref={file} type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" tabIndex={-1} aria-label="Picture for the post" onChange={(e) => void picture(e.target.files?.[0])} />
-        <Button type="button" size="icon-sm" variant="ghost" aria-label="Picture in the post" title="Picture in the post" loading={busy} onClick={() => file.current?.click()}>
+        <Button type="button" size="icon-sm" variant="ghost" aria-label="Picture in the post" title="Picture in the post" onClick={() => setPicking(true)}>
           <ImagePlus />
         </Button>
         {onAsk && (
@@ -318,6 +305,7 @@ function Body({ value, onChange, onAsk }: { value: string; onChange: (v: string)
         )}
       </div>
       <Textarea ref={box} id="po-body" rows={20} value={value} onChange={(e) => onChange(e.target.value)} maxLength={MAX_BODY} className="text-lead leading-relaxed" />
+      <PicturePicker open={picking} onClose={() => setPicking(false)} onPick={picture} after={() => box.current?.focus()} />
     </Field>
   );
 }
