@@ -4,6 +4,7 @@ import { Gift, Mail, Phone, Truck } from "lucide-react";
 import { Alert } from "@/components/ui/misc";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody } from "@/components/ui/card";
+import { EmailInput } from "@/components/email-input";
 import { Field } from "@/components/ui/field";
 import { Input, Textarea } from "@/components/ui/input";
 import { CertificateSide, type CertificateView } from "@/components/gift-certificates/certificate-art";
@@ -142,7 +143,7 @@ export function BuyForm({ slug, org, open, cfg, embed, preview }: { slug: string
                 <Textarea id="gmsg" rows={2} maxLength={300} value={f.message} onChange={set("message")} placeholder="Happy birthday!" />
               </Field>
               <Field label="Email it straight to them" htmlFor="grec" hint="Optional. We send them the certificate too." error={err("recipientEmail")}>
-                <Input id="grec" type="email" value={f.recipientEmail} onChange={set("recipientEmail")} placeholder="their@email.com" />
+                <EmailInput id="grec" value={f.recipientEmail} onChange={set("recipientEmail")} placeholder="their@email.com" />
               </Field>
             </CardBody>
           </Card>
@@ -202,7 +203,7 @@ export function BuyForm({ slug, org, open, cfg, embed, preview }: { slug: string
                   <Input id="bn" value={f.buyerName} onChange={set("buyerName")} autoComplete="name" required />
                 </Field>
                 <Field label="Your email" htmlFor="be" hint="Your receipt and the printable certificate go here." error={err("buyerEmail")}>
-                  <Input id="be" type="email" value={f.buyerEmail} onChange={set("buyerEmail")} autoComplete="email" required />
+                  <EmailInput id="be" value={f.buyerEmail} onChange={set("buyerEmail")} autoComplete="email" required />
                 </Field>
               </div>
               <dl className="space-y-1 border-t border-border pt-3 text-body">

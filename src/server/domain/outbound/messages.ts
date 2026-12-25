@@ -6,6 +6,7 @@ import { conversations, files, messages, organizations, outboundBookingTypes, ou
 import { systemDb, withSystemTenant, type Tx } from "@/server/db/client";
 import { sendEmail } from "@/server/integrations/email";
 import { badAddress, badAddresses } from "@/server/integrations/email/problems";
+import { checkMailDomains } from "@/server/integrations/email/domains";
 import { newReplyAddress } from "@/server/integrations/email/replies";
 import { courseVars, liveCourseKeys } from "../courses";
 import { readSignedId, shortId, signId } from "@/server/security/signed";
@@ -14,6 +15,7 @@ import { escapeHtml } from "@/lib/html";
 import { batchInput, batchTimes, type Batches } from "@/lib/batches";
 import { brokenLink, fillMessage, linksIn, plainWords, prospectVars, tagsUsed, textingTime, type MessageVars } from "@/lib/outbound-messages";
 import { whyNot } from "@/lib/email-problems";
+import { betterEmail } from "@/lib/email-typo";
 import { emailPictures, type EmailCopies } from "@/lib/email-pictures";
 import { emailPage, type EmailFace, type EmailLook } from "@/lib/outbound-email";
 import { maySendAutomatically } from "@/lib/outbound-filters";
@@ -218,6 +220,7 @@ export async function deliverMessage(id: string, now = new Date()): Promise<Sent
     const gate = mayMessage(m.channel as Channel, m.source as MessageSource, p, now);
     if (!gate.ok) return end("skipped", gate.reason);
     if (m.channel === "email" && (await mailStopped(db as unknown as Tx, org.id, p.email!))) return end("skipped", "Somebody with this address asked not to be emailed");
+    if (m.channel === "email") await checkMailDomains([p.email]).catch((e) => console.error(e));
     const bad = m.channel === "email" ? await badAddress(db, org.id, p.email) : null;
     if (bad) return end("skipped", whyNot(bad.kind));
     if (m.channel === "sms" && m.source !== "manual" && m.source !== "proposal") {
@@ -329,13 +332,19 @@ async function sortAudience(tx: Tx, actor: Parameters<typeof targetIds>[1], targ
 }
 
 /** How many of these prospects can get an email or a text, and why the others can't. */
-export const previewBulk = (actor: Actor, raw: z.input<typeof targetInput>, channel: Channel) =>
-  agencyQuery(actor, "leads.edit", async (tx) => {
-    const { ok, skipped } = await sortAudience(tx, actor, targetInput.parse(raw), z.enum(["email", "sms"]).parse(channel));
+export async function previewBulk(actor: Actor, raw: z.input<typeof targetInput>, on: Channel) {
+  const [target, channel] = [targetInput.parse(raw), z.enum(["email", "sms"]).parse(on)];
+  // What doesn't fit in the time is looked up when it's their turn.
+  if (channel === "email") await checkMailDomains((await agencyQuery(actor, "leads.edit", (tx) => sortAudience(tx, actor, target, channel))).ok.map((p) => p.email), { ms: 6000 }).catch((e) => console.error(e));
+  return agencyQuery(actor, "leads.edit", async (tx) => {
+    const { ok, skipped } = await sortAudience(tx, actor, target, channel);
     const why = new Map<string, number>();
     for (const s of skipped) why.set(s.reason, (why.get(s.reason) ?? 0) + 1);
-    return { ok: ok.length, skipped: [...why].map(([reason, n]) => ({ reason, n })).sort((a, b) => b.n - a.n) };
+    // Also those left out because the misspelled address goes nowhere: fixing it brings them back.
+    const odd = channel === "email" ? [...ok, ...skipped.filter((s) => s.reason === whyNot("nowhere")).map((s) => s.p)].flatMap((p) => { const meant = betterEmail(p.email); return meant ? [{ id: p.id, company: p.company, email: p.email!, meant }] : []; }) : [];
+    return { ok: ok.length, skipped: [...why].map(([reason, n]) => ({ reason, n })).sort((a, b) => b.n - a.n), odd: odd.slice(0, 100) };
   });
+}
 
 function shuffled<T>(list: T[]): T[] {
   const a = [...list];

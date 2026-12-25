@@ -3,6 +3,7 @@ import { useEffect, useState, useSyncExternalStore, useTransition } from "react"
 import { useRouter } from "next/navigation";
 import { startOrderAction, checkCouponAction } from "@/app/shop/actions";
 import { Button } from "@/components/ui/button";
+import { EmailInput } from "@/components/email-input";
 import { Field } from "@/components/ui/field";
 import { Input, Select } from "@/components/ui/input";
 import { Alert } from "@/components/ui/misc";
@@ -85,11 +86,14 @@ export function OrderForm({ till, products, items, onItems, onStale, onLeave, or
     });
   };
 
-  const field = (k: keyof typeof EMPTY, label: string, o: { required?: boolean; type?: string; auto?: string; hint?: string; className?: string } = {}) => (
-    <Field label={label} htmlFor={`${uid}-${k}`} required={o.required} error={errs[k]} hint={o.hint} className={o.className}>
-      <Input id={`${uid}-${k}`} type={o.type ?? "text"} autoComplete={o.auto} maxLength={200} value={v[k]} onChange={(e) => set({ [k]: e.target.value })} />
-    </Field>
-  );
+  const field = (k: keyof typeof EMPTY, label: string, o: { required?: boolean; type?: string; auto?: string; hint?: string; className?: string } = {}) => {
+    const Box = o.type === "email" ? EmailInput : Input;
+    return (
+      <Field label={label} htmlFor={`${uid}-${k}`} required={o.required} error={errs[k]} hint={o.hint} className={o.className}>
+        <Box id={`${uid}-${k}`} type={o.type ?? "text"} autoComplete={o.auto} maxLength={200} value={v[k]} onChange={(e) => set({ [k]: e.target.value })} />
+      </Field>
+    );
+  };
   const total = (label: string, value: string, strong = false) => (
     <div className={cn("flex items-baseline justify-between gap-4", strong ? "border-t border-border pt-3 text-heading font-semibold" : "text-lead")}>
       <dt className={strong ? undefined : "text-muted-foreground"}>{label}</dt>

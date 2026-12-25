@@ -20,6 +20,18 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-email-check",
+    date: "2026-12-25",
+    title: "Catch a wrong email address early",
+    summary: "Squall spots slips like gmial.com while the address is typed, and addresses that can't get email at all.",
+    items: [
+      "Type an address with a slip in it and Squall asks if you meant the right one. Your customers see it too when they book, buy or fill in a form.",
+      "If nothing at the address takes email, the customer's page says so. Press Check it again once it's sorted out.",
+      "It can't tell whether a person really has that mailbox. If an email comes back later, you still hear about it.",
+    ],
+    href: "/customers",
+  },
+  {
     id: "2026-12-email-problems",
     date: "2026-12-25",
     title: "Know when an email never arrived",

@@ -32,6 +32,13 @@ export async function retryEmailAction(prospectId: string): Promise<ActionState>
 export async function logReplyAction(prospectId: string, body: string, answered: boolean): Promise<ActionState> {
   return safeAction(async () => fromResult(await o.logReply(await requireActor(), { prospectId, body, answered }), "Reply added", ["/outbound", `/outbound/prospects/${prospectId}`]));
 }
+export async function fixEmailsAction(ids: string[]): Promise<ActionState> {
+  return safeAction(async () => {
+    const r = await o.fixEmails.orThrow(await requireActor(), { ids });
+    revalidatePath("/outbound/prospects");
+    return { ok: true, message: r.fixed === 1 ? "Fixed 1 address" : `Fixed ${r.fixed} addresses`, at: Date.now() };
+  });
+}
 export async function previewBulkAction(target: o.Target, channel: "email" | "sms"): Promise<ActionState> {
   return safeAction(async () => ({ ok: true, at: Date.now(), data: await o.previewBulk(await requireActor(), target, channel) }));
 }

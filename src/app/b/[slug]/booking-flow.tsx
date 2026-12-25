@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import type { BookingPrice } from "@/components/booking-price";
 import { SlotPicker } from "@/components/slot-picker";
 import { Button } from "@/components/ui/button";
+import { EmailInput } from "@/components/email-input";
 import { Field } from "@/components/ui/field";
 import { Input, Textarea } from "@/components/ui/input";
 import { Alert } from "@/components/ui/misc";
@@ -129,7 +130,7 @@ export function BookingFlow({ type, price, orgName, orgTimezone, known, prospect
         <Input id="bk-company" name="company" autoComplete="organization" defaultValue={typed.company ?? known?.company ?? ""} maxLength={120} />
       </Field>
       <Field label="Email" htmlFor="bk-email" required error={errs.email}>
-        <Input id="bk-email" name="email" type="email" autoComplete="email" defaultValue={typed.email ?? known?.email ?? ""} maxLength={200} />
+        <EmailInput id="bk-email" name="email" autoComplete="email" defaultValue={typed.email ?? known?.email ?? ""} maxLength={200} />
       </Field>
       <Field label="Phone" htmlFor="bk-phone" required={type.how === "phone"} error={errs.phone} hint={type.how === "phone" ? "The number we'll call." : undefined}>
         <Input id="bk-phone" name="phone" type="tel" autoComplete="tel" defaultValue={typed.phone ?? (known?.phone ? formatPhone(known.phone) : "")} maxLength={30} />
