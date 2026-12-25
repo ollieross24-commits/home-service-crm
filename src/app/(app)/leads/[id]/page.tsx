@@ -145,6 +145,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
               <D label="Address" value={[l.addressLine1, l.city, l.province, l.postalCode].filter(Boolean).join(", ") || "—"} extra={l.addressLine1 ? <a className="text-primary hover:underline" target="_blank" rel="noreferrer" href={`https://www.google.com/maps/search/?api=1&query=${mapQ}`}>Map</a> : null} />
               <D label="Owner" value={data.ownerName ?? "—"} />
               <D label="Interested in" value={l.servicesInterested.join(", ") || "—"} />
+              {l.heardAbout && <D label="Heard about you from" value={l.heardAbout} />}
               <D label="Created" value={fmtTz(l.createdAt, tz, "MMM d, yyyy h:mm a")} />
               <D label="Last contacted" value={l.lastContactedAt ? fmtTz(l.lastContactedAt, tz, "MMM d, yyyy h:mm a") : "Never"} />
               {l.lostReason && <D label="Lost reason" value={l.lostReason} />}

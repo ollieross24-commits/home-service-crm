@@ -4,11 +4,10 @@ import type { FormField, FormSettings } from "@/server/db/schema";
 import { FORM_CSS, designAttrs, designVars } from "@/lib/form-embed";
 
 /** What visitors see on your website: same styles as the embed script, drawn here with your unsaved changes. */
-export function FormPreview({ fields, settings, orgName, backdrop }: { fields: FormField[]; settings: FormSettings; orgName: string; backdrop: "light" | "dark" }) {
-  return (
-    <div className={backdrop === "dark" ? "rounded-xl bg-[#0c0f15] p-4 sm:p-6" : "rounded-xl bg-[#eef0f3] p-4 sm:p-6"}>
-      <style>{FORM_CSS}</style>
-      <div className="sqf mx-auto max-w-xl" {...designAttrs(settings)} style={designVars(settings) as CSSProperties} aria-label="Form preview">
+export function FormPreview({ fields, settings, orgName, orgPhone, backdrop }: { fields: FormField[]; settings: FormSettings; orgName: string; orgPhone?: string | null; backdrop: "light" | "dark" }) {
+  const o = settings.kind === "landing" ? settings.offer : null;
+  const form = (
+      <div className={o ? "sqf" : "sqf mx-auto max-w-xl"} {...designAttrs(settings)} style={designVars(settings) as CSSProperties} aria-label="Form preview">
         <form onSubmit={(e) => e.preventDefault()} noValidate>
           {settings.title && <h3>{settings.title}</h3>}
           {settings.intro && <p className="sqf-intro">{settings.intro}</p>}
@@ -83,6 +82,47 @@ export function FormPreview({ fields, settings, orgName, backdrop }: { fields: F
           </button>
         </form>
       </div>
+  );
+  return (
+    <div className={backdrop === "dark" ? "rounded-xl bg-[#0c0f15] p-4 text-[#eef1f6] sm:p-6" : "rounded-xl bg-[#eef0f3] p-4 text-[#1a1d24] sm:p-6"}>
+      <style>{FORM_CSS}</style>
+      {o ? (
+        <div className="sqo" style={designVars(settings) as CSSProperties}>
+          <div className="sqo-in">
+            <div className="sqo-head">
+              <h2>{o.headline || "Your headline"}</h2>
+              {o.detail && <p className="sqo-detail">{o.detail}</p>}
+            </div>
+            <div className="sqo-form">{form}</div>
+            <div className="sqo-rest">
+              {o.points.some((p) => p.trim()) && (
+                <ul role="list">
+                  {o.points.filter((p) => p.trim()).map((p, i) => (
+                    <li key={i}>
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="m5 12.5 4.5 4.5L19 7.5" />
+                      </svg>
+                      <span>{p}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {/^https:\/\//i.test(o.image) && (
+                // eslint-disable-next-line @next/next/no-img-element -- a picture on their own website
+                <img src={o.image} alt={o.imageAlt} />
+              )}
+              {o.showPhone && orgPhone && (
+                <p className="sqo-call">
+                  Rather talk? Call <a href={`tel:${orgPhone.replace(/[^+\d]/g, "")}`}>{orgPhone}</a>
+                </p>
+              )}
+              {o.terms && <p className="sqo-terms">{o.terms}</p>}
+            </div>
+          </div>
+        </div>
+      ) : (
+        form
+      )}
     </div>
   );
 }

@@ -20,6 +20,20 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-ad-landing-pages",
+    date: "2026-12-25",
+    title: "Landing pages for your ads",
+    summary: "Make a page for each offer you advertise. Every answer arrives as a lead.",
+    items: [
+      "Write the offer in Squall, pick a look and paste one line into your website. The form stands beside the offer.",
+      "Or let the AI that edits your website design the page. Copy the instructions, and it can ask any questions it likes. The answers show up on the lead.",
+      "Copy a page to make one for another offer. Each page counts its own leads.",
+      "\"How did you hear about us?\" can be added to any website form. The answer is saved on the lead, and on the customer they become. If they skip it, nothing is saved.",
+      "When nobody tapped an ad, that answer also sets the lead's source.",
+    ],
+    href: "/settings/forms",
+  },
+  {
     id: "2026-12-ad-results",
     date: "2026-12-25",
     title: "See which ads bring clients, and tell Google and Meta",

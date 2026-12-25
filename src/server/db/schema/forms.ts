@@ -10,9 +10,15 @@ const org = () =>
 
 export type FormFieldType = "text" | "textarea" | "email" | "phone" | "number" | "date" | "select" | "checkboxes" | "address" | "photos";
 /** Where an answer lands on the lead. "none" answers are added to the lead's notes as "Question: answer". */
-export type FormFieldMap = "fullName" | "firstName" | "lastName" | "company" | "email" | "phone" | "address" | "city" | "postalCode" | "services" | "message" | "none";
+export type FormFieldMap = "fullName" | "firstName" | "lastName" | "company" | "email" | "phone" | "address" | "city" | "postalCode" | "services" | "message" | "heardAbout" | "none";
 export type FormField = { id: string; label: string; type: FormFieldType; required: boolean; options?: string[]; placeholder?: string; mapTo: FormFieldMap };
 export type FormSettings = {
+  /** A plain form (nothing here), a landing page with an offer, or a page designed by the AI that edits their website. */
+  kind?: "landing" | "ai";
+  /** What a landing page says beside its form. */
+  offer?: { headline: string; detail: string; points: string[]; terms: string; image: string; imageAlt: string; showPhone: boolean };
+  /** The offer in the owner's words, passed on to their AI. */
+  brief?: string;
   title?: string;
   intro?: string;
   submitLabel?: string;

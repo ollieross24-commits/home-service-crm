@@ -19,6 +19,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ publicId: 
       submitLabel: s.submitLabel || "Send",
       askConsent: !!s.askConsent,
       orgName: f.orgName,
+      offer: s.kind === "landing" && s.offer ? { ...s.offer, phone: s.offer.showPhone ? f.orgPhone : null } : null,
       design: { theme: s.theme, corners: s.corners, font: s.font, fieldStyle: s.fieldStyle, accentColor: s.accentColor, background: s.background, textColor: s.textColor, card: s.card, button: s.button, density: s.density, textSize: s.textSize },
       fields: f.fields.map((x) => ({ id: x.id, label: x.label, type: x.type, required: x.required, options: x.options ?? [], placeholder: x.placeholder ?? "" })),
     },

@@ -141,6 +141,8 @@ export const customers = pgTable(
     tags: text("tags").array().notNull().default(sql`'{}'::text[]`),
     leadSourceId: uuid("lead_source_id").references(() => leadSources.id, { onDelete: "set null" }),
     referredByCustomerId: uuid("referred_by_customer_id"),
+    /** Their own answer to "How did you hear about us?". Empty when they skipped it. */
+    heardAbout: text("heard_about"),
     /** The code in this customer's "refer a neighbour" link. Made the first time the link is shown. */
     referralCode: text("referral_code"),
     /** The owner marked the thank-you for referring this customer as given. */
@@ -293,6 +295,8 @@ export const leads = pgTable(
     trackingLinkId: uuid("tracking_link_id").references(() => trackingLinks.id, { onDelete: "set null" }),
     /** The customer whose "refer a neighbour" link this person came through. */
     referredByCustomerId: uuid("referred_by_customer_id"),
+    /** Their own answer to "How did you hear about us?", kept apart from the source, which an ad click can set. */
+    heardAbout: text("heard_about"),
     customFields: jsonb("custom_fields").$type<Record<string, unknown>>().notNull().default({}),
     customerId: uuid("customer_id").references(() => customers.id, { onDelete: "set null" }),
     convertedAt: tstz("converted_at"),

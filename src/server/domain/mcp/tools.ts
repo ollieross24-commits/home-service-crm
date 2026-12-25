@@ -9,6 +9,8 @@ import { listEstimates } from "../estimates";
 import { listInvoices } from "../invoices";
 import { listLeads } from "../leads";
 import { addNote } from "../notes";
+import { formUrls, listForms } from "../forms";
+import { aiInstructions } from "@/lib/ad-pages";
 
 /**
  * What Claude or ChatGPT can do through a link. Each tool calls the same domain code as the app, as the person who
@@ -215,6 +217,17 @@ export const MCP_TOOLS: McpTool[] = [
       return {
         requests: rows.map((r) => ({ jobId: r.id, number: r.number, title: r.title, customer: r.customerName, phone: r.phone, email: r.email, address: [r.line1, r.city].filter(Boolean).join(", ") || null, requestedStart: r.requestedStart, requestedEnd: r.requestedEnd, requestedAt: r.requestedAt, ...(prices(actor) ? { totalCents: r.totalCents } : {}) })),
       };
+    },
+  }),
+  define({
+    name: "get_ad_page_instructions",
+    title: "Get ad landing page instructions",
+    description: "How to build an ad landing page on the business's own website so its answers arrive in Squall as leads: the offer, the address to send the form to, the field names and what comes back. Use this before writing or changing such a page. You design the questions.",
+    schema: z.object({}),
+    run: async (actor) => {
+      const pages = (await listForms(actor)).filter(({ f }) => f.settings.kind === "ai" && f.active);
+      if (!pages.length) return { pages: [], next: "There is no page for an AI yet. Ask the owner to press \"Let my AI design one\" in Squall under Settings, Website forms." };
+      return { pages: pages.map(({ f }) => ({ name: f.name, instructions: aiInstructions({ submitUrl: formUrls(f.publicId).submit, orgName: actor.organizationName, settings: f.settings }) })) };
     },
   }),
   define({

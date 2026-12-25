@@ -354,6 +354,7 @@ export const mergeCustomers = defineCommand({
         phoneNormalized: target.phoneNormalized ?? source.phoneNormalized,
         altPhone: target.altPhone ?? source.altPhone ?? (source.phone !== target.phone ? source.phone : null),
         leadSourceId: target.leadSourceId ?? source.leadSourceId,
+        heardAbout: target.heardAbout ?? source.heardAbout,
         customFields: { ...(source.customFields as object), ...(target.customFields as object) },
         cardOnFile: target.cardOnFile || source.cardOnFile,
         referredByCustomerId: (target.referredByCustomerId ?? source.referredByCustomerId) === target.id ? null : (target.referredByCustomerId ?? source.referredByCustomerId),
