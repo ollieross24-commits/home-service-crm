@@ -78,7 +78,7 @@ const OF = {
   learn: async (org: string, slug: string) => (await systemDb().select({ id: courses.id }).from(courses).where(and(eq(courses.slug, slug), eq(courses.organizationId, org)))).length > 0,
 };
 /** Pages that open only with a private link, and files that are public anyway. Each checks its own link. */
-const PRIVATE = /^\/(order|learn\/c|b\/m|p\/proposal|p\/report|stop|go|file|api\/page-image|api\/logo|api\/site)\/./;
+const PRIVATE = /^\/(order|learn\/c|b\/m|p\/proposal|p\/report|stop|go|file|api\/page-image|api\/form-file|api\/logo|api\/site)\/./;
 
 async function front(site: OwnSite, what: string): Promise<string | null> {
   const db = systemDb();

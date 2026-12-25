@@ -7,10 +7,13 @@ import { Input, Select, Textarea } from "@/components/ui/input";
 import { Alert } from "@/components/ui/misc";
 import { Checkbox } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
-import { answerProblem, askedFields, stepsOf, type PageField, type ShownResult } from "@/lib/landing-pages";
+import { SEND_LIMIT } from "@/lib/file-requests";
+import { answerProblem, askedFields, stepsOf, type Answers, type PageField, type ShownResult } from "@/lib/landing-pages";
 import { BLOG, sourceOf } from "@/lib/page-numbers";
+import { fitToSend } from "@/lib/shrink-photo";
 import { startedFormAction, submitPageAction } from "@/app/l/actions";
 import { trackLead } from "@/app/f/[publicId]/meta-pixel";
+import { FileQuestion } from "./file-question";
 import { QuizResultView } from "./quiz-result";
 
 const AUTO: Partial<Record<PageField["kind"], { type?: string; auto?: string }>> = { name: { auto: "name" }, company: { auto: "organization" }, email: { type: "email", auto: "email" }, phone: { type: "tel", auto: "tel" }, website: { type: "text", auto: "url" }, city: { auto: "address-level2" } };
@@ -21,6 +24,11 @@ export function PageFormView({ slug, name, form, orgName, uid, preview, from, fa
   const [pending, start] = useTransition();
   const [values, setValues] = useState<Record<string, string | string[]>>({});
   const [agreed, setAgreed] = useState(false);
+  /** The files themselves. `values` only has their names until they're sent. */
+  const [picked, setPicked] = useState<Record<string, File[]>>({});
+  const [sending, setSending] = useState<{ n: number; of: number } | null>(null);
+  /** What already arrived, so a second try doesn't send it twice. */
+  const arrived = useRef(new WeakMap<File, string>());
   const [errs, setErrs] = useState<Record<string, string[] | undefined>>({});
   const [msg, setMsg] = useState<string | null>(null);
   const [thanks, setThanks] = useState<{ title: string; body: string } | null>(null);
@@ -67,8 +75,43 @@ export function PageFormView({ slug, name, form, orgName, uid, preview, from, fa
       </div>
     );
 
-  const submit = (e: React.FormEvent<HTMLFormElement>) => {
+  /** Puts problems on the questions they're about, and shows the step those are on. */
+  const complain = (fieldErrors: Record<string, string[] | undefined>, message: string) => {
+    setErrs(fieldErrors);
+    const where = steps.findIndex((s) => s.some((f) => fieldErrors[f.id]));
+    if (where >= 0) setAt(where);
+    setMsg(message);
+  };
+
+  /** Sends the files ahead, one at a time. Null when one didn't make it. */
+  const sendFiles = async (): Promise<Answers | null> => {
+    const answers: Answers = { ...values };
+    const wanted = asked.filter((f) => f.kind === "file");
+    for (const f of form.fields) if (f.kind === "file") delete answers[f.id];
+    const all = wanted.flatMap((f) => (picked[f.id] ?? []).map((file) => ({ f, file })));
+    for (const [i, { f, file }] of all.entries()) {
+      if (!arrived.current.has(file)) {
+        setSending({ n: i + 1, of: all.length });
+        const fits = await fitToSend(file, SEND_LIMIT);
+        const body = new FormData();
+        body.append("file", fits);
+        const r = fits.size > SEND_LIMIT ? null : await fetch(`/api/form-file/${encodeURIComponent(slug)}`, { method: "POST", body }).catch(() => undefined);
+        const said = r ? ((await r.json().catch(() => null)) as { token?: string; error?: string } | null) : null;
+        if (!r?.ok || !said?.token) {
+          const why = r === null || r?.status === 413 ? "It's over 4 MB." : r === undefined ? "There's no connection. Try again in a moment." : (said?.error ?? "Try again.");
+          complain({ [f.id]: [`${file.name} didn't go. ${why}`] }, "One of your files didn't go, so nothing was sent yet.");
+          return null;
+        }
+        arrived.current.set(file, said.token);
+      }
+      answers[f.id] = [...[answers[f.id] ?? []].flat(), arrived.current.get(file)!];
+    }
+    return answers;
+  };
+
+  const submit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (pending || sending) return;
     if (preview) return last ? undefined : go(step + 1);
     const bad = Object.fromEntries((steps[step] ?? []).flatMap((f) => { const p = answerProblem(f, values[f.id]); return p ? [[f.id, [p]]] : []; }));
     setErrs(bad);
@@ -79,14 +122,15 @@ export function PageFormView({ slug, name, form, orgName, uid, preview, from, fa
     const site = String(new FormData(e.currentTarget).get("site_url") ?? "");
     const q = new URLSearchParams(window.location.search);
     const utm = (k: string) => q.get(`utm_${k}`) ?? undefined;
+    const answers = await sendFiles();
+    setSending(null);
+    if (!answers) return;
     start(async () => {
-      const r = await submitPageAction(slug, { answers: values, agreed, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, from: utm("source") || !from ? { source: utm("source"), medium: utm("medium"), campaign: utm("campaign") } : from, via: via(), site });
+      const r = await submitPageAction(slug, { answers: answers as Record<string, string | string[]>, agreed, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, from: utm("source") || !from ? { source: utm("source"), medium: utm("medium"), campaign: utm("campaign") } : from, via: via(), site });
       if (!r.ok) {
-        setErrs(r.fieldErrors ?? {});
-        // Shown on the step it's about.
-        const where = steps.findIndex((s) => s.some((f) => r.fieldErrors?.[f.id]));
-        if (where >= 0) setAt(where);
-        return setMsg(r.message ?? "That didn't go through. Try again.");
+        // A file that waited too long is gone there. It's still here, so the next try sends it again.
+        for (const f of form.fields) if (f.kind === "file" && r.fieldErrors?.[f.id]) for (const x of picked[f.id] ?? []) arrived.current.delete(x);
+        return complain(r.fieldErrors ?? {}, r.message ?? "That didn't go through. Try again.");
       }
       trackLead(name);
       // Opened over another website: the script there needs to know not to offer it again. It says nothing about who.
@@ -117,6 +161,8 @@ export function PageFormView({ slug, name, form, orgName, uid, preview, from, fa
         const id = `${uid}-${f.id}`;
         const set = (v: string | string[]) => setValues((x) => ({ ...x, [f.id]: v }));
         const v = values[f.id] ?? "";
+        if (f.kind === "file")
+          return <FileQuestion key={f.id} id={id} f={f} picked={picked[f.id] ?? []} error={errs[f.id]?.[0]} busy={pending || !!sending} onChange={(files) => { setPicked((x) => ({ ...x, [f.id]: files })); set(files.map((x) => x.name)); setErrs((x) => ({ ...x, [f.id]: undefined })); }} />;
         if (f.kind === "checks" || (f.kind === "choice" && f.options.length <= 4)) {
           const many = f.kind === "checks";
           const on = many ? (Array.isArray(v) ? v : []) : [];
@@ -173,13 +219,13 @@ export function PageFormView({ slug, name, form, orgName, uid, preview, from, fa
       )}
       <div className="flex gap-2.5">
         {step > 0 && (
-          <Button type="button" size="lg" variant="secondary" disabled={pending} className="h-12 px-5 text-[16px]" onClick={() => go(step - 1)}>
+          <Button type="button" size="lg" variant="secondary" disabled={pending || !!sending} className="h-12 px-5 text-[16px]" onClick={() => go(step - 1)}>
             Back
           </Button>
         )}
         {/* The second tap of a double tap would press the next step's button, which sits in the same place. */}
-        <Button type="submit" size="lg" loading={pending} disabled={!ready} className="h-12 min-w-0 flex-1 text-[16px]" onClick={(e) => e.detail > 1 && e.preventDefault()}>
-          {last ? form.button || "Send" : "Next"}
+        <Button type="submit" size="lg" loading={pending || !!sending} disabled={!ready} className="h-12 min-w-0 flex-1 text-[16px]" onClick={(e) => e.detail > 1 && e.preventDefault()}>
+          {sending ? (sending.of > 1 ? `Sending file ${sending.n} of ${sending.of}` : "Sending your file") : last ? form.button || "Send" : "Next"}
         </Button>
       </div>
       {last && <p className="text-[13px] leading-snug text-muted-foreground">{orgName} gets these details and may reply about your request.</p>}

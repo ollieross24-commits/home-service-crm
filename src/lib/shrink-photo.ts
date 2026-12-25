@@ -6,6 +6,16 @@
 export const PHOTO_MAX_EDGE = 1600;
 export const PHOTO_SEND_LIMIT = 3.8 * 1024 * 1024;
 
+/** Whether a photo can be made small enough to send. A PDF or a logo is never touched. */
+const shrinks = (file: File) => /\.hei[cf]$/i.test(file.name) || /^image\/(jpeg|webp|hei[cf])$/.test(file.type);
+/** Too big to send, and nothing to be done about it. Known before any of it is sent. */
+export const cantFit = (file: File, limit: number) => file.size > limit && !shrinks(file);
+/** The file as it goes out: a phone photo that's too big gets smaller, and HEIC becomes something everybody can open. */
+export async function fitToSend(file: File, limit: number): Promise<File> {
+  const heic = /\.hei[cf]$/i.test(file.name) || /hei[cf]/.test(file.type);
+  return heic || (file.size > limit && shrinks(file)) ? ((await shrinkPhoto(file, 3000)) ?? file) : file;
+}
+
 export async function shrinkPhoto(file: File, maxEdge = PHOTO_MAX_EDGE): Promise<File | null> {
   try {
     const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" } as ImageBitmapOptions);

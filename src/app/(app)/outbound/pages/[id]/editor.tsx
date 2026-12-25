@@ -29,7 +29,7 @@ import { SplitTest, type PastTest, type Test } from "./split-test";
 
 type Named = { id: string; name: string };
 type Draft = { kind: "page" | "form"; name: string; slug: string; blocks: Block[]; form: PageForm; style: PageStyle; listed: boolean; description: string; pixelId: string; tag: string; listId: string; ownerId: string };
-type Person = { id: string; prospectId: string | null; company: string | null; name: string | null; answers: { label: string; answer: string }[]; points: number | null; result: string | null; from: { source?: string; medium?: string; campaign?: string }; isNew: boolean; createdAt: string };
+type Person = { id: string; prospectId: string | null; company: string | null; name: string | null; answers: { label: string; answer: string; files?: { id: string; name: string; gone: boolean }[] }[]; points: number | null; result: string | null; from: { source?: string; medium?: string; campaign?: string }; isNew: boolean; createdAt: string };
 
 export function Editor({ id, live, savedSlug, start, base, at, tz, canEdit, org, lists, owners, tags, fields, bookings, products, sells, pages, stats, people, test, past, versionOf, saved: details }: { saved: { key: string; name: string; value: string }[]; id: string | null; live: boolean; savedSlug: string | null; start: Draft; base: string; /** What comes before a page's own part of the address. */ at: string; tz: string; canEdit: boolean; org: ViewData["org"]; lists: Named[]; owners: Named[]; tags: string[]; fields: { key: string; label: string; type: string }[]; bookings: Named[]; products: Named[]; sells: ViewData["sells"]; pages: Named[]; stats: { views: number; sentIn: number }; people: Person[]; test: Test | null; past: PastTest[]; versionOf: (Named & { running: boolean }) | null }) {
   const router = useRouter();
@@ -108,10 +108,18 @@ export function Editor({ id, live, savedSlug, start, base, at, tz, canEdit, org,
               </div>
               <p className="text-[12.5px] text-muted-foreground">{[p.isNew ? "New prospect" : "Already a prospect", [p.from.source, p.from.campaign].filter(Boolean).join(", ")].filter(Boolean).join(". From ")}{p.points === null ? "" : `. ${p.points} ${Math.abs(p.points) === 1 ? "point" : "points"}`}</p>
               <dl className="mt-1.5 space-y-0.5 text-[13px]">
-                {[...(p.result ? [{ label: "Result", answer: p.result }] : []), ...p.answers].map((a, i) => (
+                {[...(p.result ? [{ label: "Result", answer: p.result, files: undefined }] : []), ...p.answers].map((a, i) => (
                   <div key={i} className="flex gap-2">
                     <dt className="w-32 shrink-0 truncate text-muted-foreground">{a.label}</dt>
-                    <dd className="min-w-0 whitespace-pre-wrap break-words">{a.answer}</dd>
+                    <dd className="min-w-0 whitespace-pre-wrap break-words">
+                      {a.files
+                        ? a.files.map((f) => f.gone ? <span key={f.id} className="block text-muted-foreground">{f.name}, deleted</span> : (
+                            <a key={f.id} href={`/api/files/${f.id}`} target="_blank" rel="noreferrer" className="block underline underline-offset-4">
+                              {f.name}
+                            </a>
+                          ))
+                        : a.answer}
+                    </dd>
                   </div>
                 ))}
               </dl>

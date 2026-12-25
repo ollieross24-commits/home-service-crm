@@ -1,11 +1,12 @@
 import "server-only";
 import { z } from "zod";
-import { and, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, notInArray, sql } from "drizzle-orm";
 import { files, organizations, outboundLinks, outboundMessages } from "@/server/db/schema";
 import { systemDb, type Tx } from "@/server/db/client";
-import { storage } from "@/server/integrations/storage";
+import { sniffType, storage } from "@/server/integrations/storage";
 import { readSignedId, signId } from "@/server/security/signed";
 import { appUrl } from "@/lib/app-url";
+import { SEND_LIMIT } from "@/lib/file-requests";
 import { LINK_TYPES, MAX_ATTACHED, MAX_ATTACHED_BYTES, TOO_BIG } from "@/lib/shared-files";
 import { defineCommand } from "../_core/command";
 import type { Actor } from "../_core/actor";
@@ -21,6 +22,8 @@ export const PROSPECT_FILE = "prospect";
 export const LINK_FILE = "outbound_link";
 /** `files.kind` of what a client sent from their page (portal.ts). Nobody on the team can upload one as that. */
 export const FROM_CLIENT = "from_client";
+/** The same for what came in with a form (form-files.ts). Anybody can type a client's email there, so it never shows as theirs. */
+export const FROM_FORM = "from_form";
 const PER_PROSPECT = 100;
 const LINK_CAP = 200;
 
@@ -38,12 +41,21 @@ export async function clearLooseFiles(organizationId: string) {
   await Promise.all(gone.map((g) => storage().remove(g.storage_key).catch((e) => console.error("file", e))));
 }
 
+/** What a file from outside the business really is, once it's one we take. */
+export function takeable(bytes: Uint8Array): string {
+  if (!bytes.byteLength) throw invalid("That file is empty.");
+  if (bytes.byteLength > SEND_LIMIT) throw invalid("That file is over 4 MB.");
+  const type = sniffType(bytes);
+  if (!type) throw invalid("Send a PDF or a picture (JPG, PNG, WebP or HEIC).");
+  return type;
+}
+
 /** Called before a new one is stored. */
 export async function roomForFile(actor: Actor, kind: typeof PROSPECT_FILE | typeof LINK_FILE, prospectId: string | null, type: string) {
   await agencyQuery(actor, "leads.edit", async (tx) => {
     if (kind === PROSPECT_FILE) await getProspect(tx, actor, z.uuid().parse(prospectId));
     else if (!LINK_TYPES.split(",").includes(type)) throw invalid("Choose a PDF, or a JPG, PNG or WebP picture. Not every phone can open the others.");
-    const [{ n }] = await tx.select({ n: sql<number>`count(*)::int` }).from(files).where(and(mine(actor.organizationId, kind), kind === PROSPECT_FILE ? and(eq(files.entityId, prospectId!), ne(files.kind, FROM_CLIENT)) : undefined));
+    const [{ n }] = await tx.select({ n: sql<number>`count(*)::int` }).from(files).where(and(mine(actor.organizationId, kind), kind === PROSPECT_FILE ? and(eq(files.entityId, prospectId!), notInArray(files.kind, [FROM_CLIENT, FROM_FORM])) : undefined));
     if (n >= (kind === PROSPECT_FILE ? PER_PROSPECT : LINK_CAP)) throw precondition(kind === PROSPECT_FILE ? `A prospect can have ${PER_PROSPECT} files. Delete some first.` : `Your links can have ${LINK_CAP} files. Delete some links first.`);
   });
   await clearLooseFiles(actor.organizationId);

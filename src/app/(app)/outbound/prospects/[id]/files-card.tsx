@@ -12,7 +12,7 @@ import { useRun } from "@/lib/use-run";
 import { deleteProspectFileAction } from "../../crm-actions";
 import { shareFileAction } from "../../portal-actions";
 
-export type ProspectFile = { id: string; name: string; type: string; bytes: number; at: string; /** On their client page. */ shared: boolean; /** They sent it from their page. */ theirs: boolean; /** What they were asked for. */ about: string | null };
+export type ProspectFile = { id: string; name: string; type: string; bytes: number; at: string; /** On their client page. */ shared: boolean; /** They sent it from their page, or somebody sent it in with a form. */ from: "page" | "form" | null; /** What they were asked for. */ about: string | null };
 
 /** Photos and PDFs kept with a prospect. Only the team sees them, until one goes along with an email or on their client page. */
 export function FilesCard({ id, files, canEdit, tz }: { id: string; files: ProspectFile[]; canEdit: boolean; tz: string }) {
@@ -40,7 +40,7 @@ export function FilesCard({ id, files, canEdit, tz }: { id: string; files: Prosp
                     {f.about && `, for: ${f.about}`}
                   </span>
                 </span>
-                {f.theirs && <Badge>From them</Badge>}
+                {f.from && <Badge>{f.from === "page" ? "From them" : "From a form"}</Badge>}
                 {f.shared && <Badge tone="info">On their page</Badge>}
                 {canEdit && (
                   <Dropdown>

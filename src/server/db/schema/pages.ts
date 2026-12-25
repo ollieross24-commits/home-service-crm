@@ -106,7 +106,7 @@ export const outboundSubmissions = pgTable(
     organizationId: org(),
     pageId: uuid("page_id").notNull().references(() => outboundPages.id, { onDelete: "cascade" }),
     prospectId: uuid("prospect_id").references(() => outboundProspects.id, { onDelete: "cascade" }),
-    answers: jsonb("answers").$type<{ label: string; answer: string }[]>().notNull(),
+    answers: jsonb("answers").$type<{ label: string; answer: string; files?: { id: string; name: string }[] }[]>().notNull(),
     /** Which ad or link brought them: utm_source and friends. */
     from: jsonb("came_from").$type<{ source?: string; medium?: string; campaign?: string }>().notNull().default({}),
     /** Where they came from in the same words as the visits, so the two can be put side by side. */

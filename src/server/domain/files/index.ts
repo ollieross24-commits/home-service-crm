@@ -31,6 +31,8 @@ async function assertCanAttach(actor: Actor, entityType: string | null, entityId
   if (entityType === "expense" || entityType === null) return assertCan(actor, ["expenses.create", "jobs.edit", "customers.edit"]);
   if (entityType === "social") return assertCan(actor, "marketing.manage");
   if (isOutbound(entityType)) return assertCan(actor, "leads.edit");
+  // Only the public form puts these in (outbound/form-files.ts).
+  if (entityType === "outbound_form") throw forbidden("That can't be added here.");
   assertCan(actor, ["customers.edit", "jobs.edit"]);
 }
 
@@ -101,6 +103,9 @@ async function canSeeFile(actor: Actor, f: typeof files.$inferSelect): Promise<b
       return can(actor, "leads.view");
     case "customer":
       return can(actor, "customers.view") || can(actor, "customers.view_assigned") || can(actor, "service_plans.view");
+    // Somebody is still filling in the form it's for. It has no owner until they send it.
+    case "outbound_form":
+      return false;
     case "social":
       return can(actor, "marketing.view");
     case "light_mockup":
@@ -137,7 +142,7 @@ export const deleteFile = defineCommand({
     const [row] = await tx.select().from(files).where(and(eq(files.id, input.id), eq(files.organizationId, actor.organizationId), isNull(files.deletedAt)));
     if (!row) throw notFound("File");
     // A post may be about to go out with it, so only people who look after posts can take it away.
-    if (isOutbound(row.entityType)) throw notFound("File");
+    if (isOutbound(row.entityType) || row.entityType === "outbound_form") throw notFound("File");
     if (row.entityType === "social") assertCan(actor, "marketing.manage");
     else if (row.uploadedBy !== actor.userId) assertCan(actor, ["jobs.edit", "expenses.edit"]);
     await tx.update(files).set({ deletedAt: new Date() }).where(eq(files.id, row.id));

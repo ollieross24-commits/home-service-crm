@@ -185,9 +185,9 @@ describe("what the address shows", () => {
     expect(await to("/blog")).toBe(`/blog/${blog.slug}`);
     for (const p of [`/${off.slug}`, `/l/${off.slug}`, `/${theirs.slug}`, `/l/${theirs.slug}`]) expect(await to(p), p).toBeNull();
     // Private links check themselves.
-    for (const p of ["/order/abc.def", "/order/abc/cancel", "/b/m/abc", "/learn/c/abc", "/p/proposal/abc", "/p/report/abc", "/stop/abc", "/go/abc", "/file/abc", "/api/page-image/abc", "/api/logo/abc", "/robots.txt"]) expect(await to(p), p).toBe(p);
+    for (const p of ["/order/abc.def", "/order/abc/cancel", "/b/m/abc", "/learn/c/abc", "/p/proposal/abc", "/p/report/abc", "/stop/abc", "/go/abc", "/file/abc", "/api/page-image/abc", "/api/form-file/abc", "/api/logo/abc", "/robots.txt"]) expect(await to(p), p).toBe(p);
     // The app, its sign-in and every other business stay out.
-    for (const p of ["/login", "/sign-in", "/dashboard", "/outbound", "/outbound/pages", "/admin", "/settings/integrations", "/api/auth/session", "/api/auth/sign-in/email", "/api/cron/daily", "/api/files/x", "/api/export/x", "/api/webhooks/stripe", "/api/mcp", "/p/invoice/abc", "/p/hub/abc", "/p/affiliate/abc", "/f/abc", "/chat.js", "/embed.js", "/manifest.webmanifest", "/order", "/b/m", "/order/../login", "/order/%2e%2e/login", "/b//m", "/constructor/x", "/__proto__/x"]) expect(await to(p), p).toBeNull();
+    for (const p of ["/login", "/sign-in", "/dashboard", "/outbound", "/outbound/pages", "/admin", "/settings/integrations", "/api/auth/session", "/api/auth/sign-in/email", "/api/cron/daily", "/api/files/x", "/api/export/x", "/api/webhooks/stripe", "/api/mcp", "/p/invoice/abc", "/p/hub/abc", "/p/affiliate/abc", "/f/abc", "/chat.js", "/embed.js", "/manifest.webmanifest", "/order", "/b/m", "/order/../login", "/order/%2e%2e/login", "/b//m", "/constructor/x", "/__proto__/x", "/api/form-file"]) expect(await to(p), p).toBeNull();
     await systemDb().update(organizations).set({ suspendedAt: new Date() }).where(eq(organizations.id, a.organizationId));
     const closed = (await siteAt(a.host))!;
     expect(await routeOn(closed, "/")).toBeNull();
