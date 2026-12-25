@@ -2,6 +2,7 @@
 import { after } from "next/server";
 import { requireActor } from "@/server/auth/context";
 import type { Batches } from "@/lib/batches";
+import { retryProspectEmail } from "@/server/domain/email-problems";
 import * as o from "@/server/domain/outbound";
 import { fromResult, safeAction } from "@/server/actions/run";
 import { revalidatePath } from "next/cache";
@@ -20,6 +21,13 @@ export async function sendToProspectAction(prospectId: string, v: MessageForm): 
 }
 export async function cancelMessageAction(prospectId: string, id: string): Promise<ActionState> {
   return safeAction(async () => fromResult(await o.cancelMessage(await requireActor(), { id }), "Canceled", [`/outbound/prospects/${prospectId}`]));
+}
+export async function retryEmailAction(prospectId: string): Promise<ActionState> {
+  return safeAction(async () => {
+    await retryProspectEmail(await requireActor(), prospectId);
+    revalidatePath(`/outbound/prospects/${prospectId}`);
+    return { ok: true, message: "Emails can go there again", at: Date.now() };
+  });
 }
 export async function logReplyAction(prospectId: string, body: string, answered: boolean): Promise<ActionState> {
   return safeAction(async () => fromResult(await o.logReply(await requireActor(), { prospectId, body, answered }), "Reply added", ["/outbound", `/outbound/prospects/${prospectId}`]));

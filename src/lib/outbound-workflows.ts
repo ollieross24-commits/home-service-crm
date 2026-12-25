@@ -11,7 +11,7 @@ import { prospectRules, type ProspectRule } from "./outbound-filters";
 
 // ---- What starts one ----
 
-export const TRIGGERS = ["added", "form", "tag", "untag", "score", "call", "replied", "clicked", "booked", "canceled", "showed", "no_show", "deal_added", "deal_stage", "quiet", "won", "lost", "proposal_sent", "proposal_opened", "signed", "proposal_paid", "declined", "pay_asked", "course_started", "course_finished", "bought", "left_order", "pay_failed", "sub_ended", "app", "report", "date", "manual"] as const;
+export const TRIGGERS = ["added", "form", "tag", "untag", "score", "call", "replied", "clicked", "bounced", "booked", "canceled", "showed", "no_show", "deal_added", "deal_stage", "quiet", "won", "lost", "proposal_sent", "proposal_opened", "signed", "proposal_paid", "declined", "pay_asked", "course_started", "course_finished", "bought", "left_order", "pay_failed", "sub_ended", "app", "report", "date", "manual"] as const;
 export type TriggerType = (typeof TRIGGERS)[number];
 /** `option` is what narrows it down: a tag, a call result, a link, a booking page, a stage, a course, a product, a date, or where they came from. */
 export type TriggerOption = "source" | "form" | "tag" | "outcome" | "link" | "booking" | "stage" | "course" | "product" | "app" | "date" | "score" | null;
@@ -24,6 +24,7 @@ export const TRIGGER_INFO: Record<TriggerType, { label: string; event: string | 
   call: { label: "A call is logged", event: "outbound.call_logged", option: "outcome", any: "Any result" },
   replied: { label: "They reply", event: "outbound.replied", option: null, any: "" },
   clicked: { label: "They tap a trigger link", event: "outbound.clicked", option: "link", any: "Any link" },
+  bounced: { label: "An email to them comes back", event: "outbound.email_bounced", option: null, any: "" },
   booked: { label: "They book a meeting", event: "outbound.booked", option: "booking", any: "Any booking page" },
   canceled: { label: "A meeting is canceled", event: "outbound.booking_canceled", option: "booking", any: "Any booking page" },
   showed: { label: "They show up to a meeting", event: "outbound.meeting_done", option: "booking", any: "Any booking page" },

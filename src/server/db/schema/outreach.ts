@@ -76,6 +76,9 @@ export const outboundMessages = pgTable(
     openCount: integer("open_count").notNull().default(0),
     clickedAt: tstz("clicked_at"),
     clickCount: integer("click_count").notNull().default(0),
+    /** After it left: bounced | spam | later (came back this once), and why in plain words. */
+    problem: text("problem"),
+    problemNote: text("problem_note"),
     /** The address an email went to, and the code in its reply address. Both are set when it leaves. */
     sentTo: text("sent_to"),
     replyCode: text("reply_code"),

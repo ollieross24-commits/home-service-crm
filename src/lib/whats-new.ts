@@ -20,6 +20,19 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-email-problems",
+    date: "2026-12-25",
+    title: "Know when an email never arrived",
+    summary: "Squall notices when an email comes back or gets marked as spam, and stops sending to that address.",
+    items: [
+      "An address that doesn't work shows at the top of the customer's page, with the reason. If you know it's right, press Try this address again.",
+      "You get an alert when an invoice, an estimate or an email you wrote yourself comes back.",
+      "Somebody who marks your email as spam gets no more from you. That helps your other emails stay out of spam folders.",
+      "This works for businesses that send from their own web address. If you send from Gmail, those notices land in your Gmail inbox.",
+    ],
+    href: "/customers",
+  },
+  {
     id: "2026-12-quiz-results",
     date: "2026-12-25",
     title: "Make a quiz that ends with a result",

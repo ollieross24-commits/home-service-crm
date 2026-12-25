@@ -116,8 +116,9 @@ describe("switching email replies on", () => {
     expect((await replySettings())!).toMatchObject({ domain: "other456.resend.app", checkedAt: null });
     expect(JSON.stringify((await getPlatform("email_replies"))!.value)).not.toContain(SECRET);
     await turnOffReplies();
-    expect(re.hooks).toHaveLength(0);
-    expect((await post({ type: "email.received", data: {} })).status).toBe(503);
+    // The one that's left only tells about emails that come back.
+    expect(re.hooks).toHaveLength(1);
+    expect(await (await post({ type: "email.received", data: {} })).json()).toEqual({ received: true });
     await switchOn();
     re.refuse = "This API key is restricted to only send emails";
     // The old connection is gone by then, so it may not keep saying "On".

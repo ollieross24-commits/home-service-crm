@@ -4,6 +4,7 @@ import { z } from "zod";
 import { and, asc, desc, eq, ilike, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import type { Tx } from "@/server/db/client";
 import { addresses, customers, estimates, invoices, jobs, leadSources, leads, notes, servicePlans, tasks } from "@/server/db/schema";
+import { badAddress } from "@/server/integrations/email/problems";
 import { normalizePhone } from "@/lib/phone";
 import { defineCommand, query, type CommandContext } from "../_core/command";
 import { can, type Actor } from "../_core/actor";
@@ -465,6 +466,7 @@ export async function getCustomerProfile(actor: Actor, id: string) {
       .from(servicePlans)
       .where(and(eq(servicePlans.customerId, id), isNull(servicePlans.deletedAt)))
       .orderBy(desc(servicePlans.createdAt));
+    const emailProblem = await badAddress(tx, actor.organizationId, c.customer.email);
     const [addr, jobRows, estRows, noteRows, taskRows, statsRow, referredBy] = await Promise.all([
       tx.select().from(addresses).where(and(eq(addresses.customerId, id), isNull(addresses.deletedAt))).orderBy(desc(addresses.isPrimary), asc(addresses.createdAt)),
       tx
@@ -499,6 +501,7 @@ export async function getCustomerProfile(actor: Actor, id: string) {
     return {
       mergedIntoId: null,
       customer: c.customer,
+      emailProblem,
       sourceName: c.sourceName,
       referredBy: referredBy[0] ?? null,
       addresses: addr,

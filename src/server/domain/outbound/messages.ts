@@ -5,6 +5,7 @@ import { and, asc, desc, eq, getTableColumns, inArray, lte, sql } from "drizzle-
 import { conversations, files, messages, organizations, outboundBookingTypes, outboundCampaigns, outboundLinks, outboundMessages, outboundPeople, outboundProspects, outboundReplies, user } from "@/server/db/schema";
 import { systemDb, withSystemTenant, type Tx } from "@/server/db/client";
 import { sendEmail } from "@/server/integrations/email";
+import { badAddress, badAddresses } from "@/server/integrations/email/problems";
 import { newReplyAddress } from "@/server/integrations/email/replies";
 import { courseVars, liveCourseKeys } from "../courses";
 import { readSignedId, shortId, signId } from "@/server/security/signed";
@@ -12,6 +13,7 @@ import { appUrl } from "@/lib/app-url";
 import { escapeHtml } from "@/lib/html";
 import { batchInput, batchTimes, type Batches } from "@/lib/batches";
 import { brokenLink, fillMessage, linksIn, plainWords, prospectVars, tagsUsed, textingTime, type MessageVars } from "@/lib/outbound-messages";
+import { whyNot } from "@/lib/email-problems";
 import { emailPictures, type EmailCopies } from "@/lib/email-pictures";
 import { emailPage, type EmailFace, type EmailLook } from "@/lib/outbound-email";
 import { maySendAutomatically } from "@/lib/outbound-filters";
@@ -101,6 +103,8 @@ export async function checkWords(tx: Tx, organizationId: string, v: Words) {
 export async function queueMessage(ctx: Ctx, p: Prospect, v: Words & { source: MessageSource; sendAt?: Date; campaignId?: string; bookingId?: string; runId?: string; files?: FileRef[] }): Promise<{ id: string } | { skipped: string }> {
   const gate = mayMessage(v.channel, v.source, p);
   if (!gate.ok) return { skipped: gate.reason };
+  const bad = v.channel === "email" ? await badAddress(ctx.tx, ctx.actor.organizationId, p.email) : null;
+  if (bad) return { skipped: whyNot(bad.kind) };
   const [row] = await ctx.tx
     .insert(M)
     .values({ organizationId: ctx.actor.organizationId, prospectId: p.id, channel: v.channel, source: v.source, subject: v.channel === "email" ? v.subject : null, body: v.body, files: v.files ?? [], sendAt: v.sendAt ?? new Date(), campaignId: v.campaignId, bookingId: v.bookingId, runId: v.runId, userId: ctx.actor.userId })
@@ -214,6 +218,8 @@ export async function deliverMessage(id: string, now = new Date()): Promise<Sent
     const gate = mayMessage(m.channel as Channel, m.source as MessageSource, p, now);
     if (!gate.ok) return end("skipped", gate.reason);
     if (m.channel === "email" && (await mailStopped(db as unknown as Tx, org.id, p.email!))) return end("skipped", "Somebody with this address asked not to be emailed");
+    const bad = m.channel === "email" ? await badAddress(db, org.id, p.email) : null;
+    if (bad) return end("skipped", whyNot(bad.kind));
     if (m.channel === "sms" && m.source !== "manual" && m.source !== "proposal") {
       const at = textingTime(p.timezone ?? org.timezone, now);
       if (at > now) return end("scheduled", null, { sendAt: at });
@@ -304,6 +310,7 @@ async function sortAudience(tx: Tx, actor: Parameters<typeof targetIds>[1], targ
   const { organizationId } = actor;
   const ids = await targetIds(tx, actor, target);
   const rows = ids.length ? await tx.select().from(outboundProspects).where(and(eq(outboundProspects.organizationId, organizationId), inArray(outboundProspects.id, ids))).orderBy(asc(outboundProspects.createdAt), asc(outboundProspects.id)) : [];
+  const bad = channel === "email" ? await badAddresses(tx, organizationId, rows.flatMap((p) => p.email ?? [])) : new Map<string, never>();
   const seen = new Set<string>();
   const ok: Prospect[] = [];
   const skipped: { p: Prospect; reason: string }[] = [];
@@ -311,6 +318,7 @@ async function sortAudience(tx: Tx, actor: Parameters<typeof targetIds>[1], targ
     const gate = mayMessage(channel, "bulk", p);
     const to = (channel === "email" ? p.email : p.phone)?.toLowerCase() ?? "";
     if (!gate.ok) skipped.push({ p, reason: gate.reason });
+    else if (bad.has(to)) skipped.push({ p, reason: whyNot(bad.get(to)!.kind) });
     else if (seen.has(to)) skipped.push({ p, reason: channel === "email" ? "Same email as someone else here" : "Same number as someone else here" });
     else {
       seen.add(to);
@@ -397,7 +405,7 @@ export const listBulk = (actor: Actor) =>
     /** When the next or the last batch still ahead goes. The one going out now doesn't count. */
     const edge = (f: "min" | "max") => sql<string | null>`(select ${sql.raw(f)}(m.send_at) from outbound_messages m where m.campaign_id = "outbound_campaigns"."id" and m.status = 'scheduled' and m.send_at > now())`;
     return tx
-      .select({ id: outboundCampaigns.id, name: outboundCampaigns.name, channel: outboundCampaigns.channel, subject: outboundCampaigns.subject, subjectB: outboundCampaigns.subjectB, body: outboundCampaigns.body, sendAt: outboundCampaigns.sendAt, batches: outboundCampaigns.batches, nextAt: edge("min"), lastAt: edge("max"), canceledAt: outboundCampaigns.canceledAt, waiting: n("m.status in ('scheduled','sending')"), sent: n("m.status = 'sent'"), opened: n("m.opened_at is not null"), clicked: n("m.clicked_at is not null"), answered: n("exists (select 1 from outbound_replies y where y.message_id = m.id and not y.automatic and not y.mine)"), failed: n("m.status = 'failed'"), skipped: n("m.status = 'skipped'"), sentB: n("m.status = 'sent' and m.variant = 'b'"), openedB: n("m.opened_at is not null and m.variant = 'b'"), clickedB: n("m.clicked_at is not null and m.variant = 'b'"), answeredB: n("m.variant = 'b' and exists (select 1 from outbound_replies y where y.message_id = m.id and not y.automatic and not y.mine)") })
+      .select({ id: outboundCampaigns.id, name: outboundCampaigns.name, channel: outboundCampaigns.channel, subject: outboundCampaigns.subject, subjectB: outboundCampaigns.subjectB, body: outboundCampaigns.body, sendAt: outboundCampaigns.sendAt, batches: outboundCampaigns.batches, nextAt: edge("min"), lastAt: edge("max"), canceledAt: outboundCampaigns.canceledAt, waiting: n("m.status in ('scheduled','sending')"), sent: n("m.status = 'sent'"), problems: n("m.problem is not null"), opened: n("m.opened_at is not null"), clicked: n("m.clicked_at is not null"), answered: n("exists (select 1 from outbound_replies y where y.message_id = m.id and not y.automatic and not y.mine)"), failed: n("m.status = 'failed'"), skipped: n("m.status = 'skipped'"), sentB: n("m.status = 'sent' and m.variant = 'b'"), openedB: n("m.opened_at is not null and m.variant = 'b'"), clickedB: n("m.clicked_at is not null and m.variant = 'b'"), answeredB: n("m.variant = 'b' and exists (select 1 from outbound_replies y where y.message_id = m.id and not y.automatic and not y.mine)") })
       .from(outboundCampaigns)
       .where(eq(outboundCampaigns.organizationId, actor.organizationId))
       .orderBy(desc(outboundCampaigns.createdAt))
@@ -407,17 +415,17 @@ export const listBulk = (actor: Actor) =>
 export const bulkPeople = (actor: Actor, campaignId: string) =>
   agencyQuery(actor, "leads.view", (tx) =>
     tx
-      .select({ id: M.id, prospectId: M.prospectId, company: outboundProspects.company, variant: M.variant, status: M.status, error: M.error, sendAt: M.sendAt, sentAt: M.sentAt, openedAt: M.openedAt, clickedAt: M.clickedAt, answered: sql<boolean>`exists (select 1 from outbound_replies y where y.message_id = ${M.id} and not y.automatic and not y.mine)` })
+      .select({ id: M.id, prospectId: M.prospectId, company: outboundProspects.company, variant: M.variant, status: M.status, error: M.error, problem: M.problem, problemNote: M.problemNote, sendAt: M.sendAt, sentAt: M.sentAt, openedAt: M.openedAt, clickedAt: M.clickedAt, answered: sql<boolean>`exists (select 1 from outbound_replies y where y.message_id = ${M.id} and not y.automatic and not y.mine)` })
       .from(M)
       .innerJoin(outboundProspects, eq(outboundProspects.id, M.prospectId))
       .where(and(eq(M.organizationId, actor.organizationId), eq(M.campaignId, campaignId)))
-      .orderBy(sql`${M.clickedAt} desc nulls last`, sql`${M.openedAt} desc nulls last`, asc(M.sendAt), asc(outboundProspects.company))
+      .orderBy(sql`${M.problem} is null`, sql`${M.clickedAt} desc nulls last`, sql`${M.openedAt} desc nulls last`, asc(M.sendAt), asc(outboundProspects.company))
       .limit(500),
   );
 
 // ---- The conversation ----
 
-export type ThreadItem = { id: string; channel: Channel; out: boolean; subject: string | null; body: string; status: string; error: string | null; at: Date; who: string | null; opened: boolean; clicked: boolean; files: string[]; /** An out of office note. */ automatic?: boolean; /** The address it came from, when that's certain enough to answer. */ from?: string | null };
+export type ThreadItem = { id: string; channel: Channel; out: boolean; subject: string | null; body: string; status: string; error: string | null; at: Date; who: string | null; opened: boolean; clicked: boolean; files: string[]; /** Why it never arrived, or that they marked it as spam. */ problem?: { kind: string; note: string } | null; /** An out of office note. */ automatic?: boolean; /** The address it came from, when that's certain enough to answer. */ from?: string | null };
 
 /** Texts and emails both ways, oldest first, then what's waiting to go. */
 export async function prospectThread(tx: Tx, organizationId: string, prospectId: string): Promise<{ conversationId: string | null; items: ThreadItem[]; waiting: ThreadItem[] }> {
@@ -431,7 +439,7 @@ export async function prospectThread(tx: Tx, organizationId: string, prospectId:
     .limit(1);
   const sms = conv ? await tx.select({ m: messages, who: user.name }).from(messages).leftJoin(user, eq(user.id, messages.sentBy)).where(eq(messages.conversationId, conv.id)).orderBy(desc(messages.createdAt)).limit(50) : [];
   const rows = await tx.select({ m: M, who: user.name }).from(M).leftJoin(user, eq(user.id, M.userId)).where(and(eq(M.organizationId, organizationId), eq(M.prospectId, prospectId), sql`(${M.status} in ('scheduled','sending') or (${M.channel} = 'email' and ${M.status} in ('sent','failed')))`)).orderBy(desc(M.createdAt)).limit(50);
-  const mine = rows.map(({ m, who }): ThreadItem => ({ id: m.id, channel: m.channel as Channel, out: true, subject: m.subject, body: plainWords(m.body), status: m.status, error: m.error, at: m.sentAt ?? m.sendAt, who, opened: !!m.openedAt, clicked: !!m.clickedAt, files: m.files.map((f) => f.name) }));
+  const mine = rows.map(({ m, who }): ThreadItem => ({ id: m.id, channel: m.channel as Channel, out: true, subject: m.subject, body: plainWords(m.body), status: m.status, error: m.error, at: m.sentAt ?? m.sendAt, who, opened: !!m.openedAt, clicked: !!m.clickedAt, files: m.files.map((f) => f.name), problem: m.problem ? { kind: m.problem, note: m.problemNote ?? "" } : null }));
   const texts = sms.map(({ m, who }): ThreadItem => ({ id: m.id, channel: "sms", out: m.direction === "outbound", subject: null, body: m.body || (m.media.length ? "Sent a photo" : ""), status: m.status, error: m.error, at: m.createdAt, who, opened: false, clicked: false, files: [] }));
   const back = await tx.select({ r: outboundReplies, by: user.name }).from(outboundReplies).leftJoin(user, eq(user.id, outboundReplies.userId)).where(and(eq(outboundReplies.organizationId, organizationId), eq(outboundReplies.prospectId, prospectId))).orderBy(desc(outboundReplies.createdAt)).limit(50);
   const replies = back.map(({ r, by }): ThreadItem => ({ id: r.id, channel: "email", out: r.mine, subject: r.subject, body: r.body || "There are no words in it. The email itself is in your own mailbox.", status: "received", error: null, at: r.createdAt, from: r.doubtful ? "" : r.fromEmail, who: r.mine ? `${r.fromName}, from their own mailbox` : r.fromEmail ? [r.fromName, r.fromEmail, r.doubtful ? "sender not confirmed" : null].filter(Boolean).join(", ") : by && `typed in by ${by}`, opened: false, clicked: false, files: r.files, automatic: r.automatic }));
@@ -512,7 +520,7 @@ export async function stopInfo(token: string): Promise<{ stopped: boolean; orgNa
 }
 
 /** Stops emails to one address, on every record that has it. */
-export async function stopAddress(tx: Tx, key: string, how: "with the link" | "by email") {
+export async function stopAddress(tx: Tx, key: string, how: "with the link" | "by email" | "by marking one as spam") {
   for (const x of (await behindKey(tx, key)).filter((r) => !r.stopped)) {
     if (x.person_id) await tx.update(outboundPeople).set({ dndEmail: true }).where(eq(outboundPeople.id, x.person_id));
     else {

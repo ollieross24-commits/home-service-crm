@@ -23,7 +23,7 @@ async function arrives(to: string, v: Record<string, unknown> = {}) {
   return ((await r.json()) as { result?: string }).result;
 }
 
-const clean = () => db`delete from platform_settings where key in ('email', 'email_replies')`;
+const clean = () => db`delete from platform_settings where key in ('email', 'email_replies', 'email_hook')`;
 
 test.beforeAll(async () => {
   await clean();
@@ -67,7 +67,7 @@ test("an answer to an email lands on the prospect's page by itself", async ({ pa
   const [p] = await db`insert into outbound_prospects (organization_id, company, contact_name, title, email, region, consent_basis, consent_note, consent_at) values (${org}, 'Harbour Roofing', 'Hana Lee', 'Owner', 'hana@replies.test', 'PE', 'express', 'Said yes on a call', now()) returning id`;
 
   await page.goto("/settings/platform");
-  await expect(page.getByText("Connect Resend above first.")).toBeVisible();
+  await expect(page.getByText("Connect Resend above first.").first()).toBeVisible();
   await page.getByLabel("Resend API key").fill("re_made_up");
   await page.getByLabel("Send from").fill("hello@squall.test");
   await page.getByRole("button", { name: "Connect", exact: true }).click();
@@ -129,5 +129,6 @@ test("an answer to an email lands on the prospect's page by itself", async ({ pa
   page.on("dialog", (d) => void d.accept());
   await page.getByRole("button", { name: "Turn off" }).click();
   await expect(page.getByLabel("Receiving address")).toBeVisible();
-  expect(hooks).toHaveLength(0);
+  // It still hears about emails that come back.
+  expect(hooks).toHaveLength(1);
 });

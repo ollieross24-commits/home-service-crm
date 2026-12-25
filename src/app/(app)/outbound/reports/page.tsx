@@ -33,6 +33,7 @@ export default async function OutboundReportsPage({ searchParams }: { searchPara
   const kept = r.meetings.showed + r.meetings.missed;
   const outcomes = OUTCOMES.map((o: Outcome) => ({ name: OUTCOME_INFO[o].label, value: r.outcomes.find((x) => x.outcome === o)?.n ?? 0 })).filter((o) => o.value).sort((a, b) => b.value - a.value);
   const answers = r.messages.some((m) => m.answered);
+  const back = r.messages.reduce((s, m) => s + m.problems, 0);
   const sent = r.messages.reduce((s, m) => s + m.sent, 0);
   return (
     <>
@@ -91,8 +92,8 @@ export default async function OutboundReportsPage({ searchParams }: { searchPara
           <CardHeader title="Messages" description={sent ? `${sent.toLocaleString("en-CA")} sent, ${r.replies.toLocaleString("en-CA")} ${r.replies === 1 ? "reply" : "replies"} back.` : undefined} />
           {sent ? (
             <>
-              <Numbers head={["Kind", "Sent", "Opened", "Tapped a link", ...(answers ? ["Answered"] : [])]} rows={r.messages.map((m) => ({ key: `${m.source}${m.channel}`, cells: [`${KIND[m.source] ?? "Other"}, ${m.channel === "email" ? "email" : "text"}`, m.sent, m.channel === "email" ? pct(m.opened, m.sent) : "–", pct(m.tapped, m.sent), ...(answers ? [m.channel === "email" ? pct(m.answered, m.sent) : "–"] : [])] }))} />
-              <CardBody className="border-t border-border text-small text-muted-foreground">Opens are a rough guide. Some mail apps open every email by themselves.</CardBody>
+              <Numbers head={["Kind", "Sent", ...(back ? ["Came back"] : []), "Opened", "Tapped a link", ...(answers ? ["Answered"] : [])]} rows={r.messages.map((m) => ({ key: `${m.source}${m.channel}`, cells: [`${KIND[m.source] ?? "Other"}, ${m.channel === "email" ? "email" : "text"}`, m.sent, ...(back ? [m.channel === "email" ? pct(m.problems, m.sent) : "–"] : []), m.channel === "email" ? pct(m.opened, m.sent) : "–", pct(m.tapped, m.sent), ...(answers ? [m.channel === "email" ? pct(m.answered, m.sent) : "–"] : [])] }))} />
+              <CardBody className="border-t border-border text-small text-muted-foreground">Opens are a rough guide. Some mail apps open every email by themselves.{back > 0 && " Came back counts emails that bounced or were marked as spam."}</CardBody>
             </>
           ) : (
             <CardBody>

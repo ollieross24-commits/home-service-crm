@@ -22,8 +22,8 @@ import { cancelBulkAction, deleteLinkAction, saveLinkAction } from "../message-a
 import { LookDialog } from "./look-dialog";
 import { SavedCard, type SavedDetail } from "./saved-card";
 
-type Bulk = { answered: number; answeredB: number; subjectB: string | null; sentB: number; openedB: number; clickedB: number; id: string; name: string; channel: string; subject: string | null; body: string; sendAt: string; batches: Batches | null; /** Of those still waiting. */ nextAt: string | null; lastAt: string | null; canceledAt: string | null; waiting: number; sent: number; opened: number; clicked: number; failed: number; skipped: number };
-type Person = { variant: string | null; id: string; prospectId: string; company: string; status: string; error: string | null; sendAt: string; opened: boolean; clicked: boolean; answered: boolean };
+type Bulk = { answered: number; answeredB: number; subjectB: string | null; sentB: number; openedB: number; clickedB: number; id: string; name: string; channel: string; subject: string | null; body: string; sendAt: string; batches: Batches | null; /** Of those still waiting. */ nextAt: string | null; lastAt: string | null; canceledAt: string | null; waiting: number; sent: number; problems: number; opened: number; clicked: number; failed: number; skipped: number };
+type Person = { variant: string | null; id: string; prospectId: string; company: string; status: string; problem: string | null; problemNote: string | null; error: string | null; sendAt: string; opened: boolean; clicked: boolean; answered: boolean };
 type TLink = { /** Set when it opens a file instead of an address. */ fileId: string | null; fileName: string | null; id: string; name: string; key: string; url: string; code: string; tag: string | null; clicks: number };
 
 const pct = (n: number, of: number) => (of ? `${Math.round((n / of) * 100)}%` : "0%");
@@ -72,6 +72,7 @@ export function MessagesView({ bulk, people, links, tags, openId, base, tz, canE
                       {b.channel === "email" && <span>{pct(b.opened, b.sent)} opened</span>}
                       <span>{pct(b.clicked, b.sent)} tapped</span>
                       {b.answered > 0 && <span>{b.answered} answered</span>}
+                      {b.problems > 0 && <span className="text-danger">{b.problems} came back</span>}
                       {b.failed > 0 && <span className="text-danger">{b.failed} didn&apos;t send</span>}
                     </span>
                     <Badge tone={state === "Done" ? "success" : state === "Stopped" ? "neutral" : "primary"}>{b.waiting ? `${state}, ${b.waiting} left` : state}</Badge>
@@ -103,8 +104,8 @@ export function MessagesView({ bulk, people, links, tags, openId, base, tz, canE
                             </Link>
                             {p.variant && <span className="text-small text-muted-foreground">Subject {p.variant.toUpperCase()}</span>}
                             {p.status === "scheduled" && b.batches && <span className="whitespace-nowrap text-small text-muted-foreground">{formatInTz(p.sendAt, tz, "EEE MMM d, h:mm a")}</span>}
-                            {p.error && <span className="truncate text-small text-muted-foreground">{p.error}</span>}
-                            <Badge tone={p.answered || p.clicked ? "success" : MESSAGE_STATUS[p.status]?.tone ?? "neutral"}>{p.answered ? "Answered" : p.clicked ? "Tapped" : p.opened ? "Opened" : MESSAGE_STATUS[p.status]?.label ?? p.status}</Badge>
+                            {(p.error ?? p.problemNote) && <span className="truncate text-small text-muted-foreground">{p.error ?? p.problemNote}</span>}
+                            <Badge tone={p.problem ? "danger" : p.answered || p.clicked ? "success" : MESSAGE_STATUS[p.status]?.tone ?? "neutral"}>{p.problem ? (p.problem === "spam" ? "Marked as spam" : "Came back") : p.answered ? "Answered" : p.clicked ? "Tapped" : p.opened ? "Opened" : MESSAGE_STATUS[p.status]?.label ?? p.status}</Badge>
                           </li>
                         ))}
                       </ul>

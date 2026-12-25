@@ -3,6 +3,7 @@ import { Resend } from "resend";
 import { clearPlatform, getConnection, removeConnection, saveConnection, setPlatform } from "../credentials";
 import { platformEmail, type OrgEmailDomain, type PlatformEmail } from "./index";
 import { precondition } from "@/server/domain/_core/errors";
+import { connectHook, dropHook, hookSettings } from "./hook";
 import { turnOffReplies } from "./replies";
 
 /**
@@ -25,12 +26,18 @@ export async function connectPlatformEmail(apiKey: string, from: string) {
   const domain = address.split("@")[1].toLowerCase();
   const d = r.data?.data.find((x) => x.name === domain);
   // Replies come in through the old key's account, which may be another one.
-  if ((await platformEmail())?.apiKey !== key) await turnOffReplies();
+  if ((await platformEmail())?.apiKey !== key) {
+    await dropHook();
+    await turnOffReplies();
+  }
   await setPlatform("email", { from: address, at: new Date().toISOString() } satisfies PlatformEmail, { apiKey: key });
+  // Hearing about emails that come back is worth having from the start. It can also be switched on later by hand.
+  if (!(await hookSettings())) await connectHook(false).catch((e) => console.error(e));
   return { domain, verified: d?.status === "verified", known: Boolean(d) };
 }
 
 export async function disconnectPlatformEmail() {
+  await dropHook();
   await turnOffReplies();
   await clearPlatform("email");
 }

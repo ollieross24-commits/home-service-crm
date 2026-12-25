@@ -19,7 +19,7 @@ customers, addresses, leads, estimates, jobs, service-plans, invoices, payments 
 Subscribers receive signed (`HMAC-SHA256`) domain events: `lead.created`, `job.completed`, `payment.received`, etc.
 
 ## Inbound webhooks
-`/api/webhooks/stripe`, `/api/webhooks/quo`, `/api/webhooks/email-replies` (Resend) — signature-verified, idempotent.
+`/api/webhooks/stripe`, `/api/webhooks/quo`, `/api/webhooks/email-replies` (Resend: replies, bounces and spam complaints) — signature-verified, idempotent.
 
 ## MCP server
 Not planned (AI features removed from scope).

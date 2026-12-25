@@ -8,20 +8,22 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Alert } from "@/components/ui/misc";
 import { Select, Textarea } from "@/components/ui/input";
+import { EmailProblem } from "@/components/crm/email-problem";
 import { UploadButton } from "@/components/crm/file-upload";
 import { formatInTz } from "@/lib/dates";
+import type { AddressProblem } from "@/lib/email-problems";
 import { answerSubject } from "@/lib/email-reply";
 import { FILE_TYPES, MAX_ATTACHED, MAX_ATTACHED_BYTES, TOO_BIG } from "@/lib/shared-files";
 import { useRun } from "@/lib/use-run";
 import { andList, cn } from "@/lib/utils";
 import { draftToProspectAction } from "../../../ai-actions";
 import { nothingToAnswerAction } from "../../actions";
-import { cancelMessageAction, logReplyAction, sendToProspectAction } from "../../message-actions";
+import { cancelMessageAction, logReplyAction, retryEmailAction, sendToProspectAction } from "../../message-actions";
 import type { ProspectFile } from "./files-card";
 import { ChannelTabs, MessageFields, WhenField, type Extras, type Template, type Words } from "../../message-fields";
 
-export type Line = { id: string; channel: "email" | "sms"; out: boolean; subject: string | null; body: string; status: string; error: string | null; at: string; who: string | null; opened: boolean; clicked: boolean; files: string[]; automatic?: boolean; from?: string | null };
-type Who = { id: string; phone: string; email: string; dndEmail: boolean; dndSms: boolean; consentBasis: string };
+export type Line = { id: string; channel: "email" | "sms"; out: boolean; subject: string | null; body: string; status: string; error: string | null; at: string; who: string | null; opened: boolean; clicked: boolean; files: string[]; automatic?: boolean; from?: string | null; problem?: { kind: string; note: string } | null };
+type Who = { id: string; phone: string; email: string; dndEmail: boolean; dndSms: boolean; consentBasis: string; emailProblem: AddressProblem | null };
 
 export function MessagesCard({ p, items, waiting, conversationId, templates, extras, tz, canEdit, ai, files, repliesOn, since }: { /** Since when they've been waiting for an answer. */ since: string | null; repliesOn: boolean; files: ProspectFile[]; p: Who; items: Line[]; waiting: Line[]; conversationId: string | null; templates: Template[]; extras: Extras; tz: string; canEdit: boolean; ai: boolean }) {
   const { pending, run } = useRun();
@@ -98,7 +100,8 @@ export function MessagesCard({ p, items, waiting, conversationId, templates, ext
             </button>
           )}
           {shown.map((m) => {
-            const bad = m.status === "failed" || m.status === "not_sent";
+            const unsent = m.status === "failed" || m.status === "not_sent";
+            const bad = unsent || !!m.problem;
             return (
               <div key={m.id} className={cn("flex flex-col", m.out ? "items-end" : "items-start")}>
                 <div className={cn("max-w-[85%] whitespace-pre-wrap break-words rounded-xl px-3.5 py-2 text-body", bad ? "bg-danger-soft" : m.out ? "bg-primary-soft text-primary-soft-foreground" : "bg-surface-2")}>
@@ -115,9 +118,9 @@ export function MessagesCard({ p, items, waiting, conversationId, templates, ext
                   ))}
                 </div>
                 <p className={cn("mt-0.5 text-caption text-muted-foreground", bad && "text-danger")}>
-                  {bad ? `Didn't send. ${m.error ?? ""}` : [formatInTz(m.at, tz, "MMM d, h:mm a"), m.who, m.automatic ? "automatic reply" : null, m.clicked ? "tapped a link" : m.opened ? "opened" : null].filter(Boolean).join(", ")}
+                  {unsent ? `Didn't send. ${m.error ?? ""}` : m.problem ? `${formatInTz(m.at, tz, "MMM d, h:mm a")}. ${m.problem.kind === "spam" ? "" : "It came back. "}${m.problem.note}` : [formatInTz(m.at, tz, "MMM d, h:mm a"), m.who, m.automatic ? "automatic reply" : null, m.clicked ? "tapped a link" : m.opened ? "opened" : null].filter(Boolean).join(", ")}
                   {!m.out && m.files.length > 0 && ". The files are in your own mailbox."}
-                  {!m.out && m.channel === "email" && canEdit && !m.automatic && p.email && (m.from == null || m.from === p.email.toLowerCase()) && !p.dndEmail && p.consentBasis && (
+                  {!m.out && m.channel === "email" && canEdit && !m.automatic && p.email && (m.from == null || m.from === p.email.toLowerCase()) && !p.dndEmail && !p.emailProblem && p.consentBasis && (
                     <button type="button" className="ml-2 font-medium text-primary underline-offset-4 hover:underline" onClick={() => answer(m)}>
                       Answer
                     </button>
@@ -151,7 +154,9 @@ export function MessagesCard({ p, items, waiting, conversationId, templates, ext
       {canEdit && (
         <CardBody className="space-y-3">
           <ChannelTabs value={v.channel} onChange={(channel) => setV({ ...v, channel })} />
-          {block ? (
+          {v.channel === "email" && p.emailProblem ? (
+            <EmailProblem problem={p.emailProblem} retry={() => retryEmailAction(p.id)} />
+          ) : block ? (
             <Alert tone={why && !/^Add/.test(why) ? "warning" : "info"}>{block}</Alert>
           ) : (
             <form
