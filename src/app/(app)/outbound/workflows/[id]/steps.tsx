@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowDown, ArrowUp, Bell, CalendarClock, CircleCheck, CircleStop, Clock, Copy, GitBranch, Kanban, ListTodo, ListTree, Mail, MessageSquare, MessageSquareReply, MoreHorizontal, PhoneForwarded, Plus, ScanSearch, Share2, StickyNote, Split, Tag, TextCursorInput, Trash2, UserRound, Workflow, type LucideIcon } from "lucide-react";
+import { ArrowDown, ArrowUp, Bell, CalendarClock, CircleCheck, CircleStop, Clock, Copy, GitBranch, Kanban, ListTodo, ListTree, Gauge, Mail, MessageSquare, MessageSquareReply, MoreHorizontal, PhoneForwarded, Plus, ScanSearch, Share2, StickyNote, Split, Tag, TextCursorInput, Trash2, UserRound, Workflow, type LucideIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dropdown, DropdownContent, DropdownGroup, DropdownItem, DropdownLabel, DropdownTrigger } from "@/components/ui/dropdown";
@@ -17,7 +17,7 @@ import { RuleRows, rulesText, type FieldDef } from "../../rule-rows";
 
 type Named = { id: string; name: string };
 export type StepCtx = { all: FilterField[]; tags: string[]; owners: Named[]; lists: Named[]; stages: Named[]; apps: Named[]; /** The other workflows. */ flows: Named[]; fields: FieldDef[]; templates: Template[]; extras: Extras; here: Record<string, number>; readOnly: boolean };
-const ICON: Record<StepType, LucideIcon> = { text: MessageSquare, email: Mail, wait: Clock, wait_reply: MessageSquareReply, if: GitBranch, stop: CircleStop, tag: Tag, deal: Kanban, owner: UserRound, list: ListTree, note: StickyNote, todo: ListTodo, call_back: PhoneForwarded, notify: Bell, app: Share2, report: ScanSearch, window: CalendarClock, split: Split, field: TextCursorInput, close: CircleCheck, flow: Workflow };
+const ICON: Record<StepType, LucideIcon> = { text: MessageSquare, email: Mail, wait: Clock, wait_reply: MessageSquareReply, if: GitBranch, stop: CircleStop, tag: Tag, points: Gauge, deal: Kanban, owner: UserRound, list: ListTree, note: StickyNote, todo: ListTodo, call_back: PhoneForwarded, notify: Bell, app: Share2, report: ScanSearch, window: CalendarClock, split: Split, field: TextCursorInput, close: CircleCheck, flow: Workflow };
 const GROUPS = ["Message", "Timing", "Update", "Your team", "Other apps"] as const;
 
 const nameOf = (rows: Named[], id: string) => rows.find((r) => r.id === id)?.name ?? "someone who left";
@@ -56,6 +56,8 @@ function sentence(s: Step, c: StepCtx): string {
       return s.rules.length ? `If ${rulesText(c.all, s.rules)}` : "Check something";
     case "tag":
       return [s.add && `Add the tag ${s.add}`, s.remove && `${s.add ? "remove" : "Remove"} the tag ${s.remove}`].filter(Boolean).join(", ");
+    case "points":
+      return s.n > 0 ? `Add ${s.n} to their score` : `Take ${-s.n} off their score`;
     case "deal":
       return `Move or add a deal in ${nameOf(c.stages, s.stageId)}`;
     case "owner":
@@ -314,6 +316,8 @@ function StepFields({ s, set, ctx }: { s: Step; set: (s: Step) => void; ctx: Ste
           </datalist>
         </div>
       );
+    case "points":
+      return <Points id={id} n={s.n} onChange={(n) => set({ ...s, n })} />;
     case "deal":
       return pick("Stage", s.stageId, ctx.stages, (stageId) => set({ ...s, stageId }), "Choose a stage");
     case "owner":
@@ -479,6 +483,26 @@ function Detail({ id, s, set, rows }: { id: string; s: StepOf["field"]; set: (v:
 }
 
 const HOURS = [1, 2, 4, 24, 48, 72, 168];
+function Points({ id, n, onChange }: { id: string; n: number; onChange: (n: number) => void }) {
+  // Kept here too, so "take off" holds while the number is still empty.
+  const [off, setOff] = useState(n < 0);
+  const set = (less: boolean, by: number) => onChange(less && by ? -by : by);
+  return (
+    <div className="grid gap-3 sm:grid-cols-2">
+      <Field label="What to do" htmlFor={`${id}-less`}>
+        <Select id={`${id}-less`} value={off ? "less" : "more"} onChange={(e) => { setOff(e.target.value === "less"); set(e.target.value === "less", Math.abs(n)); }}>
+          <option value="more">Add points</option>
+          <option value="less">Take points off</option>
+        </Select>
+      </Field>
+      <Field label="Points" htmlFor={`${id}-points`}>
+        <Input id={`${id}-points`} inputMode="numeric" value={n ? Math.abs(n) : ""} onChange={(e) => set(off, Math.min(1000, Number(e.target.value.replace(/\D/g, "")) || 0))} />
+      </Field>
+      <p className="text-[12.5px] leading-5 text-muted-foreground sm:col-span-2">The score shows how interested somebody is. A smart list or the step Check something can look at it.</p>
+    </div>
+  );
+}
+
 function Hours({ id, label, value, onChange, now }: { id: string; label: string; value: number; onChange: (h: number) => void; now: string }) {
   return (
     <Field label={label} htmlFor={`${id}-hours`}>

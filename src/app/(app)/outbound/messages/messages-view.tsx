@@ -20,6 +20,7 @@ import { LINK_TYPES } from "@/lib/shared-files";
 import { useRun } from "@/lib/use-run";
 import { cancelBulkAction, deleteLinkAction, saveLinkAction } from "../message-actions";
 import { LookDialog } from "./look-dialog";
+import { SavedCard, type SavedDetail } from "./saved-card";
 
 type Bulk = { answered: number; answeredB: number; subjectB: string | null; sentB: number; openedB: number; clickedB: number; id: string; name: string; channel: string; subject: string | null; body: string; sendAt: string; batches: Batches | null; /** Of those still waiting. */ nextAt: string | null; lastAt: string | null; canceledAt: string | null; waiting: number; sent: number; opened: number; clicked: number; failed: number; skipped: number };
 type Person = { variant: string | null; id: string; prospectId: string; company: string; status: string; error: string | null; sendAt: string; opened: boolean; clicked: boolean; answered: boolean };
@@ -27,7 +28,7 @@ type TLink = { /** Set when it opens a file instead of an address. */ fileId: st
 
 const pct = (n: number, of: number) => (of ? `${Math.round((n / of) * 100)}%` : "0%");
 
-export function MessagesView({ bulk, people, links, tags, openId, base, tz, canEdit, look }: { look: { look: EmailLook; hasLogo: boolean }; bulk: Bulk[]; people: Person[]; links: TLink[]; tags: string[]; openId: string | null; base: string; tz: string; canEdit: boolean }) {
+export function MessagesView({ bulk, people, links, tags, openId, base, tz, canEdit, look, saved }: { saved: SavedDetail[]; look: { look: EmailLook; hasLogo: boolean }; bulk: Bulk[]; people: Person[]; links: TLink[]; tags: string[]; openId: string | null; base: string; tz: string; canEdit: boolean }) {
   const { pending, run } = useRun();
   const [looks, setLooks] = useState(false);
   const [link, setLink] = useState<(Omit<TLink, "id" | "key" | "code" | "clicks"> & { id?: string }) | null>(null);
@@ -160,6 +161,8 @@ export function MessagesView({ bulk, people, links, tags, openId, base, tz, canE
           </ul>
         )}
       </Card>
+
+      <SavedCard saved={saved} canEdit={canEdit} />
 
       <Dialog open={!!link} onOpenChange={(o) => !o && setLink(null)}>
         {link && (

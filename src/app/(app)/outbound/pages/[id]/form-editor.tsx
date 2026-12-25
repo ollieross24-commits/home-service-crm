@@ -6,7 +6,7 @@ import { Dropdown, DropdownContent, DropdownItem, DropdownTrigger } from "@/comp
 import { Field } from "@/components/ui/field";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/switch";
-import { FIELD_KINDS, KIND_INFO, RECORD_KINDS, hasOptions, newField, type PageField, type PageForm } from "@/lib/landing-pages";
+import { FIELD_KINDS, KIND_INFO, RECORD_KINDS, givesPoints, hasOptions, newField, pointsRange, sendsOn, type PageField, type PageForm } from "@/lib/landing-pages";
 import { newId } from "@/lib/outbound-workflows";
 import { cn } from "@/lib/utils";
 
@@ -29,6 +29,8 @@ export function FormEditor({ form, onChange, fields, bookings, pages, readOnly }
     set({ fields: n });
   };
   const used = new Set(form.fields.map((f) => f.kind));
+  const scored = form.fields.some(givesPoints);
+  const [least, most] = pointsRange(form.fields);
   const stepped = form.fields.some((f, i) => i > 0 && f.step);
   return (
     <div className="space-y-5">
@@ -45,6 +47,7 @@ export function FormEditor({ form, onChange, fields, bookings, pages, readOnly }
                     {KIND_INFO[f.kind].label}
                     {f.required ? ", required" : ""}
                     {f.showIf ? ", only for some" : ""}
+                    {givesPoints(f) ? ", gives points" : ""}
                   </span>
                 </button>
                 {!readOnly && (
@@ -79,7 +82,8 @@ export function FormEditor({ form, onChange, fields, bookings, pages, readOnly }
                       {f.options.map((o, j) => (
                         <div key={j} className="flex gap-1.5">
                           <Input aria-label={`Choice ${j + 1}`} value={o} maxLength={100} onChange={(e) => rename(f, j, e.target.value)} />
-                          <Button type="button" variant="ghost" size="icon" aria-label={`Remove choice ${j + 1}`} onClick={() => change({ ...f, options: f.options.filter((_, k) => k !== j) })}>
+                          {f.points && <PointsBox label={`Points for choice ${j + 1}`} n={f.points[j] ?? 0} onChange={(n) => change({ ...f, points: f.options.map((_, k) => (k === j ? n : f.points![k] ?? 0)) })} />}
+                          <Button type="button" variant="ghost" size="icon" aria-label={`Remove choice ${j + 1}`} onClick={() => change({ ...f, options: f.options.filter((_, k) => k !== j), points: f.points?.filter((_, k) => k !== j) })}>
                             <X />
                           </Button>
                         </div>
@@ -89,6 +93,10 @@ export function FormEditor({ form, onChange, fields, bookings, pages, readOnly }
                           <Plus /> Add a choice
                         </Button>
                       )}
+                      <label className="flex items-center gap-2.5 pt-1 text-[13.5px]">
+                        <Checkbox checked={!!f.points} onCheckedChange={(c) => change({ ...f, points: c === true ? f.options.map(() => 0) : undefined })} /> Give points for the answer
+                      </label>
+                      {f.points && <p className="text-[12.5px] leading-5 text-muted-foreground">Added to the prospect&apos;s score. Use a minus for a bad sign. Visitors never see the points.</p>}
                     </fieldset>
                   )}
                   {!RECORD_KINDS.includes(f.kind) && f.kind !== "checks" && fields.length > 0 && (
@@ -151,7 +159,18 @@ export function FormEditor({ form, onChange, fields, bookings, pages, readOnly }
         </Select>
       </Field>
       {form.after === "report" && <p className="text-[12.5px] leading-5 text-muted-foreground">Squall opens the website they typed in and shows them what&apos;s worth fixing. The words below show only when the site can&apos;t be opened.</p>}
-      {(form.after === "thanks" || form.after === "report") && (
+      {sendsOn(form) && (scored || form.minPoints != null) && (
+        <Field label="Who goes there" htmlFor="fm-min" hint={form.minPoints != null ? `At least this many. The form gives between ${least} and ${most} points. Everybody else sees the thank-you below.` : undefined}>
+          <div className="flex items-center gap-2">
+            <Select id="fm-min" value={form.minPoints == null ? "all" : "some"} onChange={(e) => set({ minPoints: e.target.value === "all" ? null : Math.max(1, Math.ceil(most / 2)) })}>
+              <option value="all">Everybody</option>
+              <option value="some">With enough points</option>
+            </Select>
+            {form.minPoints != null && <PointsBox label="Points needed" n={form.minPoints} onChange={(minPoints) => set({ minPoints })} />}
+          </div>
+        </Field>
+      )}
+      {(form.after === "thanks" || form.after === "report" || (sendsOn(form) && form.minPoints != null)) && (
         <>
           <Field label="Thank-you title" htmlFor="fm-title">
             <Input id="fm-title" value={form.thanksTitle} onChange={(e) => set({ thanksTitle: e.target.value })} maxLength={120} />
@@ -179,6 +198,26 @@ export function FormEditor({ form, onChange, fields, bookings, pages, readOnly }
         </Field>
       )}
     </div>
+  );
+}
+
+/** A whole number that can be below zero. What's typed stays as typed until the box is left, so "-" can come first. */
+function PointsBox({ label, n, onChange }: { label: string; n: number; onChange: (n: number) => void }) {
+  const [typed, setTyped] = useState<string | null>(null);
+  return (
+    <Input
+      aria-label={label}
+      className="w-20 shrink-0 text-right tabular-nums"
+      value={typed ?? String(n)}
+      maxLength={5}
+      onFocus={(e) => e.target.select()}
+      onChange={(e) => {
+        const t = e.target.value.replace(/[^\d-]/g, "").replace(/(?!^)-/g, "");
+        setTyped(t);
+        onChange(Math.max(-1000, Math.min(1000, Number(t) || 0)));
+      }}
+      onBlur={() => setTyped(null)}
+    />
   );
 }
 

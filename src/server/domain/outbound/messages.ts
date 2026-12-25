@@ -14,6 +14,7 @@ import { batchInput, batchTimes, type Batches } from "@/lib/batches";
 import { brokenButton, fillMessage, linksIn, plainWords, prospectVars, tagsUsed, textingTime, type MessageVars } from "@/lib/outbound-messages";
 import { emailPage, type EmailFace, type EmailLook } from "@/lib/outbound-email";
 import { maySendAutomatically } from "@/lib/outbound-filters";
+import { isWebAddress, savedIn, savedVars } from "@/lib/saved-details";
 import { slugify } from "@/lib/utils";
 import { assertTheirs, defineCommand } from "../_core/command";
 import { systemActor, type Actor } from "../_core/actor";
@@ -24,6 +25,7 @@ import { changeTags, targetIds, targetInput } from "./contacts";
 import { assertLinkFile, attachable, readAttached, sharedFileUrl, type FileRef } from "./files";
 import { mailKey, mailStopped, peopleTexted, personByPhone } from "./people";
 import { answered, stoppedBy, theyWrote } from "./waiting";
+import { savedOf } from "./saved";
 import { reportLink } from "./site-checks";
 import { threadHeaders } from "./replies";
 
@@ -70,6 +72,14 @@ export async function checkWords(tx: Tx, organizationId: string, v: Words) {
   const broken = v.channel === "email" ? brokenButton(v.body) : null;
   if (broken) throw invalid(`The button “${broken}” needs a full web address, starting with https://`, { body: [`The button “${broken}” needs a full web address, starting with https://`] });
   if (v.channel === "sms" && v.body.length > 1000) throw invalid("Keep a text under 1,000 characters", { body: ["Keep a text under 1,000 characters"] });
+  const mine = savedIn(`${v.subject ?? ""} ${v.body}`);
+  if (mine.length) {
+    const saved = await savedOf(tx, organizationId);
+    const gone = mine.find((k) => !Object.hasOwn(saved, k));
+    if (gone) throw invalid(`There's no saved detail called ${gone}.`, { body: ["Take out the saved detail that no longer exists."] });
+    const nowhere = v.channel === "email" ? mine.find((k) => !isWebAddress(saved[k]) && new RegExp(`\\]\\(\\{\\{\\s*saved\\.${k}\\s*\\}\\}\\)`, "i").test(v.body)) : null;
+    if (nowhere) throw invalid("A button can only lead to a saved detail that's a full web address, starting with https://", { body: ["That saved detail isn't a web address"] });
+  }
   const keys = tagsUsed(`${v.subject ?? ""} ${v.body}`).filter((t) => /^(link|book|course)\./.test(t));
   if (!keys.length) return;
   const have = new Set((await tx.select({ key: outboundLinks.key }).from(outboundLinks).where(eq(outboundLinks.organizationId, organizationId))).map((l) => `link.${l.key}`));
@@ -157,7 +167,8 @@ export async function varsFor(tx: Tx, org: Org, p: Prospect, userId: string | nu
   // Only the courses this message names, because filling one in gives the person a place in it.
   const taught = await courseVars(tx, org, p, tagsUsed(words).flatMap((t) => (t.startsWith("course.") ? [t.slice(7)] : [])), messageId === "preview");
   const report = tagsUsed(words).includes("website_report") ? await reportLink(tx, p) : null;
-  return { ...taught, website_report: report, ...prospectVars(p, { name: me?.name ?? null, company: org.name, phone: org.phone }), ...Object.fromEntries(links.map((l) => [`link.${l.key}`, `${appUrl()}/go/${l.code}${m}`])), ...Object.fromEntries(books.map((b) => [`book.${b.key}`, `${appUrl()}/b/${b.slug}?p=${signId("book", p.id)}`])) };
+  const saved = tagsUsed(words).some((t) => t.startsWith("saved.")) ? savedVars(await savedOf(tx, org.id)) : {};
+  return { ...taught, ...saved, website_report: report, ...prospectVars(p, { name: me?.name ?? null, company: org.name, phone: org.phone }), ...Object.fromEntries(links.map((l) => [`link.${l.key}`, `${appUrl()}/go/${l.code}${m}`])), ...Object.fromEntries(books.map((b) => [`book.${b.key}`, `${appUrl()}/b/${b.slug}?p=${signId("book", p.id)}`])) };
 }
 
 /** Goes by address, not by record: a prospect can be merged, or get another main contact, after the email went out. */
@@ -205,6 +216,8 @@ export async function deliverMessage(id: string, now = new Date()): Promise<Sent
     const vars = await varsFor(db as unknown as Tx, org, p, m.userId, m.id, `${m.subject ?? ""} ${m.body}`);
     const body = fillMessage(m.body, vars);
     const subject = fillMessage(m.subject ?? "", vars);
+    // A detail can have several lines. A subject is always one.
+    subject.text = subject.text.replace(/\s+/g, " ").trim();
     const missing = [...body.missing, ...subject.missing];
     if (missing.length) return end("skipped", `Nothing saved for ${missing.map((x) => `{{${x}}}`).join(", ")}`);
     const broken = m.channel === "email" ? brokenButton(body.text) : null;

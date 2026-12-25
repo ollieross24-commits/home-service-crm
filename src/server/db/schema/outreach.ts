@@ -149,6 +149,21 @@ export const outboundLinks = pgTable(
   (t) => [uniqueIndex("outbound_links_key_uq").on(t.organizationId, t.key), uniqueIndex("outbound_links_code_uq").on(t.code)],
 );
 
+/** Something written once and used in many places: this month's offer, opening hours, an address. */
+export const outboundSaved = pgTable(
+  "outbound_saved",
+  {
+    id: id(),
+    organizationId: org(),
+    name: text("name").notNull(),
+    /** Used as {{saved.this_months_offer}}. Never changes, so words that use it keep working after a new name. */
+    key: text("key").notNull(),
+    value: text("value").notNull(),
+    ...timestamps(),
+  },
+  (t) => [uniqueIndex("outbound_saved_key_uq").on(t.organizationId, t.key)],
+);
+
 /** Who gets the outbound report by email, and when the next one goes. Each person switches it on for themselves. */
 export const outboundReportMail = pgTable(
   "outbound_report_mail",

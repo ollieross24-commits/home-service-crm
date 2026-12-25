@@ -7,8 +7,9 @@ import { systemDb, withSystemTenant, type Tx } from "@/server/db/client";
 import { scheduleEventProcessing } from "@/server/events/schedule";
 import { sniffType } from "@/server/integrations/storage";
 import { signBrief } from "@/server/security/signed";
-import { RECORD_KINDS, answerProblem, askedFields, blockInput, formInput, pageProblem, showsForm, styleInput, type Block, type PageForm } from "@/lib/landing-pages";
+import { RECORD_KINDS, answerProblem, askedFields, blockInput, fillBlocks, formInput, pageProblem, pointsFor, sendsOn, showsForm, styleInput, type Block, type PageForm } from "@/lib/landing-pages";
 import { normalizePhone } from "@/lib/phone";
+import { fillSaved, savedIn, type Saved } from "@/lib/saved-details";
 import type { Side } from "@/lib/split-test";
 import { slugify } from "@/lib/utils";
 import { defineCommand } from "../_core/command";
@@ -18,6 +19,7 @@ import { notifyAboutProspect } from "../notifications";
 import { agencyQuery, assertAgency, assertList, assertMember, liveAgency, recordActivity, visitorCtx } from "./gate";
 import { changeTags, cleanTag, fieldsIn } from "./contacts";
 import { intakeProspect, plainName } from "./intake";
+import { publicSaved, savedOf } from "./saved";
 import { productsForPage } from "./shop";
 import { visitorReport } from "./site-checks";
 
@@ -62,6 +64,8 @@ async function assertRefs(tx: Tx, organizationId: string, blocks: Block[], form:
   if (form.after === "page" && form.nextPageId && !(await tx.select({ id: G.id }).from(G).where(and(eq(G.organizationId, organizationId), eq(G.id, form.nextPageId)))).length) throw notFound("Next page");
 }
 
+const savedKeys = async (tx: Tx, organizationId: string) => Object.keys(await savedOf(tx, organizationId));
+
 export const savePage = defineCommand({
   name: "outbound.savePage",
   permission: "leads.edit",
@@ -81,7 +85,7 @@ export const savePage = defineCommand({
     }
     if (id) {
       const p = await pageRow(tx, org, id);
-      const problem = pageProblem(v);
+      const problem = pageProblem(v, await savedKeys(tx, org));
       if (p.live && problem) throw precondition(`${problem}.`);
       const [r] = await tx.update(G).set({ ...v, ...(address ? { slug: address } : {}) }).where(eq(G.id, id)).returning({ id: G.id, slug: G.slug });
       return r;
@@ -100,7 +104,7 @@ export const setPageLive = defineCommand({
   run: async ({ tx, actor }, { id, live }) => {
     await assertAgency(tx, actor);
     const p = await pageRow(tx, actor.organizationId, id);
-    const problem = live ? pageProblem(p as { kind: "page"; blocks: Block[]; form: PageForm }) : null;
+    const problem = live ? pageProblem(p as { kind: "page"; blocks: Block[]; form: PageForm }, await savedKeys(tx, actor.organizationId)) : null;
     if (problem) throw precondition(`${problem}.`);
     if (live && (await tx.select({ id: T.id }).from(T).where(and(eq(T.otherId, id), isNull(T.endedAt)))).length) throw precondition("This is version B of another page. Start the test there and visitors will see it.");
     await tx.update(G).set({ live }).where(eq(G.id, id));
@@ -168,7 +172,7 @@ export const startTest = defineCommand({
     if (!b) throw precondition("Version B was deleted. End this and make a new one.");
     if (t.startedAt) return;
     if (!a.live) throw precondition("Put the page live first.");
-    const problem = pageProblem(b as { kind: "page"; blocks: Block[]; form: PageForm });
+    const problem = pageProblem(b as { kind: "page"; blocks: Block[]; form: PageForm }, await savedKeys(tx, actor.organizationId));
     if (problem) throw precondition(`Version B isn't ready. ${problem}.`);
     if (JSON.stringify([a.blocks, a.form, a.style]) === JSON.stringify([b.blocks, b.form, b.style])) throw precondition("Version B is still the same. Change something in it first.");
     await tx.update(T).set({ startedAt: new Date() }).where(eq(T.id, t.id));
@@ -195,7 +199,7 @@ export const endTest = defineCommand({
     if (b) {
       const words = (p: Page) => ({ blocks: p.blocks, form: p.form, style: p.style, description: p.description });
       if (keep === "b") {
-        const problem = pageProblem(b as { kind: "page"; blocks: Block[]; form: PageForm });
+        const problem = pageProblem(b as { kind: "page"; blocks: Block[]; form: PageForm }, await savedKeys(tx, actor.organizationId));
         if (problem) throw precondition(`Version B isn't ready. ${problem}.`);
         await tx.update(G).set(words(b)).where(eq(G.id, a.id));
       }
@@ -250,7 +254,7 @@ export const pageDetail = (actor: Actor, id: string) =>
     if (!page) throw notFound("Page");
     const [n] = await tx.select({ views, sentIn }).from(G).where(eq(G.id, id));
     const people = await tx
-      .select({ id: S.id, prospectId: S.prospectId, company: outboundProspects.company, name: outboundProspects.contactName, answers: S.answers, from: S.from, isNew: S.isNew, createdAt: S.createdAt })
+      .select({ id: S.id, prospectId: S.prospectId, company: outboundProspects.company, name: outboundProspects.contactName, answers: S.answers, points: S.points, from: S.from, isNew: S.isNew, createdAt: S.createdAt })
       .from(S)
       .leftJoin(outboundProspects, eq(outboundProspects.id, S.prospectId))
       .where(and(eq(S.pageId, id), eq(S.organizationId, actor.organizationId)))
@@ -291,9 +295,10 @@ export async function publicPage(slug: string, visitor: string | null = null) {
   const sells = await productsForPage(org, p.blocks.flatMap((b) => (b.type === "buy" && b.productId ? [b.productId] : [])));
   // The address people go to afterwards stays on the server until they've sent the form.
   const { button, consent } = p.form;
-  // So does which of your own fields an answer is saved to.
-  const fields = p.form.fields.map((q) => ({ ...q, saveTo: "" }));
-  return { id: p.id, kind: p.kind as "page" | "form", name: p.name, slug: p.slug, blocks: p.blocks, form: { fields, button, consent }, style: p.style, listed: p.listed, description: p.description, pixelId: p.pixelId, test: t ? { id: t.id, side: (p === a ? "a" : "b") as Side } : null, books: Object.fromEntries(books.map((b) => [b.id, b.slug])) as Record<string, string>, sells, org: { id: org.id, name: org.name, phone: org.phone, timezone: org.timezone, logoUrl: org.logoData ? `/api/logo/${org.id}` : org.logoUrl } };
+  // So do what each answer is worth, and which of your own fields it's saved to.
+  const fields = p.form.fields.map((q) => ({ ...q, saveTo: "", points: undefined }));
+  const saved: Saved = savedIn(JSON.stringify([p.blocks, button, p.description])).length ? await publicSaved(org.id) : {};
+  return { id: p.id, kind: p.kind as "page" | "form", name: p.name, slug: p.slug, blocks: fillBlocks(p.blocks, saved), form: { fields, button: fillSaved(button, saved), consent }, style: p.style, listed: p.listed, description: p.description && fillSaved(p.description, saved), pixelId: p.pixelId, test: t ? { id: t.id, side: (p === a ? "a" : "b") as Side } : null, books: Object.fromEntries(books.map((b) => [b.id, b.slug])) as Record<string, string>, sells, org: { id: org.id, name: org.name, phone: org.phone, timezone: org.timezone, logoUrl: org.logoData ? `/api/logo/${org.id}` : org.logoUrl } };
 }
 export type PublicPage = NonNullable<Awaited<ReturnType<typeof publicPage>>>;
 
@@ -354,6 +359,9 @@ export async function submitPage(slug: string, raw: z.input<typeof submitInput>,
   };
   const own = (kind: string) => asked.filter((q) => q.kind === kind).map(said)[0] || null;
   const rest = asked.filter((q) => !RECORD_KINDS.includes(q.kind));
+  const points = pointsFor(page.form.fields, v.answers);
+  /** Whether they go on to the next place, or only get a thank-you. */
+  const goesOn = sendsOn(page.form) && (page.form.minPoints == null || (points ?? 0) >= page.form.minPoints);
 
   const done = await withSystemTenant({ organizationId: org.id, userId: null }, async (tx) => {
     const ctx = visitorCtx(tx, org.id);
@@ -382,17 +390,24 @@ export async function submitPage(slug: string, raw: z.input<typeof submitInput>,
     if (isNew && (page.listId || page.ownerId || page.createdBy)) await tx.update(outboundProspects).set({ listId: page.listId, ownerId: page.ownerId ?? page.createdBy }).where(eq(outboundProspects.id, p.id));
     if (page.tag) await changeTags(ctx, p, [page.tag]).catch(() => null);
     const answers = asked.map((q) => ({ label: q.label, answer: said(q) })).filter((a) => a.answer);
-    const [s] = await tx.insert(S).values({ organizationId: org.id, pageId: page.id, prospectId: p.id, answers, from: JSON.parse(JSON.stringify(v.from)), isNew, ...(test ?? {}) }).returning({ id: S.id });
-    await recordActivity(tx, { organizationId: org.id, userId: null }, p.id, { kind: "form", title: `Filled in ${page.name}`, detail: answers.map((a) => `${a.label}: ${a.answer}`).join("\n"), link: `/outbound/pages/${page.id}` });
+    if (points !== null) {
+      // Filling it in again replaces what they got for it before, so nobody climbs by sending it ten times.
+      await tx.select({ id: outboundProspects.id }).from(outboundProspects).where(eq(outboundProspects.id, p.id)).for("update");
+      const [before] = await tx.select({ points: S.points }).from(S).where(and(eq(S.pageId, page.id), eq(S.prospectId, p.id), isNotNull(S.points))).orderBy(desc(S.createdAt)).limit(1);
+      const change = points - (before?.points ?? 0);
+      if (change) await tx.update(outboundProspects).set({ score: sql`${outboundProspects.score} + ${change}` }).where(eq(outboundProspects.id, p.id));
+    }
+    const [s] = await tx.insert(S).values({ organizationId: org.id, pageId: page.id, prospectId: p.id, answers, points, from: JSON.parse(JSON.stringify(v.from)), isNew, ...(test ?? {}) }).returning({ id: S.id });
+    await recordActivity(tx, { organizationId: org.id, userId: null }, p.id, { kind: "form", title: `Filled in ${page.name}`, detail: [...answers.map((a) => `${a.label}: ${a.answer}`), ...(points === null ? [] : [`Points: ${points}`])].join("\n"), link: `/outbound/pages/${page.id}` });
     await ctx.emit({ type: "outbound.form", entityType: "outbound_prospect", entityId: p.id, payload: { formId: page.id, submissionId: s.id } });
-    const [next] = page.form.after === "page" && page.form.nextPageId ? await tx.select({ slug: G.slug }).from(G).where(and(eq(G.id, page.form.nextPageId), eq(G.organizationId, org.id), eq(G.live, true))) : [];
-    const [book] = page.form.after === "book" && page.form.bookingId ? await tx.select({ slug: outboundBookingTypes.slug }).from(outboundBookingTypes).where(and(eq(outboundBookingTypes.id, page.form.bookingId), eq(outboundBookingTypes.organizationId, org.id), eq(outboundBookingTypes.active, true))) : [];
+    const [next] = goesOn && page.form.after === "page" && page.form.nextPageId ? await tx.select({ slug: G.slug }).from(G).where(and(eq(G.id, page.form.nextPageId), eq(G.organizationId, org.id), eq(G.live, true))) : [];
+    const [book] = goesOn && page.form.after === "book" && page.form.bookingId ? await tx.select({ slug: outboundBookingTypes.slug }).from(outboundBookingTypes).where(and(eq(outboundBookingTypes.id, page.form.bookingId), eq(outboundBookingTypes.organizationId, org.id), eq(outboundBookingTypes.active, true))) : [];
     return { p, isNew, next, book };
   });
   scheduleEventProcessing();
   const who = done.isNew ? page.ownerId ?? page.createdBy : done.p.ownerId ?? page.ownerId ?? page.createdBy;
   if (who) await notifyAboutProspect(org.id, done.p.id, who, "leads.edit", { type: "outbound.form", title: `${done.p.contactName ?? done.p.company} filled in ${page.name}`, body: normalizePhone(done.p.phone) ? "Call while they're still thinking about it." : "Open their record to answer them.", link: `/outbound/prospects/${done.p.id}` }).catch((e) => console.error(e));
-  if (page.form.after === "url" && page.form.url) return { go: page.form.url };
+  if (goesOn && page.form.after === "url" && page.form.url) return { go: page.form.url };
   const site = page.form.after === "report" ? own("website") : null;
   const report = site ? await visitorReport(org.id, done.p, site, done.isNew ? done.p.city : own("city")).catch((e) => (console.error("website report", e), null)) : null;
   if (report) return { go: report };
@@ -401,5 +416,6 @@ export async function submitPage(slug: string, raw: z.input<typeof submitInput>,
   // otherwise typing a stranger's email here would show that stranger's details. The link soon stops working, because
   // the record can fill up later with things this visitor never typed.
   if (done.book) return { go: `/b/${done.book.slug}${done.isNew ? `?p=${signBrief("book-next", done.p.id)}` : ""}` };
-  return { thanks: { title: page.form.thanksTitle || "Thanks, we got it", body: page.form.thanksBody } };
+  const saved = savedIn(`${page.form.thanksTitle} ${page.form.thanksBody}`).length ? await publicSaved(org.id) : {};
+  return { thanks: { title: fillSaved(page.form.thanksTitle, saved) || "Thanks, we got it", body: fillSaved(page.form.thanksBody, saved) } };
 }

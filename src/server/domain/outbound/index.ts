@@ -40,6 +40,7 @@ export { saveHome } from "./home";
 export { setOwner, setOwnProspectsOnly, whoSeesWhat } from "./sharing";
 export * from "./prospect-imports";
 export * from "./mail-look";
+export { deleteSaved, listSaved, saveSaved } from "./saved";
 export * from "./blog";
 export * from "./bookings";
 export * from "./calendars";

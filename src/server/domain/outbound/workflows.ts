@@ -494,6 +494,10 @@ async function doStep(tx: Tx, s: Exclude<Step, { type: "wait" | "window" | "wait
       await changeTags(ctx, p, add ? [add] : [], s.remove ? [s.remove] : []);
       return [add ? `Tagged ${add}` : null, s.remove ? `Removed ${s.remove}` : null].filter(Boolean).join(". ");
     }
+    case "points": {
+      const [r] = await tx.update(P).set({ score: sql`${P.score} + ${s.n}` }).where(eq(P.id, p.id)).returning({ score: P.score });
+      return `Score ${s.n > 0 ? "up" : "down"} ${Math.abs(s.n)}, now ${r.score}`;
+    }
     case "deal": {
       const stage = await stageOf(tx, org, s.stageId);
       const [d] = await tx.select().from(outboundDeals).where(and(eq(outboundDeals.organizationId, org), eq(outboundDeals.prospectId, p.id), eq(outboundDeals.pipelineId, stage.pipelineId), eq(outboundDeals.status, "open"))).orderBy(desc(outboundDeals.createdAt)).limit(1);

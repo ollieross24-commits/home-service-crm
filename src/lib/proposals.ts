@@ -72,7 +72,7 @@ export function proposalProblem(p: { title: string; body: ProposalBody }): strin
 
 /** Puts the prospect's own details into a template's words. What isn't known stays visible, so it gets filled in. */
 export function fillBody(title: string, b: ProposalBody, vars: Record<string, string | null | undefined>): { title: string; body: ProposalBody } {
-  const f = (s: string) => s.replace(/\{\{\s*([a-z_]+)\s*\}\}/gi, (m, k: string) => vars[k.toLowerCase()]?.trim() || m);
+  const f = (s: string) => s.replace(/\{\{\s*([a-z_]+(?:\.[a-z0-9_]+)?)\s*\}\}/gi, (m, k: string) => vars[k.toLowerCase()]?.trim() || m);
   return { title: f(title), body: { ...b, terms: f(b.terms), sections: b.sections.map((s) => ({ ...s, heading: f(s.heading), text: f(s.text) })), items: b.items.map((i) => ({ ...i, name: f(i.name), details: f(i.details) })) } };
 }
 /** A copy whose lines have their own ids. */

@@ -17,19 +17,21 @@ import { Input, Select, Textarea } from "@/components/ui/input";
 import { Alert, PageHeader } from "@/components/ui/misc";
 import { Switch, Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/switch";
 import { formatInTz } from "@/lib/dates";
-import { LOOKS, TYPES, pageProblem, showsForm, stepsOf, type Block, type PageForm, type PageStyle } from "@/lib/landing-pages";
+import { LOOKS, TYPES, fillBlocks, pageProblem, showsForm, stepsOf, type Block, type PageForm, type PageStyle } from "@/lib/landing-pages";
+import { fillSaved } from "@/lib/saved-details";
 import { useRun } from "@/lib/use-run";
 import { cn } from "@/lib/utils";
 import { copyPageAction, deletePageAction, savePageAction, setPageLiveAction } from "../actions";
+import { SavedCodes } from "../../saved-codes";
 import { BlockList } from "./blocks";
 import { FormEditor } from "./form-editor";
 import { SplitTest, type PastTest, type Test } from "./split-test";
 
 type Named = { id: string; name: string };
 type Draft = { kind: "page" | "form"; name: string; slug: string; blocks: Block[]; form: PageForm; style: PageStyle; listed: boolean; description: string; pixelId: string; tag: string; listId: string; ownerId: string };
-type Person = { id: string; prospectId: string | null; company: string | null; name: string | null; answers: { label: string; answer: string }[]; from: { source?: string; medium?: string; campaign?: string }; isNew: boolean; createdAt: string };
+type Person = { id: string; prospectId: string | null; company: string | null; name: string | null; answers: { label: string; answer: string }[]; points: number | null; from: { source?: string; medium?: string; campaign?: string }; isNew: boolean; createdAt: string };
 
-export function Editor({ id, live, savedSlug, start, base, tz, canEdit, org, lists, owners, tags, fields, bookings, products, sells, pages, stats, people, test, past, versionOf }: { id: string | null; live: boolean; savedSlug: string | null; start: Draft; base: string; tz: string; canEdit: boolean; org: ViewData["org"]; lists: Named[]; owners: Named[]; tags: string[]; fields: { key: string; label: string }[]; bookings: Named[]; products: Named[]; sells: ViewData["sells"]; pages: Named[]; stats: { views: number; sentIn: number }; people: Person[]; test: Test | null; past: PastTest[]; versionOf: (Named & { running: boolean }) | null }) {
+export function Editor({ id, live, savedSlug, start, base, tz, canEdit, org, lists, owners, tags, fields, bookings, products, sells, pages, stats, people, test, past, versionOf, saved: details }: { saved: { key: string; name: string; value: string }[]; id: string | null; live: boolean; savedSlug: string | null; start: Draft; base: string; tz: string; canEdit: boolean; org: ViewData["org"]; lists: Named[]; owners: Named[]; tags: string[]; fields: { key: string; label: string }[]; bookings: Named[]; products: Named[]; sells: ViewData["sells"]; pages: Named[]; stats: { views: number; sentIn: number }; people: Person[]; test: Test | null; past: PastTest[]; versionOf: (Named & { running: boolean }) | null }) {
   const router = useRouter();
   const { pending, run } = useRun();
   const [v, setV] = useState(start);
@@ -40,7 +42,8 @@ export function Editor({ id, live, savedSlug, start, base, tz, canEdit, org, lis
   const [popup, setPopup] = useState(false);
   const set = (p: Partial<Draft>) => setV((x) => ({ ...x, ...p }));
   const dirty = JSON.stringify(v) !== saved;
-  const problem = pageProblem(v);
+  const words = Object.fromEntries(details.map((d) => [d.key, d.value]));
+  const problem = pageProblem(v, Object.keys(words));
   const isForm = v.kind === "form";
   const link = savedSlug ? `${base}/l/${savedSlug}` : null;
   const copy = (text: string, what: string) => void navigator.clipboard.writeText(text).then(() => toast.success(`${what} copied`), () => toast.error("Couldn't copy. Select the address instead."));
@@ -86,7 +89,7 @@ export function Editor({ id, live, savedSlug, start, base, tz, canEdit, org, lis
                 )}
                 <span className="shrink-0 text-[12.5px] tabular-nums text-muted-foreground">{formatInTz(p.createdAt, tz, "MMM d, h:mm a")}</span>
               </div>
-              <p className="text-[12.5px] text-muted-foreground">{[p.isNew ? "New prospect" : "Already a prospect", [p.from.source, p.from.campaign].filter(Boolean).join(", ")].filter(Boolean).join(". From ")}</p>
+              <p className="text-[12.5px] text-muted-foreground">{[p.isNew ? "New prospect" : "Already a prospect", [p.from.source, p.from.campaign].filter(Boolean).join(", ")].filter(Boolean).join(". From ")}{p.points === null ? "" : `. ${p.points} ${Math.abs(p.points) === 1 ? "point" : "points"}`}</p>
               <dl className="mt-1.5 space-y-0.5 text-[13px]">
                 {p.answers.map((a, i) => (
                   <div key={i} className="flex gap-2">
@@ -193,11 +196,13 @@ export function Editor({ id, live, savedSlug, start, base, tz, canEdit, org, lis
                 {!isForm && (
                   <TabsContent value="content">
                     <BlockList blocks={v.blocks} onChange={(blocks) => set({ blocks })} bookings={bookings} products={products} readOnly={!canEdit} />
+                    {canEdit && <SavedCodes saved={details} className="mt-5" />}
                   </TabsContent>
                 )}
                 <TabsContent value="form">
                   {!isForm && !showsForm(v.blocks) && <p className="mb-4 text-[13.5px] text-muted-foreground">This page doesn&apos;t show a form. Add a Form section, or put it beside the opening.</p>}
                   <FormEditor form={v.form} onChange={(form) => set({ form })} fields={fields} bookings={bookings} pages={pages} readOnly={!canEdit} />
+                  {canEdit && isForm && <SavedCodes saved={details} className="mt-5" />}
                 </TabsContent>
                 <TabsContent value="look" className="space-y-5">
                   <Choices label="Background" name="look" options={isForm ? { light: LOOKS.light, dark: LOOKS.dark } : LOOKS} value={v.style.look} onChange={(look) => set({ style: { ...v.style, look } })} />
@@ -271,7 +276,7 @@ export function Editor({ id, live, savedSlug, start, base, tz, canEdit, org, lis
           )}
           <div className="max-h-[78dvh] overflow-auto rounded-lg border border-border bg-surface-2" role="img" aria-label="Preview of the page">
             <div inert className={cn("mx-auto", (phone || isForm) && "max-w-[390px]")} style={phone || isForm ? undefined : { width: 1080, zoom: 0.62 }}>
-              <PageView preview page={{ kind: v.kind, name: v.name, slug: v.slug, blocks: v.blocks, form: v.form, style: v.style, org, sells }} />
+              <PageView preview page={{ kind: v.kind, name: v.name, slug: v.slug, blocks: fillBlocks(v.blocks, words), form: { ...v.form, button: fillSaved(v.form.button, words) }, style: v.style, org, sells }} />
             </div>
           </div>
         </div>

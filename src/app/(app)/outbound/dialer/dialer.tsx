@@ -20,7 +20,7 @@ type Script = { id: string; kind: "opener" | "voicemail" | "objection" | "email"
 
 const BUCKET = { callback: { label: "Callback due", tone: "info" }, follow_up: { label: "Follow-up", tone: "warning" }, fresh: { label: "Never called", tone: "primary" } } as const;
 
-export function Dialer({ items, lists, listId, scripts, tz, me, company }: { items: QueueItem[]; lists: { id: string; name: string }[]; listId: string; scripts: Script[]; tz: string; me: string; company: string }) {
+export function Dialer({ items, lists, listId, scripts, tz, me, company, saved }: { /** Saved details, as fill-ins for the scripts. */ saved: Record<string, string>; items: QueueItem[]; lists: { id: string; name: string }[]; listId: string; scripts: Script[]; tz: string; me: string; company: string }) {
   const router = useRouter();
   const [queue, setQueue] = useState(items);
   const [stats, setStats] = useState({ dials: 0, connects: 0, meetings: 0 });
@@ -70,7 +70,7 @@ export function Dialer({ items, lists, listId, scripts, tz, me, company }: { ite
       </Card>
     );
 
-  const vars = { first_name: firstNameOf(cur.contactName), company: cur.company, city: cur.city, my_name: me, my_company: company };
+  const vars = { ...saved, first_name: firstNameOf(cur.contactName), company: cur.company, city: cur.city, my_name: me, my_company: company };
   const shown = scripts.filter((s) => s.kind === tab);
   const local = localTimeLabel(cur.timezone, now);
   const bucket = BUCKET[cur.bucket];

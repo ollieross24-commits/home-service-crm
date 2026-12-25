@@ -56,7 +56,7 @@ async function sample(tx: Tx, actor: Actor, v: z.output<typeof sampleInput>) {
   const body = fillMessage(v.body, vars);
   const subject = fillMessage(v.subject, vars);
   const html = (href: (url: string) => string) => emailHtml(org, { look: v.look ?? lookOf(org, v.auto), body: body.text, href, ask: true, stop: null });
-  return { subject: subject.text, text: plainWords(body.text), html, missing: [...new Set([...subject.missing, ...body.missing])] };
+  return { subject: subject.text.replace(/\s+/g, " ").trim(), text: plainWords(body.text), html, missing: [...new Set([...subject.missing, ...body.missing])] };
 }
 
 export type EmailPreview = { subject: string; html: string; missing: string[] };

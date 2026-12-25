@@ -20,6 +20,20 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-saved-details-points",
+    date: "2026-12-24",
+    title: "Saved details, and forms that give points",
+    summary: "Write your offer once and use it everywhere, and let answers show you who to call first.",
+    items: [
+      "Save this month's offer or your starting price under Messages, then insert it in messages, workflows, pages, scripts and proposals.",
+      "Change it once and every message that hasn't gone out, and every page, says the new words.",
+      "Give the choices on an Outbound form points. They add up to the prospect's score.",
+      "Send only people with enough points on to your booking page. Everybody else sees a thank-you.",
+      "A new workflow step, Change their score, adds or takes off points, for example when somebody taps a link.",
+    ],
+    href: "/outbound/messages",
+  },
+  {
     id: "2026-12-popup-forms",
     date: "2026-12-24",
     title: "Forms that open as a pop-up",

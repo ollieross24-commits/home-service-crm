@@ -9,6 +9,7 @@ import { readSignedId, signId } from "@/server/security/signed";
 import { appUrl } from "@/lib/app-url";
 import { firstNameOf } from "@/lib/outbound";
 import { STARTS, bodyInput, cleanChoice, fillBody, freshIds, isExpired, proposalProblem, proposalTotals, type ProposalBody } from "@/lib/proposals";
+import { savedVars } from "@/lib/saved-details";
 import { defineCommand } from "../_core/command";
 import { assertCan, type Actor } from "../_core/actor";
 import { conflict, notFound, precondition } from "../_core/errors";
@@ -19,6 +20,7 @@ import { notifyAboutProspect } from "../notifications";
 import { agencyQuery, assertAgency, getProspect, liveAgency, recordActivity, visitorCtx } from "./gate";
 import { mainDeal, moveDealTx, setLifecycle } from "./deals";
 import { deliverMessage, words, writeTo } from "./messages";
+import { savedOf } from "./saved";
 
 /**
  * Proposals: written here, sent as a link nobody can guess, signed on that page. The page shows exactly the saved
@@ -209,7 +211,7 @@ export const startProposal = (actor: Actor, prospectId: string, from: string | u
     const [tax] = await tx.execute<{ name: string; rate_bps: number }>(sql`select name, rate_bps from tax_rates where organization_id = ${actor.organizationId} and is_default and active limit 1`);
     const body: ProposalBody = start.body ?? { sections: [], items: [], taxBps: 0, taxName: "", months: 0, terms: "" };
     if (!own && tax) Object.assign(body, { taxBps: Math.min(5000, tax.rate_bps), taxName: tax.name.slice(0, 40) });
-    return { prospect: p, ...fillBody(start.title, body, { company: p.company, first_name: firstNameOf(p.contactName), city: p.city, my_name: actor.userName }) };
+    return { prospect: p, ...fillBody(start.title, body, { company: p.company, first_name: firstNameOf(p.contactName), city: p.city, my_name: actor.userName, ...savedVars(await savedOf(tx, actor.organizationId)) }) };
   });
 
 // ---- Reading ----

@@ -11,13 +11,14 @@ import { Dialog, DialogBody, DialogContent, DialogFooter } from "@/components/ui
 import { Field } from "@/components/ui/field";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { SCRIPT_VARIABLES } from "@/lib/outbound";
+import { SavedCodes } from "../saved-codes";
 import { deleteScriptAction, saveScriptAction, seedScriptsAction } from "../actions";
 
 type Kind = "opener" | "voicemail" | "objection" | "email" | "text";
 type Script = { id: string; kind: Kind; title: string; body: string };
 const KIND: Record<Kind, string> = { opener: "Opener", voicemail: "Voicemail", objection: "Objection", email: "Email", text: "Text" };
 
-export function Scripts({ scripts, canEdit }: { scripts: Script[]; canEdit: boolean }) {
+export function Scripts({ scripts, canEdit, saved }: { saved: { key: string; name: string }[]; scripts: Script[]; canEdit: boolean }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [edit, setEdit] = useState<(Omit<Script, "id"> & { id: string | null }) | null>(null);
@@ -99,6 +100,7 @@ export function Scripts({ scripts, canEdit }: { scripts: Script[]; canEdit: bool
                 <Field label={edit.kind === "objection" ? "What you say back" : edit.kind === "email" || edit.kind === "text" ? "Message" : "Script"} htmlFor="sc-body">
                   <Textarea id="sc-body" rows={8} value={edit.body} onChange={(e) => setEdit({ ...edit, body: e.target.value })} />
                 </Field>
+                <SavedCodes saved={saved} />
               </>
             )}
           </DialogBody>

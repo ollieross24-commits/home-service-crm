@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { fillSaved, savedIn, type Saved } from "./saved-details";
 
 /** Landing pages and forms for outbound. A form is a page that is only its form. Shared by the editor and the public page. */
 
@@ -27,6 +28,8 @@ const line = (max: number) => z.string().trim().max(max);
 export const fieldInput = z.object({ id, kind: z.enum(FIELD_KINDS), label: line(200), required: z.boolean(), options: z.array(line(100)).max(30).default([]), saveTo: z.string().regex(/^[a-z0-9_]{0,40}$/).default(""),
   /** Asked only when an earlier "pick" question was answered with one of these. */
   showIf: z.object({ id, is: z.array(line(100)).max(30) }).nullish(),
+  /** What each choice adds to somebody's score, in the order of `options`. */
+  points: z.array(z.number().int().min(-1000).max(1000)).max(30).optional(),
   /** Starts a new step of the form. */
   step: z.boolean().optional() });
 export type PageField = z.infer<typeof fieldInput>;
@@ -44,6 +47,8 @@ export const formInput = z.object({
   nextPageId: z.union([z.uuid(), z.literal("")]),
   bookingId: z.union([z.uuid(), z.literal("")]),
   url: httpsUrl,
+  /** Only people with at least this many points go on to the next place. The rest see the thank-you. */
+  minPoints: z.number().int().min(-10_000).max(10_000).nullish(),
 });
 export type PageForm = z.infer<typeof formInput>;
 
@@ -64,6 +69,26 @@ export function askedFields(fields: PageField[], answers: Answers): PageField[] 
   }
   return asked;
 }
+export const givesPoints = (f: PageField) => hasOptions(f.kind) && !!f.points?.some((n) => n);
+/** What somebody's answers add up to, or null when no answer on this form gives points. */
+export function pointsFor(fields: PageField[], answers: Answers): number | null {
+  if (!fields.some(givesPoints)) return null;
+  return askedFields(fields, answers)
+    .filter(givesPoints)
+    .flatMap((f) => [...new Set([answers[f.id] ?? []].flat())].map((a) => f.points![f.options.indexOf(a.trim())] ?? 0))
+    .reduce((n, p) => n + p, 0);
+}
+/** The least and the most this form can give. */
+export function pointsRange(fields: PageField[]): [number, number] {
+  const all = fields.filter(givesPoints).map((f) => {
+    const n = f.options.map((_, i) => f.points![i] ?? 0);
+    const sum = (keep: (x: number) => boolean) => n.filter(keep).reduce((a, b) => a + b, 0);
+    return f.kind === "checks" ? [sum((x) => x < 0), sum((x) => x > 0)] : [Math.min(...n), Math.max(...n)];
+  });
+  return [all.reduce((n, a) => n + a[0], 0), all.reduce((n, a) => n + a[1], 0)];
+}
+export const sendsOn = (form: PageForm) => form.after === "book" || form.after === "page" || form.after === "url";
+
 /** The form cut into its steps. */
 export function stepsOf(fields: PageField[]): PageField[][] {
   const out: PageField[][] = [];
@@ -112,6 +137,13 @@ export function newBlock(type: BlockType, rid: string): Block {
     image: { image: "", alt: "", caption: "" }, video: { url: "", title: "" }, form: { heading: "", body: "" }, booking: { heading: "", bookingId: "" }, buy: { heading: "", body: "", productId: "" }, button: { label: "", url: "" },
   };
   return { id: rid, type, ...make[type] } as Block;
+}
+/** Everything on a page that isn't words. */
+const NOT_WORDS = new Set(["id", "type", "side", "image", "url", "bookingId", "productId"]);
+/** A page's sections with the saved details filled in. */
+export function fillBlocks(blocks: Block[], saved: Saved): Block[] {
+  const fill = (v: unknown, k = ""): unknown => (typeof v === "string" ? (NOT_WORDS.has(k) ? v : fillSaved(v, saved)) : Array.isArray(v) ? v.map((x) => fill(x)) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([key, x]) => [key, fill(x, key)])) : v);
+  return blocks.map((b) => fill(b) as Block);
 }
 export const showsForm = (blocks: Block[]) => blocks.some((b) => b.type === "form" || (b.type === "hero" && b.side === "form"));
 
@@ -171,9 +203,15 @@ export function pageTokens(s: PageStyle): Record<string, string> {
 // ---- Checking and starting points ----
 
 export type PageDraft = { kind: "page" | "form"; blocks: Block[]; form: PageForm };
-/** What stops a page from going live, in plain words. */
-export function pageProblem(p: PageDraft): string | null {
+/** What stops a page from going live, in plain words. `saved` are the keys of the saved details there are. */
+export function pageProblem(p: PageDraft, saved?: string[]): string | null {
   const form = p.kind === "form" || showsForm(p.blocks);
+  if (saved) {
+    const gone = savedIn(JSON.stringify([p.kind === "page" ? p.blocks : [], p.form.button, p.form.thanksTitle, p.form.thanksBody])).find((k) => !saved.includes(k));
+    if (gone) return `There's no saved detail called ${gone}. Take {{saved.${gone}}} out`;
+  }
+  // What somebody agreed to, and what they answered, must stay what it said on that day.
+  if (savedIn(JSON.stringify([p.form.consent, p.form.fields.map((f) => [f.label, f.options])])).length) return "Saved details don't work in questions or in the permission line. Write the words there";
   if (p.kind === "page") {
     if (!p.blocks.length) return "Add something to the page";
     for (const b of p.blocks) {
@@ -205,6 +243,7 @@ export function pageProblem(p: PageDraft): string | null {
   if (p.form.after === "page" && !p.form.nextPageId) return "Choose the page they go to after the form";
   if (p.form.after === "book" && !p.form.bookingId) return "Choose the booking page they go to after the form";
   if (p.form.after === "url" && !p.form.url) return "Add the address they go to after the form";
+  if (sendsOn(p.form) && p.form.minPoints != null && !p.form.fields.some(givesPoints)) return "Give some answers points, or let everybody go on after the form";
   if (p.form.after === "report" && !p.form.fields.some((f) => f.kind === "website" && f.required && !f.showIf)) return "A website report needs a required question for their website, asked to everyone";
   return null;
 }

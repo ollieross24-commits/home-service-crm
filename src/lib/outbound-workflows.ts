@@ -103,7 +103,7 @@ const sourceOf = (s: unknown) => (s === "manual" ? s : typeof s === "string" && 
 
 // ---- Steps ----
 
-export const STEP_TYPES = ["text", "email", "wait", "window", "wait_reply", "if", "split", "tag", "field", "deal", "close", "owner", "list", "todo", "call_back", "notify", "note", "report", "flow", "app", "stop"] as const;
+export const STEP_TYPES = ["text", "email", "wait", "window", "wait_reply", "if", "split", "tag", "points", "field", "deal", "close", "owner", "list", "todo", "call_back", "notify", "note", "report", "flow", "app", "stop"] as const;
 export type StepType = (typeof STEP_TYPES)[number];
 export type StepOf = {
   text: { body: string };
@@ -116,6 +116,8 @@ export type StepOf = {
   /** `percent` of people, drawn by lot, go the first way. */
   split: { percent: number; yes: Step[]; no: Step[] };
   tag: { add: string; remove: string };
+  /** Added to their score. Below zero takes points off. */
+  points: { n: number };
   /** One of your own fields, or their city or niche. For a date, `value` is the number of days from the day it runs. */
   field: { key: string; value: string };
   deal: { stageId: string };
@@ -148,6 +150,7 @@ export const STEP_INFO: Record<StepType, { label: string; group: "Message" | "Ti
   split: { label: "Split people by lot", group: "Timing" },
   stop: { label: "Stop here", group: "Timing" },
   tag: { label: "Change tags", group: "Update" },
+  points: { label: "Change their score", group: "Update" },
   field: { label: "Fill in a detail", group: "Update" },
   deal: { label: "Move or add a deal", group: "Update" },
   close: { label: "Close their deal", group: "Update" },
@@ -179,6 +182,7 @@ export const stepInput: z.ZodType<Step> = z.lazy(() =>
     z.object({ id, type: z.literal("if"), rules: prospectRules, yes: z.array(stepInput).max(MAX_STEPS), no: z.array(stepInput).max(MAX_STEPS) }),
     z.object({ id, type: z.literal("split"), percent: z.number().int().min(1).max(99), yes: z.array(stepInput).max(MAX_STEPS), no: z.array(stepInput).max(MAX_STEPS) }),
     z.object({ id, type: z.literal("tag"), add: z.string().max(40), remove: z.string().max(40) }),
+    z.object({ id, type: z.literal("points"), n: z.number().int().min(-1000).max(1000) }),
     z.object({ id, type: z.literal("field"), key: z.string().trim().max(80), value: z.string().trim().max(1000) }),
     z.object({ id, type: z.literal("deal"), stageId: ref }),
     z.object({ id, type: z.literal("close"), status: z.enum(["won", "lost"]), reason: z.string().trim().max(200) }),
@@ -200,7 +204,7 @@ export function newStep(type: StepType): Step {
   const base = { id: newId() };
   const make: { [K in StepType]: StepOf[K] } = {
     text: { body: "" }, email: { subject: "", body: "" }, wait: { minutes: 1440 }, window: { days: [1, 2, 3, 4, 5], from: "09:00", to: "17:00" }, split: { percent: 50, yes: [], no: [] }, field: { key: "", value: "" }, close: { status: "lost", reason: "" }, flow: { workflowId: "", leave: false }, wait_reply: { minutes: 2880, yes: [], no: [] }, if: { rules: [], yes: [], no: [] },
-    tag: { add: "", remove: "" }, deal: { stageId: "" }, owner: { userIds: [], free: false }, list: { listId: "" }, todo: { title: "", hours: 24, userId: "" }, call_back: { hours: 0 }, notify: { title: "", userId: "" }, note: { body: "" }, app: { appId: "" }, report: {}, stop: {},
+    tag: { add: "", remove: "" }, points: { n: 10 }, deal: { stageId: "" }, owner: { userIds: [], free: false }, list: { listId: "" }, todo: { title: "", hours: 24, userId: "" }, call_back: { hours: 0 }, notify: { title: "", userId: "" }, note: { body: "" }, app: { appId: "" }, report: {}, stop: {},
   };
   return { ...base, type, ...make[type] } as Step;
 }
@@ -244,6 +248,8 @@ export function stepProblem(s: Step): string | null {
       return s.yes.length || s.no.length ? null : "Add a step to one of the branches";
     case "tag":
       return s.add.trim() || s.remove.trim() ? null : "Choose a tag";
+    case "points":
+      return s.n ? null : "Say how many points";
     case "deal":
       return s.stageId ? null : "Choose a stage";
     case "field":

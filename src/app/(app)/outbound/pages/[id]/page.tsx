@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { ChevronLeft } from "lucide-react";
-import { listBookingTypes, listFields, listOutboundLists, listOwners, listPages, listProducts, listTags, pageDetail, shopPreview } from "@/server/domain/outbound";
+import { listBookingTypes, listFields, listOutboundLists, listOwners, listPages, listProducts, listSaved, listTags, pageDetail, shopPreview } from "@/server/domain/outbound";
 import { DomainError } from "@/server/domain/_core/errors";
 import { can } from "@/server/domain/_core/actor";
 import { getOrganization } from "@/server/domain/organizations";
@@ -25,7 +25,7 @@ export default async function PageEditorPage({ params, searchParams }: { params:
         if (e instanceof DomainError && e.code === "NOT_FOUND") notFound();
         throw e;
       });
-  const [org, lists, owners, tags, fields, types, pages, products, sells] = await Promise.all([getOrganization(actor), listOutboundLists(actor), listOwners(actor), listTags(actor), listFields(actor), listBookingTypes(actor), listPages(actor), listProducts(actor), shopPreview(actor)]);
+  const [org, lists, owners, tags, fields, types, pages, products, sells, saved] = await Promise.all([getOrganization(actor), listOutboundLists(actor), listOwners(actor), listTags(actor), listFields(actor), listBookingTypes(actor), listPages(actor), listProducts(actor), shopPreview(actor), listSaved(actor)]);
   const t = fresh ? TEMPLATES.find((x) => x.key === from) : undefined;
   const made = t?.make(org.name) ?? { name: "", blocks: [], form: startForm(org.name) };
   const p = found?.page;
@@ -65,6 +65,7 @@ export default async function PageEditorPage({ params, searchParams }: { params:
         bookings={types.filter((x) => x.active).map((x) => ({ id: x.id, name: x.name }))}
         products={products.map((x) => ({ id: x.id, name: x.live ? x.name : `${x.name} (off sale)` }))}
         sells={sells}
+        saved={saved.map((d) => ({ key: d.key, name: d.name, value: d.value }))}
         pages={pages.filter((x) => x.id !== p?.id && x.kind === "page").map((x) => ({ id: x.id, name: x.name }))}
         stats={{ views: found?.views ?? 0, sentIn: found?.sentIn ?? 0 }}
         test={found?.test ? { ...found.test, startedAt: found.test.startedAt?.toISOString() ?? null } : null}

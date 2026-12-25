@@ -95,6 +95,8 @@ export const outboundSubmissions = pgTable(
     /** Which version they saw, while two were being compared. */
     testId: uuid("test_id").references(() => outboundPageTests.id, { onDelete: "set null" }),
     side: text("side"),
+    /** What their answers added up to. Empty when no answer on the form gives points. */
+    points: integer("points"),
     createdAt: tstz("created_at").notNull().defaultNow(),
   },
   (t) => [index("outbound_submissions_page_idx").on(t.pageId, t.createdAt), index("outbound_submissions_prospect_idx").on(t.prospectId), index("outbound_submissions_test_idx").on(t.testId)],

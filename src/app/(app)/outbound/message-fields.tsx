@@ -17,8 +17,8 @@ import { SeenEmail } from "./seen-email";
 
 export type Words = { channel: "email" | "sms"; subject: string; body: string };
 export type Template = { id: string; kind: string; title: string; body: string };
-/** What a message can be filled in with: own fields, booking pages, courses and trigger links on top of the usual ones. */
-export type Extras = { fields: { key: string; label: string }[]; links: { key: string; name: string }[]; books: { key: string; name: string }[]; courses: { key: string; name: string }[] };
+/** What a message can be filled in with: own fields, saved details, booking pages, courses and trigger links on top of the usual ones. */
+export type Extras = { fields: { key: string; label: string }[]; links: { key: string; name: string }[]; books: { key: string; name: string }[]; courses: { key: string; name: string }[]; saved: { key: string; name: string }[] };
 
 export function ChannelTabs({ value, onChange, allow = ["sms", "email"] }: { value: "email" | "sms"; onChange: (c: "email" | "sms") => void; allow?: ("email" | "sms")[] }) {
   return (
@@ -125,6 +125,15 @@ export function MessageFields({ id, v, set, templates, extras, rows = 5, actions
               {extras.fields.map((f) => (
                 <option key={f.key} value={`custom.${f.key}`}>
                   {f.label}
+                </option>
+              ))}
+            </optgroup>
+          )}
+          {extras.saved.length > 0 && (
+            <optgroup label="Saved details">
+              {extras.saved.map((d) => (
+                <option key={d.key} value={`saved.${d.key}`}>
+                  {d.name}
                 </option>
               ))}
             </optgroup>

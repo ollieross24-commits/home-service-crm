@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import { z } from "zod";
 import { ChevronLeft } from "lucide-react";
 import { courseNames } from "@/server/domain/courses";
-import { listBookingTypes, listLinks, listOutboundLists, listOwners, listPipelines, listScripts, listTags, listWorkflows, prospectDetail } from "@/server/domain/outbound";
+import { listBookingTypes, listLinks, listSaved, listOutboundLists, listOwners, listPipelines, listScripts, listTags, listWorkflows, prospectDetail } from "@/server/domain/outbound";
 import { aiReady } from "@/server/domain/ai";
 import { clientOfProspect } from "@/server/domain/clients";
 import { replySettings } from "@/server/integrations/email/replies";
@@ -28,7 +28,7 @@ export default async function ProspectPage({ params }: { params: Promise<{ id: s
     if (e instanceof DomainError && e.code === "NOT_FOUND") notFound();
     throw e;
   };
-  const [d, lists, owners, pipelines, tags, ai, client, scripts, links, types, workflows, taught, replies] = await Promise.all([prospectDetail(actor, id).catch(missing), listOutboundLists(actor), listOwners(actor), listPipelines(actor), listTags(actor), aiReady(actor.organizationId), clientOfProspect(actor, id), listScripts(actor), listLinks(actor), listBookingTypes(actor), listWorkflows(actor), courseNames(actor), replySettings()]);
+  const [d, lists, owners, pipelines, tags, ai, client, scripts, links, types, workflows, taught, replies, saved] = await Promise.all([prospectDetail(actor, id).catch(missing), listOutboundLists(actor), listOwners(actor), listPipelines(actor), listTags(actor), aiReady(actor.organizationId), clientOfProspect(actor, id), listScripts(actor), listLinks(actor), listBookingTypes(actor), listWorkflows(actor), courseNames(actor), replySettings(), listSaved(actor)]);
   const p = d.prospect;
   const iso = <T extends { at: Date }>(m: T) => ({ ...m, at: m.at.toISOString() });
   return (
@@ -62,6 +62,7 @@ export default async function ProspectPage({ params }: { params: Promise<{ id: s
         report={d.report && { ...d.report, openedAt: d.report.openedAt?.toISOString() ?? null, createdAt: d.report.createdAt.toISOString() }}
         runs={d.runs.map((r) => ({ ...r, dueAt: r.dueAt.toISOString(), createdAt: r.createdAt.toISOString() }))}
         workflows={workflows.filter((w) => w.enabledAt).map((w) => ({ id: w.id, name: w.name }))}
+        saved={saved.map((d) => ({ key: d.key, name: d.name }))}
         links={links.map((l) => ({ key: l.key, name: l.name }))}
         deals={d.deals.map((x) => ({ ...x, prospectId: p.id }))}
         tasks={d.tasks.map((t) => ({ id: t.id, title: t.title, who: t.who, dueAt: t.dueAt?.toISOString() ?? null }))}

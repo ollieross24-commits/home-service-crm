@@ -5,7 +5,7 @@ import { z } from "zod";
 import { addDays } from "date-fns";
 import { ChevronLeft, Search } from "lucide-react";
 import { courseNames } from "@/server/domain/courses";
-import { listBookingTypes, listFields, listLinks, listProposalTemplates, listProspects, listScripts, prospectDetail, proposalDetail, startProposal } from "@/server/domain/outbound";
+import { listBookingTypes, listFields, listLinks, listSaved, listProposalTemplates, listProspects, listScripts, prospectDetail, proposalDetail, startProposal } from "@/server/domain/outbound";
 import { can } from "@/server/domain/_core/actor";
 import { DomainError } from "@/server/domain/_core/errors";
 import { getOrganization, listTaxRates } from "@/server/domain/organizations";
@@ -116,7 +116,7 @@ export default async function ProposalPage({ params, searchParams }: Props) {
     );
   }
 
-  const [org, taxes, scripts, links, types, fields, taught] = await Promise.all([getOrganization(actor), listTaxRates(actor), listScripts(actor), listLinks(actor), listBookingTypes(actor), listFields(actor), courseNames(actor)]);
+  const [org, taxes, scripts, links, types, fields, taught, saved] = await Promise.all([getOrganization(actor), listTaxRates(actor), listScripts(actor), listLinks(actor), listBookingTypes(actor), listFields(actor), courseNames(actor), listSaved(actor)]);
   const found = fresh ? null : await proposalDetail(actor, id).catch(missing);
   const start = forId ? await startProposal(actor, forId, sp.from).catch(missing) : null;
   const p = found?.p;
@@ -144,7 +144,7 @@ export default async function ProposalPage({ params, searchParams }: Props) {
         org={{ name: org.name, phone: org.phone, email: org.email, currency: org.currency, logoUrl: org.logoData ? `/api/logo/${org.id}` : org.logoUrl }}
         taxes={taxes.filter((t) => t.active).map((t) => ({ name: t.name, bps: t.rateBps }))}
         templates={scripts.filter((s) => s.kind === "email" || s.kind === "text").map((s) => ({ id: s.id, kind: s.kind, title: s.title, body: s.body }))}
-        extras={{ fields: fields.map((f) => ({ key: f.key, label: f.label })), links: links.map((l) => ({ key: l.key, name: l.name })), books: types.filter((t) => t.active).map((t) => ({ key: t.key, name: t.name })), courses: taught.filter((c) => c.live) }}
+        extras={{ fields: fields.map((f) => ({ key: f.key, label: f.label })), links: links.map((l) => ({ key: l.key, name: l.name })), books: types.filter((t) => t.active).map((t) => ({ key: t.key, name: t.name })), courses: taught.filter((c) => c.live), saved }}
         history={{ sent: stamp(p?.sentAt), opened: stamp(p?.firstOpenedAt), last: stamp(p?.lastOpenedAt), opens: p?.opens ?? 0, closed: stamp(p?.closedAt), reason: p?.declineReason ?? null }}
         signed={p?.signed && found?.signature?.signerName ? { chosen: p.signed.chosen, name: found.signature.signerName, image: found.signature.imageData, when: stamp(found.signature.signedAt, "MMMM d, yyyy 'at' h:mm a")!, ip: found.signature.ip } : null}
         invoice={p?.invoiceId ? { id: p.invoiceId, number: found?.invoiceNumber ?? null } : null}

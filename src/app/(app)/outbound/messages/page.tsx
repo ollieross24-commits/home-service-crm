@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { bulkPeople, emailLook, listBulk, listLinks, listTags } from "@/server/domain/outbound";
+import { bulkPeople, emailLook, listBulk, listLinks, listSaved, listTags } from "@/server/domain/outbound";
 import { can } from "@/server/domain/_core/actor";
 import { PageHeader } from "@/components/ui/misc";
 import { appUrl } from "@/lib/app-url";
@@ -12,12 +12,12 @@ export const metadata: Metadata = { title: "Messages" };
 export default async function MessagesPage({ searchParams }: { searchParams: Promise<{ open?: string }> }) {
   const actor = await requireOutboundPage("leads.view");
   const { open } = await searchParams;
-  const [bulk, links, tags, look] = await Promise.all([listBulk(actor), listLinks(actor), listTags(actor), emailLook(actor)]);
+  const [bulk, links, tags, look, saved] = await Promise.all([listBulk(actor), listLinks(actor), listTags(actor), emailLook(actor), listSaved(actor)]);
   const chosen = bulk.find((b) => b.id === open);
   const people = chosen ? await bulkPeople(actor, chosen.id) : [];
   return (
     <>
-      <PageHeader title="Messages" description="Emails and texts sent to many prospects at once, and the links that tell you who tapped them." />
+      <PageHeader title="Messages" description="Emails and texts sent to many prospects at once, and what you put in them: links that tell you who tapped, and saved details." />
       <MessagesView
         tz={actor.timezone}
         look={look}
@@ -28,6 +28,7 @@ export default async function MessagesPage({ searchParams }: { searchParams: Pro
         people={people.map((p) => ({ id: p.id, variant: p.variant, prospectId: p.prospectId, company: p.company, status: p.status, error: p.error, sendAt: p.sendAt.toISOString(), opened: !!p.openedAt, clicked: !!p.clickedAt, answered: p.answered }))}
         links={links.map((l) => ({ fileId: l.fileId, fileName: l.fileName, id: l.id, name: l.name, key: l.key, url: l.url, code: l.code, tag: l.tag, clicks: l.clicks }))}
         tags={tags.map((t) => t.tag)}
+        saved={saved}
       />
     </>
   );

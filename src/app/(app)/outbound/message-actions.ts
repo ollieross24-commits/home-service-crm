@@ -50,6 +50,12 @@ export async function saveLinkAction(v: { id?: string; name: string; url: string
 export async function deleteLinkAction(id: string): Promise<ActionState> {
   return safeAction(async () => fromResult(await o.deleteLink(await requireActor(), { id }), "Link deleted", [MESSAGES]));
 }
+export async function saveSavedAction(v: { id?: string; name: string; value: string }): Promise<ActionState> {
+  return safeAction(async () => fromResult(await o.saveSaved(await requireActor(), v), "Detail saved", [MESSAGES]));
+}
+export async function deleteSavedAction(id: string): Promise<ActionState> {
+  return safeAction(async () => fromResult(await o.deleteSaved(await requireActor(), { id }), "Detail deleted", [MESSAGES]));
+}
 
 export type EmailDraft = { subject: string; body: string; auto: boolean; look?: "plain" | "logo" };
 export async function previewEmailAction(v: EmailDraft): Promise<ActionState> {

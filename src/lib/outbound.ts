@@ -114,9 +114,9 @@ export function localTimeLabel(tz: string | null | undefined, now: Date): string
   }
 }
 
-/** Fills {{first_name}}, {{company}}, {{city}}, {{my_name}} and {{my_company}} in a script. Unknown names stay as typed. */
+/** Fills {{first_name}}, {{company}}, {{city}}, {{my_name}}, {{my_company}} and saved details ({{saved.offer}}) in a script. Unknown names stay as typed. */
 export function fillScript(body: string, v: Record<string, string | null | undefined>): string {
-  return body.replace(/\{\{\s*([a-z_]+)\s*\}\}/gi, (m, k: string) => {
+  return body.replace(/\{\{\s*([a-z_]+(?:\.[a-z0-9_]+)?)\s*\}\}/gi, (m, k: string) => {
     const val = v[k.toLowerCase()];
     return val ? val : m;
   });
