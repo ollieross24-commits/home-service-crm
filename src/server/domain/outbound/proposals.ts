@@ -2,21 +2,23 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
-import { invoices, outboundDeals, outboundProposals, outboundProposalTemplates, outboundProspects, signatures, user } from "@/server/db/schema";
+import { domainEvents, invoices, outboundDeals, outboundProposals, outboundProposalTemplates, outboundProspects, signatures, user } from "@/server/db/schema";
 import { systemDb, withSystemTenant, type Tx } from "@/server/db/client";
 import { scheduleEventProcessing } from "@/server/events/schedule";
 import { readSignedId, signId } from "@/server/security/signed";
 import { appUrl } from "@/lib/app-url";
+import { formatMoney } from "@/lib/money";
 import { firstNameOf } from "@/lib/outbound";
-import { STARTS, bodyInput, cleanChoice, fillBody, freshIds, isExpired, proposalProblem, proposalTotals, type ProposalBody } from "@/lib/proposals";
+import { STARTS, bodyInput, cleanChoice, dueAtSigning, fillBody, freshIds, invoiceLines, isExpired, proposalProblem, proposalTotals, type ProposalBody, type ProposalPay } from "@/lib/proposals";
 import { savedVars } from "@/lib/saved-details";
-import { defineCommand } from "../_core/command";
-import { assertCan, type Actor } from "../_core/actor";
+import { defineCommand, type CommandContext } from "../_core/command";
+import { assertCan, can, systemActor, type Actor } from "../_core/actor";
 import { conflict, notFound, precondition } from "../_core/errors";
 import { nextNumber } from "../_core/sequences";
 import { createCustomerInTx, findDuplicatesTx } from "../customers";
-import { createInvoice } from "../invoices";
+import { createInvoice, invoicePublicUrl, issueInTx } from "../invoices";
 import { notifyAboutProspect } from "../notifications";
+import { cardAccountFor, startCardCheckout } from "../payments";
 import { agencyQuery, assertAgency, getProspect, liveAgency, recordActivity, visitorCtx } from "./gate";
 import { mainDeal, moveDealTx, setLifecycle } from "./deals";
 import { deliverMessage, words, writeTo } from "./messages";
@@ -43,6 +45,17 @@ async function row(tx: Tx, organizationId: string, id: string): Promise<Row> {
   return p;
 }
 
+/**
+ * A signature on a proposal that asks for money makes a real invoice, so somebody who can make invoices decides on that.
+ * Others can use what's already agreed: the same terms on this proposal, or in one of the templates.
+ */
+async function mayAsk(tx: Tx, actor: Actor, pay: ProposalPay | undefined, now?: ProposalPay) {
+  const same = (x: ProposalPay | undefined) => x?.percent === pay?.percent && x?.firstMonth === pay?.firstMonth;
+  if (!pay || (!pay.percent && !pay.firstMonth) || can(actor, "invoices.create") || same(now)) return;
+  const saved = await tx.select({ body: T.body }).from(T).where(eq(T.organizationId, actor.organizationId));
+  if (!saved.some((t) => same(t.body.pay))) throw precondition("Someone who can make invoices has to choose what's paid when they sign. They can also save it in a template for you.");
+}
+
 // ---- Writing ----
 
 const title = z.string().trim().min(1, "Give it a title").max(160);
@@ -57,9 +70,11 @@ export const saveProposal = defineCommand({
       if (p.status === "signed") throw precondition("It's signed, so it can't be changed. Make a copy to agree something new.");
       const problem = p.status === "sent" ? proposalProblem(v) : null;
       if (problem) throw precondition(`${problem}. They can already open this one.`);
+      await mayAsk(tx, actor, v.body.pay, p.body.pay);
       await tx.update(R).set(v).where(eq(R.id, id));
       return { id };
     }
+    await mayAsk(tx, actor, v.body.pay);
     const who = await getProspect(tx, actor, prospectId);
     const [r] = await tx.insert(R).values({ organizationId: actor.organizationId, number: await nextNumber(tx, actor.organizationId, "proposal"), prospectId: who.id, company: who.company, ownerId: actor.userId, ...v }).returning({ id: R.id });
     return r;
@@ -141,6 +156,26 @@ export const withdrawProposal = defineCommand({
   },
 });
 
+/** The invoice for a signed proposal, for the customer they already are or a new one. */
+async function billFor(ctx: CommandContext, p: Row, who: { phone: string | null; samePhone: boolean; sms: boolean; email: boolean }, firstMonth: boolean) {
+  const { tx, actor } = ctx;
+  const s = p.signed!;
+  const lines = invoiceLines(p.body, s.chosen, firstMonth);
+  if (!lines.length) throw precondition("Nothing is due once. Include the first month.");
+  // Addresses from old lists aren't always real ones, and that mustn't stop somebody from signing.
+  const email = z.email().safeParse(s.email).data ?? null;
+  const [same] = (await findDuplicatesTx(tx, actor.organizationId, { email, phone: who.samePhone ? who.phone : null })).filter((d) => d.kind === "customer");
+  const names = (s.contactName ?? "").split(/\s+/);
+  const customer = same ?? (await createCustomerInTx(ctx, { type: "commercial", companyName: s.company.slice(0, 120), firstName: names[0]?.slice(0, 80) || null, lastName: names.slice(1).join(" ").slice(0, 80) || null, email, phone: who.phone?.slice(0, 40) ?? null, smsOptIn: who.sms, emailOptIn: who.email }));
+  const inv = await createInvoice.inTx(ctx, {
+    customerId: customer.id,
+    items: lines.map((i) => ({ serviceId: null, name: i.monthly ? `${i.name}, first month`.slice(0, 200) : i.name, description: i.details, quantity: i.quantity, unitPriceCents: i.cents, taxRateBps: p.body.taxBps || null })),
+    notes: `From proposal ${p.number}, signed ${p.closedAt ? dayIn(actor.timezone, p.closedAt) : ""}.`,
+  });
+  await tx.update(R).set({ invoiceId: inv.id }).where(eq(R.id, p.id));
+  return inv;
+}
+
 /** Turns a signed proposal into a draft invoice, for the customer it matches or a new one. */
 export const invoiceProposal = defineCommand({
   name: "outbound.invoiceProposal",
@@ -153,19 +188,8 @@ export const invoiceProposal = defineCommand({
     const p = await row(tx, actor.organizationId, id);
     if (p.status !== "signed" || !p.signed) throw precondition("It isn't signed yet.");
     if (p.invoiceId) throw conflict("It already has an invoice.");
-    const s = p.signed;
-    const lines = p.body.items.filter((i) => (!i.optional || s.chosen.includes(i.id)) && (!i.monthly || firstMonth));
-    if (!lines.length) throw precondition("Nothing is due once. Include the first month.");
     const who = p.prospectId ? await getProspect(tx, actor, p.prospectId) : null;
-    const [same] = (await findDuplicatesTx(tx, actor.organizationId, { email: s.email, phone: who?.phone })).filter((d) => d.kind === "customer");
-    const names = (s.contactName ?? "").split(/\s+/);
-    const customer = same ?? (await createCustomerInTx(ctx, { type: "commercial", companyName: s.company.slice(0, 120), firstName: names[0]?.slice(0, 80) || null, lastName: names.slice(1).join(" ").slice(0, 80) || null, email: s.email, phone: who?.phone ?? null, smsOptIn: !who?.dndSms, emailOptIn: !who?.dndEmail }));
-    const inv = await createInvoice.inTx(ctx, {
-      customerId: customer.id,
-      items: lines.map((i) => ({ serviceId: null, name: i.monthly ? `${i.name}, first month`.slice(0, 200) : i.name, description: i.details, quantity: i.quantity, unitPriceCents: i.cents, taxRateBps: p.body.taxBps || null })),
-      notes: `From proposal ${p.number}, signed ${p.closedAt ? dayIn(actor.timezone, p.closedAt) : ""}.`,
-    });
-    await tx.update(R).set({ invoiceId: inv.id }).where(eq(R.id, id));
+    const inv = await billFor(ctx, p, { phone: who?.phone ?? null, samePhone: true, sms: !who?.dndSms, email: !who?.dndEmail }, firstMonth);
     if (p.prospectId) await recordActivity(tx, actor, p.prospectId, { kind: "client", title: `Draft invoice ${inv.number} made from the proposal`, link: `/invoices/${inv.id}` });
     return inv;
   },
@@ -183,6 +207,7 @@ export const saveProposalTemplate = defineCommand({
   input: z.object({ name: z.string().trim().min(1, "Name the template").max(100), title, body: bodyInput }),
   run: async ({ tx, actor }, v) => {
     await assertAgency(tx, actor);
+    await mayAsk(tx, actor, v.body.pay);
     const mine = await tx.select({ id: T.id, name: T.name }).from(T).where(eq(T.organizationId, actor.organizationId));
     const same = mine.find((t) => t.name.toLowerCase() === v.name.toLowerCase());
     if (same) await tx.update(T).set(v).where(eq(T.id, same.id));
@@ -233,7 +258,7 @@ export const prospectProposals = (tx: Tx, actor: Pick<Actor, "organizationId">, 
 export const proposalDetail = (actor: Actor, id: string) =>
   agencyQuery(actor, "leads.view", async (tx) => {
     const [r] = await tx
-      .select({ p: R, prospect: outboundProspects, signature: { signerName: signatures.signerName, imageData: signatures.imageData, signedAt: signatures.signedAt, ip: signatures.ip }, invoiceNumber: invoices.number, owner: user.name })
+      .select({ p: R, prospect: outboundProspects, signature: { signerName: signatures.signerName, imageData: signatures.imageData, signedAt: signatures.signedAt, ip: signatures.ip }, invoice: bill, owner: user.name })
       .from(R)
       .leftJoin(outboundProspects, eq(outboundProspects.id, R.prospectId))
       .leftJoin(signatures, eq(signatures.id, R.signatureId))
@@ -241,7 +266,7 @@ export const proposalDetail = (actor: Actor, id: string) =>
       .leftJoin(user, eq(user.id, R.ownerId))
       .where(and(eq(R.id, id), eq(R.organizationId, actor.organizationId)));
     if (!r) throw notFound("Proposal");
-    return { ...r, url: proposalUrl(id) };
+    return { ...r, money: r.invoice ? moneyLeft(r.p, r.invoice) : null, url: proposalUrl(id) };
   });
 
 // ---- What the prospect sees and does ----
@@ -250,22 +275,49 @@ async function open(token: string) {
   const id = readSignedId("proposal", token);
   if (!id) return null;
   const db = systemDb() as unknown as Tx;
-  const [r] = await db.select({ p: R, email: outboundProspects.email, contactName: outboundProspects.contactName, signature: { signerName: signatures.signerName, imageData: signatures.imageData, signedAt: signatures.signedAt }, owner: user.name }).from(R).leftJoin(outboundProspects, eq(outboundProspects.id, R.prospectId)).leftJoin(signatures, eq(signatures.id, R.signatureId)).leftJoin(user, eq(user.id, R.ownerId)).where(eq(R.id, id));
+  const [r] = await db.select({ p: R, email: outboundProspects.email, phone: outboundProspects.phone, contactName: outboundProspects.contactName, signature: { signerName: signatures.signerName, imageData: signatures.imageData, signedAt: signatures.signedAt }, owner: user.name }).from(R).leftJoin(outboundProspects, eq(outboundProspects.id, R.prospectId)).leftJoin(signatures, eq(signatures.id, R.signatureId)).leftJoin(user, eq(user.id, R.ownerId)).where(eq(R.id, id));
   if (!r || r.p.status === "draft" || (!r.p.prospectId && r.p.status !== "signed")) return null;
   const org = await liveAgency(db, r.p.organizationId);
   return org ? { ...r, org } : null;
+}
+
+/** How the invoice from a proposal stands, and what's still due of what they agreed to pay right away. */
+const bill = { id: invoices.id, number: invoices.number, status: invoices.status, total: invoices.totalCents, paid: invoices.amountPaidCents, dueDate: invoices.dueDate, token: invoices.publicToken };
+type Bill = { status: string; total: number; paid: number };
+function moneyLeft(p: Pick<Row, "signed">, i: Bill) {
+  if (i.status === "draft" || i.status === "void") return null;
+  const left = Math.max(0, i.total - i.paid);
+  return { now: Math.min(left, Math.max(0, (p.signed?.dueCents ?? 0) - i.paid)), left, paid: i.paid };
+}
+async function billOf(p: Row) {
+  if (p.status !== "signed" || !p.invoiceId || !p.signed?.dueCents) return null;
+  const [i] = await systemDb().select(bill).from(invoices).where(and(eq(invoices.id, p.invoiceId), eq(invoices.organizationId, p.organizationId)));
+  const m = i && moneyLeft(p, i);
+  return m ? { ...m, token: i.token, dueDate: i.dueDate } : null;
+}
+
+/** Card payment for what's due at signing. The amount comes from the signed proposal and its invoice, never from the browser. */
+export async function payProposal(token: string) {
+  const f = await open(token);
+  const b = f && (await billOf(f.p));
+  if (!f || !b) throw notFound("Payment");
+  if (!b.now) throw precondition("This is already paid. Reload the page.");
+  return startCardCheckout(b.token, 0, { saveCard: false, part: { amountCents: b.now, backTo: proposalUrl(f.p.id) } });
 }
 
 export async function publicProposal(token: string) {
   const f = await open(token);
   if (!f) return null;
   const { p, org } = f;
+  const b = await billOf(p);
   const status = isExpired(p, dayIn(org.timezone)) ? ("expired" as const) : (p.status as "sent" | "signed" | "declined" | "withdrawn");
   // Taken back means taken back: the words and prices aren't sent to the browser any more.
   const body: ProposalBody = status === "withdrawn" ? { sections: [], items: [], taxBps: 0, taxName: "", months: 0, terms: "" } : p.body;
   return {
     status, body, version: versionOf(p), number: p.number, title: status === "withdrawn" ? "" : p.title, company: p.company, contactName: f.contactName, owner: f.owner, sentAt: p.sentAt, validUntil: p.validUntil, chosen: p.signed?.chosen ?? [],
     signature: status === "signed" ? f.signature : null,
+    canPay: cardAccountFor(org) !== null,
+    bill: b && { now: b.now, left: b.left, paid: b.paid, dueDate: b.dueDate, url: invoicePublicUrl(b.token) },
     org: { id: org.id, name: org.name, phone: org.phone, email: org.email, logoUrl: org.logoData ? `/api/logo/${org.id}` : org.logoUrl, timezone: org.timezone, currency: org.currency },
   };
 }
@@ -314,17 +366,20 @@ export async function signProposal(token: string, raw: z.input<typeof signInput>
   const f = await open(token);
   if (!f) throw notFound("Proposal");
   const { org } = f;
+  let due = 0;
   const p = await withSystemTenant({ organizationId: org.id, userId: null }, async (tx) => {
     const p = await answerable(tx, f.p.id, org.id, org.timezone, v.version);
     const ctx = visitorCtx(tx, org.id);
     const chosen = cleanChoice(p.body, v.chosen);
+    due = dueAtSigning(p.body, chosen).now;
     const t = proposalTotals(p.body, chosen);
     const [s] = await tx
       .insert(signatures)
       .values({ organizationId: org.id, entityType: "outbound_proposal", entityId: p.id, signerName: v.signerName, signerEmail: f.email, imageData: v.signatureImage, documentHash: sha([versionOf(p), chosen]), ip: meta.ip, userAgent: meta.userAgent })
       .returning({ id: signatures.id });
     const now = new Date();
-    await tx.update(R).set({ status: "signed", closedAt: now, firstOpenedAt: p.firstOpenedAt ?? now, signatureId: s.id, signed: { chosen, company: p.company, contactName: f.contactName ?? v.signerName, email: f.email, onceCents: t.once.total, monthlyCents: t.monthly.total } }).where(eq(R.id, p.id));
+    const signed = { chosen, company: p.company, contactName: f.contactName ?? v.signerName, email: f.email, onceCents: t.once.total, monthlyCents: t.monthly.total, ...(due ? { dueCents: due } : {}) };
+    await tx.update(R).set({ status: "signed", closedAt: now, firstOpenedAt: p.firstOpenedAt ?? now, signatureId: s.id, signed }).where(eq(R.id, p.id));
     await recordActivity(tx, ctx.actor, p.prospectId!, { kind: "proposal", title: `Signed the proposal: ${p.title}`, detail: `Signed by ${v.signerName}`, link: `/outbound/proposals/${p.id}` });
     const values = { setupFeeCents: t.once.subtotal, monthlyCents: t.monthly.subtotal };
     const [deal] = p.dealId ? await tx.select().from(outboundDeals).where(and(eq(outboundDeals.id, p.dealId), eq(outboundDeals.organizationId, org.id))) : [];
@@ -333,10 +388,34 @@ export async function signProposal(token: string, raw: z.input<typeof signInput>
       await moveDealTx(ctx, deal, { status: "won" });
     } else await setLifecycle(ctx, p.prospectId!, "won", values);
     await ctx.emit({ type: "outbound.proposal_signed", entityType: "outbound_prospect", entityId: p.prospectId!, payload: { proposalId: p.id } });
+    if (due) {
+      // They agreed to pay now, so the invoice is real right away. Only an email address decides who they already are:
+      // a shared phone number must not show one customer's details to another. Signing doesn't switch on texts or emails.
+      const mine: CommandContext = { tx, actor: systemActor(org), emit: ctx.emit };
+      const inv = await billFor(mine, { ...p, signed, closedAt: now }, { phone: f.phone, samePhone: false, sms: false, email: false }, p.body.pay!.firstMonth);
+      await issueInTx(mine, inv.id);
+      await recordActivity(tx, ctx.actor, p.prospectId!, { kind: "client", title: `Invoice ${inv.number} made from the proposal`, detail: `${formatMoney(due, org.currency)} was due at signing.`, link: `/invoices/${inv.id}` });
+    }
     return p;
   });
   scheduleEventProcessing();
-  await tell(p, `${p.company} signed your proposal`, `${p.title}. Signed by ${v.signerName}.`);
+  await tell(p, `${p.company} signed your proposal`, `${p.title}. Signed by ${v.signerName}.${due ? ` ${formatMoney(due, org.currency)} is due now.` : ""}`);
+}
+
+/** Money came in on an invoice made from a proposal. Workflows hear about it once, when what was due is all there. */
+export async function proposalPaid(organizationId: string, invoiceId: string, amountCents: number) {
+  return withSystemTenant({ organizationId, userId: null }, async (tx) => {
+    const [p] = await tx.select().from(R).where(and(eq(R.invoiceId, invoiceId), eq(R.organizationId, organizationId))).for("update");
+    const org = p?.prospectId ? await liveAgency(tx, organizationId) : null;
+    if (!org) return false;
+    const ctx = visitorCtx(tx, organizationId);
+    await recordActivity(tx, ctx.actor, p.prospectId!, { kind: "client", title: `Paid ${formatMoney(amountCents, org.currency)} for the proposal`, detail: p.title, link: `/invoices/${invoiceId}` });
+    const [i] = await tx.select(bill).from(invoices).where(and(eq(invoices.id, invoiceId), eq(invoices.organizationId, organizationId)));
+    if (i.paid < Math.min(i.total, p.signed?.dueCents ?? i.total)) return true;
+    const [told] = await tx.select({ id: domainEvents.id }).from(domainEvents).where(and(eq(domainEvents.organizationId, organizationId), eq(domainEvents.type, "outbound.proposal_paid"), sql`${domainEvents.payload}->>'proposalId' = ${p.id}`)).limit(1);
+    if (!told) await ctx.emit({ type: "outbound.proposal_paid", entityType: "outbound_prospect", entityId: p.prospectId!, payload: { proposalId: p.id } });
+    return true;
+  });
 }
 
 export async function declineProposal(token: string, reason: string) {

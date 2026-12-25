@@ -1,7 +1,7 @@
 import { AgreementText } from "@/components/crm/agreement-text";
 import { Checkbox } from "@/components/ui/switch";
 import { formatMoney } from "@/lib/money";
-import { proposalTotals, type ProposalBody, type ProposalItem } from "@/lib/proposals";
+import { dueAtSigning, payWords, proposalTotals, type ProposalBody, type ProposalItem } from "@/lib/proposals";
 import { cn } from "@/lib/utils";
 
 export type ProposalDoc = {
@@ -25,6 +25,7 @@ export function ProposalDocument({ doc: d, chosen, onChoose, children }: { doc: 
     { key: "once", title: "One time", items: d.body.items.filter((i) => !i.monthly), sum: t.once, unit: "once" },
     { key: "month", title: "Every month", items: d.body.items.filter((i) => i.monthly), sum: t.monthly, unit: "a month" },
   ].filter((g) => g.items.length);
+  const due = dueAtSigning(d.body, chosen).now;
   const tax = d.body.taxBps ? `${d.body.taxName || "Tax"} (${d.body.taxBps / 100}%)` : null;
   return (
     <article className="rounded-lg border border-border bg-surface px-5 py-7 sm:px-10 sm:py-10 print:border-0 print:p-0">
@@ -82,6 +83,15 @@ export function ProposalDocument({ doc: d, chosen, onChoose, children }: { doc: 
                 <dd className="mt-0.5 text-[26px] font-semibold leading-tight tabular-nums tracking-[-0.01em]">{money(g.sum.total)}</dd>
               </div>
             ))}
+            {due > 0 && (
+              <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-t border-border-strong pt-4 sm:col-span-full">
+                <dt className="text-[14px]">
+                  <span className="font-medium">Due when you sign</span>
+                  <span className="block text-[13px] text-muted-foreground">{payWords(d.body)}</span>
+                </dt>
+                <dd className="text-[18px] font-semibold tabular-nums">{money(due)}</dd>
+              </div>
+            )}
           </dl>
         </section>
       )}

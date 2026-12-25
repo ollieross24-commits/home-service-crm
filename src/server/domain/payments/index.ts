@@ -186,7 +186,8 @@ export function cardAccountFor(org: { billingStatus: string; stripeAccountId: st
   return null;
 }
 
-export async function startCardCheckout(token: string, tipCents: number, opts: { saveCard: boolean }) {
+/** `part` asks for less than the whole balance, like a deposit, and sends them back to the page they came from. */
+export async function startCardCheckout(token: string, tipCents: number, opts: { saveCard: boolean; part?: { amountCents: number; backTo: string } }) {
   const provider = paymentProvider();
   const db = systemDb();
   const [row] = await db
@@ -201,14 +202,16 @@ export async function startCardCheckout(token: string, tipCents: number, opts: {
   const balance = row.invoice.totalCents - row.invoice.amountPaidCents;
   if (balance <= 0) throw precondition("This invoice is already paid.");
   if (tipCents < 0 || tipCents > Math.max(balance, 50_000)) throw invalid("Choose a valid tip.");
-  const url = invoicePublicUrl(token);
+  const amountCents = Math.min(balance, opts.part?.amountCents ?? balance);
+  if (amountCents <= 0) throw precondition("This is already paid.");
+  const url = opts.part?.backTo ?? invoicePublicUrl(token);
   const session = await provider.createCheckout({
     organizationId: row.org.id,
     invoiceId: row.invoice.id,
     invoiceNumber: row.invoice.number,
     customerId: row.customer.id,
     customerEmail: row.customer.email,
-    amountCents: balance,
+    amountCents,
     tipCents,
     currency: row.org.currency,
     description: `${row.org.name} — invoice #${row.invoice.number}`,
@@ -221,7 +224,7 @@ export async function startCardCheckout(token: string, tipCents: number, opts: {
   await withSystemTenant({ organizationId: row.org.id }, (tx) =>
     tx
       .insert(payments)
-      .values({ organizationId: row.org.id, invoiceId: row.invoice.id, customerId: row.customer.id, provider: "stripe", method: "card", status: "pending", amountCents: balance, tipCents, providerCheckoutRef: session.ref, providerAccount: acct.account })
+      .values({ organizationId: row.org.id, invoiceId: row.invoice.id, customerId: row.customer.id, provider: "stripe", method: "card", status: "pending", amountCents, tipCents, providerCheckoutRef: session.ref, providerAccount: acct.account })
       .onConflictDoNothing(),
   );
   return session.url;

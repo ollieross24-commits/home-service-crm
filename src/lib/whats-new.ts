@@ -20,6 +20,20 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-pay-when-you-sign",
+    date: "2026-12-25",
+    title: "Get a deposit the moment they sign",
+    summary: "A proposal can ask for part of the price, all of it, or the first month right after signing.",
+    items: [
+      "Choose it on the Price tab under Paid when they sign. It's off until you do.",
+      "They see what's due before they sign, then pay by card. The rest stays on their invoice.",
+      "Squall makes the customer and the invoice, and the proposal shows you what's paid and what's still owed.",
+      "Workflows can start when they pay for a proposal.",
+      "Sales reps can use the terms from your templates, but only people who can make invoices can change them.",
+    ],
+    href: "/outbound/proposals",
+  },
+  {
     id: "2026-12-referral-cards-by-themselves",
     date: "2026-12-25",
     title: "Referral cards really make themselves now",

@@ -1,5 +1,5 @@
 "use server";
-import { declineProposal, proposalOpened, signProposal } from "@/server/domain/outbound/proposals";
+import { declineProposal, payProposal, proposalOpened, signProposal } from "@/server/domain/outbound/proposals";
 import { getActor } from "@/server/auth/context";
 import { safeAction } from "@/server/actions/run";
 import { precondition } from "@/server/domain/_core/errors";
@@ -22,6 +22,12 @@ export async function signProposalAction(token: string, v: Parameters<typeof sig
     if (!(await limit("sign", token, 10))) throw precondition("Too many tries. Wait a few minutes, then try again.");
     await signProposal(String(token), v, { ip: await clientIp(), userAgent: await userAgent() });
     return { ok: true, at: Date.now() };
+  });
+}
+export async function payProposalAction(token: string): Promise<ActionState> {
+  return safeAction(async () => {
+    if (!(await limit("pay", token, 10))) throw precondition("Too many tries. Wait a few minutes, then try again.");
+    return { ok: true, at: Date.now(), data: await payProposal(String(token)) };
   });
 }
 export async function declineProposalAction(token: string, reason: string): Promise<ActionState> {

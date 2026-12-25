@@ -11,7 +11,7 @@ import { prospectRules, type ProspectRule } from "./outbound-filters";
 
 // ---- What starts one ----
 
-export const TRIGGERS = ["added", "form", "tag", "untag", "score", "call", "replied", "clicked", "booked", "canceled", "showed", "no_show", "deal_added", "deal_stage", "quiet", "won", "lost", "proposal_sent", "proposal_opened", "signed", "declined", "course_started", "course_finished", "bought", "left_order", "pay_failed", "sub_ended", "app", "report", "date", "manual"] as const;
+export const TRIGGERS = ["added", "form", "tag", "untag", "score", "call", "replied", "clicked", "booked", "canceled", "showed", "no_show", "deal_added", "deal_stage", "quiet", "won", "lost", "proposal_sent", "proposal_opened", "signed", "proposal_paid", "declined", "course_started", "course_finished", "bought", "left_order", "pay_failed", "sub_ended", "app", "report", "date", "manual"] as const;
 export type TriggerType = (typeof TRIGGERS)[number];
 /** `option` is what narrows it down: a tag, a call result, a link, a booking page, a stage, a course, a product, a date, or where they came from. */
 export type TriggerOption = "source" | "form" | "tag" | "outcome" | "link" | "booking" | "stage" | "course" | "product" | "app" | "date" | "score" | null;
@@ -36,6 +36,7 @@ export const TRIGGER_INFO: Record<TriggerType, { label: string; event: string | 
   proposal_sent: { label: "A proposal is sent", event: "outbound.proposal_sent", option: null, any: "" },
   proposal_opened: { label: "They open a proposal", event: "outbound.proposal_opened", option: null, any: "" },
   signed: { label: "A proposal is signed", event: "outbound.proposal_signed", option: null, any: "" },
+  proposal_paid: { label: "They pay for a proposal", event: "outbound.proposal_paid", option: null, any: "" },
   declined: { label: "They turn a proposal down", event: "outbound.proposal_declined", option: null, any: "" },
   course_started: { label: "They start a course", event: "outbound.course_started", option: "course", any: "Any course" },
   course_finished: { label: "They finish a course", event: "outbound.course_finished", option: "course", any: "Any course" },

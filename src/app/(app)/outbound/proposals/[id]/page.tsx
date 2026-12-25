@@ -8,6 +8,7 @@ import { courseNames } from "@/server/domain/courses";
 import { listBookingTypes, listFields, listLinks, listSaved, listProposalTemplates, listProspects, listScripts, prospectDetail, proposalDetail, startProposal } from "@/server/domain/outbound";
 import { can } from "@/server/domain/_core/actor";
 import { DomainError } from "@/server/domain/_core/errors";
+import { cardAccountFor } from "@/server/domain/payments";
 import { getOrganization, listTaxRates } from "@/server/domain/organizations";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
@@ -147,7 +148,8 @@ export default async function ProposalPage({ params, searchParams }: Props) {
         extras={{ fields: fields.map((f) => ({ key: f.key, label: f.label })), links: links.map((l) => ({ key: l.key, name: l.name })), books: types.filter((t) => t.active).map((t) => ({ key: t.key, name: t.name })), courses: taught.filter((c) => c.live), saved }}
         history={{ sent: stamp(p?.sentAt), opened: stamp(p?.firstOpenedAt), last: stamp(p?.lastOpenedAt), opens: p?.opens ?? 0, closed: stamp(p?.closedAt), reason: p?.declineReason ?? null }}
         signed={p?.signed && found?.signature?.signerName ? { chosen: p.signed.chosen, name: found.signature.signerName, image: found.signature.imageData, when: stamp(found.signature.signedAt, "MMMM d, yyyy 'at' h:mm a")!, ip: found.signature.ip } : null}
-        invoice={p?.invoiceId ? { id: p.invoiceId, number: found?.invoiceNumber ?? null } : null}
+        invoice={found?.invoice ? { id: found.invoice.id, number: found.invoice.number, status: found.invoice.status, due: p?.signed?.dueCents ?? 0, now: found.money?.now ?? 0, left: found.money?.left ?? 0, paid: found.money?.paid ?? 0 } : null}
+        canCharge={cardAccountFor(org) !== null}
       />
     </>
   );
