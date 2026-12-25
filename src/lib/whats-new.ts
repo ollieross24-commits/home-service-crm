@@ -20,6 +20,20 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-client-page",
+    date: "2026-12-25",
+    title: "Give each Outbound client their own page",
+    summary: "One private link where a client finds their proposals, payments, meetings, courses and the files you share.",
+    items: [
+      "Open somebody under Prospects and press \"Send the link\" on the Client page card, or copy it.",
+      "Put a file on their page from the three dots next to it, and take it off again whenever you want.",
+      "Use {{portal_link}} in your emails, texts and workflows. There are two ready-made messages with it.",
+      "A client who lost the link can ask for it again with their email. You can replace the link or turn the page off.",
+      "If a visitor typed the email or phone number on record, the link only goes there after you say it's theirs.",
+    ],
+    href: "/outbound/prospects",
+  },
+  {
     id: "2026-12-change-history",
     date: "2026-12-25",
     title: "See who changed what, and when",

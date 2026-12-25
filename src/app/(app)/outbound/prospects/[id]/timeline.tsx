@@ -2,7 +2,7 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
-import { Briefcase, CalendarCheck2, FileSignature, FileText, Link2, Mail, Merge, MessageSquare, Phone, Pin, ShieldCheck, StickyNote, Tag, Trash2, Workflow, ScanSearch, ShoppingBag, UserRound } from "lucide-react";
+import { Briefcase, CalendarCheck2, FileSignature, FileText, Link2, Mail, Merge, MessageSquare, Phone, Pin, ShieldCheck, StickyNote, Tag, Trash2, Workflow, ScanSearch, ShoppingBag, UserRound, PanelTop } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { MentionBox, WithMentions } from "@/components/mention-box";
@@ -15,7 +15,7 @@ import { addNoteAction, changeNoteAction } from "../../crm-actions";
 import { useRun } from "@/lib/use-run";
 
 export type Item = { id: string; type: "call" | "note" | "activity"; kind: string; title: string; body: string | null; who: string | null; at: string; pinned?: boolean; callbackAt?: string | null; /** Written in this conversation, and changed there. */ conversationId?: string };
-const ICON: Record<string, typeof Phone> = { note: StickyNote, stage: Briefcase, deal: Briefcase, client: Briefcase, tag: Tag, consent: ShieldCheck, email: Mail, sms: MessageSquare, form: FileText, booking: CalendarCheck2, workflow: Workflow, proposal: FileSignature, click: Link2, merge: Merge, report: ScanSearch, order: ShoppingBag, person: UserRound };
+const ICON: Record<string, typeof Phone> = { note: StickyNote, stage: Briefcase, deal: Briefcase, client: Briefcase, tag: Tag, consent: ShieldCheck, email: Mail, sms: MessageSquare, form: FileText, booking: CalendarCheck2, workflow: Workflow, proposal: FileSignature, click: Link2, merge: Merge, report: ScanSearch, order: ShoppingBag, person: UserRound, portal: PanelTop };
 
 export function Timeline({ id, items, tz, canEdit, ai, team }: { team: Teammate[]; id: string; items: Item[]; tz: string; canEdit: boolean; ai: boolean }) {
   const [brief, setBrief] = useState<string | null>(null);

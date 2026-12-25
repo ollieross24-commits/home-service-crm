@@ -85,7 +85,7 @@ const SETTING: Record<string, string> = {
 };
 
 /** Not worth a line: bookkeeping between tables, or said by another column. */
-const SKIP = new Set(["id", "organization_id", "created_at", "updated_at", "created_by", "phone_normalized", "lat", "lng", "sort_order", "sort", "stage_changed_at", "last_contacted_at", "version", "active_version_id", "key_version", "normalized", "logo_type", "photo_type", "photo_url", "deleted_at", "archived_at", "merged_into_id", "recorded_by", "approved_by", "locked_by_pay_run_id", "closed_at", "finished_at", "consented_at", "admin_note", "discount_note", "billing_coupon_id"]);
+const SKIP = new Set(["id", "organization_id", "created_at", "updated_at", "created_by", "phone_normalized", "lat", "lng", "sort_order", "sort", "stage_changed_at", "last_contacted_at", "version", "active_version_id", "key_version", "normalized", "logo_type", "photo_type", "photo_url", "deleted_at", "archived_at", "merged_into_id", "recorded_by", "approved_by", "locked_by_pay_run_id", "closed_at", "finished_at", "consented_at", "admin_note", "discount_note", "billing_coupon_id", "portal_key", "unchecked"]);
 
 
 const T = (one: string, many: string, group: HistoryGroup, needs: Permission, more: Partial<Thing> = {}): Thing => ({ one, many, group, needs, ...more });
@@ -98,7 +98,7 @@ export const THINGS: Record<string, Thing> = {
   lead_sources: T("lead source", "lead sources", "settings", "settings.view", { href: at("/settings/customization") }),
   customer_vehicles: T("vehicle", "vehicles", "customers", "customers.view", { by: ["make", "model"], href: (_, r) => (r.customer_id ? `/customers/${r.customer_id}` : null) }),
   customer_payment_profiles: T("saved card", "saved cards", "customers", "customers.view", { by: ["customer_id"], href: (_, r) => (r.customer_id ? `/customers/${r.customer_id}` : null) }),
-  files: T("file", "files", "customers", "audit.view", { attached: true, by: ["filename"] }),
+  files: T("file", "files", "customers", "audit.view", { attached: true, by: ["filename"], fields: { shared_at: F("On their client page since", "time") } }),
   notes: T("note", "notes", "customers", "audit.view", { attached: true, by: [] }),
   signatures: T("signature", "signatures", "customers", "audit.view", { attached: true, by: ["signer_name"] }),
   gift_certificates: T("gift certificate", "gift certificates", "money", "invoices.view", { by: ["to_name"], href: byId("/gift-certificates"), fields: { value_cents: F("Worth", "money"), used_cents: F("Used", "money") } }),
@@ -171,7 +171,7 @@ export const THINGS: Record<string, Thing> = {
   integration_connections: T("connection", "connections", "settings", "settings.view", { by: ["provider"], href: at("/settings/integrations"), fields: { provider: F("Service", "choice") } }),
 
   // Outbound
-  outbound_prospects: T("prospect", "prospects", "outbound", "leads.view", { by: ["company"], href: byId("/outbound/prospects"), fields: { stage: F("Stage", "choice"), list_id: F("List", { ref: "list" }) } }),
+  outbound_prospects: T("prospect", "prospects", "outbound", "leads.view", { by: ["company"], href: byId("/outbound/prospects"), fields: { stage: F("Stage", "choice"), list_id: F("List", { ref: "list" }), portal_off: F("Client page turned off", "yesno") } }),
   outbound_people: T("contact", "contacts", "outbound", "leads.view", { by: ["name", "email"], href: (_, r) => (r.prospect_id ? `/outbound/prospects/${r.prospect_id}` : null) }),
   outbound_notes: T("prospect note", "prospect notes", "outbound", "leads.view", { by: ["prospect_id"], href: (_, r) => (r.prospect_id ? `/outbound/prospects/${r.prospect_id}` : null) }),
   outbound_deals: T("deal", "deals", "outbound", "leads.view", { href: (_, r) => (r.prospect_id ? `/outbound/prospects/${r.prospect_id}` : "/outbound/pipeline"), fields: { stage_id: F("Stage", { ref: "outboundStage" }) } }),

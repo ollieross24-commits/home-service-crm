@@ -19,6 +19,7 @@ import { answered, waitingFor } from "./waiting";
 import { goalsOf, teamProgress } from "./goals";
 import { homeOf, myTodos, nextMeetings } from "./home";
 import { prospectFiles } from "./files";
+import { portalOf } from "./portal";
 import { prospectThread } from "./messages";
 import { checkEmailPictures } from "./pictures";
 import { prospectRuns } from "./workflows";
@@ -37,6 +38,7 @@ export * from "./contacts";
 export * from "./messages";
 export { fixEmails } from "./email-check";
 export * from "./files";
+export { confirmContact, replacePortalLink, setPortalOpen, shareFile } from "./portal";
 export * from "./people";
 export * from "./waiting";
 export * from "./goals";
@@ -295,7 +297,7 @@ export const prospectDetail = (actor: Actor, id: string) =>
   agencyQuery(actor, "leads.view", async (tx) => {
     const prospect = await getProspect(tx, actor, id);
     const org = actor.organizationId;
-    return { prospect, emailProblem: await badAddress(tx, org, prospect.email), files: await prospectFiles(tx, org, id), people: await peopleOf(tx, org, [id]), messages: await prospectThread(tx, org, id), meetings: await prospectMeetings(tx, org, id), runs: await prospectRuns(tx, org, id), proposals: await prospectProposals(tx, actor, id), payRequests: await prospectRequests(tx, org, id), deals: await prospectDeals(tx, actor, id), timeline: await timeline(tx, org, id), tasks: await prospectTasks(tx, org, id), report: await prospectReport(tx, prospect), fields: await fieldsIn(tx, org) };
+    return { prospect, emailProblem: await badAddress(tx, org, prospect.email), files: await prospectFiles(tx, org, id), portal: await portalOf(tx, prospect), people: await peopleOf(tx, org, [id]), messages: await prospectThread(tx, org, id), meetings: await prospectMeetings(tx, org, id), runs: await prospectRuns(tx, org, id), proposals: await prospectProposals(tx, actor, id), payRequests: await prospectRequests(tx, org, id), deals: await prospectDeals(tx, actor, id), timeline: await timeline(tx, org, id), tasks: await prospectTasks(tx, org, id), report: await prospectReport(tx, prospect), fields: await fieldsIn(tx, org) };
   });
 
 /**

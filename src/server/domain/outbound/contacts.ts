@@ -495,11 +495,18 @@ export const mergeProspects = defineCommand({
     const lastFrom = (keep.lastCalledAt?.getTime() ?? 0) >= (drop.lastCalledAt?.getTime() ?? 0) ? keep : drop;
     const stage = rank(drop.stage) > rank(keep.stage) ? drop.stage : keep.stage;
     const dnc = keep.dnc || drop.dnc;
+    // What a visitor typed and nobody looked at yet stays marked, whichever record it comes from.
+    const unchecked = (["email", "phone"] as const).filter((k) => {
+      const has = k in contact ? contact[k as keyof typeof contact] : keep[k];
+      return [keep, drop].some((p) => p.unchecked.includes(k) && p[k] !== null && p[k] === has);
+    });
     await tx.delete(P).where(eq(P.id, drop.id));
     await tx
       .update(P)
       .set({
-        ...contact, ...fill("website"), ...fill("city"), ...fill("region"), ...fill("timezone"), ...fill("niche"), ...fill("source"), ...fill("listId"), ...fill("ownerId"),
+        // Turned off on either one was on purpose, and their things are together now.
+        portalOff: keep.portalOff || drop.portalOff,
+        ...contact, unchecked, ...fill("website"), ...fill("city"), ...fill("region"), ...fill("timezone"), ...fill("niche"), ...fill("source"), ...fill("listId"), ...fill("ownerId"),
         notes: [keep.notes, drop.notes].filter(Boolean).join("\n\n").slice(0, 8000) || null,
         tags: [...new Set([...keep.tags, ...drop.tags])].slice(0, 50),
         custom: { ...drop.custom, ...keep.custom },

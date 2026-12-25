@@ -49,11 +49,11 @@ const sampleInput = z.object({
 /** The email as a made-up prospect would get it. Nobody's record is read or changed. */
 async function sample(tx: Tx, actor: Actor, v: z.output<typeof sampleInput>) {
   const org = await orgOf(tx, actor.organizationId);
-  const someone = { id: randomUUID(), organizationId: org.id, contactName: "Dana Smith", company: "Northside Heating", city: "Halifax", niche: "HVAC", email: null, phone: null, website: null, custom: {} } as unknown as Prospect;
+  const someone = { id: randomUUID(), organizationId: org.id, contactName: "Dana Smith", company: "Northside Heating", city: "Halifax", niche: "HVAC", email: null, phone: null, website: null, custom: {}, portalKey: 1, portalOff: false, unchecked: [] } as unknown as Prospect;
   const words = `${v.subject}\n${v.body}`;
   const known = await varsFor(tx, org, someone, actor.userId, "preview", words);
   const fields = await fieldsIn(tx, org.id);
-  const vars = { ...known, website_report: `${appUrl()}/p/report/their-own-report`, payment_link: `${appUrl()}/p/pay/their-own-request`, ...Object.fromEntries(fields.map((f) => [`custom.${f.key}`, `(${f.label})`])) };
+  const vars = { ...known, website_report: `${appUrl()}/p/report/their-own-report`, payment_link: `${appUrl()}/p/pay/their-own-request`, portal_link: `${appUrl()}/client/their-own-page`, ...Object.fromEntries(fields.map((f) => [`custom.${f.key}`, `(${f.label})`])) };
   const body = fillMessage(v.body, vars);
   const subject = fillMessage(v.subject, vars);
   const pictures = await emailCopies(tx, org.id, v.body);

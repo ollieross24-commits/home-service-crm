@@ -13,8 +13,8 @@ import { invalid, notFound, precondition } from "../_core/errors";
 import { agencyQuery, assertAgency, getProspect, isLiveAgency } from "./gate";
 
 /**
- * Two kinds of files. One belongs to a prospect: only the team sees it, and it can go along with an email to that
- * prospect and nobody else. The other sits behind a trigger link: whoever has the link can open it, for as long as the
+ * Two kinds of files. One belongs to a prospect: only the team sees it, unless somebody puts it on their client page
+ * (portal.ts), and it can go along with an email to that prospect and nobody else. The other sits behind a trigger link: whoever has the link can open it, for as long as the
  * link exists.
  */
 export const PROSPECT_FILE = "prospect";
@@ -48,7 +48,7 @@ export async function roomForFile(actor: Actor, kind: typeof PROSPECT_FILE | typ
 }
 
 export const prospectFiles = (tx: Tx, organizationId: string, prospectId: string) =>
-  tx.select({ id: files.id, name: files.filename, type: files.contentType, bytes: files.sizeBytes, at: files.createdAt }).from(files).where(and(mine(organizationId, PROSPECT_FILE), eq(files.entityId, prospectId))).orderBy(desc(files.createdAt));
+  tx.select({ id: files.id, name: files.filename, type: files.contentType, bytes: files.sizeBytes, at: files.createdAt, sharedAt: files.sharedAt }).from(files).where(and(mine(organizationId, PROSPECT_FILE), eq(files.entityId, prospectId))).orderBy(desc(files.createdAt));
 
 /** The files somebody picked for an email, checked. Only this prospect's own can go. */
 export async function attachable(tx: Tx, organizationId: string, prospectId: string, ids: string[]): Promise<FileRef[]> {

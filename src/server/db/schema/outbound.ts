@@ -105,6 +105,14 @@ export const outboundProspects = pgTable(
     waitingSince: tstz("waiting_since"),
     /** The contact list they came in with, so an import can be undone. */
     importId: uuid("import_id").references(() => outboundImports.id, { onDelete: "set null" }),
+    /** Goes up when the link to their client page is replaced, which ends the old one. */
+    portalKey: integer("portal_key").notNull().default(1),
+    portalOff: boolean("portal_off").notNull().default(false),
+    /**
+     * "email" or "phone" when a visitor typed it in on a public page, filling a gap on this record, and nobody on the
+     * team has said it's theirs. Kept by the database (0128). No link to their client page goes there until then.
+     */
+    unchecked: text("unchecked").array().notNull().default([]),
     ...timestamps(),
   },
   (t) => [

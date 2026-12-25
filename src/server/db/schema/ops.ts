@@ -31,6 +31,8 @@ export const files = pgTable(
     kind: text("kind").notNull().default("document"),
     caption: text("caption"),
     uploadedBy: uuid("uploaded_by").references(() => user.id, { onDelete: "set null" }),
+    /** Since when a prospect's file is on their client page. */
+    sharedAt: tstz("shared_at"),
     createdAt: tstz("created_at").notNull().defaultNow(),
     ...softDelete(),
   },
