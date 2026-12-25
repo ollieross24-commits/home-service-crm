@@ -1,0 +1,2 @@
+ALTER TABLE "outbound_products" ADD COLUMN "options" jsonb DEFAULT '[]'::jsonb NOT NULL;--> statement-breakpoint
+ALTER TABLE "outbound_products" ADD COLUMN "choices" jsonb DEFAULT '[]'::jsonb NOT NULL;

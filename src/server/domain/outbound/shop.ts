@@ -6,6 +6,7 @@ import { courses, organizations, outboundBookingTypes, outboundCoupons, outbound
 import { systemDb, type Tx } from "@/server/db/client";
 import { DEFAULT_STYLE, styleInput } from "@/lib/landing-pages";
 import { MAX_PAYMENTS, MAX_PRICE, MIN_CHARGE, cleanCode, productProblem, type Every } from "@/lib/shop";
+import { MAX_CHOICES, MAX_OPTIONS, MAX_VALUES, MAX_WORD, itemKey, leftInAll, optionsProblem, shownOptions, type Choice } from "@/lib/shop-options";
 import { TAX_RATE_BPS } from "@/lib/tax";
 import { slugify } from "@/lib/utils";
 import { countingEverybody, defineCommand } from "../_core/command";
@@ -86,6 +87,9 @@ export const setShopLive = defineCommand({
 // ---- Products ----
 
 const RESERVED = ["cart"];
+const price = moneyInput.refine((v) => v >= MIN_CHARGE, "The price has to be at least $0.50").refine((v) => v <= MAX_PRICE, "The price can be up to $50,000");
+const stock = z.union([z.literal("").transform(() => null), z.null(), z.coerce.number().int("Enter a whole number").min(0, "Enter 0 or more").max(1_000_000)]);
+const word = z.string().trim().min(1, "Fill in every option").max(MAX_WORD);
 const productInput = z.object({
   id: z.uuid().optional(),
   name: z.string().trim().min(1, "Name it").max(120),
@@ -94,12 +98,16 @@ const productInput = z.object({
   body: z.string().trim().max(8000),
   imageId: orNull(z.uuid()),
   imageAlt: words(200),
-  price: moneyInput.refine((v) => v >= MIN_CHARGE, "The price has to be at least $0.50").refine((v) => v <= MAX_PRICE, "The price can be up to $50,000"),
+  price,
   every: z.union([z.literal("").transform(() => null), z.null(), z.enum(["month", "year"])]).default(null),
   payments: z.union([z.literal("").transform(() => null), z.null(), z.coerce.number().int("Enter a whole number").min(2, "Enter 2 or more, or leave it empty").max(MAX_PAYMENTS, `Enter ${MAX_PAYMENTS} or fewer`)]).default(null),
   taxable: z.boolean(),
   ships: z.boolean(),
-  stock: z.union([z.literal("").transform(() => null), z.null(), z.coerce.number().int("Enter a whole number").min(0, "Enter 0 or more").max(1_000_000)]),
+  stock,
+  /** What the stock was when they opened the page. Left alone since then, it stays what it is now, because some may have sold. */
+  stockWas: stock.optional(),
+  options: z.array(z.object({ name: word, values: z.array(word).min(1, "Fill in what people can pick").max(MAX_VALUES) })).max(MAX_OPTIONS).default([]),
+  choices: z.array(z.object({ id: z.string().regex(/^[a-z0-9]{6,20}$/), values: z.array(word).max(MAX_OPTIONS), price, stock, was: stock.optional(), on: z.boolean() })).max(MAX_CHOICES).default([]),
   listed: z.boolean(),
   thanks: words(2000),
   link: orNull(z.string().trim().max(1000).regex(/^https:\/\/[^\s"'<>]+$/i, "Use a full address starting with https://")),
@@ -130,26 +138,36 @@ export const saveProduct = defineCommand({
   name: "outbound.saveProduct",
   permission: "leads.edit",
   input: productInput,
-  run: async ({ tx, actor }, { id, slug: raw, price, ...v }) => {
+  run: async ({ tx, actor }, { id, slug: raw, price, stock, stockWas, choices, ...v }) => {
     await assertAgency(tx, actor);
     const org = actor.organizationId;
     await assertRefs(tx, org, v);
     if (v.every && v.ships) throw invalid("Something you send can't be paid every month or year. Untick one of the two.", { every: ["Something you send can't be paid every month or year"] });
+    const odd = optionsProblem(v.options, choices.map((c) => ({ ...c, on: true })));
+    if (odd) throw invalid(`${odd}.`, { options: [odd] });
     if (id && v.addonId === id) throw invalid("Pick a different product to offer with this one", { addonId: ["Pick a different product"] });
     // Also puts two saves at once in line, so they can't both take the same address.
     const shop = await ownShop(tx, org);
     await tx.select({ id: L.id }).from(L).where(eq(L.id, shop.id)).for("update");
-    const set = { ...v, payments: v.every ? v.payments : null, priceCents: price };
+    const old = id ? await productRow(tx, org, id) : null;
+    const left = (typed: number | null, was: number | null | undefined, now: number | null | undefined) => (now !== undefined && was !== undefined && typed === was ? now : typed);
+    const kinds: Choice[] = choices.map(({ price, was, ...c }) => ({ ...c, priceCents: price, stock: left(c.stock, was, old?.choices.find((x) => x.id === c.id)?.stock) }));
+    const forSale = kinds.some((c) => c.on) ? kinds.filter((c) => c.on) : kinds;
+    const set = {
+      ...v, payments: v.every ? v.payments : null, choices: kinds,
+      priceCents: kinds.length ? Math.min(...forSale.map((c) => c.priceCents)) : price,
+      stock: kinds.length ? null : left(stock, stockWas, old?.choices.length ? undefined : old?.stock),
+    };
+    const kept = { stock: set.stock, choices: kinds.map((c) => ({ id: c.id, stock: c.stock })) };
     const taken = async (slug: string) => RESERVED.includes(slug) || (await tx.select({ id: P.id }).from(P).where(and(eq(P.organizationId, org), eq(P.slug, slug), id ? ne(P.id, id) : undefined))).length > 0;
     let slug = address(raw);
     if (slug && (await taken(slug))) throw invalid("Another product has that address", { slug: ["Another product has that address"] });
-    if (id) {
-      const p = await productRow(tx, org, id);
-      const problem = p.live ? productProblem(set) : null;
+    if (id && old) {
+      const problem = old.live ? productProblem(set) : null;
       if (problem) throw precondition(`${problem}. People can buy this, so it has to stay complete.`);
-      slug ||= p.slug;
+      slug ||= old.slug;
       await tx.update(P).set({ ...set, slug }).where(eq(P.id, id));
-      return { id, slug };
+      return { id, slug, ...kept };
     }
     const [{ n }] = await tx.select({ n: sql<number>`count(*)::int` }).from(P).where(eq(P.organizationId, org));
     if (n >= 300) throw precondition("You have 300 products. Delete one first.");
@@ -159,7 +177,7 @@ export const saveProduct = defineCommand({
       for (let i = 2; await taken(slug); i++) slug = i > 50 ? `${base}-${randomBytes(3).toString("hex")}` : `${base}-${i}`;
     }
     const [r] = await tx.insert(P).values({ organizationId: org, ...set, slug, sortOrder: n, createdBy: actor.userId }).returning({ id: P.id, slug: P.slug });
-    return r;
+    return { ...r, ...kept };
   },
 });
 
@@ -272,7 +290,7 @@ export const shopHome = (actor: Actor) =>
     const org = actor.organizationId;
     const shop = await ownShop(tx, org);
     const [o] = await tx.select().from(organizations).where(eq(organizations.id, org));
-    const products = await countingEverybody(tx, actor, async () => tx.select({ id: P.id, name: P.name, slug: P.slug, priceCents: P.priceCents, every: P.every, payments: P.payments, live: P.live, listed: P.listed, stock: P.stock, imageId: P.imageId, sold }).from(P).where(eq(P.organizationId, org)).orderBy(asc(P.sortOrder), asc(P.createdAt)));
+    const products = await countingEverybody(tx, actor, async () => tx.select({ id: P.id, name: P.name, slug: P.slug, priceCents: P.priceCents, every: P.every, payments: P.payments, live: P.live, listed: P.listed, stock: P.stock, choices: P.choices, imageId: P.imageId, sold }).from(P).where(eq(P.organizationId, org)).orderBy(asc(P.sortOrder), asc(P.createdAt)));
     const coupons = await tx.select({ id: C.id, code: C.code, percent: C.percent, amountCents: C.amountCents, productId: C.productId, maxUses: C.maxUses, endsOn: C.endsOn, active: C.active, used }).from(C).where(eq(C.organizationId, org)).orderBy(desc(C.active), desc(C.createdAt));
     return { shop, products, coupons, currency: o.currency, canCharge: cardAccountFor(o) !== null, chargesTax: o.settings.chargeTax !== false, canEmail: (await emailStatus(org)).connected };
   });
@@ -299,20 +317,28 @@ export const productDetail = (actor: Actor, id: string) =>
 
 // ---- What visitors see ----
 
-/** How many of each are taken by people who are paying right now. */
+/** How many of each are taken by people who are paying right now, by `itemKey`: a small one doesn't take a large one away. */
 export async function heldNow(tx: Tx, organizationId: string, now = new Date()): Promise<Map<string, number>> {
   const rows = await tx.select({ lines: O.lines }).from(O).where(and(eq(O.organizationId, organizationId), eq(O.status, "pending"), gt(O.expiresAt, now)));
   const out = new Map<string, number>();
-  for (const r of rows) for (const l of r.lines) out.set(l.productId, (out.get(l.productId) ?? 0) + l.quantity);
+  for (const r of rows) for (const l of r.lines) {
+    const key = itemKey({ id: l.productId, choice: l.choice });
+    out.set(key, (out.get(key) ?? 0) + l.quantity);
+  }
   return out;
 }
 export const taxOn = (o: Pick<Org, "settings">, p: Pick<Product, "taxable">) => (p.taxable && o.settings.chargeTax !== false ? TAX_RATE_BPS : null);
 
-const shown = (o: Org, p: Product, held: Map<string, number>) => ({
-  id: p.id, slug: p.slug, name: p.name, summary: p.summary, body: p.body, imageId: p.imageId, imageAlt: p.imageAlt ?? "", priceCents: p.priceCents, every: p.every as Every | null, payments: p.payments, taxBps: taxOn(o, p), ships: p.ships,
-  left: p.stock === null ? null : Math.max(0, p.stock - (held.get(p.id) ?? 0)),
-  addon: p.addonId ? { id: p.addonId, text: p.addonText } : null,
-});
+/** What can still be ordered of something, with what's being paid for taken off. */
+export const leftOf = (stock: number | null, taken: number | undefined) => (stock === null ? null : Math.max(0, stock - (taken ?? 0)));
+const shown = (o: Org, p: Product, held: Map<string, number>) => {
+  const choices = p.choices.filter((c) => c.on).map((c) => ({ id: c.id, values: c.values, priceCents: c.priceCents, left: leftOf(c.stock, held.get(itemKey({ id: p.id, choice: c.id }))) }));
+  return {
+    id: p.id, slug: p.slug, name: p.name, summary: p.summary, body: p.body, imageId: p.imageId, imageAlt: p.imageAlt ?? "", priceCents: p.priceCents, every: p.every as Every | null, payments: p.payments, taxBps: taxOn(o, p), ships: p.ships,
+    options: shownOptions(p.options, choices), choices, left: p.options.length ? leftInAll(choices) : leftOf(p.stock, held.get(p.id)),
+    addon: p.addonId ? { id: p.addonId, text: p.addonText } : null,
+  };
+};
 export type ShownProduct = ReturnType<typeof shown>;
 
 export const shopFace = (o: Org) => ({ id: o.id, name: o.name, phone: o.phone, timezone: o.timezone, logoUrl: o.logoData ? `/api/logo/${o.id}` : o.logoUrl });

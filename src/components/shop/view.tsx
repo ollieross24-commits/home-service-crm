@@ -7,16 +7,15 @@ import { pageTokens, type PageStyle } from "@/lib/landing-pages";
 import { formatPhone } from "@/lib/phone";
 import { repeatWords, type Every } from "@/lib/shop";
 import { cn } from "@/lib/utils";
-import { BuyButtons, CartLink } from "./cart";
+import { pricesDiffer, type Option, type ShownChoice } from "@/lib/shop-options";
+import { CartLink, ProductBuy } from "./cart";
 
 export type ShopFaceProps = { title: string; slug: string; intro: string | null; style: PageStyle; live: boolean };
 export type SellerFace = { name: string; phone: string | null; logoUrl: string | null };
-export type ViewProduct = { id: string; slug: string; name: string; summary: string | null; body: string; imageId: string | null; imageAlt: string; priceCents: number; every: Every | null; payments: number | null; taxBps: number | null; ships: boolean; left: number | null };
+export type ViewProduct = { id: string; slug: string; name: string; summary: string | null; body: string; imageId: string | null; imageAlt: string; priceCents: number; every: Every | null; payments: number | null; taxBps: number | null; ships: boolean; left: number | null; options: Option[]; choices: ShownChoice[] };
 
 export const shopWrap = "mx-auto w-full max-w-[1080px] px-5 @3xl:px-8";
 const pic = (id: string) => `/api/page-image/${id}`;
-/** Few enough left that somebody deciding would want to know. */
-const FEW = 10;
 
 /** Sizes follow the width of the box, not the window, so the editor can show it small. */
 export function ShopFrame({ shop, org, shopId, children }: { shop: ShopFaceProps; org: SellerFace; /** Leave out where there's no cart to go to. */ shopId?: string; children: ReactNode }) {
@@ -79,7 +78,10 @@ export function PriceList({ shop, products, currency }: { shop: ShopFaceProps; p
             {p.summary && <p className="mt-2 max-w-[56ch] text-title leading-relaxed text-muted-foreground">{p.summary}</p>}
           </div>
           <div className="text-right">
-            <p className={cn("text-page font-semibold tabular-nums leading-tight @3xl:text-figure", p.left === 0 && "text-muted-foreground")}>{formatMoney(p.priceCents, currency)}</p>
+            <p className={cn("text-page font-semibold tabular-nums leading-tight @3xl:text-figure", p.left === 0 && "text-muted-foreground")}>
+              {pricesDiffer(p) && <span className="text-lead font-normal text-muted-foreground">From </span>}
+              {formatMoney(p.priceCents, currency)}
+            </p>
             {p.every && <p className="mt-0.5 text-lead text-muted-foreground">{repeatWords(p)}</p>}
             {p.left === 0 && <p className="mt-1 text-lead text-muted-foreground">Sold out</p>}
           </div>
@@ -92,7 +94,6 @@ export function PriceList({ shop, products, currency }: { shop: ShopFaceProps; p
 /** One product. The editor draws the same component. */
 export function ProductView({ shop, org, till, product: p, listed, preview }: { shop: ShopFaceProps; org: SellerFace; till: { shopId: string; currency: string; shippingCents: number; terms: string | null }; product: ViewProduct; listed: boolean; preview?: boolean }) {
   const h = HEADLINE[shop.style.type];
-  const extra = [p.every ? (p.payments ? `${formatMoney(p.priceCents * p.payments, till.currency)} in all` : "stop any time") : null, p.taxBps ? "plus tax" : null, p.ships ? (till.shippingCents ? `plus ${formatMoney(till.shippingCents, till.currency)} shipping per order` : "free shipping") : null].filter(Boolean).join(", ");
   // With something to show or read, the price and button sit beside it and stay in view.
   const aside = !!(p.imageId || p.body);
   return (
@@ -101,15 +102,7 @@ export function ProductView({ shop, org, till, product: p, listed, preview }: { 
         <div className={cn(aside && "@3xl:sticky @3xl:top-8 @3xl:order-2 @3xl:self-start")}>
           <h1 className={cn(h.face, "text-balance text-[32px] leading-[1.1] @3xl:text-[42px]", shop.style.type === "sign" && "text-[42px] leading-none @3xl:text-[56px]")}>{p.name}</h1>
           {p.summary && <p className="mt-3 text-heading leading-relaxed text-muted-foreground">{p.summary}</p>}
-          <p className="mt-6 text-[30px] font-semibold tabular-nums leading-none">
-            {formatMoney(p.priceCents, till.currency)}
-            {p.every && <span className="text-heading font-normal text-muted-foreground"> {repeatWords(p)}</span>}
-          </p>
-          {extra && <p className="mt-2 text-lead text-muted-foreground first-letter:uppercase">{extra}</p>}
-          {p.left !== null && p.left > 0 && p.left <= FEW && <p className="mt-2 text-lead font-medium">{p.left} left</p>}
-          <div className="mt-6">
-            <BuyButtons shopId={till.shopId} slug={shop.slug} product={p} browse={listed} preview={preview} />
-          </div>
+          <ProductBuy till={till} slug={shop.slug} product={p} browse={listed} preview={preview} />
         </div>
         {(aside || till.terms) && (
           <div className="min-w-0 space-y-8">

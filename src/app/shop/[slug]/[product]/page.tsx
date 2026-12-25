@@ -34,6 +34,7 @@ export default async function ProductPage({ params }: Props) {
   if (!f) notFound();
   const { product: p, org, shop, till, listed } = f;
   const base = await publicBase(org.id);
+  const amount = (cents: number) => (cents / 100).toFixed(2);
   const about = {
     "@context": "https://schema.org",
     "@type": "Product",
@@ -41,7 +42,7 @@ export default async function ProductPage({ params }: Props) {
     ...(p.summary ? { description: p.summary } : {}),
     ...(p.imageId ? { image: `${base}/api/page-image/${p.imageId}` } : {}),
     // A price without "every month" next to it would mislead somebody in a search result.
-    ...(p.every ? {} : { offers: { "@type": "Offer", price: (p.priceCents / 100).toFixed(2), priceCurrency: till.currency.toUpperCase(), availability: `https://schema.org/${p.left === 0 ? "OutOfStock" : "InStock"}`, url: `${base}/shop/${shop.slug}/${p.slug}`, seller: { "@type": "Organization", name: org.name } } }),
+    ...(p.every ? {} : { offers: { ...(p.choices.length > 1 ? { "@type": "AggregateOffer", lowPrice: amount(p.priceCents), highPrice: amount(Math.max(...p.choices.map((c) => c.priceCents))), offerCount: p.choices.length } : { "@type": "Offer", price: amount(p.priceCents) }), priceCurrency: till.currency.toUpperCase(), availability: `https://schema.org/${p.left === 0 ? "OutOfStock" : "InStock"}`, url: `${base}/shop/${shop.slug}/${p.slug}`, seller: { "@type": "Organization", name: org.name } } }),
   };
   return (
     <div className="[&>div]:min-h-dvh">

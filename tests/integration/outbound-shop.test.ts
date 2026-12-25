@@ -293,6 +293,128 @@ describe("paying", () => {
   });
 });
 
+describe("sizes and colors", () => {
+  const OPTIONS = [{ name: "Size", values: ["Small", "Large"] }, { name: "Color", values: ["Black", "Red"] }];
+  const kind = (id: string, values: string[], price: string, stock = "", o: { was?: string; on?: boolean } = {}) => ({ id, values, price, stock, on: true, ...o });
+  const CHOICES = [kind("smallbk", ["Small", "Black"], "20", "1"), kind("smallrd", ["Small", "Red"], "20", "0"), kind("largebk", ["Large", "Black"], "25", "4"), kind("largerd", ["Large", "Red"], "15", "", { on: false })];
+  const shirt = (a: Agency, o: Partial<ProductInput> = {}) => sell(a, { name: "Shirt", price: "1", options: OPTIONS, choices: CHOICES, ...o });
+  const product = async (id: string) => (await systemDb().select().from(outboundProducts).where(eq(outboundProducts.id, id)))[0];
+  const stocks = async (id: string) => Object.fromEntries((await product(id)).choices.map((c) => [c.id, c.stock]));
+
+  it("are shown with their own price and what's left, and never the ones that aren't for sale", async () => {
+    const a = await agency();
+    const p = await shirt(a);
+    const { slug } = await shopOf(a);
+    expect(await product(p.id)).toMatchObject({ priceCents: 2000, stock: null });
+    const seenBy = (await publicProduct(slug, p.slug))!.product;
+    expect(seenBy).toMatchObject({ priceCents: 2000, left: 5, options: OPTIONS });
+    expect(seenBy.choices).toEqual([
+      { id: "smallbk", values: ["Small", "Black"], priceCents: 2000, left: 1 },
+      { id: "smallrd", values: ["Small", "Red"], priceCents: 2000, left: 0 },
+      { id: "largebk", values: ["Large", "Black"], priceCents: 2500, left: 4 },
+    ]);
+    expect(JSON.stringify(seenBy)).not.toMatch(/largerd|"stock"|"on"/);
+  });
+
+  it("are each ordered at their own price, held on their own, and taken from their own stock", async () => {
+    const a = await agency();
+    const p = await shirt(a, { thanks: "We print on Monday." });
+    const buy = (items: { choice?: string; quantity: number }[], total: number, o: Partial<OrderInput> = {}) => order(a, [], total, { items: items.map((i) => ({ id: p.id, ...i })), ...o });
+    // 20 + 2 × 25 = 70, and 15% tax.
+    await buy([{ choice: "largebk", quantity: 2 }, { choice: "smallbk", quantity: 1 }], 8050);
+    const { orderId } = seen[0];
+    expect((await row(orderId)).lines).toEqual([
+      { productId: p.id, choice: "largebk", name: "Shirt (Large, Black)", unitCents: 2500, quantity: 2, taxBps: 1500 },
+      { productId: p.id, choice: "smallbk", name: "Shirt (Small, Black)", unitCents: 2000, quantity: 1, taxBps: 1500 },
+    ]);
+    // Somebody else can still get a large one, and not the last small one.
+    const { slug } = await shopOf(a);
+    expect((await publicProduct(slug, p.slug))!.product.choices.map((c) => c.left)).toEqual([0, 0, 2]);
+    await expect(buy([{ choice: "smallbk", quantity: 1 }], 2300)).rejects.toThrow("Shirt (Small, Black) is sold out.");
+    await expect(buy([{ choice: "largebk", quantity: 2 }, { choice: "largebk", quantity: 1 }], 8625)).rejects.toThrow("There are only 2 left of Shirt (Large, Black).");
+    expect(await stocks(p.id)).toEqual({ smallbk: 1, smallrd: 0, largebk: 4, largerd: null });
+
+    await pay(orderId, 8050);
+    await pay(orderId, 8050, { ref: "pi_again" });
+    expect(await row(orderId)).toMatchObject({ status: "paid", problem: null });
+    expect(await stocks(p.id)).toEqual({ smallbk: 0, smallrd: 0, largebk: 2, largerd: null });
+    // Two sizes of one product are still one product to hand over, and one to a workflow.
+    expect((await page(orderId)).due).toHaveLength(1);
+    const ev = (await systemDb().select().from(domainEvents).where(eq(domainEvents.organizationId, a.organizationId))).find((e) => e.type === "outbound.order_paid")!;
+    expect((ev.payload as { productIds: string[] }).productIds).toEqual([p.id]);
+    expect(toBuyers()[0].text).toContain("2 × Shirt (Large, Black): $50.00");
+    expect((await shopHome(a.actor)).products[0].sold).toBe(3);
+    await expect(deleteProduct.orThrow(a.actor, { id: p.id })).rejects.toThrow(/Somebody bought this/);
+  });
+
+  it("can't be ordered without picking one, with a made-up one, or at another one's price", async () => {
+    const a = await agency();
+    const p = await shirt(a);
+    const plainOne = await sell(a);
+    const buy = (id: string, choice: string | undefined, total: number) => order(a, [], total, { items: [{ id, choice, quantity: 1 }] });
+    for (const c of [undefined, "madeup1", "largerd"]) await expect(buy(p.id, c, 2300)).rejects.toThrow(/isn't for sale any more/);
+    await expect(buy(plainOne.id, "largebk", 23000)).rejects.toThrow(/isn't for sale any more/);
+    await expect(buy(p.id, "x' or 1=1", 2300)).rejects.toThrow();
+    await expect(buy(p.id, "largebk", 2300)).rejects.toThrow(/total is now \$28\.75/);
+    expect(seen).toHaveLength(0);
+  });
+
+  it("have to be complete before they can be saved", async () => {
+    const a = await agency();
+    const save = (o: Partial<ProductInput>) => saveProduct.orThrow(a.actor, { ...PRODUCT, options: OPTIONS, choices: CHOICES, ...o });
+    await expect(save({ choices: CHOICES.slice(1) })).rejects.toThrow(/don't match/);
+    await expect(save({ choices: [...CHOICES.slice(1), { ...CHOICES[1], id: "another1" }] })).rejects.toThrow(/don't match/);
+    await expect(save({ options: [] })).rejects.toThrow(/Add an option first/);
+    await expect(save({ options: [{ name: "Size", values: ["Small", "small"] }], choices: [kind("aaaaaa", ["Small"], "1"), kind("bbbbbb", ["small"], "1")] })).rejects.toThrow(/same choice twice/);
+    await expect(save({ choices: CHOICES.map((c) => ({ ...c, price: "0.10" })) })).rejects.toThrow(/at least \$0\.50/);
+    await expect(save({ choices: CHOICES.map((c) => ({ ...c, id: "<b>" })) })).rejects.toThrow();
+    // None for sale can be saved, but not put on sale.
+    const off = await save({ choices: CHOICES.map((c) => ({ ...c, on: false })) });
+    await expect(setProductLive.orThrow(a.actor, { id: off.id, live: true })).rejects.toThrow(/Sell at least one/);
+    const p = await shirt(a);
+    await expect(save({ id: p.id, choices: CHOICES.map((c) => ({ ...c, on: false })) })).rejects.toThrow(/Sell at least one/);
+  });
+
+  it("keep what was sold while somebody had the page open", async () => {
+    const a = await agency();
+    const p = await shirt(a);
+    const simple = await sell(a, { stock: "9" });
+    await order(a, [], 5750, { items: [{ id: p.id, choice: "largebk", quantity: 2 }] });
+    await pay(seen[0].orderId, 5750);
+    await order(a, [[simple.id, 2]], 46000);
+    await pay(seen[1].orderId, 46000);
+    // Only the words changed, and one stock that was counted again.
+    const opened = CHOICES.map((c) => ({ ...c, was: c.stock }));
+    const r = await saveProduct.orThrow(a.actor, { ...PRODUCT, id: p.id, name: "Work shirt", options: OPTIONS, choices: opened.map((c) => (c.id === "smallbk" ? { ...c, stock: "12" } : c)) });
+    expect(r.choices).toEqual([{ id: "smallbk", stock: 12 }, { id: "smallrd", stock: 0 }, { id: "largebk", stock: 2 }, { id: "largerd", stock: null }]);
+    expect((await saveProduct.orThrow(a.actor, { ...PRODUCT, id: simple.id, stock: "9", stockWas: "9" })).stock).toBe(7);
+    expect((await saveProduct.orThrow(a.actor, { ...PRODUCT, id: simple.id, stock: "9", stockWas: "7" })).stock).toBe(9);
+    // Back to one kind: the stock is what they typed.
+    expect((await saveProduct.orThrow(a.actor, { ...PRODUCT, id: p.id, stock: "3", stockWas: "" })).stock).toBe(3);
+    expect(await product(p.id)).toMatchObject({ options: [], choices: [], priceCents: 20000 });
+  });
+
+  it("can change while somebody is paying, without losing the order", async () => {
+    const a = await agency();
+    const p = await shirt(a);
+    await order(a, [], 2300, { items: [{ id: p.id, choice: "smallbk", quantity: 1 }] });
+    const large = [{ name: "Size", values: ["Large"] }];
+    await saveProduct.orThrow(a.actor, { ...PRODUCT, id: p.id, options: large, choices: [kind("largebk", ["Large"], "25", "4")] });
+    await pay(seen[0].orderId, 2300);
+    const o = await row(seen[0].orderId);
+    expect(o).toMatchObject({ status: "paid", problem: null });
+    expect(o.lines[0].name).toBe("Shirt (Small, Black)");
+    expect(await stocks(p.id)).toEqual({ largebk: 4 });
+  });
+
+  it("sell the last one of a size to one of two people", async () => {
+    const a = await agency();
+    const p = await shirt(a);
+    const go = () => order(a, [], 2300, { items: [{ id: p.id, choice: "smallbk", quantity: 1 }] });
+    expect((await Promise.allSettled([go(), go()])).map((x) => x.status).sort()).toEqual(["fulfilled", "rejected"]);
+  });
+});
+
 describe("the last one", () => {
   it("goes to one of two people, and comes back when the first one gives up", async () => {
     const a = await agency();

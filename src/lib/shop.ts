@@ -1,5 +1,6 @@
 import { formatInTz } from "./dates";
 import { computeTotals, formatMoney } from "./money";
+import { optionsProblem, type Choice, type Option } from "./shop-options";
 
 /**
  * The shop: what an order comes to, in one place. The order form, the server and the invoice all use this, so the price
@@ -21,7 +22,7 @@ export type Every = "month" | "year";
 export const MAX_PAYMENTS = 60;
 export type Repeat = { every: Every | null; payments: number | null };
 
-export type OrderLine = { productId: string; name: string; unitCents: number; quantity: number; taxBps: number | null; /** Paying for a meeting: the time they picked, and what was said about canceling. */ meeting?: { at: string; terms: string | null }; /** Charged again every month or year, for good or for a number of payments. */ every?: Every; payments?: number | null };
+export type OrderLine = { productId: string; /** Which size or color, when it comes in more than one. The name says it in words. */ choice?: string; name: string; unitCents: number; quantity: number; taxBps: number | null; /** Paying for a meeting: the time they picked, and what was said about canceling. */ meeting?: { at: string; terms: string | null }; /** Charged again every month or year, for good or for a number of payments. */ every?: Every; payments?: number | null };
 export type Coupon = { code: string; percent: number | null; amountCents: number | null; productId: string | null };
 /** Percent or money off. Only off what it's for, and never off the shipping. */
 export function couponOff(lines: OrderLine[], c: Coupon | null): number {
@@ -60,8 +61,10 @@ export function laterWords(l: { totalCents: number; every: Every; payments: numb
 }
 
 /** What stops a product from being sold, in plain words, or null. */
-export function productProblem(p: { name: string; priceCents: number; summary: string | null; body: string; every?: string | null; ships?: boolean }): string | null {
+export function productProblem(p: { name: string; priceCents: number; summary: string | null; body: string; every?: string | null; ships?: boolean; options?: Option[]; choices?: Pick<Choice, "id" | "values" | "on">[] }): string | null {
   if (!p.name.trim()) return "Name it";
+  const kinds = p.options?.length ? optionsProblem(p.options, p.choices ?? []) : null;
+  if (kinds) return kinds;
   if (p.priceCents < MIN_CHARGE) return "The price has to be at least $0.50";
   if (p.every && p.ships) return "Something you send can't be paid every month or year. Untick one of the two";
   if (!p.summary?.trim() && !p.body.trim()) return "Say what they get";
@@ -80,12 +83,12 @@ export const ORDER_STATES = { pending: "Paying", paid: "Paid", left: "Didn't fin
 export type OrderState = keyof typeof ORDER_STATES;
 
 /** What sits in the visitor's own browser until they pay. */
-export type CartItem = { id: string; quantity: number; /** Paid every month or year. There can be one of those in an order. */ repeats?: true };
+export type CartItem = { id: string; /** Which size or color, when it comes in more than one. */ choice?: string; quantity: number; /** Paid every month or year. There can be one of those in an order. */ repeats?: true };
 export function readCart(raw: string | null): CartItem[] {
   try {
     const v: unknown = JSON.parse(raw ?? "[]");
     if (!Array.isArray(v)) return [];
-    return v.flatMap((x: { id?: unknown; quantity?: unknown; repeats?: unknown }) => (typeof x?.id === "string" && Number.isInteger(x.quantity) && Number(x.quantity) > 0 ? [{ id: x.id, quantity: x.repeats === true ? 1 : Math.min(MAX_EACH, Number(x.quantity)), ...(x.repeats === true ? { repeats: true as const } : {}) }] : [])).slice(0, MAX_LINES);
+    return v.flatMap((x: { id?: unknown; choice?: unknown; quantity?: unknown; repeats?: unknown }) => (typeof x?.id === "string" && Number.isInteger(x.quantity) && Number(x.quantity) > 0 ? [{ id: x.id, ...(typeof x.choice === "string" ? { choice: x.choice.slice(0, 20) } : {}), quantity: x.repeats === true ? 1 : Math.min(MAX_EACH, Number(x.quantity)), ...(x.repeats === true ? { repeats: true as const } : {}) }] : [])).slice(0, MAX_LINES);
   } catch {
     return [];
   }

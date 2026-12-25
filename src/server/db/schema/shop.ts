@@ -2,6 +2,7 @@
 import { bigint, boolean, date, index, integer, jsonb, pgTable, text, uniqueIndex, uuid, type AnyPgColumn } from "drizzle-orm/pg-core";
 import type { PageStyle } from "@/lib/landing-pages";
 import type { OrderLine } from "@/lib/shop";
+import type { Choice, Option } from "@/lib/shop-options";
 import { id, timestamps, tstz } from "./_helpers";
 import { user } from "./auth";
 import { outboundBookingTypes, outboundBookings } from "./bookings";
@@ -62,6 +63,10 @@ export const outboundProducts = pgTable(
     ships: boolean("ships").notNull().default(false),
     /** How many are left. Null: as many as people want. */
     stock: integer("stock"),
+    /** What buyers pick, like a size and a color. Empty: there's only one kind. */
+    options: jsonb("options").$type<Option[]>().notNull().default([]),
+    /** Every combination of those, with its own price and stock. The price above is then the lowest one, and the stock above stays empty. */
+    choices: jsonb("choices").$type<Choice[]>().notNull().default([]),
     /** Can be bought. */
     live: boolean("live").notNull().default(false),
     /** Shows in the shop. Off: only people with the link, or on a landing page. */

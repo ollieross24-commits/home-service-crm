@@ -11,6 +11,7 @@ import { formatMoney } from "@/lib/money";
 import { normalizePhone } from "@/lib/phone";
 import { firstNameOf } from "@/lib/outbound";
 import { BACK, HOLD_MINUTES, MAX_CHARGE, MAX_EACH, MAX_LINES, MIN_CHARGE, cleanCode, laterSum, orderSum, withShipping, type Coupon, type Every, type OrderLine } from "@/lib/shop";
+import { choiceName, itemKey } from "@/lib/shop-options";
 import { signId, readSignedId } from "@/server/security/signed";
 import { rateLimit } from "@/server/security/rate-limit";
 import { scheduleEventProcessing } from "@/server/events/schedule";
@@ -31,7 +32,7 @@ import { changeTags } from "./contacts";
 import { agencyQuery, assertAgency, liveAgency, recordActivity, visitorCtx } from "./gate";
 import { intakeProspect, plainName } from "./intake";
 import { payPath } from "./pay-links";
-import { heldNow, shopFace, taxOn, type Product } from "./shop";
+import { heldNow, leftOf, shopFace, taxOn, type Product } from "./shop";
 
 /**
  * Buying something. An order waits until Stripe itself says it was paid; only then does it get a number, an invoice, a
@@ -88,7 +89,7 @@ const place = z
 export const buyerEmail = z.string().trim().toLowerCase().max(200).pipe(z.email("Enter a full email address, like name@business.com"));
 const orderInput = z.object({
   shopId: z.uuid(),
-  items: z.array(z.object({ id: z.uuid(), quantity: z.number().int().min(1).max(MAX_EACH) })).min(1, "Pick something first").max(MAX_LINES),
+  items: z.array(z.object({ id: z.uuid(), choice: z.string().regex(/^[a-z0-9]{6,20}$/).optional(), quantity: z.number().int().min(1).max(MAX_EACH) })).min(1, "Pick something first").max(MAX_LINES),
   coupon: z.string().max(60).default(""),
   name: z.string().trim().min(2, "Enter your name").max(80),
   email: buyerEmail,
@@ -129,26 +130,27 @@ export async function startOrder(raw: OrderInput, affiliate: string | null = nul
   const { org, order, acct } = await withSystemTenant({ organizationId: shop.organizationId, userId: null }, async (tx) => {
     const org = await liveAgency(tx, shop.organizationId);
     if (!org) throw notFound("Shop");
-    const want = new Map<string, number>();
-    for (const i of v.items) want.set(i.id, Math.min(MAX_EACH, (want.get(i.id) ?? 0) + i.quantity));
+    // By product and, when it comes in more than one kind, which one. In the order they picked them.
+    const want = new Map<string, { id: string; choice?: string; quantity: number }>();
+    for (const i of v.items) want.set(itemKey(i), { id: i.id, choice: i.choice, quantity: Math.min(MAX_EACH, (want.get(itemKey(i))?.quantity ?? 0) + i.quantity) });
+    const ids = [...new Set([...want.values()].map((w) => w.id))];
     // Locked in the same order every time, so two people after the last one are served one after the other.
-    const rows = await tx.select().from(P).where(and(eq(P.organizationId, org.id), eq(P.live, true), inArray(P.id, [...want.keys()]))).orderBy(asc(P.id)).for("update");
-    if (rows.length !== want.size) throw conflict("Something you picked isn't for sale any more. Take another look at your order.");
-    // One of those at a time, so there's one thing to stop and one card to change.
-    const repeating = rows.filter((p) => p.every);
-    if (repeating.length > 1) throw conflict("You can only start one monthly or yearly payment at a time. Take one out, and order it after this one.");
-    for (const p of repeating) want.set(p.id, 1);
-    const held = await heldNow(tx, org.id, now);
-    for (const p of rows) {
-      if (p.stock === null) continue;
-      const left = Math.max(0, p.stock - (held.get(p.id) ?? 0));
-      if (left < want.get(p.id)!) throw conflict(left ? `There ${left === 1 ? "is" : "are"} only ${left} left of ${p.name}.` : `${p.name} is sold out.`);
-    }
-    // In the order they picked them.
-    const lines: OrderLine[] = [...want].map(([id, quantity]) => {
-      const p = rows.find((x) => x.id === id)!;
-      return { productId: id, name: p.name, unitCents: p.priceCents, quantity, taxBps: taxOn(org, p), ...(p.every ? { every: p.every as Every, payments: p.payments } : {}) };
+    const rows = await tx.select().from(P).where(and(eq(P.organizationId, org.id), eq(P.live, true), inArray(P.id, ids))).orderBy(asc(P.id)).for("update");
+    const picks = [...want.values()].map((w) => {
+      const p = rows.find((x) => x.id === w.id);
+      const kind = p?.choices.find((c) => c.id === w.choice && c.on);
+      // One that comes in sizes needs a size, and one that doesn't can't have one.
+      if (!p || (p.options.length ? !kind : w.choice)) throw conflict("Something you picked isn't for sale any more. Take another look at your order.");
+      return { p, choice: kind?.id, quantity: p.every ? 1 : w.quantity, name: kind ? choiceName(p.name, kind.values) : p.name, unitCents: kind ? kind.priceCents : p.priceCents, stock: kind ? kind.stock : p.stock };
     });
+    // One of those at a time, so there's one thing to stop and one card to change.
+    if (picks.filter((x) => x.p.every).length > 1) throw conflict("You can only start one monthly or yearly payment at a time. Take one out, and order it after this one.");
+    const held = await heldNow(tx, org.id, now);
+    for (const x of picks) {
+      const left = leftOf(x.stock, held.get(itemKey({ id: x.p.id, choice: x.choice })));
+      if (left !== null && left < x.quantity) throw conflict(left ? `There ${left === 1 ? "is" : "are"} only ${left} left of ${x.name}.` : `${x.name} is sold out.`);
+    }
+    const lines: OrderLine[] = picks.map(({ p, choice, name, unitCents, quantity }) => ({ productId: p.id, ...(choice ? { choice } : {}), name, unitCents, quantity, taxBps: taxOn(org, p), ...(p.every ? { every: p.every as Every, payments: p.payments } : {}) }));
     const ships = rows.some((p) => p.ships);
     if (ships && !v.shipTo) throw invalid("Enter the address to send it to", { line1: ["Enter the address to send it to"] });
     const coupon = v.coupon.trim() ? await usableCoupon(tx, org, v.coupon, now) : null;
@@ -311,14 +313,21 @@ async function finish(orderId: string, ev: Paid | null, at: Date, sub: Subscript
     const invoice = ev && o.totalCents > 0 ? await bill(ctx, o, number, ev) : null;
 
     // What's left of each, and what the buyer is due.
-    const ids = o.lines.map((l) => l.productId);
+    const ids = [...new Set(o.lines.map((l) => l.productId))];
     const products = await tx.select().from(P).where(and(eq(P.organizationId, org.id), inArray(P.id, ids))).orderBy(asc(P.id)).for("update");
     const short: string[] = [];
     for (const l of o.lines) {
       const p = products.find((x) => x.id === l.productId);
-      if (!p || p.stock === null) continue;
-      if (p.stock < l.quantity) short.push(p.name);
-      await tx.update(P).set({ stock: Math.max(0, p.stock - l.quantity) }).where(eq(P.id, p.id));
+      const kind = l.choice ? p?.choices.find((c) => c.id === l.choice) : undefined;
+      // A size that was taken away since has no stock to keep.
+      const had = l.choice ? kind?.stock ?? null : p?.stock ?? null;
+      if (!p || had === null) continue;
+      if (had < l.quantity) short.push(l.name);
+      const stock = Math.max(0, had - l.quantity);
+      // Kept up to date here too, because the next line can be another size of the same product.
+      if (kind) p.choices = p.choices.map((c) => (c.id === kind.id ? { ...c, stock } : c));
+      else p.stock = stock;
+      await tx.update(P).set(kind ? { choices: p.choices } : { stock }).where(eq(P.id, p.id));
     }
 
     let [who] = o.prospectId ? await tx.select().from(outboundProspects).where(and(eq(outboundProspects.id, o.prospectId), eq(outboundProspects.organizationId, org.id))).for("update") : [];
@@ -501,7 +510,7 @@ export async function sweepOrders(now = new Date()): Promise<number> {
       if (o.requestId && !(await tx.select({ id: A.id }).from(A).where(and(eq(A.id, o.requestId), eq(A.organizationId, x.org), eq(A.status, "open")))).length) return;
       const ctx = visitorCtx(tx, x.org);
       await recordActivity(tx, ctx.actor, o.prospectId, { kind: "order", title: `Started to pay for ${itemsText(o.lines)}, didn't finish`.slice(0, 200), detail: formatMoney(o.totalCents, o.currency), link: `/outbound/shop/orders/${o.id}` });
-      await ctx.emit({ type: "outbound.order_left", entityType: "outbound_prospect", entityId: o.prospectId, payload: { prospectId: o.prospectId, orderId: o.id, productIds: o.requestId ? [] : o.lines.filter((l) => !l.meeting).map((l) => l.productId) } });
+      await ctx.emit({ type: "outbound.order_left", entityType: "outbound_prospect", entityId: o.prospectId, payload: { prospectId: o.prospectId, orderId: o.id, productIds: o.requestId ? [] : [...new Set(o.lines.filter((l) => !l.meeting).map((l) => l.productId))] } });
     }).catch((e) => console.error("order sweep", e));
   if (n) scheduleEventProcessing();
   return n;
@@ -540,8 +549,9 @@ export async function publicOrder(token: string) {
   const [mail] = await db.select({ status: outboundEmails.status }).from(outboundEmails).where(and(eq(outboundEmails.organizationId, org.id), eq(outboundEmails.entityType, "outbound_order"), eq(outboundEmails.entityId, o.id))).orderBy(desc(outboundEmails.createdAt)).limit(1);
   base.receipt = !mail || !["not_sent", "failed", "bounced"].includes(mail.status);
   const products = await db.select().from(P).where(and(eq(P.organizationId, org.id), inArray(P.id, o.lines.map((l) => l.productId))));
-  for (const l of o.lines) {
-    const p = products.find((x) => x.id === l.productId);
+  // Once per product, however many sizes of it they took.
+  for (const id of new Set(o.lines.map((l) => l.productId))) {
+    const p = products.find((x) => x.id === id);
     if (p) base.due.push(await whatsDue(db, org, o, p));
   }
   base.due = base.due.filter((d) => d.thanks || d.link || d.course || d.booking);
