@@ -80,6 +80,24 @@ export const outboundPageDays = pgTable(
   (t) => [primaryKey({ columns: [t.pageId, t.day] })],
 );
 
+/**
+ * The same visits by where people came from and whether they were on a phone, and how many started the form. Only
+ * counts, never a row for a person.
+ */
+export const outboundPageSources = pgTable(
+  "outbound_page_sources",
+  {
+    organizationId: org(),
+    pageId: uuid("page_id").notNull().references(() => outboundPages.id, { onDelete: "cascade" }),
+    day: date("day").notNull(),
+    source: text("source").notNull(),
+    phone: boolean("phone").notNull(),
+    views: integer("views").notNull().default(0),
+    starts: integer("starts").notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.pageId, t.day, t.source, t.phone] })],
+);
+
 /** One filled-in form. */
 export const outboundSubmissions = pgTable(
   "outbound_submissions",
@@ -91,6 +109,9 @@ export const outboundSubmissions = pgTable(
     answers: jsonb("answers").$type<{ label: string; answer: string }[]>().notNull(),
     /** Which ad or link brought them: utm_source and friends. */
     from: jsonb("came_from").$type<{ source?: string; medium?: string; campaign?: string }>().notNull().default({}),
+    /** Where they came from in the same words as the visits, so the two can be put side by side. */
+    via: text("via"),
+    phone: boolean("phone"),
     isNew: boolean("is_new").notNull().default(true),
     /** Which version they saw, while two were being compared. */
     testId: uuid("test_id").references(() => outboundPageTests.id, { onDelete: "set null" }),

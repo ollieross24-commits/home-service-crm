@@ -121,7 +121,7 @@ export default async function OutboundReportsPage({ searchParams }: { searchPara
         {r.pages.length > 0 && (
           <Card>
             <CardHeader title="Pages and forms" />
-            <Numbers head={["Page", "Visits", "Filled in", "Rate"]} rows={r.pages.map((p) => ({ key: p.id, href: `/outbound/pages/${p.id}`, cells: [p.name, p.views, p.answers, p.views ? pct(Math.min(p.answers, p.views), p.views) : "–"] }))} />
+            <Numbers head={["Page", "Visits", "Filled in", "Rate"]} rows={r.pages.map((p) => ({ key: p.id, href: `/outbound/pages/${p.id}/numbers`, cells: [p.name, p.views, p.answers, p.views ? pct(Math.min(p.answers, p.views), p.views) : "–"] }))} />
           </Card>
         )}
         <MailCard every={every} email={actor.userEmail ?? "you"} connected={mail.connected} />

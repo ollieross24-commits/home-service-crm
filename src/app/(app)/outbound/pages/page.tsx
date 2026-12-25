@@ -55,7 +55,11 @@ export default async function PagesPage() {
                         </Link>
                         <p className="text-[12.5px] text-muted-foreground">{p.kind === "form" ? "Form for your site" : `${address.site?.connected ? "/" : "/l/"}${p.slug}`}</p>
                       </TD>
-                      <TD className="text-right tabular-nums">{p.views}</TD>
+                      <TD className="text-right tabular-nums">
+                        <Link href={`/outbound/pages/${p.id}/numbers`} className="underline decoration-border-strong underline-offset-4 hover:decoration-foreground" aria-label={`${p.views} visits to ${p.name}. See its numbers`}>
+                          {p.views.toLocaleString("en-CA")}
+                        </Link>
+                      </TD>
                       <TD className="text-right tabular-nums">{p.sentIn}</TD>
                       <TD className="text-right tabular-nums">{p.views ? `${Math.min(100, Math.round((p.sentIn / p.views) * 100))}%` : "–"}</TD>
                       <TD className="text-right">

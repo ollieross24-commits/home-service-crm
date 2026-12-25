@@ -8,12 +8,13 @@ import { BookingFlow } from "@/app/b/[slug]/booking-flow";
 import { MetaPixel } from "@/app/f/[publicId]/meta-pixel";
 import { PageView } from "@/components/landing/page-view";
 import { publicBookingPage } from "@/server/domain/outbound/bookings";
+import { onPhone, sourceOf } from "@/lib/page-numbers";
 import { countView, publicPage } from "@/server/domain/outbound/pages";
 import { ownAddress } from "@/server/own-address";
 import { clientIp } from "@/server/security/rate-limit";
 import { ROBOT, isVisit } from "@/server/visits";
 
-type Props = { params: Promise<{ slug: string }> };
+type Props = { params: Promise<{ slug: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> };
 /** One read for the title and the page, so both come from the same version. */
 const load = cache(async (slug: string) => {
   const h = await headers();
@@ -37,10 +38,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 // Unlike the app, a public page can be zoomed.
 export const viewport: Viewport = { width: "device-width", initialScale: 1, maximumScale: 5, userScalable: true };
 
-export default async function LandingPage({ params }: Props) {
+export default async function LandingPage({ params, searchParams }: Props) {
   const p = await load((await params).slug);
   if (!p) notFound();
-  if (isVisit(await headers())) after(() => countView(p.id, p.org.id, p.org.timezone, p.test).catch((e) => console.error(e)));
+  const h = await headers();
+  if (isVisit(h)) {
+    const search = new URLSearchParams(Object.entries(await searchParams).flatMap(([k, v]) => (typeof v === "string" ? [[k, v]] : [])));
+    const seen = { source: sourceOf(search, h.get("referer"), h.get("host") ?? ""), phone: onPhone(h.get("user-agent")) };
+    after(() => countView(p.id, p.org.id, p.org.timezone, p.test, seen).catch((e) => console.error(e)));
+  }
   const books = Object.fromEntries(await Promise.all(Object.entries(p.books).map(async ([id, slug]) => [id, await publicBookingPage(slug)] as const)));
   return (
     <div className="min-h-dvh [&>div]:min-h-dvh">

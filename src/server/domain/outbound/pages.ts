@@ -7,6 +7,7 @@ import { systemDb, withSystemTenant, type Tx } from "@/server/db/client";
 import { scheduleEventProcessing } from "@/server/events/schedule";
 import { signBrief } from "@/server/security/signed";
 import { RECORD_KINDS, answerProblem, askedFields, blockInput, fillBlocks, formInput, overCountdowns, pageProblem, pointsFor, sendsOn, showsForm, styleInput, type Block, type PageForm } from "@/lib/landing-pages";
+import { cleanSource } from "@/lib/page-numbers";
 import { normalizePhone } from "@/lib/phone";
 import { fillSaved, savedIn, type Saved } from "@/lib/saved-details";
 import type { Side } from "@/lib/split-test";
@@ -18,6 +19,7 @@ import { notifyAboutProspect } from "../notifications";
 import { agencyQuery, assertAgency, assertList, assertMember, liveAgency, recordActivity, visitorCtx } from "./gate";
 import { changeScore, changeTags, cleanTag, fieldsIn } from "./contacts";
 import { intakeProspect, plainName } from "./intake";
+import { countSource, type Seen } from "./page-numbers";
 import { publicSaved, savedOf } from "./saved";
 import { assertPictures } from "./pictures";
 import { productsForPage } from "./shop";
@@ -277,10 +279,17 @@ export async function publicPage(slug: string, visitor: string | null = null) {
 }
 export type PublicPage = NonNullable<Awaited<ReturnType<typeof publicPage>>>;
 
-export async function countView(pageId: string, organizationId: string, timezone: string, test: { id: string; side: Side } | null = null) {
+const today = (timezone: string) => new Intl.DateTimeFormat("en-CA", { timeZone: timezone }).format(new Date());
+export async function countView(pageId: string, organizationId: string, timezone: string, test: { id: string; side: Side } | null = null, seen: Seen | null = null) {
   if (test) await systemDb().update(T).set(test.side === "a" ? { viewsA: sql`${T.viewsA} + 1` } : { viewsB: sql`${T.viewsB} + 1` }).where(and(eq(T.id, test.id), isNull(T.endedAt)));
-  const day = new Intl.DateTimeFormat("en-CA", { timeZone: timezone }).format(new Date());
+  const day = today(timezone);
   await systemDb().insert(outboundPageDays).values({ organizationId, pageId, day, views: 1 }).onConflictDoUpdate({ target: [outboundPageDays.pageId, outboundPageDays.day], set: { views: sql`${outboundPageDays.views} + 1` } });
+  if (seen) await countSource({ id: pageId, organizationId, day }, seen, "views");
+}
+/** Somebody answered the first question. Whatever they typed stays with them until they send it. */
+export async function formStarted(slug: string, seen: Seen) {
+  const f = await formAt(slug);
+  if (f && (f.page.kind === "form" || showsForm(f.words.blocks))) await countSource({ id: f.page.id, organizationId: f.org.id, day: today(f.org.timezone) }, seen, "starts");
 }
 
 const tidy = (v: unknown) => plainName(typeof v === "string" ? v : "", 60) || undefined;
@@ -289,6 +298,8 @@ const submitInput = z.object({
   agreed: z.boolean().default(false),
   timezone: z.string().max(60).optional(),
   from: z.object({ source: z.unknown().transform(tidy), medium: z.unknown().transform(tidy), campaign: z.unknown().transform(tidy) }).partial().default({}),
+  /** The same as `from`, in the words the visits are counted under. */
+  via: z.unknown().optional().transform((v) => cleanSource(v) || null),
 });
 
 export type AfterForm = { thanks: { title: string; body: string } } | { go: string };
@@ -313,7 +324,7 @@ async function formAt(slug: string) {
 }
 
 /** Somebody sent in a form. */
-export async function submitPage(slug: string, raw: z.input<typeof submitInput>, affiliate: string | null = null): Promise<AfterForm> {
+export async function submitPage(slug: string, raw: z.input<typeof submitInput>, affiliate: string | null = null, phone: boolean | null = null): Promise<AfterForm> {
   const v = submitInput.parse(raw);
   const f = await formAt(slug);
   if (!f || (f.page.kind === "page" && !showsForm(f.words.blocks))) throw notFound("Page");
@@ -372,7 +383,7 @@ export async function submitPage(slug: string, raw: z.input<typeof submitInput>,
       const change = points - (before?.points ?? 0);
       if (change) await changeScore(ctx, p.id, change);
     }
-    const [s] = await tx.insert(S).values({ organizationId: org.id, pageId: page.id, prospectId: p.id, answers, points, from: JSON.parse(JSON.stringify(v.from)), isNew, ...(test ?? {}) }).returning({ id: S.id });
+    const [s] = await tx.insert(S).values({ organizationId: org.id, pageId: page.id, prospectId: p.id, answers, points, from: JSON.parse(JSON.stringify(v.from)), via: v.via, phone, isNew, ...(test ?? {}) }).returning({ id: S.id });
     await recordActivity(tx, { organizationId: org.id, userId: null }, p.id, { kind: "form", title: `Filled in ${page.name}`, detail: [...answers.map((a) => `${a.label}: ${a.answer}`), ...(points === null ? [] : [`Points: ${points}`])].join("\n"), link: `/outbound/pages/${page.id}` });
     await ctx.emit({ type: "outbound.form", entityType: "outbound_prospect", entityId: p.id, payload: { formId: page.id, submissionId: s.id } });
     const [next] = goesOn && page.form.after === "page" && page.form.nextPageId ? await tx.select({ slug: G.slug }).from(G).where(and(eq(G.id, page.form.nextPageId), eq(G.organizationId, org.id), eq(G.live, true))) : [];

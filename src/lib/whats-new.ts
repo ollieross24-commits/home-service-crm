@@ -20,6 +20,20 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-page-numbers",
+    date: "2026-12-25",
+    title: "See where your page visitors come from",
+    summary: "Each landing page and form now shows who sends you people, and how far they get.",
+    items: [
+      "Press the visits next to a page to see Google, Facebook, your ads, your flyer and the rest, with how many filled in the form.",
+      "Follow people from visit to form, meeting and client, so you know which step to fix.",
+      "Compare phones with computers, and get a note when the form is hard to fill in on a phone.",
+      "Make a link for one flyer, truck or ad, and its visits show under that name.",
+      "Sources are counted from now on. Older visits only show in the total.",
+    ],
+    href: "/outbound/pages",
+  },
+  {
     id: "2026-12-picture-library",
     date: "2026-12-25",
     title: "All your pictures in one place",
