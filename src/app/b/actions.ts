@@ -3,6 +3,7 @@ import { bookPublic, guestCancel, guestMove, isTaken, moveSlots, publicPlaces } 
 import { bookAndPay } from "@/server/domain/outbound/orders";
 import { safeAction } from "@/server/actions/run";
 import { DomainError, precondition } from "@/server/domain/_core/errors";
+import { visitorBase } from "@/server/visitor-address";
 import { viaCode } from "@/server/security/affiliate-cookie";
 import { clientIp, rateLimit } from "@/server/security/rate-limit";
 import { revalidatePath } from "next/cache";
@@ -35,7 +36,7 @@ export async function bookAction(slug: string, v: Guest & { site?: string; /** W
     if (paying && !(await rateLimit(`book:hold:${await ip()}`, 6, 3600))) throw precondition("That's a lot of tries. Try again in an hour, or call us.");
     try {
       const via = await viaCode();
-      return { ok: true, at: Date.now(), data: paying ? await bookAndPay(String(slug), v, v.total!, via) : await bookPublic(String(slug), v, via) };
+      return { ok: true, at: Date.now(), data: paying ? await bookAndPay(String(slug), v, v.total!, via, new Date(), await visitorBase()) : await bookPublic(String(slug), v, via) };
     } catch (e) {
       if (isTaken(e)) return { ok: false, at: Date.now(), message: (e as Error).message, data: { taken: true } };
       if (e instanceof DomainError && e.code === "CONFLICT") return { ok: false, at: Date.now(), message: e.message, data: { stale: true } };

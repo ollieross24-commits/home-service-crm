@@ -6,6 +6,7 @@ import { generateDueVisitJobs, processRenewals } from "@/server/domain/plans";
 import { sendRevisitReminders } from "@/server/domain/canvassing";
 import { syncCommissions } from "@/server/domain/affiliates/sync";
 import { processEvents } from "@/server/events/processor";
+import { recheckSites } from "@/server/domain/outbound/sites";
 import { recordMrrSnapshot } from "@/server/domain/platform/revenue";
 import { pruneForecasts } from "@/server/integrations/weather";
 import { sweepRateLimits } from "@/server/security/rate-limit";
@@ -36,6 +37,8 @@ export async function GET(req: Request) {
     () => "pruned",
     (e) => ({ error: e instanceof Error ? e.message : String(e) }),
   );
+  // Whether the agency's own web address still leads here.
+  const sites = await recheckSites().catch((e) => ({ error: e instanceof Error ? e.message : String(e) }));
   const limits = await sweepRateLimits().catch((e) => ({ error: e instanceof Error ? e.message : String(e) }));
-  return NextResponse.json({ results, events, mrr, affiliates, weather, limits });
+  return NextResponse.json({ results, events, mrr, affiliates, weather, sites, limits });
 }

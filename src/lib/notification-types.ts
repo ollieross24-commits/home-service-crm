@@ -19,6 +19,7 @@ export const NOTIFICATION_TYPES: NotificationType[] = [
   { key: "course.finished", label: "Someone finishes a course", group: "Sales", perm: ["leads.view"] },
   { key: "course.talk", label: "Someone writes in a course's discussion", group: "Sales", perm: ["leads.edit"], defaultEmail: true },
   { key: "affiliate.news", label: "Someone asks to be an affiliate, or changes how they get paid", group: "Sales", perm: ["settings.billing"], defaultEmail: true },
+  { key: "outbound.site", label: "The web address of my pages stops working", group: "Sales", perm: ["settings.manage"], defaultEmail: true },
   { key: "outbound.order", label: "Somebody buys from my shop", group: "Sales", perm: ["leads.view"], defaultEmail: true },
   { key: "canvass.territory", label: "I'm given a canvassing territory", group: "Sales", perm: ["canvassing.view"] },
   { key: "canvass.revisit", label: "A door I said I'd come back to is coming up", group: "Sales", perm: ["canvassing.view"], defaultEmail: true },

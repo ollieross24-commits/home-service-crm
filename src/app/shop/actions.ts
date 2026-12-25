@@ -2,6 +2,7 @@
 import { safeAction } from "@/server/actions/run";
 import { cartProducts, checkCoupon, startOrder, type OrderInput } from "@/server/domain/outbound";
 import { invalid, precondition } from "@/server/domain/_core/errors";
+import { visitorBase } from "@/server/visitor-address";
 import { viaCode } from "@/server/security/affiliate-cookie";
 import { clientIp, rateLimit } from "@/server/security/rate-limit";
 import type { ActionState } from "@/lib/action-state";
@@ -15,7 +16,7 @@ export async function startOrderAction(v: OrderInput & { site?: string }): Promi
     // Only a robot fills in the hidden box.
     if (v?.site) throw invalid("That didn't go through. Try again.");
     if (!(await rateLimit(`order:${await from()}`, 12, 3600)) || !(await rateLimit(`order:all:${String(v?.shopId).slice(0, 40)}`, 200, 3600))) throw busy();
-    return { ok: true, at: Date.now(), data: await startOrder(v, await viaCode()) };
+    return { ok: true, at: Date.now(), data: await startOrder(v, await viaCode(), new Date(), await visitorBase()) };
   });
 }
 

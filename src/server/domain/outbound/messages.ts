@@ -27,6 +27,7 @@ import { mailKey, mailStopped, peopleTexted, personByPhone } from "./people";
 import { answered, stoppedBy, theyWrote } from "./waiting";
 import { savedOf } from "./saved";
 import { reportLink } from "./site-checks";
+import { publicBase } from "@/server/own-address";
 import { threadHeaders } from "./replies";
 
 /**
@@ -163,12 +164,14 @@ export async function varsFor(tx: Tx, org: Org, p: Prospect, userId: string | nu
   const [me] = userId ? await tx.select({ name: user.name }).from(user).where(eq(user.id, userId)) : [];
   const links = await tx.select({ key: outboundLinks.key, code: outboundLinks.code }).from(outboundLinks).where(eq(outboundLinks.organizationId, org.id));
   const books = await tx.select({ key: outboundBookingTypes.key, slug: outboundBookingTypes.slug }).from(outboundBookingTypes).where(and(eq(outboundBookingTypes.organizationId, org.id), eq(outboundBookingTypes.active, true)));
+  // Booking pages are on the business's own address when it has one. Links that count and stop links stay on Squall's, so they outlive it.
+  const base = books.length && tagsUsed(words).some((t) => t.startsWith("book.")) ? await publicBase(org.id) : appUrl();
   const m = messageId === "preview" ? "" : `?m=${shortId(messageId)}`;
   // Only the courses this message names, because filling one in gives the person a place in it.
   const taught = await courseVars(tx, org, p, tagsUsed(words).flatMap((t) => (t.startsWith("course.") ? [t.slice(7)] : [])), messageId === "preview");
   const report = tagsUsed(words).includes("website_report") ? await reportLink(tx, p) : null;
   const saved = tagsUsed(words).some((t) => t.startsWith("saved.")) ? savedVars(await savedOf(tx, org.id)) : {};
-  return { ...taught, ...saved, website_report: report, ...prospectVars(p, { name: me?.name ?? null, company: org.name, phone: org.phone }), ...Object.fromEntries(links.map((l) => [`link.${l.key}`, `${appUrl()}/go/${l.code}${m}`])), ...Object.fromEntries(books.map((b) => [`book.${b.key}`, `${appUrl()}/b/${b.slug}?p=${signId("book", p.id)}`])) };
+  return { ...taught, ...saved, website_report: report, ...prospectVars(p, { name: me?.name ?? null, company: org.name, phone: org.phone }), ...Object.fromEntries(links.map((l) => [`link.${l.key}`, `${appUrl()}/go/${l.code}${m}`])), ...Object.fromEntries(books.map((b) => [`book.${b.key}`, `${base}/b/${b.slug}?p=${signId("book", p.id)}`])) };
 }
 
 /** Goes by address, not by record: a prospect can be merged, or get another main contact, after the email went out. */

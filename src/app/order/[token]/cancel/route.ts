@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { appUrl } from "@/lib/app-url";
+import { visitorBase } from "@/server/visitor-address";
 import { BACK } from "@/lib/shop";
 import { leaveOrder } from "@/server/domain/outbound/orders";
 
@@ -10,5 +10,5 @@ export async function GET(req: Request, { params }: { params: Promise<{ token: s
   const left = await leaveOrder(token).catch((e) => (console.error(e), false));
   // Nowhere to go back to, or it may have been paid after all: their order page knows.
   const path = left && BACK.test(to) ? to : `/order/${encodeURIComponent(token)}`;
-  return NextResponse.redirect(`${appUrl()}${path}`, { status: 303, headers: { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } });
+  return NextResponse.redirect(`${await visitorBase()}${path}`, { status: 303, headers: { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } });
 }

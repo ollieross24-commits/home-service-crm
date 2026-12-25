@@ -4,9 +4,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BlogFrame, LeadPost, PostList, blogWrap } from "@/components/blog/view";
 import { HEADLINE } from "@/components/landing/fonts";
-import { appUrl } from "@/lib/app-url";
 import { cn } from "@/lib/utils";
 import { publicBlog } from "@/server/domain/outbound/blog";
+import { publicBase } from "@/server/own-address";
 
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ topic?: string | string[]; page?: string | string[] }> };
 const load = cache((slug: string, topic: string | undefined, page: number) => publicBlog(slug, { topic, page }));
@@ -24,9 +24,10 @@ export async function generateMetadata(p: Props): Promise<Metadata> {
   if (!b) return { title: "Page not found", robots: { index: false } };
   const title = b.topic ? `${b.topic} | ${b.blog.title}` : b.blog.title;
   const description = b.blog.intro ?? undefined;
-  const home = `${appUrl()}/blog/${b.blog.slug}`;
+  const base = await publicBase(b.org.id);
+  const home = `${base}/blog/${b.blog.slug}`;
   // One topic is part of the whole list, so search engines are sent to the list and to the posts themselves.
-  return { title: { absolute: title }, description, robots: { index: !b.topic, follow: true }, alternates: { canonical: `${appUrl()}${at(b.blog.slug, b.topic, b.page)}`, types: { "application/rss+xml": `${home}/feed.xml` } }, openGraph: { title, description, siteName: b.org.name, type: "website" } };
+  return { title: { absolute: title }, description, robots: { index: !b.topic, follow: true }, alternates: { canonical: `${base}${at(b.blog.slug, b.topic, b.page)}`, types: { "application/rss+xml": `${home}/feed.xml` } }, openGraph: { title, description, siteName: b.org.name, type: "website" } };
 }
 
 // Unlike the app, a public page can be zoomed.

@@ -5,6 +5,7 @@ import { centsToInput, formatMoney } from "@/lib/money";
 import { connectedHosts, isGroupSlot, listBookingTypes, listBookings, listOwners, myCalendars } from "@/server/domain/outbound";
 import { can } from "@/server/domain/_core/actor";
 import { appUrl } from "@/lib/app-url";
+import { publicBase } from "@/server/own-address";
 import { andList } from "@/lib/utils";
 import { requireOutboundPage } from "../gate";
 import { BookingsView } from "./bookings-view";
@@ -24,6 +25,7 @@ export default async function BookingsPage() {
   return (
     <BookingsView
       base={appUrl()}
+      shown={await publicBase(actor.organizationId)}
       money={{ currency: org.currency, canCharge: cardAccountFor(org) !== null, chargesTax: org.settings.chargeTax !== false }}
       me={actor.userId!}
       tz={actor.timezone}

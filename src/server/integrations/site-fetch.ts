@@ -105,7 +105,7 @@ export function get(url: string, deps: Deps, signal: AbortSignal, ask: { agent?:
 }
 
 const CERT = /CERT|SSL|TLS|SELF_SIGNED|UNABLE_TO|ALTNAME|EPROTO/;
-function reason(e: unknown): string {
+export function reason(e: unknown): string {
   const err = e as { code?: string; name?: string; cause?: { code?: string } };
   const code = String(err?.code ?? err?.cause?.code ?? "");
   if (e instanceof Refused) return "That address doesn't lead to a public website.";

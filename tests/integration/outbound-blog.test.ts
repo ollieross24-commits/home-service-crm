@@ -68,14 +68,14 @@ describe("the blog", () => {
     const p = await post(a, { topic: "Calls" }, null);
     const { slug } = await blogOf(a);
     for (const f of [publicBlog(slug), publicPost(slug, p.slug), blogFeed(slug), blogSitemap(slug)]) expect(await f).toBeNull();
-    expect(await liveBlogs()).not.toContain(slug);
+    expect((await liveBlogs()).map((b) => b.slug)).not.toContain(slug);
     // Another one is out. The draft still can't be found, not even by its address.
     const b = await post(a, { title: "Second & <last>", body: "Hello there.", topic: "Calls" });
     expect(await publicPost(slug, p.slug)).toBeNull();
     const seen = await publicBlog(slug);
     expect(seen!.posts.map((x) => x.title)).toEqual(["Second & <last>"]);
     expect(JSON.stringify([seen, await publicPost(slug, b.slug), await blogFeed(slug), await blogSitemap(slug)])).not.toMatch(/How many calls|how-many-calls/);
-    expect(await liveBlogs()).toContain(slug);
+    expect((await liveBlogs()).map((b) => b.slug)).toContain(slug);
     expect(await blogFeed(slug)).toContain("<title>Second &amp; &lt;last&gt;</title>");
     await publishPost.orThrow(a.actor, { id: p.id, at: "now" });
     expect((await publicPost(slug, b.slug))).toMatchObject({ moved: null, post: { author: "Ann Author" }, more: [{ slug: p.slug }] });
@@ -200,7 +200,7 @@ describe("the blog", () => {
     expect(await publicBlog(slug)).toBeNull();
     expect(await publicPost(slug, p.slug)).toBeNull();
     expect(await blogFeed(slug)).toBeNull();
-    expect(await liveBlogs()).not.toContain(slug);
+    expect((await liveBlogs()).map((b) => b.slug)).not.toContain(slug);
   });
 
   it("two people saving at once don't get the same address", async () => {

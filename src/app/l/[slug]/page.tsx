@@ -9,6 +9,7 @@ import { MetaPixel } from "@/app/f/[publicId]/meta-pixel";
 import { PageView } from "@/components/landing/page-view";
 import { publicBookingPage } from "@/server/domain/outbound/bookings";
 import { countView, publicPage } from "@/server/domain/outbound/pages";
+import { ownAddress } from "@/server/own-address";
 import { clientIp } from "@/server/security/rate-limit";
 import { ROBOT, isVisit } from "@/server/visits";
 
@@ -27,7 +28,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const title = (hero?.type === "hero" && hero.heading) || p.name;
   const description = p.description ?? (hero?.type === "hero" ? hero.sub : undefined);
   const image = hero?.type === "hero" && hero.image ? `/api/page-image/${hero.image}` : undefined;
-  return { title: { absolute: `${title} | ${p.org.name}` }, description, robots: { index: p.listed, follow: p.listed }, openGraph: { title, description, siteName: p.org.name, type: "website", images: image ? [image] : undefined } };
+  const own = await ownAddress(p.org.id);
+  // The same page opens on Squall's address too. Search engines are sent to the agency's own.
+  const alternates = own ? { canonical: `${own}/${(await params).slug}` } : undefined;
+  return { title: { absolute: `${title} | ${p.org.name}` }, description, alternates, robots: { index: p.listed, follow: p.listed }, openGraph: { title, description, siteName: p.org.name, type: "website", images: image ? [image] : undefined } };
 }
 
 // Unlike the app, a public page can be zoomed.

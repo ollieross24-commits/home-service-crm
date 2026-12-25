@@ -469,6 +469,10 @@ describe("a buy section on a landing page", () => {
     expect(pub.sells!.till.open).toBe(true);
     await order(a, [p.id, addon.id], 46000, { back: `/l/${g.slug}` });
     expect(decodeURIComponent(seen[0].cancelUrl)).toContain(`to=/l/${g.slug}`);
+    // Somebody on the agency's own address comes back to that one, where their cart is.
+    await startOrder({ shopId: (await shopOf(a)).id, items: [p.id, addon.id].map((id) => ({ id, quantity: 1 })), name: "Cam Cart", email: `cam${rnd()}@x.test`, total: 46000, back: `/l/${g.slug}` }, null, new Date(), "https://go.agency.test");
+    expect(seen.at(-1)!.successUrl).toMatch(/^https:\/\/go\.agency\.test\/order\//);
+    expect(seen.at(-1)!.cancelUrl).toMatch(/^https:\/\/go\.agency\.test\/order\/[^/]+\/cancel/);
     await setProductLive.orThrow(a.actor, { id: p.id, live: false });
     expect((await publicPage(g.slug))!.sells!.products).toEqual([]);
     await expect(savePage.orThrow(b.actor, draft(p.id) as never)).rejects.toThrow(/not found|couldn't find/i);

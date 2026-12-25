@@ -4,7 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardHeader } from "@/components/ui/card";
 import { EmptyState, PageHeader } from "@/components/ui/misc";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
-import { appUrl } from "@/lib/app-url";
+import { publicBase } from "@/server/own-address";
 import { POST_STARTS, postState } from "@/lib/blog";
 import { formatInTz } from "@/lib/dates";
 import { can } from "@/server/domain/_core/actor";
@@ -75,7 +75,7 @@ export default async function BlogAdminPage() {
             </Card>
           )}
           <YourBlog
-            base={appUrl()}
+            base={await publicBase(actor.organizationId)}
             live={posts.some((p) => postState(p.publishedAt) === "live")}
             canEdit={edit}
             pages={pages}

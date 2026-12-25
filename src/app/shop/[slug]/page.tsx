@@ -3,9 +3,9 @@ import { cache } from "react";
 import { notFound } from "next/navigation";
 import { HEADLINE } from "@/components/landing/fonts";
 import { PriceList, ShopFrame, shopWrap } from "@/components/shop/view";
-import { appUrl } from "@/lib/app-url";
 import { cn } from "@/lib/utils";
 import { publicShop } from "@/server/domain/outbound/shop";
+import { publicBase } from "@/server/own-address";
 
 type Props = { params: Promise<{ slug: string }> };
 const load = cache(publicShop);
@@ -15,7 +15,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!f) return { title: "Page not found", robots: { index: false } };
   const { title } = f.shop;
   const description = f.shop.intro ?? undefined;
-  return { title: { absolute: title }, description, robots: { index: true, follow: true }, alternates: { canonical: `${appUrl()}/shop/${f.shop.slug}` }, openGraph: { title, description, siteName: f.org.name, type: "website" } };
+  return { title: { absolute: title }, description, robots: { index: true, follow: true }, alternates: { canonical: `${await publicBase(f.org.id)}/shop/${f.shop.slug}` }, openGraph: { title, description, siteName: f.org.name, type: "website" } };
 }
 
 // Unlike the app, a public page can be zoomed.

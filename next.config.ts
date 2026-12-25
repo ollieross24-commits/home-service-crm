@@ -15,6 +15,8 @@ const authUrl = process.env.BETTER_AUTH_URL || siteUrl;
 const nextConfig: NextConfig = {
   env: {
     ...(siteUrl ? { APP_URL: siteUrl } : {}),
+    // Whether somebody set it by hand, or it's Vercel's guess. See src/server/own-address.ts.
+    APP_URL_SET: process.env.APP_URL ? "1" : "",
     ...(authUrl ? { BETTER_AUTH_URL: authUrl } : {}),
   },
   typedRoutes: false,

@@ -51,6 +51,7 @@ export * from "./reports";
 export * from "./report-mail";
 export * from "./apps";
 export * from "./site-checks";
+export { checkAddress, recheckSites, removeSite, saveSite, yourAddress, type SiteState, type YourAddress } from "./sites";
 export * from "./shop";
 export * from "./orders";
 export * from "./subscriptions";

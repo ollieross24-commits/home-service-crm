@@ -20,6 +20,19 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-own-web-address",
+    date: "2026-12-25",
+    title: "Your pages on your own web address",
+    summary: "Share go.yourbusiness.com instead of a Squall link.",
+    items: [
+      "Landing pages, booking pages, your shop, your blog and your courses open on it. Squall's sign-in and everything else stay off it.",
+      "Pick what people see when they type only the address: a landing page, your shop or your blog.",
+      "Set it up under Pages and forms. Squall shows the steps and checks that the address works before your links use it.",
+      "Links you've already shared keep working. If your address ever stops, new links go back to Squall's address and you get a message.",
+    ],
+    href: "/outbound/pages",
+  },
+  {
     id: "2026-12-countdown-score-until",
     date: "2026-12-25",
     title: "Countdowns, and workflows that wait for the right moment",
