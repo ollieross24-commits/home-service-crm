@@ -5,7 +5,7 @@ import { prospectRules, type ProspectRule } from "./outbound-filters";
 
 /**
  * Workflows for outbound: when something happens to a prospect, do these steps. A step list is a tree. "If" and
- * "wait for a reply" have two branches, and whoever finishes a branch carries on with the step after it. Shared by the
+ * the waits for something have two branches, and whoever finishes a branch carries on with the step after it. Shared by the
  * builder and the engine, so what you see is what runs.
  */
 
@@ -72,6 +72,9 @@ export const OWN_DETAILS = [{ key: "own.city", column: "city", label: "City" }, 
 /** Nothing happens to start these. The timer looks for them. */
 export const TIMED: readonly TriggerType[] = ["quiet", "date"];
 
+/** What somebody can wait for halfway through. Being added has happened by then, and replies have a step of their own. */
+export const WAITABLE = TRIGGERS.filter((t) => TRIGGER_INFO[t].event && t !== "added" && t !== "replied");
+
 export function triggerProblem(t: Trigger): string | null {
   if (t.type === "date" && !t.value) return "Choose which date starts it";
   if (t.type === "score" && !(Number(t.value) >= 1)) return "Say which score starts it";
@@ -107,7 +110,7 @@ const sourceOf = (s: unknown) => (s === "manual" ? s : typeof s === "string" && 
 
 // ---- Steps ----
 
-export const STEP_TYPES = ["text", "email", "wait", "window", "wait_reply", "if", "split", "tag", "points", "field", "deal", "close", "owner", "list", "todo", "call_back", "notify", "note", "report", "flow", "app", "stop"] as const;
+export const STEP_TYPES = ["text", "email", "wait", "window", "wait_reply", "until", "if", "split", "tag", "points", "field", "deal", "close", "owner", "list", "todo", "call_back", "notify", "note", "report", "flow", "app", "stop"] as const;
 export type StepType = (typeof STEP_TYPES)[number];
 export type StepOf = {
   text: { body: string };
@@ -116,6 +119,8 @@ export type StepOf = {
   /** Goes on at once inside these hours, on the prospect's own clock. 0 is Sunday. */
   window: { days: number[]; from: string; to: string };
   wait_reply: { minutes: number; yes: Step[]; no: Step[] };
+  /** The first branch as soon as it happens, the second when the time is up. */
+  until: { minutes: number; on: Pick<Trigger, "type" | "value">; yes: Step[]; no: Step[] };
   if: { rules: ProspectRule[]; yes: Step[]; no: Step[] };
   /** `percent` of people, drawn by lot, go the first way. */
   split: { percent: number; yes: Step[]; no: Step[] };
@@ -139,7 +144,7 @@ export type StepOf = {
   stop: object;
 };
 export type Step = { [K in StepType]: { id: string; type: K } & StepOf[K] }[StepType];
-export const FORKS = ["if", "wait_reply", "split"] as const;
+export const FORKS = ["if", "wait_reply", "until", "split"] as const;
 export type Branching = Extract<Step, { type: (typeof FORKS)[number] }>;
 export const isFork = (t: StepType) => (FORKS as readonly StepType[]).includes(t);
 export const branches = (s: Step): s is Branching => isFork(s.type);
@@ -150,6 +155,7 @@ export const STEP_INFO: Record<StepType, { label: string; group: "Message" | "Ti
   wait: { label: "Wait", group: "Timing" },
   window: { label: "Wait for a good time", group: "Timing" },
   wait_reply: { label: "Wait for a reply", group: "Timing" },
+  until: { label: "Wait until something happens", group: "Timing" },
   if: { label: "Check something", group: "Timing" },
   split: { label: "Split people by lot", group: "Timing" },
   stop: { label: "Stop here", group: "Timing" },
@@ -183,6 +189,7 @@ export const stepInput: z.ZodType<Step> = z.lazy(() =>
     z.object({ id, type: z.literal("wait"), minutes }),
     z.object({ id, type: z.literal("window"), days: z.array(z.number().int().min(0).max(6)).max(7), from: clock, to: clock }),
     z.object({ id, type: z.literal("wait_reply"), minutes, yes: z.array(stepInput).max(MAX_STEPS), no: z.array(stepInput).max(MAX_STEPS) }),
+    z.object({ id, type: z.literal("until"), minutes, on: z.object({ type: z.enum(TRIGGERS).refine((t) => WAITABLE.includes(t), "Choose something else to wait for"), value: z.string().trim().max(80) }), yes: z.array(stepInput).max(MAX_STEPS), no: z.array(stepInput).max(MAX_STEPS) }),
     z.object({ id, type: z.literal("if"), rules: prospectRules, yes: z.array(stepInput).max(MAX_STEPS), no: z.array(stepInput).max(MAX_STEPS) }),
     z.object({ id, type: z.literal("split"), percent: z.number().int().min(1).max(99), yes: z.array(stepInput).max(MAX_STEPS), no: z.array(stepInput).max(MAX_STEPS) }),
     z.object({ id, type: z.literal("tag"), add: z.string().max(40), remove: z.string().max(40) }),
@@ -207,7 +214,7 @@ export const newId = () => Math.random().toString(36).slice(2, 10).padEnd(8, "0"
 export function newStep(type: StepType): Step {
   const base = { id: newId() };
   const make: { [K in StepType]: StepOf[K] } = {
-    text: { body: "" }, email: { subject: "", body: "" }, wait: { minutes: 1440 }, window: { days: [1, 2, 3, 4, 5], from: "09:00", to: "17:00" }, split: { percent: 50, yes: [], no: [] }, field: { key: "", value: "" }, close: { status: "lost", reason: "" }, flow: { workflowId: "", leave: false }, wait_reply: { minutes: 2880, yes: [], no: [] }, if: { rules: [], yes: [], no: [] },
+    text: { body: "" }, email: { subject: "", body: "" }, wait: { minutes: 1440 }, window: { days: [1, 2, 3, 4, 5], from: "09:00", to: "17:00" }, split: { percent: 50, yes: [], no: [] }, field: { key: "", value: "" }, close: { status: "lost", reason: "" }, flow: { workflowId: "", leave: false }, wait_reply: { minutes: 2880, yes: [], no: [] }, until: { minutes: 2880, on: { type: "booked", value: "" }, yes: [], no: [] }, if: { rules: [], yes: [], no: [] },
     tag: { add: "", remove: "" }, points: { n: 10 }, deal: { stageId: "" }, owner: { userIds: [], free: false }, list: { listId: "" }, todo: { title: "", hours: 24, userId: "" }, call_back: { hours: 0 }, notify: { title: "", userId: "" }, note: { body: "" }, app: { appId: "" }, report: {}, stop: {},
   };
   return { ...base, type, ...make[type] } as Step;
@@ -247,6 +254,11 @@ export function stepProblem(s: Step): string | null {
       return !s.rules.length ? "Say what to check" : !s.yes.length && !s.no.length ? "Add a step to one of the branches" : null;
     case "window":
       return !s.days.length ? "Choose at least one day" : s.from < s.to ? null : "The end has to be after the start";
+    case "until": {
+      const problem = triggerProblem({ ...s.on, rules: [] });
+      if (problem) return "Say which score to wait for";
+    }
+    // falls through
     case "split":
     case "wait_reply":
       return s.yes.length || s.no.length ? null : "Add a step to one of the branches";

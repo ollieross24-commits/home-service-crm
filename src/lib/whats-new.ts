@@ -20,14 +20,15 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
-    id: "2026-12-countdown-score-start",
+    id: "2026-12-countdown-score-until",
     date: "2026-12-25",
-    title: "Countdowns, and a nudge when somebody gets warm",
+    title: "Countdowns, and workflows that wait for the right moment",
     summary: "Show a real deadline on a landing page, and start a workflow when a prospect's score reaches your number.",
     items: [
       "Add the section Countdown to a landing page and choose the day and time it ends. It's the same for every visitor and never starts over.",
       "When it's over, the page shows your own words instead, or leaves the section out.",
       "Workflows can start when a prospect's score reaches a number, for example to alert whoever owns them.",
+      "A new step, Wait until something happens, holds a workflow until they book, fill in a form, tap a link or get a tag. If it doesn't happen in time, they go another way.",
     ],
     href: "/outbound/pages",
   },

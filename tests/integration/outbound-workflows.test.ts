@@ -169,6 +169,51 @@ describe("moving along", () => {
     expect(await tagsOf(no)).toEqual(["quiet"]);
   });
 
+  it("waits until something happens, and goes the other way when it doesn't", async () => {
+    const s = await setup();
+    const until = (on: { type: "tag" | "booked" | "score" | "call"; value: string }, minutes = 1440) => step("until", { minutes, on, yes: [step("note", { body: "It did" })], no: [step("tag", { add: "too late" })] });
+    const w = await s.make({}, [until({ type: "tag", value: "Hot" }), step("tag", { add: "after" })]);
+    const [yes, no] = [await s.add(), await s.add()];
+    await addToWorkflow.orThrow(s.actor, { workflowId: w, target: { ids: [yes, no] } });
+    await processDueRuns();
+    // The wrong tag isn't it, and neither is somebody else's.
+    await s.tag(yes, "warm");
+    expect((await runs(w)).every((r) => r.status === "active" && r.waiting)).toBe(true);
+    await s.tag(yes, "hot");
+    const of = async (id: string) => (await runs(w)).find((r) => r.prospectId === id)!;
+    expect(await of(yes)).toMatchObject({ status: "done" });
+    expect(words(await of(yes))).toContain("It happened: A tag is added");
+    expect(await of(no)).toMatchObject({ status: "active", waiting: true });
+    await processDueRuns(day(1));
+    expect(words(await of(no))).toContain("Didn't happen in 1 day: A tag is added");
+    const tagsOf = async (id: string) => (await prospectDetail(s.actor, id)).prospect.tags;
+    expect((await tagsOf(no)).sort()).toEqual(["after", "too late"]);
+    expect((await tagsOf(yes)).sort()).toEqual(["after", "hot", "warm"]);
+  });
+
+  it("goes on when the thing it waits for would normally take them out", async () => {
+    const s = await setup();
+    const w = await s.make({}, [step("until", { minutes: 1440, on: { type: "call", value: "not_interested" }, yes: [step("tag", { add: "keen" })], no: [] })]);
+    const [keen, other] = [await s.add(), await s.add()];
+    await addToWorkflow.orThrow(s.actor, { workflowId: w, target: { ids: [keen, other] } });
+    await processDueRuns();
+    await logCall.orThrow(s.actor, { prospectId: keen, outcome: "not_interested" } as never);
+    await logReply.orThrow(s.actor, { prospectId: other, body: "Hello" } as never);
+    await processEvents();
+    const all = await runs(w);
+    expect(all.find((r) => r.prospectId === keen)).toMatchObject({ status: "done" });
+    expect(all.find((r) => r.prospectId === other)).toMatchObject({ status: "stopped", detail: "They replied" });
+  });
+
+  it("only waits for what can happen halfway", async () => {
+    const s = await setup();
+    const on = (type: string, value = "") => s.make({}, [{ ...step("until"), on: { type, value }, no: [step("tag", { add: "x" })] } as never]);
+    for (const t of ["added", "replied", "manual", "date", "quiet"]) await expect(on(t)).rejects.toThrow(/something else to wait for/);
+    await expect(on("score")).rejects.toThrow(/which score to wait for/);
+    await expect(on("score", "20")).resolves.toEqual(expect.any(String));
+    await expect(s.make({}, [step("until")])).rejects.toThrow(/one of the branches/);
+  });
+
   it("does every kind of update", async () => {
     const s = await setup();
     const p = await s.add();
