@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { Button } from "@/components/ui/button";
+import { EmailInput } from "@/components/email-input";
 import { Field } from "@/components/ui/field";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { Alert } from "@/components/ui/misc";
@@ -152,6 +153,8 @@ export function PageFormView({ slug, name, form, orgName, uid, preview, from, fa
                   <option key={o}>{o}</option>
                 ))}
               </Select>
+            ) : f.kind === "email" ? (
+              <EmailInput id={id} autoComplete="email" maxLength={300} value={String(v)} onChange={(e) => set(e.target.value)} />
             ) : (
               <Input id={id} type={AUTO[f.kind]?.type ?? "text"} autoComplete={AUTO[f.kind]?.auto} maxLength={300} value={String(v)} onChange={(e) => set(e.target.value)} />
             )}

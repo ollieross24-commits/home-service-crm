@@ -4,6 +4,7 @@ import { PhoneCall, Plus } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Dialog, DialogBody, DialogContent, DialogFooter } from "@/components/ui/dialog";
+import { EmailInput } from "@/components/email-input";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/switch";
@@ -83,7 +84,7 @@ export function PeopleCard({ prospectId, main, people, closed, canEdit }: { pros
                 <Input id="pe-phone" type="tel" value={v.phone} onChange={(e) => setV({ ...v, phone: e.target.value })} maxLength={40} autoComplete="off" />
               </Field>
               <Field label="Email" htmlFor="pe-email">
-                <Input id="pe-email" type="email" value={v.email} onChange={(e) => setV({ ...v, email: e.target.value })} maxLength={200} autoComplete="off" />
+                <EmailInput id="pe-email" value={v.email} onChange={(e) => setV({ ...v, email: e.target.value })} maxLength={200} autoComplete="off" />
               </Field>
               <label className="flex items-center gap-2 text-[13.5px]">
                 <Checkbox checked={v.dnc} onCheckedChange={(c) => setV({ ...v, dnc: c === true })} /> They asked not to be called

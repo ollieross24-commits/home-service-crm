@@ -8,6 +8,7 @@ import { Alert } from "@/components/ui/misc";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogContent, DialogFooter } from "@/components/ui/dialog";
 import { Dropdown, DropdownContent, DropdownItem, DropdownTrigger } from "@/components/ui/dropdown";
+import { EmailInput } from "@/components/email-input";
 import { Field } from "@/components/ui/field";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { TIMEZONE_OPTIONS } from "@/lib/timezones";
@@ -38,7 +39,7 @@ export function ProspectFields({ v, set, lists, errs }: { v: ProspectForm; set: 
           <Input id="pf-phone" type="tel" value={v.phone} onChange={on("phone")} placeholder="(902) 555-0142" />
         </Field>
         <Field label="Email" htmlFor="pf-email" error={errs?.email}>
-          <Input id="pf-email" type="email" value={v.email} onChange={on("email")} />
+          <EmailInput id="pf-email" value={v.email} onChange={on("email")} />
         </Field>
         <Field label="Website" htmlFor="pf-web">
           <Input id="pf-web" value={v.website} onChange={on("website")} placeholder="islandhvac.ca" />

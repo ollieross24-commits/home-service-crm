@@ -2,6 +2,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { EmailInput } from "@/components/email-input";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { joinCourseAction } from "../actions";
@@ -52,7 +53,7 @@ export function JoinForm({ slug, agency }: { slug: string; agency: string }) {
         <Input id="cj-name" autoComplete="name" value={v.name} onChange={set("name")} maxLength={80} />
       </Field>
       <Field label="Email" htmlFor="cj-email" required error={errors.email}>
-        <Input id="cj-email" type="email" autoComplete="email" value={v.email} onChange={set("email")} maxLength={200} />
+        <EmailInput id="cj-email" autoComplete="email" value={v.email} onChange={set("email")} maxLength={200} />
       </Field>
       <Field label="Business" htmlFor="cj-co">
         <Input id="cj-co" autoComplete="organization" value={v.company} onChange={set("company")} maxLength={120} />

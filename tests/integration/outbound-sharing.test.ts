@@ -181,7 +181,7 @@ describe("callers only see their own prospects", () => {
     for (const name of ["list", "home", "pipeline", "inbox", "search"]) expect(JSON.stringify(await reads.find((r) => r[0] === name)![1](ann)), `${name} for Ann`).toMatch(/zanzibar/i);
     expect((await o.outboundHome(ben)).pipe).toMatchObject({ total: 0, ready: 0 });
     expect(await unreadConversationCount(ben)).toBe(0);
-    expect(await o.previewBulk(ben, { audience: { q: "Zanzibar" } } as never, "sms")).toEqual({ ok: 0, skipped: [] });
+    expect(await o.previewBulk(ben, { audience: { q: "Zanzibar" } } as never, "sms")).toEqual({ ok: 0, skipped: [], odd: [] });
     await expect(o.prospectDetail(ben, z.id)).rejects.toThrow(/Prospect/);
     await expect(getConversation(ben, z.ids.conversations)).rejects.toThrow(/Conversation/);
     expect((await getConversation(ann, z.ids.conversations)).messages).toHaveLength(1);

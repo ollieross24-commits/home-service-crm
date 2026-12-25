@@ -27,5 +27,5 @@ export function problemFrom(ev: { type: string; data?: Record<string, unknown> }
 /** After this many times, trying again needs another address. */
 export const MOST_TRIES = 3;
 /** What an address that stopped working means for the next email. */
-export type AddressProblem = { address: string; kind: "bounced" | "spam"; reason: string; at: string; canRetry: boolean };
-export const whyNot = (kind: string) => (kind === "spam" ? "Marked an earlier email as spam" : "Emails to this address come back");
+export type AddressProblem = { address: string; /** nowhere: the part after the @ can't get email at all. */ kind: "bounced" | "spam" | "nowhere"; reason: string; at: string; canRetry: boolean };
+export const whyNot = (kind: string) => (kind === "spam" ? "Marked an earlier email as spam" : kind === "nowhere" ? "Their address can't get email" : "Emails to this address come back");

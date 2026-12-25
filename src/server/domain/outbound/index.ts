@@ -35,6 +35,7 @@ export * from "./gate";
 export * from "./deals";
 export * from "./contacts";
 export * from "./messages";
+export { fixEmails } from "./email-check";
 export * from "./files";
 export * from "./people";
 export * from "./waiting";

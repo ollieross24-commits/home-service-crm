@@ -187,7 +187,7 @@ describe("many at once", () => {
     const noCity = await a.add({ company: "No City" });
     const none = await a.add({ company: "No consent" }, null);
     const ids = [yes, noCity, none];
-    expect(await previewBulk(a.actor, { ids }, "email")).toEqual({ ok: 2, skipped: [{ reason: "No consent recorded", n: 1 }] });
+    expect(await previewBulk(a.actor, { ids }, "email")).toEqual({ ok: 2, skipped: [{ reason: "No consent recorded", n: 1 }], odd: [] });
     const soon = await sendBulk.orThrow(a.actor, { target: { ids }, name: "News", channel: "email", subject: "News in {{city}}", body: "Hi" });
     expect(soon).toMatchObject({ count: 2, skipped: 1 });
     await processDueMessages();

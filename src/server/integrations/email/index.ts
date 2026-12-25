@@ -8,6 +8,7 @@ import { getConnection, getPlatform } from "../credentials";
 import { whyNot } from "@/lib/email-problems";
 import { gmailConnection, sendViaGmail } from "./gmail-oauth";
 import { EMAIL_TAG } from "./tag";
+import { checkMailDomains } from "./domains";
 import { badAddress } from "./problems";
 
 export type SendEmailInput = {
@@ -136,7 +137,9 @@ export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult>
   }
 
   // Emails about somebody's own Squall account always go: a sign-in link has no other way to reach them.
-  const bad = input.organizationId && !accountEmail(input.category) ? await badAddress(db, input.organizationId, input.to) : null;
+  const about = input.organizationId && !accountEmail(input.category) ? input.organizationId : null;
+  if (about) await checkMailDomains([input.to]).catch((e) => console.error(e));
+  const bad = about ? await badAddress(db, about, input.to) : null;
   if (bad) {
     const error = `${whyNot(bad.kind)}, so it wasn't sent. ${bad.kind === "spam" ? "Call or text them instead." : "Check the address with them."}`;
     await db.update(outboundEmails).set({ status: "failed", error }).where(eq(outboundEmails.id, row.id));

@@ -458,6 +458,13 @@ export const emailProblems = pgTable(
   (t) => [uniqueIndex("email_problems_address_uq").on(t.organizationId, t.address)],
 );
 
+/** Whether a domain can get email at all, as the internet's address book said. Shared by everybody, names nobody. */
+export const mailDomains = pgTable("mail_domains", {
+  domain: text("domain").primaryKey(),
+  ok: boolean("ok").notNull(),
+  checkedAt: tstz("checked_at").notNull(),
+});
+
 export const notifications = pgTable(
   "notifications",
   {

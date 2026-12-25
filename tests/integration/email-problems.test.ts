@@ -146,7 +146,7 @@ describe("an address that doesn't work", () => {
     expect((await sendEmail({ organizationId: s.organizationId, to: p.email, subject: "Join us", category: "team.invitation", html: "x" })).status).toBe("sent");
 
     const target = { ids: [p.id, twin.id, fine.id] };
-    expect(await previewBulk(s.actor, target as never, "email")).toEqual({ ok: 1, skipped: [{ reason: "Emails to this address come back", n: 2 }] });
+    expect(await previewBulk(s.actor, target as never, "email")).toEqual({ ok: 1, skipped: [{ reason: "Emails to this address come back", n: 2 }], odd: [] });
     const found = await listProspects(s.actor, { rules: [{ field: "emailFails", op: "yes", value: "" }] } as never);
     expect(found.rows.map((r) => r.id).sort()).toEqual([p.id, twin.id].sort());
 
