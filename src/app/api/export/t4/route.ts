@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getActor } from "@/server/auth/context";
 import { can } from "@/server/domain/_core/actor";
 import { t4Summary } from "@/server/domain/payroll";
+import { noteExport } from "@/server/domain/history/exports";
 import { toCsv } from "@/lib/csv";
 
 export async function GET(req: Request) {
@@ -10,6 +11,7 @@ export async function GET(req: Request) {
   if (!can(actor, "payroll.view")) return NextResponse.json({ error: "forbidden" }, { status: 403 });
   const year = Number(new URL(req.url).searchParams.get("year")) || new Date().getFullYear();
   const rows = await t4Summary(actor, year);
+  await noteExport(actor, "t4", rows.length, String(year));
   const d = (c: number) => (c / 100).toFixed(2);
   const csv = toCsv([
     ["Employee", "Province", "SIN (last 3)", "Box 14 Employment income", "Box 16 CPP", "Box 16A CPP2", "Box 18 EI", "Box 22 Income tax", "Box 24 EI insurable", "Box 26 CPP pensionable"],

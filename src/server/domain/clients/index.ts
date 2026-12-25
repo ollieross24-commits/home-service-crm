@@ -99,18 +99,18 @@ export async function savePlan(actor: Actor, raw: z.input<typeof planInput>) {
   const values = { ...v, priceCents: price, setupCents: setup };
   if (id) {
     await ownPlan(actor, id);
-    await systemDb().update(clientPlans).set(values).where(eq(clientPlans.id, id));
+    await withSystemTenant(actor, (tx) => tx.update(clientPlans).set(values).where(eq(clientPlans.id, id)));
     return { id };
   }
   const slug = `${slugify(v.name).slice(0, 40) || "plan"}-${crypto.randomUUID().slice(0, 6)}`;
-  const [p] = await systemDb().insert(clientPlans).values({ organizationId: actor.organizationId, ...values, slug }).returning({ id: clientPlans.id });
+  const [p] = await withSystemTenant(actor, (tx) => tx.insert(clientPlans).values({ organizationId: actor.organizationId, ...values, slug }).returning({ id: clientPlans.id }));
   return p;
 }
 
 export async function archivePlan(actor: Actor, id: string) {
   await guard(actor);
   await ownPlan(actor, id);
-  await systemDb().update(clientPlans).set({ archivedAt: new Date(), selfServe: false }).where(eq(clientPlans.id, id));
+  await withSystemTenant(actor, (tx) => tx.update(clientPlans).set({ archivedAt: new Date(), selfServe: false }).where(eq(clientPlans.id, id)));
 }
 
 // ---------- Templates ----------
@@ -125,19 +125,20 @@ export async function captureTemplate(actor: Actor, raw: z.input<typeof template
   if (!mine) throw forbidden("You can only copy a business you own.");
   const data = await withSystemTenant({ organizationId: v.sourceOrgId, userId: actor.userId }, (tx) => readTemplate(tx, v.sourceOrgId));
   const values = { name: v.name, description: v.description, sourceOrgId: v.sourceOrgId, data };
-  if (v.id) {
-    await ownTemplate(actor, v.id);
-    await systemDb().update(clientTemplates).set(values).where(eq(clientTemplates.id, v.id));
-    return { id: v.id, holds: describeTemplate(data) };
+  const id = v.id;
+  if (id) {
+    await ownTemplate(actor, id);
+    await withSystemTenant(actor, (tx) => tx.update(clientTemplates).set(values).where(eq(clientTemplates.id, id)));
+    return { id, holds: describeTemplate(data) };
   }
-  const [t] = await systemDb().insert(clientTemplates).values({ organizationId: actor.organizationId, ...values, createdBy: actor.userId }).returning({ id: clientTemplates.id });
+  const [t] = await withSystemTenant(actor, (tx) => tx.insert(clientTemplates).values({ organizationId: actor.organizationId, ...values, createdBy: actor.userId }).returning({ id: clientTemplates.id }));
   return { id: t.id, holds: describeTemplate(data) };
 }
 
 export async function deleteTemplate(actor: Actor, id: string) {
   await guard(actor);
   await ownTemplate(actor, id);
-  await systemDb().delete(clientTemplates).where(eq(clientTemplates.id, id));
+  await withSystemTenant(actor, (tx) => tx.delete(clientTemplates).where(eq(clientTemplates.id, id)));
 }
 
 // ---------- Accounts ----------
@@ -252,7 +253,7 @@ export async function changeClientPlan(actor: Actor, id: string, raw: z.input<ty
     if (!p.changeCustomPlan) throw precondition("Subscriptions can't be changed here.");
     await p.changeCustomPlan(org.billingSubscriptionId!, { name: plan.name, cents: priceCents });
   }
-  await systemDb().update(clientAccounts).set({ planId: plan.id, planName: plan.name, priceCents, maxPeople: plan.maxPeople, includes: plan.includes }).where(eq(clientAccounts.id, a.id));
+  await withSystemTenant(actor, (tx) => tx.update(clientAccounts).set({ planId: plan.id, planName: plan.name, priceCents, maxPeople: plan.maxPeople, includes: plan.includes }).where(eq(clientAccounts.id, a.id)));
   await log(actor, "business.client_plan", org.id, org.name, { from: { plan: a.planName, cents: a.priceCents }, to: { plan: plan.name, cents: priceCents } });
 }
 
@@ -297,7 +298,7 @@ export async function leaveClient(actor: Actor, id: string) {
     .innerJoin(roles, eq(roles.id, memberships.roleId))
     .where(and(eq(memberships.organizationId, a.clientOrgId), eq(memberships.status, "active"), eq(roles.key, "owner"), sql`${memberships.userId} <> ${actor.userId}`));
   if (!others.length) throw precondition("Their owner hasn't joined yet, so leaving would lock everyone out.");
-  await systemDb().update(memberships).set({ status: "deactivated", deactivatedAt: new Date() }).where(eq(memberships.id, mine.id));
+  await withSystemTenant(actor, (tx) => tx.update(memberships).set({ status: "deactivated", deactivatedAt: new Date() }).where(eq(memberships.id, mine.id)));
   await log(actor, "business.client_left", org.id, org.name);
 }
 

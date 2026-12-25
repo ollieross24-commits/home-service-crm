@@ -7,11 +7,12 @@ import { toast } from "sonner";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Dropdown, DropdownContent, DropdownItem, DropdownTrigger } from "@/components/ui/dropdown";
+import { HistoryItem } from "@/components/history-item";
 import { Select } from "@/components/ui/input";
 import { LeadForm, type LeadFormOptions, type LeadFormValues } from "../lead-form";
 import { contactedAction, convertLeadAction, deleteLeadAction, moveStageAction } from "../actions";
 
-export function LeadActions({ lead, opts, perms }: { lead: { id: string; customerId: string | null; stageId: string; form: LeadFormValues }; opts: LeadFormOptions; perms: { edit: boolean; convert: boolean; estimate: boolean; del: boolean } }) {
+export function LeadActions({ lead, opts, perms }: { lead: { id: string; customerId: string | null; stageId: string; form: LeadFormValues }; opts: LeadFormOptions; perms: { edit: boolean; convert: boolean; estimate: boolean; del: boolean; history: boolean } }) {
   const router = useRouter();
   const [edit, setEdit] = useState(false);
   const [pending, start] = useTransition();
@@ -67,6 +68,7 @@ export function LeadActions({ lead, opts, perms }: { lead: { id: string; custome
               </Link>
             </DropdownItem>
           )}
+          {perms.history && <HistoryItem record={`leads:${lead.id}`} />}
           {perms.del && (
             <DropdownItem className="text-danger" onSelect={() => confirm("Delete this lead?") && run(() => deleteLeadAction(lead.id))}>
               <Trash2 /> Delete

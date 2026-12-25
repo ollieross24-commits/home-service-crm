@@ -1,6 +1,6 @@
 import "server-only";
 import { and, asc, count, eq, isNull } from "drizzle-orm";
-import { systemDb } from "@/server/db/client";
+import { systemDb, withSystemTenant } from "@/server/db/client";
 import { clientAccounts, memberships, organizations, roles, webhookEvents } from "@/server/db/schema";
 import { billingProvider, billingReady, type SubscriptionUpdate } from "@/server/integrations/billing";
 import { SQUALL_PLANS, planFor, smallestPlanFor } from "@/lib/squall-plans";
@@ -221,7 +221,7 @@ export async function choosePlan(actor: Actor, key: string) {
   } else if (pick.max < min.max) {
     throw precondition(`Your team has ${people} active people, so the smallest plan that fits is ${min.name.replace(/^Service · /, "")}.`);
   }
-  await systemDb().update(organizations).set({ settings: { ...o.settings, plan: pick.key } }).where(eq(organizations.id, o.id));
+  await withSystemTenant(actor, (tx) => tx.update(organizations).set({ settings: { ...o.settings, plan: pick.key } }).where(eq(organizations.id, o.id)));
   await syncPlan(o.id);
   return pick;
 }
@@ -285,7 +285,7 @@ export async function connectStripe(actor: Actor) {
     }
     if (!acct) {
       acct = await c.createAccount({ organizationId: o.id, email: o.email ?? actor.userEmail, businessName: o.name, country: o.country || "CA" });
-      await systemDb().update(organizations).set({ stripeAccountId: acct }).where(eq(organizations.id, o.id));
+      await withSystemTenant(actor, (tx) => tx.update(organizations).set({ stripeAccountId: acct }).where(eq(organizations.id, o.id)));
     }
     return await c.onboardingLink(acct, `${appUrl()}/settings/billing?stripe=return`, `${appUrl()}/settings/billing?stripe=refresh`);
   } catch (e) {

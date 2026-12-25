@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft, History } from "lucide-react";
 import { courseNames } from "@/server/domain/courses";
 import { listBookingTypes, listLinks, listSaved, listOutboundLists, listOwners, listPipelines, listScripts, listTags, listWorkflows, prospectDetail } from "@/server/domain/outbound";
 import { aiReady } from "@/server/domain/ai";
@@ -11,6 +11,7 @@ import { clientOfProspect } from "@/server/domain/clients";
 import { replySettings } from "@/server/integrations/email/replies";
 import { can } from "@/server/domain/_core/actor";
 import { DomainError } from "@/server/domain/_core/errors";
+import { buttonVariants } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/misc";
 import { formatInTz } from "@/lib/dates";
 import { asTeam } from "@/lib/mentions";
@@ -39,7 +40,11 @@ export default async function ProspectPage({ params }: { params: Promise<{ id: s
       <Link href="/outbound/prospects" className="mb-2 inline-flex items-center gap-1 text-small text-muted-foreground hover:text-foreground">
         <ChevronLeft className="size-4" /> Prospects
       </Link>
-      <PageHeader title={p.company} description={[p.contactName, p.title, p.city].filter(Boolean).join(", ") || undefined} />
+      <PageHeader
+        title={p.company}
+        description={[p.contactName, p.title, p.city].filter(Boolean).join(", ") || undefined}
+        actions={can(actor, "audit.view") && !actor.ownProspectsOnly ? <Link href={`/settings/audit?record=outbound_prospects:${id}`} className={buttonVariants({ variant: "ghost", size: "sm" })}><History /> Change history</Link> : undefined}
+      />
       <ProspectView
         tz={actor.timezone}
         currency={actor.currency}

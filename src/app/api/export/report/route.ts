@@ -3,6 +3,7 @@ import { getActor } from "@/server/auth/context";
 import { can } from "@/server/domain/_core/actor";
 import { REPORTS, runReport } from "@/server/domain/reports";
 import { resolveRange } from "@/lib/ranges";
+import { noteExport } from "@/server/domain/history/exports";
 import { toCsv } from "@/lib/csv";
 
 export async function GET(req: Request) {
@@ -15,6 +16,7 @@ export async function GET(req: Request) {
   const range = resolveRange(u.searchParams.get("range") ?? undefined, actor.timezone);
   const t = await runReport(actor, key, range, actor.timezone).catch(() => null);
   if (!t) return NextResponse.json({ error: "forbidden" }, { status: 403 });
+  await noteExport(actor, "report", t.rows.length, `${t.title}, ${range.label}`);
   const file = `${key}-${range.from}-to-${range.to}`;
   if (u.searchParams.get("format") === "json") {
     return NextResponse.json({ report: t.title, from: range.from, to: range.to, currency: actor.currency, moneyUnit: "cents", rows: t.rows }, { headers: { "content-disposition": `attachment; filename="${file}.json"` } });

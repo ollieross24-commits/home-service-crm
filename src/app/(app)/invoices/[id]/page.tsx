@@ -75,7 +75,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
           cardsOn={await referralCardsOn(actor.organizationId)}
           gift={{ currency: actor.currency, customer: { name: d.customer.displayName, email: d.customer.email, phone: d.customer.phone }, canText: can(actor, "inbox.send") && (await quoStatus(actor.organizationId)).connected }}
           invoice={{ id, status: i.status, balanceCents: d.balanceCents, publicUrl: d.publicUrl, email: d.customer.email }}
-          perms={{ send: can(actor, "invoices.send"), collect: can(actor, "payments.collect"), void: can(actor, "invoices.void") }}
+          perms={{ send: can(actor, "invoices.send"), collect: can(actor, "payments.collect"), void: can(actor, "invoices.void"), history: can(actor, "audit.view") }}
         />
       </div>
       {i.status === "draft" && <Alert tone="info">This is a draft. Nothing is posted to your books and the customer can&apos;t see it until you issue or send it.</Alert>}

@@ -49,7 +49,7 @@ const GROUPS: { label: string; items: Item[] }[] = [
       { href: "/settings/integrations", label: "Integrations" },
       { href: "/settings/connect-ai", label: "Claude & ChatGPT" },
       { href: "/settings/import", label: "Import data" },
-      { href: "/settings/audit", label: "Audit log" },
+      { href: "/settings/audit", label: "Change history" },
     ],
   },
 ];

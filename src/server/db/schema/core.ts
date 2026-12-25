@@ -1,4 +1,5 @@
 import {
+  bigint,
   boolean,
   date,
   index,
@@ -282,6 +283,8 @@ export const auditLogs = pgTable(
     after: jsonb("after"),
     ip: text("ip"),
     createdAt: tstz("created_at").notNull().defaultNow(),
+    /** The order within one transaction, where every entry has the same time. */
+    seq: bigint("seq", { mode: "number" }).generatedAlwaysAsIdentity(),
   },
   (t) => [
     index("audit_logs_org_created_idx").on(t.organizationId, t.createdAt),
