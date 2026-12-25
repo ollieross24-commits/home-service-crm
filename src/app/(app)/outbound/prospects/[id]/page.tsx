@@ -33,7 +33,7 @@ export default async function ProspectPage({ params }: { params: Promise<{ id: s
     if (e instanceof DomainError && e.code === "NOT_FOUND") notFound();
     throw e;
   };
-  const [d, lists, owners, pipelines, tags, ai, client, scripts, links, types, workflows, taught, replies, saved] = await Promise.all([prospectDetail(actor, id).catch(missing), listOutboundLists(actor), listOwners(actor), listPipelines(actor), listTags(actor), aiReady(actor.organizationId), clientOfProspect(actor, id), listScripts(actor), listLinks(actor), listBookingTypes(actor), listWorkflows(actor), courseNames(actor), replySettings(), listSaved(actor)]);
+  const [d, lists, owners, pipelines, tags, ai, client, scripts, links, types, workflows, taught, replies, saved] = await Promise.all([prospectDetail(actor, id).catch(missing), listOutboundLists(actor), listOwners(actor), listPipelines(actor), listTags(actor), aiReady(actor), clientOfProspect(actor, id), listScripts(actor), listLinks(actor), listBookingTypes(actor), listWorkflows(actor), courseNames(actor), replySettings(), listSaved(actor)]);
   const p = d.prospect;
   // A cold lead has nothing on a page of their own yet, so it isn't offered there.
   const started = ["meeting", "proposal", "won"].includes(p.stage) || p.portalOff || d.portal.openedAt !== null || d.proposals.length + d.payRequests.rows.length + d.meetings.length > 0 || d.portal.asked.length > 0 || d.files.some((f) => f.sharedAt || f.kind === "from_client");

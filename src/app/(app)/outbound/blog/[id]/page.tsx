@@ -27,7 +27,7 @@ export default async function PostEditorPage({ params, searchParams }: { params:
         throw e;
       });
   const canEdit = can(actor, "leads.edit");
-  const [org, { blog, topics }, ai] = await Promise.all([getOrganization(actor), postTopics(actor), canEdit ? aiReady(actor.organizationId) : false]);
+  const [org, { blog, topics }, ai] = await Promise.all([getOrganization(actor), postTopics(actor), canEdit ? aiReady(actor) : false]);
   const t = fresh ? POST_STARTS.find((x) => x.key === from) : undefined;
   const p = found?.post;
   return (

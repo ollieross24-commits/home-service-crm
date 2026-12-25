@@ -12,6 +12,8 @@ import { setUpBilling } from "@/server/integrations/billing";
 import { addPlatformDomain, connectPlatformEmail, disconnectPlatformEmail } from "@/server/integrations/email/connect";
 import { connectHook, dropHook } from "@/server/integrations/email/hook";
 import { replySettings, testReplies, turnOffReplies, turnOnReplies } from "@/server/integrations/email/replies";
+import { AiError, connectPersonalAi, disconnectPersonalAi } from "@/server/integrations/ai";
+import { precondition } from "@/server/domain/_core/errors";
 import { appUrl } from "@/lib/app-url";
 import { sendEmail } from "@/server/integrations/email";
 import { emailLayout } from "@/server/integrations/email/templates";
@@ -26,6 +28,28 @@ export async function setUpBillingAction(): Promise<ActionState> {
     const r = await setUpBilling(`${appUrl()}/api/webhooks/stripe-billing`);
     revalidatePath(PATH);
     return ok(`Subscriptions are on (${r.mode} mode)`);
+  });
+}
+
+/** The signed-in Squall owner's own AI key: works in every business they open, for them alone. */
+export async function connectMyAiAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return safeAction(async () => {
+    const actor = await requirePlatformOwner(await requireActor());
+    const o = formObject(fd);
+    await connectPersonalAi(actor.userId!, { accountId: String(o.accountId ?? ""), token: String(o.token ?? "") }).catch((e) => {
+      throw e instanceof AiError ? precondition(e.message) : e;
+    });
+    revalidatePath(PATH);
+    return ok("AI drafts are on for you, in every business");
+  });
+}
+
+export async function disconnectMyAiAction(): Promise<ActionState> {
+  return safeAction(async () => {
+    const actor = await requirePlatformOwner(await requireActor());
+    await disconnectPersonalAi(actor.userId!);
+    revalidatePath(PATH);
+    return ok("Your AI drafts are off");
   });
 }
 

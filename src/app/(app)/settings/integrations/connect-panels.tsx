@@ -10,8 +10,9 @@ import { Alert } from "@/components/ui/misc";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Dialog, DialogBody, DialogContent, DialogTrigger } from "@/components/ui/dialog";
+import type { ActionState } from "@/lib/action-state";
 import type { QuoCarryOver } from "@/server/integrations/sms/quo-connect";
-import { carryOverQuoAction, checkEmailDomainAction, connectQuoAction, metaPixelAction, connectAiAction, disconnectAiAction, disconnectQuoAction, emailDomainAction, quoSecretAction, removeEmailDomainAction, disconnectGmailAction, sendBusinessTestEmailAction } from "./actions";
+import { carryOverQuoAction, checkEmailDomainAction, connectQuoAction, metaPixelAction, disconnectQuoAction, emailDomainAction, quoSecretAction, removeEmailDomainAction, disconnectGmailAction, sendBusinessTestEmailAction } from "./actions";
 
 type Quo = { connected: boolean; own: boolean; receiving: boolean; numbers: number; webhookUrl: string | null };
 
@@ -104,26 +105,46 @@ export function QuoConnect({ quo, canManage, carry }: { quo: Quo; canManage: boo
   );
 }
 
-/** Free writing help. Each business uses its own Cloudflare account, so each has its own free allowance. */
-export function AiConnect({ connected, canManage }: { connected: boolean; canManage: boolean }) {
+type AiConnectProps = {
+  connected: boolean;
+  canManage: boolean;
+  connect: (state: ActionState, fd: FormData) => Promise<ActionState>;
+  disconnect: () => Promise<ActionState>;
+  /** This person already has their own key, which covers this business for them. */
+  ownKey?: boolean;
+  title?: string;
+  description?: string;
+};
+
+/** Free writing help: a business's own Cloudflare key, or a Squall owner's personal one. */
+export function AiConnect({ connected, canManage, connect, disconnect, ownKey, title = "AI drafts", description = "Drafts replies to texts and unhappy customers, and sums up a prospect before a call. You read and send every one." }: AiConnectProps) {
   const [open, setOpen] = useState(false);
   return (
     <Card>
       <CardHeader
-        title="AI drafts"
-        description="Drafts replies to texts and unhappy customers, and sums up a prospect before a call. You read and send every one."
+        title={title}
+        description={description}
         actions={connected ? <Badge tone="success">Connected</Badge> : <Badge tone="neutral">Off</Badge>}
       />
       <CardBody className="space-y-3 text-body">
         <p className="text-muted-foreground">Runs on a free Cloudflare account. On the Workers Free plan it stops for the day when the free allowance runs out, so there&apos;s nothing to pay. What you ask it to read is sent to Cloudflare, which says it doesn&apos;t keep it or train on it.</p>
+        {ownKey && (
+          <p>
+            AI drafts already work here for you, through your own key in{" "}
+            <Link href="/settings/platform" className="text-primary underline">
+              Squall admin
+            </Link>
+            . Connect a key here only if this business&apos;s team should have them too.
+          </p>
+        )}
         {canManage && (
           <div className="flex flex-wrap gap-2">
             <Dialog open={open} onOpenChange={setOpen}>
               <DialogTrigger asChild>
-                <Button variant={connected ? "secondary" : "primary"}>{connected ? "Change the key" : "Connect free AI"}</Button>
+                <Button variant={connected || ownKey ? "secondary" : "primary"}>{connected ? "Change the key" : "Connect free AI"}</Button>
               </DialogTrigger>
               <DialogContent title="Connect free AI" description="Takes about 3 minutes. No card needed.">
-                <ActionForm action={connectAiAction} onSuccess={() => setOpen(false)}>
+                <ActionForm action={connect} onSuccess={() => setOpen(false)}>
                   <DialogBody className="space-y-4 text-body">
                     <FormError />
                     <ol className="list-decimal space-y-1.5 pl-5">
@@ -148,7 +169,7 @@ export function AiConnect({ connected, canManage }: { connected: boolean; canMan
               </DialogContent>
             </Dialog>
             {connected && (
-              <RunButton run={disconnectAiAction} variant="danger-ghost" confirm="Turn off AI drafts? The key is deleted from Squall.">
+              <RunButton run={disconnect} variant="danger-ghost" confirm="Turn off AI drafts? The key is deleted from Squall.">
                 Disconnect
               </RunButton>
             )}

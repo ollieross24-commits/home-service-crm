@@ -52,7 +52,7 @@ export default async function ConversationPage({ params, searchParams }: { param
           leadId: conv.c.leadId,
         }}
         canSend={can(actor, "inbox.send")}
-        ai={can(actor, "inbox.send") && (await aiReady(actor.organizationId))}
+        ai={can(actor, "inbox.send") && (await aiReady(actor))}
         members={members.map((m) => ({ userId: m.userId, name: m.name }))}
         templates={templates.map((t) => ({ id: t.id, name: t.name, body: t.body }))}
         team={asTeam(members, actor.userId)}
