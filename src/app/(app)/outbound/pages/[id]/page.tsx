@@ -65,7 +65,7 @@ export default async function PageEditorPage({ params, searchParams }: { params:
         lists={lists.map((l) => ({ id: l.id, name: l.name }))}
         owners={owners}
         tags={tags.map((x) => x.tag)}
-        fields={fields.filter((f) => ["text", "number", "select"].includes(f.type)).map((f) => ({ key: f.key, label: f.label }))}
+        fields={fields.filter((f) => ["text", "number", "select"].includes(f.type)).map((f) => ({ key: f.key, label: f.label, type: f.type }))}
         bookings={types.filter((x) => x.active).map((x) => ({ id: x.id, name: x.name }))}
         products={products.map((x) => ({ id: x.id, name: x.live ? x.name : `${x.name} (off sale)` }))}
         sells={sells}

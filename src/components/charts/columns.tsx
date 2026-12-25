@@ -88,7 +88,7 @@ export function Bars({ rows }: { rows: { name: string; note?: string; value: num
       {rows.map((r) => (
         <li key={r.name} className="grid grid-cols-[minmax(7.5rem,11rem)_minmax(0,1fr)] items-center gap-4">
           <span className="min-w-0">
-            <span className="block truncate text-[13.5px]" title={r.name}>{r.name}</span>
+            <span className="line-clamp-2 break-words text-[13.5px] leading-5" title={r.name}>{r.name}</span>
             {r.note && <span className="block text-[12.5px] leading-4 text-muted-foreground">{r.note}</span>}
           </span>
           <span className="flex items-center gap-2.5">

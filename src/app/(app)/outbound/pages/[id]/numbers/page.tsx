@@ -77,6 +77,14 @@ export default async function PageNumbersPage({ params, searchParams }: { params
               </CardBody>
             </Card>
           )}
+          {r.results.length > 0 && (
+            <Card>
+              <CardHeader title="Which result they got" description="Under the name each result had that day." />
+              <CardBody>
+                <Bars rows={r.results.map((x) => ({ name: x.name, value: x.n, note: share(x.n, r.results.reduce((n, y) => n + y.n, 0)) ?? undefined }))} />
+              </CardBody>
+            </Card>
+          )}
           {r.phone.visits + r.computer.visits > 0 && (
             <Card>
               <CardHeader title="Phone or computer" description={phone ?? undefined} />

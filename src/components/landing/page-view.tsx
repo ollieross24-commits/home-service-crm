@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
-import { pageTokens, showsForm, videoEmbed, type Block, type PageField, type PageStyle } from "@/lib/landing-pages";
+import { pageTokens, showsForm, videoEmbed, type Block, type PageField, type PageStyle, type ShownResult } from "@/lib/landing-pages";
 import { formatPhone } from "@/lib/phone";
 import { cn } from "@/lib/utils";
 import { HEADLINE } from "./fonts";
@@ -16,10 +16,10 @@ const wrap = "mx-auto w-full max-w-[1080px] px-5 @3xl:px-8";
  * A landing page as visitors see it. The editor draws the same component, so there is only one truth about how it
  * looks. Sizes follow the width of the box it's in, which is how the editor can show a phone.
  */
-export function PageView({ page, booking, preview }: { page: ViewData; booking?: (id: string) => ReactNode; preview?: boolean }) {
+export function PageView({ page, booking, preview, shown }: { page: ViewData; /** In the editor: a quiz result to look at in place of the questions. */ shown?: ShownResult | null; booking?: (id: string) => ReactNode; preview?: boolean }) {
   const h = HEADLINE[page.style.type];
   const heading = (text: string, more?: string) => text && <h2 className={cn(h.face, h.head, "max-w-[24ch] text-balance", more)}>{text}</h2>;
-  const form = (uid: string) => <PageFormView slug={page.slug} name={page.name} form={page.form} orgName={page.org.name} uid={uid} preview={preview} />;
+  const form = (uid: string) => <PageFormView slug={page.slug} name={page.name} form={page.form} orgName={page.org.name} uid={uid} preview={preview} face={page.kind === "page" ? h.face : undefined} shown={shown} />;
   const target = page.blocks.some((b) => b.type === "booking") && !showsForm(page.blocks) ? "#book" : showsForm(page.blocks) ? "#form" : page.blocks.some((b) => b.type === "buy") ? "#buy" : null;
   const go = "inline-flex h-12 items-center justify-center rounded-md px-6 text-[16px] font-medium";
   const tokens = pageTokens(page.style) as CSSProperties;
