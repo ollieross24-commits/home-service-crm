@@ -13,6 +13,7 @@ import { can } from "@/server/domain/_core/actor";
 import { DomainError } from "@/server/domain/_core/errors";
 import { PageHeader } from "@/components/ui/misc";
 import { formatInTz } from "@/lib/dates";
+import { asTeam } from "@/lib/mentions";
 import { formatMoney } from "@/lib/money";
 import { shownStatus } from "@/lib/proposals";
 import { requestWhen } from "@/lib/shop";
@@ -46,6 +47,7 @@ export default async function ProspectPage({ params }: { params: Promise<{ id: s
         canDelete={can(actor, "leads.delete")}
         lists={lists.map((l) => ({ id: l.id, name: l.name }))}
         owners={owners}
+        team={asTeam(owners.map((o) => ({ userId: o.id, name: o.name })), actor.userId)}
         mayGiveTo={actor.ownProspectsOnly ? [actor.userId!] : null}
         pipelines={pipelines}
         allTags={tags.map((t) => t.tag)}

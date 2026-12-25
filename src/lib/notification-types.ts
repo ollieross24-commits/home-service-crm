@@ -5,6 +5,7 @@ export const NOTIFICATION_TYPES: NotificationType[] = [
   { key: "sms.received", label: "A customer texts in", group: "Inbox", perm: ["inbox.send"] },
   { key: "chat.received", label: "Someone writes in the website chat", group: "Inbox", perm: ["inbox.send"] },
   { key: "conversation.assigned", label: "A conversation is assigned to me", group: "Inbox", perm: ["inbox.view"] },
+  { key: "note.mention", label: "Someone mentions me in a note", group: "Inbox", perm: ["inbox.view", "customers.view", "leads.view", "jobs.view", "jobs.view_assigned"] },
   { key: "chat.message", label: "Direct messages and @mentions in team chat", group: "Inbox", perm: ["inbox.team_chat"] },
   { key: "review.words", label: "A customer writes something for your website", group: "Sales", perm: ["marketing.manage"], defaultEmail: false },
   { key: "review.low", label: "A customer gives fewer than 4 stars", group: "Sales", perm: ["marketing.manage"], defaultEmail: true },

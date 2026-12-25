@@ -14,6 +14,7 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Alert } from "@/components/ui/misc";
 import { buttonVariants } from "@/components/ui/button";
+import { asTeam } from "@/lib/mentions";
 import { NotesPanel, TasksPanel } from "@/components/crm/notes-tasks";
 import { formatMoney } from "@/lib/money";
 import { formatPhone, toE164 } from "@/lib/phone";
@@ -174,7 +175,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
           <Card>
             <CardHeader title="Notes" />
             <CardBody>
-              <NotesPanel entityType="lead" entityId={id} path={path} canEdit={can(actor, "leads.edit")} notes={notes.map((n) => ({ id: n.id, body: n.body, pinned: n.pinned, createdAt: n.createdAt.toISOString(), authorName: n.authorName }))} />
+              <NotesPanel team={asTeam(members, actor.userId)} entityType="lead" entityId={id} path={path} canEdit={can(actor, "leads.edit")} notes={notes.map((n) => ({ id: n.id, body: n.body, pinned: n.pinned, createdAt: n.createdAt.toISOString(), authorName: n.authorName }))} />
             </CardBody>
           </Card>
         </div>

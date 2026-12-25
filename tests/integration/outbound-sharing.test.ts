@@ -134,7 +134,7 @@ describe("callers only see their own prospects", () => {
     const tables = await tied();
     expect(tables.length).toBeGreaterThan(15);
     const covered = (await systemDb().execute<{ t: string }>(sql`select tablename as t from pg_policies where policyname = 'only_mine' and permissive = 'RESTRICTIVE' and cmd = 'SELECT'`)).map((r) => r.t);
-    expect(covered.sort()).toEqual([...tables, "outbound_prospects", "tasks", "files", "messages"].sort());
+    expect(covered.sort()).toEqual([...tables, "outbound_prospects", "tasks", "files", "messages", "conversation_notes"].sort());
     const [{ src }] = await systemDb().execute<{ src: string }>(sql`select prosrc as src from pg_proc where proname = 'app_not_theirs'`);
     for (const t of covered) expect(src, `${t} is checked on the way in`).toMatch(new RegExp(`FROM ${t}\\b`));
   });

@@ -19,6 +19,7 @@ import { Badge } from "@/components/ui/badge";
 import { Alert } from "@/components/ui/misc";
 import { buttonVariants } from "@/components/ui/button";
 import { EstimateStatusBadge, JobStatusBadge, PaymentBadge } from "@/components/crm/status";
+import { asTeam } from "@/lib/mentions";
 import { NotesPanel, TasksPanel } from "@/components/crm/notes-tasks";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { formatMoney } from "@/lib/money";
@@ -290,6 +291,7 @@ export default async function CustomerPage({ params, searchParams }: { params: P
             <CardBody>
               <NotesPanel
                 entityType="customer"
+                team={asTeam(members, actor.userId)}
                 entityId={id}
                 path={path}
                 canEdit={can(actor, "customers.edit")}

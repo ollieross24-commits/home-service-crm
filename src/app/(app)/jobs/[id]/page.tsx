@@ -24,6 +24,7 @@ import {
   JOB_STATUS_LABEL,
   PaymentBadge,
 } from "@/components/crm/status";
+import { asTeam } from "@/lib/mentions";
 import { NotesPanel } from "@/components/crm/notes-tasks";
 import { WxChip } from "@/components/crm/weather";
 import { formatMoney, centsToInput } from "@/lib/money";
@@ -443,6 +444,7 @@ export default async function JobPage({
             <CardBody>
               <NotesPanel
                 entityType="job"
+                team={asTeam(opts.members, actor.userId)}
                 entityId={id}
                 path={`/jobs/${id}`}
                 canEdit={canStatus}

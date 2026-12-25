@@ -5,12 +5,14 @@ import { useRouter } from "next/navigation";
 import { Pin, PinOff, Trash2, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Input, Textarea } from "@/components/ui/input";
+import { Input } from "@/components/ui/input";
+import { MentionBox, WithMentions } from "@/components/mention-box";
 import { Checkbox } from "@/components/ui/switch";
 import { EmptyState } from "@/components/ui/misc";
 import { cn } from "@/lib/utils";
 import { addNoteAction, createTaskAction, deleteNoteAction, deleteTaskAction, pinNoteAction, setTaskDoneAction } from "@/app/(app)/crm-actions";
 import type { ActionState } from "@/lib/action-state";
+import type { Teammate } from "@/lib/mentions";
 
 type Entity = "customer" | "lead" | "job" | "estimate";
 
@@ -29,7 +31,7 @@ function useRun() {
   };
 }
 
-export function NotesPanel({ entityType, entityId, path, notes, canEdit }: { entityType: Entity; entityId: string; path: string; notes: { id: string; body: string; pinned: boolean; createdAt: string; authorName: string | null }[]; canEdit: boolean }) {
+export function NotesPanel({ entityType, entityId, path, notes, canEdit, team }: { /** Who can be mentioned. */ team: Teammate[]; entityType: Entity; entityId: string; path: string; notes: { id: string; body: string; pinned: boolean; createdAt: string; authorName: string | null }[]; canEdit: boolean }) {
   const [body, setBody] = useState("");
   const { run, pending } = useRun();
   return (
@@ -47,7 +49,7 @@ export function NotesPanel({ entityType, entityId, path, notes, canEdit }: { ent
           }}
           className="space-y-2"
         >
-          <Textarea value={body} onChange={(e) => setBody(e.target.value)} placeholder="Add an internal note (customers never see these)" rows={2} aria-label="New note" />
+          <MentionBox team={team} under value={body} onChange={(e) => setBody(e.target.value)} placeholder={team.some((t) => !t.me) ? "Add an internal note (customers never see these). Type @ to mention someone" : "Add an internal note (customers never see these)"} rows={2} aria-label="New note" />
           <div className="flex justify-end">
             <Button size="sm" type="submit" loading={pending} disabled={!body.trim()}>
               Add note
@@ -61,7 +63,7 @@ export function NotesPanel({ entityType, entityId, path, notes, canEdit }: { ent
         <ul className="space-y-2">
           {notes.map((n) => (
             <li key={n.id} className={cn("rounded-md border border-border p-3", n.pinned && "border-warning/40 bg-warning-soft/40")}>
-              <p className="whitespace-pre-wrap text-body">{n.body}</p>
+              <p className="whitespace-pre-wrap break-words text-body"><WithMentions text={n.body} team={team} /></p>
               <div className="mt-1.5 flex items-center justify-between text-caption text-muted-foreground">
                 <span>
                   {n.authorName ?? "Someone"} · <TimeAgo date={n.createdAt} />
@@ -146,7 +148,7 @@ export function TasksPanel({
                   <p className={cn("text-body", t.completedAt && "text-muted-foreground line-through")}>{t.title}</p>
                   <p className={cn("text-caption text-muted-foreground", overdue && "text-danger")}>
                     {t.assigneeName ?? "Unassigned"}
-                    {t.dueAt && ` · due $<TimeAgo date={t.dueAt} />`}
+                    {t.dueAt && <>, due <TimeAgo date={t.dueAt} /></>}
                   </p>
                 </div>
                 <Button variant="ghost" size="icon-sm" aria-label="Delete task" onClick={() => run(() => deleteTaskAction(t.id, path))}>

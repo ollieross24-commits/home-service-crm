@@ -1,21 +1,23 @@
 "use client";
 import { useState, useTransition } from "react";
+import Link from "next/link";
 import { toast } from "sonner";
 import { Briefcase, CalendarCheck2, FileSignature, FileText, Link2, Mail, Merge, MessageSquare, Phone, Pin, ShieldCheck, StickyNote, Tag, Trash2, Workflow, ScanSearch, ShoppingBag, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
-import { Textarea } from "@/components/ui/input";
+import { MentionBox, WithMentions } from "@/components/mention-box";
 import { formatInTz } from "@/lib/dates";
 import { OUTCOME_INFO, type Outcome } from "@/lib/outbound";
+import type { Teammate } from "@/lib/mentions";
 import { cn } from "@/lib/utils";
 import { summarizeProspectAction } from "../../../ai-actions";
 import { addNoteAction, changeNoteAction } from "../../crm-actions";
 import { useRun } from "@/lib/use-run";
 
-export type Item = { id: string; type: "call" | "note" | "activity"; kind: string; title: string; body: string | null; who: string | null; at: string; pinned?: boolean; callbackAt?: string | null };
+export type Item = { id: string; type: "call" | "note" | "activity"; kind: string; title: string; body: string | null; who: string | null; at: string; pinned?: boolean; callbackAt?: string | null; /** Written in this conversation, and changed there. */ conversationId?: string };
 const ICON: Record<string, typeof Phone> = { note: StickyNote, stage: Briefcase, deal: Briefcase, client: Briefcase, tag: Tag, consent: ShieldCheck, email: Mail, sms: MessageSquare, form: FileText, booking: CalendarCheck2, workflow: Workflow, proposal: FileSignature, click: Link2, merge: Merge, report: ScanSearch, order: ShoppingBag, person: UserRound };
 
-export function Timeline({ id, items, tz, canEdit, ai }: { id: string; items: Item[]; tz: string; canEdit: boolean; ai: boolean }) {
+export function Timeline({ id, items, tz, canEdit, ai, team }: { team: Teammate[]; id: string; items: Item[]; tz: string; canEdit: boolean; ai: boolean }) {
   const [brief, setBrief] = useState<string | null>(null);
   const [reading, startRead] = useTransition();
   const sumUp = () =>
@@ -56,7 +58,7 @@ export function Timeline({ id, items, tz, canEdit, ai }: { id: string; items: It
       {canEdit && (
         <CardBody className="border-b border-border">
           <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); run(() => addNoteAction(id, note), () => setNote("")); }}>
-            <Textarea aria-label="Write a note" value={note} onChange={(e) => setNote(e.target.value)} rows={2} placeholder="Write a note" className="min-h-14" maxLength={5000} />
+            <MentionBox team={team} under aria-label="Write a note" value={note} onChange={(e) => setNote(e.target.value)} rows={2} placeholder={team.some((t) => !t.me) ? "Write a note. Type @ to mention someone" : "Write a note"} className="min-h-14" maxLength={5000} />
             {note.trim() && (
               <Button type="submit" size="sm" loading={pending}>
                 Add note
@@ -76,7 +78,11 @@ export function Timeline({ id, items, tz, canEdit, ai }: { id: string; items: It
                 <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
                 <div className="min-w-0 flex-1">
                   <p className="text-body">
-                    <span className="font-medium">{i.type === "call" ? OUTCOME_INFO[i.kind as Outcome]?.label ?? i.kind : i.title}</span>
+                    {i.conversationId ? (
+                      <Link href={`/inbox/${i.conversationId}`} className="font-medium hover:underline">{i.title}</Link>
+                    ) : (
+                      <span className="font-medium">{i.type === "call" ? OUTCOME_INFO[i.kind as Outcome]?.label ?? i.kind : i.title}</span>
+                    )}
                     <span className="text-small text-muted-foreground">
                       {"  "}
                       {formatInTz(i.at, tz, "MMM d, h:mm a")}
@@ -84,9 +90,9 @@ export function Timeline({ id, items, tz, canEdit, ai }: { id: string; items: It
                     </span>
                   </p>
                   {i.callbackAt && <p className="text-small text-muted-foreground">Call back {formatInTz(i.callbackAt, tz, "EEE MMM d, h:mm a")}</p>}
-                  {i.body && <p className="mt-0.5 max-w-prose whitespace-pre-wrap break-words text-body">{i.body}</p>}
+                  {i.body && <p className="mt-0.5 max-w-prose whitespace-pre-wrap break-words text-body">{i.type === "note" ? <WithMentions text={i.body} team={team} /> : i.body}</p>}
                 </div>
-                {i.type === "note" && canEdit && (
+                {i.type === "note" && canEdit && !i.conversationId && (
                   <div className="flex shrink-0">
                     <Button size="icon-sm" variant="ghost" aria-label={i.pinned ? "Unpin this note" : "Pin this note"} aria-pressed={!!i.pinned} disabled={pending} onClick={() => run(() => changeNoteAction(id, { id: i.id, pinned: !i.pinned }))}>
                       <Pin className={cn(i.pinned && "fill-current")} />

@@ -438,4 +438,5 @@ Maps every requirement in the Master Build Prompt to a status. Statuses: Not sta
 | OB54 | Outbound (agency only) | Quizzes: a result for each number of points, with its own button and tag, the points shown if wanted, and counts per result | Tested |
 | OB55 | Email (every business) | Emails that come back or get marked as spam: the address is stopped, shown on the customer or prospect, counted in results and reports, and can be tried again | Tested, not with real Resend |
 | OB56 | Email (every business) | Slips like gmial.com are caught while typing and before a bulk email, and an address whose domain takes no email is left out | Tested, not with real domain lookups |
+| OB57 | Inbox and notes (every business) | Notes inside a conversation that only the team sees, and @mentions with an alert in notes and team chat, only for people who can open the page | Tested |
 | OB12 | AI drafts | Free reply drafts and prospect summaries through the business's own Cloudflare account | Tested |

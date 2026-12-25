@@ -1,4 +1,5 @@
 "use server";
+import { noteSaved } from "@/lib/mentions";
 import { after } from "next/server";
 import { revalidatePath } from "next/cache";
 import { requireActor } from "@/server/auth/context";
@@ -75,7 +76,10 @@ export async function deleteProspectFileAction(prospectId: string, id: string): 
   });
 }
 export async function addNoteAction(prospectId: string, body: string): Promise<ActionState> {
-  return safeAction(async () => fromResult(await o.addNote(await requireActor(), { prospectId, body }), "Note added", one(prospectId)));
+  return safeAction(async () => {
+    const r = await o.addNote(await requireActor(), { prospectId, body });
+    return fromResult(r, r.ok ? noteSaved(r.data.missed) : undefined, one(prospectId));
+  });
 }
 export async function changeNoteAction(prospectId: string, v: { id: string; pinned?: boolean; remove?: boolean }): Promise<ActionState> {
   return safeAction(async () => fromResult(await o.changeNote(await requireActor(), v), v.remove ? "Note deleted" : v.pinned ? "Pinned" : "Unpinned", one(prospectId)));
