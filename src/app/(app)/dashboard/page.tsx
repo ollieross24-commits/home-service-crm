@@ -1,3 +1,4 @@
+import { taskWords } from "@/lib/repeats";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -288,7 +289,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             id: t.id,
             title: t.title,
             dueAt: t.dueAt ? t.dueAt.toISOString() : null,
-            href: t.entityType && t.entityId ? `/${t.entityType === "customer" ? "customers" : t.entityType === "lead" ? "leads" : t.entityType === "job" ? "jobs" : "estimates"}/${t.entityId}` : null,
+            href: t.entityType && t.entityId ? `/${t.entityType === "customer" ? "customers" : t.entityType === "lead" ? "leads" : t.entityType === "job" ? "jobs" : t.entityType === "outbound_prospect" ? "outbound/prospects" : "estimates"}/${t.entityId}` : null,
+            repeat: taskWords(t.repeat),
           }))}
         />
       </div>

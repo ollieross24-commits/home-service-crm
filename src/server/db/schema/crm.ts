@@ -1,5 +1,6 @@
 import { boolean, doublePrecision, index, integer, jsonb, pgEnum, pgTable, text, uniqueIndex, uuid, char, bigint } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
+import type { TaskRepeat } from "@/lib/repeats";
 import { id, softDelete, timestamps, tstz } from "./_helpers";
 import { organizations, taxRates } from "./core";
 import { user } from "./auth";
@@ -224,6 +225,8 @@ export const tasks = pgTable(
     completedAt: tstz("completed_at"),
     completedBy: uuid("completed_by").references(() => user.id, { onDelete: "set null" }),
     createdBy: uuid("created_by").references(() => user.id, { onDelete: "set null" }),
+    /** Checking it off makes the next one, with the same words and person. */
+    repeat: jsonb("repeat").$type<TaskRepeat>(),
     /** Set when created by an automation/system rule, for duplicate prevention. */
     sourceKey: text("source_key"),
     ...timestamps(),

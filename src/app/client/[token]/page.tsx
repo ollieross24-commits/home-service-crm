@@ -87,7 +87,7 @@ export default async function ClientPageView({ params }: Props) {
           {d.meetings.length > 0 && (
             <Part title="Meetings">
               {d.meetings.map((m) => (
-                <Line key={m.url} href={m.url} title={m.title} sub={`${formatInTz(m.startsAt, m.timezone, "EEEE, MMMM d 'at' h:mm a")} ${zone(m.startsAt, m.timezone)}${m.how ? `, ${m.how.toLowerCase()}` : ""}`} end="See or change" />
+                <Line key={m.url} href={m.url} title={m.title} sub={`${formatInTz(m.startsAt, m.timezone, "EEEE, MMMM d 'at' h:mm a")} ${zone(m.startsAt, m.timezone)}${m.how ? `, ${m.how.toLowerCase()}` : ""}${m.more ? `. ${m.more}` : ""}`} end="See or change" />
               ))}
             </Part>
           )}

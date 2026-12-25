@@ -1,3 +1,4 @@
+import { taskWords } from "@/lib/repeats";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -187,7 +188,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
               entityId={id}
               path={path}
               members={members.map((m) => ({ userId: m.userId, name: m.name }))}
-              tasks={tasks.map((t) => ({ id: t.task.id, title: t.task.title, dueAt: t.task.dueAt?.toISOString() ?? null, completedAt: t.task.completedAt?.toISOString() ?? null, assigneeName: t.assigneeName }))}
+              tasks={tasks.map((t) => ({ id: t.task.id, title: t.task.title, dueAt: t.task.dueAt?.toISOString() ?? null, completedAt: t.task.completedAt?.toISOString() ?? null, assigneeName: t.assigneeName, repeat: taskWords(t.task.repeat) }))}
             />
           </CardBody>
         </Card>

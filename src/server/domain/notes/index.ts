@@ -1,4 +1,6 @@
 import "server-only";
+import { TASK_EVERY_KEYS } from "@/lib/repeats";
+import { markTask, repeatFrom, stopTask } from "./repeat";
 import { z } from "zod";
 import { and, asc, desc, eq, isNull, lte, or, sql } from "drizzle-orm";
 import type { Permission } from "@/server/auth/permissions";
@@ -104,11 +106,11 @@ export const taskInput = z.object({
 export const createTask = defineCommand({
   name: "tasks.create",
   permission: null,
-  input: taskInput.extend({ sourceKey: z.string().max(200).optional() }),
+  input: taskInput.extend({ sourceKey: z.string().max(200).optional(), repeat: z.enum(TASK_EVERY_KEYS).nullish() }),
   run: async ({ tx, actor, emit }, input) => {
     const [row] = await tx
       .insert(tasks)
-      .values({ organizationId: actor.organizationId, ...input, assigneeId: input.assigneeId ?? actor.userId, createdBy: actor.userId })
+      .values({ organizationId: actor.organizationId, ...input, repeat: repeatFrom(input.repeat, input.dueAt, actor.timezone), assigneeId: input.assigneeId ?? actor.userId, createdBy: actor.userId })
       .onConflictDoNothing({ target: [tasks.organizationId, tasks.sourceKey] })
       .returning({ id: tasks.id });
     if (row) await emit({ type: "task.created", entityType: "task", entityId: row.id, payload: { assigneeId: input.assigneeId ?? actor.userId, title: input.title } });
@@ -130,12 +132,17 @@ export const setTaskDone = defineCommand({
   input: z.object({ id: z.uuid(), done: z.boolean() }),
   run: async ({ tx, actor }, input) => {
     await assertMyTask(tx, actor, input.id);
-    const res = await tx
-      .update(tasks)
-      .set({ completedAt: input.done ? new Date() : null, completedBy: input.done ? actor.userId : null })
-      .where(and(eq(tasks.id, input.id), eq(tasks.organizationId, actor.organizationId)))
-      .returning({ id: tasks.id });
-    if (!res.length) throw notFound("Task");
+    if (!(await markTask(tx, actor, input.id, input.done))) throw notFound("Task");
+  },
+});
+
+export const stopRepeating = defineCommand({
+  name: "tasks.stopRepeating",
+  permission: null,
+  input: z.object({ id: z.uuid() }),
+  run: async ({ tx, actor }, { id }) => {
+    await assertMyTask(tx, actor, id);
+    await stopTask(tx, actor, id);
   },
 });
 

@@ -4,6 +4,9 @@ import { requireActor } from "@/server/auth/context";
 import * as o from "@/server/domain/outbound";
 import { fromResult, safeAction } from "@/server/actions/run";
 import type { ActionState } from "@/lib/action-state";
+import type { Repeat } from "@/lib/repeats";
+import { formatInTz } from "@/lib/dates";
+import { andList } from "@/lib/utils";
 
 const PAGE = "/outbound/bookings";
 const done = (message: string, prospectId?: string | null): ActionState => {
@@ -41,10 +44,19 @@ export async function finishMeetingAction(id: string, status: "done" | "no_show"
     return done(status === "done" ? "Marked as shown up" : "Marked as a no-show", prospectId);
   });
 }
-export async function cancelBookingAction(id: string, reason: string, prospectId: string | null): Promise<ActionState> {
+export async function cancelBookingAction(id: string, reason: string, prospectId: string | null, rest = false): Promise<ActionState> {
   return safeAction(async () => {
-    await o.changeMeetingByTeam(await requireActor(), { id, cancel: reason });
-    return done("Meeting canceled", prospectId);
+    const { changed } = await o.changeMeetingByTeam(await requireActor(), { id, cancel: reason, rest });
+    return done(changed === 1 ? "Meeting canceled" : `${changed} meetings canceled`, prospectId);
+  });
+}
+/** "Not Jan 5 and Jan 12: those weren't free." */
+const without = (dates: Date[], tz: string, what: string) => (dates.length ? `. ${andList(dates.map((d) => formatInTz(d, tz, "MMM d")))} ${what}` : "");
+export async function moveBookingAction(id: string, moveTo: string, rest: boolean, prospectId: string | null): Promise<ActionState> {
+  return safeAction(async () => {
+    const actor = await requireActor();
+    const { changed, stayed } = await o.changeMeetingByTeam(actor, { id, moveTo, rest });
+    return done(`${changed === 1 ? "Meeting moved" : `${changed} meetings moved`}${without(stayed, actor.timezone, stayed.length === 1 ? "stays where it is, because the new time wasn't free" : "stay where they are, because the new time wasn't free")}`, prospectId);
   });
 }
 export async function cancelGroupAction(id: string, reason: string, close: boolean): Promise<ActionState> {
@@ -62,9 +74,16 @@ export async function finishGroupAction(id: string): Promise<ActionState> {
 export async function teamSlotsAction(typeId: string, from: string, to: string): Promise<string[]> {
   return o.teamSlots(await requireActor(), String(typeId), String(from), String(to));
 }
-export async function bookMeetingAction(prospectId: string, typeId: string, at: string): Promise<ActionState> {
+export async function moveSlotsForTeamAction(typeId: string, from: string, to: string, id: string, rest: boolean): Promise<string[]> {
+  return o.teamSlots(await requireActor(), String(typeId), String(from), String(to), { id: String(id), rest: rest === true });
+}
+export async function seriesPreviewAction(v: { prospectId: string; typeId: string; at: string } & Repeat) {
+  return o.seriesPreview(await requireActor(), v);
+}
+export async function bookMeetingAction(prospectId: string, typeId: string, at: string, repeat: Repeat | null = null): Promise<ActionState> {
   return safeAction(async () => {
-    await o.bookForProspect(await requireActor(), { prospectId, typeId, at });
-    return done("Meeting booked", prospectId);
+    const actor = await requireActor();
+    const { count, skipped } = await o.bookForProspect(actor, { prospectId, typeId, at, repeat });
+    return done(`${count === 1 ? "Meeting booked" : `${count} meetings booked`}${without(skipped, actor.timezone, skipped.length === 1 ? "wasn't free" : "weren't free")}`, prospectId);
   });
 }

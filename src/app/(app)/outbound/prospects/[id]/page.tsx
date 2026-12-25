@@ -1,3 +1,4 @@
+import { moreWords, taskWords } from "@/lib/repeats";
 import { andList } from "@/lib/utils";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -68,9 +69,9 @@ export default async function ProspectPage({ params }: { params: Promise<{ id: s
         emailProblem={d.emailProblem}
         messages={{ since: p.waitingSince?.toISOString() ?? null, conversationId: d.messages.conversationId, items: d.messages.items.map(iso), waiting: d.messages.waiting.map(iso) }}
         templates={scripts.filter((s) => s.kind === "email" || s.kind === "text").map((s) => ({ id: s.id, kind: s.kind, title: s.title, body: s.body }))}
-        meetings={d.meetings.map((m) => ({ id: m.id, title: m.title, startsAt: m.startsAt.toISOString(), host: andList([m.host, ...m.others.map((o) => o.name)].flatMap((n) => n ?? [])) }))}
+        meetings={d.meetings.map((m) => ({ id: m.id, typeId: m.typeId, after: m.after, more: moreWords(m), title: m.title, startsAt: m.startsAt.toISOString(), host: andList([m.host, ...m.others.map((o) => o.name)].flatMap((n) => n ?? [])) }))}
         courses={taught.filter((c) => c.live)}
-        types={types.filter((t) => t.active).map((t) => ({ id: t.id, key: t.key, name: t.name, priced: t.priceCents > 0 }))}
+        types={types.filter((t) => t.active).map((t) => ({ id: t.id, key: t.key, name: t.name, priced: t.priceCents > 0, group: t.seats > 1 }))}
         proposals={d.proposals.map((x) => ({ id: x.id, number: x.number, title: x.title, shown: shownStatus(x, formatInTz(new Date(), actor.timezone, "yyyy-MM-dd")) }))}
         requests={d.payRequests.rows.map((r) => ({ id: r.id, what: r.what, total: formatMoney(r.totalCents, r.currency), status: r.status, url: r.url, when: requestWhen(r, actor.timezone), orderId: r.order?.id ?? null }))}
         till={{ can: can(actor, "leads.edit") && can(actor, "payments.collect"), ready: d.payRequests.canCharge, chargesTax: d.payRequests.chargesTax, currency: actor.currency }}
@@ -80,7 +81,7 @@ export default async function ProspectPage({ params }: { params: Promise<{ id: s
         saved={saved.map((d) => ({ key: d.key, name: d.name }))}
         links={links.map((l) => ({ key: l.key, name: l.name }))}
         deals={d.deals.map((x) => ({ ...x, prospectId: p.id }))}
-        tasks={d.tasks.map((t) => ({ id: t.id, title: t.title, who: t.who, dueAt: t.dueAt?.toISOString() ?? null }))}
+        tasks={d.tasks.map((t) => ({ id: t.id, title: t.title, who: t.who, dueAt: t.dueAt?.toISOString() ?? null, repeat: taskWords(t.repeat) }))}
         items={d.timeline.map((t) => ({ ...t, at: t.at.toISOString(), callbackAt: t.callbackAt?.toISOString() ?? null }))}
         p={{
           id: p.id, ownerId: p.ownerId, company: p.company, contactName: p.contactName ?? "", title: p.title ?? "", phone: p.phone ?? "", email: p.email ?? "", website: p.website ?? "", city: p.city ?? "", region: p.region ?? "",

@@ -1,3 +1,4 @@
+import { taskWords, type TaskRepeat } from "@/lib/repeats";
 import Link from "next/link";
 import { Check, Mail, MessageCircle, MessageSquare } from "lucide-react";
 import type { TeamMember, Waiting } from "@/server/domain/outbound";
@@ -108,7 +109,7 @@ export function MeetingsCard({ meetings, tz }: { meetings: { id: string; title: 
 }
 
 /** To-dos about prospects that are somebody's own. Not shown when there are none. */
-export function TodosCard({ todos, now, tz, canEdit }: { todos: { id: string; title: string; dueAt: Date | null; prospectId: string; company: string }[]; now: Date; tz: string; canEdit: boolean }) {
+export function TodosCard({ todos, now, tz, canEdit }: { todos: { id: string; title: string; dueAt: Date | null; repeat: TaskRepeat | null; prospectId: string; company: string }[]; now: Date; tz: string; canEdit: boolean }) {
   if (!todos.length) return null;
   return (
     <Card>
@@ -123,6 +124,7 @@ export function TodosCard({ todos, now, tz, canEdit }: { todos: { id: string; ti
                   {t.company}
                 </Link>
                 {t.dueAt && <span className={cn(t.dueAt <= now && "text-danger")}>{`, ${t.dueAt <= now ? "was due" : "due"} ${formatInTz(t.dueAt, tz, "MMM d, h:mm a")}`}</span>}
+                {t.repeat && `, ${taskWords(t.repeat)}`}
               </p>
             </div>
             {canEdit && (

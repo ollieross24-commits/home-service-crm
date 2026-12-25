@@ -1,4 +1,6 @@
 "use client";
+import type { TaskEvery } from "@/lib/repeats";
+import { RepeatSelect } from "@/components/repeat-select";
 import { useState } from "react";
 import { X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -11,7 +13,7 @@ import { formatInTz } from "@/lib/dates";
 import { CONSENT_BASES, CONSENT_INFO, type ConsentBasis } from "@/lib/outbound-filters";
 import { localInputToIso } from "@/lib/tz-input";
 import { cn } from "@/lib/utils";
-import { addTaskAction, finishTaskAction, saveCustomAction, setConsentAction, setTagsAction } from "../../crm-actions";
+import { addTaskAction, finishTaskAction, saveCustomAction, setConsentAction, setTagsAction, stopTaskAction } from "../../crm-actions";
 import { useRun } from "@/lib/use-run";
 import type { FieldDef } from "../../rule-rows";
 
@@ -40,11 +42,12 @@ export function Tags({ id, tags, all, canEdit }: { id: string; tags: string[]; a
   );
 }
 
-export function Todos({ id, tasks, owners, tz, canEdit }: { id: string; tasks: { id: string; title: string; who: string | null; dueAt: string | null }[]; owners: { id: string; name: string }[]; tz: string; canEdit: boolean }) {
+export function Todos({ id, tasks, owners, tz, canEdit }: { id: string; tasks: { id: string; title: string; who: string | null; dueAt: string | null; /** "every month" */ repeat: string | null }[]; owners: { id: string; name: string }[]; tz: string; canEdit: boolean }) {
   const { pending, run } = useRun();
   const [title, setTitle] = useState("");
   const [due, setDue] = useState("");
   const [who, setWho] = useState("");
+  const [every, setEvery] = useState<TaskEvery | "">("");
   const [now] = useState(() => Date.now());
   return (
     <Card>
@@ -54,17 +57,22 @@ export function Todos({ id, tasks, owners, tz, canEdit }: { id: string; tasks: {
           {tasks.map((t) => (
             <li key={t.id} className="flex items-start gap-3 px-5 py-2.5">
               <Checkbox aria-label={`Done: ${t.title}`} checked={false} disabled={!canEdit || pending} onCheckedChange={() => run(() => finishTaskAction(id, t.id))} className="mt-0.5" />
-              <div className="min-w-0 text-body">
+              <div className="min-w-0 flex-1 text-body">
                 <p>{t.title}</p>
-                {(t.dueAt || t.who) && <p className={cn("text-small text-muted-foreground", t.dueAt && Date.parse(t.dueAt) < now && "text-danger")}>{[t.dueAt ? formatInTz(t.dueAt, tz, "EEE MMM d, h:mm a") : null, t.who].filter(Boolean).join(", ")}</p>}
+                {(t.dueAt || t.who) && <p className={cn("text-small text-muted-foreground", t.dueAt && Date.parse(t.dueAt) < now && "text-danger")}>{[t.dueAt ? formatInTz(t.dueAt, tz, "EEE MMM d, h:mm a") : null, t.repeat, t.who].filter(Boolean).join(", ")}</p>}
               </div>
+              {t.repeat && canEdit && (
+                <Button size="sm" variant="ghost" disabled={pending} aria-label={`Stop repeating: ${t.title}`} onClick={() => run(() => stopTaskAction(id, t.id))}>
+                  Stop repeating
+                </Button>
+              )}
             </li>
           ))}
         </ul>
       )}
       {canEdit && (
         <CardBody className={cn("space-y-2", tasks.length > 0 && "border-t border-border")}>
-          <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); run(() => addTaskAction(id, { title, dueAt: due ? localInputToIso(due, tz) : null, assigneeId: who }), () => { setTitle(""); setDue(""); }); }}>
+          <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); run(() => addTaskAction(id, { title, dueAt: due ? localInputToIso(due, tz) : null, assigneeId: who, repeat: (due && every) || null }), () => { setTitle(""); setDue(""); setEvery(""); }); }}>
             <Input aria-label="New to-do" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Send the case study" maxLength={200} />
             {title && (
               <div className="grid grid-cols-2 gap-2">
@@ -77,6 +85,7 @@ export function Todos({ id, tasks, owners, tz, canEdit }: { id: string; tasks: {
                     </option>
                   ))}
                 </Select>
+                {due && <RepeatSelect value={every} onChange={setEvery} className="col-span-2" />}
               </div>
             )}
             {title && (

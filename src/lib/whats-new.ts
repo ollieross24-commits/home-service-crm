@@ -20,6 +20,29 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-repeat-meetings",
+    date: "2026-12-25",
+    title: "Outbound meetings that repeat",
+    summary: "Book a weekly or monthly call with a client in one go.",
+    items: [
+      "Pick a time on a prospect's page, then choose how often and how many. You see every date first, and the ones that aren't free are left out.",
+      "Every client meeting now has a Move button. For one that repeats, move or cancel only that one, or the ones after it too.",
+      "Your client gets one email with all the dates. The link in it lets them move one, cancel the rest, or add them all to their calendar.",
+    ],
+    href: "/outbound/bookings",
+  },
+  {
+    id: "2026-12-repeat-tasks",
+    date: "2026-12-25",
+    title: "Tasks that come back",
+    summary: "Give a task a date, and it can repeat every day, week, month or year.",
+    items: [
+      "Check it off and the next one is there, with the same person on it.",
+      "\"Stop repeating\" on a customer, lead or prospect keeps this one and makes no more.",
+    ],
+    href: "/dashboard",
+  },
+  {
     id: "2026-12-form-files",
     date: "2026-12-25",
     title: "Take photos and files in your Outbound forms",

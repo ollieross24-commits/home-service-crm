@@ -43,7 +43,7 @@ export const nextMeetings = (tx: Tx, actor: Actor, now: Date) =>
 /** What somebody still has to do for prospects, soonest first. */
 export const myTodos = (tx: Tx, actor: Actor) =>
   tx
-    .select({ id: tasks.id, title: tasks.title, dueAt: tasks.dueAt, prospectId: outboundProspects.id, company: outboundProspects.company })
+    .select({ id: tasks.id, title: tasks.title, dueAt: tasks.dueAt, repeat: tasks.repeat, prospectId: outboundProspects.id, company: outboundProspects.company })
     .from(tasks)
     .innerJoin(outboundProspects, eq(outboundProspects.id, tasks.entityId))
     .where(and(eq(tasks.organizationId, actor.organizationId), eq(outboundProspects.organizationId, actor.organizationId), eq(tasks.entityType, "outbound_prospect"), eq(tasks.assigneeId, actor.userId!), isNull(tasks.completedAt), isNull(tasks.deletedAt)))
