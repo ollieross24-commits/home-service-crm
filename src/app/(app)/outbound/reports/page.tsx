@@ -72,7 +72,7 @@ export default async function OutboundReportsPage({ searchParams }: { searchPara
               <None>Nobody was added.</None>
             </CardBody>
           )}
-          <CardBody className="border-t border-border text-[13px]">
+          <CardBody className="border-t border-border text-small">
             <Link href="/outbound/ads" className="font-medium text-primary hover:underline">
               See what came of your Google and Facebook ads
             </Link>
@@ -98,7 +98,7 @@ export default async function OutboundReportsPage({ searchParams }: { searchPara
           {sent ? (
             <>
               <Numbers head={["Kind", "Sent", ...(back ? ["Came back"] : []), "Opened", "Tapped a link", ...(answers ? ["Answered"] : [])]} rows={r.messages.map((m) => ({ key: `${m.source}${m.channel}`, cells: [`${KIND[m.source] ?? "Other"}, ${m.channel === "email" ? "email" : "text"}`, m.sent, ...(back ? [m.channel === "email" ? pct(m.problems, m.sent) : "–"] : []), m.channel === "email" ? pct(m.opened, m.sent) : "–", pct(m.tapped, m.sent), ...(answers ? [m.channel === "email" ? pct(m.answered, m.sent) : "–"] : [])] }))} />
-              <CardBody className="border-t border-border text-[12.5px] text-muted-foreground">Opens are a rough guide. Some mail apps open every email by themselves.{back > 0 && " Came back counts emails that bounced or were marked as spam."}</CardBody>
+              <CardBody className="border-t border-border text-small text-muted-foreground">Opens are a rough guide. Some mail apps open every email by themselves.{back > 0 && " Came back counts emails that bounced or were marked as spam."}</CardBody>
             </>
           ) : (
             <CardBody>
@@ -136,7 +136,7 @@ export default async function OutboundReportsPage({ searchParams }: { searchPara
   );
 }
 
-const None = ({ children }: { children: React.ReactNode }) => <p className="text-[13.5px] text-muted-foreground">{children}</p>;
+const None = ({ children }: { children: React.ReactNode }) => <p className="text-body text-muted-foreground">{children}</p>;
 
 function Numbers({ head, rows }: { head: string[]; rows: { key: string; href?: string; cells: (string | number)[] }[] }) {
   return (

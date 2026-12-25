@@ -16,10 +16,10 @@ export default async function People({ searchParams }: { searchParams: Promise<{
   const rows = await listPeople(me, { q: sp.q, banned });
   return (
     <div className="space-y-4">
-      <h1 className="text-[20px] font-semibold tracking-tight">People</h1>
+      <h1 className="text-page font-semibold tracking-tight">People</h1>
       <div className="flex flex-wrap items-center gap-3">
         <UrlSearchInput placeholder="Search by name or email" className="min-w-0 max-w-md flex-1" />
-        <Link href={banned ? "/admin/people" : "/admin/people?banned=1"} className="text-[13px] text-primary hover:underline">
+        <Link href={banned ? "/admin/people" : "/admin/people?banned=1"} className="text-small text-primary hover:underline">
           {banned ? "Show everyone" : "Show banned only"}
         </Link>
       </div>
@@ -32,10 +32,10 @@ export default async function People({ searchParams }: { searchParams: Promise<{
               <li key={p.id}>
                 <Link href={`/admin/people/${p.id}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 hover:bg-surface-2 sm:px-5">
                   <span className="min-w-0 flex-1 basis-56">
-                    <span className="block truncate text-[14px] font-medium">{p.name}</span>
-                    <span className="block truncate text-[12.5px] text-muted-foreground">{p.email}</span>
+                    <span className="block truncate text-body font-medium">{p.name}</span>
+                    <span className="block truncate text-small text-muted-foreground">{p.email}</span>
                   </span>
-                  <span className="min-w-0 truncate text-[12.5px] text-muted-foreground">
+                  <span className="min-w-0 truncate text-small text-muted-foreground">
                     {p.businesses ?? "No business"} · last seen {fmtDate(p.lastSeen)}
                   </span>
                   <span className="flex gap-1.5">

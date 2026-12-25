@@ -23,19 +23,19 @@ export function FilesCard({ id, files, canEdit, tz }: { id: string; files: Prosp
     <Card>
       <CardHeader title="Files" actions={canEdit ? <UploadButton kind="document" entityType="prospect" entityId={id} label="Add files" accept={FILE_TYPES} size="sm" onUploaded={() => router.refresh()} /> : undefined} />
       {files.length === 0 ? (
-        <CardBody className="text-[13.5px] text-muted-foreground">Keep their photos, quotes and contracts here. You can attach any of them to an email or share it on their client page.</CardBody>
+        <CardBody className="text-body text-muted-foreground">Keep their photos, quotes and contracts here. You can attach any of them to an email or share it on their client page.</CardBody>
       ) : (
         <ul className="divide-y divide-border">
           {files.map((f) => {
             const Icon = f.type === "application/pdf" ? FileText : ImageIcon;
             return (
-              <li key={f.id} className="flex items-center gap-3 px-5 py-2.5 text-[13.5px]">
+              <li key={f.id} className="flex items-center gap-3 px-5 py-2.5 text-body">
                 <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
                 <span className="min-w-0 flex-1">
                   <a href={`/api/files/${f.id}`} target="_blank" rel="noreferrer" className="block truncate font-medium hover:underline">
                     {f.name}
                   </a>
-                  <span className="text-[12.5px] text-muted-foreground">
+                  <span className="text-small text-muted-foreground">
                     {fileSize(f.bytes)}, {formatInTz(f.at, tz, "MMM d, yyyy")}
                     {f.about && `, for: ${f.about}`}
                   </span>

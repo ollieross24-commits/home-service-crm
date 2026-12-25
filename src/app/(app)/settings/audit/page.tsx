@@ -45,10 +45,10 @@ function Entry({ e, tz, alone }: { e: HistoryEntry; tz: string; alone: boolean }
   const more = e.count - e.some.length;
   return (
     <li className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-0.5 px-5 py-3 sm:grid-cols-[4.5rem_minmax(0,1fr)_auto]">
-      <time dateTime={e.at.toISOString()} className="order-2 text-[12.5px] tabular text-muted-foreground sm:order-none sm:pt-px">
+      <time dateTime={e.at.toISOString()} className="order-2 text-small tabular text-muted-foreground sm:order-none sm:pt-px">
         {formatInTz(e.at, tz, "h:mm a")}
       </time>
-      <div className="order-1 col-span-2 min-w-0 text-[13.5px] sm:order-none sm:col-span-1">
+      <div className="order-1 col-span-2 min-w-0 text-body sm:order-none sm:col-span-1">
         <p className="text-pretty break-words">
           {e.who ? (
             <>
@@ -64,16 +64,16 @@ function Entry({ e, tz, alone }: { e: HistoryEntry; tz: string; alone: boolean }
             </>
           )}
         </p>
-        {e.some.length > 0 && <p className="mt-0.5 break-words text-[13px] text-muted-foreground">{e.some.join(", ")}{more > 0 ? ` and ${more.toLocaleString("en-CA")} more` : ""}</p>}
+        {e.some.length > 0 && <p className="mt-0.5 break-words text-small text-muted-foreground">{e.some.join(", ")}{more > 0 ? ` and ${more.toLocaleString("en-CA")} more` : ""}</p>}
         {e.lines.length > 0 && (
-          <ul className="mt-1 space-y-0.5 text-[13px] text-muted-foreground">
+          <ul className="mt-1 space-y-0.5 text-small text-muted-foreground">
             {e.lines.slice(0, SHOWN).map((l) => (
               <Change key={l.label} line={l} />
             ))}
           </ul>
         )}
         {e.lines.length > SHOWN && (
-          <details className="mt-0.5 text-[13px] text-muted-foreground">
+          <details className="mt-0.5 text-small text-muted-foreground">
             <summary className="w-fit cursor-pointer font-medium hover:text-foreground">{e.lines.length - SHOWN} more</summary>
             <ul className="mt-0.5 space-y-0.5">
               {e.lines.slice(SHOWN).map((l) => (
@@ -84,7 +84,7 @@ function Entry({ e, tz, alone }: { e: HistoryEntry; tz: string; alone: boolean }
         )}
       </div>
       {!alone && e.record && (
-        <Link href={`/settings/audit?record=${e.record}`} className="relative order-3 self-start whitespace-nowrap text-[12.5px] text-muted-foreground after:absolute after:-inset-2 hover:text-foreground hover:underline sm:order-none" aria-label={`All changes to ${e.what} ${e.name}`.trim()}>
+        <Link href={`/settings/audit?record=${e.record}`} className="relative order-3 self-start whitespace-nowrap text-small text-muted-foreground after:absolute after:-inset-2 hover:text-foreground hover:underline sm:order-none" aria-label={`All changes to ${e.what} ${e.name}`.trim()}>
           All changes
         </Link>
       )}
@@ -142,7 +142,7 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
       ) : (
         [...days].map(([day, entries]) => (
           <section key={day} className="border-b border-border last:border-b-0" aria-labelledby={`day-${day}`}>
-            <h3 id={`day-${day}`} className="border-b border-border bg-surface-2/50 px-5 py-2 text-[13px] font-medium">
+            <h3 id={`day-${day}`} className="border-b border-border bg-surface-2/50 px-5 py-2 text-small font-medium">
               {title(day)}
             </h3>
             <ol className="divide-y divide-border">

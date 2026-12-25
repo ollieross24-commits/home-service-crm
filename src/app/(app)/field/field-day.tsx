@@ -62,7 +62,6 @@ const toMoney = (c: number, currency: string) =>
 
 export function FieldDay({
   heading,
-  date,
   tz,
   today,
   upcoming,
@@ -82,7 +81,6 @@ export function FieldDay({
   techName: string;
   quo: boolean;
   heading: string;
-  date: string;
   tz: string;
   today: J[];
   upcoming: J[];
@@ -111,12 +109,11 @@ export function FieldDay({
   return (
     <div className="mx-auto max-w-5xl">
       <div>
-        <p className="flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">
-          {date}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <h1 className="text-page font-semibold tracking-tight">{heading}</h1>
           {weather?.today && <WxChip view={weather.today} label small />}
-        </p>
-        <h1 className="text-[22px] font-semibold tracking-tight">{heading}</h1>
-        <p className="text-[13.5px] text-muted-foreground">
+        </div>
+        <p className="text-body text-muted-foreground">
           {today.length === 0
             ? "No jobs assigned to you today."
             : `${done} of ${today.length} jobs done today`}
@@ -161,7 +158,7 @@ export function FieldDay({
           {!week && showPerformance && (
             <Link
               href="/field/performance"
-              className="inline-flex items-center gap-1 text-[13px] font-medium text-primary hover:underline"
+              className="inline-flex items-center gap-1 text-small font-medium text-primary hover:underline"
             >
               See my performance{" "}
               <ChevronRight className="size-3.5" aria-hidden />
@@ -180,14 +177,14 @@ export function FieldDay({
                 className="size-5 shrink-0 text-primary"
                 aria-hidden
               />
-              <span className="flex-1 text-[14px]">
+              <span className="flex-1 text-body">
                 <span className="font-medium">
                   {onboardingTodo === 1
                     ? "1 thing"
                     : `${onboardingTodo} things`}{" "}
                   to finish before you start
                 </span>
-                <span className="block text-[12.5px] text-muted-foreground">
+                <span className="block text-small text-muted-foreground">
                   Agreements to sign and training to watch.
                 </span>
               </span>
@@ -202,7 +199,7 @@ export function FieldDay({
 
           {today.length > 0 ? (
             <section aria-label="Today's jobs">
-              <h2 className="mb-2 text-[14px] font-semibold">Today</h2>
+              <h2 className="mb-2 text-body font-semibold">Today</h2>
               <ol className="space-y-3">
                 {today.map((j) => (
                   <FieldJob
@@ -221,35 +218,33 @@ export function FieldDay({
             </section>
           ) : next ? (
             <section aria-label="Next job">
-              <h2 className="mb-2 text-[14px] font-semibold">Next up</h2>
+              <h2 className="mb-2 text-body font-semibold">Next up</h2>
               <Link
                 href={`/jobs/${next.id}`}
                 className="block overflow-hidden rounded-xl border border-border bg-surface hover:border-border-strong"
-                style={{
-                  borderLeft: `4px solid ${next.color ?? "var(--primary)"}`,
-                }}
               >
                 <div className="flex items-start gap-4 p-4">
                   <div className="w-20 shrink-0">
-                    <p className="text-[15px] font-semibold">
+                    <p className="text-lead font-semibold">
+                      <span className="mr-1.5 inline-block size-2.5 rounded-full align-baseline" style={{ background: next.color ?? "var(--primary)" }} aria-hidden />
                       {fmtTz(next.startsAt, tz, "EEE, MMM d")}
                     </p>
-                    <p className="text-[13px] text-muted-foreground">
+                    <p className="text-small text-muted-foreground">
                       {fmtTz(next.startsAt, tz, "h:mm a")}
                     </p>
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-[15px] font-semibold">
+                    <p className="truncate text-lead font-semibold">
                       {next.customerName}
                     </p>
                     {(next.title || wxFor(next.id)) && (
-                      <p className="flex min-w-0 items-center gap-2 text-[13px]">
+                      <p className="flex min-w-0 items-center gap-2 text-small">
                         {next.title && <span className="truncate">{next.title}</span>}
                         {wxFor(next.id) && <WxChip view={wxFor(next.id)!} small />}
                       </p>
                     )}
                     {next.address && (
-                      <p className="mt-0.5 flex items-center gap-1 truncate text-[12.5px] text-muted-foreground">
+                      <p className="mt-0.5 flex items-center gap-1 truncate text-small text-muted-foreground">
                         <MapPin className="size-3.5 shrink-0" aria-hidden />{" "}
                         {next.address}
                       </p>
@@ -262,7 +257,7 @@ export function FieldDay({
                   )}
                 </div>
               </Link>
-              <p className="mt-2 text-[12.5px] text-muted-foreground">
+              <p className="mt-2 text-small text-muted-foreground">
                 Nothing on today. Enjoy the day off.
               </p>
             </section>
@@ -273,10 +268,10 @@ export function FieldDay({
                 aria-hidden
               />
               <div>
-                <p className="text-[14px] font-medium">
+                <p className="text-body font-medium">
                   Nothing booked for you yet
                 </p>
-                <p className="text-[12.5px] text-muted-foreground">
+                <p className="text-small text-muted-foreground">
                   When the office gives you a job, you&apos;ll see the address,
                   the customer&apos;s number and what you&apos;ll earn on it
                   here.
@@ -287,7 +282,7 @@ export function FieldDay({
 
           {later.length > 0 && (
             <section aria-label="Coming up">
-              <h2 className="mb-2 text-[14px] font-semibold">Coming up</h2>
+              <h2 className="mb-2 text-body font-semibold">Coming up</h2>
               <Card>
                 <ul className="divide-y divide-border">
                   {later.map((j) => (
@@ -296,17 +291,17 @@ export function FieldDay({
                         href={`/jobs/${j.id}`}
                         className="flex items-center gap-3 px-4 py-3 hover:bg-surface-2"
                       >
-                        <div className="w-16 shrink-0 text-[12.5px] text-muted-foreground">
+                        <div className="w-16 shrink-0 text-small text-muted-foreground">
                           <p className="font-medium text-foreground">
                             {fmtTz(j.startsAt, tz, "EEE d")}
                           </p>
                           {fmtTz(j.startsAt, tz, "h:mm a")}
                         </div>
                         <div className="min-w-0 flex-1">
-                          <p className="truncate text-[14px] font-medium">
+                          <p className="truncate text-body font-medium">
                             {j.customerName}
                           </p>
-                          <p className="truncate text-[12.5px] text-muted-foreground">
+                          <p className="truncate text-small text-muted-foreground">
                             {j.address}
                           </p>
                         </div>
@@ -329,9 +324,9 @@ export function FieldDay({
 
           {doors.length > 0 && (
             <section aria-label="Doors to go back to">
-              <h2 className="mb-2 flex items-center justify-between text-[14px] font-semibold">
+              <h2 className="mb-2 flex items-center justify-between text-body font-semibold">
                 Doors to go back to
-                <Link href="/canvassing?revisits=1" className="text-[12.5px] font-medium text-primary hover:underline">
+                <Link href="/canvassing?revisits=1" className="text-small font-medium text-primary hover:underline">
                   Map
                 </Link>
               </h2>
@@ -344,10 +339,10 @@ export function FieldDay({
                         <Link href={`/canvassing?door=${d.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-surface-2">
                           <RotateCcw className={cn("size-4 shrink-0", late ? "text-danger" : "text-warning")} aria-hidden />
                           <div className="min-w-0 flex-1">
-                            <p className="truncate text-[14px] font-medium">{d.address ?? "A door"}</p>
-                            {d.note && <p className="truncate text-[12.5px] text-muted-foreground">{d.note}</p>}
+                            <p className="truncate text-body font-medium">{d.address ?? "A door"}</p>
+                            {d.note && <p className="truncate text-small text-muted-foreground">{d.note}</p>}
                           </div>
-                          <span className={cn("shrink-0 text-[12.5px] font-medium", late ? "text-danger" : "text-muted-foreground")}>
+                          <span className={cn("shrink-0 text-small font-medium", late ? "text-danger" : "text-muted-foreground")}>
                             {late ? "Overdue" : d.when === "today" ? fmtTz(d.at, tz, "'Today' h:mm a") : fmtTz(d.at, tz, "EEE h:mm a")}
                           </span>
                         </Link>
@@ -361,7 +356,7 @@ export function FieldDay({
 
           {finished.length > 0 && (
             <section aria-label="Finished this week">
-              <h2 className="mb-2 text-[14px] font-semibold">
+              <h2 className="mb-2 text-body font-semibold">
                 Finished this week
               </h2>
               <Card>
@@ -377,10 +372,10 @@ export function FieldDay({
                           aria-hidden
                         />
                         <div className="min-w-0 flex-1">
-                          <p className="truncate text-[14px] font-medium">
+                          <p className="truncate text-body font-medium">
                             {j.customerName}
                           </p>
-                          <p className="truncate text-[12.5px] text-muted-foreground">
+                          <p className="truncate text-small text-muted-foreground">
                             {fmtTz(j.completedAt, tz, "EEE, MMM d")}
                             {j.minutes ? `, ${hm(j.minutes)} on site` : ""}
                           </p>
@@ -414,12 +409,12 @@ function PayTile({
 }) {
   return (
     <div className={cn("p-3", border && "border-l border-border")}>
-      <p className="text-[11.5px] leading-tight text-muted-foreground">
+      <p className="text-caption leading-tight text-muted-foreground">
         {label}
       </p>
       <p
         className={cn(
-          "mt-1 text-[18px] font-semibold tabular",
+          "mt-1 text-heading font-semibold tabular",
           strong && "earn-figure",
         )}
       >
@@ -481,10 +476,10 @@ function WeekCard({
   return (
     <section
       aria-label="This week"
-      className="earn-card overflow-hidden rounded-xl border border-border"
+      className="overflow-hidden rounded-xl border border-border"
     >
       <div className="p-4 pb-3">
-        <p className="text-[12.5px] text-muted-foreground">
+        <p className="text-small text-muted-foreground">
           {totalOnly
             ? "Commission this week"
             : "Commission per hour worked, this week"}
@@ -496,7 +491,7 @@ function WeekCard({
               ? dollars(week.commissionCents)
               : "—"}
         </p>
-        <p className="flex items-center gap-1 text-[12.5px] text-muted-foreground">
+        <p className="flex items-center gap-1 text-small text-muted-foreground">
           {!week.hasRates ? (
             "Your commission rate isn't set yet. Ask the office to add it on your team profile."
           ) : week.perHourCents == null ? (
@@ -538,7 +533,7 @@ function WeekCard({
               </span>
               {(d.today || (d === best && d.cents > 0)) && d.cents > 0 && (
                 <span
-                  className="text-[10.5px] font-medium text-muted-foreground tabular"
+                  className="text-micro font-medium text-muted-foreground tabular"
                   aria-hidden
                 >
                   {dollars(d.cents).replace(/\.00$/, "")}
@@ -565,7 +560,7 @@ function WeekCard({
               <span
                 aria-hidden
                 className={cn(
-                  "text-[11px]",
+                  "text-micro",
                   d.today
                     ? "font-semibold text-foreground"
                     : "text-muted-foreground",
@@ -577,7 +572,7 @@ function WeekCard({
           ))}
         </ol>
       )}
-      <div className="mt-3 flex items-center justify-between gap-3 border-t border-border px-4 py-2.5 text-[12.5px]">
+      <div className="mt-3 flex items-center justify-between gap-3 border-t border-border px-4 py-2.5 text-small">
         <span className="text-muted-foreground">
           {dollars(week.commissionCents)} from {week.jobs}{" "}
           {week.jobs === 1 ? "job" : "jobs"}
@@ -637,32 +632,32 @@ function FieldJob({
       <Card className={cn("overflow-hidden", done && "opacity-70")}>
         <div
           className="flex gap-3 p-4"
-          style={{ borderLeft: `4px solid ${job.color ?? "var(--primary)"}` }}
         >
           <div className="w-16 shrink-0">
-            <p className="text-[15px] font-semibold tabular">
+            <p className="text-lead font-semibold tabular">
               {fmtTz(job.startsAt, tz, "h:mm")}
             </p>
-            <p className="text-[12px] text-muted-foreground">
+            <p className="flex items-center gap-1.5 text-caption text-muted-foreground">
               {fmtTz(job.startsAt, tz, "a")}
+              <span className="size-2 rounded-full" style={{ background: job.color ?? "var(--primary)" }} aria-hidden />
             </p>
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex items-start justify-between gap-2">
               <Link
                 href={`/jobs/${job.id}`}
-                className="text-[16px] font-semibold leading-tight hover:underline"
+                className="text-title font-semibold leading-tight hover:underline"
               >
                 {job.customerName}
               </Link>
               <JobStatusBadge status={job.status} />
             </div>
-            <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13.5px] text-muted-foreground">
+            <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-body text-muted-foreground">
               {job.title}
               {weather && !done && <WxChip view={weather} small />}
             </p>
             {pay && (
-              <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-muted-foreground">
+              <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-small text-muted-foreground">
                 <span className="earn-chip">
                   {done ? "You earned" : "You earn"} {dollars(pay.cents)}
                 </span>
@@ -670,7 +665,7 @@ function FieldJob({
               </p>
             )}
             {job.address && (
-              <p className="mt-1 flex items-start gap-1 text-[13.5px]">
+              <p className="mt-1 flex items-start gap-1 text-body">
                 <MapPin className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
                 {job.address}
               </p>
@@ -681,19 +676,19 @@ function FieldJob({
           {e164 ? (
             <a
               href={`tel:${e164}`}
-              className="flex h-12 items-center justify-center gap-1.5 text-[13.5px] font-medium hover:bg-surface-2"
+              className="flex h-12 items-center justify-center gap-1.5 text-body font-medium hover:bg-surface-2"
             >
               <Phone className="size-4" /> Call
             </a>
           ) : (
-            <span className="flex h-12 items-center justify-center text-[13px] text-subtle-foreground">
+            <span className="flex h-12 items-center justify-center text-small text-subtle-foreground">
               No phone
             </span>
           )}
           {e164 ? (
             <a
               href={`sms:${e164}`}
-              className="flex h-12 items-center justify-center gap-1.5 border-l border-border text-[13.5px] font-medium hover:bg-surface-2"
+              className="flex h-12 items-center justify-center gap-1.5 border-l border-border text-body font-medium hover:bg-surface-2"
             >
               <MessageSquare className="size-4" /> Text
             </a>
@@ -705,7 +700,7 @@ function FieldJob({
               href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(job.address)}`}
               target="_blank"
               rel="noreferrer"
-              className="flex h-12 items-center justify-center gap-1.5 border-l border-border text-[13.5px] font-medium hover:bg-surface-2"
+              className="flex h-12 items-center justify-center gap-1.5 border-l border-border text-body font-medium hover:bg-surface-2"
             >
               <Navigation className="size-4" /> Navigate
             </a>

@@ -38,7 +38,7 @@ test("build a plan, customer signs online, daily run creates the visit job", asy
   await cust2.mouse.up();
   await cust2.getByText("I have read and agree").click();
   await cust2.getByRole("button", { name: "Sign agreement" }).click();
-  await expect(cust2.getByText("Signed — you're all set.")).toBeVisible();
+  await expect(cust2.getByText("Signed, you're all set")).toBeVisible();
   await ctx.close();
 
   await page.reload();

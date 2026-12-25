@@ -29,7 +29,7 @@ export function QuizResults({ form, set, fields, bookings, pages, readOnly }: { 
   };
   return (
     <section aria-label="Results" className="space-y-3">
-      <p className="text-[12.5px] leading-5 text-muted-foreground">
+      <p className="text-small leading-5 text-muted-foreground">
         {scored ? `Answers on this form add up to between ${least} and ${most} points.` : "No answer gives points yet. Open a question where people pick something and tick “Give points for the answer”."}
       </p>
       <ol className="space-y-2">
@@ -39,14 +39,14 @@ export function QuizResults({ form, set, fields, bookings, pages, readOnly }: { 
           return (
             <li key={r.id} className={cn("rounded-md border", isOpen ? "border-border-strong" : "border-border")}>
               <button type="button" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : r.id)} className="block w-full rounded-md px-3 py-2 text-left hover:bg-surface-2/60">
-                <span className="block truncate text-[13.5px] font-medium">{r.title || "No title yet"}</span>
-                <span className="block text-[12.5px] tabular-nums text-muted-foreground">{resultRange(results, i)}</span>
+                <span className="block truncate text-body font-medium">{r.title || "No title yet"}</span>
+                <span className="block text-small tabular-nums text-muted-foreground">{resultRange(results, i)}</span>
               </button>
               {isOpen && (
                 <div className="space-y-3 border-t border-border px-3 py-3">
                   {i > 0 && (
                     <Field label="Starts at" htmlFor={`${at}-from`}>
-                      <div className="flex items-center gap-2 text-[13.5px]">
+                      <div className="flex items-center gap-2 text-body">
                         <PointsBox id={`${at}-from`} label="Points it starts at" n={r.from} onChange={(from) => change({ ...r, from })} /> points
                       </div>
                     </Field>
@@ -106,7 +106,7 @@ export function QuizResults({ form, set, fields, bookings, pages, readOnly }: { 
           <Plus /> Add a result
         </Button>
       )}
-      <label className="flex items-center gap-2.5 pt-1 text-[13.5px]">
+      <label className="flex items-center gap-2.5 pt-1 text-body">
         <Checkbox checked={!!form.showPoints} onCheckedChange={(c) => set({ showPoints: c === true })} /> Show them how many points they got
       </label>
       {fields.length > 0 && (

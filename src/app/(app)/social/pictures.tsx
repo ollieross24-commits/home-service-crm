@@ -108,14 +108,14 @@ function JobPicker({ jobs, room, onClose, onPick }: { jobs: Job[]; room: number;
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent size="lg" title="Pick from your job photos" description="These are customers' homes. Check that they're happy for you to share them, and that no house number shows.">
         <DialogBody>
-          {jobs.length === 0 && <p className="py-6 text-[13.5px] text-muted-foreground">No job photos yet. Photos your crew takes on a job show up here.</p>}
+          {jobs.length === 0 && <p className="py-6 text-body text-muted-foreground">No job photos yet. Photos your crew takes on a job show up here.</p>}
           <ul className="space-y-6">
             {jobs.map((j) => {
               const pairs = pairPhotos(j.photos);
               return (
                 <li key={j.jobId}>
                   <div className="mb-2 flex min-h-8 flex-wrap items-center justify-between gap-2">
-                    <h3 className="text-[13.5px] font-medium">{j.title ? `${j.title} (job ${j.number})` : `Job ${j.number}`}</h3>
+                    <h3 className="text-body font-medium">{j.title ? `${j.title} (job ${j.number})` : `Job ${j.number}`}</h3>
                     {pairs.length > 0 && (
                       <Button size="sm" variant="secondary" onClick={() => onPick(pairs.slice(0, room).map((p) => () => beforeAfter(pictureSrc(p.before), pictureSrc(p.after))))}>
                         {pairs.length === 1 ? "Use before and after as one picture" : `Use ${pairs.length} before and afters`}
@@ -130,7 +130,7 @@ function JobPicker({ jobs, room, onClose, onPick }: { jobs: Job[]; room: number;
                           <button type="button" aria-pressed={on} aria-label={`${KIND[p.kind] ?? "Photo"} from job ${j.number}`} disabled={!on && picked.length >= room} onClick={() => setPicked((x) => (on ? x.filter((i) => i !== p.id) : [...x, p.id]))} className={cn("relative block w-full overflow-hidden rounded-md outline-offset-2 disabled:opacity-40", on && "outline-2 outline-primary")}>
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img src={pictureSrc(p.id)} alt="" loading="lazy" className="aspect-square w-full object-cover" />
-                            {KIND[p.kind] && <span className="absolute bottom-1 left-1 rounded bg-black/70 px-1.5 py-0.5 text-[11px] font-medium text-white">{KIND[p.kind]}</span>}
+                            {KIND[p.kind] && <span className="absolute bottom-1 left-1 rounded bg-black/70 px-1.5 py-0.5 text-micro font-medium text-white">{KIND[p.kind]}</span>}
                           </button>
                         </li>
                       );

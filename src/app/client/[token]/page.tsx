@@ -61,15 +61,15 @@ export default async function ClientPageView({ params }: Props) {
         <div className="min-w-0 space-y-11">
           {waiting.length > 0 && (
             <section aria-labelledby="cp-waiting" className="rounded-xl border border-border bg-surface px-5 pb-1.5 pt-5 sm:px-6">
-              <h2 id="cp-waiting" className="text-[19px] font-semibold">
+              <h2 id="cp-waiting" className="text-heading font-semibold">
                 Waiting for you
               </h2>
               <ul className="mt-2 divide-y divide-border">
                 {waiting.map((w) => (
                   <li key={w.key} className="flex flex-wrap items-center gap-x-5 gap-y-3 py-4">
                     <div className="min-w-0 flex-[1_1_14rem]">
-                      <p className="break-words text-[16.5px] font-medium">{w.title}</p>
-                      <p className="mt-0.5 text-[15px] text-muted-foreground">{w.why}</p>
+                      <p className="break-words text-title font-medium">{w.title}</p>
+                      <p className="mt-0.5 text-lead text-muted-foreground">{w.why}</p>
                     </div>
                     {w.url ? (
                       <a href={w.url} className={buttonVariants({ size: "lg" })} aria-label={`${w.act}: ${w.title}`}>
@@ -149,20 +149,20 @@ export default async function ClientPageView({ params }: Props) {
           )}
 
           <section aria-labelledby="cp-send">
-            <h2 id="cp-send" className={cn("text-[17px] font-semibold", d.sent.length > 0 && "border-b border-border pb-2.5")}>
+            <h2 id="cp-send" className={cn("text-heading font-semibold", d.sent.length > 0 && "border-b border-border pb-2.5")}>
               {d.sent.length ? "Files you sent" : `Send ${d.org.name} a file`}
             </h2>
             {d.sent.length > 0 && (
               <ul className="divide-y divide-border">
                 {d.sent.map((f) => (
                   <li key={f.id} className="py-3">
-                    <p className="break-words text-[16px] font-medium">{f.name}</p>
-                    <p className="mt-0.5 break-words text-[14.5px] text-muted-foreground">{`${f.what ? `${f.what}, sent` : "Sent"} ${day(f.at)}`}</p>
+                    <p className="break-words text-title font-medium">{f.name}</p>
+                    <p className="mt-0.5 break-words text-lead text-muted-foreground">{`${f.what ? `${f.what}, sent` : "Sent"} ${day(f.at)}`}</p>
                   </li>
                 ))}
               </ul>
             )}
-            <p className={cn("max-w-[60ch] text-[15.5px] leading-relaxed text-muted-foreground", d.sent.length ? "border-t border-border pt-4" : "mt-1")}>{d.sent.length ? "Something else to send? PDFs and pictures, up to 4 MB each." : "PDFs and pictures, up to 4 MB each."}</p>
+            <p className={cn("max-w-[60ch] text-lead leading-relaxed text-muted-foreground", d.sent.length ? "border-t border-border pt-4" : "mt-1")}>{d.sent.length ? "Something else to send? PDFs and pictures, up to 4 MB each." : "PDFs and pictures, up to 4 MB each."}</p>
             <div className="mt-3">
               <SendFiles token={token} label="Choose files" />
             </div>
@@ -170,14 +170,14 @@ export default async function ClientPageView({ params }: Props) {
         </div>
 
         <aside aria-labelledby="cp-questions" className={empty ? "border-t border-border pt-8" : "max-lg:border-t max-lg:border-border max-lg:pt-8"}>
-          <h2 id="cp-questions" className="text-[17px] font-semibold">
+          <h2 id="cp-questions" className="text-heading font-semibold">
             Questions?
           </h2>
-          <p className="mt-1 text-[15.5px] leading-relaxed text-muted-foreground">{d.contact ? `${d.contact} looks after you at ${d.org.name}.` : `Get in touch with ${d.org.name}.`}</p>
+          <p className="mt-1 text-lead leading-relaxed text-muted-foreground">{d.contact ? `${d.contact} looks after you at ${d.org.name}.` : `Get in touch with ${d.org.name}.`}</p>
           <div className="mt-2">
             <Reach org={d.org} />
           </div>
-          <p className="mt-5 text-[14px] leading-relaxed text-muted-foreground">Anybody with the link to this page can open it. Only pass it on to people at {d.company} who should see all of this.</p>
+          <p className="mt-5 text-body leading-relaxed text-muted-foreground">Anybody with the link to this page can open it. Only pass it on to people at {d.company} who should see all of this.</p>
         </aside>
       </div>
     </ClientFrame>
@@ -201,9 +201,9 @@ const zone = (d: Date, tz: string) => new Intl.DateTimeFormat("en", { timeZone: 
 function Part({ title, foot, children }: { title: string; foot?: string | null; children: ReactNode }) {
   return (
     <section>
-      <h2 className="border-b border-border pb-2.5 text-[17px] font-semibold">{title}</h2>
+      <h2 className="border-b border-border pb-2.5 text-heading font-semibold">{title}</h2>
       <ul className="divide-y divide-border">{children}</ul>
-      {foot && <p className="pt-3 text-[14.5px] text-muted-foreground">{foot}</p>}
+      {foot && <p className="pt-3 text-lead text-muted-foreground">{foot}</p>}
     </section>
   );
 }
@@ -214,10 +214,10 @@ function Line({ href, title, sub, end, icon, file }: { href: string; title: stri
       <a href={href} {...(file ? { target: "_blank", rel: "noreferrer" } : {})} className="group flex min-h-16 items-center gap-4 py-3">
         {icon && <span className="shrink-0 text-muted-foreground [&_svg]:size-5" aria-hidden>{icon}</span>}
         <span className="min-w-0 flex-1">
-          <span className="block break-words text-[16px] font-medium underline-offset-4 group-hover:underline">{title}</span>
-          <span className="mt-0.5 block text-[14.5px] text-muted-foreground">{sub}</span>
+          <span className="block break-words text-title font-medium underline-offset-4 group-hover:underline">{title}</span>
+          <span className="mt-0.5 block text-lead text-muted-foreground">{sub}</span>
         </span>
-        {end && <span className="shrink-0 text-right text-[15px] tabular-nums">{end}</span>}
+        {end && <span className="shrink-0 text-right text-lead tabular-nums">{end}</span>}
         <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden />
       </a>
     </li>

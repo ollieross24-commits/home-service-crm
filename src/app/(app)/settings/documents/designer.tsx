@@ -81,7 +81,7 @@ export function DocumentDesigner({
           <CardHeader title="Look" description="Applies to every invoice and estimate, on screen, in email links and when printed." />
           <CardBody className="space-y-4">
             <fieldset>
-              <legend className="text-[13px] font-medium">Layout</legend>
+              <legend className="text-small font-medium">Layout</legend>
               <div className="mt-2 grid grid-cols-2 gap-2">
                 {DOC_LAYOUTS.map((l) => (
                   <button
@@ -93,14 +93,14 @@ export function DocumentDesigner({
                     className={cn("rounded-lg border p-2.5 text-left transition-colors", s.layout === l.key ? "border-primary bg-primary-soft/40" : "border-border hover:bg-surface-2")}
                   >
                     <LayoutThumb layout={l.key} accent={s.accent} />
-                    <span className="mt-1.5 block text-[13px] font-medium">{l.name}</span>
-                    <span className="block text-[11.5px] text-muted-foreground">{l.about}</span>
+                    <span className="mt-1.5 block text-small font-medium">{l.name}</span>
+                    <span className="block text-caption text-muted-foreground">{l.about}</span>
                   </button>
                 ))}
               </div>
             </fieldset>
             <fieldset>
-              <legend className="text-[13px] font-medium">Colour</legend>
+              <legend className="text-small font-medium">Colour</legend>
               <div className="mt-2 flex flex-wrap items-center gap-2">
                 {[...(brandColor && !SWATCHES.includes(brandColor.toLowerCase()) ? [brandColor.toLowerCase()] : []), ...SWATCHES].map((c) => (
                   <button
@@ -114,20 +114,20 @@ export function DocumentDesigner({
                     style={{ background: c }}
                   />
                 ))}
-                <label className="flex items-center gap-1.5 text-[12.5px] text-muted-foreground">
+                <label className="flex items-center gap-1.5 text-small text-muted-foreground">
                   <input type="color" value={s.accent} disabled={!canEdit} onChange={(e) => set({ accent: e.target.value })} className="size-8 cursor-pointer rounded-full border border-border bg-transparent" aria-label="Pick any colour" />
                   Any colour
                 </label>
               </div>
               {d.accent && d.accent !== (brandColor ?? DEFAULT_ACCENT) && canEdit && (
-                <button type="button" className="mt-1.5 text-[12.5px] text-primary hover:underline" onClick={() => set({ accent: null })}>
+                <button type="button" className="mt-1.5 text-small text-primary hover:underline" onClick={() => set({ accent: null })}>
                   Use my brand colour
                 </button>
               )}
             </fieldset>
             <fieldset>
-              <legend className="text-[13px] font-medium">Font</legend>
-              <div className="mt-2 flex rounded-lg border border-border p-0.5">
+              <legend className="text-small font-medium">Font</legend>
+              <div className="mt-2 flex rounded-lg bg-surface-2 p-0.5">
                 {(["sans", "serif"] as const).map((f) => (
                   <button
                     key={f}
@@ -135,7 +135,7 @@ export function DocumentDesigner({
                     disabled={!canEdit}
                     aria-pressed={s.font === f}
                     onClick={() => set({ font: f })}
-                    className={cn("h-9 flex-1 rounded-md text-[13.5px] font-medium", f === "serif" && "font-serif", s.font === f ? "bg-foreground text-background" : "text-muted-foreground hover:bg-surface-2")}
+                    className={cn("h-9 flex-1 rounded-md text-body font-medium", f === "serif" && "font-serif", s.font === f ? "bg-surface text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}
                   >
                     {f === "sans" ? "Clean" : "Classic serif"}
                   </button>
@@ -148,7 +148,7 @@ export function DocumentDesigner({
               <Toggle label="Show GST/HST number" checked={s.showTaxNumber} onChange={(v) => set({ showTaxNumber: v })} disabled={!canEdit} />
             </div>
             {!org.logoUrl && (
-              <p className="text-[12.5px] text-muted-foreground">
+              <p className="text-small text-muted-foreground">
                 Add your logo in{" "}
                 <Link href="/settings" className="text-primary hover:underline">
                   Company
@@ -177,8 +177,8 @@ export function DocumentDesigner({
                     <span className="pointer-events-none block origin-top-left">
                       <BeforeAfter layout={l.key} pairs={[SAMPLE_BA]} />
                     </span>
-                    <span className="mt-1.5 block text-[13px] font-medium">{l.name}</span>
-                    <span className="block text-[11.5px] text-muted-foreground">{l.about}</span>
+                    <span className="mt-1.5 block text-small font-medium">{l.name}</span>
+                    <span className="block text-caption text-muted-foreground">{l.about}</span>
                   </button>
                 );
               })}
@@ -203,7 +203,7 @@ export function DocumentDesigner({
 
         {canEdit && (
           <div className="flex items-center justify-end gap-3">
-            {dirty && <span className="text-[12.5px] text-muted-foreground">Not saved yet</span>}
+            {dirty && <span className="text-small text-muted-foreground">Not saved yet</span>}
             <Button onClick={save} loading={pending} disabled={!dirty}>
               Save
             </Button>
@@ -213,8 +213,8 @@ export function DocumentDesigner({
 
       <div className="min-w-0 space-y-3 xl:sticky xl:top-20 xl:self-start">
         <div className="flex items-center justify-between gap-3">
-          <h2 className="text-[15px] font-semibold">Preview</h2>
-          <div className="flex rounded-lg border border-border p-0.5" role="radiogroup" aria-label="Preview">
+          <h2 className="text-lead font-semibold">Preview</h2>
+          <div className="flex rounded-lg bg-surface-2 p-0.5" role="radiogroup" aria-label="Preview">
             {(["invoice", "estimate"] as const).map((x) => (
               <button
                 key={x}
@@ -222,7 +222,7 @@ export function DocumentDesigner({
                 role="radio"
                 aria-checked={preview === x}
                 onClick={() => setPreview(x)}
-                className={cn("h-8 rounded-md px-3 text-[13px] font-medium", preview === x ? "bg-foreground text-background" : "text-muted-foreground hover:bg-surface-2")}
+                className={cn("h-8 rounded-md px-3 text-small font-medium", preview === x ? "bg-surface text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}
               >
                 {x === "invoice" ? s.invoiceTitle : s.estimateTitle}
               </button>
@@ -262,7 +262,7 @@ export function DocumentDesigner({
             style={s}
           />
         )}
-        <p className="text-[12px] text-muted-foreground">Sample customer and prices.</p>
+        <p className="text-caption text-muted-foreground">Sample customer and prices.</p>
       </div>
     </div>
   );
@@ -288,7 +288,7 @@ function LayoutThumb({ layout, accent }: { layout: string; accent: string }) {
 
 function Toggle({ label, checked, onChange, disabled }: { label: string; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
   return (
-    <label className="flex items-center gap-2 text-[13.5px]">
+    <label className="flex items-center gap-2 text-body">
       <Checkbox checked={checked} disabled={disabled} onCheckedChange={(v) => onChange(v === true)} />
       {label}
     </label>
@@ -297,7 +297,7 @@ function Toggle({ label, checked, onChange, disabled }: { label: string; checked
 
 function TextIn({ label, value, onChange, placeholder, disabled }: { label: string; value: string; onChange: (v: string) => void; placeholder?: string; disabled?: boolean }) {
   return (
-    <label className="block text-[12.5px] text-muted-foreground">
+    <label className="block text-small text-muted-foreground">
       {label}
       <Input value={value} placeholder={placeholder} maxLength={200} disabled={disabled} onChange={(e) => onChange(e.target.value)} className="mt-1" />
     </label>
@@ -306,10 +306,10 @@ function TextIn({ label, value, onChange, placeholder, disabled }: { label: stri
 
 function AreaIn({ label, hint, value, onChange, rows, disabled }: { label: string; hint?: string; value: string; onChange: (v: string) => void; rows: number; disabled?: boolean }) {
   return (
-    <label className="block text-[12.5px] text-muted-foreground">
+    <label className="block text-small text-muted-foreground">
       {label}
       <Textarea value={value} rows={rows} disabled={disabled} onChange={(e) => onChange(e.target.value)} className="mt-1" />
-      {hint && <span className="mt-1 block text-[12px]">{hint}</span>}
+      {hint && <span className="mt-1 block text-caption">{hint}</span>}
     </label>
   );
 }

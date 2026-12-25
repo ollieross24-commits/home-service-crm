@@ -40,16 +40,16 @@ export function PaymentsCard({ who, requests, till, templates, extras }: { who: 
         }
       />
       {requests.length === 0 ? (
-        <CardBody className="text-[13.5px] text-muted-foreground">Send a link they can pay by card, for a deposit or anything else you agreed on.</CardBody>
+        <CardBody className="text-body text-muted-foreground">Send a link they can pay by card, for a deposit or anything else you agreed on.</CardBody>
       ) : (
         <ul className="divide-y divide-border">
           {requests.map((r) => (
             <li key={r.id} className="flex items-center gap-3 py-3 pl-5 pr-3">
               <div className="min-w-0 flex-1">
-                <p className="truncate text-[13.5px] font-medium">{r.orderId ? <Link href={`/outbound/shop/orders/${r.orderId}`} className="hover:underline">{r.what}</Link> : r.what}</p>
-                <p className="text-[12.5px] text-muted-foreground">{r.when}</p>
+                <p className="truncate text-body font-medium">{r.orderId ? <Link href={`/outbound/shop/orders/${r.orderId}`} className="hover:underline">{r.what}</Link> : r.what}</p>
+                <p className="text-small text-muted-foreground">{r.when}</p>
               </div>
-              <span className="shrink-0 text-[13.5px] tabular-nums">{r.total}</span>
+              <span className="shrink-0 text-body tabular-nums">{r.total}</span>
               <RequestBadge status={r.status} />
               {till.can && r.status === "open" ? <RequestMenu r={r} onSend={() => setSending(r)} /> : <span className="w-1" />}
             </li>
@@ -89,7 +89,7 @@ function AskDialog({ who, till, onClose, onMade }: { who: Who; till: Till; onClo
               <Input id="ap-amount" inputMode="decimal" value={v.amount} onChange={(e) => setV({ ...v, amount: e.target.value })} maxLength={12} placeholder="500.00" />
             </Field>
             {till.chargesTax && (
-              <label className="flex items-center gap-2 text-[13.5px]">
+              <label className="flex items-center gap-2 text-body">
                 <Checkbox checked={v.taxable} onCheckedChange={(o) => setV({ ...v, taxable: o === true })} /> Add {TAX_RATE_BPS / 100}% tax
               </label>
             )}
@@ -97,8 +97,8 @@ function AskDialog({ who, till, onClose, onMade }: { who: Who; till: Till; onClo
               <Textarea id="ap-note" rows={2} value={v.note} onChange={(e) => setV({ ...v, note: e.target.value })} maxLength={500} />
             </Field>
             {cents > 0 && (
-              <p className="flex items-baseline justify-between border-t border-border pt-3 text-[14px]">
-                They pay <strong className="text-[17px] font-semibold tabular-nums">{total}</strong>
+              <p className="flex items-baseline justify-between border-t border-border pt-3 text-body">
+                They pay <strong className="text-heading font-semibold tabular-nums">{total}</strong>
               </p>
             )}
           </DialogBody>

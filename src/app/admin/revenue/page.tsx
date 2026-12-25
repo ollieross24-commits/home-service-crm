@@ -46,8 +46,8 @@ export default async function Revenue() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-[20px] font-semibold tracking-tight">Revenue</h1>
-        <p className="mt-1 text-[13.5px] text-muted-foreground">
+        <h1 className="text-page font-semibold tracking-tight">Revenue</h1>
+        <p className="mt-1 text-body text-muted-foreground">
           MRR is what paying businesses are billed each month after discounts.
           Income is what Stripe collected, before its fees.
         </p>
@@ -74,12 +74,12 @@ export default async function Revenue() {
             key={label}
             className="rounded-xl border border-border bg-surface p-3.5"
           >
-            <dt className="text-[12.5px] text-muted-foreground">{label}</dt>
-            <dd className="mt-1 text-[22px] font-semibold tabular tracking-tight">
+            <dt className="text-small text-muted-foreground">{label}</dt>
+            <dd className="mt-1 text-page font-semibold tabular tracking-tight">
               {value}
             </dd>
             {note && (
-              <dd className="text-[12px] text-muted-foreground">{note}</dd>
+              <dd className="text-caption text-muted-foreground">{note}</dd>
             )}
           </div>
         ))}
@@ -92,7 +92,7 @@ export default async function Revenue() {
         />
         <CardBody>
           {r.last12 === 0 ? (
-            <p className="text-[13.5px] text-muted-foreground">
+            <p className="text-body text-muted-foreground">
               No subscription payments in the last 12 months yet.
             </p>
           ) : (
@@ -133,7 +133,7 @@ export default async function Revenue() {
               }))}
             />
           ) : (
-            <p className="text-[13.5px] text-muted-foreground">
+            <p className="text-body text-muted-foreground">
               Today: {formatMoney(m.mrrCents)} from {m.paying} paying business
               {m.paying === 1 ? "" : "es"}.
             </p>
@@ -148,7 +148,7 @@ export default async function Revenue() {
             {m.byPlan.map((p) => {
               const share = m.mrrCents ? p.mrrCents / m.mrrCents : 0;
               return (
-                <li key={p.key} className="px-5 py-3 text-[13.5px]">
+                <li key={p.key} className="px-5 py-3 text-body">
                   <div className="flex items-baseline justify-between gap-3">
                     <span>
                       <span className="font-medium">{p.name}</span>{" "}
@@ -173,7 +173,7 @@ export default async function Revenue() {
               );
             })}
           </ul>
-          <dl className="space-y-1.5 border-t border-border px-5 py-3 text-[13.5px]">
+          <dl className="space-y-1.5 border-t border-border px-5 py-3 text-body">
             <Row label="Paying businesses" value={String(m.paying)} />
             <Row
               label="Average per business"
@@ -195,9 +195,9 @@ export default async function Revenue() {
         <div className="space-y-5">
           <Card>
             <CardHeader title="On a trial" />
-            <CardBody className="text-[13.5px]">
+            <CardBody className="text-body">
               <p>
-                <span className="text-[22px] font-semibold tabular tracking-tight">
+                <span className="text-page font-semibold tabular tracking-tight">
                   {formatMoney(m.pipelineCents)}
                 </span>
                 <span className="text-muted-foreground">/mo</span>
@@ -215,7 +215,7 @@ export default async function Revenue() {
               description="Last 12 months."
             />
             {r.top.length === 0 ? (
-              <CardBody className="text-[13.5px] text-muted-foreground">
+              <CardBody className="text-body text-muted-foreground">
                 No payments yet.
               </CardBody>
             ) : (
@@ -223,7 +223,7 @@ export default async function Revenue() {
                 {r.top.map((t, i) => (
                   <li
                     key={i}
-                    className="flex items-baseline justify-between gap-3 px-5 py-2.5 text-[13.5px]"
+                    className="flex items-baseline justify-between gap-3 px-5 py-2.5 text-body"
                   >
                     {t.id ? (
                       <Link

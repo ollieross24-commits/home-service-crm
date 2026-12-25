@@ -14,7 +14,7 @@ export default async function PicturesPage() {
   const pictures = await listPictures(actor);
   return (
     <>
-      <Link href="/outbound/pages" className="mb-2 inline-flex items-center gap-1 text-[13px] text-muted-foreground hover:text-foreground">
+      <Link href="/outbound/pages" className="mb-2 inline-flex items-center gap-1 text-small text-muted-foreground hover:text-foreground">
         <ChevronLeft className="size-4" aria-hidden /> Pages and forms
       </Link>
       <Library pictures={pictures.map(({ createdAt, ...p }) => ({ ...p, added: formatInTz(createdAt, actor.timezone, "MMM d, yyyy") }))} canEdit={can(actor, "leads.edit")} />

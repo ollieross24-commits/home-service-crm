@@ -43,7 +43,7 @@ export function AreaChart({
     <figure aria-label={ariaLabel} className="relative">
       <div className="flex">
         <div
-          className="relative w-12 shrink-0 text-right text-[10.5px] text-subtle-foreground"
+          className="relative w-12 shrink-0 text-right text-micro text-subtle-foreground"
           style={{ height }}
           aria-hidden
         >
@@ -144,7 +144,7 @@ export function AreaChart({
           </div>
           {h && hover != null && (
             <div
-              className="pointer-events-none absolute -top-2 z-10 -translate-y-full rounded-md border border-border bg-surface px-2.5 py-1.5 text-[12px] shadow-md"
+              className="pointer-events-none absolute -top-2 z-10 -translate-y-full rounded-md border border-border bg-surface px-2.5 py-1.5 text-caption shadow-md"
               style={{
                 left: `${Math.min(85, Math.max(8, (x(hover) / W) * 100))}%`,
                 transform: "translate(-50%, -100%)",
@@ -159,7 +159,7 @@ export function AreaChart({
         </div>
       </div>
       <div
-        className="ml-12 mt-1.5 flex justify-between text-[10.5px] text-subtle-foreground"
+        className="ml-12 mt-1.5 flex justify-between text-micro text-subtle-foreground"
         aria-hidden
       >
         {points.map((p, i) => {

@@ -40,12 +40,12 @@ export function FormEditor({ form, onChange, fields, bookings, pages, readOnly }
         <ol className="space-y-2">
           {form.fields.map((f, i) => (
             <li key={f.id}>
-              {stepped && (i === 0 || f.step) && <p className={cn("mb-1.5 text-[12.5px] font-medium text-muted-foreground", i > 0 && "mt-4")}>Step {form.fields.slice(1, i + 1).filter((x) => x.step).length + 1}</p>}
+              {stepped && (i === 0 || f.step) && <p className={cn("mb-1.5 text-small font-medium text-muted-foreground", i > 0 && "mt-4")}>Step {form.fields.slice(1, i + 1).filter((x) => x.step).length + 1}</p>}
               <div className={cn("rounded-md border", open === f.id ? "border-border-strong" : "border-border")}>
               <div className="flex items-center gap-1 pr-1.5">
                 <button type="button" aria-expanded={open === f.id} onClick={() => setOpen(open === f.id ? null : f.id)} className="min-w-0 flex-1 rounded-md px-3 py-2 text-left hover:bg-surface-2/60">
-                  <span className="block truncate text-[13.5px] font-medium">{f.label || "No words yet"}</span>
-                  <span className="block text-[12.5px] text-muted-foreground">
+                  <span className="block truncate text-body font-medium">{f.label || "No words yet"}</span>
+                  <span className="block text-small text-muted-foreground">
                     {KIND_INFO[f.kind].label}
                     {f.required ? ", required" : ""}
                     {f.showIf ? ", only for some" : ""}
@@ -80,7 +80,7 @@ export function FormEditor({ form, onChange, fields, bookings, pages, readOnly }
                   </Field>
                   {hasOptions(f.kind) && (
                     <fieldset className="space-y-1.5">
-                      <legend className="mb-1.5 text-[13px] font-medium">Choices</legend>
+                      <legend className="mb-1.5 text-small font-medium">Choices</legend>
                       {f.options.map((o, j) => (
                         <div key={j} className="flex gap-1.5">
                           <Input aria-label={`Choice ${j + 1}`} value={o} maxLength={100} onChange={(e) => rename(f, j, e.target.value)} />
@@ -95,13 +95,13 @@ export function FormEditor({ form, onChange, fields, bookings, pages, readOnly }
                           <Plus /> Add a choice
                         </Button>
                       )}
-                      <label className="flex items-center gap-2.5 pt-1 text-[13.5px]">
+                      <label className="flex items-center gap-2.5 pt-1 text-body">
                         <Checkbox checked={!!f.points} onCheckedChange={(c) => change({ ...f, points: c === true ? f.options.map(() => 0) : undefined })} /> Give points for the answer
                       </label>
-                      {f.points && <p className="text-[12.5px] leading-5 text-muted-foreground">Added to the prospect&apos;s score. Use a minus for a bad sign. {form.after === "result" && form.showPoints ? "Visitors see their total with their result." : "Visitors never see the points."}</p>}
+                      {f.points && <p className="text-small leading-5 text-muted-foreground">Added to the prospect&apos;s score. Use a minus for a bad sign. {form.after === "result" && form.showPoints ? "Visitors see their total with their result." : "Visitors never see the points."}</p>}
                     </fieldset>
                   )}
-                  {f.kind === "file" && <p className="text-[12.5px] leading-5 text-muted-foreground">Takes up to {MOST_FILES} PDFs or pictures, 4 MB each. They&apos;re kept with the prospect, for your team only.</p>}
+                  {f.kind === "file" && <p className="text-small leading-5 text-muted-foreground">Takes up to {MOST_FILES} PDFs or pictures, 4 MB each. They&apos;re kept with the prospect, for your team only.</p>}
                   {!RECORD_KINDS.includes(f.kind) && f.kind !== "checks" && f.kind !== "file" && fields.length > 0 && (
                     <Field label="Also save in" htmlFor={`qs-${f.id}`}>
                       <Select id={`qs-${f.id}`} value={f.saveTo} onChange={(e) => change({ ...f, saveTo: e.target.value })}>
@@ -115,11 +115,11 @@ export function FormEditor({ form, onChange, fields, bookings, pages, readOnly }
                     </Field>
                   )}
                   <AskedWhen f={f} before={form.fields.slice(0, i)} change={change} />
-                  <label className="flex items-center gap-2.5 text-[13.5px]">
+                  <label className="flex items-center gap-2.5 text-body">
                     <Checkbox checked={f.required} onCheckedChange={(c) => change({ ...f, required: c === true })} /> They have to answer it
                   </label>
                   {i > 0 && (
-                    <label className="flex items-center gap-2.5 text-[13.5px]">
+                    <label className="flex items-center gap-2.5 text-body">
                       <Checkbox checked={!!f.step} onCheckedChange={(c) => change({ ...f, step: c === true })} /> Start a new step here
                     </label>
                   )}
@@ -163,7 +163,7 @@ export function FormEditor({ form, onChange, fields, bookings, pages, readOnly }
         </Select>
       </Field>
       {form.after === "result" && <QuizResults form={form} set={set} fields={fields.filter((x) => x.type === "text")} bookings={bookings} pages={pages} readOnly={readOnly} />}
-      {form.after === "report" && <p className="text-[12.5px] leading-5 text-muted-foreground">Squall opens the website they typed in and shows them what&apos;s worth fixing. The words below show only when the site can&apos;t be opened.</p>}
+      {form.after === "report" && <p className="text-small leading-5 text-muted-foreground">Squall opens the website they typed in and shows them what&apos;s worth fixing. The words below show only when the site can&apos;t be opened.</p>}
       {sendsOn(form) && (scored || form.minPoints != null) && (
         <Field label="Who goes there" htmlFor="fm-min" hint={form.minPoints != null ? `At least this many. The form gives between ${least} and ${most} points. Everybody else sees the thank-you below.` : undefined}>
           <div className="flex items-center gap-2">
@@ -226,9 +226,9 @@ function AskedWhen({ f, before, change }: { f: PageField; before: PageField[]; c
       </Field>
       {on && (
         <fieldset className="space-y-1.5 pl-0.5">
-          <legend className="mb-1.5 text-[13px] text-muted-foreground">When they picked</legend>
+          <legend className="mb-1.5 text-small text-muted-foreground">When they picked</legend>
           {on.options.filter(Boolean).map((o) => (
-            <label key={o} className="flex items-center gap-2.5 text-[13.5px]">
+            <label key={o} className="flex items-center gap-2.5 text-body">
               <Checkbox checked={f.showIf!.is.includes(o)} onCheckedChange={(c) => change({ ...f, showIf: { id: on.id, is: c === true ? [...f.showIf!.is, o] : f.showIf!.is.filter((x) => x !== o) } })} /> {o}
             </label>
           ))}

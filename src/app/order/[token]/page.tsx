@@ -26,7 +26,7 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1, maxi
 const TITLE = { pending: "Checking your payment", paid: "Thanks, it's yours", left: "This order wasn't paid", refunded: "This order was refunded" };
 /** For a payment somebody asked them for, where nothing was picked in a shop. */
 const ASKED = { ...TITLE, paid: "Thanks, that's paid", left: "This wasn't paid", refunded: "This was refunded" };
-const go = "inline-flex min-h-12 items-center justify-center rounded-md bg-primary px-6 py-2.5 text-[16px] font-medium text-primary-foreground";
+const go = "inline-flex min-h-12 items-center justify-center rounded-md bg-primary px-6 py-2.5 text-title font-medium text-primary-foreground";
 
 export default async function OrderPageView({ params }: Props) {
   const o = await load((await params).token);
@@ -50,14 +50,14 @@ export default async function OrderPageView({ params }: Props) {
           <div className="min-w-0">
             <h1 className={cn(h.face, "text-balance text-[34px] leading-[1.08] @3xl:text-[46px]", o.style.type === "sign" && "text-[44px] leading-none @3xl:text-[60px]")}>{o.state === "paid" && o.meeting ? "We got your payment" : o.state === "paid" && back ? "Your order" : (o.asked ? ASKED : TITLE)[o.state]}</h1>
             {o.state === "pending" && <StillChecking email={o.org.email} />}
-            {o.state === "paid" && !back && <p className="mt-4 max-w-[56ch] text-[17.5px] leading-relaxed text-muted-foreground">{o.meeting ? <>The time you picked was given to somebody else before your payment came through, so you don&apos;t have a time yet. {o.org.name} knows.{contact && <> Write to {contact} to pick another time or get your money back.</>}</> : o.receipt ? "Your receipt is on its way by email, with a link back to this page." : o.asked ? "Save this page. It's your receipt." : "Save this page. It has everything that comes with your order."}</p>}
+            {o.state === "paid" && !back && <p className="mt-4 max-w-[56ch] text-heading leading-relaxed text-muted-foreground">{o.meeting ? <>The time you picked was given to somebody else before your payment came through, so you don&apos;t have a time yet. {o.org.name} knows.{contact && <> Write to {contact} to pick another time or get your money back.</>}</> : o.receipt ? "Your receipt is on its way by email, with a link back to this page." : o.asked ? "Save this page. It's your receipt." : "Save this page. It has everything that comes with your order."}</p>}
             {o.state === "left" && (
-              <p className="mt-4 max-w-[56ch] text-[17.5px] leading-relaxed text-muted-foreground">
+              <p className="mt-4 max-w-[56ch] text-heading leading-relaxed text-muted-foreground">
                 Nothing was charged{o.asked ? "" : o.meeting ? ", and your time is open to others again" : ", and what you picked is for sale again"}.{contact && <> If you think you did pay, write to {contact}.</>}
               </p>
             )}
             {o.state === "refunded" && (
-              <p className="mt-4 max-w-[56ch] text-[17.5px] leading-relaxed text-muted-foreground">
+              <p className="mt-4 max-w-[56ch] text-heading leading-relaxed text-muted-foreground">
                 The money goes back to the card you paid with. Banks can take a few days to show it.{contact && <> Questions? Write to {contact}.</>}
               </p>
             )}
@@ -76,7 +76,7 @@ export default async function OrderPageView({ params }: Props) {
                 Back to the shop
               </Link>
             )}
-            {o.ship && o.state === "paid" && <p className="mt-6 text-[16.5px]">{o.ship.sentAt ? `Sent to ${o.ship.city} on ${formatInTz(o.ship.sentAt, o.org.timezone, "MMMM d")}.` : `We'll send it to your address in ${o.ship.city}.`}</p>}
+            {o.ship && o.state === "paid" && <p className="mt-6 text-title">{o.ship.sentAt ? `Sent to ${o.ship.city} on ${formatInTz(o.ship.sentAt, o.org.timezone, "MMMM d")}.` : `We'll send it to your address in ${o.ship.city}.`}</p>}
             {o.plan && <Plan o={o} p={o.plan} token={token} contact={contact} />}
             {o.due.length > 0 && (
               <ul className="mt-9 divide-y divide-border border-y border-border">
@@ -108,9 +108,9 @@ function Plan({ o, p, token, contact }: { o: OrderPage; p: NonNullable<OrderPage
   }[p.state];
   return (
     <section aria-label="Your payments" className={cn("mt-9 rounded-lg border p-5 @3xl:p-6", p.state === "late" ? "border-danger" : "border-border-strong")}>
-      <h2 className="text-[20px] font-semibold leading-snug">{p.name}</h2>
-      <p className="mt-2 max-w-[52ch] text-[16.5px] leading-relaxed">{says}</p>
-      {p.payments !== null && ["active", "late"].includes(p.state) && contact && <p className="mt-2 text-[15px] text-muted-foreground">It&apos;s one price in {p.payments} payments. To change that, write to {contact}.</p>}
+      <h2 className="text-page font-semibold leading-snug">{p.name}</h2>
+      <p className="mt-2 max-w-[52ch] text-title leading-relaxed">{says}</p>
+      {p.payments !== null && ["active", "late"].includes(p.state) && contact && <p className="mt-2 text-lead text-muted-foreground">It&apos;s one price in {p.payments} payments. To change that, write to {contact}.</p>}
       {["active", "late", "stopping"].includes(p.state) && <PlanButtons token={token} canStop={p.payments === null} stopping={p.state === "stopping"} late={p.state === "late"} until={day} />}
     </section>
   );
@@ -120,7 +120,7 @@ function Plan({ o, p, token, contact }: { o: OrderPage; p: NonNullable<OrderPage
 function Handover({ d }: { d: Due }) {
   return (
     <>
-      <h2 className="text-[20px] font-semibold leading-snug">{d.name}</h2>
+      <h2 className="text-page font-semibold leading-snug">{d.name}</h2>
       {d.thanks && (
         <div className="mt-3">
           <RichText body={d.thanks} />
@@ -145,7 +145,7 @@ function Handover({ d }: { d: Due }) {
           )}
         </div>
       )}
-      {d.course && !d.course.url && <p className="mt-3 text-[16px] text-muted-foreground">{d.course.open ? `Your link to ${d.course.title} is in your email.` : `${d.course.title} isn't open yet. Your place is saved.`}</p>}
+      {d.course && !d.course.url && <p className="mt-3 text-title text-muted-foreground">{d.course.open ? `Your link to ${d.course.title} is in your email.` : `${d.course.title} isn't open yet. Your place is saved.`}</p>}
     </>
   );
 }
@@ -153,17 +153,17 @@ function Handover({ d }: { d: Due }) {
 function Receipt({ o }: { o: OrderPage }) {
   const money = (n: number) => formatMoney(n, o.currency);
   const row = (label: string, value: string, bold = false) => (
-    <div key={label} className={cn("flex items-baseline justify-between gap-4", bold ? "border-t border-border pt-3 text-[17px] font-semibold" : "text-[15.5px]")}>
+    <div key={label} className={cn("flex items-baseline justify-between gap-4", bold ? "border-t border-border pt-3 text-heading font-semibold" : "text-lead")}>
       <dt className="min-w-0">{label}</dt>
       <dd className="shrink-0 tabular-nums">{value}</dd>
     </div>
   );
   return (
     <section aria-label={o.asked ? "Your payment" : "Your order"} className="self-start rounded-lg bg-surface-2 p-5 @3xl:p-6">
-      <h2 className="text-[17px] font-semibold">{o.number ? `${o.asked ? "Receipt for order" : "Order"} ${o.number}` : o.asked ? "Your payment" : "Your order"}</h2>
+      <h2 className="text-heading font-semibold">{o.number ? `${o.asked ? "Receipt for order" : "Order"} ${o.number}` : o.asked ? "Your payment" : "Your order"}</h2>
       <dl className="mt-4 space-y-2.5">
         {o.lines.map((l, i) => (
-          <div key={i} className="flex items-baseline justify-between gap-4 text-[15.5px]">
+          <div key={i} className="flex items-baseline justify-between gap-4 text-lead">
             <dt className="min-w-0">{l.quantity > 1 ? `${l.quantity} × ${l.name}` : l.name}</dt>
             <dd className="shrink-0 tabular-nums">{money(l.unitCents * l.quantity)}</dd>
           </div>

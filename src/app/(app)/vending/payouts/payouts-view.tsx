@@ -12,6 +12,8 @@ import { EmptyState } from "@/components/ui/misc";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { formatMoney } from "@/lib/money";
 import { createPayoutAction, payPayoutAction, previewPayoutAction, voidPayoutAction } from "../actions";
+import { formatDay } from "@/lib/dates";
+import { codeWords } from "@/lib/code-words";
 
 type Row = { id: string; site: string; hostName: string | null; period: string; salesCents: number; feesCents: number; productCostCents: number; amountCents: number; status: string; paidOn: string | null; method: string | null; commissionType: string; commissionBps: number };
 type Preview = { grossCents: number; taxCents: number; feesCents: number; productCostCents: number; netCents: number; amountCents: number; machines: number; basis: string };
@@ -30,7 +32,7 @@ export function PayoutsView({ rows, sites, defaults, today }: { rows: Row[]; sit
         <CardHeader title="Calculate a payout" description="Only locations with a host split are listed." />
         <CardBody className="space-y-3">
           {sites.length === 0 ? (
-            <p className="text-[13.5px] text-muted-foreground">Set a host split on a location first.</p>
+            <p className="text-body text-muted-foreground">Set a host split on a location first.</p>
           ) : (
             <ActionForm action={createPayoutAction} onSuccess={() => (setPreview(null), router.refresh())}>
               <FormError />
@@ -46,7 +48,7 @@ export function PayoutsView({ rows, sites, defaults, today }: { rows: Row[]; sit
                 <TextField name="periodEnd" label="To" type="date" value={to} onChange={(e) => (setTo(e.target.value), setPreview(null))} />
               </div>
               {preview && (
-                <div className="mt-3 grid gap-1 rounded-lg bg-surface-2 p-3 text-[13.5px] sm:grid-cols-2">
+                <div className="mt-3 grid gap-1 rounded-lg bg-surface-2 p-3 text-body sm:grid-cols-2">
                   <span>Sales recorded</span>
                   <span className="tabular sm:text-right">{formatMoney(preview.grossCents)}</span>
                   <span>Processing fees</span>
@@ -55,7 +57,7 @@ export function PayoutsView({ rows, sites, defaults, today }: { rows: Row[]; sit
                   <span className="tabular sm:text-right">−{formatMoney(preview.productCostCents)}</span>
                   <span className="font-semibold">Host gets ({preview.basis})</span>
                   <span className="tabular font-semibold sm:text-right">{formatMoney(preview.amountCents)}</span>
-                  {preview.grossCents === 0 && <span className="text-warning sm:col-span-2">No sales were recorded for this location in that period.</span>}
+                  {preview.grossCents === 0 && <span className="text-warning-text sm:col-span-2">No sales were recorded for this location in that period.</span>}
                 </div>
               )}
               <div className="mt-3 flex justify-end gap-2">
@@ -99,13 +101,13 @@ export function PayoutsView({ rows, sites, defaults, today }: { rows: Row[]; sit
                 <TR key={r.id}>
                   <TD>
                     <span className="font-medium">{r.site}</span>
-                    {r.hostName && <span className="block text-[12px] text-muted-foreground">{r.hostName}</span>}
+                    {r.hostName && <span className="block text-caption text-muted-foreground">{r.hostName}</span>}
                   </TD>
                   <TD className="whitespace-nowrap tabular">{r.period}</TD>
                   <TD className="hidden text-right tabular sm:table-cell">{formatMoney(r.salesCents)}</TD>
                   <TD className="text-right tabular font-medium">{formatMoney(r.amountCents)}</TD>
                   <TD>
-                    <Badge tone={r.status === "paid" ? "success" : r.status === "void" ? undefined : "warning"}>{r.status === "paid" ? `paid ${r.paidOn}` : r.status}</Badge>
+                    <Badge tone={r.status === "paid" ? "success" : r.status === "void" ? undefined : "warning"}>{r.status === "paid" && r.paidOn ? `Paid ${formatDay(r.paidOn)}` : codeWords(r.status)}</Badge>
                   </TD>
                   <TD className="whitespace-nowrap">
                     {r.status === "draft" && (

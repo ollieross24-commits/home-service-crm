@@ -26,17 +26,17 @@ export function Thread({ course, post, replies, canEdit }: { course: { id: strin
   const one = (p: AgencyPost, root: boolean) => (
     <article className="flex items-start justify-between gap-3">
       <div className="min-w-0 flex-1">
-        <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13.5px]">
+        <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-body">
           <span className="font-semibold">{p.by ?? "Taken down by whoever wrote it"}</span>
           {p.agency && <Badge>Your team</Badge>}
           {p.member?.muted && <Badge>Can&apos;t write</Badge>}
           {p.waiting && <Badge tone="warning">Waiting for your OK</Badge>}
-          <span className="text-[12.5px] text-muted-foreground">
+          <span className="text-small text-muted-foreground">
             <TimeAgo date={p.at} />
           </span>
         </p>
-        <div className="mt-2 [&_*]:!text-[15px]">{p.agency ? <RichText body={p.body} /> : <p className="max-w-[68ch] whitespace-pre-line break-words leading-[1.6]">{p.body}</p>}</div>
-        {(p.helped > 0 || (root && p.lesson)) && <p className="mt-2 text-[12.5px] text-muted-foreground">{[root && p.lesson ? `About ${p.lesson}` : null, p.helped ? `Helped ${p.helped === 1 ? "1 person" : `${p.helped} people`}` : null].filter(Boolean).join(". ")}</p>}
+        <div className="mt-2 [&_*]:!text-lead">{p.agency ? <RichText body={p.body} /> : <p className="max-w-[68ch] whitespace-pre-line break-words leading-[1.6]">{p.body}</p>}</div>
+        {(p.helped > 0 || (root && p.lesson)) && <p className="mt-2 text-small text-muted-foreground">{[root && p.lesson ? `About ${p.lesson}` : null, p.helped ? `Helped ${p.helped === 1 ? "1 person" : `${p.helped} people`}` : null].filter(Boolean).join(". ")}</p>}
         {canEdit && p.waiting && (
           <div className="mt-3 flex flex-wrap gap-2">
             <Button size="sm" disabled={pending} onClick={() => run(() => showPostAction(p.id))}>
@@ -90,7 +90,7 @@ export function Thread({ course, post, replies, canEdit }: { course: { id: strin
         </Card>
         <Card>
           <CardBody className="space-y-5">
-            <h2 className="text-[15px] font-semibold">{replies.length ? repliesText(replies.length) : "No replies yet"}</h2>
+            <h2 className="text-lead font-semibold">{replies.length ? repliesText(replies.length) : "No replies yet"}</h2>
             {replies.length > 0 && (
               <ol className="divide-y divide-border">
                 {replies.map((r) => (

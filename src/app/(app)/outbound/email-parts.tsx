@@ -158,7 +158,7 @@ export function PictureStrip({ body, onBody, onEdit }: { body: string; onBody: (
       {pictures.map((p, i) => (
         <li key={`${p.id}${i}`} className="flex max-w-full items-center gap-2 rounded-lg border border-border p-1 pr-1.5">
           <Thumb id={p.id} className="h-10 w-14 shrink-0 rounded-md" />
-          <span className="min-w-0 max-w-44 truncate text-[13px]">{p.alt || <span className="text-muted-foreground">Nothing said about it</span>}</span>
+          <span className="min-w-0 max-w-44 truncate text-small">{p.alt || <span className="text-muted-foreground">Nothing said about it</span>}</span>
           <Button type="button" size="icon-sm" variant="ghost" aria-label={`Change the picture ${p.alt || i + 1}`} onClick={() => onEdit(p)}>
             <Pencil />
           </Button>

@@ -29,8 +29,8 @@ export function YourShop({ base, canEdit, canOpen, currency, live, shop }: { bas
   return (
     <Card className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 py-4">
       <div className="min-w-0">
-        <p className="text-[14px] font-medium">{shop.title}</p>
-        <p className="break-all text-[12.5px] text-muted-foreground">{live ? link.replace(/^https?:\/\//, "") : canOpen ? "Closed. Products can still be bought from their own links." : "Closed. Put a product on sale to open it."}</p>
+        <p className="text-body font-medium">{shop.title}</p>
+        <p className="break-all text-small text-muted-foreground">{live ? link.replace(/^https?:\/\//, "") : canOpen ? "Closed. Products can still be bought from their own links." : "Closed. Put a product on sale to open it."}</p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {live && (
@@ -48,7 +48,7 @@ export function YourShop({ base, canEdit, canOpen, currency, live, shop }: { bas
             <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>
               Change
             </Button>
-            <label className="ml-2 flex items-center gap-2 text-[13.5px]">
+            <label className="ml-2 flex items-center gap-2 text-body">
               <Switch checked={live} disabled={pending || (!live && !canOpen)} onCheckedChange={(on) => run(() => setShopLiveAction(on))} /> Open
             </label>
           </>
@@ -195,7 +195,7 @@ export function Coupons({ canEdit, currency, coupons, products }: { canEdit: boo
                   <TR key={c.id}>
                     <TD>
                       <p className="font-medium">{c.code}</p>
-                      <p className="text-[12.5px] text-muted-foreground">
+                      <p className="text-small text-muted-foreground">
                         {couponWords(c, currency)}
                         {c.endsOn && `, until ${c.endsOn}`}
                       </p>

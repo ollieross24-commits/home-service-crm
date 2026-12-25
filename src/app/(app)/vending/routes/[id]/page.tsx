@@ -46,7 +46,7 @@ export default async function RoutePage({ params }: { params: Promise<{ id: stri
                   <TD className="w-8 tabular text-muted-foreground">{i + 1}</TD>
                   <TD>
                     <span className="font-medium">{s.m.code}</span> {s.m.name}
-                    <span className="block text-[12.5px] text-muted-foreground">
+                    <span className="block text-small text-muted-foreground">
                       {s.site?.name ?? "No location"}
                       {addr(s) ? ` · ${addr(s)}` : ""}
                     </span>
@@ -84,7 +84,7 @@ export default async function RoutePage({ params }: { params: Promise<{ id: stri
                     <TD>{p.name}</TD>
                     <TD className="text-right tabular font-medium">
                       {p.units}
-                      {p.cases ? <span className="block text-[11.5px] font-normal text-muted-foreground">{p.cases} case(s)</span> : null}
+                      {p.cases ? <span className="block text-caption font-normal text-muted-foreground">{p.cases} case(s)</span> : null}
                     </TD>
                     <TD className="text-right tabular">
                       {p.onHand}

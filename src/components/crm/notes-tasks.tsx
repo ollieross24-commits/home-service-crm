@@ -65,8 +65,8 @@ export function NotesPanel({ entityType, entityId, path, notes, canEdit, team }:
         <ul className="space-y-2">
           {notes.map((n) => (
             <li key={n.id} className={cn("rounded-md border border-border p-3", n.pinned && "border-warning/40 bg-warning-soft/40")}>
-              <p className="whitespace-pre-wrap break-words text-[13.5px]"><WithMentions text={n.body} team={team} /></p>
-              <div className="mt-1.5 flex items-center justify-between text-[12px] text-muted-foreground">
+              <p className="whitespace-pre-wrap break-words text-body"><WithMentions text={n.body} team={team} /></p>
+              <div className="mt-1.5 flex items-center justify-between text-caption text-muted-foreground">
                 <span>
                   {n.authorName ?? "Someone"} · <TimeAgo date={n.createdAt} />
                 </span>
@@ -127,7 +127,7 @@ export function TasksPanel({
       >
         <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Follow up…" className="min-w-40 flex-1" aria-label="New task" />
         <Input type="datetime-local" value={due} onChange={(e) => setDue(e.target.value)} className="w-52" aria-label="Due" />
-        <select value={assignee} onChange={(e) => setAssignee(e.target.value)} className="h-9 rounded-md border border-border-strong bg-surface px-2 text-[13.5px]" aria-label="Assign to">
+        <select value={assignee} onChange={(e) => setAssignee(e.target.value)} className="h-9 rounded-md border border-border-strong bg-surface px-2 text-body" aria-label="Assign to">
           <option value="">Me</option>
           {members.map((m) => (
             <option key={m.userId} value={m.userId}>
@@ -150,8 +150,8 @@ export function TasksPanel({
               <li key={t.id} className="flex items-center gap-3 px-3 py-2">
                 <Checkbox checked={!!t.completedAt} onCheckedChange={(v) => run(() => setTaskDoneAction(t.id, v === true, path), true)} aria-label={`Mark ${t.title} done`} />
                 <div className="min-w-0 flex-1">
-                  <p className={cn("text-[13.5px]", t.completedAt && "text-muted-foreground line-through")}>{t.title}</p>
-                  <p className={cn("text-[12px] text-muted-foreground", overdue && "text-danger")}>
+                  <p className={cn("text-body", t.completedAt && "text-muted-foreground line-through")}>{t.title}</p>
+                  <p className={cn("text-caption text-muted-foreground", overdue && "text-danger")}>
                     {t.assigneeName ?? "Unassigned"}
                     {t.dueAt && <>, due <TimeAgo date={t.dueAt} /></>}
                     {t.repeat && !t.completedAt && `, ${t.repeat}`}

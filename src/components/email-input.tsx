@@ -33,7 +33,7 @@ export function EmailInput({ onBlur, onChange, ...props }: Omit<ComponentProps<t
       />
       <div aria-live="polite">
         {meant && (
-          <button type="button" onClick={use} className="mt-1 py-1 text-left text-[13px] text-foreground">
+          <button type="button" onClick={use} className="mt-1 py-1 text-left text-small text-foreground">
             Did you mean <span className="break-words font-medium text-primary underline underline-offset-4">{meant}</span>?
           </button>
         )}

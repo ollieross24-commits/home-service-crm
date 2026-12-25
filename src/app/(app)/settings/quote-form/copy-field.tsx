@@ -11,7 +11,7 @@ export function CopyField({ label, value, multiline, openable }: { label: string
   return (
     <Field label={label} htmlFor={id}>
       <div className="flex items-start gap-2">
-        {multiline ? <Textarea id={id} readOnly value={value} rows={3} className="font-mono text-[12px]" /> : <Input id={id} readOnly value={value} />}
+        {multiline ? <Textarea id={id} readOnly value={value} rows={3} className="font-mono text-caption" /> : <Input id={id} readOnly value={value} />}
         <Button
           type="button"
           variant="secondary"

@@ -29,8 +29,8 @@ export function DesignEditor({ s, setS, canEdit }: { s: FormSettings; setS: (n: 
   return (
     <div className="space-y-4 sm:col-span-2" role="group" aria-label="Form design">
       <div>
-        <p className="text-[13.5px] font-medium">Start from a style</p>
-        <p className="mb-2 text-[12.5px] text-muted-foreground">Pick one, then change anything below. Your button colour stays.</p>
+        <p className="text-body font-medium">Start from a style</p>
+        <p className="mb-2 text-small text-muted-foreground">Pick one, then change anything below. Your button colour stays.</p>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           {FORM_PRESETS.map((p) => {
             const sw = swatch(p.design);
@@ -51,11 +51,11 @@ export function DesignEditor({ s, setS, canEdit }: { s: FormSettings; setS: (n: 
                   </span>
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="flex items-center gap-1 text-[13px] font-medium">
+                  <span className="flex items-center gap-1 text-small font-medium">
                     {p.name}
                     {on && <Check className="size-3.5 text-primary" aria-label="In use" />}
                   </span>
-                  <span className="block text-[11.5px] leading-snug text-muted-foreground">{p.note}</span>
+                  <span className="block text-caption leading-snug text-muted-foreground">{p.note}</span>
                 </span>
               </button>
             );

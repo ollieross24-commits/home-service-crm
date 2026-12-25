@@ -101,7 +101,7 @@ export function GiftSettingsEditor({ settings, sample, buyUrl, currency, stripeR
           <div className="sticky top-16 z-10 -mx-1 rounded-lg bg-background/90 p-1 backdrop-blur">
             <div className="mb-2 flex gap-1.5">
               {(["front", "back"] as const).map((x) => (
-                <button key={x} type="button" onClick={() => setSide(x)} className={cn("rounded-md px-3 py-1 text-[13px]", side === x ? "bg-surface-2 font-medium" : "text-muted-foreground hover:bg-surface-2")}>
+                <button key={x} type="button" onClick={() => setSide(x)} className={cn("rounded-md px-3 py-1 text-small", side === x ? "bg-surface-2 font-medium" : "text-muted-foreground hover:bg-surface-2")}>
                   {x === "front" ? "Front" : "Back"}
                 </button>
               ))}
@@ -113,10 +113,10 @@ export function GiftSettingsEditor({ settings, sample, buyUrl, currency, stripeR
           <div className="grid gap-4 sm:grid-cols-2">
             <ColorField label="Main colour" value={s.color} onChange={(v) => /^#[0-9a-f]{6}$/.test(v) && set("color", v)} />
             <div className="space-y-2">
-              <label className="text-[13px] font-medium">Background</label>
+              <label className="text-small font-medium">Background</label>
               <div className="flex gap-1.5">
                 {(["gradient", "solid"] as const).map((b) => (
-                  <button key={b} type="button" aria-pressed={s.background === b} onClick={() => set("background", b)} className={cn("rounded-md border px-3 py-1.5 text-[13px]", s.background === b ? "border-primary bg-primary/10 text-primary" : "border-border hover:bg-surface-2")}>
+                  <button key={b} type="button" aria-pressed={s.background === b} onClick={() => set("background", b)} className={cn("rounded-md border px-3 py-1.5 text-small", s.background === b ? "border-primary bg-primary/10 text-primary" : "border-border hover:bg-surface-2")}>
                     {b === "gradient" ? "Gradient" : "One colour"}
                   </button>
                 ))}
@@ -127,26 +127,26 @@ export function GiftSettingsEditor({ settings, sample, buyUrl, currency, stripeR
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
-              <label className="text-[13px] font-medium">Logo</label>
+              <label className="text-small font-medium">Logo</label>
               <div className="flex flex-wrap gap-1.5">
                 {([["business", "My business logo"], ["custom", "A different logo"], ["none", "No logo"]] as const).map(([k, l]) => (
-                  <button key={k} type="button" aria-pressed={s.logoMode === k} onClick={() => set("logoMode", k)} className={cn("rounded-md border px-3 py-1.5 text-[13px]", s.logoMode === k ? "border-primary bg-primary/10 text-primary" : "border-border hover:bg-surface-2")}>
+                  <button key={k} type="button" aria-pressed={s.logoMode === k} onClick={() => set("logoMode", k)} className={cn("rounded-md border px-3 py-1.5 text-small", s.logoMode === k ? "border-primary bg-primary/10 text-primary" : "border-border hover:bg-surface-2")}>
                     {l}
                   </button>
                 ))}
               </div>
               {s.logoMode === "business" && !logos.business && (
-                <p className="text-[12.5px] text-muted-foreground">
+                <p className="text-small text-muted-foreground">
                   No logo yet, so your first initial shows. Add one in <Link href="/settings" className="text-primary underline">Settings → Company</Link>, or upload a different one here.
                 </p>
               )}
               {s.logoMode === "custom" && <GiftLogoPicker src={customLogo} onChange={setCustomLogo} />}
             </div>
             <div className="space-y-2">
-              <label className="text-[13px] font-medium">Lettering</label>
+              <label className="text-small font-medium">Lettering</label>
               <div className="flex gap-1.5">
                 {([["sans", "Modern"], ["serif", "Classic"]] as const).map(([k, l]) => (
-                  <button key={k} type="button" aria-pressed={s.font === k} onClick={() => set("font", k)} className={cn("rounded-md border px-3 py-1.5 text-[13px]", s.font === k ? "border-primary bg-primary/10 text-primary" : "border-border hover:bg-surface-2")} style={{ fontFamily: k === "serif" ? "Georgia, serif" : undefined }}>
+                  <button key={k} type="button" aria-pressed={s.font === k} onClick={() => set("font", k)} className={cn("rounded-md border px-3 py-1.5 text-small", s.font === k ? "border-primary bg-primary/10 text-primary" : "border-border hover:bg-surface-2")} style={{ fontFamily: k === "serif" ? "Georgia, serif" : undefined }}>
                     {l}
                   </button>
                 ))}
@@ -182,15 +182,15 @@ export function GiftSettingsEditor({ settings, sample, buyUrl, currency, stripeR
               <Input id="gf" value={s.terms} maxLength={160} onChange={(e) => set("terms", e.target.value)} />
             </Field>
           </div>
-          <label className="flex items-center gap-2 text-[13.5px]">
+          <label className="flex items-center gap-2 text-body">
             <Checkbox checked={s.showWebsite} onCheckedChange={(v) => set("showWebsite", v === true)} /> Print your website address on the card
           </label>
-          <label className="flex items-center gap-2 text-[13.5px]">
+          <label className="flex items-center gap-2 text-body">
             <Checkbox checked={s.signatureLine} onCheckedChange={(v) => set("signatureLine", v === true)} /> Print an &quot;Authorized by&quot; signature line on the back
           </label>
           {s.signatureLine && (
             <div className="space-y-3 rounded-lg border border-border p-3">
-              <p className="text-[13.5px] font-medium">Your signature</p>
+              <p className="text-body font-medium">Your signature</p>
               <SignaturePad src={sig} onChange={setSig} />
               <Field label="Name under it (optional)" htmlFor="gsn" hint="Printed after “Authorized by”, e.g. Jane Ross, Owner. With a signature, the “Based in” line is left off to make room.">
                 <Input id="gsn" value={s.signerName} maxLength={60} onChange={(e) => set("signerName", e.target.value)} />
@@ -198,14 +198,14 @@ export function GiftSettingsEditor({ settings, sample, buyUrl, currency, stripeR
             </div>
           )}
           <div className="space-y-3 rounded-lg border border-border p-3">
-            <label className="flex items-center gap-2 text-[13.5px] font-medium">
+            <label className="flex items-center gap-2 text-body font-medium">
               <Checkbox checked={s.showQr} onCheckedChange={(v) => set("showQr", v === true)} /> QR code on the back
             </label>
             {s.showQr && (
               <>
                 <div className="flex flex-wrap gap-1.5">
                   {([["website", "My website (automatic)"], ["booking", "My quote page"], ["custom", "Another address"]] as const).map(([k, l]) => (
-                    <button key={k} type="button" aria-pressed={s.qrTarget === k} onClick={() => set("qrTarget", k)} className={cn("rounded-md border px-3 py-1.5 text-[13px]", s.qrTarget === k ? "border-primary bg-primary/10 text-primary" : "border-border hover:bg-surface-2")}>
+                    <button key={k} type="button" aria-pressed={s.qrTarget === k} onClick={() => set("qrTarget", k)} className={cn("rounded-md border px-3 py-1.5 text-small", s.qrTarget === k ? "border-primary bg-primary/10 text-primary" : "border-border hover:bg-surface-2")}>
                       {l}
                     </button>
                   ))}
@@ -218,7 +218,7 @@ export function GiftSettingsEditor({ settings, sample, buyUrl, currency, stripeR
                 <Field label="Words next to the code" htmlFor="gqc">
                   <Input id="gqc" value={s.qrCaption} maxLength={80} onChange={(e) => set("qrCaption", e.target.value)} />
                 </Field>
-                <p className="text-[12.5px] text-muted-foreground">
+                <p className="text-small text-muted-foreground">
                   Right now the code opens {QR_SOURCE[qr.source] ?? "your website"}
                   {qr.url ? `: ${qr.url}` : ""}. Save to update the preview after changing this.
                 </p>
@@ -236,7 +236,7 @@ export function GiftSettingsEditor({ settings, sample, buyUrl, currency, stripeR
               Online sales need card payments. <Link href="/settings/billing" className="font-medium underline">Set up card payments</Link>, then turn this on.
             </Alert>
           )}
-          <label className="flex items-center gap-2 text-[13.5px] font-medium">
+          <label className="flex items-center gap-2 text-body font-medium">
             <Checkbox checked={s.online.enabled} onCheckedChange={(v) => setOnline("enabled", v === true)} /> Let customers buy gift certificates online
           </label>
           <div className="grid gap-3 sm:grid-cols-2">
@@ -244,7 +244,7 @@ export function GiftSettingsEditor({ settings, sample, buyUrl, currency, stripeR
               <Input id="ga" value={amounts} inputMode="decimal" onChange={(e) => setAmounts(e.target.value)} />
             </Field>
             <div className="flex items-end">
-              <label className="flex items-center gap-2 pb-2 text-[13.5px]">
+              <label className="flex items-center gap-2 pb-2 text-body">
                 <Checkbox checked={s.online.allowCustom} onCheckedChange={(v) => setOnline("allowCustom", v === true)} /> Also let them type their own amount
               </label>
             </div>
@@ -260,7 +260,7 @@ export function GiftSettingsEditor({ settings, sample, buyUrl, currency, stripeR
             )}
           </div>
           <div className="space-y-3 rounded-lg border border-border p-3">
-            <label className="flex items-center gap-2 text-[13.5px] font-medium">
+            <label className="flex items-center gap-2 text-body font-medium">
               <Checkbox checked={s.online.shippingEnabled} onCheckedChange={(v) => setOnline("shippingEnabled", v === true)} /> Offer to mail a printed certificate
             </label>
             {s.online.shippingEnabled && (

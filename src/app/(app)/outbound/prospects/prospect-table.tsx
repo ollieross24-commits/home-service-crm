@@ -70,7 +70,7 @@ export function ProspectTable({ rows, total, audience, lists, owners, tags, pipe
   return (
     <>
       {count > 0 && (
-        <div className="sticky top-14 z-20 flex flex-wrap items-center gap-2 rounded-t-lg border-b border-border bg-primary-soft px-4 py-2 text-[13px] text-primary-soft-foreground" role="region" aria-label="Change several prospects">
+        <div className="sticky top-14 z-20 flex flex-wrap items-center gap-2 rounded-t-lg border-b border-border bg-primary-soft px-4 py-2 text-small text-primary-soft-foreground" role="region" aria-label="Change several prospects">
           <span className="font-medium tabular-nums">{who} selected</span>
           {!everyone && onPage === rows.length && total > rows.length && (
             <button type="button" className="underline underline-offset-4" onClick={() => setEveryone(true)}>
@@ -80,7 +80,7 @@ export function ProspectTable({ rows, total, audience, lists, owners, tags, pipe
           <button type="button" className="underline underline-offset-4" onClick={clear}>
             Clear
           </button>
-          <select aria-label="What to change" value="" onChange={(e) => start(e.target.value as Kind)} className="ml-auto h-8 rounded-md border border-border-strong bg-surface px-2 text-[13px] text-foreground">
+          <select aria-label="What to change" value="" onChange={(e) => start(e.target.value as Kind)} className="ml-auto h-8 rounded-md border border-border-strong bg-surface px-2 text-small text-foreground">
             <option value="" disabled>
               Change…
             </option>
@@ -122,7 +122,7 @@ export function ProspectTable({ rows, total, audience, lists, owners, tags, pipe
                 <Link href={`/outbound/prospects/${p.id}`} className="font-medium hover:underline">
                   {p.company}
                 </Link>
-                <p className="text-[12.5px] text-muted-foreground">{[p.contactName, p.city, p.niche].filter(Boolean).join(", ")}</p>
+                <p className="text-small text-muted-foreground">{[p.contactName, p.city, p.niche].filter(Boolean).join(", ")}</p>
               </TD>
               <TD className="whitespace-nowrap tabular-nums">{p.phone ? formatPhone(p.phone) : "–"}</TD>
               <TD className="whitespace-nowrap text-muted-foreground">{p.local ?? "–"}</TD>
@@ -132,7 +132,7 @@ export function ProspectTable({ rows, total, audience, lists, owners, tags, pipe
                   {p.tags.slice(0, 3).map((t) => (
                     <Badge key={t}>{t}</Badge>
                   ))}
-                  {p.tags.length > 3 && <span className="text-[12px] text-muted-foreground">+{p.tags.length - 3}</span>}
+                  {p.tags.length > 3 && <span className="text-caption text-muted-foreground">+{p.tags.length - 3}</span>}
                 </div>
               </TD>
               <TD className="whitespace-nowrap text-muted-foreground">{p.owner ?? "–"}</TD>
@@ -150,7 +150,7 @@ export function ProspectTable({ rows, total, audience, lists, owners, tags, pipe
               <DialogBody>
                 <People id="bulk-team" label="Between" owners={owners} picked={team} onChange={setTeam} />
                 {team.length > 1 && (
-                  <p className="text-[13px] text-muted-foreground">
+                  <p className="text-small text-muted-foreground">
                     {count % team.length ? `About ${Math.floor(count / team.length)} or ${Math.ceil(count / team.length)}` : count / team.length} each. Their open deals go along.
                   </p>
                 )}

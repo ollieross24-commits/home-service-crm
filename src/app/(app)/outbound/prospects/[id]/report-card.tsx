@@ -33,7 +33,7 @@ export function ReportCard({ id, website, report, canEdit, tz }: { id: string; w
           ) : undefined
         }
       />
-      <CardBody className="space-y-3 text-[13.5px]">
+      <CardBody className="space-y-3 text-body">
         {!report && website && <p className="text-muted-foreground">Squall opens their front page and lists what&apos;s worth fixing. It&apos;s a reason to call, and a page you can send them.</p>}
         {!website && canEdit && (
           <form

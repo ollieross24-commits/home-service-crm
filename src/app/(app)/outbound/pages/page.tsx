@@ -53,7 +53,7 @@ export default async function PagesPage() {
                         <Link href={`/outbound/pages/${p.id}`} className="font-medium hover:underline">
                           {p.name}
                         </Link>
-                        <p className="text-[12.5px] text-muted-foreground">{p.kind === "form" ? "Form for your site" : `${address.site?.connected ? "/" : "/l/"}${p.slug}`}</p>
+                        <p className="text-small text-muted-foreground">{p.kind === "form" ? "Form for your site" : `${address.site?.connected ? "/" : "/l/"}${p.slug}`}</p>
                       </TD>
                       <TD className="text-right tabular-nums">
                         <Link href={`/outbound/pages/${p.id}/numbers`} className="underline decoration-border-strong underline-offset-4 hover:decoration-foreground" aria-label={`${p.views} visits to ${p.name}. See its numbers`}>
@@ -79,10 +79,10 @@ export default async function PagesPage() {
             <ul className="divide-y divide-border">
               {[...TEMPLATES, { key: "blank", name: "Blank page", what: "Build it up section by section." }].map((t) => (
                 <li key={t.key} className="px-5 py-3.5">
-                  <Link href={`/outbound/pages/new?from=${t.key}`} className="text-[14px] font-medium hover:underline">
+                  <Link href={`/outbound/pages/new?from=${t.key}`} className="text-body font-medium hover:underline">
                     {t.name}
                   </Link>
-                  <p className="text-[12.5px] leading-5 text-muted-foreground">{t.what}</p>
+                  <p className="text-small leading-5 text-muted-foreground">{t.what}</p>
                 </li>
               ))}
             </ul>

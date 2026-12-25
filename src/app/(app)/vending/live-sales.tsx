@@ -49,22 +49,22 @@ export function LiveSales(p: { todayCents: number; todayCount: number; recent: L
         }
       />
       <CardBody className="grid gap-5 sm:grid-cols-[auto_1fr] sm:items-start">
-        <div className="flex items-center gap-3 sm:min-w-44 sm:flex-col sm:items-start sm:gap-1">
+        <div className="flex items-center gap-3 sm:min-w-44 sm:items-start [&>span]:sm:mt-2.5">
           <span className="relative flex size-2.5" aria-hidden>
             {p.linkedReaders > 0 && <span className="absolute inline-flex size-full animate-ping rounded-full bg-success opacity-60 motion-reduce:hidden" />}
             <span className={`relative inline-flex size-2.5 rounded-full ${p.linkedReaders ? "bg-success" : "bg-border"}`} />
           </span>
           <div>
-            <p className="text-[28px] font-semibold leading-none tabular">{formatMoney(p.todayCents)}</p>
-            <p className="mt-1 text-[12.5px] text-muted-foreground">
+            <p className="text-figure font-semibold leading-none tabular">{formatMoney(p.todayCents)}</p>
+            <p className="mt-1 text-small text-muted-foreground">
               today, {p.todayCount} {p.todayCount === 1 ? "sale" : "sales"}
             </p>
           </div>
         </div>
         {p.recent.length === 0 ? (
-          <p className="text-[13.5px] text-muted-foreground">No card sales in the last week yet.</p>
+          <p className="text-body text-muted-foreground">No card sales in the last week yet.</p>
         ) : (
-          <ul className="divide-y divide-border text-[13.5px]">
+          <ul className="divide-y divide-border text-body">
             {p.recent.map((s) => (
               <li key={s.id} className="flex items-center gap-3 py-2">
                 <CreditCard className="size-4 shrink-0 text-muted-foreground" aria-hidden />
@@ -73,7 +73,7 @@ export function LiveSales(p: { todayCents: number; todayCount: number; recent: L
                     {s.machine}
                     {s.site && <span className="text-muted-foreground"> at {s.site}</span>}
                   </span>
-                  <span className="block text-[12px] text-muted-foreground">{s.at}</span>
+                  <span className="block text-caption text-muted-foreground">{s.at}</span>
                 </Link>
                 <span className="w-16 shrink-0 text-right font-medium tabular">{formatMoney(s.cents)}</span>
               </li>
@@ -82,7 +82,7 @@ export function LiveSales(p: { todayCents: number; todayCount: number; recent: L
         )}
       </CardBody>
       {setup && (
-        <CardBody className="space-y-4 border-t border-border text-[13.5px]">
+        <CardBody className="space-y-4 border-t border-border text-body">
           <div className="space-y-1">
             <p className="font-semibold">Stripe Terminal</p>
             <p className="text-muted-foreground">

@@ -23,10 +23,10 @@ export function YourBlog({ base, live, canEdit, blog, pages, books }: Props) {
   return (
     <Card>
       <CardHeader title="Your blog" />
-      <CardBody className="space-y-3 text-[13.5px]">
+      <CardBody className="space-y-3 text-body">
         <div>
           <p className="font-medium">{blog.title}</p>
-          <p className="break-all text-[12.5px] text-muted-foreground">{link.replace(/^https?:\/\//, "")}</p>
+          <p className="break-all text-small text-muted-foreground">{link.replace(/^https?:\/\//, "")}</p>
         </div>
         <p className="text-muted-foreground">{next ? `After each post: ${next.name}${next.live ? "." : ". It's switched off, so nothing shows."}` : "Nothing comes after a post yet. Add a form or a booking page, so a reader can turn into a prospect."}</p>
         <div className="flex flex-wrap gap-2">

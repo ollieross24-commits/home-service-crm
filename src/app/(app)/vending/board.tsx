@@ -33,7 +33,7 @@ export function RestockBoard({ rows, reports, canRoute, members, today }: { rows
           <CardHeader title={`Problem reports · ${reports.length}`} description="Sent by customers who scanned a machine's QR code." />
           <ul className="divide-y divide-border">
             {reports.map((r) => (
-              <li key={r.id} className="flex flex-wrap items-start gap-3 px-5 py-3 text-[13.5px]">
+              <li key={r.id} className="flex flex-wrap items-start gap-3 px-5 py-3 text-body">
                 <AlertTriangle className={cn("mt-0.5 size-4", r.refund ? "text-danger" : "text-warning")} />
                 <div className="min-w-0 flex-1">
                   <p>
@@ -44,7 +44,7 @@ export function RestockBoard({ rows, reports, canRoute, members, today }: { rows
                     {r.slotCode && <span className="ml-1 text-muted-foreground">slot {r.slotCode}{r.product ? ` (${r.product})` : ""}</span>}
                   </p>
                   {r.message && <p className="text-muted-foreground">{r.message}</p>}
-                  <p className="text-[12px] text-subtle-foreground">
+                  <p className="text-caption text-subtle-foreground">
                     {r.at}
                     {r.refund && ` · refund requested${r.amountCents ? ` ${formatMoney(r.amountCents)}` : ""}`}
                     {r.contact && ` · ${r.contact}`}
@@ -143,10 +143,10 @@ export function RestockBoard({ rows, reports, canRoute, members, today }: { rows
                         <div className="h-2 w-20 overflow-hidden rounded-full bg-surface-2" role="meter" aria-valuenow={r.fillPct} aria-valuemin={0} aria-valuemax={100} aria-label={`${r.code} fill`}>
                           <div className={cn("h-full", r.fillPct <= 30 ? "bg-danger" : r.fillPct <= 60 ? "bg-warning" : "bg-success")} style={{ width: `${r.fillPct}%` }} />
                         </div>
-                        <span className="tabular text-[12.5px]">{r.fillPct}%</span>
+                        <span className="tabular text-small">{r.fillPct}%</span>
                       </div>
                     ) : (
-                      <span className="text-[12.5px] text-muted-foreground">{r.kind === "rental_kiosk" ? "Rental kiosk" : "No slots set up"}</span>
+                      <span className="text-small text-muted-foreground">{r.kind === "rental_kiosk" ? "Rental kiosk" : "No slots set up"}</span>
                     )}
                   </TD>
                   <TD className="hidden text-right tabular sm:table-cell">{r.unitsPerDay || "—"}</TD>

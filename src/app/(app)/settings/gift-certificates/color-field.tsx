@@ -9,7 +9,7 @@ export function ColorField({ label, value, onChange, auto, autoHint }: { label: 
   const shown = value || auto || "#1f4373";
   return (
     <div className="space-y-1.5">
-      <label htmlFor={id} className="text-[13px] font-medium">
+      <label htmlFor={id} className="text-small font-medium">
         {label}
       </label>
       <div className="flex flex-wrap items-center gap-2">
@@ -22,18 +22,18 @@ export function ColorField({ label, value, onChange, auto, autoHint }: { label: 
             if (v === "" || /^#?[0-9a-fA-F]{0,6}$/.test(v)) onChange(v === "" ? "" : `#${v.replace("#", "")}`.toLowerCase());
           }}
           aria-label={`${label}, hex code`}
-          className="h-9 w-28 rounded-md border border-border bg-surface px-2 font-mono text-[13px]"
+          className="h-9 w-28 rounded-md border border-border bg-surface px-2 font-mono text-small"
         />
         {GIFT_COLORS.map((c) => (
           <button key={c.hex} type="button" aria-label={c.name} onClick={() => onChange(c.hex)} className={cn("size-7 rounded-full border-2", value === c.hex ? "border-foreground" : "border-transparent")} style={{ background: c.hex }} />
         ))}
         {auto !== undefined && value && (
-          <button type="button" onClick={() => onChange("")} className="text-[12.5px] text-primary hover:underline">
+          <button type="button" onClick={() => onChange("")} className="text-small text-primary hover:underline">
             Use automatic
           </button>
         )}
       </div>
-      {auto !== undefined && !value && autoHint && <p className="text-[12.5px] text-muted-foreground">{autoHint}</p>}
+      {auto !== undefined && !value && autoHint && <p className="text-small text-muted-foreground">{autoHint}</p>}
     </div>
   );
 }

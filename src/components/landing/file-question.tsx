@@ -21,7 +21,7 @@ export function FileQuestion({ id, f, picked, onChange, error, busy }: { id: str
   const said = error ?? left;
   return (
     <div role="group" aria-labelledby={`${id}-words`}>
-      <p id={`${id}-words`} className="mb-1.5 text-[14.5px] font-medium">
+      <p id={`${id}-words`} className="mb-1.5 text-lead font-medium">
         {f.label}
         {f.required && <span className="text-danger"> *</span>}
       </p>
@@ -43,10 +43,10 @@ export function FileQuestion({ id, f, picked, onChange, error, busy }: { id: str
           {picked.map((x, i) => {
             const Icon = /pdf$/i.test(x.type || x.name) ? FileText : ImageIcon;
             return (
-              <li key={`${x.name}-${x.size}-${x.lastModified}`} className="flex min-h-11 items-center gap-2.5 pl-3 text-[15px]">
+              <li key={`${x.name}-${x.size}-${x.lastModified}`} className="flex min-h-11 items-center gap-2.5 pl-3 text-lead">
                 <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
                 <span className="min-w-0 flex-1 truncate">{x.name}</span>
-                <span className="shrink-0 text-[13px] tabular-nums text-muted-foreground">{fileSize(x.size)}</span>
+                <span className="shrink-0 text-small tabular-nums text-muted-foreground">{fileSize(x.size)}</span>
                 <Button type="button" variant="ghost" size="icon" className="size-11" disabled={busy} aria-label={`Remove ${x.name}`} onClick={() => { setLeft(null); onChange(picked.filter((_, k) => k !== i)); button.current?.focus(); }}>
                   <X />
                 </Button>
@@ -55,10 +55,10 @@ export function FileQuestion({ id, f, picked, onChange, error, busy }: { id: str
           })}
         </ul>
       )}
-      <Button ref={button} id={id} type="button" variant="secondary" size="lg" disabled={busy || picked.length >= MOST_FILES} aria-describedby={`${id}-desc`} className="h-11 text-[15.5px]" onClick={() => input.current?.click()}>
+      <Button ref={button} id={id} type="button" variant="secondary" size="lg" disabled={busy || picked.length >= MOST_FILES} aria-describedby={`${id}-desc`} className="h-11 text-lead" onClick={() => input.current?.click()}>
         {picked.length ? "Add more" : "Choose files"}
       </Button>
-      <p id={`${id}-desc`} role={said ? "alert" : undefined} className={said ? "mt-1.5 break-words text-[13px] text-danger" : "mt-1.5 text-[13px] text-muted-foreground"}>
+      <p id={`${id}-desc`} role={said ? "alert" : undefined} className={said ? "mt-1.5 break-words text-small text-danger" : "mt-1.5 text-small text-muted-foreground"}>
         {said ?? `Up to ${MOST_FILES} photos or PDFs. A PDF can be 4 MB.`}
       </p>
     </div>

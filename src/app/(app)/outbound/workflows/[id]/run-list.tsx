@@ -17,21 +17,21 @@ export function RunList({ runs, workflowId, tz, canEdit }: { runs: RunRow[]; wor
     <Card>
       <CardHeader title="Who's been through" />
       {runs.length === 0 ? (
-        <CardBody className="text-[13.5px] text-muted-foreground">Nobody yet.</CardBody>
+        <CardBody className="text-body text-muted-foreground">Nobody yet.</CardBody>
       ) : (
         <ul className="max-h-[32rem] divide-y divide-border overflow-y-auto">
           {runs.map((r) => (
-            <li key={r.id} className="px-5 py-3 text-[13.5px]">
+            <li key={r.id} className="px-5 py-3 text-body">
               <div className="flex items-center justify-between gap-3">
                 <Link href={`/outbound/prospects/${r.prospectId}`} className="min-w-0 truncate font-medium hover:underline">
                   {r.company}
                 </Link>
                 <Badge tone={RUN_STATE[r.status]?.tone}>{RUN_STATE[r.status]?.label ?? r.status}</Badge>
               </div>
-              <p className="text-[12.5px] text-muted-foreground">{r.status === "active" ? (r.waiting ? `Next step ${formatInTz(r.dueAt, tz, "EEE MMM d, h:mm a")}` : r.dueAt > r.createdAt && new Date(r.dueAt) > new Date() ? `Starts ${formatInTz(r.dueAt, tz, "EEE MMM d, h:mm a")}` : "Next step in a moment") : r.detail ?? `Finished ${formatInTz(r.endedAt ?? r.createdAt, tz, "MMM d, h:mm a")}`}</p>
+              <p className="text-small text-muted-foreground">{r.status === "active" ? (r.waiting ? `Next step ${formatInTz(r.dueAt, tz, "EEE MMM d, h:mm a")}` : r.dueAt > r.createdAt && new Date(r.dueAt) > new Date() ? `Starts ${formatInTz(r.dueAt, tz, "EEE MMM d, h:mm a")}` : "Next step in a moment") : r.detail ?? `Finished ${formatInTz(r.endedAt ?? r.createdAt, tz, "MMM d, h:mm a")}`}</p>
               <div className="mt-1 flex items-start justify-between gap-3">
                 {r.log.length > 0 ? (
-                  <details className="min-w-0 flex-1 text-[12.5px]">
+                  <details className="min-w-0 flex-1 text-small">
                     <summary className="cursor-pointer text-muted-foreground hover:text-foreground">What was done</summary>
                     <ol className="mt-1.5 space-y-1">
                       {r.log.map((l, i) => (

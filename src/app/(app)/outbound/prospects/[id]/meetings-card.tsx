@@ -35,7 +35,7 @@ export function MeetingsCard({ id, who, meetings, types, tz, theirTz, canEdit }:
         }
       />
       {meetings.length === 0 ? (
-        <CardBody className="text-[13.5px] text-muted-foreground">
+        <CardBody className="text-body text-muted-foreground">
           {types.length ? "Nothing booked." : <>Make a <Link href="/outbound/bookings" className="underline underline-offset-4 hover:text-foreground">booking page</Link> to book meetings here.</>}
         </CardBody>
       ) : (
@@ -43,13 +43,13 @@ export function MeetingsCard({ id, who, meetings, types, tz, theirTz, canEdit }:
           {meetings.map((m) => {
             const { typeId } = m;
             return (
-              <li key={m.id} className="flex items-start gap-3 px-5 py-3 text-[13.5px]">
+              <li key={m.id} className="flex items-start gap-3 px-5 py-3 text-body">
                 <div className="min-w-0 flex-1">
                   <Link href="/outbound/bookings" className="font-medium hover:underline">
                     {formatInTz(m.startsAt, tz, "EEE MMM d, h:mm a")}
                   </Link>
-                  <p className="text-[12.5px] text-muted-foreground">{[m.title, m.host].filter(Boolean).join(", ")}</p>
-                  {m.more && <p className="text-[12.5px] text-muted-foreground">{m.more}</p>}
+                  <p className="text-small text-muted-foreground">{[m.title, m.host].filter(Boolean).join(", ")}</p>
+                  {m.more && <p className="text-small text-muted-foreground">{m.more}</p>}
                 </div>
                 {canEdit && typeId && (
                   <Button size="sm" variant="ghost" aria-label={`Move ${m.title}, ${formatInTz(m.startsAt, tz, "EEE MMM d")}`} onClick={() => setMove({ ...m, typeId, who, prospectId: id })}>
@@ -109,8 +109,8 @@ function BookDialog({ id, types, tz, theirTz, onClose }: { id: string; types: Ty
             </Field>
           )}
           <SlotPicker key={type} load={load} timezone={tz} value={at} onPick={setAt} />
-          {picked?.priced && <p className="text-[13.5px] text-muted-foreground">You&apos;re booking this for them, so they aren&apos;t charged. Send them the booking page if they should pay.</p>}
-          {at && theirTz && theirTz !== tz && <p className="text-[13.5px]">{formatInTz(at, theirTz, "EEE h:mm a")} for them.</p>}
+          {picked?.priced && <p className="text-body text-muted-foreground">You&apos;re booking this for them, so they aren&apos;t charged. Send them the booking page if they should pay.</p>}
+          {at && theirTz && theirTz !== tz && <p className="text-body">{formatInTz(at, theirTz, "EEE h:mm a")} for them.</p>}
           {at && !picked?.group && (
             <div className="grid grid-cols-[minmax(0,1fr)_7rem] items-start gap-3">
               <Field label="Repeat" htmlFor="mt-every">
@@ -131,7 +131,7 @@ function BookDialog({ id, types, tz, theirTz, onClose }: { id: string; types: Ty
             </div>
           )}
           {key && (
-            <div aria-live="polite" className="text-[13.5px]">
+            <div aria-live="polite" className="text-body">
               {dates === undefined ? (
                 <p className="text-muted-foreground">Checking each date…</p>
               ) : dates === null ? (

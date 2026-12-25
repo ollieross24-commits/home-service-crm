@@ -22,12 +22,12 @@ export function AskAgain({ slug, name }: { slug: string; name: string }) {
   const [pending, start] = useTransition();
   if (asked)
     return (
-      <div role="status" className="rounded-lg border border-border bg-surface p-5 text-[16px] leading-relaxed">
+      <div role="status" className="rounded-lg border border-border bg-surface p-5 text-title leading-relaxed">
         <p className="font-medium">Look in your email</p>
         <p className="mt-1 text-muted-foreground">
           If {name} sent a link to <span className="break-words text-foreground">{asked}</span> before, it&apos;s on its way again. Nothing after a few minutes? Try the address they normally write to.
         </p>
-        <button type="button" onClick={() => setAsked(null)} className="mt-3 min-h-11 text-[15px] font-medium underline underline-offset-4">
+        <button type="button" onClick={() => setAsked(null)} className="mt-3 min-h-11 text-lead font-medium underline underline-offset-4">
           Try another address
         </button>
       </div>
@@ -47,7 +47,7 @@ export function AskAgain({ slug, name }: { slug: string; name: string }) {
       }}
     >
       <Field label="Your email" htmlFor="ca-email" error={problem ?? undefined}>
-        <EmailInput id="ca-email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" maxLength={200} className="h-12 text-[16px]" aria-invalid={Boolean(problem)} />
+        <EmailInput id="ca-email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" maxLength={200} className="h-12 text-title" aria-invalid={Boolean(problem)} />
       </Field>
       <input type="text" name="site" value={site} onChange={(e) => setSite(e.target.value)} tabIndex={-1} autoComplete="off" aria-hidden className="absolute -left-[9999px] size-px" />
       <Button type="submit" size="lg" loading={pending}>

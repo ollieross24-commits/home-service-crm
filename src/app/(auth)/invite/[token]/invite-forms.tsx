@@ -53,7 +53,7 @@ export function InviteForms({ token, email, defaultName, signedInAs }: { token: 
       <SubmitButton className="w-full" size="lg">
         Create account & join
       </SubmitButton>
-      <p className="text-center text-[13px] text-muted-foreground">
+      <p className="text-center text-small text-muted-foreground">
         Already have an account?{" "}
         <Link href={`/login?next=/invite/${token}`} className="text-primary hover:underline">
           Sign in

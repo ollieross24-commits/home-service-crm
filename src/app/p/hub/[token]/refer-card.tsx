@@ -28,25 +28,25 @@ export function ReferCard({ url, reward, company }: { url: string; reward: strin
   }
   return (
     <section aria-label="Refer a neighbour" className="rounded-xl border border-primary/30 bg-primary/5 p-4">
-      <p className="flex items-center gap-2 text-[15px] font-semibold">
+      <p className="flex items-center gap-2 text-lead font-semibold">
         <Gift className="size-4 text-primary" aria-hidden /> Refer a neighbour
       </p>
-      <p className="mt-0.5 text-[13.5px] text-muted-foreground">
+      <p className="mt-0.5 text-body text-muted-foreground">
         Know someone who needs {company}? Send them your link.
         {reward ? <> When they become a customer, you get <strong className="font-medium text-foreground">{reward}</strong>.</> : null}
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
-        <button type="button" onClick={share} className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-[14px] font-medium text-primary-foreground hover:bg-primary/90">
+        <button type="button" onClick={share} className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-body font-medium text-primary-foreground hover:bg-primary/90">
           <Share2 className="size-4" aria-hidden /> Share my link
         </button>
-        <a href={`sms:?&body=${encodeURIComponent(`${text} ${url}`)}`} className="inline-flex h-10 items-center rounded-lg border border-border bg-surface px-4 text-[14px] font-medium hover:bg-surface-2">
+        <a href={`sms:?&body=${encodeURIComponent(`${text} ${url}`)}`} className="inline-flex h-10 items-center rounded-lg border border-border bg-surface px-4 text-body font-medium hover:bg-surface-2">
           Text it
         </a>
-        <button type="button" onClick={copy} className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-surface px-4 text-[14px] font-medium hover:bg-surface-2">
+        <button type="button" onClick={copy} className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-surface px-4 text-body font-medium hover:bg-surface-2">
           {copied ? <Check className="size-4 text-success" aria-hidden /> : <Copy className="size-4" aria-hidden />} {copied ? "Copied" : "Copy"}
         </button>
       </div>
-      <p className="mt-2 break-all text-[12px] text-subtle-foreground">{url}</p>
+      <p className="mt-2 break-all text-caption text-subtle-foreground">{url}</p>
     </section>
   );
 }

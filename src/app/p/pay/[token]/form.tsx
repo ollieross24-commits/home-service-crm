@@ -34,19 +34,19 @@ export function PayForm({ token, total, needs, us }: { token: string; total: str
     >
       {needs.name && (
         <Field label="Your name" htmlFor="pay-name" error={errs.name}>
-          <Input id="pay-name" autoComplete="name" value={who.name} onChange={(e) => setWho({ ...who, name: e.target.value })} maxLength={80} className="h-11 text-[16px]" />
+          <Input id="pay-name" autoComplete="name" value={who.name} onChange={(e) => setWho({ ...who, name: e.target.value })} maxLength={80} className="h-11 text-title" />
         </Field>
       )}
       {needs.email && (
         <Field label="Email for your receipt" htmlFor="pay-email" error={errs.email}>
-          <Input id="pay-email" type="email" autoComplete="email" inputMode="email" value={who.email} onChange={(e) => setWho({ ...who, email: e.target.value })} maxLength={200} className="h-11 text-[16px]" />
+          <Input id="pay-email" type="email" autoComplete="email" inputMode="email" value={who.email} onChange={(e) => setWho({ ...who, email: e.target.value })} maxLength={200} className="h-11 text-title" />
         </Field>
       )}
       {error && <Alert tone="danger">{error}</Alert>}
-      <Button type="submit" size="lg" loading={pending} className="h-12 w-full text-[16px]">
+      <Button type="submit" size="lg" loading={pending} className="h-12 w-full text-title">
         <CreditCard /> Pay {total} by card
       </Button>
-      <p className="flex items-start gap-1.5 text-[13px] leading-snug text-muted-foreground">
+      <p className="flex items-start gap-1.5 text-small leading-snug text-muted-foreground">
         <Lock className="mt-0.5 size-3 shrink-0" />
         <span>You pay on Stripe&apos;s page. {us} never sees your card number.{!needs.email && " Your receipt goes to the email address they have for you."}</span>
       </p>

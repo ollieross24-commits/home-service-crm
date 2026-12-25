@@ -17,13 +17,13 @@ export function BatchField({ id, label, value, onChange, people, from, tz }: { i
   const day = (d: Date) => formatInTz(d, tz, "EEE MMM d, h:mm a");
   return (
     <div className="space-y-2">
-      <label className="flex w-fit items-center gap-2 text-[13.5px]">
+      <label className="flex w-fit items-center gap-2 text-body">
         <Checkbox checked={value !== null} onCheckedChange={(c) => onChange(c ? { size: "25", every: "1h", working: true } : null)} />
         {label}
       </label>
       {value && (
         <div className="space-y-2.5 pl-6">
-          <div className="flex flex-wrap items-center gap-2 text-[13.5px]">
+          <div className="flex flex-wrap items-center gap-2 text-body">
             <Input id={`${id}-size`} aria-label="How many at a time" inputMode="numeric" className="w-16 tabular-nums" value={value.size} onChange={(e) => onChange({ ...value, size: e.target.value.replace(/\D/g, "").slice(0, 4) })} aria-invalid={!plan} aria-describedby={`${id}-when`} />
             <span>people every</span>
             <Select aria-label="How often" className="w-32" value={value.every} onChange={(e) => onChange({ ...value, every: e.target.value as BatchEvery })}>
@@ -34,11 +34,11 @@ export function BatchField({ id, label, value, onChange, people, from, tz }: { i
               ))}
             </Select>
           </div>
-          <label className="flex w-fit items-center gap-2 text-[13.5px]">
+          <label className="flex w-fit items-center gap-2 text-body">
             <Checkbox checked={value.working} onCheckedChange={(c) => onChange({ ...value, working: c === true })} />
             Only Monday to Friday, 9 to 5
           </label>
-          <p id={`${id}-when`} aria-live="polite" className="text-[12.5px] text-muted-foreground">
+          <p id={`${id}-when`} aria-live="polite" className="text-small text-muted-foreground">
             {!plan ? "Choose between 1 and 1,000 people at a time." : !times.length ? "" : times.length === 1 ? `Everybody fits in one batch, ${from || times[0] > now ? day(times[0]) : "right away"}.` : `${times.length} batches. The first goes ${from || times[0] > now ? day(times[0]) : "right away"}, the last ${day(times.at(-1)!)}.`}
           </p>
         </div>

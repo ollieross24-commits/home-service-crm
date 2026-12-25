@@ -26,7 +26,7 @@ export function Talk({ courseId, on, posts, canEdit }: { courseId: string; on: b
     <div className="space-y-4">
       {!on && <Alert tone="warning">The discussion is closed. Nobody can read or write in it until you open it under Settings.</Alert>}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="max-w-[60ch] text-[14px] text-muted-foreground">The first thing somebody from the public page writes waits for your OK. After that, their posts show right away.</p>
+        <p className="max-w-[60ch] text-body text-muted-foreground">The first thing somebody from the public page writes waits for your OK. After that, their posts show right away.</p>
         {canEdit && on && (
           <Button size="sm" onClick={() => setWriting(true)}>
             <Plus /> Write a post
@@ -40,11 +40,11 @@ export function Talk({ courseId, on, posts, canEdit }: { courseId: string; on: b
           {posts.map((p) => (
             <li key={p.id} className="relative flex items-start justify-between gap-4 py-3.5">
               <div className="min-w-0">
-                <Link href={`/outbound/courses/${courseId}/talk/${p.id}`} className="text-[14.5px] font-medium after:absolute after:inset-0 hover:underline">
+                <Link href={`/outbound/courses/${courseId}/talk/${p.id}`} className="text-lead font-medium after:absolute after:inset-0 hover:underline">
                   {p.title ?? "Taken down by whoever wrote it"}
                 </Link>
-                {p.body && <p className="truncate text-[13.5px] text-muted-foreground">{p.body}</p>}
-                <p className="mt-1 text-[12.5px] text-muted-foreground">
+                {p.body && <p className="truncate text-body text-muted-foreground">{p.body}</p>}
+                <p className="mt-1 text-small text-muted-foreground">
                   {p.by && `${p.by}, `}
                   <TimeAgo date={p.at} />
                   {p.replies > 0 && `, ${repliesText(p.replies)}`}
@@ -69,7 +69,7 @@ export function Talk({ courseId, on, posts, canEdit }: { courseId: string; on: b
             <Field label="Post" htmlFor="ct-body" required hint='Web addresses become links. Start a line with "- " for a list.'>
               <Textarea id="ct-body" rows={7} value={v.body} onChange={(e) => setV({ ...v, body: e.target.value })} maxLength={MAX_WORDS} />
             </Field>
-            <label className="flex items-center justify-between gap-4 text-[13.5px] font-medium">
+            <label className="flex items-center justify-between gap-4 text-body font-medium">
               Keep it at the top <Switch checked={v.pinned} onCheckedChange={(pinned) => setV({ ...v, pinned })} aria-label="Keep it at the top" />
             </label>
           </DialogBody>

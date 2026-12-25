@@ -22,7 +22,7 @@ export function LaunchPanel({ id, canDelete }: { id: string; canDelete: boolean 
         <Field label="Send later (optional)" htmlFor="c-when">
           <Input id="c-when" type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} className="max-w-60" />
         </Field>
-        <label className="flex items-center gap-2 text-[13.5px]">
+        <label className="flex items-center gap-2 text-body">
           <Checkbox checked={ok} onCheckedChange={(v) => setOk(v === true)} aria-label="I've checked the message and audience" /> I&apos;ve checked the message and audience
         </label>
         <div className="flex flex-wrap gap-2">

@@ -58,7 +58,7 @@ export function GiftControls({ cert }: { cert: Cert }) {
           <TextField name="fromName" label="From" defaultValue={cert.fromName} />
         </div>
         <TextAreaField name="message" label="Message" rows={2} defaultValue={cert.message} />
-        <label className="flex items-center gap-2 text-[13.5px]">
+        <label className="flex items-center gap-2 text-body">
           <Checkbox name="showNames" defaultChecked={cert.showNames} /> Print the names and message
         </label>
         <TextAreaField name="notes" label="Private note" rows={2} defaultValue={cert.notes} />

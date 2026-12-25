@@ -93,7 +93,7 @@ function Choose({ onPick }: { onPick: (p: Picked) => void }) {
         </Button>
       </div>
       {problem ? (
-        <p role="alert" className="py-8 text-center text-[13.5px] text-muted-foreground">
+        <p role="alert" className="py-8 text-center text-body text-muted-foreground">
           {problem}
         </p>
       ) : !all ? (
@@ -111,7 +111,7 @@ function Choose({ onPick }: { onPick: (p: Picked) => void }) {
               <li key={p.id} className="min-w-0">
                 <button type="button" onClick={() => onPick({ id: p.id, alt: p.alt, mail: p.mail })} className="group block w-full rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
                   <Thumb id={p.id} className="aspect-[4/3] rounded-md border border-border transition-colors group-hover:border-primary" />
-                  <span className="mt-1 block truncate text-[12.5px]">{p.name || p.alt || "No name"}</span>
+                  <span className="mt-1 block truncate text-small">{p.name || p.alt || "No name"}</span>
                 </button>
               </li>
             ))}

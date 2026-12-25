@@ -41,7 +41,7 @@ function Shell({ title, description, submit, pending, disabled, onSubmit, onClos
 function Money({ id, value, onChange, placeholder }: { id: string; value: string; onChange: (v: string) => void; placeholder?: string }) {
   return (
     <div className="relative">
-      <span className="pointer-events-none absolute left-3 top-2 text-[14px] text-muted-foreground">$</span>
+      <span className="pointer-events-none absolute left-3 top-2 text-body text-muted-foreground">$</span>
       <Input id={id} inputMode="decimal" value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className="pl-6 tabular-nums" />
     </div>
   );
@@ -98,7 +98,7 @@ export function PlanDialog({ plan, templates, onClose }: { plan: Plan | null; te
           </Select>
         </Field>
       )}
-      <label className="flex items-start gap-3 text-[13.5px]">
+      <label className="flex items-start gap-3 text-body">
         <Switch checked={v.selfServe} onCheckedChange={(selfServe) => set({ selfServe })} aria-describedby="cp-self" />
         <span>
           <span className="font-medium">Let people sign up by themselves</span>
@@ -137,7 +137,7 @@ export function TemplateDialog({ template, sources, onClose }: { template: Templ
           <Field label="Note to yourself" htmlFor="ct-desc">
             <Input id="ct-desc" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={300} />
           </Field>
-          <p className="text-[13px] text-muted-foreground">Customers, jobs, money, team, phone numbers and keys are never copied. Check the wording of forms, replies and agreements for that business&apos;s own name.</p>
+          <p className="text-small text-muted-foreground">Customers, jobs, money, team, phone numbers and keys are never copied. Check the wording of forms, replies and agreements for that business&apos;s own name.</p>
         </>
       )}
     </Shell>
@@ -213,10 +213,10 @@ export function NewClientDialog({ plans, templates, won, from, onClose, onDone }
         </Field>
       </div>
       <fieldset className="space-y-2">
-        <legend className="mb-1 text-[13px] font-medium">What they do</legend>
+        <legend className="mb-1 text-small font-medium">What they do</legend>
         <div className="grid gap-2 sm:grid-cols-2">
           {INDUSTRIES.map((i) => (
-            <label key={i.key} className="flex items-center gap-2 text-[13.5px]">
+            <label key={i.key} className="flex items-center gap-2 text-body">
               <Checkbox checked={industries.includes(i.key)} onCheckedChange={(on) => setIndustries((x) => (on === true ? [...x, i.key] : x.filter((k) => k !== i.key)))} /> {i.label}
             </label>
           ))}
@@ -251,10 +251,10 @@ export function NewClientDialog({ plans, templates, won, from, onClose, onDone }
           </Select>
         </Field>
       )}
-      <label className="flex items-center gap-2 text-[13.5px]">
+      <label className="flex items-center gap-2 text-body">
         <Checkbox checked={v.emailInvite} onCheckedChange={(c) => set({ emailInvite: c === true })} /> Email them the invitation now
       </label>
-      <p className="text-[13px] text-muted-foreground">Leave it off to finish the setup first. You get a link you can send yourself either way.</p>
+      <p className="text-small text-muted-foreground">Leave it off to finish the setup first. You get a link you can send yourself either way.</p>
     </Shell>
   );
 }

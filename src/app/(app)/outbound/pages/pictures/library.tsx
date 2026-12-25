@@ -131,7 +131,7 @@ export function Library({ pictures, canEdit }: { pictures: Row[]; canEdit: boole
                   <Trash2 /> {clear.length === 1 ? "Delete it" : `Delete all ${clear.length}`}
                 </Button>
               )}
-              {canEdit && only && clear.length < shown.length && <p className="w-full text-[12.5px] text-muted-foreground">Pictures from the last day are left out of deleting them together, in case one is on a page that isn&apos;t saved yet.</p>}
+              {canEdit && only && clear.length < shown.length && <p className="w-full text-small text-muted-foreground">Pictures from the last day are left out of deleting them together, in case one is on a page that isn&apos;t saved yet.</p>}
             </div>
             {shown.length === 0 ? (
               <EmptyState title="No picture like that" description="Search for its name, what it shows or the page it's on." />
@@ -141,8 +141,8 @@ export function Library({ pictures, canEdit }: { pictures: Row[]; canEdit: boole
                   <li key={p.id} className="min-w-0">
                     <button type="button" onClick={() => setOpen(p)} className="group block w-full rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
                       <Thumb id={p.id} className="aspect-[4/3] rounded-md border border-border transition-colors group-hover:border-border-strong" />
-                      <span className="mt-1.5 block truncate text-[13.5px] font-medium">{p.name || p.alt || "No name"}</span>
-                      <span className="block truncate text-[12.5px] text-muted-foreground">{p.uses.length === 0 ? (p.sent ? sentWith(p.sent) : "Not used") : p.uses.length === 1 ? p.uses[0].name : `Used in ${p.uses.length} places`}</span>
+                      <span className="mt-1.5 block truncate text-body font-medium">{p.name || p.alt || "No name"}</span>
+                      <span className="block truncate text-small text-muted-foreground">{p.uses.length === 0 ? (p.sent ? sentWith(p.sent) : "Not used") : p.uses.length === 1 ? p.uses[0].name : `Used in ${p.uses.length} places`}</span>
                     </button>
                   </li>
                 ))}
@@ -183,8 +183,8 @@ function Details({ p, canEdit, onClose }: { p: Row; canEdit: boolean; onClose: (
               <Textarea id="pic-alt" rows={2} value={alt} onChange={(e) => setAlt(e.target.value)} maxLength={200} placeholder="A white service van parked outside a brick house" />
             </Field>
           </fieldset>
-          <div className="text-[13.5px]">
-            <p className="mb-1 text-[13px] font-medium">Where it&apos;s used</p>
+          <div className="text-body">
+            <p className="mb-1 text-small font-medium">Where it&apos;s used</p>
             {p.uses.length === 0 ? (
               <p className="text-muted-foreground">{p.sent ? sentWith(p.sent) : "Nowhere yet."}</p>
             ) : (
@@ -210,7 +210,7 @@ function Details({ p, canEdit, onClose }: { p: Row; canEdit: boolean; onClose: (
               Delete
             </Button>
           ) : (
-            <span className="mr-auto text-[12.5px] text-muted-foreground">You can delete it once nothing uses it.</span>
+            <span className="mr-auto text-small text-muted-foreground">You can delete it once nothing uses it.</span>
           )}
           <Button loading={pending} disabled={name.trim() === p.name && alt.trim() === p.alt} onClick={() => run(() => savePictureAction({ id: p.id, name, alt }), onClose)}>
             Save

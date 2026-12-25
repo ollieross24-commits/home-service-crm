@@ -42,7 +42,7 @@ export function TabsTrigger({ className, ...props }: ComponentProps<typeof T.Tri
   return (
     <T.Trigger
       className={cn(
-        "-mb-px whitespace-nowrap border-b-2 border-transparent px-3 py-2 text-[13.5px] font-medium text-muted-foreground hover:text-foreground data-[state=active]:border-primary data-[state=active]:text-foreground",
+        "-mb-px whitespace-nowrap border-b-2 border-transparent px-3 py-2 text-body font-medium text-muted-foreground hover:text-foreground data-[state=active]:border-primary data-[state=active]:text-foreground",
         className,
       )}
       {...props}
@@ -57,7 +57,7 @@ export function Tooltip({ content, children, side = "top" }: { content: ReactNod
       <Tip.Root>
         <Tip.Trigger asChild>{children}</Tip.Trigger>
         <Tip.Portal>
-          <Tip.Content side={side} sideOffset={6} className="z-50 rounded bg-foreground px-2 py-1 text-[12px] text-background shadow-md">
+          <Tip.Content side={side} sideOffset={6} className="z-50 rounded bg-foreground px-2 py-1 text-caption text-background shadow-md">
             {content}
           </Tip.Content>
         </Tip.Portal>

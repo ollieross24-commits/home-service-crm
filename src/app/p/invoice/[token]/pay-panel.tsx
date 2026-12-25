@@ -19,28 +19,28 @@ export function PayPanel({ token, balanceCents, cardEnabled, businessName }: { t
   return (
     <div className="space-y-4 rounded-lg border border-border bg-surface p-5">
       <div className="flex items-baseline justify-between">
-        <p className="text-[15px] font-semibold">Amount due</p>
-        <p className="text-[22px] font-semibold tabular">{formatMoney(balanceCents)}</p>
+        <p className="text-lead font-semibold">Amount due</p>
+        <p className="text-page font-semibold tabular">{formatMoney(balanceCents)}</p>
       </div>
       {!cardEnabled ? (
-        <p className="text-[13.5px] text-muted-foreground">Online card payment isn&apos;t available for {businessName} yet. See &quot;Other ways to pay&quot; below.</p>
+        <p className="text-body text-muted-foreground">Online card payment isn&apos;t available for {businessName} yet. See &quot;Other ways to pay&quot; below.</p>
       ) : (
         <>
           <div>
-            <p className="mb-1.5 text-[13px] font-medium">Add a tip for the crew? (optional)</p>
+            <p className="mb-1.5 text-small font-medium">Add a tip for the crew? (optional)</p>
             <div className="flex flex-wrap gap-1.5">
               {[0, 10, 15, 20].map((p) => (
-                <button key={p} type="button" onClick={() => setTipPct(p)} className={cn("rounded-md border px-3 py-1.5 text-[13px]", tipPct === p ? "border-primary bg-primary-soft text-primary-soft-foreground" : "border-border")}>
+                <button key={p} type="button" onClick={() => setTipPct(p)} className={cn("rounded-md border px-3 py-1.5 text-small", tipPct === p ? "border-primary bg-primary-soft text-primary-soft-foreground" : "border-border")}>
                   {p === 0 ? "No tip" : `${p}%`}
                 </button>
               ))}
-              <button type="button" onClick={() => setTipPct("custom")} className={cn("rounded-md border px-3 py-1.5 text-[13px]", tipPct === "custom" ? "border-primary bg-primary-soft text-primary-soft-foreground" : "border-border")}>
+              <button type="button" onClick={() => setTipPct("custom")} className={cn("rounded-md border px-3 py-1.5 text-small", tipPct === "custom" ? "border-primary bg-primary-soft text-primary-soft-foreground" : "border-border")}>
                 Other
               </button>
               {tipPct === "custom" && <Input value={custom} onChange={(e) => setCustom(e.target.value)} inputMode="decimal" placeholder="$" className="w-24" aria-label="Tip amount" />}
             </div>
           </div>
-          <label className="flex items-start gap-2 text-[13px] text-muted-foreground">
+          <label className="flex items-start gap-2 text-small text-muted-foreground">
             <Checkbox checked={save} onCheckedChange={(v) => setSave(v === true)} className="mt-0.5" />
             Save my card with {businessName} for future visits. I can ask them to remove it at any time.
           </label>
@@ -59,7 +59,7 @@ export function PayPanel({ token, balanceCents, cardEnabled, businessName }: { t
           >
             <CreditCard /> Pay {formatMoney(balanceCents + tip)} by card
           </Button>
-          <p className="flex items-center justify-center gap-1 text-[12px] text-subtle-foreground">
+          <p className="flex items-center justify-center gap-1 text-caption text-subtle-foreground">
             <Lock className="size-3" /> Secure checkout by Stripe. Card details never touch this site.
           </p>
         </>

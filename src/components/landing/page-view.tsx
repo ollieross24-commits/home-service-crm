@@ -21,7 +21,7 @@ export function PageView({ page, booking, preview, shown }: { page: ViewData; /*
   const heading = (text: string, more?: string) => text && <h2 className={cn(h.face, h.head, "max-w-[24ch] text-balance", more)}>{text}</h2>;
   const form = (uid: string) => <PageFormView slug={page.slug} name={page.name} form={page.form} orgName={page.org.name} uid={uid} preview={preview} face={page.kind === "page" ? h.face : undefined} shown={shown} />;
   const target = page.blocks.some((b) => b.type === "booking") && !showsForm(page.blocks) ? "#book" : showsForm(page.blocks) ? "#form" : page.blocks.some((b) => b.type === "buy") ? "#buy" : null;
-  const go = "inline-flex h-12 items-center justify-center rounded-md px-6 text-[16px] font-medium";
+  const go = "inline-flex h-12 items-center justify-center rounded-md px-6 text-title font-medium";
   const tokens = pageTokens(page.style) as CSSProperties;
 
   if (page.kind === "form")
@@ -42,7 +42,7 @@ export function PageView({ page, booking, preview, shown }: { page: ViewData; /*
             <div className={cn(wrap, "grid gap-10 pb-14 pt-8 @3xl:pb-20 @3xl:pt-14", two && "@3xl:grid-cols-[1.15fr_1fr] @3xl:items-center @3xl:gap-14")}>
               <div>
                 <h1 className={cn(h.face, h.hero, "text-balance", !two && "max-w-[18ch]")}>{b.heading}</h1>
-                {b.sub && <p className={cn("mt-5 max-w-[46ch] whitespace-pre-wrap text-[17px] leading-relaxed @3xl:text-[19px]", color ? "opacity-90" : "text-muted-foreground")}>{b.sub}</p>}
+                {b.sub && <p className={cn("mt-5 max-w-[46ch] whitespace-pre-wrap text-heading leading-relaxed @3xl:text-heading", color ? "opacity-90" : "text-muted-foreground")}>{b.sub}</p>}
                 {button && (
                   <a href={target} className={cn(go, "mt-8", color ? "bg-[var(--page-on-accent)] text-[var(--page-accent)]" : "bg-primary text-primary-foreground")}>
                     {b.button}
@@ -64,7 +64,7 @@ export function PageView({ page, booking, preview, shown }: { page: ViewData; /*
         return (
           <section className={cn(wrap, "py-10 @3xl:py-14")}>
             {heading(b.heading, "mb-4")}
-            <p className="max-w-[62ch] whitespace-pre-wrap text-[17px] leading-[1.65]">{b.body}</p>
+            <p className="max-w-[62ch] whitespace-pre-wrap text-heading leading-[1.65]">{b.body}</p>
           </section>
         );
       case "points":
@@ -74,8 +74,8 @@ export function PageView({ page, booking, preview, shown }: { page: ViewData; /*
             <dl className="divide-y divide-border border-y border-border">
               {b.items.filter((i) => i.title).map((i, n) => (
                 <div key={n} className="grid gap-1 py-5 @3xl:grid-cols-[1fr_1.5fr] @3xl:gap-8">
-                  <dt className="text-[17px] font-semibold leading-snug">{i.title}</dt>
-                  <dd className="text-[16px] leading-relaxed text-muted-foreground">{i.body}</dd>
+                  <dt className="text-heading font-semibold leading-snug">{i.title}</dt>
+                  <dd className="text-title leading-relaxed text-muted-foreground">{i.body}</dd>
                 </div>
               ))}
             </dl>
@@ -92,8 +92,8 @@ export function PageView({ page, booking, preview, shown }: { page: ViewData; /*
                     <span aria-hidden className={cn(h.face, "row-span-2 text-[34px] leading-none text-[var(--page-ink)] @3xl:mb-4 @3xl:block @3xl:text-[44px]")}>
                       {n + 1}
                     </span>
-                    <p className="text-[17px] font-semibold leading-snug">{i.title}</p>
-                    <p className="mt-1 text-[16px] leading-relaxed text-muted-foreground">{i.body}</p>
+                    <p className="text-heading font-semibold leading-snug">{i.title}</p>
+                    <p className="mt-1 text-title leading-relaxed text-muted-foreground">{i.body}</p>
                   </li>
                 ))}
               </ol>
@@ -103,8 +103,8 @@ export function PageView({ page, booking, preview, shown }: { page: ViewData; /*
       case "quote":
         return (
           <figure className={cn(wrap, "py-12 @3xl:py-16")}>
-            <blockquote className="max-w-[34ch] text-balance text-[24px] font-medium leading-snug @3xl:text-[32px]">“{b.body}”</blockquote>
-            <figcaption className="mt-5 text-[15.5px]">
+            <blockquote className="max-w-[34ch] text-balance text-figure font-medium leading-snug @3xl:text-[32px]">“{b.body}”</blockquote>
+            <figcaption className="mt-5 text-lead">
               <span className="font-semibold">{b.name}</span>
               {b.role && <span className="block text-muted-foreground">{b.role}</span>}
             </figcaption>
@@ -117,11 +117,11 @@ export function PageView({ page, booking, preview, shown }: { page: ViewData; /*
             <div className="divide-y divide-border border-y border-border">
               {b.items.filter((i) => i.title).map((i, n) => (
                 <details key={n} className="group py-4">
-                  <summary className="flex cursor-pointer list-none items-start justify-between gap-4 text-[17px] font-semibold leading-snug [&::-webkit-details-marker]:hidden">
+                  <summary className="flex cursor-pointer list-none items-start justify-between gap-4 text-heading font-semibold leading-snug [&::-webkit-details-marker]:hidden">
                     {i.title}
                     <span aria-hidden className="mt-1.5 size-2.5 shrink-0 rotate-45 border-b-2 border-r-2 border-current transition-transform duration-150 group-open:-rotate-[135deg] motion-reduce:transition-none" />
                   </summary>
-                  <p className="mt-2 max-w-[62ch] whitespace-pre-wrap text-[16px] leading-relaxed text-muted-foreground">{i.body}</p>
+                  <p className="mt-2 max-w-[62ch] whitespace-pre-wrap text-title leading-relaxed text-muted-foreground">{i.body}</p>
                 </details>
               ))}
             </div>
@@ -132,7 +132,7 @@ export function PageView({ page, booking, preview, shown }: { page: ViewData; /*
           <figure className={cn(wrap, "py-8 @3xl:py-10")}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={pic(b.image)} alt={b.alt} loading="lazy" className="max-h-[640px] w-full rounded-lg object-cover" />
-            {b.caption && <figcaption className="mt-2.5 text-[14.5px] text-muted-foreground">{b.caption}</figcaption>}
+            {b.caption && <figcaption className="mt-2.5 text-lead text-muted-foreground">{b.caption}</figcaption>}
           </figure>
         ) : null;
       case "video": {
@@ -149,7 +149,7 @@ export function PageView({ page, booking, preview, shown }: { page: ViewData; /*
             <div className={cn(wrap, "grid gap-8 py-12 @3xl:grid-cols-[1fr_1.15fr] @3xl:gap-14 @3xl:py-16")}>
               <div>
                 {heading(b.heading)}
-                {b.body && <p className="mt-3 max-w-[44ch] whitespace-pre-wrap text-[16.5px] leading-relaxed text-muted-foreground">{b.body}</p>}
+                {b.body && <p className="mt-3 max-w-[44ch] whitespace-pre-wrap text-title leading-relaxed text-muted-foreground">{b.body}</p>}
               </div>
               <div className="rounded-lg border border-border bg-surface p-5 @3xl:p-7">{form(b.id)}</div>
             </div>
@@ -159,7 +159,7 @@ export function PageView({ page, booking, preview, shown }: { page: ViewData; /*
         return (
           <section id="book" className={cn(wrap, "scroll-mt-6 py-10 @3xl:py-14")}>
             {heading(b.heading, "mb-6")}
-            <div className="max-w-3xl">{booking?.(b.bookingId) ?? <p className="rounded-lg border border-dashed border-border-strong px-5 py-10 text-center text-[15px] text-muted-foreground">{b.bookingId ? "Your free times show here." : "Choose a booking page."}</p>}</div>
+            <div className="max-w-3xl">{booking?.(b.bookingId) ?? <p className="rounded-lg border border-dashed border-border-strong px-5 py-10 text-center text-lead text-muted-foreground">{b.bookingId ? "Your free times show here." : "Choose a booking page."}</p>}</div>
           </section>
         );
       case "buy": {
@@ -169,13 +169,13 @@ export function PageView({ page, booking, preview, shown }: { page: ViewData; /*
             <div className={cn(wrap, "grid gap-8 py-12 @3xl:grid-cols-[1fr_1.15fr] @3xl:gap-14 @3xl:py-16")}>
               <div>
                 {heading(b.heading || (p?.name ?? ""))}
-                {b.body && <p className="mt-3 max-w-[44ch] whitespace-pre-wrap text-[16.5px] leading-relaxed text-muted-foreground">{b.body}</p>}
+                {b.body && <p className="mt-3 max-w-[44ch] whitespace-pre-wrap text-title leading-relaxed text-muted-foreground">{b.body}</p>}
               </div>
               <div className="rounded-lg border border-border bg-surface p-5 @3xl:p-7">
                 {page.sells && p ? (
                   <BuyNow till={page.sells.till} products={page.sells.products} productId={b.productId} orgName={page.org.name} back={`/l/${page.slug}`} uid={b.id} preview={preview} />
                 ) : (
-                  <p className="text-[16px] text-muted-foreground">{!preview ? "This isn't for sale right now." : b.productId ? "This product is off sale, so nobody can buy it here." : "Choose what you're selling."}</p>
+                  <p className="text-title text-muted-foreground">{!preview ? "This isn't for sale right now." : b.productId ? "This product is off sale, so nobody can buy it here." : "Choose what you're selling."}</p>
                 )}
               </div>
             </div>
@@ -203,10 +203,10 @@ export function PageView({ page, booking, preview, shown }: { page: ViewData; /*
           <div className="flex min-w-0 items-center gap-3">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             {page.org.logoUrl && <img src={page.org.logoUrl} alt="" className="size-9 shrink-0 rounded-md bg-white object-contain" />}
-            <p className="truncate text-[16px] font-semibold">{page.org.name}</p>
+            <p className="truncate text-title font-semibold">{page.org.name}</p>
           </div>
           {page.org.phone && (
-            <a href={`tel:+1${page.org.phone}`} className="shrink-0 py-2 text-[15.5px] font-medium tabular-nums underline-offset-4 hover:underline">
+            <a href={`tel:+1${page.org.phone}`} className="shrink-0 py-2 text-lead font-medium tabular-nums underline-offset-4 hover:underline">
               {formatPhone(page.org.phone)}
             </a>
           )}
@@ -219,7 +219,7 @@ export function PageView({ page, booking, preview, shown }: { page: ViewData; /*
           </div>
         ))}
       </main>
-      <footer className={cn(wrap, "mt-6 border-t border-border py-8 text-[14px] text-muted-foreground")}>{[page.org.name, page.org.phone ? formatPhone(page.org.phone) : null].filter(Boolean).join(", ")}</footer>
+      <footer className={cn(wrap, "mt-6 border-t border-border py-8 text-body text-muted-foreground")}>{[page.org.name, page.org.phone ? formatPhone(page.org.phone) : null].filter(Boolean).join(", ")}</footer>
     </div>
   );
 }

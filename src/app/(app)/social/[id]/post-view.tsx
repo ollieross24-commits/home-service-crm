@@ -121,7 +121,7 @@ export function PostView({ id, title, state, when, repeat, next, by, pictures, a
         </Alert>
       )}
       {next && (
-        <p className="mb-4 text-[13.5px] text-muted-foreground">
+        <p className="mb-4 text-body text-muted-foreground">
           The next one is planned{next.when ? ` for ${next.when}` : ""}.{" "}
           <Link href={`/social/${next.id}`} className="underline underline-offset-4 hover:text-foreground">
             Open it
@@ -133,7 +133,7 @@ export function PostView({ id, title, state, when, repeat, next, by, pictures, a
         <div className="min-w-0 space-y-4 max-lg:order-2">
           {each.length === 0 && (
             <Card>
-              <CardBody className="text-[13.5px] text-muted-foreground">Pick where it goes and it&apos;s ready to post from here.</CardBody>
+              <CardBody className="text-body text-muted-foreground">Pick where it goes and it&apos;s ready to post from here.</CardBody>
             </Card>
           )}
           {each.map((e) => (
@@ -142,9 +142,9 @@ export function PostView({ id, title, state, when, repeat, next, by, pictures, a
                 <CardBody className="space-y-3">
                   <div className="flex min-h-8 items-center gap-2.5">
                     <NetTile n={e.network} size={22} />
-                    <h2 className="flex-1 text-[14.5px] font-semibold">{network(e.network).name}</h2>
+                    <h2 className="flex-1 text-lead font-semibold">{network(e.network).name}</h2>
                     {e.posted && (
-                      <span className="flex items-center gap-1.5 text-[13px] text-success">
+                      <span className="flex items-center gap-1.5 text-small text-success">
                         <Check className="size-4" aria-hidden /> {e.posted.auto ? `Handed to ${e.posted.by}` : "Posted"}
                       </span>
                     )}
@@ -154,7 +154,7 @@ export function PostView({ id, title, state, when, repeat, next, by, pictures, a
                     <Posted id={id} e={e} canEdit={canEdit} pending={pending} run={run} />
                   ) : (
                     <>
-                      <p className="max-h-80 overflow-y-auto whitespace-pre-wrap break-words rounded-md bg-surface-2 px-3.5 py-3 text-[14px] leading-6">{e.caption || <span className="text-muted-foreground">No words, only the picture.</span>}</p>
+                      <p className="max-h-80 overflow-y-auto whitespace-pre-wrap break-words rounded-md bg-surface-2 px-3.5 py-3 text-body leading-6">{e.caption || <span className="text-muted-foreground">No words, only the picture.</span>}</p>
                       <Notes notes={e.notes} />
                       {canEdit && (
                         <div className="flex flex-wrap items-center gap-2">
@@ -186,7 +186,7 @@ export function PostView({ id, title, state, when, repeat, next, by, pictures, a
 
         {pictures.length > 0 && (
           <aside aria-labelledby="pics" className="min-w-0 max-lg:order-1">
-            <h2 id="pics" className="mb-2 text-[14px] font-semibold">
+            <h2 id="pics" className="mb-2 text-body font-semibold">
               {pictures.length === 1 ? "Picture" : `${pictures.length} pictures`}
             </h2>
             <ul className="grid grid-cols-3 gap-2 lg:grid-cols-2">
@@ -202,7 +202,7 @@ export function PostView({ id, title, state, when, repeat, next, by, pictures, a
                 </li>
               ))}
             </ul>
-            <p className="mt-2 text-[12.5px] text-muted-foreground">Tap one to save it to this device.</p>
+            <p className="mt-2 text-small text-muted-foreground">Tap one to save it to this device.</p>
           </aside>
         )}
       </div>
@@ -228,7 +228,7 @@ function Posted({ id, e, canEdit, pending, run }: { id: string; e: Each; canEdit
   const p = e.posted!;
   return (
     <div className="space-y-3">
-      <p className="text-[13.5px] text-muted-foreground">
+      <p className="text-body text-muted-foreground">
         {p.when}
         {p.by && !p.auto ? ` by ${p.by}` : ""}.{" "}
         {p.auto && "Look at your page to be sure it's up. "}

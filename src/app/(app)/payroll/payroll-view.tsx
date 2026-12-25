@@ -2,7 +2,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Download, FileCheck2, Plus, ShieldCheck } from "lucide-react";
+import { Download, FileCheck2, Plus, ShieldCheck, ChevronLeft, ChevronRight } from "lucide-react";
 import { ActionForm, FormError, SubmitButton } from "@/components/action-form";
 import { SelectField, TextAreaField, TextField } from "@/components/form-fields";
 import { Badge } from "@/components/ui/badge";
@@ -15,6 +15,8 @@ import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { formatMoney } from "@/lib/money";
 import { TeamPay, type TeamPayRow } from "./team-pay";
 import { createRunAction, remittanceAction, saveRuleSetAction, verifyRuleSetAction } from "./actions";
+import { formatDayRange, formatDay } from "@/lib/dates";
+import { codeWords } from "@/lib/code-words";
 
 type Run = { id: string; periodStart: string; periodEnd: string; payDate: string; frequency: string; status: string; people: number; grossCents: number; netCents: number; unpaidCents: number };
 type Rule = { id: string; jurisdiction: string; effectiveFrom: string; edition: string; parameters: string; sourceUrl: string | null; verifiedAt: string | null; verifiedByName: string | null };
@@ -80,10 +82,10 @@ function YearNav({ year, tab }: { year: number; tab: string }) {
   return (
     <div className="flex gap-1">
       <Link className={buttonVariants({ variant: "ghost", size: "sm" })} href={`/payroll?tab=${tab}&year=${year - 1}`}>
-        ← {year - 1}
+        <ChevronLeft aria-hidden /> {year - 1}
       </Link>
       <Link className={buttonVariants({ variant: "ghost", size: "sm" })} href={`/payroll?tab=${tab}&year=${year + 1}`}>
-        {year + 1} →
+        {year + 1} <ChevronRight aria-hidden />
       </Link>
     </div>
   );
@@ -123,17 +125,17 @@ function Runs({ runs, canRun, suggestion }: { runs: Run[]; canRun: boolean; sugg
               <TR key={r.id}>
                 <TD>
                   <Link href={`/payroll/${r.id}`} className="font-medium hover:underline">
-                    {r.periodStart} – {r.periodEnd}
+                    {formatDayRange(r.periodStart, r.periodEnd)}
                   </Link>
-                  <span className="ml-2 text-[12px] text-muted-foreground">{r.frequency}</span>
+                  <span className="ml-2 text-caption text-muted-foreground">{codeWords(r.frequency)}</span>
                 </TD>
-                <TD className="tabular">{r.payDate}</TD>
+                <TD className="tabular">{formatDay(r.payDate)}</TD>
                 <TD className="hidden sm:table-cell">{r.people}</TD>
                 <TD className="text-right tabular">{m(r.grossCents)}</TD>
                 <TD className="text-right tabular">{m(r.netCents)}</TD>
                 <TD>
-                  <Badge tone={STATUS_TONE[r.status]}>{r.status}</Badge>
-                  {r.status === "approved" && r.unpaidCents > 0 && <span className="ml-1 text-[12px] text-muted-foreground">{m(r.unpaidCents)} to pay</span>}
+                  <Badge tone={STATUS_TONE[r.status]}>{codeWords(r.status)}</Badge>
+                  {r.status === "approved" && r.unpaidCents > 0 && <span className="ml-1 text-caption text-muted-foreground">{m(r.unpaidCents)} to pay</span>}
                 </TD>
               </TR>
             ))}
@@ -156,7 +158,7 @@ function Runs({ runs, canRun, suggestion }: { runs: Run[]; canRun: boolean; sugg
                 <TextField name="periodEnd" label="Period end" type="date" defaultValue={suggestion.periodEnd} required />
                 <TextField name="payDate" label="Pay date" type="date" defaultValue={suggestion.payDate} required />
               </div>
-              <p className="text-[12.5px] text-muted-foreground">Only approved time is paid. Approve the period&apos;s hours on the Time clock page first.</p>
+              <p className="text-small text-muted-foreground">Only approved time is paid. Approve the period&apos;s hours on the Time clock page first.</p>
             </DialogBody>
             <DialogFooter>
               <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
@@ -197,13 +199,13 @@ function Remittances({ rows, canPay, today, year }: { rows: Remit[]; canPay: boo
                 <TD className="hidden text-right tabular sm:table-cell">{m(r.employeeCents)}</TD>
                 <TD className="hidden text-right tabular sm:table-cell">{m(r.employerCents)}</TD>
                 <TD className="text-right tabular font-medium">{m(r.owedCents)}</TD>
-                <TD className="tabular">{r.dueDate}</TD>
+                <TD className="tabular">{formatDay(r.dueDate)}</TD>
                 <TD>
                   {r.remittedOn ? (
-                    <Badge tone="success">Remitted {r.remittedOn}</Badge>
+                    <Badge tone="success">Remitted {formatDay(r.remittedOn)}</Badge>
                   ) : canPay ? (
                     <Button size="sm" variant={r.dueDate < today ? "danger" : "secondary"} onClick={() => setRec(r)}>
-                      {r.dueDate < today ? "Overdue · record" : "Record payment"}
+                      {r.dueDate < today ? "Overdue, record payment" : "Record payment"}
                     </Button>
                   ) : (
                     <Badge tone={r.dueDate < today ? "danger" : "warning"}>{r.dueDate < today ? "Overdue" : "Due"}</Badge>
@@ -271,7 +273,7 @@ function T4Table({ rows, year }: { rows: T4[]; year: number }) {
               <TR key={r.userId}>
                 <TD className="font-medium">
                   {r.name}
-                  {!r.sinLast3 && <span className="ml-2 text-[12px] text-danger">no SIN on file</span>}
+                  {!r.sinLast3 && <span className="ml-2 text-caption text-danger">no SIN on file</span>}
                 </TD>
                 <TD className="hidden sm:table-cell">{r.province}</TD>
                 <TD className="text-right tabular">{m(r.box14)}</TD>
@@ -379,7 +381,7 @@ function RuleSets({ rules, canEdit, canVerify }: { rules: Rule[]; canEdit: boole
                   <TextField name="edition" label="Guide edition" placeholder="T4127 January 2027" defaultValue={e?.edition ?? ""} required className={j === "CA" ? "sm:col-span-2" : ""} />
                 </div>
                 <TextField name="sourceUrl" label="Source link" type="url" placeholder="https://www.canada.ca/…" defaultValue={e?.sourceUrl ?? ""} />
-                <TextAreaField name="parameters" label="Parameters (JSON)" rows={16} className="font-mono text-[12px]" defaultValue={e?.parameters ?? JSON.stringify(TEMPLATES[j === "CA" ? "CA" : "PE"], null, 2)} hint="Replace every 0 with the figure from the guide. Saving clears verification." />
+                <TextAreaField name="parameters" label="Parameters (JSON)" rows={16} className="font-mono text-caption" defaultValue={e?.parameters ?? JSON.stringify(TEMPLATES[j === "CA" ? "CA" : "PE"], null, 2)} hint="Replace every 0 with the figure from the guide. Saving clears verification." />
               </DialogBody>
               <DialogFooter>
                 <Button type="button" variant="ghost" onClick={() => setEditing(null)}>
@@ -398,8 +400,8 @@ function RuleSets({ rules, canEdit, canVerify }: { rules: Rule[]; canEdit: boole
               <DialogBody>
                 <FormError />
                 <input type="hidden" name="id" value={verifying.id} />
-                <pre className="max-h-72 overflow-auto rounded-md bg-surface-2 p-3 text-[11.5px]">{verifying.parameters}</pre>
-                <label className="flex items-start gap-2 text-[13.5px]">
+                <pre className="max-h-72 overflow-auto rounded-md bg-surface-2 p-3 text-caption">{verifying.parameters}</pre>
+                <label className="flex items-start gap-2 text-body">
                   <Checkbox name="confirm" className="mt-0.5" />I checked every number above against the CRA guide for this period.
                 </label>
               </DialogBody>
@@ -425,9 +427,9 @@ export function MyStubs({ stubs }: { stubs: Stub[] }) {
     <div className="space-y-3">
       {stubs.map((s) => (
         <Card key={s.id}>
-          <CardHeader title={`Pay date ${s.payDate}`} description={`${s.periodStart} – ${s.periodEnd}${s.hours ? ` · ${s.hours} h` : ""}`} actions={s.paidAt ? <Badge tone="success">Paid</Badge> : <Badge tone="primary">Approved</Badge>} />
+          <CardHeader title={`Paid for ${formatDayRange(s.periodStart, s.periodEnd)}`} description={`Pay date ${formatDay(s.payDate)}${s.hours ? ` · ${s.hours} h` : ""}`} actions={s.paidAt ? <Badge tone="success">Paid</Badge> : <Badge tone="primary">Approved</Badge>} />
           <CardBody className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-1 text-[13.5px]">
+            <div className="space-y-1 text-body">
               {s.lines.map((l, i) => (
                 <div key={i} className="flex justify-between gap-3">
                   <span className="text-muted-foreground">{l.description}</span>
@@ -435,7 +437,7 @@ export function MyStubs({ stubs }: { stubs: Stub[] }) {
                 </div>
               ))}
             </div>
-            <div className="space-y-1 text-[13.5px]">
+            <div className="space-y-1 text-body">
               <Row label="Gross" v={s.grossCents} />
               <Row label="CPP" v={-s.cppCents} />
               <Row label="EI" v={-s.eiCents} />

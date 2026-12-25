@@ -76,7 +76,7 @@ export default async function RoutePlanPage({ searchParams }: { searchParams: Pr
             title="Nothing to drive to this day"
             description="Booked jobs that aren't finished yet show up here, person by person, in the shortest order."
             action={
-              <Link href={`/calendar?view=day&date=${date}`} className="text-[13.5px] font-medium text-primary hover:underline">
+              <Link href={`/calendar?view=day&date=${date}`} className="text-body font-medium text-primary hover:underline">
                 Open the calendar
               </Link>
             }
@@ -98,14 +98,14 @@ export default async function RoutePlanPage({ searchParams }: { searchParams: Pr
                     </span>
                   )}
                   <div className="min-w-0 flex-1">
-                    <h2 id={`route-${key}`} className="truncate text-[14.5px] font-semibold leading-6">
+                    <h2 id={`route-${key}`} className="truncate text-lead font-semibold leading-6">
                       {person?.name ?? "Unassigned"}
                     </h2>
-                    <p className="text-[12.5px] text-muted-foreground">
+                    <p className="text-small text-muted-foreground">
                       {n === 0 ? "No stops on the map" : n === 1 ? "1 stop" : `${n} stops, about ${kmLabel(route.km)}`}
                     </p>
                     {route.savedKm >= MIN_SAVING_KM && (
-                      <p className="mt-0.5 flex items-center gap-1 text-[12.5px] font-medium text-success">
+                      <p className="mt-0.5 flex items-center gap-1 text-small font-medium text-success">
                         <TrendingDown className="size-3.5 shrink-0" aria-hidden /> {kmLabel(route.savedKm)} shorter than the booked order
                       </p>
                     )}
@@ -120,7 +120,7 @@ export default async function RoutePlanPage({ searchParams }: { searchParams: Pr
       )}
 
       {groups.length > 0 && (
-        <p className="mt-4 text-[12px] text-subtle-foreground">Times are as booked. Distances are estimates from the map pins; Google Maps works out the actual drive.</p>
+        <p className="mt-4 text-caption text-subtle-foreground">Times are as booked. Distances are estimates from the map pins; Google Maps works out the actual drive.</p>
       )}
     </>
   );
@@ -132,10 +132,10 @@ function OnTheWayHere({ gaps, tz, business, canBook }: { gaps: Awaited<ReturnTyp
   return (
     <section aria-label="Due customers on the way" className="border-t border-border">
       <div className="px-4 pt-3 sm:px-5">
-        <h3 className="flex items-center gap-1.5 text-[13px] font-semibold">
+        <h3 className="flex items-center gap-1.5 text-small font-semibold">
           <CalendarHeart className="size-3.5 text-primary" aria-hidden /> On the way · {gaps.length} due for service
         </h3>
-        <p className="text-[12.5px] text-muted-foreground">Free slots on this route for customers due a visit. Nothing is booked or sent until you do it.</p>
+        <p className="text-small text-muted-foreground">Free slots on this route for customers due a visit. Nothing is booked or sent until you do it.</p>
       </div>
       <ul className="divide-y divide-border">
         {gaps.map((g) => (

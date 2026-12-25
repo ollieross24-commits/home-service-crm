@@ -79,12 +79,12 @@ export function MessagesCard({ p, items, waiting, conversationId, templates, ext
       {reply !== null && (
         <CardBody className="space-y-2 border-b border-border">
           <Textarea aria-label="What they wrote back" rows={3} value={reply} onChange={(e) => setReply(e.target.value)} placeholder="Paste what they wrote" maxLength={5000} autoFocus />
-          <p className="text-[12.5px] text-muted-foreground">
+          <p className="text-small text-muted-foreground">
             {repliesOn
               ? "Answers to emails you send from here show up by themselves. Add one here when somebody wrote to you another way."
               : "Email replies go to your own mailbox. Adding one here keeps the history complete and stops workflows that wait for a reply. Squall can also pick them up by itself: the owner switches that on under Settings, Squall admin."}
           </p>
-          <label className="flex items-center gap-2 text-[13.5px]">
+          <label className="flex items-center gap-2 text-body">
             <input type="checkbox" className="size-4 accent-primary" checked={had} onChange={(e) => setHad(e.target.checked)} /> I already answered them
           </label>
           <Button size="sm" loading={pending} onClick={() => run(() => logReplyAction(p.id, reply, had), () => setReply(null))}>
@@ -95,7 +95,7 @@ export function MessagesCard({ p, items, waiting, conversationId, templates, ext
       {items.length > 0 && (
         <CardBody className="space-y-3 border-b border-border">
           {items.length > shown.length && (
-            <button type="button" className="text-[13px] text-muted-foreground underline underline-offset-4 hover:text-foreground" onClick={() => setAll(true)}>
+            <button type="button" className="text-small text-muted-foreground underline underline-offset-4 hover:text-foreground" onClick={() => setAll(true)}>
               Show {items.length - shown.length} earlier
             </button>
           )}
@@ -104,7 +104,7 @@ export function MessagesCard({ p, items, waiting, conversationId, templates, ext
             const bad = unsent || !!m.problem;
             return (
               <div key={m.id} className={cn("flex flex-col", m.out ? "items-end" : "items-start")}>
-                <div className={cn("max-w-[85%] whitespace-pre-wrap wrap-anywhere rounded-xl px-3.5 py-2 text-[13.5px]", bad ? "bg-danger-soft" : m.out ? "bg-primary-soft text-primary-soft-foreground" : "bg-surface-2")}>
+                <div className={cn("max-w-[85%] whitespace-pre-wrap wrap-anywhere rounded-xl px-3.5 py-2 text-body", bad ? "bg-danger-soft" : m.out ? "bg-primary-soft text-primary-soft-foreground" : "bg-surface-2")}>
                   {m.channel === "email" && (
                     <span className="mb-1 flex items-center gap-1.5 font-medium">
                       <Mail className="size-3.5 shrink-0" aria-label="Email" /> {m.subject ?? "Email"}
@@ -112,12 +112,12 @@ export function MessagesCard({ p, items, waiting, conversationId, templates, ext
                   )}
                   {m.body}
                   {m.files.map((name, i) => (
-                    <span key={i} className="mt-1 flex items-center gap-1.5 text-[12.5px]">
+                    <span key={i} className="mt-1 flex items-center gap-1.5 text-small">
                       <Paperclip className="size-3.5 shrink-0" aria-label="File" /> <span className="min-w-0 break-all">{name}</span>
                     </span>
                   ))}
                 </div>
-                <p className={cn("mt-0.5 text-[12px] text-muted-foreground", bad && "text-danger")}>
+                <p className={cn("mt-0.5 text-caption text-muted-foreground", bad && "text-danger")}>
                   {unsent ? `Didn't send. ${m.error ?? ""}` : m.problem ? `${formatInTz(m.at, tz, "MMM d, h:mm a")}. ${m.problem.kind === "spam" ? "" : "It came back. "}${m.problem.note}` : [formatInTz(m.at, tz, "MMM d, h:mm a"), m.who, m.automatic ? "automatic reply" : null, m.clicked ? "tapped a link" : m.opened ? "opened" : null].filter(Boolean).join(", ")}
                   {!m.out && m.files.length > 0 && ". The files are in your own mailbox."}
                   {!m.out && m.channel === "email" && canEdit && !m.automatic && p.email && (m.from == null || m.from === p.email.toLowerCase()) && !p.dndEmail && !p.emailProblem && p.consentBasis && (
@@ -134,10 +134,10 @@ export function MessagesCard({ p, items, waiting, conversationId, templates, ext
       {waiting.length > 0 && (
         <ul className="divide-y divide-border border-b border-border">
           {waiting.map((m) => (
-            <li key={m.id} className="flex items-center gap-3 px-5 py-2.5 text-[13.5px]">
+            <li key={m.id} className="flex items-center gap-3 px-5 py-2.5 text-body">
               <span className="min-w-0 flex-1">
                 <span className="block truncate">{m.subject ?? m.body}</span>
-                <span className="text-[12.5px] text-muted-foreground">
+                <span className="text-small text-muted-foreground">
                   {m.channel === "email" ? "Email" : "Text"} for {formatInTz(m.at, tz, "EEE MMM d, h:mm a")}
                   {m.files.length > 0 && `, with ${andList(m.files)}`}
                 </span>
@@ -186,7 +186,7 @@ export function MessagesCard({ p, items, waiting, conversationId, templates, ext
                   {picked.length > 0 && (
                     <ul aria-label="Attached files" className="flex flex-wrap gap-2">
                       {picked.map((f) => (
-                        <li key={f.id} className="flex max-w-full items-center gap-1.5 rounded-lg border border-border py-1 pl-2.5 pr-1 text-[13px]">
+                        <li key={f.id} className="flex max-w-full items-center gap-1.5 rounded-lg border border-border py-1 pl-2.5 pr-1 text-small">
                           <Paperclip className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
                           <span className="truncate">{f.name}</span>
                           <Button type="button" size="icon-sm" variant="ghost" aria-label={`Take ${f.name} off`} onClick={() => setPicked(picked.filter((x) => x.id !== f.id))}>
@@ -199,7 +199,7 @@ export function MessagesCard({ p, items, waiting, conversationId, templates, ext
                   {picked.length < MAX_ATTACHED && (
                     <div className="flex flex-wrap items-center gap-2">
                       {spare.length > 0 && (
-                        <Select aria-label="Attach one of their files" className="h-8 w-52 text-[13px]" value="" onChange={(e) => { const f = files.find((x) => x.id === e.target.value); if (f) setPicked([...picked, f]); }}>
+                        <Select aria-label="Attach one of their files" className="h-8 w-52 text-small" value="" onChange={(e) => { const f = files.find((x) => x.id === e.target.value); if (f) setPicked([...picked, f]); }}>
                           <option value="">Attach one of their files</option>
                           {spare.map((f) => (
                             <option key={f.id} value={f.id}>

@@ -30,9 +30,9 @@ export default async function PublicStaffAgreementPage({ params }: { params: Pro
       {a.status === "void" && !waiting.length && <Alert tone="warning">This agreement was withdrawn. Ask {d.org.name} for a new one.</Alert>}
       {many && (
         <div className="rounded-lg border border-border bg-surface p-4">
-          <h1 className="text-[17px] font-semibold">{waiting.length} documents to sign</h1>
-          <p className="mt-0.5 text-[13.5px] text-muted-foreground">Read each one, then print your name once at the bottom to sign them all.</p>
-          <ol className="mt-2 list-decimal space-y-0.5 pl-5 text-[14px]">
+          <h1 className="text-heading font-semibold">{waiting.length} documents to sign</h1>
+          <p className="mt-0.5 text-body text-muted-foreground">Read each one, then print your name once at the bottom to sign them all.</p>
+          <ol className="mt-2 list-decimal space-y-0.5 pl-5 text-body">
             {waiting.map((w) => (
               <li key={w.id}>{w.title}</li>
             ))}
@@ -41,9 +41,9 @@ export default async function PublicStaffAgreementPage({ params }: { params: Pro
       )}
       {waiting.map((w) => (
         <details key={w.id} open={!many} className="group rounded-lg border border-border bg-surface shadow-sm">
-          <summary className="flex cursor-pointer list-none items-center justify-between gap-2 p-4 text-[15px] font-semibold sm:px-8">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-2 p-4 text-lead font-semibold sm:px-8">
             <span>{w.title}</span>
-            <span className="text-[12.5px] font-normal text-muted-foreground group-open:hidden">Tap to read</span>
+            <span className="text-small font-normal text-muted-foreground group-open:hidden">Tap to read</span>
           </summary>
           <div className="border-t border-border p-4 sm:p-8">
             {w.source === "upload" ? (
@@ -52,7 +52,7 @@ export default async function PublicStaffAgreementPage({ params }: { params: Pro
                   <ExternalLink /> Open the PDF
                 </a>
                 <iframe title={w.title} src={`/api/staff-agreements/${w.publicToken}/file`} className="hidden h-[70vh] w-full rounded-md border border-border sm:block" />
-                <p className="text-[12.5px] text-muted-foreground sm:hidden">Open the PDF to read it, then come back to sign below.</p>
+                <p className="text-small text-muted-foreground sm:hidden">Open the PDF to read it, then come back to sign below.</p>
               </div>
             ) : (
               <AgreementText body={w.body} />
@@ -63,7 +63,7 @@ export default async function PublicStaffAgreementPage({ params }: { params: Pro
       {waiting.length > 0 && (
         <StaffSign token={token} ids={waiting.map((w) => w.id)} name={d.employee.name} minor={waiting.some((w) => w.isMinor)} guardianName={waiting.find((w) => w.guardianName)?.guardianName ?? ""} />
       )}
-      <p className="pb-6 text-center text-[12px] text-subtle-foreground">{d.org.name}</p>
+      <p className="pb-6 text-center text-caption text-subtle-foreground">{d.org.name}</p>
     </div>
   );
 }

@@ -41,7 +41,7 @@ export default async function QuoteFormSettings() {
         <CardHeader title="General QR code" description="One code for everything, counted as the QR code lead source. Use the tracked codes above when you want to know which sign worked." />
         <CardBody className="flex flex-col items-center gap-4 sm:flex-row sm:items-start">
           <div className="size-48 rounded-lg border border-border bg-white p-2" aria-label="QR code for the quote form" role="img" dangerouslySetInnerHTML={{ __html: svg }} />
-          <div className="space-y-2 text-[13.5px]">
+          <div className="space-y-2 text-body">
             <p className="text-muted-foreground">Points to {qrUrl}</p>
             <div className="flex flex-wrap gap-2">
               <a href={png} download={`${org.slug}-quote-qr.png`} className="rounded-md border border-border px-3 py-1.5 font-medium hover:bg-surface-2">

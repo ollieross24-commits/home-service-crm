@@ -26,8 +26,8 @@ export default function ForgotPasswordPage() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-[18px] font-semibold">Reset your password</h1>
-        <p className="mt-1 text-[13.5px] text-muted-foreground">We&apos;ll email you a link to choose a new password.</p>
+        <h1 className="text-heading font-semibold">Reset your password</h1>
+        <p className="mt-1 text-body text-muted-foreground">We&apos;ll email you a link to choose a new password.</p>
       </div>
       {sent ? (
         <Alert tone="success" title="Check your email">
@@ -44,7 +44,7 @@ export default function ForgotPasswordPage() {
           </Button>
         </form>
       )}
-      <p className="text-center text-[13px]">
+      <p className="text-center text-small">
         <Link href="/login" className="text-primary hover:underline">
           Back to sign in
         </Link>

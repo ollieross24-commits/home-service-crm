@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-25: Design pass over every screen
+- **Rules**: `DESIGN.md` holds the direction, type sizes, colours and patterns. New screens follow it.
+- **Menu bar**: measures itself and moves what doesn't fit under "More". Before, a business with many trades lost the account menu off the right edge.
+- **Text**: 9 named sizes instead of dozens of one-off pixel values. Grey, warning, success and danger text darkened to at least 4.5 to 1.
+- **Words**: dates through `formatDay`, stored codes through `codeWords`, no more "-$0.00".
+- **Settings** in groups, a new sign-in page, a page for when something fails to load, tags as buttons in campaigns.
+
 ## 2026-12-24: Outbound sales, client accounts, star reviews, social posts and free AI drafts
 The outbound part is only for the platform owner's own agency business. Reviews, missed call texts and AI drafts are for every business. Everything that sends by itself starts switched off.
 - **Outbound → Prospects**: custom fields, tags, scores, notes, to-dos, smart lists that keep themselves up to date, changes to many people at once, duplicate merging, and a full history. Each person has a consent record for email and texts.

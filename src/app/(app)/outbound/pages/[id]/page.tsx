@@ -35,7 +35,7 @@ export default async function PageEditorPage({ params, searchParams }: { params:
   const brand = org.branding?.primaryColor;
   return (
     <>
-      <Link href="/outbound/pages" className="mb-2 inline-flex items-center gap-1 text-[13px] text-muted-foreground hover:text-foreground">
+      <Link href="/outbound/pages" className="mb-2 inline-flex items-center gap-1 text-small text-muted-foreground hover:text-foreground">
         <ChevronLeft className="size-4" /> Pages and forms
       </Link>
       <Editor

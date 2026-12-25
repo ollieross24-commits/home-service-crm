@@ -54,8 +54,8 @@ export function Thread({ conv, messages, notes, team, canSend, ai, members, temp
           <ArrowLeft />
         </Link>
         <div className="min-w-[60%] flex-1 sm:min-w-0">
-          <h2 className="truncate text-[15px] font-semibold">{conv.name}</h2>
-          <p className="truncate whitespace-nowrap text-[12.5px] text-muted-foreground">
+          <h2 className="truncate text-lead font-semibold">{conv.name}</h2>
+          <p className="truncate whitespace-nowrap text-small text-muted-foreground">
             {conv.web?.email ? <a href={`mailto:${conv.web.email}`} className="hover:underline">{conv.phone}</a> : conv.web?.phone ? <a href={`tel:+1${conv.web.phone}`} className="hover:underline">{conv.phone}</a> : conv.phone}
           </p>
         </div>
@@ -74,7 +74,7 @@ export function Thread({ conv, messages, notes, team, canSend, ai, members, temp
         ) : null}
         {canSend && (
           <>
-            <select aria-label="Assign to" className="h-8 rounded-md border border-border bg-surface px-2 text-[13px]" value={conv.assignedTo ?? ""} disabled={pending} onChange={(e) => update({ assignedTo: e.target.value || null })}>
+            <select aria-label="Assign to" className="h-8 rounded-md border border-border bg-surface px-2 text-small" value={conv.assignedTo ?? ""} disabled={pending} onChange={(e) => update({ assignedTo: e.target.value || null })}>
               <option value="">Unassigned</option>
               {members.map((m) => (
                 <option key={m.userId} value={m.userId}>
@@ -95,7 +95,7 @@ export function Thread({ conv, messages, notes, team, canSend, ai, members, temp
         )}
       </header>
       {conv.web && (
-        <p className="border-b border-border bg-surface-2 px-3 py-2 text-[12.5px] text-muted-foreground sm:px-6">
+        <p className="border-b border-border bg-surface-2 px-3 py-2 text-small text-muted-foreground sm:px-6">
           {conv.web.page ? `Writing from ${conv.web.page.replace(/^https?:\/\//, "").replace(/\/$/, "")}. ` : "Website chat. "}
           {conv.web.looksLike ? `The ${conv.web.email ? "email" : "number"} matches ${conv.web.looksLike}, but anyone can type it. Check it's them before sharing anything private.` : "Anyone can type any name here, so check who it is before sharing anything private."}
         </p>
@@ -107,17 +107,17 @@ export function Thread({ conv, messages, notes, team, canSend, ai, members, temp
           const out = m.direction === "outbound";
           return (
             <div key={m.id}>
-              {showDay && <p className="my-3 text-center text-[11.5px] font-medium text-muted-foreground">{m.day}</p>}
+              {showDay && <p className="my-3 text-center text-caption font-medium text-muted-foreground">{m.day}</p>}
               <div className={cn("flex", out ? "justify-end" : "justify-start")}>
                 <div className="max-w-[80%]">
-                  <div className={cn("whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2 text-[14px]", out ? "rounded-br-sm bg-primary text-primary-foreground" : "rounded-bl-sm bg-surface-2", (m.status === "failed" || m.status === "not_sent") && "bg-danger-soft text-foreground")}>
+                  <div className={cn("whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2 text-body", out ? "rounded-br-sm bg-primary text-primary-foreground" : "rounded-bl-sm bg-surface-2", (m.status === "failed" || m.status === "not_sent") && "bg-danger-soft text-foreground")}>
                     {m.body}
                     {m.media.map((x) => (
                       // eslint-disable-next-line @next/next/no-img-element
                       <a key={x.url} href={x.url} target="_blank" rel="noreferrer"><img src={x.url} alt="Photo from customer" className="mt-1 max-h-60 rounded-lg" /></a>
                     ))}
                   </div>
-                  <p className={cn("mt-0.5 flex items-center gap-1 text-[11px] text-muted-foreground", out && "justify-end")}>
+                  <p className={cn("mt-0.5 flex items-center gap-1 text-micro text-muted-foreground", out && "justify-end")}>
                     {out && m.sender && <span>{m.sender} ·</span>}
                     {m.at}
                     {out && STATUS_ICON[m.status]}
@@ -127,7 +127,7 @@ export function Thread({ conv, messages, notes, team, canSend, ai, members, temp
                       </span>
                     )}
                   </p>
-                  {(m.status === "failed" || m.status === "not_sent") && m.error && <p className="text-right text-[11px] text-danger">{m.error}</p>}
+                  {(m.status === "failed" || m.status === "not_sent") && m.error && <p className="text-right text-micro text-danger">{m.error}</p>}
                 </div>
               </div>
             </div>
@@ -139,7 +139,7 @@ export function Thread({ conv, messages, notes, team, canSend, ai, members, temp
         <div className="border-t border-border bg-surface p-3">
           <div role="group" aria-label="What to write" className="mb-2 inline-flex rounded-lg bg-surface-2 p-0.5">
             {([["reply", conv.web ? "Reply" : "Text"], ["note", "Note"]] as const).map(([k, l]) => (
-              <button key={k} type="button" aria-pressed={writing === k} onClick={() => setWriting(k)} className={cn("h-8 rounded-md px-3 text-[13px] text-muted-foreground", writing === k && "bg-surface font-medium text-foreground shadow-sm")}>
+              <button key={k} type="button" aria-pressed={writing === k} onClick={() => setWriting(k)} className={cn("h-8 rounded-md px-3 text-small text-muted-foreground", writing === k && "bg-surface font-medium text-foreground shadow-sm")}>
                 {l}
               </button>
             ))}
@@ -173,13 +173,13 @@ function NoteLine({ n, team, showDay }: { n: Note; team: Teammate[]; showDay: bo
     });
   return (
     <div>
-      {showDay && <p className="my-3 text-center text-[11.5px] font-medium text-muted-foreground">{n.day}</p>}
+      {showDay && <p className="my-3 text-center text-caption font-medium text-muted-foreground">{n.day}</p>}
       <div className="flex justify-end">
         <div className="max-w-[80%]">
-          <p className="whitespace-pre-wrap break-words rounded-2xl rounded-br-sm border border-warning/40 bg-warning-soft px-3.5 py-2 text-[14px]">
+          <p className="whitespace-pre-wrap break-words rounded-2xl rounded-br-sm border border-warning/40 bg-warning-soft px-3.5 py-2 text-body">
             <WithMentions text={n.body} team={team} />
           </p>
-          <p className="mt-0.5 flex items-center justify-end gap-1 text-[11px] text-muted-foreground">
+          <p className="mt-0.5 flex items-center justify-end gap-1 text-micro text-muted-foreground">
             <StickyNote className="size-3" aria-hidden />
             Note from {n.who ?? "a former teammate"}, {n.at}
             {n.mayDelete && (
@@ -220,7 +220,7 @@ function NoteComposer({ conversationId, team }: { conversationId: string; team: 
         />
         <SubmitButton size="lg">Add note</SubmitButton>
       </div>
-      <p className="mt-1.5 text-[12px] text-muted-foreground">Only your team sees this.{team.some((t) => !t.me) && " Type @ to mention someone, and they get an alert."}</p>
+      <p className="mt-1.5 text-caption text-muted-foreground">Only your team sees this.{team.some((t) => !t.me) && " Type @ to mention someone, and they get an alert."}</p>
     </ActionForm>
   );
 }
@@ -242,7 +242,7 @@ function Composer({ conversationId, templates, ai, web, phone }: { web: Web | nu
       <FormError />
       <input type="hidden" name="conversationId" value={conversationId} />
       {web && (
-        <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12.5px]">
+        <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-small">
           <span className="flex items-center gap-1.5">
             <span className={cn("size-2 rounded-full", web.here ? "bg-success" : "bg-border-strong")} />
             {web.here ? "They have the chat open" : "They've closed the chat. They'll see this if they come back"}
@@ -278,7 +278,7 @@ function Composer({ conversationId, templates, ai, web, phone }: { web: Web | nu
           <Send />
         </SubmitButton>
       </div>
-      <div className="mt-1.5 flex items-center gap-2 text-[12px] text-muted-foreground">
+      <div className="mt-1.5 flex items-center gap-2 text-caption text-muted-foreground">
         {templates.length > 0 && (
           <select
             aria-label="Insert saved reply"
@@ -310,7 +310,7 @@ function Composer({ conversationId, templates, ai, web, phone }: { web: Web | nu
           <MessageSquarePlus className="size-3.5" /> Manage replies
         </Link>
         <SendResult />
-        <span className={cn("ml-auto tabular", !web && len > 160 && "text-warning")}>{web ? (len > 1000 ? `${len} of ${MAX_CHAT_LENGTH}` : "Ctrl+Enter to send") : len > 0 ? `${len} · ${Math.max(1, Math.ceil(len / 153))} SMS` : "Ctrl+Enter to send"}</span>
+        <span className={cn("ml-auto tabular", !web && len > 160 && "text-warning-text")}>{web ? (len > 1000 ? `${len} of ${MAX_CHAT_LENGTH}` : "Ctrl+Enter to send") : len > 0 ? `${len} · ${Math.max(1, Math.ceil(len / 153))} SMS` : "Ctrl+Enter to send"}</span>
       </div>
     </ActionForm>
   );
@@ -320,6 +320,6 @@ function Composer({ conversationId, templates, ai, web, phone }: { web: Web | nu
 function SendResult() {
   const { state } = useFormState();
   if (!state.at || !state.message) return null;
-  if ((state.data as { warn?: boolean } | undefined)?.warn) return <span className="text-warning">{state.message}</span>;
+  if ((state.data as { warn?: boolean } | undefined)?.warn) return <span className="text-warning-text">{state.message}</span>;
   return state.ok ? <Badge tone="success">{state.message}</Badge> : <Badge tone="danger">{state.message.split(":")[0]}</Badge>;
 }

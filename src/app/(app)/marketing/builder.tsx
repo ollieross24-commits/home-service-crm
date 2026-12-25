@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { renderTemplate } from "@/lib/automation-recipes";
 import type { Segment } from "@/server/db/schema";
 import { previewAction, saveCampaignAction } from "./actions";
+import { cn } from "@/lib/utils";
 
 type Initial = { id?: string; name: string; channel: "sms" | "email"; segment: Segment; smsBody: string; emailSubject: string; emailBody: string };
 type Preview = Awaited<ReturnType<typeof previewAction>>;
@@ -57,13 +58,27 @@ export function CampaignBuilder({ tags, company, initial = BLANK }: { tags: stri
         <Card>
           <CardHeader title="Audience" description="Filters combine. Leave them empty to include every customer who can legally receive it." />
           <CardBody className="grid gap-3 sm:grid-cols-2">
-            <Field label="Has any of these tags" htmlFor="c-tags">
-              <Select id="c-tags" multiple value={seg.tags ?? []} onChange={(e) => setSeg({ tags: [...e.target.selectedOptions].map((o) => o.value) })} className="h-24">
-                {tags.map((t) => (
-                  <option key={t}>{t}</option>
-                ))}
-              </Select>
-            </Field>
+            {tags.length > 0 && (
+              <fieldset className="sm:col-span-2">
+                <legend className="text-small font-medium">Has any of these tags</legend>
+                <div className="mt-1.5 flex flex-wrap gap-1.5">
+                  {tags.map((t) => {
+                    const on = (seg.tags ?? []).includes(t);
+                    return (
+                      <button
+                        key={t}
+                        type="button"
+                        aria-pressed={on}
+                        onClick={() => setSeg({ tags: on ? (seg.tags ?? []).filter((x) => x !== t) : [...(seg.tags ?? []), t] })}
+                        className={cn("rounded-full border px-3 py-1 text-small transition-colors", on ? "border-primary bg-primary-soft font-medium text-primary" : "border-border text-muted-foreground hover:bg-surface-2 hover:text-foreground")}
+                      >
+                        {t}
+                      </button>
+                    );
+                  })}
+                </div>
+              </fieldset>
+            )}
             <Field label="Town" htmlFor="c-city">
               <Input id="c-city" value={seg.city ?? ""} onChange={(e) => setSeg({ city: e.target.value || null })} placeholder="Any" />
             </Field>
@@ -108,8 +123,8 @@ export function CampaignBuilder({ tags, company, initial = BLANK }: { tags: stri
                 </Field>
               </>
             )}
-            <div className="rounded-lg bg-surface-2 p-3 text-[13.5px]">
-              <p className="mb-1 text-[12px] font-medium text-muted-foreground">Preview</p>
+            <div className="rounded-lg bg-surface-2 p-3 text-body">
+              <p className="mb-1 text-caption font-medium text-muted-foreground">Preview</p>
               <p className="whitespace-pre-wrap">{v.channel === "sms" ? `${renderTemplate(v.smsBody, sample)} Reply STOP to opt out.` : renderTemplate(v.emailBody, sample)}</p>
             </div>
           </CardBody>
@@ -131,29 +146,29 @@ export function CampaignBuilder({ tags, company, initial = BLANK }: { tags: stri
       </div>
       <Card className="h-fit lg:sticky lg:top-4">
         <CardHeader title="Who gets it" />
-        <CardBody className="space-y-2 text-[13.5px]" aria-live="polite">
+        <CardBody className="space-y-2 text-body" aria-live="polite">
           {!preview ? (
             <p className="text-muted-foreground">Counting…</p>
           ) : (
             <>
               <p className="flex items-center gap-2 text-2xl font-semibold tabular">
                 <Users className="size-5 text-muted-foreground" /> {preview.count}
-                {loading && <span className="text-[12px] font-normal text-muted-foreground">updating</span>}
+                {loading && <span className="text-caption font-normal text-muted-foreground">updating</span>}
               </p>
               <p className="text-muted-foreground">
                 {preview.express} opted in · {preview.implied} customers from the last 2 years
               </p>
-              <ul className="space-y-0.5 border-t border-border pt-2 text-[12.5px] text-muted-foreground">
-                <li>Left out — no {v.channel === "sms" ? "mobile number" : "email"}: {preview.excluded.noAddress}</li>
-                <li>Left out — unsubscribed: {preview.excluded.optedOut}</li>
-                <li>Left out — no consent (no opt-in and no purchase in 2 years): {preview.excluded.noConsent}</li>
+              <ul className="space-y-0.5 border-t border-border pt-2 text-small text-muted-foreground">
+                <li>Left out, no {v.channel === "sms" ? "mobile number" : "email"}: {preview.excluded.noAddress}</li>
+                <li>Left out, unsubscribed: {preview.excluded.optedOut}</li>
+                <li>Left out, no consent (no opt-in and no purchase in 2 years): {preview.excluded.noConsent}</li>
               </ul>
               {preview.sample.length > 0 && (
                 <div className="flex flex-wrap gap-1 pt-1">
                   {preview.sample.map((n) => (
                     <Badge key={n}>{n}</Badge>
                   ))}
-                  {preview.count > preview.sample.length && <span className="text-[12px] text-muted-foreground">+{preview.count - preview.sample.length} more</span>}
+                  {preview.count > preview.sample.length && <span className="text-caption text-muted-foreground">+{preview.count - preview.sample.length} more</span>}
                 </div>
               )}
             </>

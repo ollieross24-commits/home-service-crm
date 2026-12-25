@@ -50,11 +50,11 @@ export function PopupCode({ id, of, script, title, color }: { id: string; of: Pa
           </Field>
         )}
       </div>
-      <p className="text-[12.5px] text-muted-foreground">
+      <p className="text-small text-muted-foreground">
         {p.when === "button" ? "The button shows where you paste this." : p.when === "leave" ? "It opens when their mouse leaves the page at the top. Phones have no mouse, so there it opens after 30 seconds. Paste it anywhere on the page." : "Paste it anywhere on the page."} {p.when !== "button" && "Whoever sent it in doesn't get it again."}
       </p>
       <div className="relative">
-        <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-surface-2 p-3 pr-12 text-[11.5px]">{code}</pre>
+        <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-surface-2 p-3 pr-12 text-caption">{code}</pre>
         <Button size="icon-sm" variant="secondary" className="absolute right-2 top-2" aria-label="Copy the pop-up code" onClick={() => void navigator.clipboard.writeText(code).then(() => toast.success("Copied"), () => toast.error("Couldn't copy. Select the code instead."))}>
           <Copy />
         </Button>

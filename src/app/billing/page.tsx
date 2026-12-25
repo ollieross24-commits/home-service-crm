@@ -25,14 +25,14 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
           <h1 className="text-xl font-semibold">{o.name}</h1>
           {sp.done ? (
             <>
-              <p>Thanks! Your subscription is being confirmed by Stripe — this usually takes a few seconds.</p>
+              <p>Thanks! Your subscription is being confirmed by Stripe. This usually takes a few seconds.</p>
               <Link href="/dashboard" className="text-primary hover:underline">
                 Go to the dashboard
               </Link>
             </>
           ) : (
             <>
-              <p className="text-muted-foreground">{st.message}. Your data is safe — subscribe to pick up right where you left off.</p>
+              <p className="text-muted-foreground">{st.message}. Your data is safe. Subscribe to pick up right where you left off.</p>
               {owner ? (
                 <div className="flex flex-col items-center gap-2">
                   <RedirectButton action={subscribeAction}>Subscribe</RedirectButton>
@@ -43,7 +43,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
                   )}
                 </div>
               ) : (
-                <p className="text-[13.5px]">Ask the account owner to renew the subscription.</p>
+                <p className="text-body">Ask the account owner to renew the subscription.</p>
               )}
             </>
           )}

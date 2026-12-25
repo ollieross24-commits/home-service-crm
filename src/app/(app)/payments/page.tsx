@@ -16,6 +16,7 @@ import { UrlSelect } from "@/components/ui/search-input";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { formatMoney } from "@/lib/money";
 import { fmtTz } from "@/lib/tz-input";
+import { codeWords } from "@/lib/code-words";
 
 export const metadata: Metadata = { title: "Payments" };
 const METHOD: Record<string, string> = { cash: "Cash", etransfer: "e-Transfer", cheque: "Cheque", card: "Card", other: "Other" };
@@ -77,9 +78,9 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
                   <TD>{METHOD[p.method]}{p.provider === "stripe" ? " · Stripe" : ""}</TD>
                   <TD>
                     <div className="flex flex-wrap gap-1">
-                      <Badge tone={p.status === "succeeded" ? "success" : p.status === "failed" ? "danger" : "neutral"}>{p.status}</Badge>
+                      <Badge tone={p.status === "succeeded" ? "success" : p.status === "failed" ? "danger" : "neutral"}>{codeWords(p.status)}</Badge>
                       {refunded > 0 && <Badge tone="warning">Refunded {formatMoney(refunded)}</Badge>}
-                      {disputed && <Badge tone="danger">Dispute: {disputed}</Badge>}
+                      {disputed && <Badge tone="danger">Dispute: {codeWords(String(disputed)).toLowerCase()}</Badge>}
                     </div>
                   </TD>
                   <TD className="text-right tabular">{formatMoney(p.amountCents)}</TD>

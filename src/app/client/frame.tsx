@@ -16,12 +16,12 @@ export const ClientFrame = ({ org, children }: { org: AgencyFace; children: Reac
 );
 
 export const Title = ({ children }: { children: ReactNode }) => <h1 className={cn(HEADLINE.plain.face, "text-balance break-words text-[30px] leading-[1.12] sm:text-[40px]")}>{children}</h1>;
-export const Lead = ({ children }: { children: ReactNode }) => <p className="mt-3 max-w-[60ch] text-[17px] leading-relaxed text-muted-foreground">{children}</p>;
+export const Lead = ({ children }: { children: ReactNode }) => <p className="mt-3 max-w-[60ch] text-heading leading-relaxed text-muted-foreground">{children}</p>;
 
 /** Ways to reach the agency, each one big enough for a thumb. */
 export function Reach({ org }: { org: AgencyFace }) {
   if (!org.phone && !org.email) return null;
-  const link = "flex min-h-11 items-center break-all text-[16px] font-medium underline-offset-4 hover:underline";
+  const link = "flex min-h-11 items-center break-all text-title font-medium underline-offset-4 hover:underline";
   return (
     <div>
       {org.phone && (

@@ -56,9 +56,9 @@ function pieces(body: string): Piece[] {
 
 export function RichText({ body }: { body: string }) {
   return (
-    <div className="max-w-[68ch] space-y-4 text-[17px] leading-[1.65]">
+    <div className="max-w-[68ch] space-y-4 text-heading leading-[1.65]">
       {pieces(body).map((x, i) => {
-        if (x.kind === "h") return <h2 key={i} className="pt-3 text-[20px] font-semibold leading-snug first:pt-0">{inline(x.text)}</h2>;
+        if (x.kind === "h") return <h2 key={i} className="pt-3 text-page font-semibold leading-snug first:pt-0">{inline(x.text)}</h2>;
         if (x.kind === "p") return <p key={i} className="whitespace-pre-line">{inline(x.text)}</p>;
         const L = x.kind;
         return (

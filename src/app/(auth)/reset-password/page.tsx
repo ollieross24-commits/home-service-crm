@@ -20,7 +20,7 @@ function ResetForm() {
     return (
       <div className="space-y-4">
         <Alert tone="danger" title="This reset link is invalid or has expired." />
-        <Link href="/forgot-password" className="text-[13px] text-primary hover:underline">
+        <Link href="/forgot-password" className="text-small text-primary hover:underline">
           Request a new link
         </Link>
       </div>
@@ -60,7 +60,7 @@ function ResetForm() {
 export default function ResetPasswordPage() {
   return (
     <div className="space-y-4">
-      <h1 className="text-[18px] font-semibold">Choose a new password</h1>
+      <h1 className="text-heading font-semibold">Choose a new password</h1>
       <Suspense>
         <ResetForm />
       </Suspense>

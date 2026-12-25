@@ -30,15 +30,15 @@ export default async function BusinessPage({ params }: { params: Promise<{ id: s
   return (
     <div className="space-y-5">
       <div>
-        <Link href="/admin/businesses" className="text-[13px] text-muted-foreground hover:text-foreground">
+        <Link href="/admin/businesses" className="text-small text-muted-foreground hover:text-foreground">
           Businesses
         </Link>
         <div className="mt-1 flex flex-wrap items-center gap-2">
-          <h1 className="min-w-0 break-words text-[21px] font-semibold tracking-tight">{o.name}</h1>
+          <h1 className="min-w-0 break-words text-page font-semibold tracking-tight">{o.name}</h1>
           <StatusBadge status={o.billingStatus} suspended={Boolean(o.suspendedAt)} />
           {o.settings.demo && <Badge>Demo</Badge>}
         </div>
-        <p className="mt-1 text-[13px] text-muted-foreground">
+        <p className="mt-1 text-small text-muted-foreground">
           Joined {fmtDate(o.createdAt)} · {d.customers} customers · {d.jobs} jobs · {o.industries.join(", ").replace("exterior_cleaning", "service")}
         </p>
       </div>
@@ -52,7 +52,7 @@ export default async function BusinessPage({ params }: { params: Promise<{ id: s
       <div className="grid gap-5 lg:grid-cols-2">
         <Card>
           <CardHeader title="Subscription" />
-          <CardBody className="space-y-4 text-[13.5px]">
+          <CardBody className="space-y-4 text-body">
             <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
               <dt className="text-muted-foreground">Plan</dt>
               <dd>
@@ -75,7 +75,7 @@ export default async function BusinessPage({ params }: { params: Promise<{ id: s
               {o.billingCustomerId && (
                 <>
                   <dt className="text-muted-foreground">Stripe customer</dt>
-                  <dd className="break-all text-[12.5px]">{o.billingCustomerId}</dd>
+                  <dd className="break-all text-small">{o.billingCustomerId}</dd>
                 </>
               )}
             </dl>
@@ -112,10 +112,10 @@ export default async function BusinessPage({ params }: { params: Promise<{ id: s
             <li key={m.userId}>
               <Link href={`/admin/people/${m.userId}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 hover:bg-surface-2 sm:px-5">
                 <span className="min-w-0 flex-1 basis-56">
-                  <span className="block truncate text-[14px] font-medium">{m.name}</span>
-                  <span className="block truncate text-[12.5px] text-muted-foreground">{m.email}</span>
+                  <span className="block truncate text-body font-medium">{m.name}</span>
+                  <span className="block truncate text-small text-muted-foreground">{m.email}</span>
                 </span>
-                <span className="text-[12.5px] text-muted-foreground">
+                <span className="text-small text-muted-foreground">
                   {m.role}
                   {m.status !== "active" ? ` · ${m.status}` : ""} · last seen {fmtDate(m.lastSeen)}
                 </span>
@@ -144,13 +144,13 @@ export default async function BusinessPage({ params }: { params: Promise<{ id: s
       <Card>
         <CardHeader title="Staff changes" />
         {d.history.length === 0 ? (
-          <CardBody className="text-[13.5px] text-muted-foreground">No staff changes yet.</CardBody>
+          <CardBody className="text-body text-muted-foreground">No staff changes yet.</CardBody>
         ) : (
           <ul className="divide-y divide-border">
             {d.history.map((h) => (
-              <li key={h.id} className="px-5 py-3 text-[13.5px]">
+              <li key={h.id} className="px-5 py-3 text-body">
                 {describe(h.action, h.detail)}
-                <span className="block text-[12.5px] text-muted-foreground">
+                <span className="block text-small text-muted-foreground">
                   {h.by ?? "Someone"} · {fmtDate(h.createdAt)}
                 </span>
               </li>

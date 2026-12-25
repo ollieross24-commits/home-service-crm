@@ -27,9 +27,9 @@ export default async function PublicInvoicePage({ params, searchParams }: { para
   return (
     <div className="mx-auto max-w-3xl space-y-5 [&>*:not(article)]:print:hidden">
       {sp.checkout === "success" && i.status !== "paid" && (
-        <Alert tone="info" title="Payment processing">Thanks! We&apos;re waiting for confirmation from the card processor. This page will show &quot;Paid&quot; once it&apos;s confirmed — refresh in a moment.</Alert>
+        <Alert tone="info" title="Payment processing">Thanks! We&apos;re waiting for confirmation from the card processor. This page will show &quot;Paid&quot; once it&apos;s confirmed. Refresh in a moment.</Alert>
       )}
-      {i.status === "paid" && <Alert tone="success" title="Paid in full — thank you!" />}
+      {i.status === "paid" && <Alert tone="success" title="Paid in full, thank you" />}
       {sp.checkout === "cancelled" && i.status !== "paid" && <Alert tone="warning">Payment was cancelled. You haven&apos;t been charged.</Alert>}
       {i.status === "void" && <Alert tone="warning">This invoice was cancelled. Nothing is owed.</Alert>}
       <div className="flex justify-end print:hidden">

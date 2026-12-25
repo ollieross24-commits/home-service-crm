@@ -69,7 +69,7 @@ export function ExpensesView(p: {
                   <TD className="whitespace-nowrap text-muted-foreground">{r.incurredOn}</TD>
                   <TD>
                     <p className="font-medium">{r.vendor}</p>
-                    {r.description && <p className="max-w-60 truncate text-[12.5px] text-muted-foreground">{r.description}</p>}
+                    {r.description && <p className="max-w-60 truncate text-small text-muted-foreground">{r.description}</p>}
                   </TD>
                   <TD className="hidden text-muted-foreground md:table-cell">{r.categoryName}</TD>
                   <TD className="text-right tabular">{formatMoney(r.totalCents)}</TD>
@@ -142,9 +142,9 @@ export function ExpensesView(p: {
           }
         />
         <CardBody className="space-y-2.5">
-          {p.byCategory.length === 0 && <p className="text-[13px] text-muted-foreground">Nothing yet.</p>}
+          {p.byCategory.length === 0 && <p className="text-small text-muted-foreground">Nothing yet.</p>}
           {p.byCategory.map((b) => (
-            <div key={b.name} className="text-[13px]">
+            <div key={b.name} className="text-small">
               <div className="mb-1 flex justify-between">
                 <span>{b.name}</span>
                 <span className="tabular text-muted-foreground">{formatMoney(b.amountCents)}</span>
@@ -165,7 +165,7 @@ export function ExpensesView(p: {
                 <FormError />
                 {e && <input type="hidden" name="id" value={e.id} />}
                 <input type="hidden" name="receiptFileId" value={receipt ?? ""} />
-                <div className="flex flex-wrap items-center gap-2 rounded-md border border-dashed border-border-strong p-3 text-[13px]">
+                <div className="flex flex-wrap items-center gap-2 rounded-md border border-dashed border-border-strong p-3 text-small">
                   <UploadButton kind="receipt" label={receipt ? "Replace receipt" : "Attach receipt"} camera accept="image/*,application/pdf" multiple={false} onUploaded={(f) => setReceipt(f[0].id)} />
                   {receipt ? (
                     <a href={`/api/files/${receipt}`} target="_blank" rel="noreferrer" className="text-primary hover:underline">

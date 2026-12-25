@@ -13,10 +13,10 @@ export function QuoNumbers({ numbers, canManage }: { numbers: { id: string; e164
       {numbers.length > 0 && (
         <ul className="divide-y divide-border border-b border-border">
           {numbers.map((n) => (
-            <li key={n.id} className="flex items-center gap-3 px-5 py-3 text-[14px]">
+            <li key={n.id} className="flex items-center gap-3 px-5 py-3 text-body">
               <span className="font-medium tabular">{formatPhone(n.e164)}</span>
               {n.label && <span className="text-muted-foreground">{n.label}</span>}
-              {n.providerNumberId && <span className="text-[12px] text-subtle-foreground">{n.providerNumberId}</span>}
+              {n.providerNumberId && <span className="text-caption text-subtle-foreground">{n.providerNumberId}</span>}
               <span className="ml-auto">{n.active ? <Badge tone="success">Active</Badge> : <Badge>Off</Badge>}</span>
             </li>
           ))}

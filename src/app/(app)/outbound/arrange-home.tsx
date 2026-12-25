@@ -34,10 +34,10 @@ function Sheet({ layout, views, onDone }: { layout: HomeLayout; views: View[]; o
     const keys = inColumn(v, column);
     return (
       <fieldset>
-        <legend className="mb-1 text-[13.5px] font-medium">{title}</legend>
+        <legend className="mb-1 text-body font-medium">{title}</legend>
         <ul className="divide-y divide-border rounded-lg border border-border">
           {keys.map((k, i) => (
-            <li key={k} className="flex min-h-11 items-center gap-1 pl-3 pr-1.5 text-[13.5px]">
+            <li key={k} className="flex min-h-11 items-center gap-1 pl-3 pr-1.5 text-body">
               <label className="flex min-w-0 flex-1 items-center gap-2.5 py-2">
                 <Checkbox checked={!v.hidden.includes(k)} onCheckedChange={(c) => show(k, c === true)} />
                 {HOME_CARDS[k].label}
@@ -58,8 +58,8 @@ function Sheet({ layout, views, onDone }: { layout: HomeLayout; views: View[]; o
     <DialogContent title="Arrange your home page" description="Only you see it this way. Your meetings, to-dos and people waiting only show when there are any.">
       <DialogBody>
         <fieldset>
-          <legend className="mb-1 text-[13.5px] font-medium">Numbers at the top</legend>
-          <div className="divide-y divide-border rounded-lg border border-border text-[13.5px]">
+          <legend className="mb-1 text-body font-medium">Numbers at the top</legend>
+          <div className="divide-y divide-border rounded-lg border border-border text-body">
             <label className="flex min-h-11 items-center gap-2.5 px-3">
               <Checkbox checked={!v.hidden.includes("numbers")} onCheckedChange={(c) => show("numbers", c === true)} />
               {HOME_CARDS.numbers.label}
@@ -74,7 +74,7 @@ function Sheet({ layout, views, onDone }: { layout: HomeLayout; views: View[]; o
               );
             })}
           </div>
-          <p className="mt-1.5 text-[12.5px] text-muted-foreground">
+          <p className="mt-1.5 text-small text-muted-foreground">
             {views.length ? (
               `You can count up to ${MAX_COUNTED} smart lists.`
             ) : (

@@ -49,7 +49,7 @@ export function InvoicePhotos({ invoiceId, jobId, pairCount, own, ownPhotos, sho
               <li key={p.id} className="relative">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={`/api/files/${p.id}`} alt={p.kind === "photo_before" ? "Before photo" : "After photo"} className="size-16 rounded-md border border-border object-cover" />
-                <span className="absolute inset-x-0 bottom-0 rounded-b-md bg-black/60 text-center text-[10px] text-white">{p.kind === "photo_before" ? "Before" : "After"}</span>
+                <span className="absolute inset-x-0 bottom-0 rounded-b-md bg-black/60 text-center text-micro text-white">{p.kind === "photo_before" ? "Before" : "After"}</span>
                 {canEdit && (
                   <button type="button" aria-label="Remove photo" onClick={() => remove(p.id)} className="absolute -right-1.5 -top-1.5 grid size-5 place-items-center rounded-full bg-surface text-muted-foreground shadow ring-1 ring-border hover:text-foreground">
                     <X className="size-3" />
@@ -60,12 +60,12 @@ export function InvoicePhotos({ invoiceId, jobId, pairCount, own, ownPhotos, sho
           </ul>
         )}
         {pairCount === 0 ? (
-          <p className="text-[13.5px] text-muted-foreground">
+          <p className="text-body text-muted-foreground">
             Add a before and an after photo{jobId ? " here or on the job" : ""} and they show on the invoice your customer opens. Each before is matched with an after, in order.
           </p>
         ) : (
           <>
-            <label className="block text-[12.5px] text-muted-foreground">
+            <label className="block text-small text-muted-foreground">
               Look for this invoice
               <Select value={own ?? ""} disabled={!canEdit || pending} onChange={(e) => change(e.target.value)} className="mt-1">
                 <option value="">Follow my default ({defaultLabel})</option>
@@ -77,7 +77,7 @@ export function InvoicePhotos({ invoiceId, jobId, pairCount, own, ownPhotos, sho
                 ))}
               </Select>
             </label>
-            <p className="text-[12.5px] text-muted-foreground">
+            <p className="text-small text-muted-foreground">
               {pairCount === 1 ? "1 before and after pair." : `${pairCount} before and after pairs.`} Pick your default look in{" "}
               <Link href="/settings/documents" className="text-primary hover:underline">
                 Invoices &amp; estimates

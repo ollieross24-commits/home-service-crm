@@ -45,7 +45,7 @@ export default async function PayrollPage({ searchParams }: { searchParams: Prom
       <PageHeader title="Payroll" description="Pay the crew from approved time and completed jobs, with CPP, EI and tax from verified CRA rates." />
       {(!hasCa || !hasPe) && (
         <Alert tone="warning" title="Enter this year's CRA rates before approving payroll" className="mb-4">
-          Deductions use the official CRA payroll formulas (guide T4127). The rates aren&apos;t built in — enter them from the guide under <Link className="underline" href="/payroll?tab=rates">Tax rates</Link> and mark them verified. Missing: {[!hasCa && "federal, CPP and EI", !hasPe && "provincial"].filter(Boolean).join(" and ")}.
+          Deductions use the official CRA payroll formulas (guide T4127). The rates aren&apos;t built in: enter them from the guide under <Link className="underline" href="/payroll?tab=rates">Tax rates</Link> and mark them verified. Missing: {[!hasCa && "federal, CPP and EI", !hasPe && "provincial"].filter(Boolean).join(" and ")}.
         </Alert>
       )}
       <PayrollView

@@ -549,7 +549,7 @@ export function CanvassView(p: Props) {
         </div>
         {drawing && (
           <div className="absolute inset-x-3 bottom-3 z-[600] mx-auto flex max-w-md flex-col gap-2 rounded-2xl border border-border bg-surface/95 p-2.5 shadow-xl backdrop-blur" role="toolbar" aria-label="Drawing">
-            <p className="px-1 text-[13px] font-medium" aria-live="polite">
+            <p className="px-1 text-small font-medium" aria-live="polite">
               {stroke
                 ? "Keep going, then let go to close the shape."
                 : drawing.length >= 3
@@ -572,7 +572,7 @@ export function CanvassView(p: Props) {
                     role="radio"
                     aria-checked={drawMode === k}
                     onClick={() => (setDrawMode(k), drawing.length && drawing.length < 3 && setDrawing([]))}
-                    className={cn("flex items-center gap-1 rounded-md px-2.5 py-1.5 text-[12.5px]", drawMode === k ? "bg-surface font-medium shadow-sm" : "text-muted-foreground")}
+                    className={cn("flex items-center gap-1 rounded-md px-2.5 py-1.5 text-small", drawMode === k ? "bg-surface font-medium shadow-sm" : "text-muted-foreground")}
                   >
                     <Icon className="size-3.5" aria-hidden /> {l}
                   </button>
@@ -590,7 +590,7 @@ export function CanvassView(p: Props) {
                 </Button>
               )}
               {freehand && (
-                <span className="flex items-center gap-1 text-[11.5px] text-muted-foreground max-sm:hidden">
+                <span className="flex items-center gap-1 text-caption text-muted-foreground max-sm:hidden">
                   <Hand className="size-3.5" aria-hidden /> Map is paused
                 </span>
               )}
@@ -619,7 +619,7 @@ export function CanvassView(p: Props) {
                 ["timing", "Knock timing"],
               ] as const
             ).map(([k, label]) => (
-              <button key={k} type="button" role="radio" aria-checked={colorBy === k} onClick={() => setColorBy(k)} className={cn("rounded-full px-2.5 py-0.5 text-[12px] font-medium", colorBy === k ? "bg-foreground text-background" : "text-muted-foreground")}>
+              <button key={k} type="button" role="radio" aria-checked={colorBy === k} onClick={() => setColorBy(k)} className={cn("rounded-full px-2.5 py-0.5 text-caption font-medium", colorBy === k ? "bg-primary-soft text-primary" : "text-muted-foreground")}>
                 {label}
               </button>
             ))}
@@ -629,7 +629,7 @@ export function CanvassView(p: Props) {
             aria-pressed={onlyRevisits}
             onClick={() => setOnlyRevisits((o) => !o)}
             className={cn(
-              "flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px] font-medium shadow-sm",
+              "flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-caption font-medium shadow-sm",
               onlyRevisits ? "border-warning bg-warning text-white" : "border-border bg-surface/95",
             )}
           >
@@ -642,7 +642,7 @@ export function CanvassView(p: Props) {
                 type="button"
                 aria-pressed={!hiddenK.has(k)}
                 onClick={() => setHiddenK((h) => (h.has(k) ? new Set([...h].filter((x) => x !== k)) : new Set([...h, k])))}
-                className={cn("flex shrink-0 items-center gap-1.5 rounded-full border border-border bg-surface/95 px-2.5 py-1 text-[12px] shadow-sm", hiddenK.has(k) && "opacity-40 line-through")}
+                className={cn("flex shrink-0 items-center gap-1.5 rounded-full border border-border bg-surface/95 px-2.5 py-1 text-caption shadow-sm", hiddenK.has(k) && "opacity-40 line-through")}
               >
                 <span className="size-3 rounded-full" style={{ background: KNOCK_STATE[k].color }} aria-hidden />
                 {KNOCK_STATE[k].label} <span className="tabular text-subtle-foreground">{kCounts[k]}</span>
@@ -654,7 +654,7 @@ export function CanvassView(p: Props) {
               type="button"
               aria-pressed={!hidden.has(s.id)}
               onClick={() => setHidden((h) => (h.has(s.id) ? new Set([...h].filter((x) => x !== s.id)) : new Set([...h, s.id])))}
-              className={cn("flex shrink-0 items-center gap-1.5 rounded-full border border-border bg-surface/95 px-2.5 py-1 text-[12px] shadow-sm", hidden.has(s.id) && "opacity-40 line-through")}
+              className={cn("flex shrink-0 items-center gap-1.5 rounded-full border border-border bg-surface/95 px-2.5 py-1 text-caption shadow-sm", hidden.has(s.id) && "opacity-40 line-through")}
             >
               <span className="grid size-3.5 place-items-center rounded-full text-white" style={{ background: s.color }} dangerouslySetInnerHTML={{ __html: s.key === "not_home" ? "" : `<svg viewBox="0 0 24 24" width="9" height="9" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${GLYPH[s.key] ?? DOT}</svg>` }} />
               {s.label} <span className="tabular text-subtle-foreground">{counts.get(s.id) ?? 0}</span>
@@ -672,7 +672,7 @@ export function CanvassView(p: Props) {
               ["board", "Leaderboard", "Board", Trophy],
             ] as const
           ).map(([k, name, short, Icon]) => (
-            <button key={k} type="button" role="tab" aria-selected={tab === k} aria-label={name} className={cn("flex flex-1 items-center justify-center gap-1 px-2 py-2.5 text-[13px]", tab === k ? "border-b-2 border-primary font-medium" : "text-muted-foreground")} onClick={() => setTab(k)}>
+            <button key={k} type="button" role="tab" aria-selected={tab === k} aria-label={name} className={cn("flex flex-1 items-center justify-center gap-1 px-2 py-2.5 text-small", tab === k ? "border-b-2 border-primary font-medium" : "text-muted-foreground")} onClick={() => setTab(k)}>
               <Icon className="size-4" aria-hidden /> {short}
             </button>
           ))}
@@ -713,7 +713,7 @@ export function CanvassView(p: Props) {
         ) : current ? (
           <DoorPanel key={current.pin.id} sel={current} statuses={p.statuses} statusById={statusById} perms={p.perms} me={p.me} members={p.members} tz={p.tz} onClose={() => setSel(null)} onSaved={() => router.refresh()} />
         ) : (
-          <div className="space-y-3 p-4 text-[13.5px] text-muted-foreground">
+          <div className="space-y-3 p-4 text-body text-muted-foreground">
             <p>Tap a door on the map, or press “Door here” to log the house you&apos;re standing at.</p>
             <ComeBacks pins={revisits} tz={p.tz} me={p.me} statusById={statusById} onPick={goTo} />
             <p>{p.pins.length} doors on the map.</p>
@@ -881,13 +881,13 @@ function NewDoorPanel({
             />
           ) : (
             <button type="button" onClick={() => setEditing(true)} className="group flex max-w-full items-center gap-1.5 text-left" aria-label={`Address: ${address || "none yet"}. Edit`}>
-              <span className={cn("truncate text-[15px] font-semibold", !address && "text-muted-foreground")} aria-live="polite">
+              <span className={cn("truncate text-lead font-semibold", !address && "text-muted-foreground")} aria-live="polite">
                 {address || (finding ? "Finding the address…" : "New door")}
               </span>
               <Pencil className="size-3.5 shrink-0 text-muted-foreground opacity-60 group-hover:opacity-100" aria-hidden />
             </button>
           )}
-          <p className="mt-0.5 text-[12px] text-muted-foreground">{snapped ? "Pinned on the house. Drag the pin if it's off." : "Drag the pin or tap the map to move it."}</p>
+          <p className="mt-0.5 text-caption text-muted-foreground">{snapped ? "Pinned on the house. Drag the pin if it's off." : "Drag the pin or tap the map to move it."}</p>
         </div>
         <Button variant="ghost" size="icon-sm" aria-label="Close" onClick={onClose}>
           <X />
@@ -909,7 +909,7 @@ function NewDoorPanel({
         />
       ) : (
         <div>
-          <p className="mb-2 text-[12.5px] font-medium text-muted-foreground">What happened? One tap saves it.</p>
+          <p className="mb-2 text-small font-medium text-muted-foreground">What happened? One tap saves it.</p>
           <div className="grid grid-cols-2 gap-2" role="group" aria-label="What happened at this door">
             {choices.map((s, i) => (
               <button
@@ -917,11 +917,11 @@ function NewDoorPanel({
                 type="button"
                 disabled={pending}
                 onClick={() => tap(s)}
-                className="flex h-12 items-center gap-2.5 rounded-lg border border-border bg-surface px-3 text-left text-[14px] font-medium shadow-sm transition-[transform,background-color] hover:bg-surface-2 active:scale-[0.97] disabled:opacity-50"
+                className="flex h-12 items-center gap-2.5 rounded-lg border border-border bg-surface px-3 text-left text-body font-medium shadow-sm transition-[transform,background-color] hover:bg-surface-2 active:scale-[0.97] disabled:opacity-50"
               >
                 <StatusMark s={s} />
                 <span className="min-w-0 flex-1 truncate">{s.label}</span>
-                {i < 9 && <kbd aria-hidden className="hidden rounded border border-border px-1 text-[10.5px] text-subtle-foreground [@media(hover:hover)]:inline">{i + 1}</kbd>}
+                {i < 9 && <kbd aria-hidden className="hidden rounded border border-border px-1 text-micro text-subtle-foreground [@media(hover:hover)]:inline">{i + 1}</kbd>}
               </button>
             ))}
           </div>
@@ -932,7 +932,7 @@ function NewDoorPanel({
         <Textarea autoFocus={noteOpen && !note} aria-label="Note" rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Big house, gutters overflowing…" />
       ) : (
         !asking && (
-          <button type="button" onClick={() => setNoteOpen(true)} className="inline-flex items-center gap-1 text-[12.5px] font-medium text-primary hover:underline">
+          <button type="button" onClick={() => setNoteOpen(true)} className="inline-flex items-center gap-1 text-small font-medium text-primary hover:underline">
             <Plus className="size-3.5" aria-hidden /> Add a note first
           </button>
         )
@@ -993,13 +993,13 @@ function DoorPanel({
     <div className="space-y-3 p-4">
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
-          <p className="text-[15px] font-semibold">{sel.kind === "new" ? "New door" : (sel.pin.address ?? "Door")}</p>
+          <p className="text-lead font-semibold">{sel.kind === "new" ? "New door" : (sel.pin.address ?? "Door")}</p>
           {sel.kind === "pin" && (
             <>
-              <p className="text-[12.5px] text-muted-foreground">
+              <p className="text-small text-muted-foreground">
                 {cur && <Badge style={{ background: cur.color, color: "#fff" }}>{cur.label}</Badge>} {sel.pin.visits} visit{sel.pin.visits === 1 ? "" : "s"}
               </p>
-              <p className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[12.5px] text-muted-foreground">
+              <p className="mt-1.5 flex flex-wrap items-center gap-1.5 text-small text-muted-foreground">
                 <KnockPill state={knockState(sel.pin.lastVisitedAt)} /> {restLine(sel.pin.lastVisitedAt)}
               </p>
             </>
@@ -1070,7 +1070,7 @@ function DoorPanel({
         />
       ) : (
         <div>
-          <p className="mb-1.5 text-[12.5px] font-medium text-muted-foreground">{sel.kind === "new" ? "What happened?" : "Log a visit"}</p>
+          <p className="mb-1.5 text-small font-medium text-muted-foreground">{sel.kind === "new" ? "What happened?" : "Log a visit"}</p>
           <div className="grid grid-cols-2 gap-1.5">
             {statuses.filter((s) => !SYSTEM_CANVASS_STATUSES.includes(s.key)).map((s) => (
               <Button key={s.id} variant="secondary" size="sm" disabled={pending} onClick={() => (s.key === "come_back" ? setAsking({ mode: "visit", statusId: s.id }) : pick(s.id))} className="justify-start">
@@ -1079,7 +1079,7 @@ function DoorPanel({
             ))}
           </div>
           {sel.kind === "pin" && !sel.pin.revisitAt && (
-            <button type="button" className="mt-2 inline-flex items-center gap-1 text-[12.5px] font-medium text-primary hover:underline" onClick={() => setAsking({ mode: "edit" })}>
+            <button type="button" className="mt-2 inline-flex items-center gap-1 text-small font-medium text-primary hover:underline" onClick={() => setAsking({ mode: "edit" })}>
               <CalendarClock className="size-3.5" /> Plan a come-back without logging a visit
             </button>
           )}
@@ -1102,8 +1102,8 @@ function DoorPanel({
             ))
           )}
           <div>
-            <p className="mb-1 text-[12.5px] font-medium text-muted-foreground">History</p>
-            <ul className="space-y-1 text-[12.5px]">
+            <p className="mb-1 text-small font-medium text-muted-foreground">History</p>
+            <ul className="space-y-1 text-small">
               {(history ?? []).map((h) => (
                 <li key={h.id} className="flex gap-2">
                   <span className="mt-1 size-2 shrink-0 rounded-full" style={{ background: h.color }} />
@@ -1145,13 +1145,13 @@ function RevisitBanner({ pin, tz, me, canChange, pending, onChange, onClear }: {
   return (
     <div className={cn("flex items-start gap-3 rounded-lg border px-3 py-2.5", w.tone === "late" ? "border-danger/40 bg-danger/5" : "border-warning/50 bg-warning-soft")}>
       <CalendarClock className={cn("mt-0.5 size-4.5 shrink-0", w.tone === "late" ? "text-danger" : "text-warning")} aria-hidden />
-      <div className="min-w-0 flex-1 text-[13px]">
+      <div className="min-w-0 flex-1 text-small">
         <p className="font-semibold">Come back {w.label.replace(/^(Today|Tomorrow)/, (m) => m.toLowerCase())}</p>
         <p className="text-muted-foreground">
           {who} · reminder {pin.revisitRemind === "morning" ? "that morning" : "the day before"}
         </p>
         {canChange && (
-          <div className="mt-1.5 flex gap-3 text-[12.5px] font-medium">
+          <div className="mt-1.5 flex gap-3 text-small font-medium">
             <button type="button" className="text-primary hover:underline" onClick={onChange} disabled={pending}>
               Change
             </button>
@@ -1209,14 +1209,14 @@ function RevisitForm({
   };
   return (
     <div className="space-y-3 rounded-lg border border-border bg-surface-2/50 p-3">
-      <p className="flex items-center gap-1.5 text-[13.5px] font-semibold">
+      <p className="flex items-center gap-1.5 text-body font-semibold">
         <CalendarClock className="size-4 text-warning" aria-hidden /> {title}
       </p>
       <div className="flex flex-wrap gap-1.5">
         {quick.map(([label, days]) => {
           const k = dayKey(new Date(now + days * 86_400_000), tz);
           return (
-            <button key={label} type="button" onClick={() => setDate(k)} className={cn("rounded-full border px-2.5 py-1 text-[12px]", date === k ? "border-primary bg-primary-soft font-medium text-primary" : "border-border bg-surface")}>
+            <button key={label} type="button" onClick={() => setDate(k)} className={cn("rounded-full border px-2.5 py-1 text-caption", date === k ? "border-primary bg-primary-soft font-medium text-primary" : "border-border bg-surface")}>
               {label}
             </button>
           );
@@ -1245,7 +1245,7 @@ function RevisitForm({
         </Field>
       )}
       <div>
-        <p className="mb-1 text-[12.5px] font-medium">
+        <p className="mb-1 text-small font-medium">
           <BellRing className="mr-1 inline size-3.5 text-muted-foreground" aria-hidden />
           Remind {who === me ? "me" : "them"}
         </p>
@@ -1256,7 +1256,7 @@ function RevisitForm({
               ["morning", "That morning"],
             ] as const
           ).map(([k, label]) => (
-            <button key={k} type="button" role="radio" aria-checked={remind === k} onClick={() => setRemind(k)} className={cn("rounded-md px-2 py-1.5 text-[12.5px]", remind === k ? "bg-surface font-medium shadow-sm" : "text-muted-foreground")}>
+            <button key={k} type="button" role="radio" aria-checked={remind === k} onClick={() => setRemind(k)} className={cn("rounded-md px-2 py-1.5 text-small", remind === k ? "bg-surface font-medium shadow-sm" : "text-muted-foreground")}>
               {label}
             </button>
           ))}
@@ -1295,10 +1295,10 @@ function ComeBacks({ pins, tz, me, statusById, onPick }: { pins: Pin[]; tz: stri
               <button type="button" onClick={() => onPick(pin)} className="flex w-full items-center gap-2.5 px-3 py-2 text-left hover:bg-surface-2">
                 <span className="size-2.5 shrink-0 rounded-full" style={{ background: s?.color ?? "#64748b" }} />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[13px] font-medium">{pin.address ?? "Door"}</span>
-                  <span className="block text-[12px] text-muted-foreground">{pin.revisitBy === me ? "You" : (pin.revisitName ?? "Someone")}</span>
+                  <span className="block truncate text-small font-medium">{pin.address ?? "Door"}</span>
+                  <span className="block text-caption text-muted-foreground">{pin.revisitBy === me ? "You" : (pin.revisitName ?? "Someone")}</span>
                 </span>
-                <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[11.5px] font-medium", w.tone === "late" ? "bg-danger/10 text-danger" : w.tone === "today" ? "bg-warning-soft text-foreground" : "bg-surface-2 text-muted-foreground")}>{w.short}</span>
+                <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-caption font-medium", w.tone === "late" ? "bg-danger/10 text-danger" : w.tone === "today" ? "bg-warning-soft text-foreground" : "bg-surface-2 text-muted-foreground")}>{w.short}</span>
               </button>
             </li>
           );
@@ -1345,13 +1345,13 @@ function Leaderboard({ board }: { board: Props["board"] }) {
     <div>
       <div className="flex gap-1 p-3">
         {(["today", "week", "month"] as const).map((k) => (
-          <Link key={k} href={`/canvassing?board=${k}`} className={cn("rounded-md px-2.5 py-1 text-[13px]", board.period === k ? "bg-primary-soft font-medium text-primary" : "text-muted-foreground hover:bg-surface-2")}>
+          <Link key={k} href={`/canvassing?board=${k}`} className={cn("rounded-md px-2.5 py-1 text-small", board.period === k ? "bg-primary-soft font-medium text-primary" : "text-muted-foreground hover:bg-surface-2")}>
             {k === "today" ? "Today" : k === "week" ? "This week" : "This month"}
           </Link>
         ))}
       </div>
       {board.rows.length === 0 ? (
-        <p className="p-4 text-[13.5px] text-muted-foreground">No doors knocked yet.</p>
+        <p className="p-4 text-body text-muted-foreground">No doors knocked yet.</p>
       ) : (
         <Card className="m-3">
           <CardHeader title="Leaderboard" />

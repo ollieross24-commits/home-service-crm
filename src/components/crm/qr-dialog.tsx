@@ -25,9 +25,9 @@ export function QrDialog({ url, name, hint, onClose }: { url: string; name: stri
           <div className="mx-auto aspect-square w-56 rounded-lg border border-border bg-white p-2">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             {src && <img src={src} alt={`QR code for ${name}`} className="size-full" />}
-            {failed && <p className="p-4 text-[13.5px] text-[#50585f]">The code couldn&apos;t be made. Close this and try again.</p>}
+            {failed && <p className="p-4 text-body text-[#50585f]">The code couldn&apos;t be made. Close this and try again.</p>}
           </div>
-          <p className="break-all text-center text-[12.5px] text-muted-foreground">{url.replace(/^https?:\/\//, "").replace(/\?.*$/, "")}</p>
+          <p className="break-all text-center text-small text-muted-foreground">{url.replace(/^https?:\/\//, "").replace(/\?.*$/, "")}</p>
         </DialogBody>
         <DialogFooter>
           {src && (

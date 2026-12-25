@@ -122,7 +122,7 @@ export function GoalPlanner({ facts, saved, closedMonths, canEdit, currency }: {
       <CardHeader title="Your goal" description="Say what you want to reach and what an average job brings in. Squall works out how many customers, quotes, houses a day and people it takes, and what's likely to hold you back." />
       <CardBody className="space-y-5">
         <div className="flex flex-wrap items-end gap-3">
-          <div className="flex rounded-lg border border-border p-0.5" role="radiogroup" aria-label="What the goal measures">
+          <div className="flex rounded-lg bg-surface-2 p-0.5" role="radiogroup" aria-label="What the goal measures">
             {(
               [
                 ["revenue", "Revenue"],
@@ -139,21 +139,21 @@ export function GoalPlanner({ facts, saved, closedMonths, canEdit, currency }: {
                   setKind(x);
                   touch();
                 }}
-                className={cn("h-9 rounded-md px-3.5 text-[13.5px] font-medium transition-colors", kind === x ? "bg-foreground text-background" : "text-muted-foreground hover:bg-surface-2")}
+                className={cn("h-9 rounded-md px-3.5 text-body font-medium transition-colors", kind === x ? "bg-surface text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}
               >
                 {label}
               </button>
             ))}
           </div>
-          <label className="text-[12.5px] text-muted-foreground">
+          <label className="text-small text-muted-foreground">
             Goal
             <span className="relative mt-1 block">
-              <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[15px] text-muted-foreground">$</span>
-              <Input value={goal} onChange={edit(setGoal)} inputMode="decimal" disabled={!canEdit} className="h-11 w-40 pl-6 text-[18px] font-semibold tabular" aria-label="Goal in dollars" />
+              <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-lead text-muted-foreground">$</span>
+              <Input value={goal} onChange={edit(setGoal)} inputMode="decimal" disabled={!canEdit} className="h-11 w-40 pl-6 text-heading font-semibold tabular" aria-label="Goal in dollars" />
             </span>
           </label>
           {kind === "revenue" ? (
-            <div className="flex rounded-lg border border-border p-0.5" role="radiogroup" aria-label="Goal period">
+            <div className="flex rounded-lg bg-surface-2 p-0.5" role="radiogroup" aria-label="Goal period">
               {(["month", "year"] as const).map((x) => (
                 <button
                   key={x}
@@ -165,40 +165,40 @@ export function GoalPlanner({ facts, saved, closedMonths, canEdit, currency }: {
                     setPeriod(x);
                     touch();
                   }}
-                  className={cn("h-9 rounded-md px-3.5 text-[13.5px] font-medium transition-colors", period === x ? "bg-foreground text-background" : "text-muted-foreground hover:bg-surface-2")}
+                  className={cn("h-9 rounded-md px-3.5 text-body font-medium transition-colors", period === x ? "bg-surface text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}
                 >
                   a {x}
                 </button>
               ))}
             </div>
           ) : (
-            <p className="pb-2 text-[13px] text-muted-foreground">a year, from service plans running at the end of it</p>
+            <p className="pb-2 text-small text-muted-foreground">a year, from service plans running at the end of it</p>
           )}
         </div>
-        {kind === "arr" && <p className="-mt-2 text-[12.5px] text-muted-foreground">ARR is what your service plans bring in over a year. It's the part of your income that comes back without a new sale.</p>}
+        {kind === "arr" && <p className="-mt-2 text-small text-muted-foreground">ARR is what your service plans bring in over a year. It's the part of your income that comes back without a new sale.</p>}
 
         <div className="grid gap-4 lg:grid-cols-[minmax(0,260px)_1fr]">
           <div className="space-y-3">
-            <label className="block text-[12.5px] text-muted-foreground">
+            <label className="block text-small text-muted-foreground">
               Average job price
               <span className="relative mt-1 block">
-                <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[15px] text-muted-foreground">$</span>
-                <Input value={avg} onChange={edit(setAvg)} inputMode="decimal" disabled={!canEdit} className="h-11 pl-6 text-[18px] font-semibold tabular" aria-label="Average job price in dollars" />
+                <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-lead text-muted-foreground">$</span>
+                <Input value={avg} onChange={edit(setAvg)} inputMode="decimal" disabled={!canEdit} className="h-11 pl-6 text-heading font-semibold tabular" aria-label="Average job price in dollars" />
               </span>
-              <span className="mt-1 block text-[12px]">{h.avgJobCents ? `Your last year: ${dollars(h.avgJobCents)}. Plan visits count at this price too.` : "What one visit usually brings in. Plan visits count at this price too."}</span>
+              <span className="mt-1 block text-caption">{h.avgJobCents ? `Your last year: ${dollars(h.avgJobCents)}. Plan visits count at this price too.` : "What one visit usually brings in. Plan visits count at this price too."}</span>
             </label>
           </div>
           <div className="rounded-xl border border-border p-3.5">
-            <p className="text-[13.5px] font-medium">What new customers choose</p>
-            <p className="mt-0.5 text-[12.5px] text-muted-foreground">Out of every 100 new customers, how many take each. Start from a mix and change it.</p>
+            <p className="text-body font-medium">What new customers choose</p>
+            <p className="mt-0.5 text-small text-muted-foreground">Out of every 100 new customers, how many take each. Start from a mix and change it.</p>
             <div className="mt-2.5 flex flex-wrap gap-2">
               {MIX_PRESETS.map((x) => (
-                <button key={x.key} type="button" disabled={!canEdit} title={x.note} onClick={() => setPreset(x.mix)} className="rounded-full border border-border px-3 py-1 text-[12.5px] font-medium text-muted-foreground hover:border-primary/50 hover:text-foreground disabled:opacity-60">
+                <button key={x.key} type="button" disabled={!canEdit} title={x.note} onClick={() => setPreset(x.mix)} className="rounded-full border border-border px-3 py-1 text-small font-medium text-muted-foreground hover:border-primary/50 hover:text-foreground disabled:opacity-60">
                   {x.label}
                 </button>
               ))}
               {mine && (
-                <button type="button" disabled={!canEdit} title="From the plans you're running now" onClick={() => setPreset(mine)} className="rounded-full border border-border px-3 py-1 text-[12.5px] font-medium text-muted-foreground hover:border-primary/50 hover:text-foreground disabled:opacity-60">
+                <button type="button" disabled={!canEdit} title="From the plans you're running now" onClick={() => setPreset(mine)} className="rounded-full border border-border px-3 py-1 text-small font-medium text-muted-foreground hover:border-primary/50 hover:text-foreground disabled:opacity-60">
                   My plans
                 </button>
               )}
@@ -212,17 +212,17 @@ export function GoalPlanner({ facts, saved, closedMonths, canEdit, currency }: {
                   ["oneTime", "One-time", "1 visit, no plan"],
                 ] as const
               ).map(([k, label, sub]) => (
-                <label key={k} className="text-[12.5px] text-muted-foreground">
+                <label key={k} className="text-small text-muted-foreground">
                   {label}
                   <span className="relative mt-1 block">
                     <Input value={mix[k]} onChange={edit((v) => setMix((s) => ({ ...s, [k]: v })))} inputMode="decimal" disabled={!canEdit} className="pr-6 tabular" aria-label={`${label} share of new customers, percent`} />
                     <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground">%</span>
                   </span>
-                  <span className="mt-0.5 block text-[11.5px]">{sub}</span>
+                  <span className="mt-0.5 block text-caption">{sub}</span>
                 </label>
               ))}
             </div>
-            <p className={cn("mt-2 text-[12.5px]", mixTotal === 100 ? "text-muted-foreground" : "text-warning")}>
+            <p className={cn("mt-2 text-small", mixTotal === 100 ? "text-muted-foreground" : "text-warning-text")}>
               {mixTotal === 100 ? `${Math.round(shares.planShare * 100)}% of new customers take a plan.` : `Adds up to ${mixTotal}%. Squall scales it to 100%, so ${Math.round(shares.planShare * 100)}% take a plan.`}
               {" "}These are starting guesses, not measured numbers. Use yours as you learn them.
             </p>
@@ -230,7 +230,7 @@ export function GoalPlanner({ facts, saved, closedMonths, canEdit, currency }: {
         </div>
 
         {facts.monthlyCents > 0 && (
-          <p className="text-[13px] text-muted-foreground">
+          <p className="text-small text-muted-foreground">
             You&apos;re at about {dollars(facts.monthlyCents)} a month now{p.gap >= 2 ? `, so this is about ${one(p.gap + 1)}× that` : p.gap > 0.01 ? `, so this is ${Math.round(p.gap * 100)}% more` : p.gap < -0.01 ? ", already past this" : ""}.
             {facts.planArrCents > 0 ? ` Your plans bring in ${dollars(facts.planArrCents)} a year (ARR).` : ""}
           </p>
@@ -244,20 +244,20 @@ export function GoalPlanner({ facts, saved, closedMonths, canEdit, currency }: {
           <Stat label="new plans a month" value={one(p.newPlansPerMonth)} sub={`${Math.round(p.oneTimePerYear / p.openMonths)} one-time a month`} />
           <Stat label={p.techsNeeded === 1 ? "tech or crew" : "techs or crews"} value={String(p.techsNeeded)} sub={p.techsNeeded > facts.techs ? `${p.techsNeeded - facts.techs} more than now` : "you have enough"} />
         </div>
-        <p className="text-[13px] text-muted-foreground">
+        <p className="text-small text-muted-foreground">
           This lands at {dollars(p.yearlyCents)} of revenue ({dollars(p.monthlyCents)} a month over {p.openMonths} open months) and {dollars(p.arrCents)} of ARR at the end of the year.
           {p.fromPlansCents > 0 && ` Plans make ${dollars(p.fromPlansCents)} of that revenue and one-time jobs ${dollars(p.fromJobsCents)}.`}
         </p>
 
         <details className="rounded-xl border border-border p-3.5">
-          <summary className="cursor-pointer text-[13.5px] font-medium">Show the math</summary>
-          <dl className="mt-3 divide-y divide-border text-[13px]">
+          <summary className="cursor-pointer text-body font-medium">Show the math</summary>
+          <dl className="mt-3 divide-y divide-border text-small">
             {p.math.map((m) => (
               <div key={m.label} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 py-1.5">
                 <dt className="text-muted-foreground">{m.label}</dt>
                 <dd className="text-right tabular">
                   <span className="font-medium">{m.value}</span>
-                  {m.note && <span className="block text-[12px] text-muted-foreground">{m.note}</span>}
+                  {m.note && <span className="block text-caption text-muted-foreground">{m.note}</span>}
                 </dd>
               </div>
             ))}
@@ -265,13 +265,13 @@ export function GoalPlanner({ facts, saved, closedMonths, canEdit, currency }: {
         </details>
 
         <div>
-          <h3 className="flex items-center gap-1.5 text-[14px] font-semibold">
+          <h3 className="flex items-center gap-1.5 text-body font-semibold">
             <Target className="size-4 text-primary" aria-hidden /> The plan
           </h3>
-          <ol className="mt-2 space-y-1.5 text-[13.5px]">
+          <ol className="mt-2 space-y-1.5 text-body">
             {p.steps.map((s, i) => (
               <li key={i} className="flex gap-2.5">
-                <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-primary-soft text-[11.5px] font-semibold text-primary-soft-foreground">{i + 1}</span>
+                <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-primary-soft text-caption font-semibold text-primary-soft-foreground">{i + 1}</span>
                 <span>{s}</span>
               </li>
             ))}
@@ -279,7 +279,7 @@ export function GoalPlanner({ facts, saved, closedMonths, canEdit, currency }: {
         </div>
 
         <details className="rounded-xl border border-border p-3.5" open={!saved.goalCents}>
-          <summary className="cursor-pointer text-[13.5px] font-medium">Your other numbers</summary>
+          <summary className="cursor-pointer text-body font-medium">Your other numbers</summary>
           <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <Field label="Quote close rate (%)" value={win} onChange={edit(setWin)} disabled={!canEdit} hint={h.winRate !== null ? `Your last ${h.quotes} quotes: ${Math.round(h.winRate * 100)}%` : "Of the quotes you give, how many become jobs. Starts at 30%."} />
             <Field label="Plans that renew each year (%)" value={retention} onChange={edit(setRetention)} disabled={!canEdit} hint="Of your plan customers, how many stay another year. Starts at 85%." />
@@ -296,15 +296,15 @@ export function GoalPlanner({ facts, saved, closedMonths, canEdit, currency }: {
 
         {p.walls.length > 0 && (
           <div>
-            <h3 className="text-[14px] font-semibold">Walls on the way</h3>
-            <p className="mt-0.5 text-[12.5px] text-muted-foreground">Monthly revenue levels where businesses like yours tend to stall. If you've already got what's listed, use the questions above to find what's really in the way.</p>
+            <h3 className="text-body font-semibold">Walls on the way</h3>
+            <p className="mt-0.5 text-small text-muted-foreground">Monthly revenue levels where businesses like yours tend to stall. If you've already got what's listed, use the questions above to find what's really in the way.</p>
             <ol className="mt-3 grid gap-2 lg:grid-cols-2">
               {p.walls.map((w) => (
                 <li key={w.cents} className={cn("flex gap-3 rounded-xl border p-3", w.status === "now" ? "border-warning/50 bg-warning-soft/40" : "border-border")}>
                   <span className={cn("grid size-8 shrink-0 place-items-center rounded-full", w.status === "behind" ? "bg-success-soft text-success" : w.status === "now" ? "bg-warning-soft text-warning" : "bg-surface-2 text-subtle-foreground")}>
                     {w.status === "behind" ? <Check className="size-4" aria-hidden /> : <Flag className="size-4" aria-hidden />}
                   </span>
-                  <span className="min-w-0 text-[13px]">
+                  <span className="min-w-0 text-small">
                     <span className="block font-semibold tabular">
                       {dollars(w.cents)} a month{w.status === "behind" ? " · past it" : w.status === "now" ? " · your next wall" : ""}
                     </span>
@@ -325,7 +325,7 @@ export function GoalPlanner({ facts, saved, closedMonths, canEdit, currency }: {
 
         {canEdit && (
           <div className="flex items-center justify-end gap-3">
-            {dirty && <span className="text-[12.5px] text-muted-foreground">Not saved yet</span>}
+            {dirty && <span className="text-small text-muted-foreground">Not saved yet</span>}
             <Button onClick={save} loading={pending} disabled={!dirty || num(goal) <= 0}>
               Save goal
             </Button>
@@ -339,19 +339,19 @@ export function GoalPlanner({ facts, saved, closedMonths, canEdit, currency }: {
 function Stat({ label, value, sub, big }: { label: string; value: string; sub?: string; big?: boolean }) {
   return (
     <div className={cn("rounded-xl border p-3.5", big ? "col-span-2 border-primary/40 bg-primary-soft/40 lg:col-span-1" : "border-border")}>
-      <p className={cn("font-semibold tabular tracking-tight", big ? "text-[34px] leading-none text-primary" : "text-[24px] leading-none")}>{value}</p>
-      <p className="mt-1.5 text-[13px] font-medium">{label}</p>
-      {sub && <p className="text-[12.5px] text-muted-foreground">{sub}</p>}
+      <p className={cn("font-semibold tabular tracking-tight", big ? "text-[34px] leading-none text-primary" : "text-figure leading-none")}>{value}</p>
+      <p className="mt-1.5 text-small font-medium">{label}</p>
+      {sub && <p className="text-small text-muted-foreground">{sub}</p>}
     </div>
   );
 }
 
 function Field({ label, hint, ...props }: { label: string; hint?: string } & React.ComponentProps<typeof Input>) {
   return (
-    <label className="text-[12.5px] text-muted-foreground">
+    <label className="text-small text-muted-foreground">
       {label}
       <Input inputMode="decimal" className="mt-1 tabular" {...props} />
-      {hint && <span className="mt-1 block text-[12px]">{hint}</span>}
+      {hint && <span className="mt-1 block text-caption">{hint}</span>}
     </label>
   );
 }

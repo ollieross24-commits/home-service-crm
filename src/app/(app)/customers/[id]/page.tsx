@@ -32,6 +32,8 @@ import { retryCustomerEmailAction } from "../actions";
 import { CustomerActions, AddressList, ShowInDueButton } from "./customer-client";
 import { ReferralCardsPanel } from "@/components/referral-cards/cards-panel";
 import { customerReferralCards } from "@/server/domain/referrals/cards";
+import { formatDay } from "@/lib/dates";
+import { codeWords } from "@/lib/code-words";
 
 export const metadata: Metadata = { title: "Customer" };
 
@@ -69,13 +71,12 @@ export default async function CustomerPage({ params, searchParams }: { params: P
       {data.emailProblem && <EmailProblem problem={data.emailProblem} retry={can(actor, "customers.edit") ? retryCustomerEmailAction.bind(null, id) : undefined} />}
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div className="min-w-0">
-          <p className="text-[13px] text-muted-foreground">
+          <p className="text-small text-muted-foreground">
             <Link href="/customers" className="hover:underline">
               Customers
-            </Link>{" "}
-            /
+            </Link>
           </p>
-          <h1 className="mt-0.5 text-[22px] font-semibold tracking-tight">{c.displayName}</h1>
+          <h1 className="mt-0.5 text-page font-semibold tracking-tight">{c.displayName}</h1>
           <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
             <Badge tone={c.type === "commercial" ? "info" : "neutral"}>{c.type === "commercial" ? "Commercial" : "Residential"}</Badge>
             {data.sourceName && <Badge>Source: {data.sourceName}</Badge>}
@@ -87,7 +88,7 @@ export default async function CustomerPage({ params, searchParams }: { params: P
             {c.cardOnFile && <Badge tone="success">Card on file</Badge>}
           </div>
           {rebook && next && (
-            <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px]">
+            <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-small">
               <Badge tone={next.tone}>{next.label}</Badge>
               <span className="text-muted-foreground">{next.detail}</span>
               {next.action === "book" && can(actor, "jobs.create") && (
@@ -175,7 +176,7 @@ export default async function CustomerPage({ params, searchParams }: { params: P
                   </Link>
                 }
               />
-              <CardBody className="text-[13.5px]">
+              <CardBody className="text-body">
                 {vehicles.length === 0 ? (
                   <span className="text-muted-foreground">No vehicles yet.</span>
                 ) : (
@@ -202,7 +203,7 @@ export default async function CustomerPage({ params, searchParams }: { params: P
               }
             />
             {data.jobs.length === 0 ? (
-              <CardBody className="text-[13.5px] text-muted-foreground">No jobs yet.</CardBody>
+              <CardBody className="text-body text-muted-foreground">No jobs yet.</CardBody>
             ) : (
               <Table>
                 <THead>
@@ -223,7 +224,7 @@ export default async function CustomerPage({ params, searchParams }: { params: P
                           {j.title ?? "Job"}
                         </Link>
                         {/* On a phone the number, time and status sit under the title instead of in columns. */}
-                        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-muted-foreground sm:hidden">
+                        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-small text-muted-foreground sm:hidden">
                           <span className="tabular">#{j.number}</span>
                           <span className="whitespace-nowrap">{j.startsAt ? fmtTz(j.startsAt, tz, "EEE MMM d, h:mm a") : "Not scheduled"}</span>
                           <JobStatusBadge status={j.status} />
@@ -257,7 +258,7 @@ export default async function CustomerPage({ params, searchParams }: { params: P
               }
             />
             {data.estimates.length === 0 ? (
-              <CardBody className="text-[13.5px] text-muted-foreground">No estimates yet.</CardBody>
+              <CardBody className="text-body text-muted-foreground">No estimates yet.</CardBody>
             ) : (
               <Table>
                 <TBody>
@@ -268,7 +269,7 @@ export default async function CustomerPage({ params, searchParams }: { params: P
                         <Link href={`/estimates/${e.id}`} className="font-medium hover:text-primary hover:underline">
                           {e.title ?? "Estimate"}
                         </Link>
-                        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-muted-foreground sm:hidden">
+                        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-small text-muted-foreground sm:hidden">
                           <span className="tabular">#{e.number}</span>
                           <span className="whitespace-nowrap">{fmtTz(e.createdAt, tz, "MMM d, yyyy")}</span>
                           <EstimateStatusBadge status={e.status} />
@@ -314,14 +315,14 @@ export default async function CustomerPage({ params, searchParams }: { params: P
               }
             />
             <CardBody className="space-y-2">
-              {data.plans.length === 0 && <p className="text-[13.5px] text-muted-foreground">No maintenance plan.</p>}
+              {data.plans.length === 0 && <p className="text-body text-muted-foreground">No maintenance plan.</p>}
               {data.plans.map((pl) => (
-                <Link key={pl.id} href={`/service-plans/${pl.id}`} className="flex items-center justify-between rounded-md border border-border px-3 py-2 text-[13.5px] hover:bg-surface-2">
+                <Link key={pl.id} href={`/service-plans/${pl.id}`} className="flex items-center justify-between rounded-md border border-border px-3 py-2 text-body hover:bg-surface-2">
                   <span>
                     {pl.name}
-                    <span className="block text-[12px] text-muted-foreground">until {pl.endDate} · {formatMoney(pl.contractValueCents)}</span>
+                    <span className="block text-caption text-muted-foreground">Until {formatDay(pl.endDate)} · {formatMoney(pl.contractValueCents)}</span>
                   </span>
-                  <Badge tone={pl.status === "active" ? "success" : "neutral"}>{pl.status.replace("_", " ")}</Badge>
+                  <Badge tone={pl.status === "active" ? "success" : "neutral"}>{codeWords(pl.status)}</Badge>
                 </Link>
               ))}
             </CardBody>
@@ -355,7 +356,7 @@ export default async function CustomerPage({ params, searchParams }: { params: P
           </Card>
           <Card>
             <CardHeader title="Details" />
-            <CardBody className="space-y-2 text-[13.5px]">
+            <CardBody className="space-y-2 text-body">
               <Detail label="Alternate phone" value={c.altPhone ? formatPhone(c.altPhone) : "—"} />
               <Detail label="Appointment texts" value={c.smsOptIn ? "Yes" : "No"} />
               <Detail label="Job emails" value={c.emailOptIn ? "Yes" : "No"} />
@@ -366,7 +367,7 @@ export default async function CustomerPage({ params, searchParams }: { params: P
               ))}
               <Detail label="Upcoming jobs" value={String(data.stats.upcomingJobs)} />
               <Detail label="Total paid" value={formatMoney(data.stats.paidCents)} />
-              <p className="pt-2 text-[12px] text-subtle-foreground">
+              <p className="pt-2 text-caption text-subtle-foreground">
                 <Link className="text-primary hover:underline" href={`/invoices?q=${encodeURIComponent(c.displayName)}`}>See invoices</Link>. Conversations appear here once the inbox is live.
               </p>
             </CardBody>
@@ -387,9 +388,9 @@ function formatCustom(v: unknown) {
 function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
     <Card className="px-4 py-3">
-      <p className="text-[12px] font-medium text-muted-foreground">{label}</p>
-      <p className="mt-1 text-[20px] font-semibold tabular">{value}</p>
-      {hint && <p className="text-[12px] text-subtle-foreground">{hint}</p>}
+      <p className="text-caption font-medium text-muted-foreground">{label}</p>
+      <p className="mt-1 text-page font-semibold tabular">{value}</p>
+      {hint && <p className="text-caption text-subtle-foreground">{hint}</p>}
     </Card>
   );
 }

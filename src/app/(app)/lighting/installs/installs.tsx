@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { INSTALL_STATUS_LABEL, LIGHT_OWNERSHIP, OWNERSHIP_LABEL, seasonLabel, type InstallStatus, type LightOwnership } from "@/lib/lighting";
 import { createTakedownsAction, updateInstallAction } from "../actions";
+import { formatDay } from "@/lib/dates";
 
 type Install = {
   id: string;
@@ -56,7 +57,7 @@ export function Installs({ season, seasons, rows, permanent, canEdit, canCreate 
           description="Install jobs with Christmas Lights on them show up here by themselves."
           actions={
             <div className="flex flex-wrap items-center gap-2">
-              <select aria-label="Season" value={season} onChange={(e) => router.push(`/lighting/installs?season=${e.target.value}`)} className="rounded-md border border-border bg-surface px-2 py-1 text-[13px]">
+              <select aria-label="Season" value={season} onChange={(e) => router.push(`/lighting/installs?season=${e.target.value}`)} className="rounded-md border border-border bg-surface px-2 py-1 text-small">
                 {seasons.map((s) => (
                   <option key={s} value={s}>
                     {seasonLabel(s)}
@@ -94,14 +95,14 @@ export function Installs({ season, seasons, rows, permanent, canEdit, canCreate 
                     <Link href={`/customers/${r.install.customerId}`} className="font-medium hover:underline">
                       {r.customerName}
                     </Link>
-                    {r.install.details && <div className="text-[12.5px] text-muted-foreground">{r.install.details}</div>}
+                    {r.install.details && <div className="text-small text-muted-foreground">{r.install.details}</div>}
                   </TD>
                   <TD>
                     <Badge tone={TONE[r.status]}>{INSTALL_STATUS_LABEL[r.status]}</Badge>
                   </TD>
                   <TD className="hidden md:table-cell">{r.installJob ? <Link href={`/jobs/${r.installJob.id}`} className="hover:underline">{jobText(r.installJob)}</Link> : "—"}</TD>
                   <TD className="hidden md:table-cell">{r.takedownJob ? <Link href={`/jobs/${r.takedownJob.id}`} className="hover:underline">{jobText(r.takedownJob)}</Link> : "—"}</TD>
-                  <TD className="hidden text-[13px] sm:table-cell">
+                  <TD className="hidden text-small sm:table-cell">
                     {OWNERSHIP_LABEL[(r.install.ownership as LightOwnership) ?? "rented"]}
                     {r.install.feet ? ` · ${r.install.feet} ft` : ""}
                     {r.install.storage && <div className="text-muted-foreground">Stored: {r.install.storage}</div>}
@@ -128,7 +129,7 @@ export function Installs({ season, seasons, rows, permanent, canEdit, canCreate 
       <Card>
         <CardHeader title="Permanent systems" description="Installed systems with their warranty, for service calls and check-ins." />
         {permanent.length === 0 ? (
-          <CardBody className="text-[13.5px] text-muted-foreground">None yet. Jobs with the Permanent Lighting Install service are recorded here.</CardBody>
+          <CardBody className="text-body text-muted-foreground">None yet. Jobs with the Permanent Lighting Install service are recorded here.</CardBody>
         ) : (
           <Table>
             <THead>
@@ -150,8 +151,8 @@ export function Installs({ season, seasons, rows, permanent, canEdit, canCreate 
                       {p.customerName}
                     </Link>
                   </TD>
-                  <TD>{p.install.installedOn ?? "—"}</TD>
-                  <TD>{p.install.warrantyUntil ?? "—"}</TD>
+                  <TD>{formatDay(p.install.installedOn) ?? "—"}</TD>
+                  <TD>{formatDay(p.install.warrantyUntil) ?? "—"}</TD>
                   <TD className="hidden sm:table-cell">{p.install.controller ?? "—"}</TD>
                   <TD className="text-right">
                     {canEdit && (
@@ -194,7 +195,7 @@ function EditInstall({ install, onClose }: { install: Install; onClose: () => vo
   return (
     <Card>
       <CardHeader title={permanent ? "Permanent system" : "Lights for this house"} />
-      <CardBody className="grid gap-3 text-[13.5px] sm:grid-cols-2">
+      <CardBody className="grid gap-3 text-body sm:grid-cols-2">
         <label>
           <span className="font-medium">Whose lights</span>
           <select value={v.ownership} onChange={set("ownership")} className="mt-1 block w-full rounded-md border border-border bg-surface px-2 py-1.5">

@@ -56,8 +56,8 @@ export default async function ReferralCardsPage({ searchParams }: { searchParams
                 ["Given off in total", money(d.stats.givenCents)],
               ].map(([k, v]) => (
                 <Card key={k} className="p-3.5">
-                  <p className="text-[12px] text-muted-foreground">{k}</p>
-                  <p className="mt-0.5 text-[20px] font-semibold tabular">{v}</p>
+                  <p className="text-caption text-muted-foreground">{k}</p>
+                  <p className="mt-0.5 text-page font-semibold tabular">{v}</p>
                 </Card>
               ))}
             </div>
@@ -87,13 +87,13 @@ export default async function ReferralCardsPage({ searchParams }: { searchParams
                       return (
                         <TR key={r.card.id}>
                           <TD>
-                            <Link href={`/customers/${r.card.ownerCustomerId}`} className="font-mono text-[13px] font-medium text-primary hover:underline">
+                            <Link href={`/customers/${r.card.ownerCustomerId}`} className="font-mono text-small font-medium text-primary hover:underline">
                               {r.card.code}
                             </Link>
                           </TD>
                           <TD>
                             {r.ownerName}
-                            {r.card.givenTo && <span className="block text-[12px] text-muted-foreground">handed to {r.card.givenTo}</span>}
+                            {r.card.givenTo && <span className="block text-caption text-muted-foreground">handed to {r.card.givenTo}</span>}
                           </TD>
                           <TD className="text-right tabular">{money(r.card.amountCents)}</TD>
                           <TD>
@@ -102,8 +102,8 @@ export default async function ReferralCardsPage({ searchParams }: { searchParams
                           <TD className="hidden text-muted-foreground md:table-cell">
                             {r.card.status === "used" ? (
                               <>
-                                {r.card.usedAs === "owner" ? "The house itself" : r.usedByName}{r.card.usedAs === "new" && !r.counted && <span className="block text-[12px] text-warning">bill not paid yet</span>}
-                                {r.invoiceNumber != null && <span className="block text-[12px]">invoice #{r.invoiceNumber}{r.card.usedAt ? ` · ${fmtTz(r.card.usedAt, actor.timezone, "MMM d, yyyy")}` : ""}</span>}
+                                {r.card.usedAs === "owner" ? "The house itself" : r.usedByName}{r.card.usedAs === "new" && !r.counted && <span className="block text-caption text-warning-text">bill not paid yet</span>}
+                                {r.invoiceNumber != null && <span className="block text-caption">invoice #{r.invoiceNumber}{r.card.usedAt ? ` · ${fmtTz(r.card.usedAt, actor.timezone, "MMM d, yyyy")}` : ""}</span>}
                               </>
                             ) : (
                               "—"

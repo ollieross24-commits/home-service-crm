@@ -31,14 +31,14 @@ export function Meeting({ token, m }: { token: string; m: M }) {
     <div className="space-y-6">
       <div>
         <h1 className="text-[28px] font-semibold leading-tight tracking-tight">{off ? "This meeting is canceled" : m.past ? "This meeting has passed" : "You're booked"}</h1>
-        <p className={`mt-3 text-[18px] ${off ? "text-muted-foreground line-through" : ""}`}>{formatInTz(m.startsAt, m.timezone, "EEEE, MMMM d 'at' h:mm a")}</p>
-        <p className="mt-1 text-[15px] text-muted-foreground">
+        <p className={`mt-3 text-heading ${off ? "text-muted-foreground line-through" : ""}`}>{formatInTz(m.startsAt, m.timezone, "EEEE, MMMM d 'at' h:mm a")}</p>
+        <p className="mt-1 text-lead text-muted-foreground">
           {m.title}
           {m.host ? ` with ${m.host}` : ""}, {m.timezone.split("/").at(-1)!.replaceAll("_", " ")} time
         </p>
-        {m.repeats && !off && <p className="mt-1 text-[15px] text-muted-foreground">{m.repeats}</p>}
+        {m.repeats && !off && <p className="mt-1 text-lead text-muted-foreground">{m.repeats}</p>}
         {!off && !m.past && (
-          <p className="mt-4 break-words text-[15px]">
+          <p className="mt-4 break-words text-lead">
             {m.how === "video" && m.place ? (
               <a href={m.place} className="text-primary underline underline-offset-4" rel="noreferrer">
                 Join the video call
@@ -52,7 +52,7 @@ export function Meeting({ token, m }: { token: string; m: M }) {
             )}
           </p>
         )}
-        {m.paid && <p className="mt-4 text-[15px] text-muted-foreground">{m.paid.refunded ? `You paid ${m.paid.total}, and ${m.paid.refunded === m.paid.total ? "all of it" : m.paid.refunded} was refunded.` : `You paid ${m.paid.total}.`}</p>}
+        {m.paid && <p className="mt-4 text-lead text-muted-foreground">{m.paid.refunded ? `You paid ${m.paid.total}, and ${m.paid.refunded === m.paid.total ? "all of it" : m.paid.refunded} was refunded.` : `You paid ${m.paid.total}.`}</p>}
       </div>
       {off || m.past ? (
         m.again && (
@@ -86,7 +86,7 @@ export function Meeting({ token, m }: { token: string; m: M }) {
       {mode === "cancel" && (
         <form className="max-w-md space-y-3" onSubmit={(e) => { e.preventDefault(); run(() => cancelMeetingAction(token, why, rest), () => setMode(null)); }}>
           {m.paid && !m.paid.refunded && (
-            <div className="text-[14.5px]">
+            <div className="text-lead">
               <p>Canceling doesn&apos;t send your money back by itself. Ask {m.orgName} about a refund.</p>
               {m.paid.terms && <p className="mt-1.5 whitespace-pre-wrap text-muted-foreground">{m.paid.terms}</p>}
             </div>
@@ -102,10 +102,10 @@ export function Meeting({ token, m }: { token: string; m: M }) {
       )}
       {m.next.length > 0 && (
         <section aria-labelledby="mt-next" className="border-t border-border pt-5">
-          <h2 id="mt-next" className="text-[17px] font-semibold">
+          <h2 id="mt-next" className="text-heading font-semibold">
             {off || m.past ? "Still booked" : "Also booked"}
           </h2>
-          <ul className="mt-2 grid gap-x-8 text-[15px] sm:grid-cols-2">
+          <ul className="mt-2 grid gap-x-8 text-lead sm:grid-cols-2">
             {m.next.slice(0, all ? undefined : FEW).map((x) => (
               <li key={x.token}>
                 <Link href={`/b/m/${x.token}`} className="flex min-h-11 items-center tabular-nums underline decoration-border-strong underline-offset-4 hover:decoration-current">
@@ -122,7 +122,7 @@ export function Meeting({ token, m }: { token: string; m: M }) {
         </section>
       )}
       {m.orgPhone && !off && (
-        <p className="text-[13.5px] text-muted-foreground">
+        <p className="text-body text-muted-foreground">
           Questions? Call <a href={`tel:${m.orgPhone}`} className="underline underline-offset-4">{formatPhone(m.orgPhone)}</a>.
         </p>
       )}

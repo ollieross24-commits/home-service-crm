@@ -45,18 +45,18 @@ export function ProposalPayment({ token, bill, canPay, back, us, call }: { token
     );
   return (
     <section aria-labelledby="pp-due" className="rounded-lg border border-border bg-surface p-5 sm:p-6">
-      <p className="text-[14px] text-muted-foreground">Signed. Thank you</p>
-      <h2 id="pp-due" className="mt-1 text-[26px] font-semibold leading-tight tabular-nums tracking-[-0.01em]">
+      <p className="text-body text-muted-foreground">Signed. Thank you</p>
+      <h2 id="pp-due" className="mt-1 text-figure font-semibold leading-tight tabular-nums tracking-[-0.01em]">
         {bill.now} is due now
       </h2>
-      {rest && <p className="mt-1.5 text-[14px] text-muted-foreground">{rest}</p>}
+      {rest && <p className="mt-1.5 text-body text-muted-foreground">{rest}</p>}
       {back === "cancelled" && !error && <Alert tone="warning" className="mt-4">You left before paying, so nothing was charged.</Alert>}
       {error && <Alert tone="danger" className="mt-4">{error}</Alert>}
       {canPay ? (
         <>
           <Button
             size="lg"
-            className="mt-5 h-12 w-full text-[16px]"
+            className="mt-5 h-12 w-full text-title"
             loading={pending}
             onClick={() =>
               go(async () => {
@@ -69,12 +69,12 @@ export function ProposalPayment({ token, bill, canPay, back, us, call }: { token
           >
             <CreditCard /> Pay {bill.now} by card
           </Button>
-          <p className="mt-3 flex items-center justify-center gap-1.5 text-[12.5px] text-muted-foreground">
+          <p className="mt-3 flex items-center justify-center gap-1.5 text-small text-muted-foreground">
             <Lock className="size-3" /> You pay on Stripe&apos;s page. {us} never sees your card number.
           </p>
         </>
       ) : (
-        <a href={bill.url} className={buttonVariants({ size: "lg", className: "mt-5 h-12 w-full text-[16px]" })}>
+        <a href={bill.url} className={buttonVariants({ size: "lg", className: "mt-5 h-12 w-full text-title" })}>
           See your invoice and how to pay
         </a>
       )}

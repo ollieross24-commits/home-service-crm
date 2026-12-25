@@ -37,22 +37,22 @@ export function CartPage({ slug, till, orgName, browse }: { slug: string; till: 
       See what&apos;s for sale
     </Link>
   ) : null;
-  if (!ready || (items.length > 0 && !products && !failed)) return <p role="status" className="py-10 text-[16px] text-muted-foreground">Getting your cart</p>;
-  if (!items.length) return <p className="py-10 text-[17px]">There&apos;s nothing in your cart. {back}</p>;
+  if (!ready || (items.length > 0 && !products && !failed)) return <p role="status" className="py-10 text-title text-muted-foreground">Getting your cart</p>;
+  if (!items.length) return <p className="py-10 text-heading">There&apos;s nothing in your cart. {back}</p>;
   if (!products)
     return (
       <div className="space-y-4 py-10">
-        <p className="text-[17px]">{failed}</p>
+        <p className="text-heading">{failed}</p>
         <Button variant="secondary" size="lg" onClick={() => void look()}>
           Try again
         </Button>
       </div>
     );
   const gone = items.filter((i) => !products.some((p) => p.id === i.id && picked(p, i.choice)));
-  if (gone.length === items.length) return <p className="py-10 text-[17px]">What you picked isn&apos;t for sale any more. {back}</p>;
+  if (gone.length === items.length) return <p className="py-10 text-heading">What you picked isn&apos;t for sale any more. {back}</p>;
   return (
     <>
-      {gone.length > 0 && <p className="mb-6 text-[15.5px] text-muted-foreground">Something you picked isn&apos;t for sale any more, so it&apos;s not in this order.</p>}
+      {gone.length > 0 && <p className="mb-6 text-lead text-muted-foreground">Something you picked isn&apos;t for sale any more, so it&apos;s not in this order.</p>}
       <OrderForm till={till} products={products} items={items} onItems={save} onStale={look} onLeave={() => markPaying(till.shopId)} orgName={orgName} back={`/shop/${slug}/cart`} uid="cart" wide />
     </>
   );

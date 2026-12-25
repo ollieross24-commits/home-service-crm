@@ -22,7 +22,7 @@ export function Templates({ templates, canEdit, legalNote, staffNote }: { templa
   const [body, setBody] = useState(t?.body ?? "");
   return (
     <div className="space-y-4">
-      <p className="rounded-md border border-border bg-muted/40 p-3 text-[12.5px] text-muted-foreground">
+      <p className="rounded-md border border-border bg-muted/40 p-3 text-small text-muted-foreground">
         <strong className="text-foreground">Before you use these:</strong> {t?.kind?.startsWith("staff_") ? staffNote : legalNote}{t?.kind?.startsWith("staff_") ? " Employee agreements fill in from the form on each team member's profile, and a minor's agreement is co-signed by a parent or guardian." : " The visit days and the price of each visit fill in from the plan, and the agreement is booked on your calendar when you send it."}
       </p>
       <div className="flex flex-wrap gap-2">
@@ -59,17 +59,17 @@ export function Templates({ templates, canEdit, legalNote, staffNote }: { templa
               {t && <input type="hidden" name="id" value={t.id} />}
               <TextField name="name" label="Name" defaultValue={t?.name ?? ""} required disabled={!canEdit} />
               <TextAreaField name="body" label="Agreement text" value={body} onChange={(e) => setBody(e.target.value)} rows={22} className="font-mono" disabled={!canEdit} />
-              <p className="text-[12px] text-muted-foreground">
+              <p className="text-caption text-muted-foreground">
                 Merge fields: {(t?.kind?.startsWith("staff_") ? STAFF_FIELDS : FIELDS).map((f) => `{{${f}}}`).join(" ")}. Use # and ## for headings, - for bullets, **bold**.
               </p>
               {!t?.kind?.startsWith("staff_") && (
-                <label className="flex items-center gap-2 text-[13.5px]">
+                <label className="flex items-center gap-2 text-body">
                   <Checkbox name="isDefault" defaultChecked={t?.isDefault ?? false} disabled={!canEdit} /> Use for new plans
                 </label>
               )}
             </div>
             <div className="rounded-md border border-border bg-background p-4">
-              <p className="mb-2 text-[12px] font-medium text-muted-foreground">Preview</p>
+              <p className="mb-2 text-caption font-medium text-muted-foreground">Preview</p>
               <AgreementText body={body} />
             </div>
           </CardBody>

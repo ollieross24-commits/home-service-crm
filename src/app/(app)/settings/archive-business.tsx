@@ -11,7 +11,7 @@ export function ArchiveBusiness({ name, extra }: { name: string; extra: boolean 
   return (
     <Card>
       <CardHeader title="Archive this business" />
-      <CardBody className="flex flex-wrap items-center justify-between gap-3 text-[13.5px]">
+      <CardBody className="flex flex-wrap items-center justify-between gap-3 text-body">
         <p className="min-w-0 flex-1 text-muted-foreground">
           {name} disappears from your business switcher. Nothing is deleted.{extra ? " Its secondary plan stops from your next bill." : ""}
         </p>

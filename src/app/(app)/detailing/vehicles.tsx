@@ -46,7 +46,7 @@ type Svc = { id: string; name: string; basePriceCents: number };
 const sizeOf = (s: string): VehicleSize =>
   (VEHICLE_SIZES as readonly string[]).includes(s) ? (s as VehicleSize) : "car";
 const selectCls =
-  "mt-1 block w-full rounded-md border border-border bg-surface px-2 py-1.5 text-[13.5px]";
+  "mt-1 block w-full rounded-md border border-border bg-surface px-2 py-1.5 text-body";
 
 export function Vehicles({
   rows,
@@ -140,7 +140,7 @@ export function Vehicles({
                       {vehicleName(r)}
                     </span>
                     {r.notes && (
-                      <div className="text-[12.5px] font-normal text-muted-foreground">
+                      <div className="text-small font-normal text-muted-foreground">
                         {r.notes}
                       </div>
                     )}
@@ -258,7 +258,7 @@ function AddVehicle({
   return (
     <Card>
       <CardHeader title="Add a vehicle" />
-      <CardBody className="grid gap-3 text-[13.5px] sm:grid-cols-2">
+      <CardBody className="grid gap-3 text-body sm:grid-cols-2">
         <div className="sm:col-span-2">
           {customer ? (
             <p>
@@ -408,7 +408,7 @@ function QuoteVehicle({
         title={`Quote: ${vehicleName(vehicle)}`}
         description={`${vehicle.customerName} · ${SIZE_LABEL[size]}`}
       />
-      <CardBody className="grid gap-4 text-[13.5px] md:grid-cols-2">
+      <CardBody className="grid gap-4 text-body md:grid-cols-2">
         <div className="space-y-3">
           <fieldset className="space-y-1.5">
             <legend className="mb-1 font-medium">Services</legend>

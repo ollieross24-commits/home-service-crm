@@ -22,7 +22,7 @@ export function MoveDialog({ m, tz, onClose }: { m: Moving; tz: string; onClose:
         <DialogBody>
           <WhichOnes after={m.after} rest={rest} onChange={(v) => { setRest(v); setAt(null); }} />
           <SlotPicker key={String(rest)} load={load} timezone={tz} value={at} onPick={setAt} horizonDays={400} start={m.startsAt} />
-          {rest && <p className="text-[13.5px] text-muted-foreground">The others move by as many days, to the same time of day. One that isn&apos;t free then stays where it is.</p>}
+          {rest && <p className="text-body text-muted-foreground">The others move by as many days, to the same time of day. One that isn&apos;t free then stays where it is.</p>}
         </DialogBody>
         <DialogFooter>
           <Button variant="secondary" onClick={onClose}>

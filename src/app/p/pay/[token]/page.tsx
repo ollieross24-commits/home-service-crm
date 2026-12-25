@@ -44,11 +44,11 @@ export default async function PayRequestPage({ params }: Props) {
           // eslint-disable-next-line @next/next/no-img-element
           <img src={r.org.logoUrl} alt={r.org.name} className="max-h-12 max-w-44 object-contain object-left" />
         ) : (
-          <p className="text-[16px] font-semibold">{r.org.name}</p>
+          <p className="text-title font-semibold">{r.org.name}</p>
         )}
-        <h1 className="mt-10 text-balance text-[26px] font-semibold leading-[1.15] tracking-[-0.015em] [overflow-wrap:anywhere] sm:text-[30px]">{r.what}</h1>
-        {r.note && <p className="mt-3 whitespace-pre-line text-[15.5px] leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">{r.note}</p>}
-        <dl className="mt-7 space-y-2 border-t border-border pt-4 text-[15px]">
+        <h1 className="mt-10 text-balance text-figure font-semibold leading-[1.15] tracking-[-0.015em] [overflow-wrap:anywhere] sm:text-[30px]">{r.what}</h1>
+        {r.note && <p className="mt-3 whitespace-pre-line text-lead leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">{r.note}</p>}
+        <dl className="mt-7 space-y-2 border-t border-border pt-4 text-lead">
           {r.taxCents > 0 && (
             <>
               <Row label="Amount" value={money(r.amountCents)} />
@@ -57,22 +57,22 @@ export default async function PayRequestPage({ params }: Props) {
           )}
           <div className="flex items-baseline justify-between gap-4 pt-1">
             <dt className="font-medium">Total</dt>
-            <dd className="text-[26px] font-semibold tabular-nums tracking-[-0.015em]">{money(r.totalCents)}</dd>
+            <dd className="text-figure font-semibold tabular-nums tracking-[-0.015em]">{money(r.totalCents)}</dd>
           </div>
         </dl>
         {state ? (
           <div role="status" className="mt-6 rounded-md bg-surface-2 px-4 py-3.5">
             {r.state === "checking" && <AutoRefresh seconds={8} />}
-            <p className="text-[15.5px] font-semibold">{state.title}</p>
-            <p className="mt-0.5 text-[14.5px] text-muted-foreground">{state.text}</p>
+            <p className="text-lead font-semibold">{state.title}</p>
+            <p className="mt-0.5 text-lead text-muted-foreground">{state.text}</p>
           </div>
         ) : r.canPay ? (
           <PayForm token={token} total={money(r.totalCents)} needs={r.needs} us={r.org.name} />
         ) : (
-          <p className="mt-6 rounded-md bg-surface-2 px-4 py-3.5 text-[14.5px]">Card payments aren&apos;t switched on right now. Please get in touch to pay another way.</p>
+          <p className="mt-6 rounded-md bg-surface-2 px-4 py-3.5 text-lead">Card payments aren&apos;t switched on right now. Please get in touch to pay another way.</p>
         )}
       </article>
-      {contact && <p className="mt-5 px-1 text-[14px] text-muted-foreground">Something not right? Contact {r.org.name} at {contact}.</p>}
+      {contact && <p className="mt-5 px-1 text-body text-muted-foreground">Something not right? Contact {r.org.name} at {contact}.</p>}
     </main>
   );
 }

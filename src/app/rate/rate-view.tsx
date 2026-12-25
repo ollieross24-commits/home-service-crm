@@ -63,7 +63,7 @@ export function RateView({ org, token, slug, firstName, stranger, initial }: { o
   const low = rating > 0 && !good;
   const google = (label: string, main: boolean) =>
     org.googleUrl && (
-      <a href={org.googleUrl} target="_blank" rel="noopener noreferrer" onClick={() => void toGoogleAction(token!)} className={main ? cn(buttonVariants({ size: "lg" }), "w-full") : "text-[14px] text-muted-foreground underline underline-offset-4 hover:text-foreground"}>
+      <a href={org.googleUrl} target="_blank" rel="noopener noreferrer" onClick={() => void toGoogleAction(token!)} className={main ? cn(buttonVariants({ size: "lg" }), "w-full") : "text-body text-muted-foreground underline underline-offset-4 hover:text-foreground"}>
         {label}
       </a>
     );
@@ -74,12 +74,12 @@ export function RateView({ org, token, slug, firstName, stranger, initial }: { o
         // eslint-disable-next-line @next/next/no-img-element
         <img src={org.logo} alt="" className="mx-auto mb-6 max-h-16 max-w-[200px] object-contain" />
       )}
-      <h1 className="text-balance text-[26px] font-semibold leading-tight">{rating ? (good ? "Thank you" : noted ? `Thanks for telling ${org.name}` : "Sorry it wasn't better") : `How did ${org.name} do${firstName ? `, ${firstName}` : ""}?`}</h1>
-      {!rating && <p className="mt-2 text-[15px] text-muted-foreground">Tap a star.</p>}
+      <h1 className="text-balance text-figure font-semibold leading-tight">{rating ? (good ? "Thank you" : noted ? `Thanks for telling ${org.name}` : "Sorry it wasn't better") : `How did ${org.name} do${firstName ? `, ${firstName}` : ""}?`}</h1>
+      {!rating && <p className="mt-2 text-lead text-muted-foreground">Tap a star.</p>}
 
       <div className="mt-6">
         <Stars value={rating} onPick={pick} disabled={pending || noted} />
-        <p aria-live="polite" className="mt-2 h-5 text-[14px] text-muted-foreground">
+        <p aria-live="polite" className="mt-2 h-5 text-body text-muted-foreground">
           {rating ? RATING_WORDS[rating] : ""}
         </p>
       </div>
@@ -88,11 +88,11 @@ export function RateView({ org, token, slug, firstName, stranger, initial }: { o
         <div className="mt-6 space-y-3">
           {org.googleUrl ? (
             <>
-              <p className="text-[15px]">Would you say the same on Google? It helps neighbours find {org.name}.</p>
+              <p className="text-lead">Would you say the same on Google? It helps neighbours find {org.name}.</p>
               {google("Leave a Google review", true)}
             </>
           ) : (
-            <p className="text-[15px]">{org.name} will see your rating.</p>
+            <p className="text-lead">{org.name} will see your rating.</p>
           )}
         </div>
       )}
@@ -104,7 +104,7 @@ export function RateView({ org, token, slug, firstName, stranger, initial }: { o
           <Field label="What went wrong?" htmlFor="rv-why" hint={`Only ${org.name} sees this.`} required>
             <Textarea id="rv-why" rows={4} value={comment} onChange={(e) => setComment(e.target.value)} maxLength={2000} />
           </Field>
-          <label className="flex items-center gap-2.5 text-[15px]">
+          <label className="flex items-center gap-2.5 text-lead">
             <Checkbox checked={contact} onCheckedChange={(c) => setContact(c === true)} /> Please contact me about it
           </label>
           {stranger && contact && (
@@ -122,11 +122,11 @@ export function RateView({ org, token, slug, firstName, stranger, initial }: { o
           </Button>
         </form>
       )}
-      {token && low && noted && <p className="mt-6 text-[15px]">They have your note{org.phone ? ` and you can also call them at ${org.phone}` : ""}.</p>}
+      {token && low && noted && <p className="mt-6 text-lead">They have your note{org.phone ? ` and you can also call them at ${org.phone}` : ""}.</p>}
       {token && low && org.googleUrl && <p className="mt-6">{google("Leave a Google review", false)}</p>}
 
       {error && (
-        <p role="alert" className="mt-4 text-[14px] text-danger">
+        <p role="alert" className="mt-4 text-body text-danger">
           {error}
         </p>
       )}
@@ -166,16 +166,16 @@ function WordsForm({ token, org, sent, name: known, canWrite }: { token: string;
       setWords(null);
     });
   const alert = error && (
-    <p role="alert" className="text-[14px] text-danger">
+    <p role="alert" className="text-body text-danger">
       {error}
     </p>
   );
   if (words)
     return (
       <section aria-label="What you wrote" className="mt-8 space-y-3 border-t border-border pt-6 text-left">
-        <p className="text-[14px] text-muted-foreground">You wrote this for {org.name}&apos;s website:</p>
-        <blockquote className="whitespace-pre-wrap break-words text-[15px]">{words.quote}</blockquote>
-        <p className="text-[14px] text-muted-foreground">{words.name}</p>
+        <p className="text-body text-muted-foreground">You wrote this for {org.name}&apos;s website:</p>
+        <blockquote className="whitespace-pre-wrap break-words text-lead">{words.quote}</blockquote>
+        <p className="text-body text-muted-foreground">{words.name}</p>
         <Button variant="secondary" size="sm" loading={pending} onClick={takeBack}>
           Take it back
         </Button>
@@ -185,7 +185,7 @@ function WordsForm({ token, org, sent, name: known, canWrite }: { token: string;
   if (!canWrite) return null;
   if (!open)
     return (
-      <button type="button" onClick={() => setOpen(true)} className="mt-6 text-[14px] text-muted-foreground underline underline-offset-4 hover:text-foreground">
+      <button type="button" onClick={() => setOpen(true)} className="mt-6 text-body text-muted-foreground underline underline-offset-4 hover:text-foreground">
         Write a few words for {org.name}&apos;s website
       </button>
     );
@@ -200,7 +200,7 @@ function WordsForm({ token, org, sent, name: known, canWrite }: { token: string;
       <Button type="submit" size="lg" variant="secondary" className="w-full" loading={pending} disabled={quote.trim().length < 5 || !name.trim()}>
         Send, and yes, you can show it
       </Button>
-      <p className="text-[13px] leading-5 text-muted-foreground">{org.name} can show your words, your stars and this name on its website. You can take them back on this page whenever you like.</p>
+      <p className="text-small leading-5 text-muted-foreground">{org.name} can show your words, your stars and this name on its website. You can take them back on this page whenever you like.</p>
       {alert}
     </form>
   );

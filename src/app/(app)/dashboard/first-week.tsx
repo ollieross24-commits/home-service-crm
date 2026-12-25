@@ -20,7 +20,7 @@ export function FirstWeek({ steps, extras }: { steps: FirstWeekStep[]; extras: E
   if (!next) {
     if (!leftovers.length) return null;
     return (
-      <Card className="flex flex-wrap items-center gap-x-3 gap-y-2 p-4 text-[13.5px]">
+      <Card className="flex flex-wrap items-center gap-x-3 gap-y-2 p-4 text-body">
         <span className="font-medium">A few extras left:</span>
         {leftovers.map((e) => (
           <Link key={e.label} href={e.href} className="text-primary hover:underline">
@@ -35,8 +35,8 @@ export function FirstWeek({ steps, extras }: { steps: FirstWeekStep[]; extras: E
     <Card data-tour="first-week" className="overflow-hidden">
       <div className="flex items-start justify-between gap-3 p-4 sm:p-5">
         <div className="min-w-0">
-          <h2 className="text-[17px] font-semibold tracking-tight">Your first week</h2>
-          <p className="text-[13.5px] text-muted-foreground">{done === 0 ? `${steps.length} steps to get going. Start with the first one.` : `${done} of ${steps.length} done.`}</p>
+          <h2 className="text-heading font-semibold tracking-tight">Your first week</h2>
+          <p className="text-body text-muted-foreground">{done === 0 ? `${steps.length} steps to get going. Start with the first one.` : `${done} of ${steps.length} done.`}</p>
         </div>
         <HideFirstWeek />
       </div>
@@ -49,8 +49,8 @@ export function FirstWeek({ steps, extras }: { steps: FirstWeekStep[]; extras: E
                 <div className="flex gap-3 p-4 sm:px-5">
                   <StepDot n={i + 1} state="next" />
                   <div className="min-w-0 flex-1">
-                    <p className="text-[15px] font-semibold">{s.title}</p>
-                    <p className="mt-0.5 text-[13.5px] text-muted-foreground">{s.why}</p>
+                    <p className="text-lead font-semibold">{s.title}</p>
+                    <p className="mt-0.5 text-body text-muted-foreground">{s.why}</p>
                     <Button asChild size="sm" className="mt-3">
                       <Link href={s.href}>{s.action}</Link>
                     </Button>
@@ -59,7 +59,7 @@ export function FirstWeek({ steps, extras }: { steps: FirstWeekStep[]; extras: E
               ) : (
                 <Link href={s.href} className="flex items-center gap-3 px-4 py-3 hover:bg-surface-2/60 sm:px-5">
                   <StepDot n={i + 1} state={s.done ? "done" : "todo"} />
-                  <span className={cn("flex-1 text-[14px]", s.done && "text-muted-foreground line-through decoration-border-strong")}>{s.title}</span>
+                  <span className={cn("flex-1 text-body", s.done && "text-muted-foreground line-through decoration-border-strong")}>{s.title}</span>
                   {!s.done && <ChevronRight className="size-4 text-subtle-foreground" aria-hidden />}
                 </Link>
               )}
@@ -68,7 +68,7 @@ export function FirstWeek({ steps, extras }: { steps: FirstWeekStep[]; extras: E
         })}
       </ol>
       {leftovers.length > 0 && (
-        <p className="flex flex-wrap gap-x-3 gap-y-1 border-t border-border bg-surface-2/40 px-4 py-3 text-[12.5px] text-muted-foreground sm:px-5">
+        <p className="flex flex-wrap gap-x-3 gap-y-1 border-t border-border bg-surface-2/40 px-4 py-3 text-small text-muted-foreground sm:px-5">
           <span>Later:</span>
           {leftovers.map((e) => (
             <Link key={e.label} href={e.href} className="hover:text-foreground hover:underline">
@@ -85,7 +85,7 @@ function StepDot({ n, state }: { n: number; state: "done" | "next" | "todo" }) {
   return (
     <span
       className={cn(
-        "grid size-7 shrink-0 place-items-center rounded-full text-[12.5px] font-semibold",
+        "grid size-7 shrink-0 place-items-center rounded-full text-small font-semibold",
         state === "done" && "bg-success text-white",
         state === "next" && "bg-primary text-primary-foreground",
         state === "todo" && "border border-border-strong text-muted-foreground",

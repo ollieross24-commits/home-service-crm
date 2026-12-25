@@ -32,7 +32,7 @@ export default async function PostEditorPage({ params, searchParams }: { params:
   const p = found?.post;
   return (
     <>
-      <Link href="/outbound/blog" className="mb-2 inline-flex items-center gap-1 text-[13px] text-muted-foreground hover:text-foreground">
+      <Link href="/outbound/blog" className="mb-2 inline-flex items-center gap-1 text-small text-muted-foreground hover:text-foreground">
         <ChevronLeft className="size-4" /> Blog
       </Link>
       <PostEditor

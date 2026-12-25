@@ -41,10 +41,10 @@ export function RoutePlanCard({ jobs }: { jobs: Job[] }) {
           <RouteIcon className="size-[18px]" />
         </span>
         <div className="min-w-0 flex-1">
-          <h2 id={titleId} className="text-[14px] font-semibold">
+          <h2 id={titleId} className="text-body font-semibold">
             Plan my route
           </h2>
-          <p className="text-[12.5px] text-muted-foreground">
+          <p className="text-small text-muted-foreground">
             {route ? `${route.stops.length} stops, about ${kmLabel(route.km)}${start ? " from where you are" : ""}` : `Best order for your ${onMap} stops today`}
           </p>
         </div>
@@ -61,11 +61,11 @@ export function RoutePlanCard({ jobs }: { jobs: Job[] }) {
       {route && (
         <div className="border-t border-border">
           {route.savedKm >= MIN_SAVING_KM && (
-            <p className="flex items-center gap-1.5 px-4 pt-2.5 text-[13px] font-medium text-success">
+            <p className="flex items-center gap-1.5 px-4 pt-2.5 text-small font-medium text-success">
               <TrendingDown className="size-4 shrink-0" aria-hidden /> {kmLabel(route.savedKm)} shorter than the booked order
             </p>
           )}
-          {!start && <p className="px-4 pt-2.5 text-[12.5px] text-muted-foreground">Couldn&apos;t get your location, so the route starts at the stop that makes the drive shortest.</p>}
+          {!start && <p className="px-4 pt-2.5 text-small text-muted-foreground">Couldn&apos;t get your location, so the route starts at the stop that makes the drive shortest.</p>}
           <div className="pt-1">
             <RouteStops route={route} />
           </div>

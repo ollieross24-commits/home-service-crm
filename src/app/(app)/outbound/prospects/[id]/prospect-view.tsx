@@ -74,7 +74,7 @@ export function ProspectView({ p, emailProblem, items, deals, tasks, fields, lis
               {p.lostReason && <Badge>{p.lostReason}</Badge>}
               <Owner id={p.id} ownerId={p.ownerId} owners={owners} mayGiveTo={mayGiveTo} canEdit={canEdit} />
             </div>
-            <p className="text-[13px] text-muted-foreground">
+            <p className="text-small text-muted-foreground">
               {p.attempts} {p.attempts === 1 ? "try" : "tries"}, score {p.score}
               {p.nextCallAt ? `. Next call ${formatInTz(p.nextCallAt, tz, "EEE MMM d, h:mm a")}.` : ""}
             </p>
@@ -116,7 +116,7 @@ export function ProspectView({ p, emailProblem, items, deals, tasks, fields, lis
             }
           />
           {deals.length === 0 ? (
-            <CardBody className="text-[13.5px] text-muted-foreground">No deals yet. Booking a meeting adds one.</CardBody>
+            <CardBody className="text-body text-muted-foreground">No deals yet. Booking a meeting adds one.</CardBody>
           ) : (
             <ul className="divide-y divide-border">
               {deals.map((d) => {
@@ -125,14 +125,14 @@ export function ProspectView({ p, emailProblem, items, deals, tasks, fields, lis
                   <li key={d.id}>
                     <button type="button" disabled={!canEdit} onClick={() => setDeal(d)} className="flex w-full items-center gap-3 px-5 py-3 text-left enabled:hover:bg-surface-2/50">
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[13.5px] font-medium">{d.name}</span>
-                        <span className="flex items-center gap-1.5 text-[12.5px] text-muted-foreground">
+                        <span className="block truncate text-body font-medium">{d.name}</span>
+                        <span className="flex items-center gap-1.5 text-small text-muted-foreground">
                           {d.status === "open" ? <><Dot color={stage?.color ?? "#94a3b8"} /> {stage?.name ?? "Open"}{d.expectedClose ? `, closes by ${formatInTz(`${d.expectedClose}T12:00:00Z`, "UTC", "MMM d, yyyy")}` : ""}</> : d.status === "won" ? "Won" : `Lost: ${d.lostReason ?? ""}`}
                         </span>
                       </span>
-                      <span className="shrink-0 text-right text-[13.5px] tabular-nums">
+                      <span className="shrink-0 text-right text-body tabular-nums">
                         {formatMoney(d.monthlyCents, currency, { showCents: false })}/mo
-                        {d.setupFeeCents > 0 && <span className="block text-[12.5px] text-muted-foreground">{formatMoney(d.setupFeeCents, currency, { showCents: false })} setup</span>}
+                        {d.setupFeeCents > 0 && <span className="block text-small text-muted-foreground">{formatMoney(d.setupFeeCents, currency, { showCents: false })} setup</span>}
                       </span>
                     </button>
                   </li>
@@ -222,11 +222,11 @@ export function ProspectView({ p, emailProblem, items, deals, tasks, fields, lis
 function Owner({ id, ownerId, owners, mayGiveTo, canEdit }: { id: string; ownerId: string | null; owners: Named[]; mayGiveTo: string[] | null; canEdit: boolean }) {
   const { pending, run } = useRun();
   const gone = ownerId && !owners.some((o) => o.id === ownerId);
-  if (!canEdit) return <span className="text-[13px] text-muted-foreground">{ownerId ? `Belongs to ${owners.find((o) => o.id === ownerId)?.name ?? "someone who left"}` : "No owner"}</span>;
+  if (!canEdit) return <span className="text-small text-muted-foreground">{ownerId ? `Belongs to ${owners.find((o) => o.id === ownerId)?.name ?? "someone who left"}` : "No owner"}</span>;
   return (
-    <label className="flex items-center gap-2 text-[13px] text-muted-foreground sm:ml-auto">
+    <label className="flex items-center gap-2 text-small text-muted-foreground sm:ml-auto">
       Owner
-      <Select aria-label="Owner" value={ownerId ?? ""} disabled={pending} onChange={(e) => run(() => setOwnerAction(id, e.target.value))} className="h-8 w-auto max-w-44 text-[13px]">
+      <Select aria-label="Owner" value={ownerId ?? ""} disabled={pending} onChange={(e) => run(() => setOwnerAction(id, e.target.value))} className="h-8 w-auto max-w-44 text-small">
         <option value="">Nobody</option>
         {gone && <option value={ownerId}>Someone who left</option>}
         {owners.filter((o) => !mayGiveTo || o.id === ownerId || mayGiveTo.includes(o.id)).map((o) => (

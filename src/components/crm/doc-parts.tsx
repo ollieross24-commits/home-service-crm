@@ -50,18 +50,18 @@ export function DocHeader({ s, org, title, number, meta }: { s: ResolvedDocStyle
           // eslint-disable-next-line @next/next/no-img-element
           <img src={org.logoUrl} alt={org.name} className={cn("mb-2 w-auto max-w-[220px] object-contain", s.layout === "bold" ? "h-16" : "h-12", band && "rounded bg-white p-1")} />
         ) : (
-          <p className={cn("font-bold tracking-tight", s.layout === "bold" ? "text-[24px]" : "text-[19px]", !band && s.layout !== "minimal" && "text-[var(--doc-accent)]")}>{org.name}</p>
+          <p className={cn("font-bold tracking-tight", s.layout === "bold" ? "text-figure" : "text-heading", !band && s.layout !== "minimal" && "text-[var(--doc-accent)]")}>{org.name}</p>
         )}
-        {org.logoUrl && <p className="text-[14px] font-semibold">{org.name}</p>}
-        {place && <p className={cn("text-[12.5px]", muted)}>{place}</p>}
-        <p className={cn("text-[12.5px]", muted)}>{[org.phone, org.email, org.website?.replace(/^https?:\/\//, "")].filter(Boolean).join(" · ")}</p>
-        {s.showTaxNumber && org.taxNumber && <p className={cn("text-[12px]", muted)}>GST/HST {org.taxNumber}</p>}
+        {org.logoUrl && <p className="text-body font-semibold">{org.name}</p>}
+        {place && <p className={cn("text-small", muted)}>{place}</p>}
+        <p className={cn("text-small", muted)}>{[org.phone, org.email, org.website?.replace(/^https?:\/\//, "")].filter(Boolean).join(" · ")}</p>
+        {s.showTaxNumber && org.taxNumber && <p className={cn("text-caption", muted)}>GST/HST {org.taxNumber}</p>}
       </div>
       <div className="shrink-0 sm:text-right">
-        <p className={cn("font-semibold tracking-tight", s.layout === "bold" ? "text-[34px] leading-none text-[var(--doc-accent)]" : "text-[22px]", band && "text-[var(--doc-on-accent)]")}>{title}</p>
-        <p className={cn("mt-1 text-[14px] font-medium tabular", muted)}>No. {number}</p>
+        <p className={cn("font-semibold tracking-tight", s.layout === "bold" ? "text-[34px] leading-none text-[var(--doc-accent)]" : "text-page", band && "text-[var(--doc-on-accent)]")}>{title}</p>
+        <p className={cn("mt-1 text-body font-medium tabular", muted)}>No. {number}</p>
         {meta.map((m) => (
-          <p key={m} className={cn("text-[12.5px]", muted)}>
+          <p key={m} className={cn("text-small", muted)}>
             {m}
           </p>
         ))}
@@ -75,16 +75,16 @@ export function DocBody({ children }: { children: ReactNode }) {
 }
 
 export function DocLabel({ s, children }: { s: ResolvedDocStyle; children: ReactNode }) {
-  return <p className={cn("text-[11.5px] font-semibold", s.layout === "minimal" ? "text-[#6b7280]" : "text-[var(--doc-accent)]")}>{children}</p>;
+  return <p className={cn("text-caption font-semibold", s.layout === "minimal" ? "text-[#6b7280]" : "text-[var(--doc-accent)]")}>{children}</p>;
 }
 
 export function DocItems({ s, items, first = "Description", children }: { s: ResolvedDocStyle; items: DocLine[]; first?: string; children?: ReactNode }) {
   const unit = s.showUnitPrice && items.some((i) => i.unitPriceCents !== undefined && i.unitPriceCents !== null);
   const head = s.layout === "minimal" ? "border-b border-[#e5e7eb] text-[#6b7280]" : s.layout === "modern" ? "bg-[color-mix(in_srgb,var(--doc-accent)_10%,white)] text-[#374151]" : "border-b-2 border-[var(--doc-accent)] text-[#374151]";
   return (
-    <table className="mt-6 w-full text-[13.5px]">
+    <table className="mt-6 w-full text-body">
       <thead>
-        <tr className={cn("text-left text-[12px]", head)}>
+        <tr className={cn("text-left text-caption", head)}>
           <th className="py-2 pl-2 font-semibold">{first}</th>
           {s.showQuantity && <th className="w-14 py-2 text-right font-semibold">Qty</th>}
           {unit && <th className="hidden w-24 py-2 text-right font-semibold sm:table-cell">Price</th>}
@@ -96,7 +96,7 @@ export function DocItems({ s, items, first = "Description", children }: { s: Res
           <tr key={i.id} className="border-b border-[#eef0f3] align-top">
             <td className="py-3 pl-2">
               <p className="font-medium">{i.name}</p>
-              {i.description && <p className="whitespace-pre-wrap text-[12.5px] text-[#6b7280]">{i.description}</p>}
+              {i.description && <p className="whitespace-pre-wrap text-small text-[#6b7280]">{i.description}</p>}
             </td>
             {s.showQuantity && <td className="py-3 text-right tabular">{i.quantity}</td>}
             {unit && <td className="hidden py-3 text-right tabular sm:table-cell">{i.unitPriceCents !== null && i.unitPriceCents !== undefined ? formatMoney(i.unitPriceCents) : ""}</td>}
@@ -111,19 +111,19 @@ export function DocItems({ s, items, first = "Description", children }: { s: Res
 
 export function DocTotals({ s, rows, total, due }: { s: ResolvedDocStyle; rows: { label: string; value: string }[]; total: { label: string; value: string }; due?: { label: string; value: string } | null }) {
   return (
-    <div className="ml-auto mt-5 w-full max-w-xs space-y-1 text-[13.5px]">
+    <div className="ml-auto mt-5 w-full max-w-xs space-y-1 text-body">
       {rows.map((r) => (
         <div key={r.label} className="flex justify-between">
           <span className="text-[#6b7280]">{r.label}</span>
           <span className="tabular">{r.value}</span>
         </div>
       ))}
-      <div className="flex justify-between border-t border-[#e5e7eb] pt-2 text-[16px] font-semibold">
+      <div className="flex justify-between border-t border-[#e5e7eb] pt-2 text-title font-semibold">
         <span>{total.label}</span>
         <span className="tabular">{total.value}</span>
       </div>
       {due && (
-        <div className={cn("mt-1 flex justify-between rounded-md px-2.5 py-2 text-[15px] font-semibold", s.layout === "minimal" ? "bg-[#f3f4f6]" : "bg-[var(--doc-accent)] text-[var(--doc-on-accent)]")}>
+        <div className={cn("mt-1 flex justify-between rounded-md px-2.5 py-2 text-lead font-semibold", s.layout === "minimal" ? "bg-[#f3f4f6]" : "bg-[var(--doc-accent)] text-[var(--doc-on-accent)]")}>
           <span>{due.label}</span>
           <span className="tabular">{due.value}</span>
         </div>
@@ -136,7 +136,7 @@ export function DocSection({ s, title, children, boxed }: { s: ResolvedDocStyle;
   return (
     <section className={cn("mt-6", boxed ? "rounded-lg border border-[#e5e7eb] p-3.5" : "border-t border-[#e5e7eb] pt-4")}>
       <DocLabel s={s}>{title}</DocLabel>
-      <div className="mt-1 whitespace-pre-wrap text-[12.5px] text-[#4b5563]">{children}</div>
+      <div className="mt-1 whitespace-pre-wrap text-small text-[#4b5563]">{children}</div>
     </section>
   );
 }
@@ -145,8 +145,8 @@ export function DocFooter({ s }: { s: ResolvedDocStyle }) {
   if (!s.thankYou && !s.footer) return null;
   return (
     <footer className="mt-8 text-center">
-      {s.thankYou && <p className={cn("text-[14px] font-medium", s.layout !== "minimal" && "text-[var(--doc-accent)]")}>{s.thankYou}</p>}
-      {s.footer && <p className="mt-2 whitespace-pre-wrap text-[11.5px] text-[#9ca3af]">{s.footer}</p>}
+      {s.thankYou && <p className={cn("text-body font-medium", s.layout !== "minimal" && "text-[var(--doc-accent)]")}>{s.thankYou}</p>}
+      {s.footer && <p className="mt-2 whitespace-pre-wrap text-caption text-[#9ca3af]">{s.footer}</p>}
     </footer>
   );
 }

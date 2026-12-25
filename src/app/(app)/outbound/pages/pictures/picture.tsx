@@ -23,7 +23,7 @@ export function Picture({ value, onChange, label = "Picture" }: { value: string;
   };
   return (
     <div>
-      <p className="mb-1.5 text-[13px] font-medium">{label}</p>
+      <p className="mb-1.5 text-small font-medium">{label}</p>
       <div className="flex items-center gap-3">
         {value ? (
           <Thumb id={value} className="h-16 w-24 shrink-0 rounded-md border border-border" />

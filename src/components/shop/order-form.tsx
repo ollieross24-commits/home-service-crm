@@ -99,7 +99,7 @@ export function OrderForm({ till, products, items, onItems, onStale, onLeave, or
     );
   };
   const total = (label: string, value: string, strong = false) => (
-    <div className={cn("flex items-baseline justify-between gap-4", strong ? "border-t border-border pt-3 text-[18px] font-semibold" : "text-[15px]")}>
+    <div className={cn("flex items-baseline justify-between gap-4", strong ? "border-t border-border pt-3 text-heading font-semibold" : "text-lead")}>
       <dt className={strong ? undefined : "text-muted-foreground"}>{label}</dt>
       <dd className="tabular-nums">{value}</dd>
     </div>
@@ -112,21 +112,21 @@ export function OrderForm({ till, products, items, onItems, onStale, onLeave, or
           const max = Math.min(MAX_EACH, left ?? MAX_EACH);
           return (
             <li key={key} className="py-4">
-              <div className="flex items-baseline justify-between gap-4 text-[16px]">
+              <div className="flex items-baseline justify-between gap-4 text-title">
                 <p className="min-w-0 font-medium">
                   {p.name}
-                  {words && <span className="block text-[14.5px] font-normal text-muted-foreground">{words}</span>}
+                  {words && <span className="block text-lead font-normal text-muted-foreground">{words}</span>}
                 </p>
                 <p className="shrink-0 text-right tabular-nums">
                   {money(priceCents * (p.every ? 1 : quantity))}
-                  {p.every && <span className="block text-[14px] text-muted-foreground">{repeatWords(p)}</span>}
+                  {p.every && <span className="block text-body text-muted-foreground">{repeatWords(p)}</span>}
                 </p>
               </div>
-              {left !== null && quantity > left && <p className="mt-1 text-[14px] text-danger">{left ? `Only ${left} left` : "Sold out"}</p>}
+              {left !== null && quantity > left && <p className="mt-1 text-body text-danger">{left ? `Only ${left} left` : "Sold out"}</p>}
               <div className={cn("flex items-center gap-4", !p.every && "mt-2.5")}>
                 {!p.every && <Stepper value={quantity} max={max} onChange={(n) => change(key, n)} label={`How many of ${name}`} />}
                 {(wide || rows.length > 1) && p.id !== keep && (
-                  <button type="button" onClick={() => change(key, 0)} className="min-h-11 text-[14.5px] text-muted-foreground underline underline-offset-4 hover:text-foreground" aria-label={`Remove ${name}`}>
+                  <button type="button" onClick={() => change(key, 0)} className="min-h-11 text-lead text-muted-foreground underline underline-offset-4 hover:text-foreground" aria-label={`Remove ${name}`}>
                     Remove
                   </button>
                 )}
@@ -140,7 +140,7 @@ export function OrderForm({ till, products, items, onItems, onStale, onLeave, or
       ))}
       <div>
         {coupon ? (
-          <p className="flex items-baseline justify-between gap-4 text-[15px]">
+          <p className="flex items-baseline justify-between gap-4 text-lead">
             <span>
               Code {coupon.code}: {couponWords(coupon, till.currency)}
               {coupon.productId && sum.discountCents > 0 && ` ${products.find((p) => p.id === coupon.productId)?.name ?? ""}`}
@@ -160,7 +160,7 @@ export function OrderForm({ till, products, items, onItems, onStale, onLeave, or
             </div>
           </Field>
         ) : (
-          <button type="button" className="min-h-11 text-[15px] underline underline-offset-4" onClick={() => setAsking(true)}>
+          <button type="button" className="min-h-11 text-lead underline underline-offset-4" onClick={() => setAsking(true)}>
             I have a code
           </button>
         )}
@@ -172,12 +172,12 @@ export function OrderForm({ till, products, items, onItems, onStale, onLeave, or
         {sum.taxCents > 0 && total("Tax", money(sum.taxCents))}
         {total(later ? "Total today" : "Total", money(sum.totalCents), true)}
       </dl>
-      {later && <p className="text-[15px] leading-relaxed">{laterWords(later, till.currency)}</p>}
+      {later && <p className="text-lead leading-relaxed">{laterWords(later, till.currency)}</p>}
     </section>
   );
 
   return (
-    <form onSubmit={submit} noValidate className={cn("grid gap-8 [&_input]:h-11 [&_input]:text-[16px] [&_label]:text-[14.5px] [&_select]:h-11 [&_select]:text-[16px]", wide && "@3xl:grid-cols-[1.25fr_1fr] @3xl:gap-14")}>
+    <form onSubmit={submit} noValidate className={cn("grid gap-8 [&_input]:h-11 [&_input]:text-title [&_label]:text-lead [&_select]:h-11 [&_select]:text-title", wide && "@3xl:grid-cols-[1.25fr_1fr] @3xl:gap-14")}>
       {summary}
       <div className="space-y-4">
         {!till.open && !preview && <Alert tone="warning">{orgName} isn&apos;t taking card payments here right now. Get in touch to order.</Alert>}
@@ -190,7 +190,7 @@ export function OrderForm({ till, products, items, onItems, onStale, onLeave, or
         </div>
         {ships && (
           <fieldset className="space-y-4 border-t border-border pt-5">
-            <legend className="float-left mb-4 w-full text-[17px] font-semibold">Where should we send it?</legend>
+            <legend className="float-left mb-4 w-full text-heading font-semibold">Where should we send it?</legend>
             <div className="clear-both">{field("line1", "Street address", { required: true, auto: "address-line1" })}</div>
             {field("line2", "Apartment or unit", { auto: "address-line2" })}
             <div className="grid gap-4 @lg:grid-cols-2">
@@ -211,19 +211,19 @@ export function OrderForm({ till, products, items, onItems, onStale, onLeave, or
             Leave this empty <input name="site_url" tabIndex={-1} autoComplete="off" />
           </label>
         </div>
-        <label className="flex items-start gap-2.5 text-[14px] leading-snug">
+        <label className="flex items-start gap-2.5 text-body leading-snug">
           <Checkbox checked={agreed} onCheckedChange={(c) => setAgreed(c === true)} className="mt-0.5" /> Email and text me offers from {orgName}. I can stop any time.
         </label>
         {till.terms && (
-          <div className="border-t border-border pt-4 text-[14px] leading-relaxed text-muted-foreground">
+          <div className="border-t border-border pt-4 text-body leading-relaxed text-muted-foreground">
             <p className="font-medium text-foreground">Refunds and delivery</p>
             <p className="mt-1 whitespace-pre-wrap">{till.terms}</p>
           </div>
         )}
-        <Button type="submit" size="lg" loading={pending} disabled={!ready || !rows.length || (!till.open && (sum.totalCents > 0 || !!later) && !preview)} className="h-12 w-full text-[16px]">
+        <Button type="submit" size="lg" loading={pending} disabled={!ready || !rows.length || (!till.open && (sum.totalCents > 0 || !!later) && !preview)} className="h-12 w-full text-title">
           {sum.totalCents ? `Pay ${money(sum.totalCents)}${later ? " today" : ""}` : later ? "Add your card" : "Place the order"}
         </Button>
-        {(sum.totalCents > 0 || later) && <p className="text-[13.5px] leading-snug text-muted-foreground">You type your card in on Stripe&apos;s page. {orgName} never sees the number.</p>}
+        {(sum.totalCents > 0 || later) && <p className="text-body leading-snug text-muted-foreground">You type your card in on Stripe&apos;s page. {orgName} never sees the number.</p>}
       </div>
     </form>
   );
@@ -236,14 +236,14 @@ function Offer({ product: p, text, currency, onAdd }: { product: FormProduct; te
   const { priceCents, left } = now ?? p;
   return (
     <div className="rounded-md border border-dashed border-border-strong p-4">
-      <p className="text-[15.5px] font-medium">{p.name}</p>
-      {text && <p className="mt-1 text-[14.5px] leading-snug text-muted-foreground">{text}</p>}
+      <p className="text-lead font-medium">{p.name}</p>
+      {text && <p className="mt-1 text-lead leading-snug text-muted-foreground">{text}</p>}
       {now && (
         <div className="mt-3">
           <ChoicePicker product={p} value={now.id} onChange={setChoice} currency={currency} />
         </div>
       )}
-      <Button type="button" variant="secondary" size="lg" className="mt-3 text-[15px]" disabled={left === 0} onClick={() => onAdd(now?.id)}>
+      <Button type="button" variant="secondary" size="lg" className="mt-3 text-lead" disabled={left === 0} onClick={() => onAdd(now?.id)}>
         {left === 0 ? "Sold out" : `Add for ${formatMoney(priceCents, currency)} ${repeatWords(p)}`.trim()}
       </Button>
     </div>
@@ -254,7 +254,7 @@ function Offer({ product: p, text, currency, onAdd }: { product: FormProduct; te
 export function BuyNow(p: { till: FormTill; products: FormProduct[]; productId: string; orgName: string; back: string; uid: string; preview?: boolean }) {
   const main = p.products.find((x) => x.id === p.productId);
   const [items, setItems] = useState<CartItem[]>([]);
-  if (!main || main.left === 0) return <p className="text-[17px] font-semibold">{main ? "Sold out" : "This isn't for sale right now."}</p>;
+  if (!main || main.left === 0) return <p className="text-heading font-semibold">{main ? "Sold out" : "This isn't for sale right now."}</p>;
   // What they picked, or the first one when that's gone after a refresh.
   const mine = items.find((i) => i.id === p.productId);
   const now = main.choices.find((c) => c.id === mine?.choice) ?? firstChoice(main);

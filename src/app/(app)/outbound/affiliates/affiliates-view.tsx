@@ -76,7 +76,7 @@ export function AffiliatesView({ tab, tz, program, choices, people, totals, payo
 
       <nav aria-label="Affiliates" className="flex gap-1 border-b border-border">
         {tabs.map((t) => (
-          <Link key={t.key} href={t.key === "people" ? "/outbound/affiliates" : `/outbound/affiliates?tab=${t.key}`} aria-current={tab === t.key ? "page" : undefined} className={cn("-mb-px border-b-2 px-3 py-2 text-[13.5px]", tab === t.key ? "border-primary font-medium" : "border-transparent text-muted-foreground hover:text-foreground")}>
+          <Link key={t.key} href={t.key === "people" ? "/outbound/affiliates" : `/outbound/affiliates?tab=${t.key}`} aria-current={tab === t.key ? "page" : undefined} className={cn("-mb-px border-b-2 px-3 py-2 text-body", tab === t.key ? "border-primary font-medium" : "border-transparent text-muted-foreground hover:text-foreground")}>
             {t.label} {t.n !== null && <span className="tabular-nums text-muted-foreground">{t.n}</span>}
           </Link>
         ))}
@@ -85,7 +85,7 @@ export function AffiliatesView({ tab, tz, program, choices, people, totals, payo
       {tab === "people" && (
         <>
           {inside.length > 0 && (
-            <p className="text-[14.5px]">
+            <p className="text-lead">
               {totals.due > 0 ? (
                 <>
                   You owe <strong className="font-semibold tabular-nums">{cad(totals.due)}</strong> to {owed} {owed === 1 ? "person" : "people"}.
@@ -104,9 +104,9 @@ export function AffiliatesView({ tab, tz, program, choices, people, totals, payo
                 {asking.map((p) => (
                   <li key={p.id} className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 px-5 py-4">
                     <div className="min-w-0 flex-1 basis-72 space-y-1">
-                      <p className="text-[14.5px] font-medium">{p.name}{p.company && <span className="font-normal text-muted-foreground">, {p.company}</span>}</p>
-                      <p className="break-words text-[13px] text-muted-foreground">{p.email}, <TimeAgo date={p.createdAt} /></p>
-                      {p.pitch && <p className="max-w-prose whitespace-pre-line break-words text-[14px]">{p.pitch}</p>}
+                      <p className="text-lead font-medium">{p.name}{p.company && <span className="font-normal text-muted-foreground">, {p.company}</span>}</p>
+                      <p className="break-words text-small text-muted-foreground">{p.email}, <TimeAgo date={p.createdAt} /></p>
+                      {p.pitch && <p className="max-w-prose whitespace-pre-line break-words text-body">{p.pitch}</p>}
                     </div>
                     <div className="flex gap-2">
                       <Button size="sm" disabled={pending} onClick={() => run(() => setStatusAction(p.id, "active"), () => router.push(`/outbound/affiliates/${p.id}`))}>
@@ -146,7 +146,7 @@ export function AffiliatesView({ tab, tz, program, choices, people, totals, payo
                           {p.name}
                         </Link>{" "}
                         {p.status === "paused" && <Badge tone="neutral">{AFFILIATE_STATUS.paused.label}</Badge>}
-                        <p className="max-w-40 truncate text-[12.5px] sm:max-w-60 text-muted-foreground">{p.company ?? p.email}</p>
+                        <p className="max-w-40 truncate text-small sm:max-w-60 text-muted-foreground">{p.company ?? p.email}</p>
                       </TD>
                       <TD className="text-right tabular-nums max-sm:hidden">{p.visits}</TD>
                       <TD className="text-right tabular-nums max-sm:hidden">{p.people}</TD>
@@ -188,10 +188,10 @@ export function AffiliatesView({ tab, tz, program, choices, people, totals, payo
               {payouts.map((o) => (
                 <li key={o.id} className="flex items-center justify-between gap-4 px-5 py-3">
                   <div className="min-w-0">
-                    <p className="text-[14.5px]">
+                    <p className="text-lead">
                       <Link href={`/outbound/affiliates/${o.affiliateId}`} className="font-medium hover:underline">{o.name}</Link> <span className="tabular-nums">{cad(o.cents)}</span>
                     </p>
-                    <p className="truncate text-[13px] text-muted-foreground">
+                    <p className="truncate text-small text-muted-foreground">
                       {formatInTz(`${o.paidOn}T12:00:00Z`, "UTC", "MMM d, yyyy")}
                       {[o.method, o.reference].filter(Boolean).map((x) => `, ${x}`)}
                     </p>

@@ -105,21 +105,21 @@ export function ReviewsView({ show, tz, link, qr, settings, wall, wallCode, wall
         <Card>
           <CardBody>
             {summary.average === null ? (
-              <p className="text-[13.5px] text-muted-foreground">Your average shows here after the first rating.</p>
+              <p className="text-body text-muted-foreground">Your average shows here after the first rating.</p>
             ) : (
               <>
                 <p className="flex items-center gap-3">
                   <span className="text-[34px] font-semibold leading-none tabular-nums">{summary.average.toFixed(1)}</span>
                   <span>
                     <StarRow rating={Math.round(summary.average)} />
-                    <span className="block text-[12.5px] text-muted-foreground">
+                    <span className="block text-small text-muted-foreground">
                       {summary.total} {summary.total === 1 ? "rating" : "ratings"}
                     </span>
                   </span>
                 </p>
                 <dl className="mt-5 space-y-1.5">
                   {[...summary.by].reverse().map((b) => (
-                    <div key={b.star} className="grid grid-cols-[3.25rem_1fr_1.75rem] items-center gap-2 text-[13px]">
+                    <div key={b.star} className="grid grid-cols-[3.25rem_1fr_1.75rem] items-center gap-2 text-small">
                       <dt>
                         {b.star} {b.star === 1 ? "star" : "stars"}
                       </dt>
@@ -132,11 +132,11 @@ export function ReviewsView({ show, tz, link, qr, settings, wall, wallCode, wall
                 </dl>
               </>
             )}
-            <p className="mt-5 border-t border-border pt-4 text-[13px] text-muted-foreground">
+            <p className="mt-5 border-t border-border pt-4 text-small text-muted-foreground">
               {sent.asked ? `${sent.answered} of ${sent.asked} people asked have answered. ` : "Nobody has been asked yet. "}
               {sent.google > 0 && `${sent.google} went on to Google.`}
             </p>
-            <Link href="/automations" className="mt-2 inline-block text-[13px] text-primary hover:underline">
+            <Link href="/automations" className="mt-2 inline-block text-small text-primary hover:underline">
               Ask automatically after each job
             </Link>
           </CardBody>
@@ -163,7 +163,7 @@ export function ReviewsView({ show, tz, link, qr, settings, wall, wallCode, wall
                 return (
                   <li key={r.id} className="flex flex-wrap items-start gap-x-4 gap-y-2 px-5 py-4">
                     <div className="min-w-0 flex-1 basis-64">
-                      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[14px]">
+                      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-body">
                         {r.customerId ? (
                           <Link href={`/customers/${r.customerId}`} className="font-medium hover:underline">
                             {r.who}
@@ -171,11 +171,11 @@ export function ReviewsView({ show, tz, link, qr, settings, wall, wallCode, wall
                         ) : (
                           <span className="font-medium">{r.who}</span>
                         )}
-                        {r.rating !== null ? <StarRow rating={r.rating} /> : <span className="text-[13px] text-muted-foreground">Asked, no answer yet</span>}
+                        {r.rating !== null ? <StarRow rating={r.rating} /> : <span className="text-small text-muted-foreground">Asked, no answer yet</span>}
                         {low && !r.handledAt && r.wantsContact && <Badge tone="danger">Wants a call</Badge>}
                         {r.wentToGoogle && <Badge tone="success">Went to Google</Badge>}
                       </p>
-                      <p className="text-[12.5px] text-muted-foreground">
+                      <p className="text-small text-muted-foreground">
                         {formatInTz(r.at, tz, "MMM d, h:mm a")}
                         {r.jobNumber && (
                           <>
@@ -183,18 +183,18 @@ export function ReviewsView({ show, tz, link, qr, settings, wall, wallCode, wall
                           </>
                         )}
                       </p>
-                      {r.comment ? <p className="mt-1.5 max-w-prose whitespace-pre-wrap break-words text-[14px]">{r.comment}</p> : low && <p className="mt-1.5 text-[13px] text-muted-foreground">{RATING_WORDS[r.rating!]}. No note left.</p>}
+                      {r.comment ? <p className="mt-1.5 max-w-prose whitespace-pre-wrap break-words text-body">{r.comment}</p> : low && <p className="mt-1.5 text-small text-muted-foreground">{RATING_WORDS[r.rating!]}. No note left.</p>}
                       {r.words && (
                         <div className="mt-2 max-w-prose border-l-2 border-border pl-3">
-                          <p className="whitespace-pre-wrap break-words text-[14px]">{r.words.quote}</p>
-                          <p className="mt-0.5 text-[12.5px] text-muted-foreground">{r.words.name}, who said you can show this</p>
+                          <p className="whitespace-pre-wrap break-words text-body">{r.words.quote}</p>
+                          <p className="mt-0.5 text-small text-muted-foreground">{r.words.name}, who said you can show this</p>
                         </div>
                       )}
-                      {r.contact && <p className="mt-1 text-[13px]">Reach them at {r.contact}</p>}
-                      {r.handledAt && <p className="mt-1 text-[12.5px] text-muted-foreground">Sorted {formatInTz(r.handledAt, tz, "MMM d")}{r.handledBy ? ` by ${r.handledBy}` : ""}</p>}
+                      {r.contact && <p className="mt-1 text-small">Reach them at {r.contact}</p>}
+                      {r.handledAt && <p className="mt-1 text-small text-muted-foreground">Sorted {formatInTz(r.handledAt, tz, "MMM d")}{r.handledBy ? ` by ${r.handledBy}` : ""}</p>}
                     </div>
                     {r.words && (canManage || r.words.shown) && (
-                      <label className="flex items-center gap-2 text-[13px]">
+                      <label className="flex items-center gap-2 text-small">
                         <Switch checked={r.words.shown} disabled={pending || !canManage} onCheckedChange={(show) => run(() => showWordsAction({ id: r.id, show, quoteAt: r.words!.at }))} aria-label={`Show what ${r.words.name} wrote on your website`} /> On your website
                       </label>
                     )}
@@ -274,7 +274,7 @@ function AskDialog({ onClose }: { onClose: () => void }) {
             <CustomerPicker value={who} onChange={setWho} />
           </Field>
           <fieldset>
-            <legend className="mb-1.5 text-[13px] font-medium">Send it by</legend>
+            <legend className="mb-1.5 text-small font-medium">Send it by</legend>
             <div className="flex gap-2">
               {(["sms", "email"] as const).map((c) => (
                 <Button key={c} size="sm" variant={channel === c ? "subtle" : "secondary"} aria-pressed={channel === c} onClick={() => setChannel(c)}>
@@ -282,9 +282,9 @@ function AskDialog({ onClose }: { onClose: () => void }) {
                 </Button>
               ))}
             </div>
-            {missing && <p className="mt-2 text-[13px] text-danger">{`They have no ${channel === "sms" ? "mobile number" : "email address"} saved.`}</p>}
+            {missing && <p className="mt-2 text-small text-danger">{`They have no ${channel === "sms" ? "mobile number" : "email address"} saved.`}</p>}
           </fieldset>
-          <label className="flex items-center gap-2 text-[13.5px]">
+          <label className="flex items-center gap-2 text-body">
             <Checkbox checked={again} onCheckedChange={(c) => setAgain(c === true)} /> Ask even if they were asked in the last 6 months
           </label>
         </DialogBody>
@@ -341,21 +341,21 @@ function WallDialog({ initial, code, link, canSet, onClose }: { initial: Wall; c
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent title="Reviews on your website" description="Customers who give 4 or 5 stars can write a few words for your website. You pick which ones show.">
         <DialogBody>
-          <label className="flex items-start justify-between gap-4 text-[13.5px]">
+          <label className="flex items-start justify-between gap-4 text-body">
             <span>
               <span className="font-medium">Show reviews on my website</span>
-              <span className="block text-[12.5px] text-muted-foreground">Your average of every rating always shows next to them, so visitors get an honest picture.</span>
+              <span className="block text-small text-muted-foreground">Your average of every rating always shows next to them, so visitors get an honest picture.</span>
             </span>
             <Switch checked={v.on} disabled={!canSet || pending} onCheckedChange={(on) => save({ ...v, on })} aria-label="Show reviews on my website" />
           </label>
           {v.on && (
             <>
-              <label className="flex items-center justify-between gap-4 text-[13.5px]">
+              <label className="flex items-center justify-between gap-4 text-body">
                 <span className="font-medium">My website has a dark background</span>
                 <Switch checked={v.dark} disabled={!canSet || pending} onCheckedChange={(dark) => save({ ...v, dark })} aria-label="My website has a dark background" />
               </label>
               <CopyField label="Code for your website" value={code} multiline />
-              <p className="text-[12.5px] leading-5 text-muted-foreground">Paste it where the reviews should be, in your site builder&apos;s custom code box. Reviews you pick later show up by themselves.</p>
+              <p className="text-small leading-5 text-muted-foreground">Paste it where the reviews should be, in your site builder&apos;s custom code box. Reviews you pick later show up by themselves.</p>
               <CopyField label="Or share a link to them" value={link} openable />
             </>
           )}
@@ -377,10 +377,10 @@ function SettingsDialog({ initial, onClose }: { initial: Props["settings"]; onCl
             <Field label="Google review link" htmlFor="rs-url" hint="In your Google Business Profile, choose Ask for reviews and copy the link.">
               <Input id="rs-url" type="url" value={v.googleReviewUrl} onChange={(e) => setV({ ...v, googleReviewUrl: e.target.value })} placeholder="https://g.page/r/…/review" />
             </Field>
-            <label className="flex items-start justify-between gap-4 text-[13.5px]">
+            <label className="flex items-start justify-between gap-4 text-body">
               <span>
                 <span className="font-medium">Ask for stars first</span>
-                <span className="block text-[12.5px] text-muted-foreground">Below 4 stars, they&apos;re asked what went wrong and you get an alert. A small Google link stays on the page for everyone, because Google bans asking only happy customers. Off sends everyone straight to Google.</span>
+                <span className="block text-small text-muted-foreground">Below 4 stars, they&apos;re asked what went wrong and you get an alert. A small Google link stays on the page for everyone, because Google bans asking only happy customers. Off sends everyone straight to Google.</span>
               </span>
               <Switch checked={v.starsFirst} onCheckedChange={(c) => setV({ ...v, starsFirst: c })} aria-label="Ask for stars first" />
             </label>

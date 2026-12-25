@@ -77,9 +77,9 @@ export function ReferralCardsPanel({ customerId, cards, progress, canEdit, canUn
         </div>
         <ul className="divide-y divide-border">
           {cards.map((c) => (
-            <li key={c.id} className="space-y-1 py-2.5 text-[13.5px]">
+            <li key={c.id} className="space-y-1 py-2.5 text-body">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="font-mono text-[13px] font-medium">{c.code}</span>
+                <span className="font-mono text-small font-medium">{c.code}</span>
                 <Badge tone={c.status === "used" ? (c.usedAs === "new" && !c.counted ? "warning" : "success") : c.status === "void" ? "neutral" : "info"}>{c.status === "used" ? (c.usedAs === "new" && !c.counted ? "Used, bill not paid" : "Used") : c.status === "void" ? "Cancelled" : "Available"}</Badge>
                 <span className="ml-auto tabular text-muted-foreground">{formatMoney(c.amountCents, c.currency)}</span>
               </div>
@@ -108,7 +108,7 @@ export function ReferralCardsPanel({ customerId, cards, progress, canEdit, canUn
                         setNoteFor(null);
                       }}
                     >
-                      <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={120} placeholder="Who did they give it to?" className="h-8 min-w-0 flex-1 rounded-md border border-border bg-surface px-2 text-[13px]" aria-label="Who the card was given to" />
+                      <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={120} placeholder="Who did they give it to?" className="h-8 min-w-0 flex-1 rounded-md border border-border bg-surface px-2 text-small" aria-label="Who the card was given to" />
                       <Button size="sm" type="submit">
                         Save
                       </Button>
@@ -131,7 +131,7 @@ export function ReferralCardsPanel({ customerId, cards, progress, canEdit, canUn
                 </div>
               )}
               {c.status === "used" && canUndo && (
-                <button type="button" className="text-[13px] text-danger hover:underline" onClick={() => confirm(`Take ${c.code} back off invoice #${c.invoiceNumber}? The card becomes available again.`) && run(() => undoCardAction(c.id, customerId))}>
+                <button type="button" className="text-small text-danger hover:underline" onClick={() => confirm(`Take ${c.code} back off invoice #${c.invoiceNumber}? The card becomes available again.`) && run(() => undoCardAction(c.id, customerId))}>
                   Undo referral card
                 </button>
               )}
@@ -139,7 +139,7 @@ export function ReferralCardsPanel({ customerId, cards, progress, canEdit, canUn
           ))}
         </ul>
         {!progress.ownUsed && !progress.unlocked && (
-          <p className="flex items-start gap-1.5 text-[13px] text-muted-foreground">
+          <p className="flex items-start gap-1.5 text-small text-muted-foreground">
             <Lock className="mt-0.5 size-3.5 shrink-0" aria-hidden /> Their own card unlocks once {progress.left === 1 ? "one more" : `${progress.left} more`} of these is used by a new customer and that bill is paid in full.{progress.pending > 0 && ` ${progress.pending} used, waiting for the bill to be paid.`}
           </p>
         )}

@@ -29,14 +29,14 @@ export function SavedCard({ saved, canEdit }: { saved: SavedDetail[]; canEdit: b
         }
       />
       {saved.length === 0 ? (
-        <CardBody className="text-[13.5px] text-muted-foreground">Nothing saved yet. Try your offer, your starting price or how fast you answer.</CardBody>
+        <CardBody className="text-body text-muted-foreground">Nothing saved yet. Try your offer, your starting price or how fast you answer.</CardBody>
       ) : (
         <ul className="divide-y divide-border">
           {saved.map((d) => (
-            <li key={d.id} className="flex items-start gap-4 px-5 py-3 text-[13.5px]">
+            <li key={d.id} className="flex items-start gap-4 px-5 py-3 text-body">
               <span className="min-w-0 flex-1">
                 <span className="block font-medium">{d.name}</span>
-                <span className="line-clamp-2 whitespace-pre-wrap break-words text-[13px] text-muted-foreground">{d.value}</span>
+                <span className="line-clamp-2 whitespace-pre-wrap break-words text-small text-muted-foreground">{d.value}</span>
               </span>
               {canEdit && (
                 <Button size="sm" variant="ghost" aria-label={`Edit ${d.name}`} onClick={() => setEdit({ id: d.id, name: d.name, value: d.value })}>

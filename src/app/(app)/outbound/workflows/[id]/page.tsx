@@ -31,7 +31,7 @@ export default async function WorkflowPage({ params, searchParams }: { params: P
   const named = <T extends { id: string; name: string }>(xs: T[]) => xs.map((x) => ({ id: x.id, name: x.name }));
   return (
     <>
-      <Link href="/outbound/workflows" className="mb-2 inline-flex items-center gap-1 text-[13px] text-muted-foreground hover:text-foreground">
+      <Link href="/outbound/workflows" className="mb-2 inline-flex items-center gap-1 text-small text-muted-foreground hover:text-foreground">
         <ChevronLeft className="size-4" /> Workflows
       </Link>
       <Builder

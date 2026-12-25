@@ -48,10 +48,10 @@ export function ApplyCardButton({ invoiceId, currency }: { invoiceId: string; cu
                 <Field label="Card ID" htmlFor="rcode">
                   <Input id="rcode" name="code" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="RC-AB12-CD34" autoCapitalize="characters" autoComplete="off" spellCheck={false} className="font-mono" required />
                 </Field>
-                {looking && <p className="text-[13px] text-muted-foreground">Checking…</p>}
-                {preview && !preview.found && <p className="text-[13px] text-danger">That ID isn&apos;t one of yours. Check it and try again.</p>}
+                {looking && <p className="text-small text-muted-foreground">Checking…</p>}
+                {preview && !preview.found && <p className="text-small text-danger">That ID isn&apos;t one of yours. Check it and try again.</p>}
                 {found && (
-                  <div className="rounded-lg border border-border bg-surface-2 px-3 py-2.5 text-[13.5px]">
+                  <div className="rounded-lg border border-border bg-surface-2 px-3 py-2.5 text-body">
                     <p className="font-medium">
                       {found.code} · {money(found.amountCents)} off
                     </p>

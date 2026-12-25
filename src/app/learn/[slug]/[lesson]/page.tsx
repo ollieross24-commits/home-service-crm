@@ -22,13 +22,13 @@ export default async function PreviewLessonPage({ params }: Props) {
   return (
     <LearnFrame org={p.org}>
       <main className="mx-auto w-full max-w-[1000px] px-5 py-10 sm:px-8 sm:py-14">
-        <Link href={`/learn/${slug}`} className="text-[15px] text-muted-foreground underline underline-offset-4 hover:text-foreground">
+        <Link href={`/learn/${slug}`} className="text-lead text-muted-foreground underline underline-offset-4 hover:text-foreground">
           {p.course.title}
         </Link>
         <LearnTitle className="mb-8 mt-3">{p.lesson.title}</LearnTitle>
         <LessonBody lesson={p.lesson} />
         <div className="mt-12 border-t border-border pt-8">
-          <p className="text-[17px]">{p.lesson.quiz ? "Join to take this lesson's quiz and open the rest." : "Join to open the rest of the lessons."} It&apos;s free.</p>
+          <p className="text-heading">{p.lesson.quiz ? "Join to take this lesson's quiz and open the rest." : "Join to open the rest of the lessons."} It&apos;s free.</p>
           <Link href={`/learn/${slug}`} className={`${buttonVariants({ size: "lg" })} mt-4`}>
             Join the course
           </Link>

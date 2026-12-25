@@ -118,7 +118,7 @@ export function MapPickerDialog({
           </Button>
         </div>
         <div className="flex flex-wrap items-center gap-3 px-5 py-3">
-          <p className="min-w-0 flex-1 text-[13.5px]" aria-live="polite">
+          <p className="min-w-0 flex-1 text-body" aria-live="polite">
             {!point ? (
               <span className="text-muted-foreground">Tap the map where the house is.</span>
             ) : looking ? (

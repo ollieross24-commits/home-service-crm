@@ -101,8 +101,8 @@ export function Board({ month, today, days, tz, posts, due, ideas, any, results,
                   <img src={pictureSrc(p.picture)} alt="" className="size-11 shrink-0 rounded-md object-cover" />
                 )}
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-[14px] font-medium">{p.title}</p>
-                  <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12.5px] text-muted-foreground">
+                  <p className="truncate text-body font-medium">{p.title}</p>
+                  <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-small text-muted-foreground">
                     <Tiles p={p} />
                     <TimeAgo date={p.at!} />
                     {p.trouble && <span className="font-medium text-danger">Didn&apos;t go out by itself</span>}
@@ -120,16 +120,16 @@ export function Board({ month, today, days, tz, posts, due, ideas, any, results,
 
       {!any && canEdit ? (
         <section aria-labelledby="start">
-          <h2 id="start" className="text-[16px] font-semibold">
+          <h2 id="start" className="text-title font-semibold">
             Start with a post that works for local businesses
           </h2>
-          <p className="mb-4 mt-1 text-[13.5px] text-muted-foreground">Each one marks what to fill in. Pick one, or plan several at once.</p>
+          <p className="mb-4 mt-1 text-body text-muted-foreground">Each one marks what to fill in. Pick one, or plan several at once.</p>
           <ul className="grid gap-x-8 gap-y-1 sm:grid-cols-2 lg:grid-cols-3">
             {STARTERS.map((s) => (
               <li key={s.key} className="border-t border-border">
                 <Link href={`/social/new?start=${s.key}`} className="group block py-3">
-                  <span className="block text-[14px] font-medium group-hover:text-primary group-hover:underline group-hover:underline-offset-4">{s.name}</span>
-                  <span className="block text-[13px] text-muted-foreground">{s.about}</span>
+                  <span className="block text-body font-medium group-hover:text-primary group-hover:underline group-hover:underline-offset-4">{s.name}</span>
+                  <span className="block text-small text-muted-foreground">{s.about}</span>
                 </Link>
               </li>
             ))}
@@ -139,7 +139,7 @@ export function Board({ month, today, days, tz, posts, due, ideas, any, results,
         <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_280px]">
           <div className="min-w-0">
             <div className="mb-3 flex items-center gap-1.5">
-              <h2 className="mr-auto text-[16px] font-semibold">{monthName(month)}</h2>
+              <h2 className="mr-auto text-title font-semibold">{monthName(month)}</h2>
               {month !== today.slice(0, 7) && (
                 <Link href="/social" className={buttonVariants({ variant: "ghost", size: "sm" })}>
                   This month
@@ -154,7 +154,7 @@ export function Board({ month, today, days, tz, posts, due, ideas, any, results,
             </div>
 
             <Card className={cn("hidden overflow-hidden md:block", pending && "opacity-70")}>
-              <div className="grid grid-cols-7 border-b border-border text-[12px] font-medium text-muted-foreground">
+              <div className="grid grid-cols-7 border-b border-border text-caption font-medium text-muted-foreground">
                 {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => (
                   <div key={d} className="px-2 py-1.5">
                     {d}
@@ -183,7 +183,7 @@ export function Board({ month, today, days, tz, posts, due, ideas, any, results,
                       className={cn("group/day min-h-28 min-w-0 border-b border-r border-border p-1.5", d.slice(0, 7) !== month && "bg-surface-2/40", over === d && "bg-primary-soft")}
                     >
                       <div className="mb-1 flex h-6 items-center justify-between">
-                        <span className={cn("grid h-5 min-w-5 place-items-center rounded-full px-1 text-[12px] tabular", d === today ? "bg-primary font-semibold text-primary-foreground" : d.slice(0, 7) === month ? "font-medium" : "text-subtle-foreground")}>{Number(d.slice(8))}</span>
+                        <span className={cn("grid h-5 min-w-5 place-items-center rounded-full px-1 text-caption tabular", d === today ? "bg-primary font-semibold text-primary-foreground" : d.slice(0, 7) === month ? "font-medium" : "text-subtle-foreground")}>{Number(d.slice(8))}</span>
                         {open && (
                           <Link href={`/social/new?day=${d}`} aria-label={`New post on ${dayName(d)}`} className="grid size-6 place-items-center rounded text-muted-foreground opacity-0 hover:bg-surface-2 hover:text-foreground focus-visible:opacity-100 group-hover/day:opacity-100">
                             <Plus className="size-3.5" />
@@ -194,10 +194,10 @@ export function Board({ month, today, days, tz, posts, due, ideas, any, results,
                         {mine.map((p) => (
                           <li key={p.id} {...drag(p)}>
                             <Link href={`/social/${p.id}`} className={cn("block rounded-md border border-border bg-surface px-1.5 py-1 hover:border-border-strong", p.done && "bg-surface-2 text-muted-foreground")}>
-                              <span className="flex items-center gap-1 text-[11px] tabular text-muted-foreground">
+                              <span className="flex items-center gap-1 text-micro tabular text-muted-foreground">
                                 {time(p)} <Marks p={p} />
                               </span>
-                              <span className="line-clamp-2 text-[12px] leading-4">{p.title}</span>
+                              <span className="line-clamp-2 text-caption leading-4">{p.title}</span>
                               <span className="mt-1 block">
                                 <Tiles p={p} size={14} />
                               </span>
@@ -212,21 +212,21 @@ export function Board({ month, today, days, tz, posts, due, ideas, any, results,
             </Card>
 
             <div className="md:hidden">
-              {posts.filter((p) => p.day!.startsWith(month)).length === 0 && <p className="border-t border-border py-6 text-[13.5px] text-muted-foreground">Nothing planned in {monthName(month)}.</p>}
+              {posts.filter((p) => p.day!.startsWith(month)).length === 0 && <p className="border-t border-border py-6 text-body text-muted-foreground">Nothing planned in {monthName(month)}.</p>}
               {days
                 .filter((d) => d.startsWith(month) && posts.some((p) => p.day === d))
                 .map((d) => (
                   <section key={d} className="border-t border-border py-3">
-                    <h3 className={cn("mb-1.5 text-[13px] font-medium", d === today ? "text-primary" : "text-muted-foreground")}>{d === today ? "Today" : dayName(d)}</h3>
+                    <h3 className={cn("mb-1.5 text-small font-medium", d === today ? "text-primary" : "text-muted-foreground")}>{d === today ? "Today" : dayName(d)}</h3>
                     <ul className="space-y-1">
                       {posts
                         .filter((p) => p.day === d)
                         .map((p) => (
                           <li key={p.id}>
                             <Link href={`/social/${p.id}`} className={cn("flex min-h-11 items-start gap-3 py-1", p.done && "text-muted-foreground")}>
-                              <span className="w-14 shrink-0 text-[13px] tabular text-muted-foreground">{time(p)}</span>
+                              <span className="w-14 shrink-0 text-small tabular text-muted-foreground">{time(p)}</span>
                               <span className="min-w-0 flex-1">
-                                <span className="block text-[14px]">{p.title}</span>
+                                <span className="block text-body">{p.title}</span>
                                 <span className="mt-1.5 flex items-center gap-2">
                                   <Tiles p={p} /> <Marks p={p} />
                                 </span>
@@ -241,8 +241,8 @@ export function Board({ month, today, days, tz, posts, due, ideas, any, results,
           </div>
 
           <aside aria-labelledby="ideas" className="min-w-0">
-            <h2 id="ideas" className="mb-1 flex h-9 items-center gap-2 text-[16px] font-semibold">
-              Ideas {ideas.length > 0 && <span className="text-[13px] font-normal tabular text-muted-foreground">{ideas.length}</span>}
+            <h2 id="ideas" className="mb-1 flex h-9 items-center gap-2 text-title font-semibold">
+              Ideas {ideas.length > 0 && <span className="text-small font-normal tabular text-muted-foreground">{ideas.length}</span>}
             </h2>
             {ideas.length ? (
               <>
@@ -250,7 +250,7 @@ export function Board({ month, today, days, tz, posts, due, ideas, any, results,
                   {ideas.map((p) => (
                     <li key={p.id} {...drag(p)} className={cn(canEdit && "xl:cursor-grab")}>
                       <Link href={`/social/${p.id}`} className="block py-2.5 hover:text-primary">
-                        <span className="line-clamp-2 text-[13.5px]">{p.title}</span>
+                        <span className="line-clamp-2 text-body">{p.title}</span>
                         {p.networks.length > 0 && (
                           <span className="mt-1.5 block">
                             <Tiles p={p} />
@@ -260,10 +260,10 @@ export function Board({ month, today, days, tz, posts, due, ideas, any, results,
                     </li>
                   ))}
                 </ul>
-                {canEdit && <p className="mt-2 hidden text-[12.5px] text-muted-foreground xl:block">Drag one onto a day to plan it.</p>}
+                {canEdit && <p className="mt-2 hidden text-small text-muted-foreground xl:block">Drag one onto a day to plan it.</p>}
               </>
             ) : (
-              <p className="flex items-start gap-2 border-t border-border pt-3 text-[13px] text-muted-foreground">
+              <p className="flex items-start gap-2 border-t border-border pt-3 text-small text-muted-foreground">
                 <Lightbulb className="mt-0.5 size-4 shrink-0" aria-hidden /> Save a post without a day and it waits here.
               </p>
             )}

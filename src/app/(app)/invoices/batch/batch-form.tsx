@@ -53,7 +53,7 @@ export function BatchForm({ rows }: { rows: Row[] }) {
       ) : (
         <>
           <Card className="overflow-hidden">
-            <label className="flex items-center gap-3 border-b border-border bg-surface-2/60 px-4 py-2.5 text-[13px] font-medium">
+            <label className="flex items-center gap-3 border-b border-border bg-surface-2/60 px-4 py-2.5 text-small font-medium">
               <Checkbox
                 checked={all}
                 onCheckedChange={() =>
@@ -77,17 +77,17 @@ export function BatchForm({ rows }: { rows: Row[] }) {
                       <input type="hidden" name="jobId" value={r.id} />
                     )}
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[14px] font-medium">
+                      <span className="block truncate text-body font-medium">
                         {r.customer}
                       </span>
-                      <span className="block truncate text-[12.5px] text-muted-foreground">
+                      <span className="block truncate text-small text-muted-foreground">
                         Job #{r.number}
                         {r.title ? `, ${r.title}` : ""}
                         {r.done ? `, finished ${r.done}` : ""}
                         {!r.hasEmail && ", no email on file"}
                       </span>
                     </span>
-                    <span className="shrink-0 text-[14px] font-medium tabular">
+                    <span className="shrink-0 text-body font-medium tabular">
                       {formatMoney(r.totalCents)}
                     </span>
                   </label>
@@ -96,7 +96,7 @@ export function BatchForm({ rows }: { rows: Row[] }) {
             </ul>
           </Card>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <label className="flex items-center gap-2 text-[13.5px]">
+            <label className="flex items-center gap-2 text-body">
               <Checkbox name="email" defaultChecked /> Email each customer their
               invoice now
             </label>

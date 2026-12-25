@@ -262,7 +262,7 @@ export function MeasureEditor({ initial, prices, home, canQuote }: { initial: Me
             <ul className="absolute z-[600] mt-1 w-full overflow-hidden rounded-md border border-border bg-surface shadow-lg">
               {places.map((p) => (
                 <li key={`${p.lat},${p.lng}`}>
-                  <button type="button" className="w-full px-3 py-2 text-left text-[13.5px] hover:bg-surface-2" onClick={() => goTo(p)}>
+                  <button type="button" className="w-full px-3 py-2 text-left text-body hover:bg-surface-2" onClick={() => goTo(p)}>
                     {p.label}
                   </button>
                 </li>
@@ -281,7 +281,7 @@ export function MeasureEditor({ initial, prices, home, canQuote }: { initial: Me
                 finish();
                 setTool(t);
               }}
-              className={cn("inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[13px] font-medium transition-colors", tool === t ? "border-primary bg-primary-soft text-primary-soft-foreground" : "border-border bg-surface hover:border-border-strong")}
+              className={cn("inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-small font-medium transition-colors", tool === t ? "border-primary bg-primary-soft text-primary-soft-foreground" : "border-border bg-surface hover:border-border-strong")}
             >
               <span className="size-2.5 rounded-full" style={{ background: RUN_COLOR[t] }} aria-hidden />
               {RUN_SHORT[t]}
@@ -291,7 +291,7 @@ export function MeasureEditor({ initial, prices, home, canQuote }: { initial: Me
         <div className="relative h-[min(65vh,560px)] overflow-hidden rounded-lg border border-border">
           <div ref={mapEl} className="absolute inset-0 z-0" role="application" aria-label="Satellite map for tracing rooflines" data-imagery={imagery ?? ""} />
           <div className="pointer-events-none absolute inset-x-3 bottom-3 z-[500] flex justify-center">
-            <p className="pointer-events-auto flex flex-wrap items-center gap-2 rounded-full bg-background/90 px-3 py-1.5 text-[12.5px] shadow">
+            <p className="pointer-events-auto flex flex-wrap items-center gap-2 rounded-full bg-background/90 px-3 py-1.5 text-small shadow">
               {kind === "trace" && (drawing ? `Tap the next corner of the ${RUN_SHORT[tool].toLowerCase()}. Double-tap or press Done to finish.` : `Tap where the ${RUN_SHORT[tool].toLowerCase()} starts.`)}
               {kind === "arch" && (drawing ? "Now tap the other end of the arch." : "Tap one end of the arch.")}
               {(kind === "height" || kind === "tree" || kind === "count") && `Tap each ${RUN_SHORT[tool].toLowerCase()}; set heights and counts in the list.`}
@@ -313,16 +313,16 @@ export function MeasureEditor({ initial, prices, home, canQuote }: { initial: Me
       <div className="space-y-4">
         <Card>
           <CardBody className="space-y-3">
-            <label className="block text-[13px] font-medium">
+            <label className="block text-small font-medium">
               House
               <Input value={label} onChange={(e) => (setLabel(e.target.value), setDirty(true))} className="mt-1" placeholder="Address or name" />
             </label>
             {lead ? (
-              <p className="text-[13.5px]">
+              <p className="text-body">
                 Lead: <span className="font-medium">{lead.name}</span>
               </p>
             ) : customer ? (
-              <p className="flex items-center gap-2 text-[13.5px]">
+              <p className="flex items-center gap-2 text-body">
                 Customer: <span className="font-medium">{customer.name}</span>
                 <button type="button" className="text-primary hover:underline" onClick={() => (setCustomer(null), setDirty(true))}>
                   Change
@@ -335,9 +335,9 @@ export function MeasureEditor({ initial, prices, home, canQuote }: { initial: Me
                   <ul className="absolute z-10 mt-1 w-full overflow-hidden rounded-md border border-border bg-surface shadow-lg">
                     {cands.map((c) => (
                       <li key={c.id}>
-                        <button type="button" className="w-full px-3 py-2 text-left text-[13.5px] hover:bg-surface-2" onClick={() => (setCustomer({ id: c.id, name: c.name }), setCands([]), setCq(""), setDirty(true))}>
+                        <button type="button" className="w-full px-3 py-2 text-left text-body hover:bg-surface-2" onClick={() => (setCustomer({ id: c.id, name: c.name }), setCands([]), setCq(""), setDirty(true))}>
                           {c.name}
-                          {c.address && <span className="block text-[12px] text-muted-foreground">{c.address}</span>}
+                          {c.address && <span className="block text-caption text-muted-foreground">{c.address}</span>}
                         </button>
                       </li>
                     ))}
@@ -346,14 +346,14 @@ export function MeasureEditor({ initial, prices, home, canQuote }: { initial: Me
               </div>
             )}
             <div className="flex flex-wrap gap-3">
-              <div role="radiogroup" aria-label="Lights" className="inline-flex rounded-md border border-border p-0.5">
+              <div role="radiogroup" aria-label="Lights" className="inline-flex rounded-md bg-surface-2 p-0.5">
                 {(["seasonal", "permanent"] as const).map((p) => (
-                  <button key={p} type="button" role="radio" aria-checked={product === p} onClick={() => (setProduct(p), setDirty(true))} className={cn("rounded px-2.5 py-1 text-[13px] font-medium", product === p ? "bg-primary text-primary-foreground" : "text-muted-foreground")}>
+                  <button key={p} type="button" role="radio" aria-checked={product === p} onClick={() => (setProduct(p), setDirty(true))} className={cn("rounded px-2.5 py-1 text-small font-medium", product === p ? "bg-surface text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>
                     {PRODUCT_LABEL[p]}
                   </button>
                 ))}
               </div>
-              <label className="flex items-center gap-2 text-[13px]">
+              <label className="flex items-center gap-2 text-small">
                 Storeys
                 <select value={storeys} onChange={(e) => (setStoreys(Number(e.target.value)), setDirty(true))} className="rounded-md border border-border bg-surface px-2 py-1">
                   {[1, 2, 3, 4].map((n) => (
@@ -370,7 +370,7 @@ export function MeasureEditor({ initial, prices, home, canQuote }: { initial: Me
           {runs.length > 0 && (
             <ul className="divide-y divide-border">
               {runs.map((r) => (
-                <li key={r.id} className="flex flex-wrap items-center gap-2 px-4 py-2.5 text-[13px]">
+                <li key={r.id} className="flex flex-wrap items-center gap-2 px-4 py-2.5 text-small">
                   <span className="size-2.5 shrink-0 rounded-full" style={{ background: RUN_COLOR[r.type] }} aria-hidden />
                   <span className="min-w-0 flex-1 font-medium">{RUN_LABEL[r.type]}</span>
                   {(r.type === "rake" || r.type === "hip") && (
@@ -413,7 +413,7 @@ export function MeasureEditor({ initial, prices, home, canQuote }: { initial: Me
 
         <Card>
           <CardHeader title="Quote" description={`${quote.feet} ft of lights with the ${prices.wastePct}% waste allowance`} />
-          <CardBody className="space-y-2 text-[13.5px]">
+          <CardBody className="space-y-2 text-body">
             {!priced && quote.lines.length > 0 && (
               <Alert tone="warning">
                 No prices set yet.{" "}
@@ -462,7 +462,7 @@ export function MeasureEditor({ initial, prices, home, canQuote }: { initial: Me
               </Button>
             ))}
         </div>
-        {!customer && !lead && quote.lines.length > 0 && <p className="text-[12.5px] text-muted-foreground">Pick a customer to turn this into a quote.</p>}
+        {!customer && !lead && quote.lines.length > 0 && <p className="text-small text-muted-foreground">Pick a customer to turn this into a quote.</p>}
       </div>
     </div>
   );

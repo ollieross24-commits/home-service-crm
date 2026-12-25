@@ -24,22 +24,22 @@ export function Traffic({ now, before, buckets, days, hasForm }: { now: Counts; 
             const c = change(now[t.key], before[t.key]);
             return (
               <button key={t.key} type="button" aria-pressed={tab === t.key} onClick={() => setTab(t.key)} className={cn("min-w-0 flex-1 border-b-2 px-5 py-4 text-left hover:bg-surface-2/50 sm:max-w-52", tab === t.key ? "border-primary" : "border-transparent")}>
-                <span className={cn("block text-[13px]", tab === t.key ? "text-foreground" : "text-muted-foreground")}>{t.label}</span>
-                <span className="mt-0.5 block text-[24px] font-semibold leading-8 tabular-nums">{now[t.key].toLocaleString("en-CA")}</span>
-                <span className={cn("block text-[12.5px]", c ? (c.up ? "text-success" : "text-danger") : "text-muted-foreground")}>{c ? c.text : now[t.key] === before[t.key] ? "No change" : "None before"}</span>
+                <span className={cn("block text-small", tab === t.key ? "text-foreground" : "text-muted-foreground")}>{t.label}</span>
+                <span className="mt-0.5 block text-figure font-semibold leading-8 tabular-nums">{now[t.key].toLocaleString("en-CA")}</span>
+                <span className={cn("block text-small", c ? (c.up ? "text-success" : "text-danger") : "text-muted-foreground")}>{c ? c.text : now[t.key] === before[t.key] ? "No change" : "None before"}</span>
               </button>
             );
           })}
         </div>
         {hasForm && rate && (
-          <p className="w-full border-t border-border px-5 py-3 text-[13.5px] text-muted-foreground sm:w-auto sm:self-center sm:border-t-0">
+          <p className="w-full border-t border-border px-5 py-3 text-body text-muted-foreground sm:w-auto sm:self-center sm:border-t-0">
             <span className="font-semibold text-foreground">{rate}</span> of visits fill it in
           </p>
         )}
       </div>
       <CardBody>
         {buckets.every((b) => !b[tab]) ? (
-          <p className="grid h-52 place-items-center text-[13.5px] text-muted-foreground">Nothing in the last {days} days.</p>
+          <p className="grid h-52 place-items-center text-body text-muted-foreground">Nothing in the last {days} days.</p>
         ) : (
           <Columns
             key={tab}
@@ -48,7 +48,7 @@ export function Traffic({ now, before, buckets, days, hasForm }: { now: Counts; 
             rows={buckets.map((b) => ({ key: b.key, label: bucketLabel({ from: b.key, to: b.to }, days), short: bucketLabel({ from: b.key, to: b.to }, days, true), value: b[tab], extra: tab === "visits" && hasForm && b.visits ? `${b.filled} filled in` : undefined }))}
           />
         )}
-        <p className="mt-4 text-[13px] text-muted-foreground">A visit is counted each time a person opens the page. Search engines and link previews are left out, and nothing about the person is kept. Changes are against the {days} days before.</p>
+        <p className="mt-4 text-small text-muted-foreground">A visit is counted each time a person opens the page. Search engines and link previews are left out, and nothing about the person is kept. Changes are against the {days} days before.</p>
       </CardBody>
     </Card>
   );

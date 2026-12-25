@@ -271,10 +271,10 @@ export function PlanEditor({
                     aria-hidden
                   />
                   <span>
-                    <span className="block text-[13.5px] font-medium">
+                    <span className="block text-body font-medium">
                       {t.name}
                     </span>
-                    <span className="block text-[12px] text-muted-foreground">
+                    <span className="block text-caption text-muted-foreground">
                       {FREQUENCY_LABEL[t.frequency]} · {t.annualLabel}/yr
                     </span>
                   </span>
@@ -433,7 +433,7 @@ export function PlanEditor({
                   />
                 </Field>
                 {!isTemplate && (
-                  <div role="group" aria-label="Discount type" className="mb-5 inline-flex rounded-lg border border-border p-0.5 text-[13px]">
+                  <div role="group" aria-label="Discount type" className="mb-5 inline-flex rounded-lg border border-border p-0.5 text-small">
                     {(["percent", "amount"] as const).map((t) => (
                       <button
                         key={t}
@@ -465,10 +465,10 @@ export function PlanEditor({
                 </option>
               </Select>
             </Field>
-            <label className="flex items-center justify-between gap-3 text-[13.5px]">
+            <label className="flex items-center justify-between gap-3 text-body">
               <span>
                 <span className="font-medium">Renew automatically</span>
-                <span className="block text-[12.5px] text-muted-foreground">
+                <span className="block text-small text-muted-foreground">
                   Starts a new term at the same price when this one ends.
                 </span>
               </span>
@@ -503,7 +503,7 @@ export function PlanEditor({
       </div>
       <Card className="h-fit xl:sticky xl:top-20">
         <CardHeader title="Summary" />
-        <CardBody className="space-y-3 text-[13.5px]">
+        <CardBody className="space-y-3 text-body">
           {preview.error ? (
             <Alert tone="warning">{preview.error}</Alert>
           ) : (
@@ -524,11 +524,11 @@ export function PlanEditor({
                 v={formatMoney(Math.round(preview.annual))}
               />
               <div>
-                <p className="mb-1 text-[12px] font-medium text-muted-foreground">
+                <p className="mb-1 text-caption font-medium text-muted-foreground">
                   {isTemplate ? "Visit dates" : "Visits and their price"}
                 </p>
                 {!isTemplate && (
-                  <p className="mb-2 text-[12px] text-subtle-foreground">
+                  <p className="mb-2 text-caption text-subtle-foreground">
                     Change a visit's price for a cheaper first clean, or a pricier one. Blank uses {formatMoney(preview.perVisit)}.
                   </p>
                 )}
@@ -544,7 +544,7 @@ export function PlanEditor({
                         {isTemplate ? null : (
                           <span className="flex items-center gap-1.5">
                             {preview.list > (preview.each[i] ?? 0) && (
-                              <span className="tabular text-[11.5px] text-subtle-foreground line-through">{formatMoney(preview.list)}</span>
+                              <span className="tabular text-caption text-subtle-foreground line-through">{formatMoney(preview.list)}</span>
                             )}
                             <Input
                               aria-label={`Price of visit ${i + 1}`}
@@ -573,7 +573,7 @@ export function PlanEditor({
               >
                 Save template
               </Button>
-              <p className="text-[12px] text-subtle-foreground">
+              <p className="text-caption text-subtle-foreground">
                 Visit dates above are an example starting today.
               </p>
             </>
@@ -604,7 +604,7 @@ export function PlanEditor({
               >
                 Save as draft
               </Button>
-              <p className="text-[12px] text-subtle-foreground">
+              <p className="text-caption text-subtle-foreground">
                 Once they sign, the visits go on the schedule and a signed PDF
                 is saved to their files.
               </p>

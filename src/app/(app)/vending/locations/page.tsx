@@ -10,6 +10,7 @@ import { EmptyState, PageHeader } from "@/components/ui/misc";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { formatMoney } from "@/lib/money";
 import { NewSite } from "./new-site";
+import { codeWords } from "@/lib/code-words";
 
 export const metadata: Metadata = { title: "Locations & hosts" };
 
@@ -48,7 +49,7 @@ export default async function LocationsPage() {
                   <TD>{split(s)}</TD>
                   <TD className="text-right tabular">{machines}</TD>
                   <TD>
-                    <Badge tone={s.status === "active" ? "success" : s.status === "prospect" ? "primary" : undefined}>{s.status}</Badge>
+                    <Badge tone={s.status === "active" ? "success" : s.status === "prospect" ? "primary" : undefined}>{codeWords(s.status)}</Badge>
                   </TD>
                 </TR>
               ))}

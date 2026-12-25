@@ -42,7 +42,7 @@ export default async function SnowPage({ searchParams }: { searchParams: Promise
             <Link href={href(shiftIsoDay(date, -1))} className={buttonVariants({ variant: "secondary", size: "icon" })} aria-label="Previous day">
               <ChevronLeft />
             </Link>
-            <span className="px-1 text-[14px] font-medium tabular">{formatInTz(new TZDate(y, m - 1, d, tz), tz, "EEE, MMM d")}</span>
+            <span className="px-1 text-body font-medium tabular">{formatInTz(new TZDate(y, m - 1, d, tz), tz, "EEE, MMM d")}</span>
             <Link href={href(shiftIsoDay(date, 1))} className={buttonVariants({ variant: "secondary", size: "icon" })} aria-label="Next day">
               <ChevronRight />
             </Link>

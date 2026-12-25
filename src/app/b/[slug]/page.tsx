@@ -23,14 +23,14 @@ export default async function BookingPage({ params, searchParams }: Props) {
       <header className="mb-8">
         <div className="mb-5 flex items-center gap-3">
           {f.org.logoUrl && <Image src={f.org.logoUrl} alt="" width={36} height={36} unoptimized className="size-9 rounded-md object-contain" />}
-          <p className="text-[15px] font-medium">{f.org.name}</p>
+          <p className="text-lead font-medium">{f.org.name}</p>
         </div>
         <h1 className="text-[28px] font-semibold leading-tight tracking-tight">{f.type.name}</h1>
-        <p className="mt-1.5 text-[15px] text-muted-foreground">
+        <p className="mt-1.5 text-lead text-muted-foreground">
           {f.type.minutes} minutes, {MEET_HOW[f.type.how as MeetHow].toLowerCase()}{f.type.group && ", with other people"}
         </p>
         <PriceLine price={f.price} className="mt-3" />
-        {f.type.description && <p className="mt-3 max-w-prose whitespace-pre-wrap text-[15px]">{f.type.description}</p>}
+        {f.type.description && <p className="mt-3 max-w-prose whitespace-pre-wrap text-lead">{f.type.description}</p>}
       </header>
       {f.price && !f.price.open ? (
         <CantPay org={f.org} />

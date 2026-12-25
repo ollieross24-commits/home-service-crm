@@ -45,7 +45,7 @@ export function NewCertificateButton() {
               <TextField name="toName" label="For" placeholder="Who it's for (optional)" />
               <TextField name="fromName" label="From" placeholder="Who it's from (optional)" />
               <TextAreaField name="message" label="Message" rows={2} className="sm:col-span-2" placeholder="Happy birthday!" />
-              <label className="flex items-center gap-2 text-[13.5px] sm:col-span-2">
+              <label className="flex items-center gap-2 text-body sm:col-span-2">
                 <Checkbox name="showNames" /> Print the names and message on the certificate
               </label>
               <TextAreaField name="notes" label="Private note" rows={2} className="sm:col-span-2" placeholder="Only you see this" />

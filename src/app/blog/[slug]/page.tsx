@@ -46,9 +46,9 @@ export default async function BlogPage(p: Props) {
       <BlogFrame blog={blog} org={org}>
         <div className={cn(blogWrap, "pb-16 pt-10 @3xl:pb-24 @3xl:pt-16")}>
           <h1 className={cn(h.face, "text-balance text-[34px] leading-[1.08] @3xl:text-[50px]", blog.style.type === "sign" && "text-[44px] leading-none @3xl:text-[64px]")}>{blog.title}</h1>
-          {blog.intro && <p className="mt-4 max-w-[56ch] whitespace-pre-wrap text-[18px] leading-relaxed text-muted-foreground">{blog.intro}</p>}
+          {blog.intro && <p className="mt-4 max-w-[56ch] whitespace-pre-wrap text-heading leading-relaxed text-muted-foreground">{blog.intro}</p>}
           {topics.length > 1 && (
-            <nav aria-label="Topics" className="mt-7 flex flex-wrap gap-x-6 gap-y-1 text-[16px]">
+            <nav aria-label="Topics" className="mt-7 flex flex-wrap gap-x-6 gap-y-1 text-title">
               <Link href={`/blog/${blog.slug}`} aria-current={topic ? undefined : "page"} className={cn(tab, topic ? "text-muted-foreground" : "font-medium underline")}>
                 Everything
               </Link>
@@ -70,9 +70,9 @@ export default async function BlogPage(p: Props) {
             </div>
           )}
           {pages > 1 && (
-            <nav aria-label="More posts" className="mt-8 flex items-center justify-between gap-4 text-[16px]">
+            <nav aria-label="More posts" className="mt-8 flex items-center justify-between gap-4 text-title">
               {page > 1 ? <Link href={at(blog.slug, topic, page - 1)} className="py-2 underline underline-offset-4">Newer posts</Link> : <span />}
-              <span className="text-[14.5px] tabular-nums text-muted-foreground">
+              <span className="text-lead tabular-nums text-muted-foreground">
                 Page {page} of {pages}
               </span>
               {page < pages ? <Link href={at(blog.slug, topic, page + 1)} className="py-2 underline underline-offset-4">Older posts</Link> : <span />}

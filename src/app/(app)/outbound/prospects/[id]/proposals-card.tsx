@@ -22,13 +22,13 @@ export function ProposalsCard({ id, proposals, canEdit }: { id: string; proposal
         }
       />
       {proposals.length === 0 ? (
-        <CardBody className="text-[13.5px] text-muted-foreground">Nothing sent yet.</CardBody>
+        <CardBody className="text-body text-muted-foreground">Nothing sent yet.</CardBody>
       ) : (
         <ul className="divide-y divide-border">
           {proposals.map((p) => (
             <li key={p.id}>
               <Link href={`/outbound/proposals/${p.id}`} className="flex items-center justify-between gap-3 px-5 py-3 hover:bg-surface-2/50">
-                <span className="min-w-0 truncate text-[13.5px] font-medium">{p.title}</span>
+                <span className="min-w-0 truncate text-body font-medium">{p.title}</span>
                 <Badge tone={STATUS_LABEL[p.shown].tone}>{STATUS_LABEL[p.shown].label}</Badge>
               </Link>
             </li>

@@ -33,7 +33,7 @@ export function FilterBar({ views, rules, viewId, lists, owners, fields, tags, c
     else if (next.length) n.set("f", JSON.stringify(next));
     router.replace(`${path}?${n}`);
   };
-  const tab = (on: boolean) => cn("-mb-px inline-flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2 text-[13.5px] font-medium", on ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground");
+  const tab = (on: boolean) => cn("-mb-px inline-flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2 text-body font-medium", on ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground");
 
   return (
     <div className="mb-3">
@@ -85,10 +85,10 @@ export function FilterBar({ views, rules, viewId, lists, owners, fields, tags, c
         </div>
       )}
       {rules.length > 0 && !open && (
-        <p className="px-1 pt-2 text-[12.5px] text-muted-foreground">
+        <p className="px-1 pt-2 text-small text-muted-foreground">
           {rulesText(all, rules)}
           {". "}
-          <Link href={path} className={cn(buttonVariants({ variant: "link" }), "inline text-[12.5px]")}>
+          <Link href={path} className={cn(buttonVariants({ variant: "link" }), "inline text-small")}>
             Clear
           </Link>
         </p>

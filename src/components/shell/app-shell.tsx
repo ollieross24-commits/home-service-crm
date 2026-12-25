@@ -24,7 +24,7 @@ export function AppShell(props: {
       <BizAccent kind={props.switcher.businesses.find((b) => b.id === props.switcher.currentId)?.kind ?? "exterior_cleaning"} />
       <div className="flex min-w-0 flex-1 flex-col">
         {props.trial && (
-          <p className={cn("flex h-7 shrink-0 items-center justify-center gap-1.5 bg-surface-2/60 px-3 text-[12px] text-muted-foreground", props.trial.daysLeft <= 3 && "bg-warning-soft text-foreground")}>
+          <p className={cn("flex h-7 shrink-0 items-center justify-center gap-1.5 bg-surface-2/60 px-3 text-caption text-muted-foreground", props.trial.daysLeft <= 3 && "bg-warning-soft text-foreground")}>
             <span>
               {props.trial.daysLeft} day{props.trial.daysLeft === 1 ? "" : "s"} left in your free trial
             </span>

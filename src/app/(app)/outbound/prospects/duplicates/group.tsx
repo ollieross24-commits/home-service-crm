@@ -27,13 +27,13 @@ export function DuplicateGroup({ why, prospects }: { why: string; prospects: P[]
         {prospects.map((p) => (
           <label key={p.id} className="flex cursor-pointer items-start gap-3 border-b border-border px-5 py-3 last:border-0 hover:bg-surface-2/50">
             <input type="radio" name={prospects[0].id} checked={keep === p.id} onChange={() => setKeep(p.id)} className="mt-1 accent-[var(--primary)]" />
-            <span className="min-w-0 flex-1 text-[13.5px]">
+            <span className="min-w-0 flex-1 text-body">
               <Link href={`/outbound/prospects/${p.id}`} className="font-medium hover:underline">
                 {p.company}
               </Link>
-              <span className="block truncate text-[12.5px] text-muted-foreground">{[p.contactName, p.phone ? formatPhone(p.phone) : null, p.email, p.city].filter(Boolean).join(", ")}</span>
+              <span className="block truncate text-small text-muted-foreground">{[p.contactName, p.phone ? formatPhone(p.phone) : null, p.email, p.city].filter(Boolean).join(", ")}</span>
             </span>
-            <span className="shrink-0 text-[12.5px] text-muted-foreground">
+            <span className="shrink-0 text-small text-muted-foreground">
               {STAGE_INFO[p.stage as Stage]?.label}, {p.attempts} {p.attempts === 1 ? "try" : "tries"}
             </span>
           </label>

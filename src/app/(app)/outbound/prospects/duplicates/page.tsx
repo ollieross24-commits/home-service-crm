@@ -14,7 +14,7 @@ export default async function DuplicatesPage() {
   const groups = await findDuplicates(actor);
   return (
     <>
-      <Link href="/outbound/prospects" className="mb-2 inline-flex items-center gap-1 text-[13px] text-muted-foreground hover:text-foreground">
+      <Link href="/outbound/prospects" className="mb-2 inline-flex items-center gap-1 text-small text-muted-foreground hover:text-foreground">
         <ChevronLeft className="size-4" /> Prospects
       </Link>
       <PageHeader title="Duplicates" description="Prospects that look like the same business. Pick the one to keep: calls, notes, deals and to-dos from the others move onto it." />

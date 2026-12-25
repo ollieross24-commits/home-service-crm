@@ -23,7 +23,7 @@ export function ShopFrame({ shop, org, shopId, children }: { shop: ShopFaceProps
     <>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       {org.logoUrl && <img src={org.logoUrl} alt="" className="size-9 shrink-0 rounded-md bg-white object-contain" />}
-      <span className="truncate text-[16px] font-semibold">{org.name}</span>
+      <span className="truncate text-title font-semibold">{org.name}</span>
     </>
   );
   return (
@@ -42,7 +42,7 @@ export function ShopFrame({ shop, org, shopId, children }: { shop: ShopFaceProps
       </header>
       <main className="flex-1">{children}</main>
       <footer className="border-t border-border">
-        <div className={cn(shopWrap, "flex flex-wrap justify-between gap-x-6 gap-y-2 py-7 text-[14px] text-muted-foreground")}>
+        <div className={cn(shopWrap, "flex flex-wrap justify-between gap-x-6 gap-y-2 py-7 text-body text-muted-foreground")}>
           <span>{org.name}</span>
           {org.phone && (
             <a href={`tel:+1${org.phone}`} className="tabular-nums underline-offset-4 hover:underline">
@@ -70,20 +70,20 @@ export function PriceList({ shop, products, currency }: { shop: ShopFaceProps; p
             pictures && <span aria-hidden className="hidden @3xl:block" />
           )}
           <div className="min-w-0">
-            <h2 className={cn(h.face, "text-balance text-[22px] leading-tight @3xl:text-[26px]", shop.style.type === "sign" && "text-[27px] leading-none @3xl:text-[33px]")}>
+            <h2 className={cn(h.face, "text-balance text-page leading-tight @3xl:text-figure", shop.style.type === "sign" && "text-[27px] leading-none @3xl:text-[33px]")}>
               <Link href={`/shop/${shop.slug}/${p.slug}`} prefetch={false} className="underline-offset-4 after:absolute after:inset-0 group-hover:underline">
                 {p.name}
               </Link>
             </h2>
-            {p.summary && <p className="mt-2 max-w-[56ch] text-[16.5px] leading-relaxed text-muted-foreground">{p.summary}</p>}
+            {p.summary && <p className="mt-2 max-w-[56ch] text-title leading-relaxed text-muted-foreground">{p.summary}</p>}
           </div>
           <div className="text-right">
-            <p className={cn("text-[20px] font-semibold tabular-nums leading-tight @3xl:text-[24px]", p.left === 0 && "text-muted-foreground")}>
-              {pricesDiffer(p) && <span className="text-[15px] font-normal text-muted-foreground">From </span>}
+            <p className={cn("text-page font-semibold tabular-nums leading-tight @3xl:text-figure", p.left === 0 && "text-muted-foreground")}>
+              {pricesDiffer(p) && <span className="text-lead font-normal text-muted-foreground">From </span>}
               {formatMoney(p.priceCents, currency)}
             </p>
-            {p.every && <p className="mt-0.5 text-[14.5px] text-muted-foreground">{repeatWords(p)}</p>}
-            {p.left === 0 && <p className="mt-1 text-[14.5px] text-muted-foreground">Sold out</p>}
+            {p.every && <p className="mt-0.5 text-lead text-muted-foreground">{repeatWords(p)}</p>}
+            {p.left === 0 && <p className="mt-1 text-lead text-muted-foreground">Sold out</p>}
           </div>
         </li>
       ))}
@@ -101,7 +101,7 @@ export function ProductView({ shop, org, till, product: p, listed, preview }: { 
       <div className={cn(shopWrap, "grid gap-x-14 gap-y-9 pb-16 pt-8 @3xl:pb-24 @3xl:pt-14", aside ? "@3xl:grid-cols-[1.35fr_1fr]" : "max-w-[640px]")}>
         <div className={cn(aside && "@3xl:sticky @3xl:top-8 @3xl:order-2 @3xl:self-start")}>
           <h1 className={cn(h.face, "text-balance text-[32px] leading-[1.1] @3xl:text-[42px]", shop.style.type === "sign" && "text-[42px] leading-none @3xl:text-[56px]")}>{p.name}</h1>
-          {p.summary && <p className="mt-3 text-[17.5px] leading-relaxed text-muted-foreground">{p.summary}</p>}
+          {p.summary && <p className="mt-3 text-heading leading-relaxed text-muted-foreground">{p.summary}</p>}
           <ProductBuy till={till} slug={shop.slug} product={p} browse={listed} preview={preview} />
         </div>
         {(aside || till.terms) && (
@@ -111,8 +111,8 @@ export function ProductView({ shop, org, till, product: p, listed, preview }: { 
             {p.body && <RichText body={p.body} />}
             {till.terms && (
               <section className="border-t border-border pt-6">
-                <h2 className="text-[17px] font-semibold">Refunds and delivery</h2>
-                <p className="mt-2 max-w-[62ch] whitespace-pre-wrap text-[16px] leading-relaxed text-muted-foreground">{till.terms}</p>
+                <h2 className="text-heading font-semibold">Refunds and delivery</h2>
+                <p className="mt-2 max-w-[62ch] whitespace-pre-wrap text-title leading-relaxed text-muted-foreground">{till.terms}</p>
               </section>
             )}
           </div>

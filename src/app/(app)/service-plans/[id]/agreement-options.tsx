@@ -31,7 +31,7 @@ export function AgreementOptions({
     });
   const group = (g: "scope" | "terms", title: string) => (
     <div>
-      <p className="mb-1.5 text-[12px] font-medium text-muted-foreground">{title}</p>
+      <p className="mb-1.5 text-caption font-medium text-muted-foreground">{title}</p>
       <div className="flex flex-wrap gap-2">
         {AGREEMENT_OPTIONS.filter((o) => o.group === g).map((o) => (
           <button
@@ -41,7 +41,7 @@ export function AgreementOptions({
             aria-pressed={on[o.key]}
             title={o.hint}
             onClick={() => setOn((s) => ({ ...s, [o.key]: !s[o.key] }))}
-            className="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-[13px] font-medium text-muted-foreground hover:border-primary/50 disabled:opacity-60 aria-pressed:border-primary aria-pressed:bg-primary-soft aria-pressed:text-foreground"
+            className="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-small font-medium text-muted-foreground hover:border-primary/50 disabled:opacity-60 aria-pressed:border-primary aria-pressed:bg-primary-soft aria-pressed:text-foreground"
           >
             <Check className={`size-3.5 ${on[o.key] ? "text-primary" : "opacity-0"}`} aria-hidden />
             {o.label}
@@ -65,7 +65,7 @@ export function AgreementOptions({
               Save
             </Button>
             {hasSentAgreement && (
-              <p className="text-[12.5px] text-muted-foreground">
+              <p className="text-small text-muted-foreground">
                 The agreement already sent will be withdrawn. Send it again after saving.
               </p>
             )}

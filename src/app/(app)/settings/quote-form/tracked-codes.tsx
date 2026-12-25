@@ -63,14 +63,14 @@ export function TrackedCodes({ codes, canManage, slug }: { codes: TrackedCode[];
             <li key={c.id} className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center">
               <div className="size-24 shrink-0 rounded-lg border border-border bg-white p-1.5" role="img" aria-label={`QR code for ${c.name}`} dangerouslySetInnerHTML={{ __html: c.svg }} />
               <div className="min-w-0 flex-1">
-                <p className="text-[15px] font-semibold">{c.name}</p>
-                {c.offer && <p className="text-[13px] text-muted-foreground">Offer: {c.offer}</p>}
-                <p className="mt-0.5 truncate text-[12.5px] text-subtle-foreground">{c.url}</p>
+                <p className="text-lead font-semibold">{c.name}</p>
+                {c.offer && <p className="text-small text-muted-foreground">Offer: {c.offer}</p>}
+                <p className="mt-0.5 truncate text-small text-subtle-foreground">{c.url}</p>
                 <div className="mt-2 flex flex-wrap gap-2">
-                  <a href={c.png} download={`${slug}-${c.code}.png`} className="inline-flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1 text-[12.5px] font-medium hover:bg-surface-2">
+                  <a href={c.png} download={`${slug}-${c.code}.png`} className="inline-flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1 text-small font-medium hover:bg-surface-2">
                     <Download className="size-3.5" aria-hidden /> PNG
                   </a>
-                  <a href={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(c.svg)}`} download={`${slug}-${c.code}.svg`} className="inline-flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1 text-[12.5px] font-medium hover:bg-surface-2">
+                  <a href={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(c.svg)}`} download={`${slug}-${c.code}.svg`} className="inline-flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1 text-small font-medium hover:bg-surface-2">
                     <Download className="size-3.5" aria-hidden /> SVG for print
                   </a>
                   {canManage && (
@@ -97,8 +97,8 @@ export function TrackedCodes({ codes, canManage, slug }: { codes: TrackedCode[];
 function Num({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <dd className="text-[18px] font-semibold tabular">{value}</dd>
-      <dt className="text-[11.5px] text-muted-foreground">{label}</dt>
+      <dd className="text-heading font-semibold tabular">{value}</dd>
+      <dt className="text-caption text-muted-foreground">{label}</dt>
     </div>
   );
 }

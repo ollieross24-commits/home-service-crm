@@ -43,7 +43,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
   const tab = (v: string, label: string) => {
     const p = new URLSearchParams(Object.entries({ ...sp, new: undefined, view: v }).filter(([, x]) => x) as [string, string][]);
     return (
-      <Link href={`/leads?${p}`} className={cn("rounded px-3 py-1.5 text-[13px] font-medium", view === v ? "bg-surface shadow-sm" : "text-muted-foreground hover:text-foreground")}>
+      <Link href={`/leads?${p}`} className={cn("rounded px-3 py-1.5 text-small font-medium", view === v ? "bg-surface shadow-sm" : "text-muted-foreground hover:text-foreground")}>
         {label}
       </Link>
     );

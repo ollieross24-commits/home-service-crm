@@ -12,7 +12,7 @@ import { PageHeader } from "@/components/ui/misc";
 import { Badge } from "@/components/ui/badge";
 import { centsToInput } from "@/lib/money";
 import { fmtTz } from "@/lib/tz-input";
-import { todayIso } from "@/lib/dates";
+import { todayIso, formatDayRange } from "@/lib/dates";
 import { KIND_LABEL, STATUS_LABEL, STATUS_TONE } from "../labels";
 import { MachineDetail } from "./machine-detail";
 
@@ -57,7 +57,7 @@ export default async function MachinePage({ params, searchParams }: { params: Pr
         buyers={buyers.map((c) => ({ id: c.id, name: c.displayName }))}
         slots={d.slots.map((s) => ({ id: s.s.id, code: s.s.code, productId: s.s.productId, productName: s.productName, capacity: s.s.capacity, level: s.s.currentLevel, price: s.s.priceCents != null ? centsToInput(s.s.priceCents) : "", effectivePriceCents: s.s.priceCents ?? s.defaultPrice ?? 0 }))}
         visits={d.visits.map((v) => ({ id: v.id, at: fmtTz(v.visitedAt, tz, "MMM d, h:mm a"), unitsSold: v.unitsSold, expectedCents: v.expectedSalesCents, cashCents: v.cashCollectedCents, notes: v.notes }))}
-        revenue={revenue.map((r) => ({ id: r.id, channel: r.channel, period: `${r.periodStart} – ${r.periodEnd}`, grossCents: r.grossCents, feesCents: r.feesCents, transactions: r.transactions, unitsLost: r.unitsLost, source: r.source }))}
+        revenue={revenue.map((r) => ({ id: r.id, channel: r.channel, period: formatDayRange(r.periodStart, r.periodEnd), grossCents: r.grossCents, feesCents: r.feesCents, transactions: r.transactions, unitsLost: r.unitsLost, source: r.source }))}
         reports={d.reports.map((r) => ({ id: r.id, kind: r.kind, slotCode: r.slotCode, message: r.message, status: r.status, resolution: r.resolution, refund: r.refundRequested, at: fmtTz(r.createdAt, tz, "MMM d, h:mm a") }))}
       />
     </>

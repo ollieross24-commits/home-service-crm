@@ -27,7 +27,7 @@ export function ReportForm({ token, kiosk, products, phone }: { token: string; k
       <Card>
         <CardBody className="py-8 text-center">
           <CheckCircle2 className="mx-auto size-10 text-success" />
-          <h2 className="mt-3 text-lg font-semibold">Thanks — we&apos;re on it.</h2>
+          <h2 className="mt-3 text-lg font-semibold">Thanks, we&apos;re on it</h2>
           <p className="mt-1 text-muted-foreground">If you asked for a refund, we&apos;ll contact you.</p>
         </CardBody>
       </Card>
@@ -42,10 +42,10 @@ export function ReportForm({ token, kiosk, products, phone }: { token: string; k
             <input type="text" name="website" tabIndex={-1} autoComplete="off" />
           </div>
           <fieldset>
-            <legend className="mb-1.5 text-[14px] font-medium">What happened?</legend>
+            <legend className="mb-1.5 text-body font-medium">What happened?</legend>
             <div className="space-y-1.5">
               {KINDS.filter(([, , k]) => kiosk || !k).map(([k, label]) => (
-                <label key={k} className="flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-[14px] has-[:checked]:border-primary has-[:checked]:bg-primary-soft/40">
+                <label key={k} className="flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-body has-[:checked]:border-primary has-[:checked]:bg-primary-soft/40">
                   <input type="radio" name="kind" value={k} checked={kind === k} onChange={() => setKind(k)} className="accent-[var(--primary)]" /> {label}
                 </label>
               ))}
@@ -64,7 +64,7 @@ export function ReportForm({ token, kiosk, products, phone }: { token: string; k
           <TextAreaField name="message" label="Details (optional)" rows={2} />
           {money && (
             <>
-              <label className="flex items-center gap-2 text-[14px]">
+              <label className="flex items-center gap-2 text-body">
                 <input type="checkbox" name="refundRequested" className="size-4 accent-[var(--primary)]" /> I&apos;d like a refund
               </label>
               <TextField name="amount" label="Amount lost ($)" inputMode="decimal" />
@@ -79,7 +79,7 @@ export function ReportForm({ token, kiosk, products, phone }: { token: string; k
             Send
           </SubmitButton>
           {phone && (
-            <p className="text-center text-[13px] text-muted-foreground">
+            <p className="text-center text-small text-muted-foreground">
               Urgent?{" "}
               <a href={`tel:${phone}`} className="inline-flex items-center gap-1 text-primary">
                 <Phone className="size-3.5" /> {formatPhone(phone)}

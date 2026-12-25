@@ -55,7 +55,7 @@ export function ClientPageCard({ who, page, templates, extras, tz, canEdit }: { 
           ) : undefined
         }
       />
-      <CardBody className="space-y-3 text-[13.5px]">
+      <CardBody className="space-y-3 text-body">
         {page.off ? (
           <p className="text-muted-foreground">It&apos;s off. Their link only shows how to reach you.</p>
         ) : (

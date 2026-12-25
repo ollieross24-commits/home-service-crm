@@ -145,8 +145,8 @@ export function ChatWindow({ chat, page }: { chat: Chat; page: string | null }) 
     <main className="mx-auto flex h-dvh max-w-lg flex-col bg-surface">
       <header className="flex items-center gap-3 px-4 py-3.5" style={fill}>
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-[16px] font-semibold">{chat.title}</h1>
-          <p className="truncate text-[13px] opacity-90">{chat.name}</p>
+          <h1 className="truncate text-title font-semibold">{chat.title}</h1>
+          <p className="truncate text-small opacity-90">{chat.name}</p>
         </div>
         {framed && (
           <button type="button" onClick={() => tell("close")} aria-label="Close chat" className="-mr-1.5 grid size-10 place-items-center rounded-md outline-offset-[-2px] focus-visible:outline-2 focus-visible:outline-current">
@@ -156,17 +156,17 @@ export function ChatWindow({ chat, page }: { chat: Chat; page: string | null }) 
       </header>
 
       <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto px-4 py-4" role={key ? "log" : undefined} aria-label={key ? "Messages" : undefined}>
-        <p className="w-fit max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-bl-sm bg-surface-2 px-3.5 py-2 text-[14.5px]">{chat.hello}</p>
+        <p className="w-fit max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-bl-sm bg-surface-2 px-3.5 py-2 text-lead">{chat.hello}</p>
         {key &&
           lines?.map((l) => (
             <div key={l.id} className={l.mine ? "flex justify-end" : undefined}>
-              <p className={`w-fit max-w-[85%] whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2 text-[14.5px] ${l.mine ? "rounded-br-sm" : "rounded-bl-sm bg-surface-2"}`} style={l.mine ? fill : undefined}>
+              <p className={`w-fit max-w-[85%] whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2 text-lead ${l.mine ? "rounded-br-sm" : "rounded-bl-sm bg-surface-2"}`} style={l.mine ? fill : undefined}>
                 <span className="sr-only">{l.mine ? "You: " : `${chat.name}: `}</span>
                 {l.body}
               </p>
             </div>
           ))}
-        {key && lines && !lines.some((l) => !l.mine) && <p className="text-[13px] text-muted-foreground">Sent. The answer will show up here, so keep this page open or come back to it later.</p>}
+        {key && lines && !lines.some((l) => !l.mine) && <p className="text-small text-muted-foreground">Sent. The answer will show up here, so keep this page open or come back to it later.</p>}
         {ready && !key && (
           <form onSubmit={start} noValidate onChange={(e) => { const n = (e.target as unknown as HTMLInputElement).name; if (errs[n]) setErrs((x) => ({ ...x, [n]: undefined })); }} className="space-y-3 pb-[env(safe-area-inset-bottom)] pt-2">
             <Field label="Your name" error={errs.name}>
@@ -176,7 +176,7 @@ export function ChatWindow({ chat, page }: { chat: Chat; page: string | null }) 
               <Input name="contact" value={contact} onChange={(e) => setContact(e.target.value)} autoComplete="off" maxLength={200} />
             </Field>
             {isPhone(contact) && (
-              <label className="flex items-start gap-2 text-[13.5px]">
+              <label className="flex items-start gap-2 text-body">
                 <Checkbox checked={textOk} onCheckedChange={(v) => setTextOk(v === true)} className="mt-0.5" />
                 Text me the answer if I&apos;ve left. Reply STOP any time.
               </label>
@@ -193,7 +193,7 @@ export function ChatWindow({ chat, page }: { chat: Chat; page: string | null }) 
         <div ref={end} />
       </div>
 
-      {msg && <p role="alert" className="mx-4 mb-2 rounded-md bg-danger-soft px-3 py-2 text-[13.5px] text-danger">{msg}</p>}
+      {msg && <p role="alert" className="mx-4 mb-2 rounded-md bg-danger-soft px-3 py-2 text-body text-danger">{msg}</p>}
       {ready && key ? (
         <form onSubmit={say} className="flex items-end gap-2 border-t border-border p-3 pb-[max(12px,env(safe-area-inset-bottom))]">
           <Textarea

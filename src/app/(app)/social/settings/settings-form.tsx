@@ -65,7 +65,7 @@ export function SocialSettingsForm({ networks, pages, hook, canConnect }: Props)
             description="Optional. Without it you get a reminder and post by hand."
             actions={hook ? <Badge tone="success">{hook.service} connected</Badge> : <Badge>Off</Badge>}
           />
-          <CardBody className="space-y-5 text-[13.5px]">
+          <CardBody className="space-y-5 text-body">
             <p className="max-w-[68ch] text-muted-foreground">
               Facebook, Instagram and the others only let approved apps post for you. Make and Zapier are approved, so Squall hands them the post and they put it on your page. Make has a free plan. Zapier&apos;s webhooks need a paid one.
             </p>
@@ -77,10 +77,10 @@ export function SocialSettingsForm({ networks, pages, hook, canConnect }: Props)
             </ol>
             <details className="max-w-[68ch]">
               <summary className="cursor-pointer font-medium">What each post contains</summary>
-              <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-[13px]">
+              <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-small">
                 {FIELDS.map(([k, what]) => (
                   <div key={k} className="contents">
-                    <dt className="font-mono text-[12.5px]">{k}</dt>
+                    <dt className="font-mono text-small">{k}</dt>
                     <dd className="text-muted-foreground">{what}</dd>
                   </div>
                 ))}
@@ -92,7 +92,7 @@ export function SocialSettingsForm({ networks, pages, hook, canConnect }: Props)
                   <Input type="url" autoComplete="off" spellCheck={false} value={address} onChange={(e) => setAddress(e.target.value)} placeholder={hook ? "••••••••••••" : "https://hook.us1.make.com/..."} />
                 </Field>
                 <div>
-                  <p className="mb-2 text-[13px] font-medium">Pages it posts to</p>
+                  <p className="mb-2 text-small font-medium">Pages it posts to</p>
                   <NetPicker value={auto} onChange={setAuto} />
                 </div>
                 <div className="flex flex-wrap gap-2">

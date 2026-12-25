@@ -31,11 +31,11 @@ export default async function ShopPage({ params }: Props) {
       <ShopFrame shop={shop} org={org} shopId={till.shopId}>
         <div className={cn(shopWrap, "pb-16 pt-10 @3xl:pb-24 @3xl:pt-16")}>
           <h1 className={cn(h.face, "text-balance text-[34px] leading-[1.08] @3xl:text-[50px]", shop.style.type === "sign" && "text-[44px] leading-none @3xl:text-[64px]")}>{shop.title}</h1>
-          {shop.intro && <p className="mt-4 max-w-[56ch] whitespace-pre-wrap text-[18px] leading-relaxed text-muted-foreground">{shop.intro}</p>}
+          {shop.intro && <p className="mt-4 max-w-[56ch] whitespace-pre-wrap text-heading leading-relaxed text-muted-foreground">{shop.intro}</p>}
           <div className="mt-9 @3xl:mt-12">
             <PriceList shop={shop} products={products} currency={till.currency} />
           </div>
-          {products.some((p) => p.taxBps) && <p className="mt-4 text-[14.5px] text-muted-foreground">Prices are before tax.</p>}
+          {products.some((p) => p.taxBps) && <p className="mt-4 text-lead text-muted-foreground">Prices are before tax.</p>}
         </div>
       </ShopFrame>
     </div>

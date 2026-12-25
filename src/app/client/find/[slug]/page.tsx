@@ -25,7 +25,7 @@ export default async function FindClientPage({ params }: Props) {
           <AskAgain slug={org.slug} name={org.name} />
         </div>
         <div className="mt-10 border-t border-border pt-5">
-          <p className="text-[15px] text-muted-foreground">Can&apos;t find it? Get in touch:</p>
+          <p className="text-lead text-muted-foreground">Can&apos;t find it? Get in touch:</p>
           <Reach org={org} />
         </div>
       </div>

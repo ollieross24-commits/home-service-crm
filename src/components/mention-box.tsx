@@ -65,7 +65,7 @@ export function MentionBox({ team, under, onChange, onKeyDown, onBlur, className
           {shown.map((m, i) => (
             // Pressing keeps the cursor in the box, so the list is still there when the finger or mouse comes up.
             // A mouse that just happens to lie where the list opens doesn't choose anybody.
-            <li key={m.userId} id={`${list}-${i}`} role="option" aria-selected={i === at} onPointerDown={(e) => e.preventDefault()} onMouseDown={(e) => e.preventDefault()} onClick={() => pick(m)} onPointerMove={(e) => void ((e.movementX || e.movementY) && setOn(i))} className={cn("flex min-h-10 cursor-pointer items-center gap-2.5 rounded-md px-2 text-[14px]", i === at && "bg-surface-2")}>
+            <li key={m.userId} id={`${list}-${i}`} role="option" aria-selected={i === at} onPointerDown={(e) => e.preventDefault()} onMouseDown={(e) => e.preventDefault()} onClick={() => pick(m)} onPointerMove={(e) => void ((e.movementX || e.movementY) && setOn(i))} className={cn("flex min-h-10 cursor-pointer items-center gap-2.5 rounded-md px-2 text-body", i === at && "bg-surface-2")}>
               <Avatar name={m.name} size={24} />
               <span className="min-w-0 truncate">{m.name}</span>
             </li>

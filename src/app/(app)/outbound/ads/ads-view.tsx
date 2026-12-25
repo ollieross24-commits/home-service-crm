@@ -43,7 +43,7 @@ export function AdsView(p: Props) {
   const cell = (x: { n: number; cents: number }) => (
     <>
       {x.n.toLocaleString("en-CA")}
-      {x.cents > 0 && <span className="block text-[12.5px] text-muted-foreground">{formatMoney(x.cents, p.currency, { showCents: false })}</span>}
+      {x.cents > 0 && <span className="block text-small text-muted-foreground">{formatMoney(x.cents, p.currency, { showCents: false })}</span>}
     </>
   );
   const none = GOALS.every((g) => !p.google[g].n && !p.meta[g].n);
@@ -84,7 +84,7 @@ export function AdsView(p: Props) {
                 <TR key={g}>
                   <TD className="align-top font-medium">
                     {GOAL_INFO[g].label}
-                    {!p.goals[g].on && <span className="block text-[12.5px] font-normal text-muted-foreground">Not sent back</span>}
+                    {!p.goals[g].on && <span className="block text-small font-normal text-muted-foreground">Not sent back</span>}
                   </TD>
                   <TD className="text-right align-top tabular-nums">{cell(p.google[g])}</TD>
                   <TD className="text-right align-top tabular-nums">{cell(p.meta[g])}</TD>
@@ -93,7 +93,7 @@ export function AdsView(p: Props) {
             </TBody>
           </Table>
         )}
-        <CardBody className="border-t border-border text-[12.5px] text-muted-foreground">
+        <CardBody className="border-t border-border text-small text-muted-foreground">
           Counts up to 90 days after the tap. Facebook and Instagram mark ordinary posts the same way as ads, so those are in here too. A form inside another website only counts when it opens as a pop-up.
         </CardBody>
       </Card>
@@ -101,7 +101,7 @@ export function AdsView(p: Props) {
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader title="Google Ads" actions={p.lastAt ? <Badge tone="success">Picking it up</Badge> : <Badge tone="neutral">Not set up</Badge>} />
-          <CardBody className="space-y-3 text-[13.5px]">
+          <CardBody className="space-y-3 text-body">
             <p className="text-muted-foreground">Google picks up a private file from Squall every day. It holds the ad tap, what came of it and what it was worth. No names, emails or phone numbers.</p>
             {p.lastAt && <p>Last picked up {formatInTz(p.lastAt, p.tz, "MMM d, h:mm a")}.</p>}
             {p.canSetUp && (
@@ -138,7 +138,7 @@ export function AdsView(p: Props) {
               </>
             }
           />
-          <CardBody className="space-y-3 text-[13.5px]">
+          <CardBody className="space-y-3 text-body">
             <p className="text-muted-foreground">Squall sends each result to Meta a few minutes after it happens. Meta gets the tap, the page, the kind of browser and what it was worth. No names, emails or phone numbers.</p>
             {p.problem && <Alert tone="warning" title="The last ones didn't go">{p.problem}</Alert>}
             {p.canSetUp && (
@@ -172,9 +172,9 @@ export function AdsView(p: Props) {
                   return (
                     <li key={g} className="py-3 first:pt-0">
                       <label className="flex items-center justify-between gap-4">
-                        <span className="text-[13.5px] font-medium">
+                        <span className="text-body font-medium">
                           {GOAL_INFO[g].label}
-                          <span className="block text-[12.5px] font-normal text-muted-foreground">{GOAL_INFO[g].what}</span>
+                          <span className="block text-small font-normal text-muted-foreground">{GOAL_INFO[g].what}</span>
                         </span>
                         {/* A name left empty isn't checked once it's off, because nobody can see it there. */}
                         <Switch checked={x.on} onCheckedChange={(on) => set({ on, name: x.name.trim() || GOAL_INFO[g].name })} aria-label={GOAL_INFO[g].label} />
@@ -220,14 +220,14 @@ export function AdsView(p: Props) {
                   </Field>
                 ))}
               </div>
-              <ol className="list-decimal space-y-2 pl-5 text-[13.5px] leading-6">
+              <ol className="list-decimal space-y-2 pl-5 text-body leading-6">
                 <li>In Google Ads, check that auto-tagging is on in your account settings. Without it there is no tap to report on.</li>
                 <li>Open Goals, then Summary, and add a conversion action. Choose Import, then CRMs, files, or other data sources.</li>
                 <li>Connect a new data source and pick HTTPS. Paste the address, user name and password.</li>
                 <li>Add a filter so Conversion Name is one of yours, like {p.goals.won.name}. Match the columns by their names.</li>
                 <li>Do the same for each result you want Google to count.</li>
               </ol>
-              <p className="text-[12.5px] text-muted-foreground">Google moves these buttons around now and then. The file always holds the last 90 days, and Google skips what it already has. Say in your privacy policy that you do this, and make a new password when somebody who had it leaves.</p>
+              <p className="text-small text-muted-foreground">Google moves these buttons around now and then. The file always holds the last 90 days, and Google skips what it already has. Say in your privacy policy that you do this, and make a new password when somebody who had it leaves.</p>
             </DialogBody>
           )}
           <DialogFooter className="justify-between">
@@ -254,8 +254,8 @@ export function AdsView(p: Props) {
               <Field label="Access token" htmlFor="ad-token" required={!p.connected} hint={p.connected ? "Leave empty to keep the one you have." : "Open the dataset, then Settings, and look for Generate access token under Conversions API."}>
                 <Input id="ad-token" type="password" autoComplete="off" value={meta.token} onChange={(e) => setMeta((m) => ({ ...m, token: e.target.value.trim() }))} maxLength={1000} />
               </Field>
-              <p className="text-[12.5px] text-muted-foreground">Meta wants your privacy policy to say that you share what people do on your pages with it.</p>
-              {p.pixels && <p className="text-[12.5px] text-muted-foreground">Some of your pages have a Pixel of their own. It already tells Meta when somebody sends the form, so Squall leaves that one out and only sends what comes after.</p>}
+              <p className="text-small text-muted-foreground">Meta wants your privacy policy to say that you share what people do on your pages with it.</p>
+              {p.pixels && <p className="text-small text-muted-foreground">Some of your pages have a Pixel of their own. It already tells Meta when somebody sends the form, so Squall leaves that one out and only sends what comes after.</p>}
             </DialogBody>
             <DialogFooter>
               <Button type="button" variant="secondary" onClick={close}>

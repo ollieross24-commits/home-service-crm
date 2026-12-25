@@ -35,8 +35,8 @@ export function BlockList({ blocks, onChange, bookings, products, tz, readOnly }
           <li key={b.id} className={cn("rounded-md border", open === b.id ? "border-border-strong" : "border-border")}>
             <div className="flex items-center gap-1 pr-1.5">
               <button type="button" aria-expanded={open === b.id} onClick={() => setOpen(open === b.id ? null : b.id)} className="min-w-0 flex-1 rounded-md px-3 py-2.5 text-left hover:bg-surface-2/60">
-                <span className="block text-[13.5px] font-medium">{BLOCK_INFO[b.type]}</span>
-                {open !== b.id && <span className="block truncate text-[12.5px] text-muted-foreground">{gist(b) || "Empty"}</span>}
+                <span className="block text-body font-medium">{BLOCK_INFO[b.type]}</span>
+                {open !== b.id && <span className="block truncate text-small text-muted-foreground">{gist(b) || "Empty"}</span>}
               </button>
               {!readOnly && (
                 <Dropdown>
@@ -193,7 +193,7 @@ function BlockFields({ b, set, bookings, products, tz }: { tz: string; b: Block;
         <>
           {input("heading", "Heading")}
           {input("body", "Under it", { rows: 2 })}
-          <p className="text-[12.5px] text-muted-foreground">Change the questions in the Form tab.</p>
+          <p className="text-small text-muted-foreground">Change the questions in the Form tab.</p>
         </>
       );
     case "booking":

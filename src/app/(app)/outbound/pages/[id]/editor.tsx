@@ -86,7 +86,7 @@ export function Editor({ id, live, savedSlug, start, base, at, tz, canEdit, org,
 
   const answers = (
     <div className="space-y-4">
-      <p className="text-[13.5px] text-muted-foreground">
+      <p className="text-body text-muted-foreground">
         {stats.views} {stats.views === 1 ? "visit" : "visits"}, {stats.sentIn} filled in.{" "}
         <Link href={`/outbound/pages/${id}/numbers`} className="font-medium text-foreground underline underline-offset-4">
           See where they came from
@@ -95,7 +95,7 @@ export function Editor({ id, live, savedSlug, start, base, at, tz, canEdit, org,
       {people.length > 0 && (
         <ul className="divide-y divide-border border-y border-border">
           {people.map((p) => (
-            <li key={p.id} className="py-3 text-[13.5px]">
+            <li key={p.id} className="py-3 text-body">
               <div className="flex items-baseline justify-between gap-3">
                 {p.prospectId ? (
                   <Link href={`/outbound/prospects/${p.prospectId}`} className="font-medium hover:underline">
@@ -104,10 +104,10 @@ export function Editor({ id, live, savedSlug, start, base, at, tz, canEdit, org,
                 ) : (
                   <span className="font-medium">Deleted</span>
                 )}
-                <span className="shrink-0 text-[12.5px] tabular-nums text-muted-foreground">{formatInTz(p.createdAt, tz, "MMM d, h:mm a")}</span>
+                <span className="shrink-0 text-small tabular-nums text-muted-foreground">{formatInTz(p.createdAt, tz, "MMM d, h:mm a")}</span>
               </div>
-              <p className="text-[12.5px] text-muted-foreground">{[p.isNew ? "New prospect" : "Already a prospect", [p.from.source, p.from.campaign].filter(Boolean).join(", ")].filter(Boolean).join(". From ")}{p.points === null ? "" : `. ${p.points} ${Math.abs(p.points) === 1 ? "point" : "points"}`}</p>
-              <dl className="mt-1.5 space-y-0.5 text-[13px]">
+              <p className="text-small text-muted-foreground">{[p.isNew ? "New prospect" : "Already a prospect", [p.from.source, p.from.campaign].filter(Boolean).join(", ")].filter(Boolean).join(". From ")}{p.points === null ? "" : `. ${p.points} ${Math.abs(p.points) === 1 ? "point" : "points"}`}</p>
+              <dl className="mt-1.5 space-y-0.5 text-small">
                 {[...(p.result ? [{ label: "Result", answer: p.result, files: undefined }] : []), ...p.answers].map((a, i) => (
                   <div key={i} className="flex gap-2">
                     <dt className="w-32 shrink-0 truncate text-muted-foreground">{a.label}</dt>
@@ -145,7 +145,7 @@ export function Editor({ id, live, savedSlug, start, base, at, tz, canEdit, org,
           canEdit ? (
             <>
               {!versionOf && (
-                <label className="mr-2 flex items-center gap-2 text-[13.5px]">
+                <label className="mr-2 flex items-center gap-2 text-body">
                   <Switch checked={live} disabled={pending} onCheckedChange={turn} aria-label="Live" /> {live ? "Live" : "Not live"}
                 </label>
               )}
@@ -225,7 +225,7 @@ export function Editor({ id, live, savedSlug, start, base, at, tz, canEdit, org,
                   </TabsContent>
                 )}
                 <TabsContent value="form">
-                  {!isForm && !showsForm(v.blocks) && <p className="mb-4 text-[13.5px] text-muted-foreground">This page doesn&apos;t show a form. Add a Form section, or put it beside the opening.</p>}
+                  {!isForm && !showsForm(v.blocks) && <p className="mb-4 text-body text-muted-foreground">This page doesn&apos;t show a form. Add a Form section, or put it beside the opening.</p>}
                   <FormEditor form={v.form} onChange={(form) => set({ form })} fields={fields} bookings={bookings} pages={pages} readOnly={!canEdit} />
                   {canEdit && isForm && <SavedCodes saved={details} className="mt-5" />}
                 </TabsContent>
@@ -262,8 +262,8 @@ export function Editor({ id, live, savedSlug, start, base, at, tz, canEdit, org,
                       </Field>
                       <label className="flex items-start justify-between gap-4">
                         <span>
-                          <span className="block text-[13.5px] font-medium">Show on Google</span>
-                          <span className="block text-[12.5px] text-muted-foreground">Leave off for pages only your ads should reach.</span>
+                          <span className="block text-body font-medium">Show on Google</span>
+                          <span className="block text-small text-muted-foreground">Leave off for pages only your ads should reach.</span>
                         </span>
                         <Switch checked={v.listed} disabled={!canEdit} onCheckedChange={(listed) => set({ listed })} aria-label="Show on Google" />
                       </label>
@@ -304,7 +304,7 @@ export function Editor({ id, live, savedSlug, start, base, at, tz, canEdit, org,
           {!isForm && (
             <div role="group" aria-label="Preview size" className="inline-flex rounded-lg bg-surface-2 p-0.5">
               {[false, true].map((p) => (
-                <button key={String(p)} type="button" aria-pressed={phone === p} onClick={() => setPhone(p)} className={cn("h-8 rounded-md px-3 text-[13px] text-muted-foreground", phone === p && "bg-surface font-medium text-foreground shadow-sm")}>
+                <button key={String(p)} type="button" aria-pressed={phone === p} onClick={() => setPhone(p)} className={cn("h-8 rounded-md px-3 text-small text-muted-foreground", phone === p && "bg-surface font-medium text-foreground shadow-sm")}>
                   {p ? "Phone" : "Computer"}
                 </button>
               ))}
@@ -368,10 +368,10 @@ function Pick({ id, label, none, rows, value, onChange }: { id: string; label: s
 function Choices<K extends string>({ label, name, options, value, onChange }: { label: string; name: string; options: Partial<Record<K, string>>; value: K; onChange: (k: K) => void }) {
   return (
     <fieldset>
-      <legend className="mb-1.5 text-[13px] font-medium">{label}</legend>
+      <legend className="mb-1.5 text-small font-medium">{label}</legend>
       <div className="space-y-1.5">
         {(Object.entries(options) as [K, string][]).map(([k, text]) => (
-          <label key={k} className="flex items-center gap-2.5 text-[13.5px]">
+          <label key={k} className="flex items-center gap-2.5 text-body">
             <input type="radio" name={name} checked={value === k} onChange={() => onChange(k)} className="size-4 accent-[var(--primary)]" /> {text}
           </label>
         ))}

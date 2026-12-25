@@ -101,7 +101,7 @@ export function BottomTabs({ groups, switcher }: { groups: NavGroup[]; switcher:
             </div>
             {groups.map((g) => (
               <section key={g.key} className="mb-5">
-                <h2 className="mb-2 px-1 text-[13px] font-medium text-muted-foreground">{g.label}</h2>
+                <h2 className="mb-2 px-1 text-small font-medium text-muted-foreground">{g.label}</h2>
                 <ul className="grid grid-cols-3 gap-2">
                   {g.items.map((i) => {
                     const Icon = NAV_ICONS[i.icon];
@@ -112,7 +112,7 @@ export function BottomTabs({ groups, switcher }: { groups: NavGroup[]; switcher:
                           href={i.href}
                           onClick={() => setOpen(false)}
                           aria-current={active ? "page" : undefined}
-                          className={cn("flex h-[84px] flex-col items-center justify-center gap-2 rounded-2xl px-1 text-center text-[12.5px] font-medium leading-tight transition-colors", active ? "bg-primary-soft text-primary-soft-foreground" : "bg-surface-2/70 hover:bg-surface-2")}
+                          className={cn("flex h-[84px] flex-col items-center justify-center gap-2 rounded-2xl px-1 text-center text-small font-medium leading-tight transition-colors", active ? "bg-primary-soft text-primary-soft-foreground" : "bg-surface-2/70 hover:bg-surface-2")}
                         >
                           {Icon && <Icon className={cn("size-[22px]", active ? "text-primary" : "text-muted-foreground")} aria-hidden />}
                           {i.label}

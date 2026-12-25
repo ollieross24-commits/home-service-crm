@@ -28,7 +28,7 @@ export function WebAddress({ address, pages }: { address: YourAddress; pages: Pa
   return (
     <Card>
       <CardHeader title="Your web address" actions={site && <Badge tone={site.connected ? "success" : "warning"}>{site.connected ? "Connected" : site.checked ? "Not working" : "Not connected yet"}</Badge>} />
-      <CardBody className="space-y-3 text-[13.5px]">
+      <CardBody className="space-y-3 text-body">
         <p className="break-all font-medium">{site ? site.host : bare(base)}</p>
         {!site && <p className="text-muted-foreground">That&apos;s Squall&apos;s address. {canChange ? "Put your pages on one of your own, like go.yourbusiness.com, so people see your name in the link." : "The owner can put your pages on one of your own."}</p>}
         {site?.connected && (
@@ -74,7 +74,7 @@ export function WebAddress({ address, pages }: { address: YourAddress; pages: Pa
       {removing && site && (
         <Dialog open onOpenChange={(o) => !o && setRemoving(false)}>
           <DialogContent title={`Stop using ${site.host}?`}>
-            <DialogBody className="space-y-3 text-[14px]">
+            <DialogBody className="space-y-3 text-body">
               <p>Your pages stay up on {bare(squall)}. Links you already shared with {site.host} in them stop working.</p>
               <p className="text-muted-foreground">Take it off the Squall project in Vercel too. Otherwise the address opens Squall&apos;s sign-in page.</p>
             </DialogBody>
@@ -96,7 +96,7 @@ export function WebAddress({ address, pages }: { address: YourAddress; pages: Pa
 function CopyText({ text, label }: { text: string; label: string }) {
   return (
     <span className="mt-1 flex items-center gap-1">
-      <code className="min-w-0 break-all rounded bg-surface-2 px-1.5 py-0.5 text-[12.5px]">{text}</code>
+      <code className="min-w-0 break-all rounded bg-surface-2 px-1.5 py-0.5 text-small">{text}</code>
       <Button type="button" size="icon-sm" variant="ghost" aria-label={label} onClick={() => void navigator.clipboard.writeText(text).then(() => toast.success("Copied"), () => toast.error("Couldn't copy. Select it instead."))}>
         <Copy />
       </Button>
@@ -141,7 +141,7 @@ function Settings({ address, pages, onClose }: { address: YourAddress; pages: Pa
     return (
       <Dialog open onOpenChange={(o) => !o && onClose()}>
         <DialogContent title="First, keep Squall where it is">
-          <DialogBody className="space-y-4 text-[14px]">
+          <DialogBody className="space-y-4 text-body">
             <p>Squall uses the shortest address of its Vercel project. If you add one for your pages now, Squall moves to it, with every link and your sign-in. One setting stops that.</p>
             <ol className="list-decimal space-y-2.5 pl-5">
               <li>

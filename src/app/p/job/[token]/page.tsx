@@ -44,27 +44,27 @@ export default async function PublicJobPage({ params }: { params: Promise<{ toke
           // eslint-disable-next-line @next/next/no-img-element
           <img src={d.org.logoUrl} alt="" className="size-11 rounded-lg border border-border bg-white object-contain p-1" />
         ) : (
-          <span className="grid size-11 place-items-center rounded-lg bg-primary text-[17px] font-semibold text-primary-foreground" aria-hidden>
+          <span className="grid size-11 place-items-center rounded-lg bg-primary text-heading font-semibold text-primary-foreground" aria-hidden>
             {d.org.name.slice(0, 1)}
           </span>
         )}
         <div className="min-w-0">
-          <p className="truncate text-[13px] text-muted-foreground">{d.org.name}</p>
-          <h1 className="text-[21px] font-semibold tracking-tight">{d.customer?.firstName ? `${d.customer.firstName}, here's your booking` : "Your booking"}</h1>
+          <p className="truncate text-small text-muted-foreground">{d.org.name}</p>
+          <h1 className="text-page font-semibold tracking-tight">{d.customer?.firstName ? `${d.customer.firstName}, here's your booking` : "Your booking"}</h1>
         </div>
       </header>
 
-      {d.org.demo && <p className="rounded-lg bg-primary-soft px-3 py-2 text-[13px] text-primary-soft-foreground">This is a demo business. Everything on this page is made up.</p>}
+      {d.org.demo && <p className="rounded-lg bg-primary-soft px-3 py-2 text-small text-primary-soft-foreground">This is a demo business. Everything on this page is made up.</p>}
 
       <section className="rounded-2xl border border-border bg-surface p-5">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-[13px] text-muted-foreground">Job #{j.number}</p>
-            <h2 className="mt-0.5 text-[18px] font-semibold leading-snug">{j.title ?? "Your service"}</h2>
+            <p className="text-small text-muted-foreground">Job #{j.number}</p>
+            <h2 className="mt-0.5 text-heading font-semibold leading-snug">{j.title ?? "Your service"}</h2>
           </div>
-          <span className="shrink-0 rounded-full bg-surface-2 px-2.5 py-1 text-[12.5px] font-medium">{waiting ? "Waiting for confirmation" : j.confirmedAt && j.status === "scheduled" ? "Confirmed" : (STATUS[j.status] ?? j.status)}</span>
+          <span className="shrink-0 rounded-full bg-surface-2 px-2.5 py-1 text-small font-medium">{waiting ? "Waiting for confirmation" : j.confirmedAt && j.status === "scheduled" ? "Confirmed" : (STATUS[j.status] ?? j.status)}</span>
         </div>
-        <dl className="mt-4 space-y-2.5 text-[14.5px]">
+        <dl className="mt-4 space-y-2.5 text-lead">
           {waiting ? (
             <Fact icon={<CalendarDays />} label="You asked for">
               {windowSentence(j.requestedStart!, j.arrivalWindowMinutes!, tz)}
@@ -92,13 +92,13 @@ export default async function PublicJobPage({ params }: { params: Promise<{ toke
             </Fact>
           )}
         </dl>
-        {waiting && <p className="mt-4 rounded-lg bg-primary-soft px-3 py-2.5 text-[13.5px] text-primary-soft-foreground">{d.org.name} will reach out to confirm this time. It isn&apos;t booked until you hear from them.</p>}
-        {j.instructions && <p className="mt-4 rounded-lg bg-surface-2 px-3 py-2.5 text-[13.5px]">{j.instructions}</p>}
+        {waiting && <p className="mt-4 rounded-lg bg-primary-soft px-3 py-2.5 text-body text-primary-soft-foreground">{d.org.name} will reach out to confirm this time. It isn&apos;t booked until you hear from them.</p>}
+        {j.instructions && <p className="mt-4 rounded-lg bg-surface-2 px-3 py-2.5 text-body">{j.instructions}</p>}
       </section>
 
       {(d.crew.length > 0 || d.bookedBy) && (
         <section aria-labelledby="who" className="space-y-3">
-          <h2 id="who" className="text-[15px] font-semibold">
+          <h2 id="who" className="text-lead font-semibold">
             Who&apos;s looking after you
           </h2>
           {d.crew.map((p, i) => (
@@ -109,22 +109,22 @@ export default async function PublicJobPage({ params }: { params: Promise<{ toke
       )}
 
       <section aria-labelledby="price" className="rounded-2xl border border-border bg-surface">
-        <h2 id="price" className="px-5 pt-4 text-[15px] font-semibold">
+        <h2 id="price" className="px-5 pt-4 text-lead font-semibold">
           Price
         </h2>
         <ul className="divide-y divide-border px-5">
           {d.items.map((it, i) => (
-            <li key={i} className="flex items-start justify-between gap-3 py-3 text-[14px]">
+            <li key={i} className="flex items-start justify-between gap-3 py-3 text-body">
               <span className="min-w-0">
                 {it.name}
                 {Number(it.quantity) !== 1 && <span className="text-muted-foreground"> × {Number(it.quantity)}</span>}
-                {it.description && <span className="block text-[12.5px] text-muted-foreground">{it.description}</span>}
+                {it.description && <span className="block text-small text-muted-foreground">{it.description}</span>}
               </span>
               <span className="shrink-0 tabular">{formatMoney(Math.round(Number(it.quantity) * it.unitPriceCents))}</span>
             </li>
           ))}
         </ul>
-        <dl className="space-y-1 border-t border-border px-5 py-3 text-[14px]">
+        <dl className="space-y-1 border-t border-border px-5 py-3 text-body">
           <Row label="Subtotal" value={formatMoney(j.subtotalCents)} />
           {j.discountCents > 0 && <Row label="Discount" value={`−${formatMoney(j.discountCents)}`} />}
           {j.taxCents > 0 && <Row label="Tax" value={formatMoney(j.taxCents)} />}
@@ -132,7 +132,7 @@ export default async function PublicJobPage({ params }: { params: Promise<{ toke
         </dl>
         {d.invoiceToken && (
           <div className="border-t border-border px-5 py-3">
-            <Link href={`/p/invoice/${d.invoiceToken}`} className="text-[14px] font-medium text-primary underline-offset-4 hover:underline">
+            <Link href={`/p/invoice/${d.invoiceToken}`} className="text-body font-medium text-primary underline-offset-4 hover:underline">
               {j.paymentStatus === "paid" ? "See your receipt" : "View and pay your invoice"}
             </Link>
           </div>
@@ -141,7 +141,7 @@ export default async function PublicJobPage({ params }: { params: Promise<{ toke
 
       {pairs.length > 0 && (
         <section aria-labelledby="before-after" className="rounded-2xl border border-border bg-surface px-5 py-4">
-          <h2 id="before-after" className="text-[15px] font-semibold">
+          <h2 id="before-after" className="text-lead font-semibold">
             {pairs.length === 1 ? "Before and after" : "Before and after photos"}
           </h2>
           <BeforeAfter
@@ -154,10 +154,10 @@ export default async function PublicJobPage({ params }: { params: Promise<{ toke
 
       {d.terms && (
         <section aria-labelledby="terms" className="rounded-2xl border border-border bg-surface px-5 py-4">
-          <h2 id="terms" className="text-[15px] font-semibold">
+          <h2 id="terms" className="text-lead font-semibold">
             Terms
           </h2>
-          <p className="mt-2 whitespace-pre-line text-[13.5px] leading-relaxed text-muted-foreground">{d.terms}</p>
+          <p className="mt-2 whitespace-pre-line text-body leading-relaxed text-muted-foreground">{d.terms}</p>
         </section>
       )}
 
@@ -165,13 +165,13 @@ export default async function PublicJobPage({ params }: { params: Promise<{ toke
         <ConfirmBooking token={token} hasTerms={Boolean(d.terms)} />
       ) : (
         j.confirmedAt && (
-          <p className="flex items-center gap-2 text-[14px] text-success">
+          <p className="flex items-center gap-2 text-body text-success">
             <CheckCircle2 className="size-5" aria-hidden /> You confirmed this booking on {formatInTz(j.confirmedAt, tz, "MMMM d")}.
           </p>
         )
       )}
 
-      <footer className="space-y-1.5 border-t border-border pt-4 text-[13.5px] text-muted-foreground">
+      <footer className="space-y-1.5 border-t border-border pt-4 text-body text-muted-foreground">
         <p>Questions or need to change something? Contact {d.org.name}.</p>
         <div className="flex flex-wrap gap-x-4 gap-y-1">
           {d.org.phone && (
@@ -204,7 +204,7 @@ function Fact({ icon, label, children }: { icon: React.ReactNode; label: string;
 
 function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
   return (
-    <div className={strong ? "flex justify-between pt-1 text-[16px] font-semibold" : "flex justify-between text-muted-foreground"}>
+    <div className={strong ? "flex justify-between pt-1 text-title font-semibold" : "flex justify-between text-muted-foreground"}>
       <dt>{label}</dt>
       <dd className="tabular">{value}</dd>
     </div>
@@ -218,19 +218,19 @@ function PersonCard({ p, role }: { p: PublicPerson; role: string }) {
         // eslint-disable-next-line @next/next/no-img-element
         <img src={p.photoUrl} alt={`Photo of ${p.name}`} className="size-16 shrink-0 rounded-full object-cover" />
       ) : (
-        <span className="grid size-16 shrink-0 place-items-center rounded-full bg-surface-2 text-[22px] font-semibold text-muted-foreground" aria-hidden>
+        <span className="grid size-16 shrink-0 place-items-center rounded-full bg-surface-2 text-page font-semibold text-muted-foreground" aria-hidden>
           {p.name.slice(0, 1)}
         </span>
       )}
       <div className="min-w-0">
-        <p className="text-[12.5px] text-muted-foreground">{role}</p>
-        <p className="text-[16px] font-semibold">{p.name}</p>
+        <p className="text-small text-muted-foreground">{role}</p>
+        <p className="text-title font-semibold">{p.name}</p>
         {(p.title || p.years) && (
-          <p className="text-[13px] text-muted-foreground">
+          <p className="text-small text-muted-foreground">
             {[p.title, p.years ? `${p.years} year${p.years === 1 ? "" : "s"} in the trade` : null].filter(Boolean).join(" · ")}
           </p>
         )}
-        {p.bio && <p className="mt-1.5 text-[13.5px] leading-relaxed">{p.bio}</p>}
+        {p.bio && <p className="mt-1.5 text-body leading-relaxed">{p.bio}</p>}
       </div>
     </div>
   );

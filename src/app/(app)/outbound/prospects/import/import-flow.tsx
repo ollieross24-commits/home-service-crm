@@ -135,8 +135,8 @@ export function ImportFlow({ lists, fields, canEdit }: { lists: { id: string; na
             className={cn("flex cursor-pointer flex-col items-center gap-2 rounded-lg border-2 border-dashed border-border-strong px-6 py-10 text-center transition-colors focus-within:border-primary hover:border-primary hover:bg-primary-soft/40", drag && "border-primary bg-primary-soft/60")}
           >
             <FileSpreadsheet className="size-8 text-primary" aria-hidden />
-            <span className="text-[15px] font-medium">Choose a CSV file</span>
-            <span className="text-[13px] text-muted-foreground">or drag it here. In GoHighLevel: Contacts, select all, Export.</span>
+            <span className="text-lead font-medium">Choose a CSV file</span>
+            <span className="text-small text-muted-foreground">or drag it here. In GoHighLevel: Contacts, select all, Export.</span>
             <input type="file" accept=".csv,.tsv,.txt,.xlsx,.xls,text/csv,text/plain" className="sr-only" aria-label="Choose a CSV file" onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ""; }} />
           </label>
           {error && <Alert tone="danger">{error}</Alert>}
@@ -155,7 +155,7 @@ export function ImportFlow({ lists, fields, canEdit }: { lists: { id: string; na
     return (
       <Card>
         <CardHeader title="Import finished" description={table.name} />
-        <CardBody className="space-y-3 text-[13.5px]">
+        <CardBody className="space-y-3 text-body">
           <ul className="space-y-1">
             {importSummary(counts).map((x) => (
               <li key={x}>{x}</li>
@@ -194,10 +194,10 @@ export function ImportFlow({ lists, fields, canEdit }: { lists: { id: string; na
         <ul className="divide-y divide-border">
           {table.head.map((h, i) =>
             filled[i] ? (
-              <li key={i} className="grid gap-x-4 gap-y-1.5 px-5 py-3 text-[13.5px] sm:grid-cols-[minmax(0,1fr)_15rem] sm:items-center">
+              <li key={i} className="grid gap-x-4 gap-y-1.5 px-5 py-3 text-body sm:grid-cols-[minmax(0,1fr)_15rem] sm:items-center">
                 <span className="min-w-0">
                   <span className={cn("block break-words font-medium", !targets[i] && "text-muted-foreground")}>{h || `Column ${i + 1}`}</span>
-                  <span className="block truncate text-[12.5px] text-muted-foreground">{samples[i].join(", ")}</span>
+                  <span className="block truncate text-small text-muted-foreground">{samples[i].join(", ")}</span>
                 </span>
                 <Select
                   aria-label={`What ${h || `column ${i + 1}`} is`}
@@ -233,7 +233,7 @@ export function ImportFlow({ lists, fields, canEdit }: { lists: { id: string; na
           )}
         </ul>
         {(empty > 0 || dates) && (
-          <CardBody className="border-t border-border py-3 text-[12.5px] text-muted-foreground">
+          <CardBody className="border-t border-border py-3 text-small text-muted-foreground">
             {[empty ? `${count(empty, "column")} with nothing in ${empty === 1 ? "it isn't" : "them aren't"} shown.` : null, dates ? "Dates like 03/04/2026 are read as March 4." : null].filter(Boolean).join(" ")}
           </CardBody>
         )}
@@ -264,40 +264,40 @@ export function ImportFlow({ lists, fields, canEdit }: { lists: { id: string; na
             </Field>
           </div>
           {canEdit && (
-            <fieldset className="space-y-2 text-[13.5px]" disabled={locked}>
-              <legend className="mb-1.5 text-[13px] font-medium">People you already have</legend>
+            <fieldset className="space-y-2 text-body" disabled={locked}>
+              <legend className="mb-1.5 text-small font-medium">People you already have</legend>
               {([[false, "Leave them as they are"], [true, "Fill in what's missing, and change nothing else"]] as const).map(([v, label]) => (
                 <label key={label} className="flex items-center gap-2">
                   <input type="radio" name="imp-fill" checked={fill === v} onChange={() => setFill(v)} className="size-4 accent-primary" /> {label}
                 </label>
               ))}
-              <p className="text-[12.5px] text-muted-foreground">We go by phone number and email. If the file says do not call, email or text, that always counts.</p>
+              <p className="text-small text-muted-foreground">We go by phone number and email. If the file says do not call, email or text, that always counts.</p>
             </fieldset>
           )}
           {repeats > 0 && (
-            <label className="flex items-start gap-2 text-[13.5px]">
+            <label className="flex items-start gap-2 text-body">
               <Checkbox className="mt-0.5" checked={together} disabled={locked} onCheckedChange={(c) => setTogether(c === true)} />
               <span>
                 Keep people at the same business together
-                <span className="block text-[12.5px] text-muted-foreground">{repeats === 1 ? "1 business name is" : `${repeats.toLocaleString("en-CA")} business names are`} on more than one row. The first person becomes the main contact.</span>
+                <span className="block text-small text-muted-foreground">{repeats === 1 ? "1 business name is" : `${repeats.toLocaleString("en-CA")} business names are`} on more than one row. The first person becomes the main contact.</span>
               </span>
             </label>
           )}
-          <p className="text-[13px] text-muted-foreground">Importing sends nobody a message and starts no workflow. A list isn&apos;t consent, so automatic emails and texts skip these people until you record it.</p>
+          <p className="text-small text-muted-foreground">Importing sends nobody a message and starts no workflow. A list isn&apos;t consent, so automatic emails and texts skip these people until you record it.</p>
         </CardBody>
         {running && counts && (
           <CardBody className="space-y-1.5 border-t border-border">
             <div role="progressbar" aria-label="Import" aria-valuemin={0} aria-valuemax={table.rows.length} aria-valuenow={counts.rows} className="h-1.5 overflow-hidden rounded-full bg-surface-2">
               <div className="h-full origin-left bg-primary transition-transform duration-300 motion-reduce:transition-none" style={{ transform: `scaleX(${counts.rows / table.rows.length})` }} />
             </div>
-            <p className="text-[12.5px] tabular-nums text-muted-foreground">
+            <p className="text-small tabular-nums text-muted-foreground">
               {counts.rows.toLocaleString("en-CA")} of {count(table.rows.length, "row")}. Keep this page open.
             </p>
           </CardBody>
         )}
         <CardFooter className="flex-wrap">
           {(error || problem) && (
-            <p role="alert" className="mr-auto text-[13px] text-danger">
+            <p role="alert" className="mr-auto text-small text-danger">
               {error ?? problem}
             </p>
           )}

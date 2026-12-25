@@ -34,6 +34,7 @@ import {
   Phone,
   Receipt,
 } from "lucide-react";
+import { formatDayRange, formatDay } from "@/lib/dates";
 
 export const metadata: Metadata = { title: "Service plan" };
 
@@ -94,19 +95,19 @@ export default async function PlanPage({
           <Avatar name={d.customer.displayName} size={64} className="mx-auto" />
           <Link
             href={`/customers/${d.customer.id}`}
-            className="mt-3 block text-[19px] font-semibold hover:text-primary"
+            className="mt-3 block text-heading font-semibold hover:text-primary"
           >
             {d.customer.displayName}
           </Link>
-          <p className="text-[13px] text-muted-foreground">
+          <p className="text-small text-muted-foreground">
             Customer since {fmtTz(d.customer.createdAt, tz, "MMM d, yyyy")}
           </p>
-          <p className="mt-1 text-[13px] font-medium text-primary">{p.name}</p>
+          <p className="mt-1 text-small font-medium text-primary">{p.name}</p>
         </Card>
-        <Card className="divide-y divide-border text-[13.5px]">
+        <Card className="divide-y divide-border text-body">
           <div className="flex items-center gap-2 px-4 py-3">
             <div className="min-w-0 flex-1">
-              <p className="text-[12px] text-muted-foreground">Mobile</p>
+              <p className="text-caption text-muted-foreground">Mobile</p>
               <p className="truncate">
                 {d.customer.phone ? formatPhone(d.customer.phone) : "Not set"}
               </p>
@@ -138,7 +139,7 @@ export default async function PlanPage({
           </div>
           <div className="flex items-center gap-2 px-4 py-3">
             <div className="min-w-0 flex-1">
-              <p className="text-[12px] text-muted-foreground">Email</p>
+              <p className="text-caption text-muted-foreground">Email</p>
               <p className="truncate">{d.customer.email ?? "Not set"}</p>
             </div>
             {d.customer.email && (
@@ -156,7 +157,7 @@ export default async function PlanPage({
           </div>
           <div className="flex items-center gap-2 px-4 py-3">
             <div className="min-w-0 flex-1">
-              <p className="text-[12px] text-muted-foreground">Address</p>
+              <p className="text-caption text-muted-foreground">Address</p>
               <p className="truncate">{addr ?? "Not set"}</p>
             </div>
             {addr && (
@@ -175,7 +176,7 @@ export default async function PlanPage({
             )}
           </div>
         </Card>
-        <Card className="grid grid-cols-3 divide-x divide-border text-[12.5px] font-medium">
+        <Card className="grid grid-cols-3 divide-x divide-border text-small font-medium">
           <Link
             href={`/jobs/new?customer=${d.customer.id}`}
             className="flex flex-col items-center gap-1 px-2 py-3 hover:bg-surface-2"
@@ -212,16 +213,16 @@ export default async function PlanPage({
         )}
         <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
           <div>
-            <p className="text-[13px] text-muted-foreground">
+            <p className="text-small text-muted-foreground">
               <Link href="/service-plans" className="hover:underline">
                 Service plans
               </Link>{" "}
               / #{p.number}
             </p>
-            <h1 className="mt-0.5 text-[22px] font-semibold tracking-tight">
+            <h1 className="mt-0.5 text-page font-semibold tracking-tight">
               {p.name}
             </h1>
-            <p className="mt-1 text-[13.5px] text-muted-foreground">
+            <p className="mt-1 text-body text-muted-foreground">
               <Link
                 href={`/customers/${d.customer.id}`}
                 className="text-primary hover:underline"
@@ -264,7 +265,7 @@ export default async function PlanPage({
         )}
         {p.renewedToId && (
           <Alert tone="success">
-            Renewed —{" "}
+            Renewed:{" "}
             <Link
               className="text-primary hover:underline"
               href={`/service-plans/${p.renewedToId}`}
@@ -275,7 +276,7 @@ export default async function PlanPage({
           </Alert>
         )}
         {p.renewedFromId && (
-          <p className="text-[13px] text-muted-foreground">
+          <p className="text-small text-muted-foreground">
             Renewal of{" "}
             <Link
               className="text-primary hover:underline"
@@ -315,8 +316,8 @@ export default async function PlanPage({
           />
           <Stat
             label="Next visit"
-            value={next ? next.visit.dueOn : "—"}
-            sub={`Term ${p.startDate} to ${p.endDate}${p.autoRenew ? ", renews itself" : ""}`}
+            value={next ? formatDay(next.visit.dueOn) : "—"}
+            sub={`Term ${formatDayRange(p.startDate, p.endDate)}${p.autoRenew ? ", renews itself" : ""}`}
           />
         </div>
         <div className="grid gap-5 xl:grid-cols-3">
@@ -335,7 +336,7 @@ export default async function PlanPage({
                 description="Jobs are created automatically about 30 days before each visit is due."
               />
               {d.visits.length === 0 ? (
-                <CardBody className="text-[13.5px] text-muted-foreground">
+                <CardBody className="text-body text-muted-foreground">
                   Visits are scheduled once the agreement is signed.
                 </CardBody>
               ) : (
@@ -358,12 +359,12 @@ export default async function PlanPage({
                             {v.visitNumber}
                           </TD>
                           <TD className="whitespace-nowrap pl-5 sm:pl-3">
-                            {v.dueOn}
+                            {formatDay(v.dueOn)}
                             {/* On a phone the job sits under its due date instead of in a column of its own. */}
                             {v.jobId && (
                               <Link
                                 href={`/jobs/${v.jobId}`}
-                                className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[12.5px] text-primary hover:underline sm:hidden"
+                                className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-small text-primary hover:underline sm:hidden"
                               >
                                 Job #{jobNumber}
                                 {jobStatus && <JobStatusBadge status={jobStatus} />}
@@ -373,7 +374,7 @@ export default async function PlanPage({
                           <TD className="whitespace-nowrap text-right tabular">
                             {formatMoney(overrideFor(p.visitPrices, v.visitNumber) ?? p.perVisitSubtotalCents)}
                             {overrideFor(p.visitPrices, v.visitNumber) != null && (
-                              <span className="block text-[11.5px] text-subtle-foreground">own price</span>
+                              <span className="block text-caption text-subtle-foreground">own price</span>
                             )}
                           </TD>
                           <TD>
@@ -392,7 +393,7 @@ export default async function PlanPage({
                                   <JobStatusBadge status={jobStatus} />
                                 )}
                                 {jobStartsAt && (
-                                  <span className="text-[12px] text-muted-foreground">
+                                  <span className="text-caption text-muted-foreground">
                                     {fmtTz(jobStartsAt, tz, "MMM d")}
                                   </span>
                                 )}
@@ -440,7 +441,7 @@ export default async function PlanPage({
                     />
                   )}
                   {agr.agreement.signedAt && (
-                    <p className="mt-2 text-[12px] text-muted-foreground">
+                    <p className="mt-2 text-caption text-muted-foreground">
                       Signed{" "}
                       {fmtTz(agr.agreement.signedAt, tz, "MMM d, yyyy h:mm a")}{" "}
                       · fingerprint {agr.agreement.bodyHash.slice(0, 16)}…
@@ -466,7 +467,7 @@ export default async function PlanPage({
           </div>
           <Card className="h-fit">
             <CardHeader title="Services each visit" />
-            <CardBody className="space-y-2 text-[13.5px]">
+            <CardBody className="space-y-2 text-body">
               {d.items.map((i) => (
                 <div key={i.id} className="flex justify-between">
                   <span>
@@ -514,9 +515,9 @@ function Stat({
 }) {
   return (
     <Card className="px-4 py-3">
-      <p className="text-[12px] font-medium text-muted-foreground">{label}</p>
-      <p className="mt-1 text-[16px] font-semibold tabular">{value}</p>
-      <p className="text-[12px] text-subtle-foreground">{sub}</p>
+      <p className="text-caption font-medium text-muted-foreground">{label}</p>
+      <p className="mt-1 text-title font-semibold tabular">{value}</p>
+      <p className="text-caption text-subtle-foreground">{sub}</p>
     </Card>
   );
 }

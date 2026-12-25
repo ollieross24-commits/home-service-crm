@@ -85,7 +85,7 @@ export function ProductEditor({ id, live, sold, base, canEdit, chargesTax, shop,
     </Field>
   );
   const tick = (k: "taxable" | "ships" | "listed", label: ReactNode) => (
-    <label className="flex items-start gap-2.5 text-[13.5px] leading-snug">
+    <label className="flex items-start gap-2.5 text-body leading-snug">
       <Checkbox checked={v[k]} onCheckedChange={(c) => set({ [k]: c === true })} className="mt-px" /> <span>{label}</span>
     </label>
   );
@@ -181,7 +181,7 @@ export function ProductEditor({ id, live, sold, base, canEdit, chargesTax, shop,
                   </Field>
                 )}
               </div>
-              {live && sold > 0 && <p className="text-[13px] text-muted-foreground">A new price is only for new buyers. Whoever already pays every month or year keeps paying what they agreed to.</p>}
+              {live && sold > 0 && <p className="text-small text-muted-foreground">A new price is only for new buyers. Whoever already pays every month or year keeps paying what they agreed to.</p>}
               <Field label="In one line" htmlFor="pr-sum">
                 <Textarea id="pr-sum" rows={2} value={v.summary} onChange={(e) => set({ summary: e.target.value })} maxLength={240} />
               </Field>
@@ -206,7 +206,7 @@ export function ProductEditor({ id, live, sold, base, canEdit, chargesTax, shop,
           <Card>
             <CardHeader title="After they pay" description="This shows on their order page, and the page is linked in their receipt." />
             <CardBody className="space-y-5">
-              {canEdit && !gives && <p className="text-[13px] text-muted-foreground">Nothing is set yet, so buyers only get a receipt.</p>}
+              {canEdit && !gives && <p className="text-small text-muted-foreground">Nothing is set yet, so buyers only get a receipt.</p>}
               <Field label="What happens next" htmlFor="pr-thanks">
                 <Textarea id="pr-thanks" rows={3} value={v.thanks} onChange={(e) => set({ thanks: e.target.value })} maxLength={2000} placeholder="We start within two working days and email you when it's done." />
               </Field>

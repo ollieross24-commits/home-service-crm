@@ -61,7 +61,7 @@ export default async function DueForServicePage() {
             title="Nobody's due right now"
             description="When a customer's usual time to book comes round, they'll show up here with what they usually spend and a one-tap way to book them again."
             action={
-              <Link href="/customers" className="text-[13.5px] font-medium text-primary hover:underline">
+              <Link href="/customers" className="text-body font-medium text-primary hover:underline">
                 See all customers
               </Link>
             }
@@ -76,9 +76,9 @@ export default async function DueForServicePage() {
                 href={`#${b.key}`}
                 className="rounded-[var(--radius-lg)] border border-border bg-surface px-3 py-2.5 shadow-[var(--shadow-sm)] transition-colors hover:border-border-strong sm:px-4 sm:py-3"
               >
-                <span className="block text-[12px] font-medium text-muted-foreground">{b.title}</span>
-                <span className="mt-0.5 block text-[20px] font-semibold tabular sm:text-[22px]">{data.groups[b.key].length}</span>
-                <span className="block truncate text-[12px] text-subtle-foreground tabular">{sum(b.key) > 0 ? `~${formatMoney(sum(b.key), actor.currency, { showCents: false })}` : "\u00a0"}</span>
+                <span className="block text-caption font-medium text-muted-foreground">{b.title}</span>
+                <span className="mt-0.5 block text-page font-semibold tabular sm:text-page">{data.groups[b.key].length}</span>
+                <span className="block truncate text-caption text-subtle-foreground tabular">{sum(b.key) > 0 ? `~${formatMoney(sum(b.key), actor.currency, { showCents: false })}` : "\u00a0"}</span>
               </a>
             ))}
           </nav>
@@ -91,10 +91,10 @@ export default async function DueForServicePage() {
             data.groups[b.key].length === 0 ? null : (
               <section key={b.key} id={b.key} aria-labelledby={`${b.key}-title`} className="scroll-mt-20">
                 <div className="mb-2 px-1">
-                  <h2 id={`${b.key}-title`} className="text-[15px] font-semibold tracking-tight">
+                  <h2 id={`${b.key}-title`} className="text-lead font-semibold tracking-tight">
                     {b.title} <span className="font-normal text-muted-foreground tabular">· {data.groups[b.key].length}</span>
                   </h2>
-                  <p className="text-[13px] text-muted-foreground">{b.description}</p>
+                  <p className="text-small text-muted-foreground">{b.description}</p>
                 </div>
                 <Card>
                   <ul className="divide-y divide-border">

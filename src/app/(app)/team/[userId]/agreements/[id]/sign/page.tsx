@@ -22,7 +22,7 @@ export default async function SignStaffInPersonPage({ params }: { params: Promis
       <PageHeader title="Sign in person" description={`Hand this screen to ${row.employee.name}${waiting.some((w) => w.isMinor) ? " and their parent or guardian" : ""}. ${waiting.length > 1 ? `${waiting.length} documents, signed together.` : row.agreement.title + "."}`} />
       {waiting.map((w) => (
         <details key={w.id} open={waiting.length === 1} className="group rounded-lg border border-border bg-surface shadow-sm">
-          <summary className="cursor-pointer list-none p-4 text-[15px] font-semibold">{w.title}</summary>
+          <summary className="cursor-pointer list-none p-4 text-lead font-semibold">{w.title}</summary>
           <div className="border-t border-border p-4 sm:p-8">
             {w.source === "upload" ? (
               <a className={buttonVariants({ variant: "secondary" })} href={`/api/staff-agreements/${w.id}/file`} target="_blank" rel="noreferrer">
@@ -37,7 +37,7 @@ export default async function SignStaffInPersonPage({ params }: { params: Promis
       {waiting.length ? (
         <InPersonSign userId={userId} id={id} ids={waiting.map((w) => w.id)} name={row.employee.name} minor={waiting.some((w) => w.isMinor)} guardianName={waiting.find((w) => w.guardianName)?.guardianName ?? ""} />
       ) : (
-        <p className="text-[14px] text-muted-foreground">This agreement was withdrawn.</p>
+        <p className="text-body text-muted-foreground">This agreement was withdrawn.</p>
       )}
     </div>
   );

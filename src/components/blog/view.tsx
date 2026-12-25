@@ -29,10 +29,10 @@ export function BlogFrame({ blog, org, children }: { blog: BlogFace; org: OrgFac
           <Link href={home} prefetch={false} className="flex min-w-0 items-center gap-3 underline-offset-4 hover:underline">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             {org.logoUrl && <img src={org.logoUrl} alt="" className="size-9 shrink-0 rounded-md bg-white object-contain" />}
-            <span className="truncate text-[16px] font-semibold">{org.name}</span>
+            <span className="truncate text-title font-semibold">{org.name}</span>
           </Link>
           {org.phone && (
-            <a href={`tel:+1${org.phone}`} className="shrink-0 py-2 text-[15.5px] font-medium tabular-nums underline-offset-4 hover:underline">
+            <a href={`tel:+1${org.phone}`} className="shrink-0 py-2 text-lead font-medium tabular-nums underline-offset-4 hover:underline">
               {formatPhone(org.phone)}
             </a>
           )}
@@ -40,7 +40,7 @@ export function BlogFrame({ blog, org, children }: { blog: BlogFace; org: OrgFac
       </header>
       <main className="flex-1">{children}</main>
       <footer className="border-t border-border">
-        <div className={cn(wrap, "flex flex-wrap justify-between gap-x-6 gap-y-2 py-7 text-[14px] text-muted-foreground")}>
+        <div className={cn(wrap, "flex flex-wrap justify-between gap-x-6 gap-y-2 py-7 text-body text-muted-foreground")}>
           <span>{[org.name, org.phone ? formatPhone(org.phone) : null].filter(Boolean).join(", ")}</span>
           <a href={`${home}/feed.xml`} className="underline-offset-4 hover:underline">
             RSS feed
@@ -59,7 +59,7 @@ export function PostList({ posts, blog, tz, as: H = "h2" }: { posts: Card[]; blo
     <ul className="divide-y divide-border border-y border-border">
       {posts.map((p) => (
         <li key={p.slug} className="group relative grid gap-x-8 gap-y-2 py-7 @3xl:grid-cols-[9rem_minmax(0,1fr)_11rem]">
-          <p className="text-[14.5px] text-muted-foreground @max-3xl:order-3">
+          <p className="text-lead text-muted-foreground @max-3xl:order-3">
             <When at={p.publishedAt} tz={tz} />
             <span className="@3xl:block">
               <span className="@3xl:hidden">, </span>
@@ -67,12 +67,12 @@ export function PostList({ posts, blog, tz, as: H = "h2" }: { posts: Card[]; blo
             </span>
           </p>
           <div className={cn("min-w-0", !p.coverId && "@3xl:col-span-2")}>
-            <H className="text-balance text-[21px] font-semibold leading-snug">
+            <H className="text-balance text-page font-semibold leading-snug">
               <Link href={`/blog/${blog.slug}/${p.slug}`} prefetch={false} className="underline-offset-4 after:absolute after:inset-0 group-hover:underline">
                 {p.title}
               </Link>
             </H>
-            <p className="mt-2 max-w-[60ch] text-[16.5px] leading-relaxed text-muted-foreground">{p.summary}</p>
+            <p className="mt-2 max-w-[60ch] text-title leading-relaxed text-muted-foreground">{p.summary}</p>
           </div>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           {p.coverId && <img src={pic(p.coverId)} alt="" loading="lazy" className="aspect-[3/2] w-full rounded-md object-cover @max-3xl:order-first @max-3xl:mb-2" />}
@@ -95,8 +95,8 @@ export function LeadPost({ post: p, blog, tz }: { post: Card; blog: BlogFace; tz
             {p.title}
           </Link>
         </h2>
-        <p className="mt-4 max-w-[60ch] text-[17.5px] leading-relaxed text-muted-foreground">{p.summary}</p>
-        <p className="mt-4 text-[14.5px] text-muted-foreground">
+        <p className="mt-4 max-w-[60ch] text-heading leading-relaxed text-muted-foreground">{p.summary}</p>
+        <p className="mt-4 text-lead text-muted-foreground">
           <When at={p.publishedAt} tz={tz} />, {p.minutes} min read
         </p>
       </div>
@@ -113,7 +113,7 @@ function Article({ body }: { body: string }) {
         if (p.kind === "picture") return <img key={i} src={pic(p.id)} alt={p.alt} loading="lazy" className="h-auto max-h-[80dvh] w-auto max-w-full rounded-lg" />;
         if (p.kind === "video") return <iframe key={i} src={p.src} title="Video" loading="lazy" allow="fullscreen; picture-in-picture; encrypted-media" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" className="aspect-video w-full rounded-lg border-0 bg-surface-2" />;
         return (
-          <blockquote key={i} className="max-w-[46ch] text-balance text-[22px] font-medium leading-snug [&_*]:!text-[22px] [&_*]:!leading-snug">
+          <blockquote key={i} className="max-w-[46ch] text-balance text-page font-medium leading-snug [&_*]:!text-page [&_*]:!leading-snug">
             <RichText body={p.body} />
           </blockquote>
         );
@@ -130,7 +130,7 @@ export function PostView({ blog, org, post: p, more, next, preview }: { blog: Bl
       <article>
         <header className={cn(column, "pb-8 pt-10 @3xl:pt-16")}>
           <h1 className={cn(h.face, "text-balance text-[33px] leading-[1.1] @3xl:text-[48px]", blog.style.type === "sign" && "text-[42px] leading-none @3xl:text-[60px]")}>{p.title}</h1>
-          <p className="mt-5 text-[15.5px] text-muted-foreground">
+          <p className="mt-5 text-lead text-muted-foreground">
             {p.author && `By ${p.author}, `}
             <When at={p.publishedAt} tz={org.timezone} />, {p.minutes} min read
             {p.topic && (
@@ -153,13 +153,13 @@ export function PostView({ blog, org, post: p, more, next, preview }: { blog: Bl
         <section className="bg-surface-2">
           <div className={cn(column, "py-12 @3xl:py-16")}>
             {next.title && <h2 className={cn(h.face, h.head, "text-balance")}>{next.title}</h2>}
-            {next.body && <p className="mt-3 max-w-[60ch] whitespace-pre-wrap text-[17px] leading-relaxed text-muted-foreground">{next.body}</p>}
+            {next.body && <p className="mt-3 max-w-[60ch] whitespace-pre-wrap text-heading leading-relaxed text-muted-foreground">{next.body}</p>}
             {next.kind === "form" ? (
               <div className={cn("rounded-lg border border-border bg-surface p-5 @3xl:p-7", (next.title || next.body) && "mt-7")}>
                 <PageFormView slug={next.form.slug} name={next.form.name} form={next.form.form} orgName={org.name} uid="post" preview={preview} from={{ source: "Blog", campaign: p.title }} />
               </div>
             ) : (
-              <a href={next.href} className={cn("inline-flex min-h-12 items-center justify-center rounded-md bg-primary px-6 py-2.5 text-[16px] font-medium text-primary-foreground", (next.title || next.body) && "mt-7")}>
+              <a href={next.href} className={cn("inline-flex min-h-12 items-center justify-center rounded-md bg-primary px-6 py-2.5 text-title font-medium text-primary-foreground", (next.title || next.body) && "mt-7")}>
                 {next.button}
               </a>
             )}

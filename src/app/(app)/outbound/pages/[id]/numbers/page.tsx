@@ -41,7 +41,7 @@ export default async function PageNumbersPage({ params, searchParams }: { params
   const phone = phoneNote(r.phone, r.computer);
   return (
     <>
-      <Link href={`/outbound/pages/${page.id}`} className="mb-2 inline-flex items-center gap-1 text-[13px] text-muted-foreground hover:text-foreground">
+      <Link href={`/outbound/pages/${page.id}`} className="mb-2 inline-flex items-center gap-1 text-small text-muted-foreground hover:text-foreground">
         <ChevronLeft className="size-4" aria-hidden /> Back to the {page.kind}
       </Link>
       <PageHeader
@@ -72,7 +72,7 @@ export default async function PageNumbersPage({ params, searchParams }: { params
                     ]}
                   />
                 ) : (
-                  <p className="text-[13.5px] text-muted-foreground">Nobody has been here in this time.</p>
+                  <p className="text-body text-muted-foreground">Nobody has been here in this time.</p>
                 )}
               </CardBody>
             </Card>
@@ -102,7 +102,7 @@ export default async function PageNumbersPage({ params, searchParams }: { params
         <div className="space-y-4">
           <Card>
             <CardHeader title="Where they came from" />
-            {r.sources.length ? <Lines first="Source" form={page.hasForm} rows={r.sources.map((s) => ({ key: s.name, ...s }))} /> : <CardBody className="text-[13.5px] text-muted-foreground">Nobody has been here in this time.</CardBody>}
+            {r.sources.length ? <Lines first="Source" form={page.hasForm} rows={r.sources.map((s) => ({ key: s.name, ...s }))} /> : <CardBody className="text-body text-muted-foreground">Nobody has been here in this time.</CardBody>}
             {page.live && page.kind === "page" && <SourceLink link={`${pageAt(own ?? appUrl(), !!own)}${page.slug}`} />}
           </Card>
           {r.next.length > 0 && (
@@ -139,7 +139,7 @@ function Lines({ first, form, rows }: { first: string; form: boolean; rows: Line
               ) : (
                 r.name
               )}
-              {r.note && <span className="block text-[12.5px] text-muted-foreground">{r.note}</span>}
+              {r.note && <span className="block text-small text-muted-foreground">{r.note}</span>}
             </TD>
             <TD className="text-right tabular-nums">{r.visits ? r.visits.toLocaleString("en-CA") : "–"}</TD>
             {form && <TD className="text-right tabular-nums">{r.filled === null ? "–" : r.filled.toLocaleString("en-CA")}</TD>}

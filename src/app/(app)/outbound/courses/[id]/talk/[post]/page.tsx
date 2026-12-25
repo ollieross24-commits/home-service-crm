@@ -21,7 +21,7 @@ export default async function AgencyThreadPage({ params }: { params: Promise<{ i
   });
   return (
     <>
-      <Link href={`/outbound/courses/${id}?tab=talk`} className="mb-2 inline-flex items-center gap-1 text-[13px] text-muted-foreground hover:text-foreground">
+      <Link href={`/outbound/courses/${id}?tab=talk`} className="mb-2 inline-flex items-center gap-1 text-small text-muted-foreground hover:text-foreground">
         <ChevronLeft className="size-4" /> {t.course.title}
       </Link>
       <Thread {...t} canEdit={can(actor, "leads.edit")} />

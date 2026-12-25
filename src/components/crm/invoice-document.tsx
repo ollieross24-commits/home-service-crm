@@ -3,6 +3,7 @@ import { resolveDocStyle, type ResolvedDocStyle } from "@/lib/doc-style";
 import { BeforeAfter, type BaUrls } from "./before-after";
 import type { BaLayout } from "@/lib/before-after";
 import { DocBody, DocFooter, DocFrame, DocHeader, DocItems, DocLabel, DocSection, DocTotals, type DocLine, type DocOrg } from "./doc-parts";
+import { formatDay } from "@/lib/dates";
 
 export function InvoiceDocument({
   org,
@@ -56,21 +57,21 @@ export function InvoiceDocument({
         org={org}
         title={status === "void" ? `Void ${s.invoiceTitle.toLowerCase()}` : s.invoiceTitle}
         number={number}
-        meta={[issued ? `Issued ${issued}` : null, due && open ? `Due ${due}` : null, status === "paid" ? "Paid in full" : null].filter((x): x is string => !!x)}
+        meta={[issued ? `Issued ${issued}` : null, due && open ? `Due ${formatDay(due)}` : null, status === "paid" ? "Paid in full" : null].filter((x): x is string => !!x)}
       />
       <DocBody>
         <div className="mt-6 grid gap-4 sm:grid-cols-2">
           <div>
             <DocLabel s={s}>Bill to</DocLabel>
             <p className="mt-1 font-semibold">{customer.name}</p>
-            {address && <p className="text-[13px] text-[#4b5563]">{address}</p>}
-            {customer.email && <p className="text-[13px] text-[#4b5563]">{customer.email}</p>}
+            {address && <p className="text-small text-[#4b5563]">{address}</p>}
+            {customer.email && <p className="text-small text-[#4b5563]">{customer.email}</p>}
           </div>
           {open && balance > 0 && (
             <div className="sm:text-right">
               <DocLabel s={s}>Amount due</DocLabel>
-              <p className="mt-1 text-[24px] font-semibold tabular">{formatMoney(balance)}</p>
-              {due && <p className="text-[13px] text-[#4b5563]">by {due}</p>}
+              <p className="mt-1 text-figure font-semibold tabular">{formatMoney(balance)}</p>
+              {due && <p className="text-small text-[#4b5563]">by {due}</p>}
             </div>
           )}
         </div>
@@ -82,7 +83,7 @@ export function InvoiceDocument({
           due={status !== "void" && (after.length > 0 || open) ? { label: "Balance due", value: formatMoney(Math.max(0, balance)) } : null}
         />
         {after.length > 0 && (
-          <div className="ml-auto mt-2 w-full max-w-xs space-y-1 text-[13px]">
+          <div className="ml-auto mt-2 w-full max-w-xs space-y-1 text-small">
             {after.map((r) => (
               <div key={r.label} className="flex justify-between text-[#6b7280]">
                 <span>{r.label}</span>
@@ -91,7 +92,7 @@ export function InvoiceDocument({
             ))}
           </div>
         )}
-        {notes && <p className="mt-6 whitespace-pre-wrap text-[13.5px]">{notes}</p>}
+        {notes && <p className="mt-6 whitespace-pre-wrap text-body">{notes}</p>}
         {beforeAfter && beforeAfter.pairs.length > 0 && (
           <section className="mt-6 border-t border-[#e5e7eb] pt-4">
             <DocLabel s={s}>Before &amp; after</DocLabel>

@@ -20,11 +20,11 @@ export function Countdown({ until, timezone, done, face, heading, className, pre
   if (left !== null && left <= 0)
     return done ? (
       <section className={className}>
-        <p className="max-w-[46ch] whitespace-pre-wrap text-[19px] font-medium leading-relaxed">{done}</p>
+        <p className="max-w-[46ch] whitespace-pre-wrap text-heading font-medium leading-relaxed">{done}</p>
       </section>
     ) : preview ? (
       <section className={className}>
-        <p className="rounded-lg border border-dashed border-border-strong px-5 py-6 text-[15px] text-muted-foreground">This countdown is over, so visitors don&apos;t see it.</p>
+        <p className="rounded-lg border border-dashed border-border-strong px-5 py-6 text-lead text-muted-foreground">This countdown is over, so visitors don&apos;t see it.</p>
       </section>
     ) : null;
   const parts = [
@@ -40,11 +40,11 @@ export function Countdown({ until, timezone, done, face, heading, className, pre
         {parts.map(([name, n]) => (
           <div key={name} className="min-w-[2ch]">
             <span className={cn(face, "block text-[40px] leading-none tabular-nums text-[var(--page-ink)] @3xl:text-[60px]")}>{left === null ? "--" : name === "Days" ? n : String(n).padStart(2, "0")}</span>
-            <span className="mt-2 block text-[14px] text-muted-foreground">{name}</span>
+            <span className="mt-2 block text-body text-muted-foreground">{name}</span>
           </div>
         ))}
       </div>
-      <p className="mt-5 text-[16px] text-muted-foreground">
+      <p className="mt-5 text-title text-muted-foreground">
         Until <time dateTime={until} suppressHydrationWarning>{new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: timezone, timeZoneName: "short" }).format(new Date(until))}</time>
       </p>
     </section>

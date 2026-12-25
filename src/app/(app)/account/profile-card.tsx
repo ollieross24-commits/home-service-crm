@@ -54,7 +54,7 @@ export function ProfileCard({ name, profile, userId }: { name: string; profile: 
               ) : (
                 <span className="grid size-full place-items-center text-[32px] font-semibold text-muted-foreground">{name.slice(0, 1)}</span>
               )}
-              <span className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-1 bg-black/55 py-1 text-[11.5px] font-medium text-white">
+              <span className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-1 bg-black/55 py-1 text-caption font-medium text-white">
                 <Camera className="size-3.5" aria-hidden /> {pending ? "Saving…" : photo ? "Change" : "Add photo"}
               </span>
             </button>

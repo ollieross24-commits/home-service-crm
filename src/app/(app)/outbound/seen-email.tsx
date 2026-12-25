@@ -16,11 +16,11 @@ export function SeenEmail({ id, seen, draft, onBack }: { id: string; seen: Email
   const { pending, run } = useRun();
   return (
     <div className="space-y-3" role="group" aria-label="Preview">
-      <p className="text-[13.5px]">
+      <p className="text-body">
         <span className="text-muted-foreground">Subject:</span> <span className="font-medium">{seen.subject || "None yet"}</span>
       </p>
       <EmailFrame html={seen.html} className="h-[min(22rem,50dvh)]" />
-      {seen.missing.length > 0 && <p className="text-[13px] text-danger">Nothing fills in {seen.missing.map((m) => `{{${m}}}`).join(", ")}, so this can&apos;t go out yet.</p>}
+      {seen.missing.length > 0 && <p className="text-small text-danger">Nothing fills in {seen.missing.map((m) => `{{${m}}}`).join(", ")}, so this can&apos;t go out yet.</p>}
       <div className="flex flex-wrap items-center gap-2">
         <Button type="button" size="sm" variant="secondary" onClick={onBack}>
           <Pencil /> Keep writing
@@ -29,7 +29,7 @@ export function SeenEmail({ id, seen, draft, onBack }: { id: string; seen: Email
           Send me a test
         </Button>
       </div>
-      <p className="text-[12.5px] text-muted-foreground">Shown for a made-up prospect, Dana at Northside Heating.</p>
+      <p className="text-small text-muted-foreground">Shown for a made-up prospect, Dana at Northside Heating.</p>
     </div>
   );
 }

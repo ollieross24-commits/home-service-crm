@@ -24,7 +24,7 @@ export type MockupInitial = {
 
 const MAX_W = 1600;
 const newId = () => Math.random().toString(36).slice(2, 10);
-const selectCls = "rounded-md border border-border bg-surface px-2 py-1 text-[13px]";
+const selectCls = "rounded-md border border-border bg-surface px-2 py-1 text-small";
 
 /** Uploads a picture for this mockup through the regular upload route; returns the file id. */
 async function upload(mockupId: string, blob: Blob, name: string) {
@@ -157,8 +157,8 @@ export function MockupEditor({ initial, canAttach }: { initial: MockupInitial; c
     return (
       <Card>
         <CardBody className="space-y-3 py-10 text-center">
-          <p className="text-[14px]">Take or choose a photo of the front of the house. Daytime photos work; the editor turns them to evening.</p>
-          <label className={cn("inline-flex cursor-pointer items-center gap-2 rounded-md bg-primary px-4 py-2 text-[14px] font-medium text-primary-foreground", busy && "opacity-60")}>
+          <p className="text-body">Take or choose a photo of the front of the house. Daytime photos work; the editor turns them to evening.</p>
+          <label className={cn("inline-flex cursor-pointer items-center gap-2 rounded-md bg-primary px-4 py-2 text-body font-medium text-primary-foreground", busy && "opacity-60")}>
             <ImagePlus className="size-4" /> {busy ? "Uploading…" : "Choose a photo"}
             <input type="file" accept="image/*" capture="environment" className="sr-only" aria-label="House photo" disabled={!!busy} onChange={(e) => e.target.files?.[0] && pickPhoto(e.target.files[0])} />
           </label>
@@ -169,7 +169,7 @@ export function MockupEditor({ initial, canAttach }: { initial: MockupInitial; c
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
       <div className="space-y-3">
-        <div className="flex flex-wrap items-center gap-2 text-[13px]">
+        <div className="flex flex-wrap items-center gap-2 text-small">
           <select aria-label="Light style" value={brush.style} onChange={(e) => setBrush({ ...brush, style: e.target.value as StrandStyle })} className={selectCls}>
             {STRAND_STYLES.map((s) => (
               <option key={s} value={s}>
@@ -221,7 +221,7 @@ export function MockupEditor({ initial, canAttach }: { initial: MockupInitial; c
 
       <div className="space-y-4">
         <Card>
-          <CardBody className="space-y-3 text-[13.5px]">
+          <CardBody className="space-y-3 text-body">
             <label className="block">
               <span className="font-medium">Name</span>
               <Input value={label} onChange={(e) => (setLabel(e.target.value), setDirty(true))} className="mt-1" />
@@ -253,7 +253,7 @@ export function MockupEditor({ initial, canAttach }: { initial: MockupInitial; c
 
         <Card>
           <CardHeader title={`Strands (${design.strands.length})`} />
-          <CardBody className="space-y-2 text-[13px]">
+          <CardBody className="space-y-2 text-small">
             {design.strands.length === 0 && <p className="text-muted-foreground">Press Draw lights and tap along the roofline.</p>}
             {design.strands.map((s, i) => (
               <div key={s.id} className="flex flex-wrap items-center gap-1.5 border-b border-border pb-2 last:border-0">
@@ -300,7 +300,7 @@ export function MockupEditor({ initial, canAttach }: { initial: MockupInitial; c
           >
             <Download /> Download
           </Button>
-          <label className={cn("inline-flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-medium hover:bg-surface-2")}>
+          <label className={cn("inline-flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-1.5 text-small font-medium hover:bg-surface-2")}>
             <ImagePlus className="size-4" /> New photo
             <input type="file" accept="image/*" className="sr-only" aria-label="Replace photo" onChange={(e) => e.target.files?.[0] && pickPhoto(e.target.files[0])} />
           </label>
@@ -309,7 +309,7 @@ export function MockupEditor({ initial, canAttach }: { initial: MockupInitial; c
         {canAttach && (
           <Card>
             <CardHeader title="Show on a quote" description="The customer sees the mockup at the top of their online quote." />
-            <CardBody className="space-y-2 text-[13.5px]">
+            <CardBody className="space-y-2 text-body">
               {initial.estimate ? (
                 <div className="flex items-center justify-between gap-2">
                   <Link href={`/estimates/${initial.estimate.id}`} className="font-medium hover:underline">

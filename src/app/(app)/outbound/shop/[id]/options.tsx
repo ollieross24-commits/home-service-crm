@@ -34,9 +34,9 @@ export function ProductOptions({ value: d, onChange, price, stock, currency }: {
   if (!d.options.length)
     return (
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-[13.5px]">
+        <p className="text-body">
           Comes in sizes, colors or packages?
-          <span className="block text-[12.5px] text-muted-foreground">Each one can have its own price and stock.</span>
+          <span className="block text-small text-muted-foreground">Each one can have its own price and stock.</span>
         </p>
         <Button type="button" variant="secondary" size="sm" onClick={another}>
           <Plus /> Add an option
@@ -94,10 +94,10 @@ export function ProductOptions({ value: d, onChange, price, stock, currency }: {
           </Button>
         )}
       </div>
-      <table className="w-full text-[13.5px]">
+      <table className="w-full text-body">
         <caption className="sr-only">Price and stock of each choice</caption>
         <thead>
-          <tr className="border-b border-border text-left text-[12.5px] text-muted-foreground">
+          <tr className="border-b border-border text-left text-small text-muted-foreground">
             <th scope="col" className="py-2 pr-3 font-medium">Choice</th>
             <th scope="col" className="w-24 py-2 pr-2 font-medium sm:w-28 sm:pr-3">Price ({currency.toUpperCase()})</th>
             <th scope="col" className="w-16 py-2 pr-2 font-medium sm:w-24 sm:pr-3">In stock</th>
@@ -121,7 +121,7 @@ export function ProductOptions({ value: d, onChange, price, stock, currency }: {
           ))}
         </tbody>
       </table>
-      <p className="text-[12.5px] text-muted-foreground">An empty stock means no limit.</p>
+      <p className="text-small text-muted-foreground">An empty stock means no limit.</p>
     </div>
   );
 }

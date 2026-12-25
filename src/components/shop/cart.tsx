@@ -55,7 +55,7 @@ export function CartLink({ shopId, slug }: { shopId: string; slug: string }) {
   const { items } = useCart(shopId);
   const n = items.reduce((s, i) => s + i.quantity, 0);
   return (
-    <Link href={`/shop/${slug}/cart`} prefetch={false} className="shrink-0 py-2 text-[15.5px] font-medium tabular-nums underline-offset-4 hover:underline">
+    <Link href={`/shop/${slug}/cart`} prefetch={false} className="shrink-0 py-2 text-lead font-medium tabular-nums underline-offset-4 hover:underline">
       Cart{n > 0 ? ` (${n})` : ""}
     </Link>
   );
@@ -91,7 +91,7 @@ export function Stepper({ value, max, onChange, label, disabled }: { value: numb
       <button type="button" aria-label="One less" disabled={disabled || value <= 1} onClick={() => onChange(value - 1)} className={`${b} rounded-l-md`}>
         <Minus aria-hidden />
       </button>
-      <span aria-live="polite" className="min-w-8 text-center text-[16px] tabular-nums">
+      <span aria-live="polite" className="min-w-8 text-center text-title tabular-nums">
         {value}
       </span>
       <button type="button" aria-label="One more" disabled={disabled || value >= max} onClick={() => onChange(value + 1)} className={`${b} rounded-r-md`}>
@@ -124,28 +124,28 @@ export function ProductBuy({ till, slug, product: p, browse, preview }: { till: 
     <>
       <p className="mt-6 text-[30px] font-semibold tabular-nums leading-none">
         {money(priceCents)}
-        {p.every && <span className="text-[17px] font-normal text-muted-foreground"> {repeatWords(p)}</span>}
+        {p.every && <span className="text-heading font-normal text-muted-foreground"> {repeatWords(p)}</span>}
       </p>
-      {extra && <p className="mt-2 text-[15px] text-muted-foreground first-letter:uppercase">{extra}</p>}
-      {left !== null && left > 0 && left <= FEW && <p className="mt-2 text-[15px] font-medium">{left} left</p>}
+      {extra && <p className="mt-2 text-lead text-muted-foreground first-letter:uppercase">{extra}</p>}
+      {left !== null && left > 0 && left <= FEW && <p className="mt-2 text-lead font-medium">{left} left</p>}
       <div className="mt-6 space-y-6">
         {now && <ChoicePicker product={p} value={now.id} currency={till.currency} onChange={(id) => { setChoice(id); setAdded(false); }} />}
         {max < 1 ? (
-          <p role="status" className="text-[17px] font-semibold">Sold out</p>
+          <p role="status" className="text-heading font-semibold">Sold out</p>
         ) : (
           <div className="space-y-4">
             {!p.every && <Stepper value={n} max={max} onChange={setWant} label={`How many of ${p.name}`} />}
             <div className="flex flex-wrap gap-2.5">
-              <Button size="lg" className="h-12 min-w-36 flex-1 text-[16px]" onClick={() => { put(); if (!preview) router.push(`/shop/${slug}/cart`); }}>
+              <Button size="lg" className="h-12 min-w-36 flex-1 text-title" onClick={() => { put(); if (!preview) router.push(`/shop/${slug}/cart`); }}>
                 Buy now
               </Button>
               {browse && (
-                <Button size="lg" variant="secondary" className="h-12 min-w-36 flex-1 text-[16px]" onClick={() => { put(); setAdded(true); setWant(1); }}>
+                <Button size="lg" variant="secondary" className="h-12 min-w-36 flex-1 text-title" onClick={() => { put(); setAdded(true); setWant(1); }}>
                   Add to cart
                 </Button>
               )}
             </div>
-            <p role="status" className="min-h-6 text-[15px]">
+            <p role="status" className="min-h-6 text-lead">
               {added && (
                 <>
                   It&apos;s in your cart.{" "}

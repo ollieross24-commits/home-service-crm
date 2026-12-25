@@ -93,7 +93,7 @@ export function Timesheet({ rows, manager, members }: { rows: Row[]; tz: string;
                   ) : (
                     <Badge tone="warning">Needs approval</Badge>
                   )}
-                  {r.source === "manual" && <span className="ml-1 text-[11.5px] text-muted-foreground">manual</span>}
+                  {r.source === "manual" && <span className="ml-1 text-caption text-muted-foreground">manual</span>}
                 </TD>
                 {manager && (
                   <TD>

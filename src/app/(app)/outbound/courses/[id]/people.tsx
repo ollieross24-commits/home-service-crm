@@ -37,7 +37,7 @@ export function People({ courseId, live, people, total, sections, tz, canEdit, c
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-[14px] text-muted-foreground">Each person has their own link, and it remembers how far they got.</p>
+        <p className="text-body text-muted-foreground">Each person has their own link, and it remembers how far they got.</p>
         {canEdit && (
           <Button size="sm" onClick={() => setAdding(true)}>
             <Plus /> Add someone
@@ -67,18 +67,18 @@ export function People({ courseId, live, people, total, sections, tz, canEdit, c
                   ) : (
                     <span className="block truncate font-medium">{p.name}</span>
                   )}
-                  <span className="block truncate text-[12.5px] text-muted-foreground">{p.business ?? p.email ?? "No email"}</span>
-                  {p.ended && <span className="block text-[12.5px] text-muted-foreground">Their place ended, so it&apos;s closed for them</span>}
+                  <span className="block truncate text-small text-muted-foreground">{p.business ?? p.email ?? "No email"}</span>
+                  {p.ended && <span className="block text-small text-muted-foreground">Their place ended, so it&apos;s closed for them</span>}
                 </TD>
                 <TD className="w-full min-w-28">
                   <span className="flex items-center gap-2.5">
                     <span aria-hidden className="h-1.5 w-full max-w-40 overflow-hidden rounded-full bg-surface-2 max-sm:hidden">
                       <span className="block h-full rounded-full bg-primary" style={{ width: `${lessons.length ? (p.done / lessons.length) * 100 : 0}%` }} />
                     </span>
-                    <span className="whitespace-nowrap text-[13px] tabular-nums text-muted-foreground">{p.completedAt ? `Finished ${formatInTz(p.completedAt, tz, "MMM d")}` : `${p.done} of ${lessons.length}`}</span>
+                    <span className="whitespace-nowrap text-small tabular-nums text-muted-foreground">{p.completedAt ? `Finished ${formatInTz(p.completedAt, tz, "MMM d")}` : `${p.done} of ${lessons.length}`}</span>
                   </span>
                 </TD>
-                <TD className="whitespace-nowrap text-[13px] text-muted-foreground max-sm:hidden">{p.lastSeenAt ? <TimeAgo date={p.lastSeenAt} /> : "Not opened yet"}</TD>
+                <TD className="whitespace-nowrap text-small text-muted-foreground max-sm:hidden">{p.lastSeenAt ? <TimeAgo date={p.lastSeenAt} /> : "Not opened yet"}</TD>
                 <TD className="text-right">
                   <Dropdown>
                     <DropdownTrigger asChild>
@@ -118,7 +118,7 @@ export function People({ courseId, live, people, total, sections, tz, canEdit, c
           </TBody>
         </Table>
       )}
-      {total > people.length && <p className="text-[13px] text-muted-foreground">Showing the {people.length} most recent of {total}.</p>}
+      {total > people.length && <p className="text-small text-muted-foreground">Showing the {people.length} most recent of {total}.</p>}
 
       <Dialog open={adding} onOpenChange={(o) => (o ? setAdding(true) : close())}>
         <DialogContent size="sm" title={added ? `${added.name}'s link` : "Add someone"} description={added ? "It opens the course as them. Nothing has been sent yet." : "They get their own link to the course."}>
@@ -172,7 +172,7 @@ export function People({ courseId, live, people, total, sections, tz, canEdit, c
               {lessons.map((l) => {
                 const g = looking?.lessons.find((x) => x.id === l.id);
                 return (
-                  <li key={l.id} className="flex items-baseline justify-between gap-4 py-2.5 text-[13.5px]">
+                  <li key={l.id} className="flex items-baseline justify-between gap-4 py-2.5 text-body">
                     <span className="min-w-0 break-words">{l.title}</span>
                     <span className="flex shrink-0 items-center gap-1.5 tabular-nums text-muted-foreground">
                       {g?.score !== null && g?.score !== undefined && <span>Quiz {g.score}%{g.tries > 1 ? `, ${g.tries} tries` : ""}</span>}

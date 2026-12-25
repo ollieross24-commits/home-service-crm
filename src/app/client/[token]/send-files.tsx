@@ -66,7 +66,7 @@ export function SendFiles({ token, request, about, label, main }: { token: strin
         {at ? (at.of > 1 ? `Sending ${at.n} of ${at.of}` : "Sending") : label}
       </Button>
       {problems.length > 0 && (
-        <div role="alert" className="mt-3 max-w-[60ch] space-y-1 text-[15px] leading-relaxed text-danger">
+        <div role="alert" className="mt-3 max-w-[60ch] space-y-1 text-lead leading-relaxed text-danger">
           {problems.map((p) => (
             <p key={p} className="break-words">{p}</p>
           ))}
@@ -87,7 +87,7 @@ export function SentNote({ name }: { name: string }) {
   return (
     <div role="status" className={files.length ? "mt-6" : undefined}>
       {files.length > 0 && (
-        <p className="flex items-start gap-2.5 text-[16px] leading-relaxed">
+        <p className="flex items-start gap-2.5 text-title leading-relaxed">
           <Check className="mt-1 size-[18px] shrink-0 text-success" aria-hidden />
           <span className="min-w-0 break-words">{files.length === 1 ? `${name} has ${files[0]} now.` : `${name} has your ${files.length} files now.`}</span>
         </p>

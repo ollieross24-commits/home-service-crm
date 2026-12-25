@@ -121,7 +121,7 @@ export default async function WeatherPage() {
               ))}
             </ol>
             {board.rules && (
-              <p className="mt-2 text-[12.5px] text-muted-foreground">
+              <p className="mt-2 text-small text-muted-foreground">
                 Warns at {rulesWords(board.rules)}. Thunderstorms always warn.{" "}
                 {can(actor, "settings.manage") && (
                   <Link href="/settings/operations#weather" className="font-medium text-primary underline-offset-4 hover:underline">
@@ -169,10 +169,10 @@ export default async function WeatherPage() {
                       <Link href={`/jobs/${j.id}`} className="font-medium hover:text-primary hover:underline">
                         <span className="text-muted-foreground tabular">#{j.number}</span> {j.customerName}
                       </Link>
-                      <p className="mt-0.5 text-[12.5px] text-muted-foreground">
+                      <p className="mt-0.5 text-small text-muted-foreground">
                         {dayName(formatInTz(j.startsAt, tz, "yyyy-MM-dd"), true)} · {timeRangeInTz(j.startsAt, j.endsAt, tz)}
                       </p>
-                      <p className="mt-0.5 text-[12.5px] font-medium text-[color:oklch(0.5_0.12_60)] dark:text-warning">{j.view.verdict.reasons.join(" · ")}</p>
+                      <p className="mt-0.5 text-small font-medium text-warning-text">{j.view.verdict.reasons.join(" · ")}</p>
                     </div>
                     <WxChip view={j.view} />
                   </li>
@@ -181,7 +181,7 @@ export default async function WeatherPage() {
             </Card>
           )}
 
-          <div className="flex flex-col gap-1 px-1 text-[12.5px] text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-1 px-1 text-small text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
             <p>Customers aren&apos;t messaged when you move jobs here. Appointment reminders, if you&apos;ve turned them on, go out for the new time.</p>
             <WxCredit className="shrink-0" />
           </div>
@@ -211,18 +211,18 @@ function DayTile({ d, name, short, date, off }: { d: WxWeekDay; name: string; sh
           {name}, {date}. {words}
         </span>
         <span aria-hidden className="flex w-full flex-col items-center">
-          <span className="text-[11.5px] font-medium sm:text-[12.5px]">
+          <span className="text-caption font-medium sm:text-small">
             <span className="sm:hidden">{short}</span>
             <span className="hidden sm:inline">{name}</span>
           </span>
-          <span className="hidden text-[11.5px] text-muted-foreground sm:block">{date}</span>
+          <span className="hidden text-caption text-muted-foreground sm:block">{date}</span>
           {s ? (
             <>
               <WxIcon kind={s.sky.kind} className="my-1.5 size-6 sm:my-2 sm:size-7" />
-              <span className="text-[14px] font-semibold leading-tight tabular sm:text-[16px]">{s.hi != null ? degLabel(s.hi) : "–"}</span>
-              <span className="text-[11.5px] leading-tight text-muted-foreground tabular sm:text-[12.5px]">{s.lo != null ? degLabel(s.lo) : ""}</span>
-              <span className="mt-1 hidden max-w-full truncate px-1 text-[11.5px] text-muted-foreground sm:block">{s.sky.label}</span>
-              <span className={cn("mt-1 inline-flex h-4 items-center gap-0.5 whitespace-nowrap text-[11px] leading-4 tabular", wet ? "text-info" : "text-muted-foreground")}>
+              <span className="text-body font-semibold leading-tight tabular sm:text-title">{s.hi != null ? degLabel(s.hi) : "–"}</span>
+              <span className="text-caption leading-tight text-muted-foreground tabular sm:text-small">{s.lo != null ? degLabel(s.lo) : ""}</span>
+              <span className="mt-1 hidden max-w-full truncate px-1 text-caption text-muted-foreground sm:block">{s.sky.label}</span>
+              <span className={cn("mt-1 inline-flex h-4 items-center gap-0.5 whitespace-nowrap text-micro leading-4 tabular", wet ? "text-info" : "text-muted-foreground")}>
                 {wet ? (
                   mmLabel(s.mm)
                 ) : windy ? (
@@ -237,9 +237,9 @@ function DayTile({ d, name, short, date, off }: { d: WxWeekDay; name: string; sh
               </span>
             </>
           ) : (
-            <span className="my-3 text-[11px] text-muted-foreground">No forecast</span>
+            <span className="my-3 text-micro text-muted-foreground">No forecast</span>
           )}
-          <span className={cn("mt-1 text-[11px] leading-tight tabular sm:text-[12px]", risk ? "font-semibold text-danger" : "text-muted-foreground")}>
+          <span className={cn("mt-1 text-micro leading-tight tabular sm:text-caption", risk ? "font-semibold text-danger" : "text-muted-foreground")}>
             <span className="inline-flex items-center gap-0.5 sm:hidden">
               {d.jobs ? (
                 <>
