@@ -4,9 +4,9 @@ import { and, eq } from "drizzle-orm";
 import { domainEvents, memberships, organizations, outboundActivity, outboundLists, outboundProspects } from "@/server/db/schema";
 import type { Tx } from "@/server/db/client";
 import { assertTheirs, query } from "../_core/command";
-import type { Actor } from "../_core/actor";
+import { can, type Actor } from "../_core/actor";
 import { OWN_DETAILS } from "@/lib/outbound-workflows";
-import { invalid, notFound } from "../_core/errors";
+import { invalid, notFound, precondition } from "../_core/errors";
 
 /**
  * Outbound calling for an agency that sells by cold call. Two locks guard it: the business must be an outbound
@@ -37,6 +37,13 @@ export async function agencyEnabled(actor: Actor): Promise<boolean> {
     }
   });
 }
+
+/** For settings that hand out or change something for everybody's prospects. Somebody who works with their own only can't. */
+export function assertSeesAll(actor: Pick<Actor, "ownProspectsOnly">) {
+  if (actor.ownProspectsOnly) throw precondition("This covers everybody's prospects. Ask somebody who sees all of them to do it.");
+}
+
+export const maySetUpForAll = (actor: Actor) => can(actor, "leads.export") && !actor.ownProspectsOnly;
 
 export type Prospect = typeof outboundProspects.$inferSelect;
 

@@ -20,6 +20,19 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-ad-results",
+    date: "2026-12-25",
+    title: "See which ads bring clients, and tell Google and Meta",
+    summary: "Outbound now remembers which ad somebody tapped and what came of it.",
+    items: [
+      "Ad results shows how many people left their details, booked, became a client or bought something after tapping an ad, and what they were worth.",
+      "Google Ads can pick that up as a private file every day. Facebook and Instagram get it by themselves once you connect them. Both use it to look for more people like your clients.",
+      "Neither gets a name, email address or phone number. You choose what counts, and nothing is sent until you set it up.",
+      "A form that opens as a pop-up on your website now also knows which ad or link brought the visitor.",
+    ],
+    href: "/outbound/ads",
+  },
+  {
     id: "2026-12-workflow-steps",
     date: "2026-12-25",
     title: "Outbound workflows can do more of your selling",

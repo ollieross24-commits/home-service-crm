@@ -14,9 +14,9 @@ import { readPerson } from "@/lib/outbound-apps";
 import { normalizePhone } from "@/lib/phone";
 import { hookService } from "@/lib/social";
 import { defineCommand } from "../_core/command";
-import { can, type Actor } from "../_core/actor";
+import type { Actor } from "../_core/actor";
 import { invalid, notFound, precondition } from "../_core/errors";
-import { agencyQuery, assertAgency, assertMember, liveAgency, recordActivity, visitorCtx, type Prospect } from "./gate";
+import { agencyQuery, assertAgency, assertSeesAll, assertMember, liveAgency, maySetUpForAll, recordActivity, visitorCtx, type Prospect } from "./gate";
 import { changeTags, cleanTag, fieldsIn } from "./contacts";
 import { intakeProspect, plainName } from "./intake";
 
@@ -51,6 +51,8 @@ export const saveApp = defineCommand({
   }),
   run: async ({ tx, actor }, { id, url, direction, ...v }) => {
     await assertAgency(tx, actor);
+    // Workflows send everybody's prospects to that address.
+    assertSeesAll(actor);
     const old = id ? await appRow(tx, actor.organizationId, id) : null;
     const out = (old?.direction ?? direction) === "out";
     const service = out && url ? hookService(url) : null;
@@ -73,6 +75,7 @@ export const deleteApp = defineCommand({
   input: z.object({ id: z.uuid() }),
   run: async ({ tx, actor }, { id }) => {
     await assertAgency(tx, actor);
+    assertSeesAll(actor);
     await appRow(tx, actor.organizationId, id);
     const used = await tx.select({ name: outboundWorkflows.name }).from(outboundWorkflows).where(and(eq(outboundWorkflows.organizationId, actor.organizationId), sql`${outboundWorkflows.enabledAt} is not null`, sql`(${outboundWorkflows.steps}::text like ${`%${id}%`} or ${outboundWorkflows.trigger}->>'value' = ${id})`));
     if (used.length) throw precondition(`The workflow "${used[0].name}" uses it. Turn that off or change it first.`);
@@ -87,6 +90,7 @@ export const newAppAddress = defineCommand({
   input: z.object({ id: z.uuid() }),
   run: async ({ tx, actor }, { id }) => {
     await assertAgency(tx, actor);
+    assertSeesAll(actor);
     const a = await appRow(tx, actor.organizationId, id);
     if (a.direction !== "in") throw precondition("That one has its address in Make or Zapier.");
     await tx.update(A).set({ keyVersion: a.keyVersion + 1 }).where(eq(A.id, id));
@@ -98,7 +102,7 @@ export const listApps = (actor: Actor) =>
   agencyQuery(actor, "leads.view", async (tx) => {
     const rows = await tx.select().from(A).where(eq(A.organizationId, actor.organizationId)).orderBy(asc(A.name));
     // The address is all it takes to send people in, so only whoever may set it up sees it.
-    return rows.map((a) => ({ id: a.id, name: a.name, direction: a.direction, service: a.service, tag: a.tag, asked: a.asked, used: a.used, lastAt: a.lastAt, problem: a.problem, url: a.direction === "in" && can(actor, "leads.export") ? inUrl(a) : null }));
+    return rows.map((a) => ({ id: a.id, name: a.name, direction: a.direction, service: a.service, tag: a.tag, asked: a.asked, used: a.used, lastAt: a.lastAt, problem: a.problem, url: a.direction === "in" && maySetUpForAll(actor) ? inUrl(a) : null }));
   });
 
 // ---- Out ----

@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { EmailInput } from "@/components/email-input";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { adClick } from "@/lib/ad-clicks";
 import { joinCourseAction } from "../actions";
 
 type Result = { token: string } | { already: true; emailed: boolean; agency: string };
@@ -36,7 +37,7 @@ export function JoinForm({ slug, agency }: { slug: string; agency: string }) {
       onSubmit={(e) => {
         e.preventDefault();
         go(async () => {
-          const r = await joinCourseAction(slug, { ...v, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone });
+          const r = await joinCourseAction(slug, { ...v, click: adClick(), timezone: Intl.DateTimeFormat().resolvedOptions().timeZone });
           if (!r.ok) {
             setErrors(r.fieldErrors ?? {});
             setProblem(r.fieldErrors && Object.keys(r.fieldErrors).length ? null : (r.message ?? "That didn't go through. Try again."));

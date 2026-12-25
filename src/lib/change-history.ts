@@ -195,6 +195,7 @@ export const THINGS: Record<string, Thing> = {
   outbound_products: T("product", "products", "outbound", "leads.view", { href: byId("/outbound/shop") }),
   outbound_coupons: T("coupon", "coupons", "outbound", "leads.view", { by: ["code"], href: at("/outbound/shop") }),
   outbound_shops: T("shop page", "shop pages", "outbound", "leads.view", { by: ["title"], href: at("/outbound/shop") }),
+  outbound_ad_setups: T("ad results setup", "ad results setup", "outbound", "leads.view", { href: at("/outbound/ads"), fields: { months: F("Months a client counts for"), dataset: F("Meta dataset"), key_version: F("Password for Google's file") } }),
   outbound_apps: T("connected app", "connected apps", "outbound", "leads.view", { href: at("/outbound/apps") }),
   courses: T("course", "courses", "outbound", "leads.view", { href: byId("/outbound/courses") }),
   client_accounts: T("client account", "client accounts", "outbound", "leads.view", { platform: true, by: ["owner_name", "plan_name"], href: at("/outbound/clients"), fields: { plan_name: F("Plan") } }),

@@ -1,16 +1,25 @@
 import "server-only";
+import { z } from "zod";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { outboundProspects } from "@/server/db/schema";
 import type { Tx } from "@/server/db/client";
 import { normalizePhone } from "@/lib/phone";
 import { timezoneForRegion } from "@/lib/outbound";
+import { readClick, type AdClick } from "@/lib/ad-clicks";
 import { validZone } from "@/lib/booking-slots";
+import { publicBase } from "@/server/own-address";
 import type { Actor } from "../_core/actor";
 import { creditProspect } from "../affiliates/credit";
+import { keepAdClick } from "./ads";
 import { detailsChanged, type Emit, type Prospect } from "./gate";
 
+/** The ad mark a visitor's browser sends along with what they typed. Anything that isn't one is dropped. */
+export const adInput = z.unknown().optional().transform((v) => readClick(v));
+/** Which ad they came from, and the page they were on, for `Visitor.ad`. */
+export const fromAd = async (organizationId: string, click: AdClick | null, path: string, pixel = false): Promise<Visitor["ad"]> => (click ? { click, page: `${await publicBase(organizationId)}${path}`, pixel } : null);
+
 /** People who write to us first: a booking page, a form, a landing page. */
-export type Visitor = { name?: string | null; company?: string | null; email?: string | null; phone?: string | null; website?: string | null; city?: string | null; region?: string | null; timezone?: string | null; source: string; consentNote: string; /** null: they never asked to hear from us, so nothing is recorded. */ consent?: "express" | "inquiry" | null; custom?: Record<string, unknown>; /** The affiliate link they came from, if any. Only counts for somebody new. */ affiliate?: string | null };
+export type Visitor = { name?: string | null; company?: string | null; email?: string | null; phone?: string | null; website?: string | null; city?: string | null; region?: string | null; timezone?: string | null; source: string; consentNote: string; /** null: they never asked to hear from us, so nothing is recorded. */ consent?: "express" | "inquiry" | null; custom?: Record<string, unknown>; /** The affiliate link they came from, if any. Only counts for somebody new. */ affiliate?: string | null; /** The ad they tapped to get here, and the page they left their details on. */ ad?: { click: AdClick; page: string; pixel?: boolean } | null };
 
 /**
  * Plain words only. A name is later put in an email, so it can't carry an address or markup. Addresses go last: taking
@@ -58,6 +67,7 @@ export async function intakeProspect(ctx: { tx: Tx; actor: Pick<Actor, "organiza
     };
     const [row] = Object.keys(set).length ? await tx.update(P).set(set).where(and(eq(P.id, p.id), eq(P.organizationId, org))).returning() : [p];
     await detailsChanged(ctx, p.id, p, row);
+    if (v.ad) await keepAdClick(tx, row, v.ad.click, v.ad);
     return { prospect: row, isNew: false };
   }
   const [row] = await tx
@@ -65,6 +75,7 @@ export async function intakeProspect(ctx: { tx: Tx; actor: Pick<Actor, "organiza
     .values({ organizationId: org, company: company ?? name ?? email ?? "Unknown business", contactName: name, email, phone, website: v.website ?? null, city: plainName(v.city) || null, region: v.region ?? null, timezone: validZone(v.timezone) ? v.timezone : timezoneForRegion(v.region), source: v.source, custom: v.custom ?? {}, ...(agreed || {}) })
     .returning();
   await ctx.emit({ type: "outbound.prospect_added", entityType: "outbound_prospect", entityId: row.id, payload: { source: v.source } });
+  if (v.ad) await keepAdClick(tx, row, v.ad.click, v.ad);
   if (v.affiliate) await creditProspect(tx, org, row, v.affiliate);
   return { prospect: row, isNew: true };
 }

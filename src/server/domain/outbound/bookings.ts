@@ -23,7 +23,7 @@ import { cardAccountFor } from "../payments";
 import { agencyQuery, assertAgency, assertMember, getProspect, liveAgency, recordActivity, visitorCtx, type Emit, type Prospect } from "./gate";
 import { calendarBusy, freshCalendars } from "./calendars";
 import { setLifecycle } from "./deals";
-import { intakeProspect, plainName } from "./intake";
+import { adInput, fromAd, intakeProspect, plainName } from "./intake";
 import { answered } from "./waiting";
 import { deliverMessage, queueMessage } from "./messages";
 import { taxOn } from "./shop";
@@ -446,6 +446,7 @@ export const publicBookingInput = z.object({
   textOk: z.boolean().default(false),
   answers: z.record(z.string(), z.string().trim().max(2000)).default({}),
   prospect: z.string().max(80).optional(),
+  click: adInput,
 });
 
 /** What somebody typed on the public page, checked against what the page asks for. */
@@ -460,7 +461,7 @@ async function readGuest(slug: string, raw: z.input<typeof publicBookingInput>) 
   const answers = t.questions.map((q) => ({ label: q.label, answer: v.answers[q.id] ?? "", q }));
   const gap = answers.find((a) => a.q.required && !a.answer);
   if (gap) throw invalid(`Answer "${gap.label}"`, { [`q_${gap.q.id}`]: ["This one is needed"] });
-  return { t, org, v, tz: validZone(v.timezone) ? v.timezone : org.timezone, phone: normalizePhone(v.phone), pid: whoFrom(v.prospect), answers: answers.filter((a) => a.answer).map(({ label, answer }) => ({ label, answer })) };
+  return { t, org, v, tz: validZone(v.timezone) ? v.timezone : org.timezone, phone: normalizePhone(v.phone), pid: whoFrom(v.prospect), ad: await fromAd(org.id, v.click, `/b/${t.slug}`), answers: answers.filter((a) => a.answer).map(({ label, answer }) => ({ label, answer })) };
 }
 type Guest = Awaited<ReturnType<typeof readGuest>>;
 
@@ -468,7 +469,7 @@ type Guest = Awaited<ReturnType<typeof readGuest>>;
 async function seatGuest(ctx: Ctx, g: Guest, affiliate: string | null, heldUntil: Date | null) {
   const { t, org, v, phone } = g;
   const [known] = g.pid ? await ctx.tx.select().from(outboundProspects).where(and(eq(outboundProspects.id, g.pid), eq(outboundProspects.organizationId, org.id))).for("update") : [];
-  const { prospect: p } = await intakeProspect(ctx, { name: v.name, company: v.company, email: v.email, phone: v.phone, timezone: g.tz, source: `Booking page: ${t.name}`, consentNote: `${heldUntil ? "Started to book" : "Booked"} ${t.name}`, affiliate }, known);
+  const { prospect: p } = await intakeProspect(ctx, { name: v.name, company: v.company, email: v.email, phone: v.phone, timezone: g.tz, source: `Booking page: ${t.name}`, consentNote: `${heldUntil ? "Started to book" : "Booked"} ${t.name}`, affiliate, ad: g.ad }, known);
   // Reminders go to the number on record. Somebody else's number never said yes to them.
   return { p, ...(await takeTime(ctx, t.id, org, p, { at: v.at, timezone: g.tz, answers: g.answers, phone, textOk: v.textOk && !!phone && phone === p.phone, source: "page" }, heldUntil)) };
 }
