@@ -16,7 +16,7 @@ import { defineCommand } from "../_core/command";
 import type { Actor } from "../_core/actor";
 import { invalid, notFound, precondition } from "../_core/errors";
 import { notifyAboutProspect } from "../notifications";
-import { agencyQuery, assertAgency, assertList, assertMember, liveAgency, recordActivity, visitorCtx } from "./gate";
+import { agencyQuery, assertAgency, assertList, assertMember, detailsChanged, liveAgency, recordActivity, visitorCtx } from "./gate";
 import { attachFormFiles, keepFormFile, stillThere } from "./form-files";
 import { changeScore, changeTags, cleanTag, fieldsIn } from "./contacts";
 import { intakeProspect, plainName } from "./intake";
@@ -415,7 +415,11 @@ export async function submitPage(slug: string, raw: z.input<typeof submitInput>,
       const keep = result && now ? fields.find((x) => x.key === page.form.resultTo) : null;
       const was = keep && now.custom[keep.key];
       if (keep?.type === "text" && (!was || was === before?.result || results.some((r) => named(r) === was)))
-        await tx.update(outboundProspects).set({ custom: { ...now.custom, [keep.key]: result } }).where(eq(outboundProspects.id, p.id));
+{
+        const custom = { ...now.custom, [keep.key]: result };
+        await tx.update(outboundProspects).set({ custom }).where(eq(outboundProspects.id, p.id));
+        await detailsChanged(ctx, p.id, now, { custom });
+      }
     }
     if (now) await changeTags(ctx, now, tags.add, tags.remove).catch(() => null);
     const [s] = await tx.insert(S).values({ organizationId: org.id, pageId: page.id, prospectId: p.id, answers, points, result, from: JSON.parse(JSON.stringify(v.from)), via: v.via, phone, isNew, ...(test ?? {}) }).returning({ id: S.id });

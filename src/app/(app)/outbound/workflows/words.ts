@@ -1,10 +1,12 @@
 import { OUTCOME_INFO, type Outcome } from "@/lib/outbound";
-import { CLOSE_DATE, SOURCES, TRIGGER_INFO, type Trigger } from "@/lib/outbound-workflows";
+import { CLOSE_DATE, OWN_DETAILS, SOURCES, STOPPED, TRIGGER_INFO, type Trigger } from "@/lib/outbound-workflows";
 
 type Named = { id: string; name: string };
-export type Names = { stages: Named[]; links: Named[]; books: Named[]; forms: Named[]; courses: Named[]; products: Named[]; apps: Named[]; /** Your own date fields, by key. */ dates: Named[] };
+export type Names = { stages: Named[]; links: Named[]; books: Named[]; forms: Named[]; courses: Named[]; products: Named[]; apps: Named[]; /** City, niche and your own fields, by key. */ details: Named[]; /** Your own date fields, by key. */ dates: Named[] };
 
 export const dateFields = (fields: { key: string; label: string; type: string }[]): Named[] => fields.filter((f) => f.type === "date").map((f) => ({ id: f.key, name: f.label }));
+
+export const detailFields = (fields: { key: string; label: string }[]): Named[] => [...OWN_DETAILS, ...fields].map((f) => ({ id: f.key, name: f.label }));
 
 /** The choices that narrow a trigger down. */
 export function triggerOptions(t: Trigger["type"], n: Names, tags: string[] = []): { value: string; label: string }[] {
@@ -30,6 +32,10 @@ export function triggerOptions(t: Trigger["type"], n: Names, tags: string[] = []
       return of(n.apps);
     case "stage":
       return of(n.stages);
+    case "detail":
+      return of(n.details);
+    case "channel":
+      return [...STOPPED];
     case "date":
       return [...of(n.dates), { value: CLOSE_DATE, label: "Their deal's close date" }];
     default:

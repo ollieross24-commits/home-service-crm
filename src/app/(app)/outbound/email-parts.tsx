@@ -59,13 +59,14 @@ function useTarget(first: string, was: string | null = null) {
 }
 
 function TargetSelect({ id, target, extras, nowhere }: { id: string; target: ReturnType<typeof useTarget>; extras: Extras; nowhere?: string }) {
-  const known = ["web", NOWHERE, "website_report", "payment_link", "portal_link", ...extras.books.map((b) => `book.${b.key}`), ...extras.courses.map((c) => `course.${c.key}`), ...extras.links.map((l) => `link.${l.key}`)];
+  const known = ["web", NOWHERE, "website_report", "payment_link", "proposal_link", "portal_link", ...extras.books.map((b) => `book.${b.key}`), ...extras.courses.map((c) => `course.${c.key}`), ...extras.links.map((l) => `link.${l.key}`)];
   return (
     <Select id={id} value={target.pick} onChange={(e) => target.setPick(e.target.value)}>
       {nowhere && <option value={NOWHERE}>{nowhere}</option>}
       <option value="web">A web address</option>
       <option value="website_report">Their website report</option>
       <option value="payment_link">What you asked them to pay</option>
+      <option value="proposal_link">Their proposal</option>
       <option value="portal_link">Their client page</option>
       <LinkOptions extras={extras} />
       {!known.includes(target.pick) && <option value={target.pick}>{`{{${target.pick}}}`}</option>}

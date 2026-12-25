@@ -1,9 +1,9 @@
 import { Field } from "@/components/ui/field";
 import { Input, Select } from "@/components/ui/input";
-import { TRIGGER_INFO, type Trigger, type TriggerType } from "@/lib/outbound-workflows";
+import { TRIGGER_GROUPS, TRIGGER_INFO, type Trigger, type TriggerType } from "@/lib/outbound-workflows";
 import { triggerOptions, type Names } from "../words";
 
-const OPTION_LABEL = { source: "From", form: "Form", tag: "Tag", outcome: "Result", link: "Link", booking: "Booking page", stage: "Stage", course: "Course", product: "Product", app: "App", date: "Date" } as const;
+const OPTION_LABEL = { source: "From", form: "Form", tag: "Tag", outcome: "Result", link: "Link", booking: "Booking page", stage: "Stage", course: "Course", product: "Product", app: "App", detail: "Detail", channel: "Which", date: "Date" } as const;
 type Pick = { type: TriggerType; value: string };
 
 /** What has to happen, and what narrows it down: which form, which tag. For what starts a workflow and what a step waits for. */
@@ -14,10 +14,14 @@ export function TriggerPick({ id, label, types, t, onType, onValue, names, tags 
     <div className="grid gap-3 sm:grid-cols-2">
       <Field label={label} htmlFor={`${id}-trigger`}>
         <Select id={`${id}-trigger`} value={t.type} onChange={(e) => onType({ type: e.target.value as TriggerType, value: e.target.value === "score" ? "50" : "" })}>
-          {types.map((x) => (
-            <option key={x} value={x}>
-              {TRIGGER_INFO[x].label}
-            </option>
+          {TRIGGER_GROUPS.map((g) => ({ label: g.label, types: g.types.filter((x) => types.includes(x)) })).filter((g) => g.types.length).map((g) => (
+            <optgroup key={g.label} label={g.label}>
+              {g.types.map((x) => (
+                <option key={x} value={x}>
+                  {TRIGGER_INFO[x].label}
+                </option>
+              ))}
+            </optgroup>
           ))}
         </Select>
       </Field>

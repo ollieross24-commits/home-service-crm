@@ -10,7 +10,7 @@ import { Card, CardHeader } from "@/components/ui/card";
 import { EmptyState, PageHeader } from "@/components/ui/misc";
 import { RECIPES, flat } from "@/lib/outbound-workflows";
 import { requireOutboundPage } from "../gate";
-import { dateFields, triggerText } from "./words";
+import { dateFields, detailFields, triggerText } from "./words";
 
 export const metadata: Metadata = { title: "Workflows" };
 
@@ -19,7 +19,7 @@ export default async function WorkflowsPage() {
   const [rows, pipelines, links, types, pages, courses, products, apps, fields] = await Promise.all([listWorkflows(actor), listPipelines(actor), listLinks(actor), listBookingTypes(actor), listPages(actor), courseNames(actor), listProducts(actor), listApps(actor), listFields(actor)]);
   // They run for everybody's prospects, so not for somebody who only sees their own.
   const canEdit = can(actor, "leads.edit") && !actor.ownProspectsOnly;
-  const names = { stages: pipelines.flatMap((p) => p.stages.map((s) => ({ id: s.id, name: `${p.name}: ${s.name}` }))), links, books: types, forms: pages, courses, products, apps, dates: dateFields(fields) };
+  const names = { stages: pipelines.flatMap((p) => p.stages.map((s) => ({ id: s.id, name: `${p.name}: ${s.name}` }))), links, books: types, forms: pages, courses, products, apps, details: detailFields(fields), dates: dateFields(fields) };
   return (
     <>
       <PageHeader

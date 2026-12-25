@@ -7,6 +7,7 @@ import { saveCourse, setCourseLive } from "@/server/domain/courses";
 import { createCustomer } from "@/server/domain/customers";
 import { addProspect, checkCoupon, cartProducts, clearOrderProblem, deleteProduct, leaveOrder, listOrders, moveProduct, orderDetail, orderUrl, publicOrder, publicPage, publicProduct, publicShop, resendOrder, saveCoupon, savePage, saveProduct, saveShop, setConsent, setOrderSent, setPageLive, setProductLive, setShopLive, shopHome, startOrder, sweepOrders, type OrderInput, type ProductInput } from "@/server/domain/outbound";
 import { handleProviderEvent } from "@/server/domain/payments";
+import { processEvents } from "@/server/events/processor";
 import { setPaymentProviderForTests, type OrderCheckoutRequest, type PaymentProvider } from "@/server/integrations/payments";
 import { computeTotals } from "@/lib/money";
 import { DEFAULT_STYLE, startForm } from "@/lib/landing-pages";
@@ -228,6 +229,9 @@ describe("paying", () => {
     expect(toBuyers()[0].text).toContain(orderUrl(o.id));
 
     await setOrderSent.orThrow(a.actor, { id: o.id, sent: true });
+    await setOrderSent.orThrow(a.actor, { id: o.id, sent: true });
+    const told = await systemDb().select().from(domainEvents).where(and(eq(domainEvents.organizationId, a.organizationId), eq(domainEvents.type, "outbound.order_sent")));
+    expect(told.map((e) => (e.payload as { productIds: string[] }).productIds)).toEqual([[p.id]]);
     expect((await page(o.id)).ship!.sentAt).toBeTruthy();
     await expect(deleteProduct.orThrow(a.actor, { id: p.id })).rejects.toThrow(/Somebody bought this/);
     const list = await listOrders(a.actor, { q: "bea@x" });
@@ -290,6 +294,11 @@ describe("paying", () => {
     expect(gone).toMatchObject({ state: "refunded", due: [] });
     expect(JSON.stringify(gone)).not.toContain("files.test");
     expect((await listOrders(a.actor)).rows[0].refundedCents).toBe(23000);
+    // Workflows hear about each refund, for whoever bought it.
+    await processEvents();
+    const told = (await systemDb().select().from(domainEvents).where(and(eq(domainEvents.organizationId, a.organizationId), eq(domainEvents.type, "outbound.refunded")))).map((e) => [e.entityId, (e.payload as { amountCents: number }).amountCents]);
+    const buyer = (await row(orderId)).prospectId;
+    expect(told.sort((x, y) => Number(x[1]) - Number(y[1]))).toEqual([[buyer, 3000], [buyer, 20000]]);
   });
 });
 

@@ -747,6 +747,13 @@ async function markMeeting({ tx, actor, emit }: Ctx, b: Booking, status: "done" 
   await emit({ type: status === "done" ? "outbound.meeting_done" : "outbound.no_show", entityType: "outbound_prospect", entityId: b.prospectId, payload: { bookingId: b.id, typeId: b.typeId } });
 }
 
+/** Marks their last meeting that has started, from a workflow. Null when there isn't one that's still open. */
+export async function markLastMeeting(ctx: Ctx, prospectId: string, status: "done" | "no_show", now: Date): Promise<string | null> {
+  const [b] = await ctx.tx.select().from(B).where(and(eq(B.organizationId, ctx.actor.organizationId), eq(B.prospectId, prospectId), eq(B.status, "booked"), lte(B.startsAt, now))).orderBy(desc(B.startsAt)).limit(1).for("update");
+  if (b) await markMeeting(ctx, b, status);
+  return b?.title ?? null;
+}
+
 /** After the meeting: did they show up? */
 export const finishMeeting = defineCommand({
   name: "outbound.finishMeeting",

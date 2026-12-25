@@ -149,7 +149,7 @@ export const deleteCourse = defineCommand({
  * by email. A place that belongs to somebody signed in to a client account is never matched: it's theirs alone.
  * Someone joining from the public page is matched by email only, because anyone can type anyone's phone number.
  */
-export async function enroll(tx: Tx, c: Pick<Course, "id" | "organizationId">, who: { name: string; email: string | null; prospectId: string | null; source: "page" | "added" | "message" | "order" }): Promise<{ member: Member; isNew: boolean }> {
+export async function enroll(tx: Tx, c: Pick<Course, "id" | "organizationId">, who: { name: string; email: string | null; prospectId: string | null; source: "page" | "added" | "message" | "order" }): Promise<{ member: Member; isNew: boolean; /** A place that had ended is open again. */ back: boolean }> {
   const mine = and(eq(M.courseId, c.id), eq(M.organizationId, c.organizationId), sql`${M.userId} is null`);
   const find = async () => {
     const [byEmail] = who.email ? await tx.select().from(M).where(and(mine, eq(M.email, who.email))) : [];
@@ -160,18 +160,19 @@ export async function enroll(tx: Tx, c: Pick<Course, "id" | "organizationId">, w
   };
   const old = await find();
   if (old) {
+    const back = !!old.endedAt && (who.source === "order" || who.source === "added");
     const set = { ...(!old.prospectId && who.prospectId ? { prospectId: who.prospectId } : {}), ...(!old.email && who.email ? { email: who.email } : {}),
       // They paid again, or the agency put them back.
-      ...(old.endedAt && (who.source === "order" || who.source === "added") ? { endedAt: null } : {}) };
-    if (!Object.keys(set).length) return { member: old, isNew: false };
+      ...(back ? { endedAt: null } : {}) };
+    if (!Object.keys(set).length) return { member: old, isNew: false, back };
     const [m] = await tx.update(M).set(set).where(eq(M.id, old.id)).returning();
-    return { member: m, isNew: false };
+    return { member: m, isNew: false, back };
   }
   const [m] = await tx.insert(M).values({ organizationId: c.organizationId, courseId: c.id, ...who }).onConflictDoNothing().returning();
-  if (m) return { member: m, isNew: true };
+  if (m) return { member: m, isNew: true, back: false };
   const other = await find();
   if (!other) throw precondition("That didn't go through. Try again.");
-  return { member: other, isNew: false };
+  return { member: other, isNew: false, back: false };
 }
 
 export const addCourseMember = defineCommand({
@@ -194,6 +195,26 @@ export const addCourseMember = defineCommand({
   },
 });
 
+export async function courseOf(tx: Tx, organizationId: string, id: string): Promise<Course> {
+  const [c] = await tx.select().from(C).where(and(eq(C.id, id), eq(C.organizationId, organizationId)));
+  if (!c) throw notFound("Course");
+  return c;
+}
+
+/** Gives a prospect a place in a course, or gives back one that ended. Says whether anything changed. */
+export async function givePlace(tx: Tx, c: Course, p: Prospect): Promise<boolean> {
+  // An address a visitor typed on this record may be somebody else's, so the place isn't tied to it.
+  const email = p.unchecked.includes("email") ? null : p.email?.trim().toLowerCase() || null;
+  const { isNew, back } = await enroll(tx, c, { name: plainName(p.contactName) || plainName(p.company) || "Learner", email, prospectId: p.id, source: "added" });
+  return isNew || back;
+}
+
+/** Closes their place. What they did is kept, for when they get it back. Places in client accounts aren't theirs to lose here. */
+export async function endPlace(tx: Tx, c: Course, prospectId: string): Promise<boolean> {
+  const gone = await tx.update(M).set({ endedAt: new Date() }).where(and(eq(M.organizationId, c.organizationId), eq(M.courseId, c.id), eq(M.prospectId, prospectId), sql`${M.userId} is null and ${M.endedAt} is null`)).returning({ id: M.id });
+  return gone.length > 0;
+}
+
 async function memberRow(tx: Tx, organizationId: string, id: string): Promise<Member> {
   const [m] = await tx.select().from(M).where(and(eq(M.id, id), eq(M.organizationId, organizationId))).for("update");
   if (!m) throw notFound("Person");
@@ -214,7 +235,7 @@ export const removeCourseMember = defineCommand({
 /** Someone in a client account has their own way in. The agency sees how far they got, and never gets a link as them. */
 const notInApp = (m: Member) => {
   if (m.userId) throw precondition("They open it from their own account, so there's no link to give out.");
-  if (m.endedAt) throw precondition("They stopped paying for it, so their link is off. Add them again to give them their place back.");
+  if (m.endedAt) throw precondition("Their place has ended, so their link is off. Add them again to give them their place back.");
 };
 
 /** A new private link. The old one stops working. */
@@ -275,6 +296,11 @@ export async function courseVars(tx: Tx, org: { id: string }, p: Prospect, keys:
   for (const c of rows) {
     if (preview) out[`course.${c.key}`] = `${appUrl()}/learn/c/their-own-link`;
     else {
+      // A place the business gave them doesn't go to an address or number that only a visitor says is theirs.
+      if (p.unchecked.length) {
+        const [given] = await tx.select({ id: M.id }).from(M).where(and(eq(M.courseId, c.id), eq(M.organizationId, org.id), eq(M.prospectId, p.id), isNull(M.email), inArray(M.source, ["added", "order"]))).limit(1);
+        if (given) continue;
+      }
       const { member } = await enroll(tx, c, { name: plainName(p.contactName) || plainName(p.company) || "Learner", email: p.email?.trim().toLowerCase() || null, prospectId: p.id, source: "message" });
       out[`course.${c.key}`] = learnUrl(member);
     }

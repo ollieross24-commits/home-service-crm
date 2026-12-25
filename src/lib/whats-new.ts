@@ -20,6 +20,20 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-workflow-steps",
+    date: "2026-12-25",
+    title: "Outbound workflows can do more of your selling",
+    summary: "A workflow can now make a proposal, ask for a payment, or skip ahead when somebody books.",
+    items: [
+      "New steps: make a proposal from a template, ask for a payment, give or end a course, mark their meeting, stop messaging them, and take them off their owner.",
+      "\"Skip ahead to here\" jumps over the rest as soon as something happens, like a booking or a signature. Reminders still waiting to go out are canceled.",
+      "New ways to start: a detail changes, a note or to-do is added, a to-do is checked off, a text fails, they stop your messages, they finish a lesson, you mark an order as sent, or they get money back.",
+      "Put {{proposal_link}} in an email or text and it becomes the link to their newest open proposal.",
+      "Two ready-made workflows to start from: \"Follow up until they book\" and \"Their number doesn't take texts\".",
+    ],
+    href: "/outbound/workflows",
+  },
+  {
     id: "2026-12-product-options",
     date: "2026-12-25",
     title: "Sizes, colors and packages in your Outbound shop",

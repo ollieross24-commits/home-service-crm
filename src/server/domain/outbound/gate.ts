@@ -1,9 +1,11 @@
 import "server-only";
+import { isDeepStrictEqual } from "node:util";
 import { and, eq } from "drizzle-orm";
 import { domainEvents, memberships, organizations, outboundActivity, outboundLists, outboundProspects } from "@/server/db/schema";
 import type { Tx } from "@/server/db/client";
 import { assertTheirs, query } from "../_core/command";
 import type { Actor } from "../_core/actor";
+import { OWN_DETAILS } from "@/lib/outbound-workflows";
 import { invalid, notFound } from "../_core/errors";
 
 /**
@@ -71,6 +73,15 @@ export type Emit = (e: { type: string; entityType?: string; entityId?: string; p
 /** What a command's `run` gets, for work nobody signed in started (a visitor booked, a link was tapped). */
 export function visitorCtx(tx: Tx, organizationId: string, userId: string | null = null): { tx: Tx; actor: { organizationId: string; userId: string | null }; emit: Emit } {
   return { tx, actor: { organizationId, userId }, emit: async (e) => void (await tx.insert(domainEvents).values({ organizationId, type: e.type, entityType: e.entityType, entityId: e.entityId, payload: e.payload ?? {}, actorUserId: userId })) };
+}
+
+type Details = Partial<Pick<Prospect, "city" | "niche" | "custom">>;
+/** Tells workflows which of somebody's details are different now. Says nothing when a save changed nothing. */
+export async function detailsChanged({ emit }: { emit: Emit }, prospectId: string, was: Details, now: Details) {
+  const own = OWN_DETAILS.filter((d) => d.column in now && (was[d.column] || null) !== (now[d.column] || null)).map((d) => d.key as string);
+  const mine = now.custom ? [...new Set([...Object.keys(was.custom ?? {}), ...Object.keys(now.custom)])].filter((k) => !isDeepStrictEqual(was.custom?.[k], now.custom![k])) : [];
+  const keys = [...own, ...mine];
+  if (keys.length) await emit({ type: "outbound.detail_changed", entityType: "outbound_prospect", entityId: prospectId, payload: { prospectId, keys } });
 }
 
 export const isLiveAgency = (o: typeof organizations.$inferSelect) => !o.deletedAt && !o.suspendedAt && o.industries.includes("agency") && o.billingStatus === "exempt";

@@ -29,7 +29,7 @@ export default async function LearnerCoursePage({ params }: Props) {
         <main className="mx-auto w-full max-w-[1000px] px-5 py-10 sm:px-8 sm:py-14">
           <LearnTitle big>{e.title}</LearnTitle>
           <p className="mt-4 max-w-[40rem] text-heading leading-relaxed text-muted-foreground">
-            Your place ended when the payments for it stopped. What you did is kept, so you can go on where you left off if you order it again.
+            Your place in this course has ended. What you did is kept, so you can go on where you left off if you get it back.
             {e.email && <> Questions? Write to <a href={`mailto:${e.email}`} className="underline underline-offset-4">{e.email}</a>.</>}
           </p>
         </main>

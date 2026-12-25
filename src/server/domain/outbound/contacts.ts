@@ -14,7 +14,7 @@ import { STAGES } from "@/lib/outbound";
 import { CONSENT_BASES, CONSENT_INFO, prospectRules, type ConsentBasis, type ProspectRule } from "@/lib/outbound-filters";
 import { toCsv } from "@/lib/csv";
 import { slugify } from "@/lib/utils";
-import { agencyQuery, assertAgency, assertList, assertMember, getProspect, recordActivity, type Emit, type Prospect } from "./gate";
+import { agencyQuery, assertAgency, assertList, assertMember, detailsChanged, getProspect, recordActivity, type Emit, type Prospect } from "./gate";
 import { insertDeal } from "./deals";
 import { moveFiles } from "./files";
 import { assertMayGive, assertTeam, dealOut, giveTo } from "./sharing";
@@ -226,10 +226,12 @@ export const saveCustom = defineCommand({
   name: "outbound.saveCustom",
   permission: "leads.edit",
   input: z.object({ id: z.uuid(), values: z.record(z.string().max(40), z.union([z.string(), z.number(), z.boolean(), z.null()])) }),
-  run: async ({ tx, actor }, v) => {
+  run: async ({ tx, actor, emit }, v) => {
     await assertAgency(tx, actor);
     const p = await getProspect(tx, actor, v.id);
-    await tx.update(P).set({ custom: await mergeCustom(tx, actor.organizationId, p.custom, v.values) }).where(eq(P.id, p.id));
+    const custom = await mergeCustom(tx, actor.organizationId, p.custom, v.values);
+    await tx.update(P).set({ custom }).where(eq(P.id, p.id));
+    await detailsChanged({ emit }, p.id, p, { custom });
   },
 });
 
@@ -278,13 +280,14 @@ export const setConsent = defineCommand({
   name: "outbound.setConsent",
   permission: "leads.edit",
   input: z.object({ id: z.uuid(), basis: z.union([z.enum(CONSENT_BASES), z.literal(""), z.null()]).transform((v) => v || null), note: optText(500), at: z.union([z.string().regex(/^\d{4}-\d{2}-\d{2}$/), z.literal(""), z.null()]).optional().transform((v) => v || null), dndEmail: z.boolean(), dndSms: z.boolean() }),
-  run: async ({ tx, actor }, v) => {
+  run: async ({ tx, actor, emit }, v) => {
     await assertAgency(tx, actor);
     const p = await getProspect(tx, actor, v.id);
     if (v.basis && !v.note) throw invalid("Say how you know, in case you're ever asked to prove it", { note: ["Say how you know, in case you're ever asked to prove it"] });
     const at = v.basis ? (v.at ? new Date(`${v.at}T12:00:00Z`) : p.consentAt ?? new Date()) : null;
     if (at && at.getTime() > Date.now() + 86_400_000) throw invalid("That date is in the future", { at: ["That date is in the future"] });
     await tx.update(P).set({ consentBasis: v.basis, consentNote: v.basis ? v.note : null, consentAt: at, dndEmail: v.dndEmail, dndSms: v.dndSms }).where(eq(P.id, p.id));
+    for (const [channel, off, before] of [["email", v.dndEmail, p.dndEmail], ["sms", v.dndSms, p.dndSms]] as const) if (off && !before) await emit({ type: "outbound.stopped", entityType: "outbound_prospect", entityId: p.id, payload: { prospectId: p.id, channel } });
     const was = `${p.consentBasis}|${p.dndEmail}|${p.dndSms}`;
     if (was !== `${v.basis}|${v.dndEmail}|${v.dndSms}`) await recordActivity(tx, actor, p.id, { kind: "consent", title: v.basis ? `Consent: ${CONSENT_INFO[v.basis as ConsentBasis].label}` : "Consent cleared", detail: [v.note, v.dndEmail ? "No emails" : null, v.dndSms ? "No texts" : null].filter(Boolean).join(". ") || null });
   },
@@ -373,9 +376,10 @@ export const addNote = defineCommand({
   name: "outbound.addNote",
   permission: "leads.edit",
   input: z.object({ prospectId: z.uuid(), body: z.string().trim().min(1, "Write a note").max(5000) }),
-  run: async ({ tx, actor }, v) => {
+  run: async ({ tx, actor, emit }, v) => {
     await assertAgency(tx, actor);
     const p = await getProspect(tx, actor, v.prospectId);
+    await emit({ type: "outbound.note_added", entityType: "outbound_prospect", entityId: p.id, payload: { prospectId: p.id } });
     const [n] = await tx.insert(outboundNotes).values({ organizationId: actor.organizationId, prospectId: v.prospectId, body: v.body, userId: actor.userId }).returning({ id: outboundNotes.id });
     const sees = await teamThatSees(actor.organizationId, p.id);
     return { ...n, missed: await alertMentioned(actor, v.body, { about: p.company, link: `/outbound/prospects/${p.id}`, opens: (m) => m.may("leads.view") && sees(m.userId) }) };
@@ -398,11 +402,12 @@ export const addProspectTask = defineCommand({
   name: "outbound.addTask",
   permission: "leads.edit",
   input: z.object({ prospectId: z.uuid(), title: z.string().trim().min(1, "Say what needs doing").max(200), dueAt: z.union([z.iso.datetime({ offset: true }), z.literal(""), z.null()]).optional().transform((v) => (v ? new Date(v) : null)), assigneeId: uuidOrNull, repeat: z.enum(TASK_EVERY_KEYS).nullish() }),
-  run: async ({ tx, actor }, v) => {
+  run: async ({ tx, actor, emit }, v) => {
     await assertAgency(tx, actor);
     await getProspect(tx, actor, v.prospectId);
     await assertMember(tx, actor, v.assigneeId);
     const [t] = await tx.insert(tasks).values({ organizationId: actor.organizationId, title: v.title, dueAt: v.dueAt, repeat: repeatFrom(v.repeat, v.dueAt, actor.timezone), assigneeId: v.assigneeId ?? actor.userId, entityType: "outbound_prospect", entityId: v.prospectId, createdBy: actor.userId }).returning({ id: tasks.id });
+    await emit({ type: "outbound.todo_added", entityType: "outbound_prospect", entityId: v.prospectId, payload: { prospectId: v.prospectId, taskId: t.id } });
     return t;
   },
 });
@@ -411,10 +416,10 @@ export const finishProspectTask = defineCommand({
   name: "outbound.finishTask",
   permission: "leads.edit",
   input: z.object({ id: z.uuid(), done: z.boolean() }),
-  run: async ({ tx, actor }, v) => {
+  run: async ({ tx, actor, emit }, v) => {
     await assertAgency(tx, actor);
     await assertProspectTask(tx, actor, v.id);
-    if (!(await markTask(tx, actor, v.id, v.done))) throw notFound("To-do");
+    if (!(await markTask({ tx, actor, emit }, v.id, v.done))) throw notFound("To-do");
   },
 });
 
