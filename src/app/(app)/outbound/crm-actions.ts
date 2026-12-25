@@ -1,4 +1,5 @@
 "use server";
+import type { TaskEvery } from "@/lib/repeats";
 import { noteSaved } from "@/lib/mentions";
 import { after } from "next/server";
 import { revalidatePath } from "next/cache";
@@ -84,11 +85,14 @@ export async function addNoteAction(prospectId: string, body: string): Promise<A
 export async function changeNoteAction(prospectId: string, v: { id: string; pinned?: boolean; remove?: boolean }): Promise<ActionState> {
   return safeAction(async () => fromResult(await o.changeNote(await requireActor(), v), v.remove ? "Note deleted" : v.pinned ? "Pinned" : "Unpinned", one(prospectId)));
 }
-export async function addTaskAction(prospectId: string, v: { title: string; dueAt: string | null; assigneeId: string }): Promise<ActionState> {
+export async function addTaskAction(prospectId: string, v: { title: string; dueAt: string | null; assigneeId: string; repeat?: TaskEvery | null }): Promise<ActionState> {
   return safeAction(async () => fromResult(await o.addProspectTask(await requireActor(), { prospectId, ...v }), "To-do added", [...one(prospectId), "/dashboard"]));
 }
 export async function finishTaskAction(prospectId: string, id: string): Promise<ActionState> {
   return safeAction(async () => fromResult(await o.finishProspectTask(await requireActor(), { id, done: true }), "Done", [...one(prospectId), "/outbound", "/dashboard"]));
+}
+export async function stopTaskAction(prospectId: string, id: string): Promise<ActionState> {
+  return safeAction(async () => fromResult(await o.stopProspectTask(await requireActor(), { id }), "It won't come back after this one", [...one(prospectId), "/outbound", "/dashboard"]));
 }
 export async function mergeAction(keepId: string, dropId: string): Promise<ActionState> {
   return safeAction(async () => fromResult(await o.mergeProspects(await requireActor(), { keepId, dropId }), "Merged", [...one(keepId), "/outbound/prospects/duplicates"]));

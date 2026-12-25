@@ -5,6 +5,7 @@ import { centsToInput, formatMoney } from "@/lib/money";
 import { connectedHosts, isGroupSlot, listBookingTypes, listBookings, listOwners, myCalendars } from "@/server/domain/outbound";
 import { can } from "@/server/domain/_core/actor";
 import { appUrl } from "@/lib/app-url";
+import { MEET_EVERY } from "@/lib/repeats";
 import { publicBase } from "@/server/own-address";
 import { andList } from "@/lib/utils";
 import { requireOutboundPage } from "../gate";
@@ -21,7 +22,7 @@ export default async function BookingsPage() {
     const rest = all.filter((h) => h.id !== actor.userId).flatMap((h) => h.name ?? []);
     return rest.length === all.length ? andList(rest) || null : rest.length ? `With ${andList(rest)}` : null;
   };
-  const row = (b: (typeof bookings.upcoming)[number]) => ({ id: b.id, title: b.title, startsAt: b.startsAt.toISOString(), endsAt: b.endsAt.toISOString(), how: b.how, place: b.place, status: b.status, answers: b.answers, cancelReason: b.cancelReason, group: isGroupSlot(b.slot) ? `${b.slot}|${b.hostId}` : null, seats: types.find((t) => t.id === b.typeId)?.seats ?? null, host: hostWords(b), several: b.others.length > 0, prospectId: b.prospectId, paid: b.paid ? { orderId: b.paid.orderId, total: formatMoney(b.paid.cents, b.paid.currency) } : null, who: b.contactName ?? b.company, company: b.company, phone: b.phone });
+  const row = (b: (typeof bookings.upcoming)[number]) => ({ id: b.id, typeId: b.typeId, series: b.seriesId, repeats: b.repeats ? MEET_EVERY[b.repeats] : null, title: b.title, startsAt: b.startsAt.toISOString(), endsAt: b.endsAt.toISOString(), how: b.how, place: b.place, status: b.status, answers: b.answers, cancelReason: b.cancelReason, group: isGroupSlot(b.slot) ? `${b.slot}|${b.hostId}` : null, seats: types.find((t) => t.id === b.typeId)?.seats ?? null, host: hostWords(b), several: b.others.length > 0, prospectId: b.prospectId, paid: b.paid ? { orderId: b.paid.orderId, total: formatMoney(b.paid.cents, b.paid.currency) } : null, who: b.contactName ?? b.company, company: b.company, phone: b.phone });
   return (
     <BookingsView
       base={appUrl()}

@@ -2,6 +2,7 @@
 import { sql } from "drizzle-orm";
 import { bigint, boolean, index, integer, jsonb, pgTable, text, uniqueIndex, uuid, type AnyPgColumn } from "drizzle-orm/pg-core";
 import type { Hours, Question, Reminder } from "@/lib/booking-slots";
+import type { MeetEvery } from "@/lib/repeats";
 import { id, timestamps, tstz } from "./_helpers";
 import { user } from "./auth";
 import { organizations } from "./core";
@@ -92,9 +93,12 @@ export const outboundBookings = pgTable(
     heldUntil: tstz("held_until"),
     cancelReason: text("cancel_reason"),
     moved: integer("moved").notNull().default(0),
+    /** Shared by the meetings booked together as one that repeats. How often is only for the words: moving one doesn't change it. */
+    seriesId: uuid("series_id"),
+    repeats: text("repeats").$type<MeetEvery>(),
     ...timestamps(),
   },
-  (t) => [index("outbound_bookings_org_idx").on(t.organizationId, t.startsAt), index("outbound_bookings_host_idx").on(t.hostId, t.startsAt), index("outbound_bookings_prospect_idx").on(t.prospectId), index("outbound_bookings_slot_idx").on(t.slot), index("outbound_bookings_with_idx").on(t.withId)],
+  (t) => [index("outbound_bookings_org_idx").on(t.organizationId, t.startsAt), index("outbound_bookings_host_idx").on(t.hostId, t.startsAt), index("outbound_bookings_prospect_idx").on(t.prospectId), index("outbound_bookings_slot_idx").on(t.slot), index("outbound_bookings_with_idx").on(t.withId), index("outbound_bookings_series_idx").on(t.seriesId)],
 );
 
 /**

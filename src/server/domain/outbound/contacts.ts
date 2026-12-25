@@ -1,4 +1,6 @@
 import "server-only";
+import { TASK_EVERY_KEYS } from "@/lib/repeats";
+import { markTask, repeatFrom, stopTask } from "../notes/repeat";
 import { noteExport } from "../history/exports";
 import { z } from "zod";
 import { and, asc, desc, eq, inArray, isNull, ne, or, sql, type SQL } from "drizzle-orm";
@@ -395,12 +397,12 @@ export const changeNote = defineCommand({
 export const addProspectTask = defineCommand({
   name: "outbound.addTask",
   permission: "leads.edit",
-  input: z.object({ prospectId: z.uuid(), title: z.string().trim().min(1, "Say what needs doing").max(200), dueAt: z.union([z.iso.datetime({ offset: true }), z.literal(""), z.null()]).optional().transform((v) => (v ? new Date(v) : null)), assigneeId: uuidOrNull }),
+  input: z.object({ prospectId: z.uuid(), title: z.string().trim().min(1, "Say what needs doing").max(200), dueAt: z.union([z.iso.datetime({ offset: true }), z.literal(""), z.null()]).optional().transform((v) => (v ? new Date(v) : null)), assigneeId: uuidOrNull, repeat: z.enum(TASK_EVERY_KEYS).nullish() }),
   run: async ({ tx, actor }, v) => {
     await assertAgency(tx, actor);
     await getProspect(tx, actor, v.prospectId);
     await assertMember(tx, actor, v.assigneeId);
-    const [t] = await tx.insert(tasks).values({ organizationId: actor.organizationId, title: v.title, dueAt: v.dueAt, assigneeId: v.assigneeId ?? actor.userId, entityType: "outbound_prospect", entityId: v.prospectId, createdBy: actor.userId }).returning({ id: tasks.id });
+    const [t] = await tx.insert(tasks).values({ organizationId: actor.organizationId, title: v.title, dueAt: v.dueAt, repeat: repeatFrom(v.repeat, v.dueAt, actor.timezone), assigneeId: v.assigneeId ?? actor.userId, entityType: "outbound_prospect", entityId: v.prospectId, createdBy: actor.userId }).returning({ id: tasks.id });
     return t;
   },
 });
@@ -411,13 +413,30 @@ export const finishProspectTask = defineCommand({
   input: z.object({ id: z.uuid(), done: z.boolean() }),
   run: async ({ tx, actor }, v) => {
     await assertAgency(tx, actor);
-    const res = await tx.update(tasks).set(v.done ? { completedAt: new Date(), completedBy: actor.userId } : { completedAt: null, completedBy: null }).where(and(eq(tasks.id, v.id), eq(tasks.organizationId, actor.organizationId), eq(tasks.entityType, "outbound_prospect"))).returning({ id: tasks.id });
-    if (!res.length) throw notFound("To-do");
+    await assertProspectTask(tx, actor, v.id);
+    if (!(await markTask(tx, actor, v.id, v.done))) throw notFound("To-do");
   },
 });
 
+export const stopProspectTask = defineCommand({
+  name: "outbound.stopTaskRepeating",
+  permission: "leads.edit",
+  input: z.object({ id: z.uuid() }),
+  run: async ({ tx, actor }, { id }) => {
+    await assertAgency(tx, actor);
+    await assertProspectTask(tx, actor, id);
+    await stopTask(tx, actor, id);
+  },
+});
+
+/** A to-do for a prospect they can see. */
+async function assertProspectTask(tx: Tx, actor: Actor, id: string) {
+  const [t] = await tx.select({ id: tasks.id }).from(tasks).innerJoin(outboundProspects, and(eq(outboundProspects.id, tasks.entityId), eq(outboundProspects.organizationId, tasks.organizationId))).where(and(eq(tasks.id, id), eq(tasks.organizationId, actor.organizationId), eq(tasks.entityType, "outbound_prospect"), isNull(tasks.deletedAt)));
+  if (!t) throw notFound("To-do");
+}
+
 export const prospectTasks = (tx: Tx, organizationId: string, prospectId: string) =>
-  tx.select({ id: tasks.id, title: tasks.title, dueAt: tasks.dueAt, who: user.name }).from(tasks).leftJoin(user, eq(user.id, tasks.assigneeId)).where(and(eq(tasks.organizationId, organizationId), eq(tasks.entityType, "outbound_prospect"), eq(tasks.entityId, prospectId), isNull(tasks.completedAt), isNull(tasks.deletedAt))).orderBy(sql`${tasks.dueAt} asc nulls last`).limit(50);
+  tx.select({ id: tasks.id, title: tasks.title, dueAt: tasks.dueAt, repeat: tasks.repeat, who: user.name }).from(tasks).leftJoin(user, eq(user.id, tasks.assigneeId)).where(and(eq(tasks.organizationId, organizationId), eq(tasks.entityType, "outbound_prospect"), eq(tasks.entityId, prospectId), isNull(tasks.completedAt), isNull(tasks.deletedAt))).orderBy(sql`${tasks.dueAt} asc nulls last`).limit(50);
 
 // ---- Timeline ----
 

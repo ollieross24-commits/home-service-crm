@@ -44,10 +44,10 @@ export async function bookAction(slug: string, v: Guest & { site?: string; /** W
     }
   });
 }
-export async function cancelMeetingAction(token: string, reason: string): Promise<ActionState> {
+export async function cancelMeetingAction(token: string, reason: string, rest = false): Promise<ActionState> {
   return safeAction(async () => {
     if (!(await rateLimit(`meet:${await ip()}`, 20, 3600))) throw precondition("Too many changes. Call us instead.");
-    await guestCancel(String(token), String(reason));
+    await guestCancel(String(token), String(reason), rest === true);
     revalidatePath(`/b/m/${token}`);
     return { ok: true, at: Date.now() };
   });

@@ -12,9 +12,10 @@ export type Place = { at: string; left: number | null };
  * A month of days, then the free times on the chosen day. `load` returns every free start between two moments; days
  * are grouped in the time zone of the person looking, so a late call never lands on the wrong date.
  */
-export function SlotPicker({ load, timezone, value, onPick, horizonDays = 60 }: { load: (from: string, to: string) => Promise<(string | Place)[]>; timezone: string; value: string | null; onPick: (iso: string) => void; horizonDays?: number }) {
+export function SlotPicker({ load, timezone, value, onPick, horizonDays = 60, start }: { load: (from: string, to: string) => Promise<(string | Place)[]>; timezone: string; value: string | null; onPick: (iso: string) => void; horizonDays?: number; /** Opens on this date's month: when the meeting is now. */ start?: string }) {
   const today = dayKey(new Date(), timezone);
-  const [month, setMonth] = useState(today.slice(0, 7));
+  const [first] = useState(() => (start ? dayKey(new Date(start), timezone) : today));
+  const [month, setMonth] = useState((first > today ? first : today).slice(0, 7));
   const [last] = useState(() => dayKey(new Date(Date.now() + horizonDays * 86400_000), timezone).slice(0, 7));
   const [day, setDay] = useState<string | null>(null);
   const [got, setGot] = useState<Record<string, Place[] | "error">>({});
@@ -42,7 +43,10 @@ export function SlotPicker({ load, timezone, value, onPick, horizonDays = 60 }: 
       setGot((g) => ({ ...g, [month]: r }));
       // Nothing left this month: open the next one instead of an empty grid.
       if (Array.isArray(r) && !r.length && month === today.slice(0, 7) && month < last) setMonth(shift(1));
-      else if (Array.isArray(r) && r.length) setDay((d) => d ?? dayKey(new Date(r[0].at), timezone));
+      else if (Array.isArray(r) && r.length) {
+        const open = r.map((s) => dayKey(new Date(s.at), timezone));
+        setDay((d) => d ?? (open.includes(first) ? first : open[0]));
+      }
     });
     return () => {
       live = false;

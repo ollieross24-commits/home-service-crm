@@ -1,4 +1,6 @@
 "use client";
+import type { TaskEvery } from "@/lib/repeats";
+import { RepeatSelect } from "@/components/repeat-select";
 import { TimeAgo } from "@/components/ui/time-ago";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -10,7 +12,7 @@ import { MentionBox, WithMentions } from "@/components/mention-box";
 import { Checkbox } from "@/components/ui/switch";
 import { EmptyState } from "@/components/ui/misc";
 import { cn } from "@/lib/utils";
-import { addNoteAction, createTaskAction, deleteNoteAction, deleteTaskAction, pinNoteAction, setTaskDoneAction } from "@/app/(app)/crm-actions";
+import { addNoteAction, createTaskAction, deleteNoteAction, deleteTaskAction, pinNoteAction, setTaskDoneAction, stopRepeatingAction } from "@/app/(app)/crm-actions";
 import type { ActionState } from "@/lib/action-state";
 import type { Teammate } from "@/lib/mentions";
 
@@ -97,12 +99,13 @@ export function TasksPanel({
   entityType: Entity;
   entityId: string;
   path: string;
-  tasks: { id: string; title: string; dueAt: string | null; completedAt: string | null; assigneeName: string | null }[];
+  tasks: { id: string; title: string; dueAt: string | null; completedAt: string | null; assigneeName: string | null; /** "every month" */ repeat: string | null }[];
   members: { userId: string; name: string }[];
 }) {
   const [title, setTitle] = useState("");
   const [due, setDue] = useState("");
   const [assignee, setAssignee] = useState("");
+  const [every, setEvery] = useState<TaskEvery | "">("");
   const { run, pending } = useRun();
   return (
     <div className="space-y-3">
@@ -111,10 +114,11 @@ export function TasksPanel({
           e.preventDefault();
           if (!title.trim()) return;
           run(async () => {
-            const r = await createTaskAction({ title, dueAt: due ? new Date(due).toISOString() : null, assigneeId: assignee || null, entityType, entityId }, path);
+            const r = await createTaskAction({ title, dueAt: due ? new Date(due).toISOString() : null, assigneeId: assignee || null, entityType, entityId, repeat: (due && every) || null }, path);
             if (r.ok) {
               setTitle("");
               setDue("");
+              setEvery("");
             }
             return r;
           });
@@ -131,6 +135,7 @@ export function TasksPanel({
             </option>
           ))}
         </select>
+        {due && <RepeatSelect value={every} onChange={setEvery} className="w-auto" />}
         <Button type="submit" size="md" variant="secondary" loading={pending} disabled={!title.trim()}>
           <Plus /> Add
         </Button>
@@ -149,8 +154,14 @@ export function TasksPanel({
                   <p className={cn("text-[12px] text-muted-foreground", overdue && "text-danger")}>
                     {t.assigneeName ?? "Unassigned"}
                     {t.dueAt && <>, due <TimeAgo date={t.dueAt} /></>}
+                    {t.repeat && !t.completedAt && `, ${t.repeat}`}
                   </p>
                 </div>
+                {t.repeat && !t.completedAt && (
+                  <Button variant="ghost" size="sm" aria-label={`Stop repeating: ${t.title}`} onClick={() => run(() => stopRepeatingAction(t.id, path))}>
+                    Stop repeating
+                  </Button>
+                )}
                 <Button variant="ghost" size="icon-sm" aria-label="Delete task" onClick={() => run(() => deleteTaskAction(t.id, path))}>
                   <Trash2 />
                 </Button>

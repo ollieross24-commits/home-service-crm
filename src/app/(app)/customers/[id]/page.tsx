@@ -1,3 +1,4 @@
+import { taskWords } from "@/lib/repeats";
 import type { Metadata } from "next";
 import { listVehicles } from "@/server/domain/detailing";
 import { SIZE_LABEL, vehicleName, type VehicleSize } from "@/lib/detailing";
@@ -348,7 +349,7 @@ export default async function CustomerPage({ params, searchParams }: { params: P
                 entityId={id}
                 path={path}
                 members={members.map((m) => ({ userId: m.userId, name: m.name }))}
-                tasks={tasks.map((t) => ({ id: t.task.id, title: t.task.title, dueAt: t.task.dueAt?.toISOString() ?? null, completedAt: t.task.completedAt?.toISOString() ?? null, assigneeName: t.assigneeName }))}
+                tasks={tasks.map((t) => ({ id: t.task.id, title: t.task.title, dueAt: t.task.dueAt?.toISOString() ?? null, completedAt: t.task.completedAt?.toISOString() ?? null, assigneeName: t.assigneeName, repeat: taskWords(t.task.repeat) }))}
               />
             </CardBody>
           </Card>

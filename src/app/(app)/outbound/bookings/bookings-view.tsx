@@ -17,13 +17,15 @@ import { QrDialog } from "@/components/crm/qr-dialog";
 import { formatMoney, parseMoneyToCents } from "@/lib/money";
 import { formatPhone } from "@/lib/phone";
 import { isoToLocalInput, localInputToIso } from "@/lib/tz-input";
+import { WhichOnes } from "@/components/which-ones";
 import { useRun } from "@/lib/use-run";
 import { cn } from "@/lib/utils";
 import { blockAction, cancelBookingAction, cancelGroupAction, finishGroupAction, finishMeetingAction, unblockAction } from "./actions";
 import { BusyCard, type MyCalendar } from "./busy-card";
+import { MoveDialog, type Moving } from "./move-dialog";
 import { TypeDialog, type Charging, type TypeRow } from "./type-dialog";
 
-type Row = { id: string; title: string; startsAt: string; endsAt: string; how: string; place: string | null; status: string; answers: { label: string; answer: string }[]; cancelReason: string | null; /** Shared by everybody in the same group meeting. */ group: string | null; seats: number | null; host: string | null; /** More than one of us is in it. */ several: boolean; prospectId: string | null; who: string | null; company: string | null; phone: string | null; /** Online, when they booked it. */ paid: { orderId: string; total: string } | null };
+type Row = { id: string; typeId: string | null; /** Booked together as one that repeats. */ series: string | null; repeats: string | null; title: string; startsAt: string; endsAt: string; how: string; place: string | null; status: string; answers: { label: string; answer: string }[]; cancelReason: string | null; /** Shared by everybody in the same group meeting. */ group: string | null; seats: number | null; host: string | null; /** More than one of us is in it. */ several: boolean; prospectId: string | null; who: string | null; company: string | null; phone: string | null; /** Online, when they booked it. */ paid: { orderId: string; total: string } | null };
 const HOW_ICON: Record<string, typeof Phone> = { phone: Phone, video: Video, in_person: MapPin };
 const STATE: Record<string, { label: string; tone: "success" | "danger" | "neutral" }> = { done: { label: "Showed up", tone: "success" }, no_show: { label: "No-show", tone: "danger" }, canceled: { label: "Canceled", tone: "neutral" } };
 
@@ -46,7 +48,9 @@ export function BookingsView({ types, upcoming, past, owners, calendars, base, s
   const [type, setType] = useState<TypeRow | null>(null);
   const [qr, setQr] = useState<TypeRow | null>(null);
   const [block, setBlock] = useState<{ title: string; startsAt: string; endsAt: string } | null>(null);
-  const [cancel, setCancel] = useState<{ row: Row; why: string; /** Everybody in the group. */ all?: number; /** Don't offer the time again. */ close?: boolean } | null>(null);
+  const [cancel, setCancel] = useState<{ row: Row; why: string; /** Everybody in the group. */ all?: number; /** Don't offer the time again. */ close?: boolean; /** The ones after it too. */ rest?: boolean } | null>(null);
+  const [move, setMove] = useState<Moving | null>(null);
+  const after = (b: Row) => (b.series ? upcoming.filter((x) => x.series === b.series && x.prospectId === b.prospectId && x.startsAt > b.startsAt).length : 0);
   const fresh = (): TypeRow => ({ id: undefined, slug: "", name: "", description: "", minutes: 30, stepMinutes: 30, how: "phone", place: "", hostIds: [me], together: false, hours: OFFICE_HOURS, bufferMinutes: 0, noticeHours: 4, horizonDays: 30, dailyMax: null, seats: 1, questions: [], reminders: [{ minutes: 1440, channel: "email" }, { minutes: 60, channel: "sms" }], price: "", taxable: true, terms: "", active: true });
   const ask = past.filter((b) => b.status === "booked");
   const old = past.filter((b) => b.status !== "booked");
@@ -78,6 +82,7 @@ export function BookingsView({ types, upcoming, past, owners, calendars, base, s
           )}
           <span className="block truncate text-[12.5px] text-muted-foreground">{[b.paid ? `Paid ${b.paid.total}` : null, b.prospectId && !inGroup ? b.title : null, b.company !== b.who ? b.company : null, !inGroup && !b.several ? b.host : null, b.cancelReason].filter(Boolean).join(", ")}</span>
           {b.several && <span className="block text-[12.5px] text-muted-foreground">{b.host}</span>}
+          {b.repeats && b.status === "booked" && !ask.includes(b) && <span className="block text-[12.5px] text-muted-foreground">{b.repeats}</span>}
         </span>
         {extra}
       </li>
@@ -134,6 +139,18 @@ export function BookingsView({ types, upcoming, past, owners, calendars, base, s
         Cancel
       </Button>
     );
+
+  const moveOne = (b: Row) => {
+    const { typeId } = b;
+    return (
+      canEdit &&
+      typeId && (
+        <Button size="sm" variant="ghost" onClick={() => setMove({ ...b, typeId, after: after(b) })}>
+          Move
+        </Button>
+      )
+    );
+  };
 
   return (
     <>
@@ -217,6 +234,7 @@ export function BookingsView({ types, upcoming, past, owners, calendars, base, s
                               </a>
                             )}
                             {join(b)}
+                            {moveOne(b)}
                             {cancelOne(b)}
                           </span>
                         ),
@@ -310,10 +328,13 @@ export function BookingsView({ types, upcoming, past, owners, calendars, base, s
         )}
       </Dialog>
 
+      {move && <MoveDialog m={move} tz={tz} onClose={() => setMove(null)} />}
+
       <Dialog open={!!cancel} onOpenChange={(o) => !o && setCancel(null)}>
         {cancel && (
           <DialogContent size="sm" title={cancel.all ? `Cancel "${cancel.row.title}" for everyone?` : `Cancel ${cancel.row.title}?`} description={cancel.all ? `${cancel.all === 1 ? "1 person gets" : `${cancel.all} people get`} an email saying it's canceled.` : `${cancel.row.who} gets an email saying it's canceled.`}>
             <DialogBody>
+              {!cancel.all && <WhichOnes after={after(cancel.row)} rest={!!cancel.rest} onChange={(rest) => setCancel({ ...cancel, rest })} />}
               <Field label="A line for them" htmlFor="cb-why" hint="Optional.">
                 <Input id="cb-why" value={cancel.why} onChange={(e) => setCancel({ ...cancel, why: e.target.value })} maxLength={500} />
               </Field>
@@ -336,8 +357,8 @@ export function BookingsView({ types, upcoming, past, owners, calendars, base, s
               <Button variant="secondary" onClick={() => setCancel(null)}>
                 Keep it
               </Button>
-              <Button variant="danger" loading={pending} onClick={() => run(() => (cancel.all ? cancelGroupAction(cancel.row.id, cancel.why, !!cancel.close) : cancelBookingAction(cancel.row.id, cancel.why, cancel.row.prospectId)), () => setCancel(null))}>
-                Cancel meeting
+              <Button variant="danger" loading={pending} onClick={() => run(() => (cancel.all ? cancelGroupAction(cancel.row.id, cancel.why, !!cancel.close) : cancelBookingAction(cancel.row.id, cancel.why, cancel.row.prospectId, !!cancel.rest)), () => setCancel(null))}>
+                {cancel.rest ? `Cancel ${after(cancel.row) + 1} meetings` : "Cancel meeting"}
               </Button>
             </DialogFooter>
           </DialogContent>

@@ -104,7 +104,7 @@ export function MessagesCard({ p, items, waiting, conversationId, templates, ext
             const bad = unsent || !!m.problem;
             return (
               <div key={m.id} className={cn("flex flex-col", m.out ? "items-end" : "items-start")}>
-                <div className={cn("max-w-[85%] whitespace-pre-wrap break-words rounded-xl px-3.5 py-2 text-[13.5px]", bad ? "bg-danger-soft" : m.out ? "bg-primary-soft text-primary-soft-foreground" : "bg-surface-2")}>
+                <div className={cn("max-w-[85%] whitespace-pre-wrap wrap-anywhere rounded-xl px-3.5 py-2 text-[13.5px]", bad ? "bg-danger-soft" : m.out ? "bg-primary-soft text-primary-soft-foreground" : "bg-surface-2")}>
                   {m.channel === "email" && (
                     <span className="mb-1 flex items-center gap-1.5 font-medium">
                       <Mail className="size-3.5 shrink-0" aria-label="Email" /> {m.subject ?? "Email"}

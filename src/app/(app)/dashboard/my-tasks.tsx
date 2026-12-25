@@ -1,4 +1,6 @@
 "use client";
+import type { TaskEvery } from "@/lib/repeats";
+import { RepeatSelect } from "@/components/repeat-select";
 import Link from "next/link";
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -9,7 +11,7 @@ import { cn } from "@/lib/utils";
 import { fmtTz, localInputToIso } from "@/lib/tz-input";
 import { createTaskAction, setTaskDoneAction } from "@/app/(app)/crm-actions";
 
-export type DashTask = { id: string; title: string; dueAt: string | null; href: string | null };
+export type DashTask = { id: string; title: string; dueAt: string | null; href: string | null; /** "every month" */ repeat: string | null };
 
 /**
  * The to-do list on the dashboard. Type a task and press Enter; the day chips are optional. Tapping the circle
@@ -20,6 +22,7 @@ export function MyTasks({ tasks, tz, today, tomorrow }: { tasks: DashTask[]; tz:
   const [title, setTitle] = useState("");
   const [due, setDue] = useState<"none" | "today" | "tomorrow" | "pick">("none");
   const [date, setDate] = useState("");
+  const [every, setEvery] = useState<TaskEvery | "">("");
   const [gone, setGone] = useState<string[]>([]);
   const [pending, start] = useTransition();
   const input = useRef<HTMLInputElement>(null);
@@ -31,7 +34,7 @@ export function MyTasks({ tasks, tz, today, tomorrow }: { tasks: DashTask[]; tz:
     const day = due === "today" ? today : due === "tomorrow" ? tomorrow : due === "pick" ? date : "";
     const dueAt = day ? localInputToIso(`${day}T17:00`, tz) : null;
     start(async () => {
-      const r = await createTaskAction({ title: t, dueAt }, "/dashboard");
+      const r = await createTaskAction({ title: t, dueAt, repeat: (dueAt && every) || null }, "/dashboard");
       if (!r.ok) {
         toast.error(r.message ?? "Couldn't add that");
         return;
@@ -39,6 +42,7 @@ export function MyTasks({ tasks, tz, today, tomorrow }: { tasks: DashTask[]; tz:
       setTitle("");
       setDue("none");
       setDate("");
+      setEvery("");
       router.refresh();
       input.current?.focus();
     });
@@ -95,6 +99,7 @@ export function MyTasks({ tasks, tz, today, tomorrow }: { tasks: DashTask[]; tz:
             {chip("tomorrow", "Tomorrow")}
             {chip("pick", "Pick a day")}
             {due === "pick" && <input type="date" value={date} min={today} onChange={(e) => setDate(e.target.value)} aria-label="Due date" className="h-7 rounded-md border border-border bg-surface px-2 text-[12.5px]" />}
+            {(due === "pick" ? date : due !== "none") && <RepeatSelect value={every} onChange={setEvery} small className="w-auto" />}
           </div>
         )}
       </div>
@@ -120,6 +125,7 @@ export function MyTasks({ tasks, tz, today, tomorrow }: { tasks: DashTask[]; tz:
                   {t.dueAt && (
                     <p className={cn("text-[12px] text-muted-foreground", overdue && "text-danger")}>
                       {overdue && <AlertTriangle className="mr-1 inline size-3" />}Due {fmtTz(t.dueAt, tz, "MMM d, h:mm a")}
+                      {t.repeat && `, ${t.repeat}`}
                     </p>
                   )}
                 </div>

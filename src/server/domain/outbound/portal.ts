@@ -12,6 +12,7 @@ import { rateLimit } from "@/server/security/rate-limit";
 import { appUrl } from "@/lib/app-url";
 import { MEET_HOW, type MeetHow } from "@/lib/booking-slots";
 import { formatInTz } from "@/lib/dates";
+import { moreWords, onceEach } from "@/lib/repeats";
 import { escapeHtml } from "@/lib/html";
 import { isExpired } from "@/lib/proposals";
 import { FILE_EXT, LINK_TYPES, safeFileName } from "@/lib/shared-files";
@@ -108,11 +109,11 @@ export async function clientPage(token: string, now = new Date()) {
       .orderBy(asc(outboundSubscriptions.createdAt))
       .limit(50),
     tx
-      .select({ id: outboundBookings.id, title: outboundBookings.title, startsAt: outboundBookings.startsAt, how: outboundBookings.how, tz: outboundBookings.guestTimezone })
+      .select({ id: outboundBookings.id, title: outboundBookings.title, startsAt: outboundBookings.startsAt, how: outboundBookings.how, tz: outboundBookings.guestTimezone, seriesId: outboundBookings.seriesId, repeats: outboundBookings.repeats })
       .from(outboundBookings)
       .where(and(theirs(outboundBookings), isNull(outboundBookings.withId), eq(outboundBookings.status, "booked"), gt(outboundBookings.endsAt, now)))
       .orderBy(asc(outboundBookings.startsAt))
-      .limit(50),
+      .limit(200),
     // Someone taking a course inside their own Squall account finds it there.
     known.length
       ? tx
@@ -150,7 +151,7 @@ export async function clientPage(token: string, now = new Date()) {
     orders: orders.slice(0, RECEIPTS).map((o) => ({ url: orderUrl(o.id), number: o.number, name: o.lines[0]?.name ?? "Order", more: Math.max(0, o.lines.length - 1), totalCents: o.totalCents, currency: o.currency, paidAt: o.paidAt, refunded: o.totalCents > 0 && (o.back ?? 0) >= o.totalCents })),
     moreOrders: orders.length > RECEIPTS,
     plans: plans.filter(({ s }) => !paidOff(s)).map(({ s }) => ({ url: orderUrl(s.orderId), name: s.line.name, every: s.every as "month" | "year", totalCents: s.totalCents, currency: s.currency, paidUntil: s.paidUntil, left: s.payments === null ? null : s.payments - s.paidCount, state: s.status === "late" ? ("late" as const) : s.stopping ? ("stopping" as const) : ("active" as const) })),
-    meetings: meetings.map((m) => ({ url: manageUrl(m.id), title: m.title, startsAt: m.startsAt, how: MEET_HOW[m.how as MeetHow] ?? null, timezone: m.tz ?? p.timezone ?? org.timezone })),
+    meetings: onceEach(meetings).slice(0, 50).map((m) => ({ more: moreWords(m), url: manageUrl(m.id), title: m.title, startsAt: m.startsAt, how: MEET_HOW[m.how as MeetHow] ?? null, timezone: m.tz ?? p.timezone ?? org.timezone })),
     courses: places.map(({ m, title }) => ({ url: learnUrl(m), title, name: m.name, state: m.completedAt ? ("done" as const) : m.lastSeenAt ? ("going" as const) : ("new" as const) })),
     files: shared,
     asked: asked.map(({ id, what }) => ({ id, what })),
