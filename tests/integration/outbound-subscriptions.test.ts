@@ -352,7 +352,7 @@ describe("a payment that fails", () => {
     expect(await endedPlace(place)).toMatchObject({ title: "Members" });
     expect(await endedPlace(`${place}x`)).toBeNull();
     const [m] = await systemDb().select().from(courseMembers).where(eq(courseMembers.courseId, courseId));
-    await expect(newCourseLink.orThrow(a.actor, { id: m.id })).rejects.toThrow(/stopped paying/);
+    await expect(newCourseLink.orThrow(a.actor, { id: m.id })).rejects.toThrow(/place has ended/);
     const page = (await publicOrder(one.token))!;
     expect(page).toMatchObject({ due: [], plan: { state: "ended" } });
     expect(JSON.stringify(page)).not.toContain("files.test");

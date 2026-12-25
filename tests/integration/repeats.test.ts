@@ -25,7 +25,7 @@ const client = async (a: Agency, company = "Repeat Roofing") => (await addProspe
 const ten = async (a: Agency, typeId: string, days: number) => {
   const from = new Date(Date.now() + days * DAY);
   const all = await teamSlots(a.actor, typeId, from.toISOString(), new Date(from.getTime() + 2 * DAY).toISOString());
-  return all.find((s) => new Intl.DateTimeFormat("en", { hour: "numeric", timeZone: "America/Halifax" }).format(new Date(s)) === "10 AM")!;
+  return all.find((s) => new Intl.DateTimeFormat("en", { hour: "numeric", minute: "2-digit", timeZone: "America/Halifax" }).format(new Date(s)) === "10:00 AM")!;
 };
 const rows = (a: Agency, prospectId: string) => systemDb().select().from(B).where(and(eq(B.organizationId, a.organizationId), eq(B.prospectId, prospectId), isNull(B.withId))).orderBy(asc(B.startsAt));
 const weeks = (from: Date, n: number) => new Date(from.getTime() + n * 7 * DAY);

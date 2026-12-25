@@ -253,7 +253,8 @@ test("canvassing: a 'come back' door gets a date, a reminder ahead of time, and 
   expect(n).toBe(1);
 
   // The come-back list, the door banner, and My day
-  await page.getByRole("button", { name: /12 Oak St/ }).click();
+  // The row in the list, not the pin on the map, which is called "12 Oak St: Come back".
+  await page.getByRole("button", { name: /12 Oak St\s+You/ }).click();
   await expect(page.getByText(/Come back tomorrow at/)).toBeVisible();
   await page.goto("/field");
   const doors = page.getByRole("region", { name: "Doors to go back to" });
