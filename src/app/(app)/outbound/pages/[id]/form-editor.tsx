@@ -6,7 +6,7 @@ import { Dropdown, DropdownContent, DropdownItem, DropdownTrigger } from "@/comp
 import { Field } from "@/components/ui/field";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/switch";
-import { FIELD_KINDS, KIND_INFO, RECORD_KINDS, givesPoints, hasOptions, newField, pointsRange, sendsOn, type PageField, type PageForm } from "@/lib/landing-pages";
+import { FIELD_KINDS, KIND_INFO, MOST_FILES, RECORD_KINDS, givesPoints, hasOptions, newField, pointsRange, sendsOn, type PageField, type PageForm } from "@/lib/landing-pages";
 import { newId } from "@/lib/outbound-workflows";
 import { cn } from "@/lib/utils";
 import { PointsBox } from "./points-box";
@@ -101,7 +101,8 @@ export function FormEditor({ form, onChange, fields, bookings, pages, readOnly }
                       {f.points && <p className="text-small leading-5 text-muted-foreground">Added to the prospect&apos;s score. Use a minus for a bad sign. {form.after === "result" && form.showPoints ? "Visitors see their total with their result." : "Visitors never see the points."}</p>}
                     </fieldset>
                   )}
-                  {!RECORD_KINDS.includes(f.kind) && f.kind !== "checks" && fields.length > 0 && (
+                  {f.kind === "file" && <p className="text-small leading-5 text-muted-foreground">Takes up to {MOST_FILES} PDFs or pictures, 4 MB each. They&apos;re kept with the prospect, for your team only.</p>}
+                  {!RECORD_KINDS.includes(f.kind) && f.kind !== "checks" && f.kind !== "file" && fields.length > 0 && (
                     <Field label="Also save in" htmlFor={`qs-${f.id}`}>
                       <Select id={`qs-${f.id}`} value={f.saveTo} onChange={(e) => change({ ...f, saveTo: e.target.value })}>
                         <option value="">Only with the answers</option>

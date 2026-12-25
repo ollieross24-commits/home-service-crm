@@ -5,7 +5,7 @@ import { fillSaved, savedIn, type Saved } from "./saved-details";
 
 // ---- The form ----
 
-export const FIELD_KINDS = ["name", "company", "email", "phone", "website", "city", "text", "long", "choice", "checks"] as const;
+export const FIELD_KINDS = ["name", "company", "email", "phone", "website", "city", "text", "long", "choice", "checks", "file"] as const;
 export type FieldKind = (typeof FIELD_KINDS)[number];
 /** The first six go on the prospect's own record. The rest are kept as answers, or saved in one of your own fields. */
 export const KIND_INFO: Record<FieldKind, { label: string; name: string }> = {
@@ -19,8 +19,11 @@ export const KIND_INFO: Record<FieldKind, { label: string; name: string }> = {
   long: { label: "Long answer", name: "" },
   choice: { label: "Pick one", name: "" },
   checks: { label: "Pick any", name: "" },
+  file: { label: "Photos or files", name: "" },
 };
 export const RECORD_KINDS: readonly FieldKind[] = ["name", "company", "email", "phone", "website", "city"];
+/** How many files one question takes. */
+export const MOST_FILES = 5;
 export const hasOptions = (k: FieldKind) => k === "choice" || k === "checks";
 
 const id = z.string().regex(/^[a-z0-9]{4,12}$/);
@@ -129,6 +132,10 @@ export function stepsOf(fields: PageField[]): PageField[][] {
 
 /** What's wrong with one answer, or null. Same rules in the browser and on the server. */
 export function answerProblem(f: PageField, raw: string | string[] | undefined): string | null {
+  if (f.kind === "file") {
+    const n = Array.isArray(raw) ? raw.length : 0;
+    return n > MOST_FILES ? `Add up to ${MOST_FILES} files` : !n && f.required ? "Add a file" : null;
+  }
   const v = Array.isArray(raw) ? raw.join(", ").trim() : (raw ?? "").trim();
   if (!v) return f.required ? (hasOptions(f.kind) ? "Pick one" : `Enter ${f.kind === "name" ? "your name" : f.kind === "email" ? "your email address" : f.kind === "phone" ? "your phone number" : "an answer"}`) : null;
   if (f.kind === "email") return z.email().max(200).safeParse(v).success ? null : "Enter a full email address, like name@business.com";
@@ -370,6 +377,32 @@ export const TEMPLATES: PageTemplate[] = [
     name: "Contact form",
     what: "Only a form, to put on a website you already have.",
     make: (b) => ({ name: "Contact form", blocks: [], form: startForm(b, { fields: [f("fname1", "name", true), f("fcomp1", "company", false), f("femail", "email", true), f("fphone", "phone", false), f("fmsg01", "long", false, { label: "How can we help?" })] }) }),
+  },
+  {
+    key: "brief",
+    kind: "form",
+    name: "New client form",
+    what: "What you need to start on somebody's website: their logo, photos and the basics, in three steps.",
+    make: (b) => ({
+      name: "New client form",
+      blocks: [],
+      form: startForm(b, {
+        fields: [
+          f("fname1", "name", true),
+          f("fcomp1", "company", true),
+          f("femail", "email", true),
+          f("fphone", "phone", false),
+          f("bwork1", "long", true, { label: "Which services do you offer, and where?", step: true }),
+          f("bhour1", "text", false, { label: "When are you open?" }),
+          f("bsite1", "text", false, { label: "A website you like the look of" }),
+          f("blogo1", "file", false, { label: "Your logo", step: true }),
+          f("bpics1", "file", false, { label: "Photos of your work" }),
+          f("bmore1", "long", false, { label: "Anything else we should know?" }),
+        ],
+        thanksTitle: "Thanks, that's what we need",
+        thanksBody: "We'll look through it and get back to you within one business day.",
+      }),
+    }),
   },
   {
     key: "survey",

@@ -9,6 +9,7 @@ import { processEvents } from "@/server/events/processor";
 import { recheckSites } from "@/server/domain/outbound/sites";
 import { recordMrrSnapshot } from "@/server/domain/platform/revenue";
 import { pruneForecasts } from "@/server/integrations/weather";
+import { clearFormFiles } from "@/server/domain/outbound/form-files";
 import { sweepRateLimits } from "@/server/security/rate-limit";
 
 // Daily housekeeping for every business: plan visit jobs, renewal reminders, renewals/expiry, door come-back reminders.
@@ -40,5 +41,7 @@ export async function GET(req: Request) {
   // Whether the agency's own web address still leads here.
   const sites = await recheckSites().catch((e) => ({ error: e instanceof Error ? e.message : String(e) }));
   const limits = await sweepRateLimits().catch((e) => ({ error: e instanceof Error ? e.message : String(e) }));
-  return NextResponse.json({ results, events, mrr, affiliates, weather, sites, limits });
+  // Files somebody added to a form and never sent in.
+  const formFiles = await clearFormFiles().catch((e) => ({ error: e instanceof Error ? e.message : String(e) }));
+  return NextResponse.json({ results, events, mrr, affiliates, weather, sites, limits, formFiles });
 }

@@ -442,4 +442,5 @@ Maps every requirement in the Master Build Prompt to a status. Statuses: Not sta
 | OB58 | Settings, change history (every business) | Who added, changed, deleted or downloaded what, with old and new values, by person, kind, action and day, and per record; only for things somebody may open | Tested |
 | OB59 | Outbound, client page | One private link per client with proposals, payments, subscriptions, meetings, courses and shared files; sent, copied, replaced, turned off, or asked for again by a client who lost it | Tested |
 | OB60 | Outbound, files from clients | Ask a client for files by hand or from a workflow; they send PDFs and pictures from their page, kept with the prospect, with one alert per batch | Tested |
+| OB61 | Outbound, files in forms | A form question that takes up to five photos or PDFs, sent before the answers, kept with the prospect and never shown on a client page by itself; thrown out after a day when the form never came | Tested |
 | OB12 | AI drafts | Free reply drafts and prospect summaries through the business's own Cloudflare account | Tested |

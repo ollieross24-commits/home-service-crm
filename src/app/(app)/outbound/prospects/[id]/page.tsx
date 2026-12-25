@@ -61,7 +61,7 @@ export default async function ProspectPage({ params }: { params: Promise<{ id: s
         ai={ai}
         repliesOn={Boolean(replies?.checkedAt)}
         client={client}
-        files={d.files.map((f) => ({ id: f.id, name: f.name, type: f.type, bytes: f.bytes, at: f.at.toISOString(), shared: f.sharedAt !== null, theirs: f.kind === "from_client", about: f.caption }))}
+        files={d.files.map((f) => ({ id: f.id, name: f.name, type: f.type, bytes: f.bytes, at: f.at.toISOString(), shared: f.sharedAt !== null, from: f.kind === "from_client" ? ("page" as const) : f.kind === "from_form" ? ("form" as const) : null, about: f.caption }))}
         clientPage={started ? { ...d.portal, url: can(actor, "leads.edit") ? d.portal.url : "", openedAt: d.portal.openedAt?.toISOString() ?? null } : null}
         people={d.people.map((e) => ({ id: e.id, name: e.name, title: e.title ?? "", phone: e.phone ?? "", email: e.email ?? "", dnc: e.dnc, stopped: [e.dndEmail ? "emails" : null, e.dndSms ? "texts" : null].flatMap((x) => x ?? []) }))}
         fields={d.fields}

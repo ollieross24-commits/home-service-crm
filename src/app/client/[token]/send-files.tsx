@@ -5,16 +5,9 @@ import { Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SEND_LIMIT } from "@/lib/file-requests";
 import { FILE_TYPES } from "@/lib/shared-files";
-import { shrinkPhoto } from "@/lib/shrink-photo";
+import { fitToSend } from "@/lib/shrink-photo";
 
 const SENT = "client-files-sent";
-
-/** A phone photo can be bigger than a request may be. It gets smaller first; a PDF or a logo is never touched. */
-async function ready(file: File): Promise<File> {
-  const heic = /\.hei[cf]$/i.test(file.name) || /hei[cf]/.test(file.type);
-  if (!heic && !(file.size > SEND_LIMIT && /^image\/(jpeg|webp)$/.test(file.type))) return file;
-  return (await shrinkPhoto(file, 3000)) ?? file;
-}
 
 /** The button that sends files, for one thing they were asked for or for anything else. */
 export function SendFiles({ token, request, about, label, main }: { token: string; request?: string; /** What it's for, for who can't see the line it's on. */ about?: string; label: string; main?: boolean }) {
@@ -29,7 +22,7 @@ export function SendFiles({ token, request, about, label, main }: { token: strin
     setProblems([]);
     for (const [i, original] of list.entries()) {
       setAt({ n: i + 1, of: list.length });
-      const file = await ready(original);
+      const file = await fitToSend(original, SEND_LIMIT);
       if (file.size > SEND_LIMIT) {
         bad.push(`${original.name} is over 4 MB, so it didn't go. Send a smaller one, or email it to us.`);
         continue;

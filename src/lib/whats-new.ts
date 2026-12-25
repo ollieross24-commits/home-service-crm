@@ -20,6 +20,18 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-form-files",
+    date: "2026-12-25",
+    title: "Take photos and files in your Outbound forms",
+    summary: "A form or landing page can now ask for a logo, photos of the work or a PDF.",
+    items: [
+      "Add the question \"Photos or files\" to any form. Each one takes up to five.",
+      "What people send is kept with the prospect, marked \"From a form\", and opens from the form's answers too. Only your team sees it.",
+      "\"New client form\" is a ready-made form that collects what you need to start on somebody's website.",
+    ],
+    href: "/outbound/pages",
+  },
+  {
     id: "2026-12-client-files",
     date: "2026-12-25",
     title: "Get files from your Outbound clients",

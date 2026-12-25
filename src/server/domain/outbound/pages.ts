@@ -17,6 +17,7 @@ import type { Actor } from "../_core/actor";
 import { invalid, notFound, precondition } from "../_core/errors";
 import { notifyAboutProspect } from "../notifications";
 import { agencyQuery, assertAgency, assertList, assertMember, liveAgency, recordActivity, visitorCtx } from "./gate";
+import { attachFormFiles, keepFormFile, stillThere } from "./form-files";
 import { changeScore, changeTags, cleanTag, fieldsIn } from "./contacts";
 import { intakeProspect, plainName } from "./intake";
 import { countSource, type Seen } from "./page-numbers";
@@ -238,6 +239,7 @@ export const pageDetail = (actor: Actor, id: string) =>
       .where(and(eq(S.pageId, id), eq(S.organizationId, actor.organizationId)))
       .orderBy(desc(S.createdAt))
       .limit(100);
+    const there = await stillThere(tx, actor.organizationId, people.flatMap((p) => p.answers.flatMap((a) => a.files ?? [])));
     const tests = await tx
       .select({ id: T.id, pageId: T.pageId, otherId: T.otherId, viewsA: T.viewsA, viewsB: T.viewsB, startedAt: T.startedAt, endedAt: T.endedAt, kept: T.kept, sentA: sentTo("a"), sentB: sentTo("b") })
       .from(T)
@@ -247,7 +249,7 @@ export const pageDetail = (actor: Actor, id: string) =>
     const mine = tests.filter((t) => t.pageId === id);
     const other = tests.find((t) => t.otherId === id);
     const [home] = other ? await tx.select({ id: G.id, name: G.name }).from(G).where(eq(G.id, other.pageId)) : [];
-    return { page, ...n, people, test: mine.find((t) => !t.endedAt) ?? null, past: mine.filter((t) => t.endedAt), versionOf: home ? { ...home, running: !!other?.startedAt } : null };
+    return { page, ...n, people: people.map((p) => ({ ...p, answers: p.answers.map((a) => ({ ...a, files: a.files?.map((x) => ({ ...x, gone: !there.has(x.id) })) })) })), test: mine.find((t) => !t.endedAt) ?? null, past: mine.filter((t) => t.endedAt), versionOf: home ? { ...home, running: !!other?.startedAt } : null };
   });
 
 // ---- What visitors see ----
@@ -324,6 +326,13 @@ async function formAt(slug: string) {
   return home && { ...home, words: x.t.kept === "b" ? home.page : x.b, test: x.t.endedAt ? null : { testId: x.t.id, side: "b" as Side } };
 }
 
+/** A file goes ahead of the answers. Only a form that asks for one takes it. */
+export async function takeFormFile(slug: string, v: { name: string; bytes: Uint8Array }) {
+  const f = await formAt(slug);
+  if (!f || (f.page.kind === "page" && !showsForm(f.words.blocks)) || !f.words.form.fields.some((q) => q.kind === "file")) throw notFound("Page");
+  return keepFormFile(f.org, f.page.id, v);
+}
+
 /** Somebody sent in a form. */
 export async function submitPage(slug: string, raw: z.input<typeof submitInput>, affiliate: string | null = null, phone: boolean | null = null): Promise<AfterForm> {
   const v = submitInput.parse(raw);
@@ -361,7 +370,7 @@ export async function submitPage(slug: string, raw: z.input<typeof submitInput>,
     const fields = await fieldsIn(tx, org.id);
     const custom: Record<string, unknown> = {};
     for (const q of rest) {
-      const to = q.saveTo ? fields.find((x) => x.key === q.saveTo) : null;
+      const to = q.saveTo && q.kind !== "file" ? fields.find((x) => x.key === q.saveTo) : null;
       const a = said(q);
       if (!to || !a) continue;
       // Your messages can use these words, so a web address a stranger typed is left out, the same as in names.
@@ -380,7 +389,16 @@ export async function submitPage(slug: string, raw: z.input<typeof submitInput>,
       consentNote: v.agreed && page.form.consent ? `Ticked on ${page.name}: "${page.form.consent}"` : `Filled in ${page.name}`,
     });
     if (isNew && (page.listId || page.ownerId || page.createdBy)) await tx.update(outboundProspects).set({ listId: page.listId, ownerId: page.ownerId ?? page.createdBy }).where(eq(outboundProspects.id, p.id));
-    const answers = asked.map((q) => ({ label: q.label, answer: said(q) })).filter((a) => a.answer);
+    const answers: (typeof S.$inferSelect)["answers"] = [];
+    for (const q of asked) {
+      if (q.kind !== "file") {
+        const answer = said(q);
+        if (answer) answers.push({ label: q.label, answer });
+        continue;
+      }
+      const got = await attachFormFiles(tx, org.id, page.id, p.id, q, [v.answers[q.id] ?? []].flat());
+      if (got.length) answers.push({ label: q.label, answer: got.map((x) => x.name).join(", "), files: got });
+    }
     // Read again under the lock, so two answers at once can't undo each other's.
     const [now] = await tx.select({ id: outboundProspects.id, tags: outboundProspects.tags, custom: outboundProspects.custom }).from(outboundProspects).where(eq(outboundProspects.id, p.id)).for("update");
     const tags = { add: [page.tag, got && cleanTag(got.tag)].filter((t): t is string => !!t), remove: [] as string[] };
