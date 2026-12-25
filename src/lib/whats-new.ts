@@ -20,6 +20,18 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-referral-cards-by-themselves",
+    date: "2026-12-25",
+    title: "Referral cards really make themselves now",
+    summary: "With the switch on, a customer gets their cards as soon as their first bill is paid.",
+    items: [
+      "The switch was there, but the cards still had to be made by hand. That's fixed.",
+      "For bills that were paid before today, use Give cards to everyone who has paid.",
+      "Cards are only made. Nothing is sent to anyone.",
+    ],
+    href: "/customers/referral-cards",
+  },
+  {
     id: "2026-12-own-web-address",
     date: "2026-12-25",
     title: "Your pages on your own web address",

@@ -55,6 +55,7 @@ The outbound part is only for the platform owner's own agency business. Reviews,
 - **Settings → Integrations → AI drafts**: free drafts for replies and prospect summaries through your own Cloudflare account. Nothing is sent until a person presses send.
 - **Settings → Website chat**: a chat button for the business's own website, one line of code. Messages land in the Inbox and new people become leads (prospects for the agency). Replies show in the visitor's window, and can also go by text if they asked for that.
 - **Safety**: a number that replied STOP can't be texted until it replies START, even without a customer record.
+- **Fixed: referral cards by themselves**: with "Give a customer their cards by themselves" on, no cards were made, because the event processor handed consumers the time of an event as text and the check on its age failed. It now hands over a real date.
 
 ## 2026-12-05 — Email estimates and invoices from your own Gmail
 - **Email** on an estimate, invoice or service plan opens a ready-written message in Gmail (or your phone or computer's mail app) with the customer's address, subject and link filled in. Press Send there: it comes from your own address and replies land in your inbox. Squall marks the estimate or invoice as sent; a draft invoice is issued first. Invoices with a balance get a payment reminder instead.

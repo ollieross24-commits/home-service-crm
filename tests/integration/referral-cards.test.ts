@@ -1,3 +1,4 @@
+import { processEvents } from "@/server/events/processor";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { systemDb } from "@/server/db/client";
@@ -286,6 +287,15 @@ describe("referral cards", () => {
     // an unpaid bill does nothing
     const b = await person(o);
     expect(await consumer.handle(ev(b.invoiceId, b.customerId))).toBe("skipped");
+    expect(sent).toHaveLength(0);
+  });
+
+  it("hands them out by itself when a real payment comes in", async () => {
+    const o = await shop();
+    const a = await person(o);
+    await payInFull(o, a.invoiceId);
+    await processEvents({ limit: 20_000 });
+    expect(await systemDb().select().from(referralCards).where(eq(referralCards.ownerCustomerId, a.customerId))).toHaveLength(3);
     expect(sent).toHaveLength(0);
   });
 

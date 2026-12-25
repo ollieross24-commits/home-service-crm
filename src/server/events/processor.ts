@@ -43,7 +43,8 @@ export async function processEvents(opts: { limit?: number } = {}): Promise<Proc
         for (const row of rows) {
           const attempts = (row.attempts ?? 0) + 1;
           try {
-            const res = await consumer.handle(row);
+            // A raw query gives the time as text. Consumers are promised a Date.
+            const res = await consumer.handle({ ...row, occurredAt: new Date(row.occurredAt) });
             const status = res === "skipped" ? "skipped" : "done";
             await db.execute(sql`
               insert into event_consumptions (consumer, event_id, status, attempts, processed_at)
