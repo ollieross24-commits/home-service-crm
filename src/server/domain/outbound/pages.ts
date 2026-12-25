@@ -6,7 +6,7 @@ import { outboundBookingTypes, outboundPageDays, outboundPageTests, outboundPage
 import { systemDb, withSystemTenant, type Tx } from "@/server/db/client";
 import { scheduleEventProcessing } from "@/server/events/schedule";
 import { signBrief } from "@/server/security/signed";
-import { RECORD_KINDS, answerProblem, askedFields, blockInput, fillBlocks, formInput, overCountdowns, pageProblem, pointsFor, sendsOn, showsForm, styleInput, type Block, type PageForm } from "@/lib/landing-pages";
+import { RECORD_KINDS, answerProblem, askedFields, blockInput, fillBlocks, formInput, overCountdowns, pageProblem, pointsFor, resultFor, resultsOf, sendsOn, shownPoints, showsForm, styleInput, type Block, type PageForm, type ShownResult } from "@/lib/landing-pages";
 import { cleanSource } from "@/lib/page-numbers";
 import { normalizePhone } from "@/lib/phone";
 import { fillSaved, savedIn, type Saved } from "@/lib/saved-details";
@@ -58,11 +58,12 @@ async function pageRow(tx: Tx, organizationId: string, id: string): Promise<Page
 /** Pictures, booking pages and the next page must be this business's own. */
 async function assertRefs(tx: Tx, organizationId: string, blocks: Block[], form: PageForm) {
   await assertPictures(tx, organizationId, blocks.flatMap((b) => (b.type === "hero" || b.type === "image" ? [{ id: b.image, alt: b.alt }] : [])));
-  const books = [...new Set([...blocks.flatMap((b) => (b.type === "booking" && b.bookingId ? [b.bookingId] : [])), ...(form.after === "book" && form.bookingId ? [form.bookingId] : [])])];
+  const books = [...new Set([...blocks.flatMap((b) => (b.type === "booking" && b.bookingId ? [b.bookingId] : [])), ...(form.after === "book" && form.bookingId ? [form.bookingId] : []), ...resultsOf(form).flatMap((r) => (r.to === "book" && r.toId ? [r.toId] : []))])];
   if (books.length && (await tx.select({ id: outboundBookingTypes.id }).from(outboundBookingTypes).where(and(eq(outboundBookingTypes.organizationId, organizationId), inArray(outboundBookingTypes.id, books)))).length !== books.length) throw notFound("Booking page");
   const sells = [...new Set(blocks.flatMap((b) => (b.type === "buy" && b.productId ? [b.productId] : [])))];
   if (sells.length && (await tx.select({ id: outboundProducts.id }).from(outboundProducts).where(and(eq(outboundProducts.organizationId, organizationId), inArray(outboundProducts.id, sells)))).length !== sells.length) throw notFound("Product");
-  if (form.after === "page" && form.nextPageId && !(await tx.select({ id: G.id }).from(G).where(and(eq(G.organizationId, organizationId), eq(G.id, form.nextPageId)))).length) throw notFound("Next page");
+  const next = [...new Set([...(form.after === "page" && form.nextPageId ? [form.nextPageId] : []), ...resultsOf(form).flatMap((r) => (r.to === "page" && r.toId ? [r.toId] : []))])];
+  if (next.length && (await tx.select({ id: G.id }).from(G).where(and(eq(G.organizationId, organizationId), inArray(G.id, next)))).length !== next.length) throw notFound("Next page");
 }
 
 const savedKeys = async (tx: Tx, organizationId: string) => Object.keys(await savedOf(tx, organizationId));
@@ -231,7 +232,7 @@ export const pageDetail = (actor: Actor, id: string) =>
     if (!page) throw notFound("Page");
     const [n] = await tx.select({ views, sentIn }).from(G).where(eq(G.id, id));
     const people = await tx
-      .select({ id: S.id, prospectId: S.prospectId, company: outboundProspects.company, name: outboundProspects.contactName, answers: S.answers, points: S.points, from: S.from, isNew: S.isNew, createdAt: S.createdAt })
+      .select({ id: S.id, prospectId: S.prospectId, company: outboundProspects.company, name: outboundProspects.contactName, answers: S.answers, points: S.points, result: S.result, from: S.from, isNew: S.isNew, createdAt: S.createdAt })
       .from(S)
       .leftJoin(outboundProspects, eq(outboundProspects.id, S.prospectId))
       .where(and(eq(S.pageId, id), eq(S.organizationId, actor.organizationId)))
@@ -302,7 +303,7 @@ const submitInput = z.object({
   via: z.unknown().optional().transform((v) => cleanSource(v) || null),
 });
 
-export type AfterForm = { thanks: { title: string; body: string } } | { go: string };
+export type AfterForm = { thanks: { title: string; body: string } } | { go: string } | { result: ShownResult };
 
 const DAY = 86400_000;
 /**
@@ -348,6 +349,11 @@ export async function submitPage(slug: string, raw: z.input<typeof submitInput>,
   const points = pointsFor(page.form.fields, v.answers);
   /** Whether they go on to the next place, or only get a thank-you. */
   const goesOn = sendsOn(page.form) && (page.form.minPoints == null || (points ?? 0) >= page.form.minPoints);
+  const results = resultsOf(page.form);
+  const got = points === null ? null : resultFor(results, points);
+  const words = [page.form.thanksTitle, page.form.thanksBody, got?.title ?? "", got?.body ?? "", got?.button ?? ""];
+  const saved: Saved = savedIn(words.join(" ")).length ? await publicSaved(org.id) : {};
+  const result = got && fillSaved(got.title, saved).slice(0, 300);
 
   const done = await withSystemTenant({ organizationId: org.id, userId: null }, async (tx) => {
     const ctx = visitorCtx(tx, org.id);
@@ -374,34 +380,48 @@ export async function submitPage(slug: string, raw: z.input<typeof submitInput>,
       consentNote: v.agreed && page.form.consent ? `Ticked on ${page.name}: "${page.form.consent}"` : `Filled in ${page.name}`,
     });
     if (isNew && (page.listId || page.ownerId || page.createdBy)) await tx.update(outboundProspects).set({ listId: page.listId, ownerId: page.ownerId ?? page.createdBy }).where(eq(outboundProspects.id, p.id));
-    if (page.tag) await changeTags(ctx, p, [page.tag]).catch(() => null);
     const answers = asked.map((q) => ({ label: q.label, answer: said(q) })).filter((a) => a.answer);
+    // Read again under the lock, so two answers at once can't undo each other's.
+    const [now] = await tx.select({ id: outboundProspects.id, tags: outboundProspects.tags, custom: outboundProspects.custom }).from(outboundProspects).where(eq(outboundProspects.id, p.id)).for("update");
+    const tags = { add: [page.tag, got && cleanTag(got.tag)].filter((t): t is string => !!t), remove: [] as string[] };
     if (points !== null) {
       // Filling it in again replaces what they got for it before, so nobody climbs by sending it ten times.
-      await tx.select({ id: outboundProspects.id }).from(outboundProspects).where(eq(outboundProspects.id, p.id)).for("update");
-      const [before] = await tx.select({ points: S.points }).from(S).where(and(eq(S.pageId, page.id), eq(S.prospectId, p.id), isNotNull(S.points))).orderBy(desc(S.createdAt)).limit(1);
+      const [before] = await tx.select({ points: S.points, result: S.result }).from(S).where(and(eq(S.pageId, page.id), eq(S.prospectId, p.id), isNotNull(S.points))).orderBy(desc(S.createdAt)).limit(1);
       const change = points - (before?.points ?? 0);
       if (change) await changeScore(ctx, p.id, change);
+      // Another result this time: the tag of the one before goes, so nobody carries two.
+      const named = (r: (typeof results)[number]) => fillSaved(r.title, saved).slice(0, 300);
+      const old = before?.result ? results.find((r) => named(r) === before.result) : null;
+      if (old && got && old.id !== got.id && cleanTag(old.tag) && !tags.add.includes(cleanTag(old.tag))) tags.remove.push(cleanTag(old.tag));
+      // Only over nothing or an earlier result, never over what somebody on the team wrote there.
+      const keep = result && now ? fields.find((x) => x.key === page.form.resultTo) : null;
+      const was = keep && now.custom[keep.key];
+      if (keep?.type === "text" && (!was || was === before?.result || results.some((r) => named(r) === was)))
+        await tx.update(outboundProspects).set({ custom: { ...now.custom, [keep.key]: result } }).where(eq(outboundProspects.id, p.id));
     }
-    const [s] = await tx.insert(S).values({ organizationId: org.id, pageId: page.id, prospectId: p.id, answers, points, from: JSON.parse(JSON.stringify(v.from)), via: v.via, phone, isNew, ...(test ?? {}) }).returning({ id: S.id });
-    await recordActivity(tx, { organizationId: org.id, userId: null }, p.id, { kind: "form", title: `Filled in ${page.name}`, detail: [...answers.map((a) => `${a.label}: ${a.answer}`), ...(points === null ? [] : [`Points: ${points}`])].join("\n"), link: `/outbound/pages/${page.id}` });
+    if (now) await changeTags(ctx, now, tags.add, tags.remove).catch(() => null);
+    const [s] = await tx.insert(S).values({ organizationId: org.id, pageId: page.id, prospectId: p.id, answers, points, result, from: JSON.parse(JSON.stringify(v.from)), via: v.via, phone, isNew, ...(test ?? {}) }).returning({ id: S.id });
+    await recordActivity(tx, { organizationId: org.id, userId: null }, p.id, { kind: "form", title: `Filled in ${page.name}`, detail: [...answers.map((a) => `${a.label}: ${a.answer}`), ...(points === null ? [] : [`Points: ${points}`]), ...(result ? [`Result: ${result}`] : [])].join("\n"), link: `/outbound/pages/${page.id}` });
     await ctx.emit({ type: "outbound.form", entityType: "outbound_prospect", entityId: p.id, payload: { formId: page.id, submissionId: s.id } });
-    const [next] = goesOn && page.form.after === "page" && page.form.nextPageId ? await tx.select({ slug: G.slug }).from(G).where(and(eq(G.id, page.form.nextPageId), eq(G.organizationId, org.id), eq(G.live, true))) : [];
-    const [book] = goesOn && page.form.after === "book" && page.form.bookingId ? await tx.select({ slug: outboundBookingTypes.slug }).from(outboundBookingTypes).where(and(eq(outboundBookingTypes.id, page.form.bookingId), eq(outboundBookingTypes.organizationId, org.id), eq(outboundBookingTypes.active, true))) : [];
+    /** Where they go on to, or where the button under their result goes. */
+    const pageId = goesOn && page.form.after === "page" ? page.form.nextPageId : got?.to === "page" ? got.toId : "";
+    const bookId = goesOn && page.form.after === "book" ? page.form.bookingId : got?.to === "book" ? got.toId : "";
+    const [next] = pageId ? await tx.select({ slug: G.slug }).from(G).where(and(eq(G.id, pageId), eq(G.organizationId, org.id), eq(G.live, true))) : [];
+    const [book] = bookId ? await tx.select({ slug: outboundBookingTypes.slug }).from(outboundBookingTypes).where(and(eq(outboundBookingTypes.id, bookId), eq(outboundBookingTypes.organizationId, org.id), eq(outboundBookingTypes.active, true))) : [];
     return { p, isNew, next, book };
   });
   scheduleEventProcessing();
   const who = done.isNew ? page.ownerId ?? page.createdBy : done.p.ownerId ?? page.ownerId ?? page.createdBy;
-  if (who) await notifyAboutProspect(org.id, done.p.id, who, "leads.edit", { type: "outbound.form", title: `${done.p.contactName ?? done.p.company} filled in ${page.name}`, body: normalizePhone(done.p.phone) ? "Call while they're still thinking about it." : "Open their record to answer them.", link: `/outbound/prospects/${done.p.id}` }).catch((e) => console.error(e));
+  if (who) await notifyAboutProspect(org.id, done.p.id, who, "leads.edit", { type: "outbound.form", title: `${done.p.contactName ?? done.p.company} filled in ${page.name}`, body: `${result ? `Their result: ${result}. ` : ""}${normalizePhone(done.p.phone) ? "Call while they're still thinking about it." : "Open their record to answer them."}`, link: `/outbound/prospects/${done.p.id}` }).catch((e) => console.error(e));
   if (goesOn && page.form.after === "url" && page.form.url) return { go: page.form.url };
   const site = page.form.after === "report" ? own("website") : null;
   const report = site ? await visitorReport(org.id, done.p, site, done.isNew ? done.p.city : own("city")).catch((e) => (console.error("website report", e), null)) : null;
   if (report) return { go: report };
-  if (done.next) return { go: `/l/${done.next.slug}` };
   // The booking page fills in what we know about a person. Only somebody we just met can be sent there known:
   // otherwise typing a stranger's email here would show that stranger's details. The link soon stops working, because
   // the record can fill up later with things this visitor never typed.
-  if (done.book) return { go: `/b/${done.book.slug}${done.isNew ? `?p=${signBrief("book-next", done.p.id)}` : ""}` };
-  const saved = savedIn(`${page.form.thanksTitle} ${page.form.thanksBody}`).length ? await publicSaved(org.id) : {};
+  const go = done.next ? `/l/${done.next.slug}` : done.book ? `/b/${done.book.slug}${done.isNew ? `?p=${signBrief("book-next", done.p.id)}` : ""}` : got?.to === "url" ? got.url : "";
+  if (got && result) return { result: { title: result, body: fillSaved(got.body, saved), points: page.form.showPoints ? shownPoints(page.form.fields, v.answers) : null, button: go && got.button ? { label: fillSaved(got.button, saved), go } : null } };
+  if (go) return { go };
   return { thanks: { title: fillSaved(page.form.thanksTitle, saved) || "Thanks, we got it", body: fillSaved(page.form.thanksBody, saved) } };
 }

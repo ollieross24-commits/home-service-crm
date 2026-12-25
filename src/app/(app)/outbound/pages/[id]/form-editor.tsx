@@ -9,11 +9,13 @@ import { Checkbox } from "@/components/ui/switch";
 import { FIELD_KINDS, KIND_INFO, RECORD_KINDS, givesPoints, hasOptions, newField, pointsRange, sendsOn, type PageField, type PageForm } from "@/lib/landing-pages";
 import { newId } from "@/lib/outbound-workflows";
 import { cn } from "@/lib/utils";
+import { PointsBox } from "./points-box";
+import { QuizResults, startResults } from "./quiz-results";
 
 type Named = { id: string; name: string };
 
 /** The questions, the button, the consent line, and what happens after someone sends it in. */
-export function FormEditor({ form, onChange, fields, bookings, pages, readOnly }: { form: PageForm; onChange: (f: PageForm) => void; fields: { key: string; label: string }[]; bookings: Named[]; pages: Named[]; readOnly: boolean }) {
+export function FormEditor({ form, onChange, fields, bookings, pages, readOnly }: { form: PageForm; onChange: (f: PageForm) => void; fields: { key: string; label: string; type: string }[]; bookings: Named[]; pages: Named[]; readOnly: boolean }) {
   const [open, setOpen] = useState<string | null>(null);
   const set = (p: Partial<PageForm>) => onChange({ ...form, ...p });
   const change = (f: PageField) => set({ fields: form.fields.map((x) => (x.id === f.id ? f : x)) });
@@ -96,7 +98,7 @@ export function FormEditor({ form, onChange, fields, bookings, pages, readOnly }
                       <label className="flex items-center gap-2.5 pt-1 text-body">
                         <Checkbox checked={!!f.points} onCheckedChange={(c) => change({ ...f, points: c === true ? f.options.map(() => 0) : undefined })} /> Give points for the answer
                       </label>
-                      {f.points && <p className="text-small leading-5 text-muted-foreground">Added to the prospect&apos;s score. Use a minus for a bad sign. Visitors never see the points.</p>}
+                      {f.points && <p className="text-small leading-5 text-muted-foreground">Added to the prospect&apos;s score. Use a minus for a bad sign. {form.after === "result" && form.showPoints ? "Visitors see their total with their result." : "Visitors never see the points."}</p>}
                     </fieldset>
                   )}
                   {!RECORD_KINDS.includes(f.kind) && f.kind !== "checks" && fields.length > 0 && (
@@ -150,14 +152,16 @@ export function FormEditor({ form, onChange, fields, bookings, pages, readOnly }
         <Textarea id="fm-consent" rows={2} value={form.consent} onChange={(e) => set({ consent: e.target.value })} maxLength={400} />
       </Field>
       <Field label="After they send it" htmlFor="fm-after">
-        <Select id="fm-after" value={form.after} onChange={(e) => set({ after: e.target.value as "thanks" })}>
+        <Select id="fm-after" value={form.after} onChange={(e) => set({ after: e.target.value as "thanks", ...(e.target.value === "result" && !form.results?.length ? { results: startResults(most) } : {}) })}>
           <option value="thanks">Say thanks</option>
           <option value="book">Let them pick a time</option>
           <option value="page">Go to another page of yours</option>
+          <option value="result">Show a result for their points</option>
           <option value="report">Show a report on their website</option>
           <option value="url">Go to a website</option>
         </Select>
       </Field>
+      {form.after === "result" && <QuizResults form={form} set={set} fields={fields.filter((x) => x.type === "text")} bookings={bookings} pages={pages} readOnly={readOnly} />}
       {form.after === "report" && <p className="text-small leading-5 text-muted-foreground">Squall opens the website they typed in and shows them what&apos;s worth fixing. The words below show only when the site can&apos;t be opened.</p>}
       {sendsOn(form) && (scored || form.minPoints != null) && (
         <Field label="Who goes there" htmlFor="fm-min" hint={form.minPoints != null ? `At least this many. The form gives between ${least} and ${most} points. Everybody else sees the thank-you below.` : undefined}>
@@ -198,26 +202,6 @@ export function FormEditor({ form, onChange, fields, bookings, pages, readOnly }
         </Field>
       )}
     </div>
-  );
-}
-
-/** A whole number that can be below zero. What's typed stays as typed until the box is left, so "-" can come first. */
-function PointsBox({ label, n, onChange }: { label: string; n: number; onChange: (n: number) => void }) {
-  const [typed, setTyped] = useState<string | null>(null);
-  return (
-    <Input
-      aria-label={label}
-      className="w-20 shrink-0 text-right tabular-nums"
-      value={typed ?? String(n)}
-      maxLength={5}
-      onFocus={(e) => e.target.select()}
-      onChange={(e) => {
-        const t = e.target.value.replace(/[^\d-]/g, "").replace(/(?!^)-/g, "");
-        setTyped(t);
-        onChange(Math.max(-1000, Math.min(1000, Number(t) || 0)));
-      }}
-      onBlur={() => setTyped(null)}
-    />
   );
 }
 

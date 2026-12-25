@@ -6,22 +6,24 @@ import { Input, Select, Textarea } from "@/components/ui/input";
 import { Alert } from "@/components/ui/misc";
 import { Checkbox } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
-import { answerProblem, askedFields, stepsOf, type PageField } from "@/lib/landing-pages";
+import { answerProblem, askedFields, stepsOf, type PageField, type ShownResult } from "@/lib/landing-pages";
 import { BLOG, sourceOf } from "@/lib/page-numbers";
 import { startedFormAction, submitPageAction } from "@/app/l/actions";
 import { trackLead } from "@/app/f/[publicId]/meta-pixel";
+import { QuizResultView } from "./quiz-result";
 
 const AUTO: Partial<Record<PageField["kind"], { type?: string; auto?: string }>> = { name: { auto: "name" }, company: { auto: "organization" }, email: { type: "email", auto: "email" }, phone: { type: "tel", auto: "tel" }, website: { type: "text", auto: "url" }, city: { auto: "address-level2" } };
 const never = () => () => {};
 
 /** The form visitors fill in. In the editor it shows the same thing but sends nothing. */
-export function PageFormView({ slug, name, form, orgName, uid, preview, from }: { slug: string; name: string; form: { fields: PageField[]; button: string; consent: string }; orgName: string; uid: string; preview?: boolean; /** Where they came from, when the address doesn't say. */ from?: { source: string; campaign: string } }) {
+export function PageFormView({ slug, name, form, orgName, uid, preview, from, face, shown }: { slug: string; name: string; form: { fields: PageField[]; button: string; consent: string }; orgName: string; uid: string; preview?: boolean; /** Where they came from, when the address doesn't say. */ from?: { source: string; campaign: string }; /** The headline face, for the result of a quiz. */ face?: string; /** In the editor: the result to look at instead of the questions. */ shown?: ShownResult | null }) {
   const [pending, start] = useTransition();
   const [values, setValues] = useState<Record<string, string | string[]>>({});
   const [agreed, setAgreed] = useState(false);
   const [errs, setErrs] = useState<Record<string, string[] | undefined>>({});
   const [msg, setMsg] = useState<string | null>(null);
   const [thanks, setThanks] = useState<{ title: string; body: string } | null>(null);
+  const [result, setResult] = useState<ShownResult | null>(null);
   // Buttons do nothing until the page is running, so a fast tap can't reload it and lose the answers.
   const ready = useSyncExternalStore(never, () => true, () => false);
 
@@ -55,6 +57,7 @@ export function PageFormView({ slug, name, form, orgName, uid, preview, from }: 
     setAt(to);
   };
 
+  if (shown || result) return <QuizResultView result={(shown || result)!} face={face} preview={preview} />;
   if (thanks)
     return (
       <div role="status" className="space-y-1.5">
@@ -87,8 +90,9 @@ export function PageFormView({ slug, name, form, orgName, uid, preview, from }: 
       trackLead(name);
       // Opened over another website: the script there needs to know not to offer it again. It says nothing about who.
       if (window.parent !== window) window.parent.postMessage({ squallForm: "sent" }, "*");
-      const d = r.data as { go?: string; thanks?: { title: string; body: string } };
+      const d = r.data as { go?: string; thanks?: { title: string; body: string }; result?: ShownResult };
       if (d.go) window.location.assign(d.go);
+      else if (d.result) setResult(d.result);
       else if (d.thanks) setThanks(d.thanks);
     });
   };

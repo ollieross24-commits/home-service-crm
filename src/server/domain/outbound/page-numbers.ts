@@ -84,6 +84,8 @@ export const pageNumbers = (actor: Actor, id: string, days: ReportDays) =>
       at = p;
     }
 
+    const results = await all<{ name: string; n: number }>(tx, sql`select s.result as name, count(*)::int as n from outbound_submissions s where s.organization_id = ${org} and s.page_id = ${id} and s.result is not null and ${day} >= ${from} group by 1 order by 2 desc, 1 limit 12`);
+
     const hasForm = page.kind === "form" || showsForm(page.blocks);
     const now = total(from, end);
     return {
@@ -91,7 +93,7 @@ export const pageNumbers = (actor: Actor, id: string, days: ReportDays) =>
       now, before: total(before, from),
       buckets: bucketsOf(from, days).map((b) => ({ key: b.from, to: b.to, ...total(b.from, b.to) })),
       steps: { started: Math.max(came.reduce((n, x) => n + x.starts, 0), now.filled), met: after.met, won: after.won, monthly: can(actor, "reports.view") ? Number(after.monthly) : null },
-      sources, phone: on(true), computer: on(false), next,
+      sources, phone: on(true), computer: on(false), next, results,
     };
   }));
 export type PageNumbers = Awaited<ReturnType<typeof pageNumbers>>;

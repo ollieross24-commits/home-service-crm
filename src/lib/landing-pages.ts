@@ -36,12 +36,21 @@ export type PageField = z.infer<typeof fieldInput>;
 export const newField = (kind: FieldKind, rid: string): PageField => ({ id: rid, kind, label: KIND_INFO[kind].name, required: kind === "email" || kind === "name", options: hasOptions(kind) ? ["", ""] : [], saveTo: "" });
 
 const httpsUrl = line(500).refine((v) => !v || /^https:\/\/[^\s"'<>]+$/i.test(v), "Use a full address starting with https://");
+/** One outcome of a quiz. The first in the list is for everybody below the second, so its own `from` isn't used. */
+export const resultInput = z.object({ id, from: z.number().int().min(-10_000).max(10_000), title: line(120), body: line(2000),
+  /** A button under the words, and where it goes. */
+  to: z.enum(["", "book", "page", "url"]), toId: z.union([z.uuid(), z.literal("")]), url: httpsUrl, button: line(40),
+  tag: line(40) });
+export type QuizResult = z.infer<typeof resultInput>;
+export const MOST_RESULTS = 8;
+export const newResult = (rid: string, over: Partial<QuizResult> = {}): QuizResult => ({ id: rid, from: 0, title: "", body: "", to: "", toId: "", url: "", button: "", tag: "", ...over });
+
 export const formInput = z.object({
   fields: z.array(fieldInput).max(20, "Use up to 20 questions"),
   button: line(40),
   /** Shown beside an unticked box. Ticking it is a clear yes to emails and texts. */
   consent: line(400),
-  after: z.enum(["thanks", "page", "book", "url", "report"]),
+  after: z.enum(["thanks", "page", "book", "url", "report", "result"]),
   thanksTitle: line(120),
   thanksBody: line(1000),
   nextPageId: z.union([z.uuid(), z.literal("")]),
@@ -49,6 +58,12 @@ export const formInput = z.object({
   url: httpsUrl,
   /** Only people with at least this many points go on to the next place. The rest see the thank-you. */
   minPoints: z.number().int().min(-10_000).max(10_000).nullish(),
+  /** What a quiz can end with, from the fewest points to the most. */
+  results: z.array(resultInput).max(MOST_RESULTS, `Use up to ${MOST_RESULTS} results`).optional(),
+  /** Whether somebody sees how many points they got. */
+  showPoints: z.boolean().optional(),
+  /** One of your own fields that keeps the name of the result. */
+  resultTo: z.string().regex(/^[a-z0-9_]{0,40}$/).optional(),
 });
 export type PageForm = z.infer<typeof formInput>;
 
@@ -86,6 +101,22 @@ export function pointsRange(fields: PageField[]): [number, number] {
     return f.kind === "checks" ? [sum((x) => x < 0), sum((x) => x > 0)] : [Math.min(...n), Math.max(...n)];
   });
   return [all.reduce((n, a) => n + a[0], 0), all.reduce((n, a) => n + a[1], 0)];
+}
+/** The result that goes with this many points. */
+export const resultFor = (results: QuizResult[], points: number): QuizResult | null => results.reduce<QuizResult | null>((at, r, i) => (i === 0 || points >= r.from ? r : at), null);
+/** Who gets a result, like "10 to 24 points". */
+export function resultRange(results: QuizResult[], i: number): string {
+  const n = (x: number) => `${x} ${Math.abs(x) === 1 ? "point" : "points"}`;
+  const [from, next] = [results[i].from, results[i + 1]?.from];
+  if (i === 0) return next === undefined ? "Everybody" : `Less than ${n(next)}`;
+  return next === undefined ? `${n(from)} or more` : next - 1 <= from ? n(from) : `${from} to ${n(next - 1)}`;
+}
+/** What somebody sees at the end of a quiz. */
+export type ShownResult = { title: string; body: string; points: { got: number; most: number } | null; button: { label: string; go: string } | null };
+/** The points as they're shown: never below zero, and against the most this person could have got. */
+export function shownPoints(fields: PageField[], answers: Answers): ShownResult["points"] {
+  const most = pointsRange(askedFields(fields, answers))[1];
+  return most > 0 ? { got: Math.max(0, pointsFor(fields, answers) ?? 0), most } : null;
 }
 export const sendsOn = (form: PageForm) => form.after === "book" || form.after === "page" || form.after === "url";
 
@@ -207,12 +238,14 @@ export function pageTokens(s: PageStyle): Record<string, string> {
 
 // ---- Checking and starting points ----
 
+/** The results a form really ends with. Ones written before somebody chose another ending don't count. */
+export const resultsOf = (form: PageForm): QuizResult[] => (form.after === "result" ? form.results ?? [] : []);
 export type PageDraft = { kind: "page" | "form"; blocks: Block[]; form: PageForm };
 /** What stops a page from going live, in plain words. `saved` are the keys of the saved details there are. */
 export function pageProblem(p: PageDraft, saved?: string[]): string | null {
   const form = p.kind === "form" || showsForm(p.blocks);
   if (saved) {
-    const gone = savedIn(JSON.stringify([p.kind === "page" ? p.blocks : [], p.form.button, p.form.thanksTitle, p.form.thanksBody])).find((k) => !saved.includes(k));
+    const gone = savedIn(JSON.stringify([p.kind === "page" ? p.blocks : [], p.form.button, p.form.thanksTitle, p.form.thanksBody, resultsOf(p.form).map((r) => [r.title, r.body, r.button])])).find((k) => !saved.includes(k));
     if (gone) return `There's no saved detail called ${gone}. Take {{saved.${gone}}} out`;
   }
   // What somebody agreed to, and what they answered, must stay what it said on that day.
@@ -250,6 +283,21 @@ export function pageProblem(p: PageDraft, saved?: string[]): string | null {
   if (p.form.after === "book" && !p.form.bookingId) return "Choose the booking page they go to after the form";
   if (p.form.after === "url" && !p.form.url) return "Add the address they go to after the form";
   if (sendsOn(p.form) && p.form.minPoints != null && !p.form.fields.some(givesPoints)) return "Give some answers points, or let everybody go on after the form";
+  if (p.form.after === "result") {
+    const all = p.form.results ?? [];
+    if (all.length < 2) return "Write at least two results";
+    if (!p.form.fields.some(givesPoints)) return "Give some answers points, so there's a result to work out";
+    const [least, most] = pointsRange(p.form.fields);
+    for (const [i, r] of all.entries()) {
+      if (!r.title) return `Result ${i + 1} needs a title`;
+      if (i > 1 && r.from <= all[i - 1].from) return `"${r.title}" has to start at more points than "${all[i - 1].title}"`;
+      if (i > 0 && r.from > most) return `Nobody can get "${r.title}". It starts at ${r.from} points and the form gives ${most} at most`;
+      if (i === 1 && r.from <= least) return `Nobody can get "${all[0].title}". Everybody has at least ${least} points`;
+      if (r.to && !r.button) return `"${r.title}": write what the button says`;
+      if ((r.to === "book" || r.to === "page") && !r.toId) return `"${r.title}": choose ${r.to === "book" ? "the booking page" : "the page"} its button opens`;
+      if (r.to === "url" && !r.url) return `"${r.title}": add the address its button opens`;
+    }
+  }
   if (p.form.after === "report" && !p.form.fields.some((f) => f.kind === "website" && f.required && !f.showIf)) return "A website report needs a required question for their website, asked to everyone";
   return null;
 }
@@ -344,6 +392,40 @@ export const TEMPLATES: PageTemplate[] = [
           f("fphone", "phone", false),
         ],
         thanksBody: "We'll read your answers and get back to you within one business day.",
+      }),
+    }),
+  },
+  {
+    key: "quiz",
+    kind: "page",
+    name: "Score quiz",
+    what: "Six quick questions and a score at the end, with advice that fits. People leave their email to see it.",
+    make: (b) => ({
+      name: "Score quiz",
+      blocks: [
+        { id: "hero1", type: "hero", heading: "How easy are you to hire?", sub: "Answer six questions about how customers reach you. You'll see your score right away, and the first thing to fix.", button: "Start the quiz", side: "form", image: "", alt: "" },
+        { id: "points1", type: "points", heading: "What the score is about", items: [{ title: "Answering", body: "What happens when someone calls while you're on a job." }, { title: "Being found", body: "What people see when they look you up before they call." }, { title: "Following up", body: "Whether a quote you sent last week gets a second look." }] },
+      ],
+      form: startForm(b, {
+        fields: [
+          f("qcall1", "choice", true, { label: "What happens when you miss a call?", options: ["They get a text back within minutes", "I call back the same day", "They leave a message", "I'm not sure"], points: [20, 10, 5, 0] }),
+          f("qsite1", "choice", true, { label: "Can someone ask for a price on your website from their phone?", options: ["Yes, in under a minute", "Yes, but it takes a while", "No", "We don't have a website"], points: [15, 8, 0, 0], step: true }),
+          f("qrevs1", "choice", true, { label: "How many Google reviews did you get in the last three months?", options: ["More than 10", "3 to 10", "1 or 2", "None"], points: [20, 12, 5, 0] }),
+          f("qfoll1", "choice", true, { label: "What do you do when a quote goes quiet?", options: ["We follow up more than once", "We follow up once", "We wait to hear back"], points: [20, 10, 0], step: true }),
+          f("qtime1", "choice", true, { label: "How soon do you answer someone who fills in your form?", options: ["Within an hour", "The same day", "In a few days", "We don't have a form"], points: [15, 8, 2, 0] }),
+          f("qknow1", "choice", true, { label: "Do you know which ads or posts bring in your jobs?", options: ["Yes, for most jobs", "Roughly", "No"], points: [10, 5, 0] }),
+          f("fname1", "name", true, { step: true }),
+          f("fcomp1", "company", false),
+          f("femail", "email", true),
+        ],
+        button: "Show my score",
+        after: "result",
+        showPoints: true,
+        results: [
+          newResult("rlow1", { title: "Customers have to work to hire you", body: "People are looking for you, but it takes them too much effort to get an answer. Start with missed calls. Someone who gets a text back within a few minutes will often wait for you instead of calling the next name on the list.", tag: "Quiz: low" }),
+          newResult("rmid1", { from: 40, title: "You're easy to find, but jobs slip away", body: "Most of it works. What's missing is the second try: following up on quotes, and answering a new request while they're still thinking about it. That's usually the cheapest work you'll ever win.", tag: "Quiz: middle" }),
+          newResult("rtop1", { from: 75, title: "You're easier to hire than most", body: "You answer, you follow up and people can find you. From here it's about more of the right jobs. Look at which ads and posts bring in your best customers, and put your money there.", tag: "Quiz: high" }),
+        ],
       }),
     }),
   },

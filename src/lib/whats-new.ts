@@ -20,6 +20,20 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-quiz-results",
+    date: "2026-12-25",
+    title: "Make a quiz that ends with a result",
+    summary: "People answer a few questions and see the result that fits their points, with your advice and a button.",
+    items: [
+      "Under Pages and forms, start from Score quiz, or open any form and choose Show a result for their points.",
+      "Write up to eight results. Each one starts at a number of points and can have its own button: a booking page, a page of yours or a website.",
+      "Give each result a tag, and a workflow can follow up in a different way for each one. If somebody does the quiz again, the tag changes with the result.",
+      "Choose whether they see how many points they got.",
+      "The page's numbers show how many people got each result.",
+    ],
+    href: "/outbound/pages",
+  },
+  {
     id: "2026-12-email-pictures",
     date: "2026-12-25",
     title: "Put pictures in your emails",

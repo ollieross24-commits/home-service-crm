@@ -17,7 +17,7 @@ import { Input, Select, Textarea } from "@/components/ui/input";
 import { Alert, PageHeader } from "@/components/ui/misc";
 import { Switch, Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/switch";
 import { formatInTz } from "@/lib/dates";
-import { LOOKS, TYPES, fillBlocks, pageProblem, showsForm, stepsOf, type Block, type PageForm, type PageStyle } from "@/lib/landing-pages";
+import { LOOKS, TYPES, fillBlocks, pageProblem, pointsRange, resultsOf, showsForm, stepsOf, type Block, type PageForm, type PageStyle } from "@/lib/landing-pages";
 import { fillSaved } from "@/lib/saved-details";
 import { useRun } from "@/lib/use-run";
 import { cn } from "@/lib/utils";
@@ -29,9 +29,9 @@ import { SplitTest, type PastTest, type Test } from "./split-test";
 
 type Named = { id: string; name: string };
 type Draft = { kind: "page" | "form"; name: string; slug: string; blocks: Block[]; form: PageForm; style: PageStyle; listed: boolean; description: string; pixelId: string; tag: string; listId: string; ownerId: string };
-type Person = { id: string; prospectId: string | null; company: string | null; name: string | null; answers: { label: string; answer: string }[]; points: number | null; from: { source?: string; medium?: string; campaign?: string }; isNew: boolean; createdAt: string };
+type Person = { id: string; prospectId: string | null; company: string | null; name: string | null; answers: { label: string; answer: string }[]; points: number | null; result: string | null; from: { source?: string; medium?: string; campaign?: string }; isNew: boolean; createdAt: string };
 
-export function Editor({ id, live, savedSlug, start, base, at, tz, canEdit, org, lists, owners, tags, fields, bookings, products, sells, pages, stats, people, test, past, versionOf, saved: details }: { saved: { key: string; name: string; value: string }[]; id: string | null; live: boolean; savedSlug: string | null; start: Draft; base: string; /** What comes before a page's own part of the address. */ at: string; tz: string; canEdit: boolean; org: ViewData["org"]; lists: Named[]; owners: Named[]; tags: string[]; fields: { key: string; label: string }[]; bookings: Named[]; products: Named[]; sells: ViewData["sells"]; pages: Named[]; stats: { views: number; sentIn: number }; people: Person[]; test: Test | null; past: PastTest[]; versionOf: (Named & { running: boolean }) | null }) {
+export function Editor({ id, live, savedSlug, start, base, at, tz, canEdit, org, lists, owners, tags, fields, bookings, products, sells, pages, stats, people, test, past, versionOf, saved: details }: { saved: { key: string; name: string; value: string }[]; id: string | null; live: boolean; savedSlug: string | null; start: Draft; base: string; /** What comes before a page's own part of the address. */ at: string; tz: string; canEdit: boolean; org: ViewData["org"]; lists: Named[]; owners: Named[]; tags: string[]; fields: { key: string; label: string; type: string }[]; bookings: Named[]; products: Named[]; sells: ViewData["sells"]; pages: Named[]; stats: { views: number; sentIn: number }; people: Person[]; test: Test | null; past: PastTest[]; versionOf: (Named & { running: boolean }) | null }) {
   const router = useRouter();
   const { pending, run } = useRun();
   const [v, setV] = useState(start);
@@ -45,6 +45,19 @@ export function Editor({ id, live, savedSlug, start, base, at, tz, canEdit, org,
   const words = Object.fromEntries(details.map((d) => [d.key, d.value]));
   const problem = pageProblem(v, Object.keys(words));
   const isForm = v.kind === "form";
+  // A look at one of the quiz results, with the points it starts at.
+  const [looking, setLooking] = useState("");
+  const results = isForm || showsForm(v.blocks) ? resultsOf(v.form) : [];
+  const look = results.find((r) => r.id === looking);
+  const most = pointsRange(v.form.fields)[1];
+  const shown = look
+    ? {
+        title: fillSaved(look.title, words) || "No title yet",
+        body: fillSaved(look.body, words),
+        points: v.form.showPoints && most > 0 ? { got: Math.max(0, look === results[0] ? Math.floor(Math.max(0, (results[1]?.from ?? 0) - 1) / 2) : look.from), most } : null,
+        button: look.to && look.button ? { label: fillSaved(look.button, words), go: "#" } : null,
+      }
+    : null;
   // A form sits inside another website, and only Squall's own address may be shown that way.
   const link = savedSlug ? (isForm ? `${base}/l/${savedSlug}` : `${at}${savedSlug}`) : null;
   const copy = (text: string, what: string) => void navigator.clipboard.writeText(text).then(() => toast.success(`${what} copied`), () => toast.error("Couldn't copy. Select the address instead."));
@@ -95,7 +108,7 @@ export function Editor({ id, live, savedSlug, start, base, at, tz, canEdit, org,
               </div>
               <p className="text-small text-muted-foreground">{[p.isNew ? "New prospect" : "Already a prospect", [p.from.source, p.from.campaign].filter(Boolean).join(", ")].filter(Boolean).join(". From ")}{p.points === null ? "" : `. ${p.points} ${Math.abs(p.points) === 1 ? "point" : "points"}`}</p>
               <dl className="mt-1.5 space-y-0.5 text-small">
-                {p.answers.map((a, i) => (
+                {[...(p.result ? [{ label: "Result", answer: p.result }] : []), ...p.answers].map((a, i) => (
                   <div key={i} className="flex gap-2">
                     <dt className="w-32 shrink-0 truncate text-muted-foreground">{a.label}</dt>
                     <dd className="min-w-0 whitespace-pre-wrap break-words">{a.answer}</dd>
@@ -229,11 +242,6 @@ export function Editor({ id, live, savedSlug, start, base, at, tz, canEdit, org,
                   )}
                   <Field label="Tag new answers" htmlFor="pg-tag">
                     <Input id="pg-tag" list="pg-tags" value={v.tag} onChange={(e) => set({ tag: e.target.value })} maxLength={40} />
-                    <datalist id="pg-tags">
-                      {tags.map((t) => (
-                        <option key={t} value={t} />
-                      ))}
-                    </datalist>
                   </Field>
                   <div className="grid gap-4 sm:grid-cols-2">
                     <Pick id="pg-list" label="Add to call list" none="No list" rows={lists} value={v.listId} onChange={(listId) => set({ listId })} />
@@ -269,8 +277,24 @@ export function Editor({ id, live, savedSlug, start, base, at, tz, canEdit, org,
         </Card>
 
         <div className="lg:sticky lg:top-20">
+          <datalist id="pg-tags">
+            {tags.map((t) => (
+              <option key={t} value={t} />
+            ))}
+          </datalist>
+          <div className={cn("flex flex-wrap items-center gap-2", (!isForm || results.length > 0) && "mb-2")}>
+          {results.length > 0 && (
+            <Select aria-label="What the preview shows" className="w-auto min-w-0 max-w-64" value={look?.id ?? ""} onChange={(e) => setLooking(e.target.value)}>
+              <option value="">The questions</option>
+              {results.map((r, i) => (
+                <option key={r.id} value={r.id}>
+                  Result: {r.title || i + 1}
+                </option>
+              ))}
+            </Select>
+          )}
           {!isForm && (
-            <div role="group" aria-label="Preview size" className="mb-2 inline-flex rounded-lg bg-surface-2 p-0.5">
+            <div role="group" aria-label="Preview size" className="inline-flex rounded-lg bg-surface-2 p-0.5">
               {[false, true].map((p) => (
                 <button key={String(p)} type="button" aria-pressed={phone === p} onClick={() => setPhone(p)} className={cn("h-8 rounded-md px-3 text-small text-muted-foreground", phone === p && "bg-surface font-medium text-foreground shadow-sm")}>
                   {p ? "Phone" : "Computer"}
@@ -278,9 +302,10 @@ export function Editor({ id, live, savedSlug, start, base, at, tz, canEdit, org,
               ))}
             </div>
           )}
+          </div>
           <div className="max-h-[78dvh] overflow-auto rounded-lg border border-border bg-surface-2" role="img" aria-label="Preview of the page">
             <div inert className={cn("mx-auto", (phone || isForm) && "max-w-[390px]")} style={phone || isForm ? undefined : { width: 1080, zoom: 0.62 }}>
-              <PageView preview page={{ kind: v.kind, name: v.name, slug: v.slug, blocks: fillBlocks(v.blocks, words), form: { ...v.form, button: fillSaved(v.form.button, words) }, style: v.style, org, sells }} />
+              <PageView preview page={{ kind: v.kind, name: v.name, slug: v.slug, blocks: fillBlocks(v.blocks, words), form: { ...v.form, button: fillSaved(v.form.button, words) }, style: v.style, org, sells }} shown={shown} />
             </div>
           </div>
         </div>
