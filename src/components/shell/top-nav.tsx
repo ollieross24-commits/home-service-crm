@@ -1,12 +1,12 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { NavigationMenu } from "radix-ui";
 import { ArrowUpRight, ChevronDown, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { NAV_ICONS } from "./icons";
-import type { NavGroup, NavItem } from "./nav";
+import { navSections, type NavGroup, type NavItem } from "./nav";
 import type { QuickAction } from "./topbar";
 
 function isActive(pathname: string, href: string) {
@@ -17,7 +17,8 @@ function isActive(pathname: string, href: string) {
 
 /**
  * Desktop menu across the top. "Overview" pages are plain links; every other group opens a panel with its pages on
- * the left and, on the right, things you can create from that area and the settings that shape it.
+ * the left and, on the right, things you can create from that area and the settings that shape it. A long group is
+ * split into sections that sit side by side.
  */
 export function TopNav({
   groups,
@@ -47,7 +48,9 @@ export function TopNav({
   // Whatever has no room in the bar moves to one "More" menu, so nothing is ever pushed off the screen.
   const rest: { key: string; label: string | null; items: NavItem[] }[] = [
     ...(pinned.length > shown ? [{ key: "pinned", label: null, items: pinned.slice(shown) }] : []),
-    ...menus.slice(menusShown.length).map((g) => ({ key: g.key, label: g.label, items: g.items })),
+    ...menus.slice(menusShown.length).flatMap((g) =>
+      navSections(g.items).map((s) => ({ key: `${g.key}-${s.label}`, label: s.label ? `${g.label}: ${s.label.toLowerCase()}` : g.label, items: s.items })),
+    ),
   ];
 
   return (
@@ -72,6 +75,8 @@ export function TopNav({
           const create = quickActions.filter(
             (a) => a.module && keys.has(a.module),
           );
+          const sections = navSections(g.items);
+          const split = sections.length > 1;
           return (
             <NavigationMenu.Item key={g.key} value={g.key} className="relative">
               <NavigationMenu.Trigger
@@ -85,7 +90,7 @@ export function TopNav({
                 />
               </NavigationMenu.Trigger>
               <NavigationMenu.Content className="absolute left-0 top-full z-50 pt-2">
-                <Panel wide={create.length > 0 || (g.setup?.length ?? 0) > 0}>
+                <Panel width={split ? "w-max" : create.length > 0 || (g.setup?.length ?? 0) > 0 ? "w-[640px]" : "w-[380px]"}>
                   <div
                     className={cn(
                       "grid gap-1 p-2",
@@ -93,15 +98,23 @@ export function TopNav({
                         "grid-cols-[minmax(0,1fr)_200px]",
                     )}
                   >
-                    <ul className="space-y-0.5">
-                      {g.items.map((item) => (
-                        <PanelLink
-                          key={item.key}
-                          item={item}
-                          active={isActive(pathname, item.href)}
-                        />
-                      ))}
-                    </ul>
+                    {split ? (
+                      <div className="flex gap-2">
+                        {sections.map((s) => (
+                          <MenuSection key={s.label} label={s.label} items={s.items} pathname={pathname} />
+                        ))}
+                      </div>
+                    ) : (
+                      <ul className="space-y-0.5">
+                        {g.items.map((item) => (
+                          <PanelLink
+                            key={item.key}
+                            item={item}
+                            active={isActive(pathname, item.href)}
+                          />
+                        ))}
+                      </ul>
+                    )}
                     {(create.length > 0 || (g.setup?.length ?? 0) > 0) && (
                       <div className="space-y-4 rounded-lg bg-surface-2/70 p-3">
                         {create.length > 0 && (
@@ -165,16 +178,11 @@ export function TopNav({
               <ChevronDown className="size-3.5 opacity-60 transition-transform duration-200 group-data-[state=open]:rotate-180" aria-hidden />
             </NavigationMenu.Trigger>
             <NavigationMenu.Content className="absolute left-0 top-full z-50 pt-2">
-              <Panel wide={rest.length > 1}>
-                <div className={cn("max-h-[calc(100vh-6rem)] gap-x-2 overflow-y-auto p-2", rest.length > 1 && "columns-2")}>
+              <Panel width={rest.length > 1 ? "w-[640px]" : "w-[380px]"}>
+                <div className={cn("gap-x-2 p-2", rest.length > 1 && "columns-2")}>
                   {rest.map((r) => (
                     <div key={r.key} className="mb-3 break-inside-avoid last:mb-0">
-                      {r.label && <p className="px-2.5 pb-1 pt-2 text-caption font-medium text-muted-foreground">{r.label}</p>}
-                      <ul>
-                        {r.items.map((item) => (
-                          <PanelLink key={item.key} item={item} active={isActive(pathname, item.href)} compact />
-                        ))}
-                      </ul>
+                      <MenuSection label={r.label} items={r.items} pathname={pathname} />
                     </div>
                   ))}
                 </div>
@@ -235,8 +243,11 @@ function useFit() {
   return { root, list, fit };
 }
 
-/** The open menu, sitting right under its own tab. Slides left just enough if it would run off the screen. */
-function Panel({ wide, children }: { wide: boolean; children: ReactNode }) {
+/**
+ * The open menu, sitting right under its own tab. Slides left just enough if it would run off the screen, and scrolls
+ * when the window is too short for it (8rem: the trial line, the top bar and a margin at the bottom).
+ */
+function Panel({ width, children }: { width: string; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const el = ref.current;
@@ -248,9 +259,24 @@ function Panel({ wide, children }: { wide: boolean; children: ReactNode }) {
   return (
     <div
       ref={ref}
-      className={cn("topnav-panel max-w-[calc(100vw-2rem)] rounded-[0.9rem] border border-border bg-surface shadow-[var(--shadow-lg)]", wide ? "w-[640px]" : "w-[380px]")}
+      className={cn("topnav-panel max-h-[calc(100dvh-8rem)] max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain rounded-[0.9rem] border border-border bg-surface shadow-[var(--shadow-lg)]", width)}
     >
       {children}
+    </div>
+  );
+}
+
+/** Pages under one heading, names only. */
+function MenuSection({ label, items, pathname }: { label: string | null; items: NavItem[]; pathname: string }) {
+  const id = useId();
+  return (
+    <div className="min-w-0">
+      {label && <p id={id} className="px-2.5 pb-1 pt-2 text-caption font-medium text-muted-foreground">{label}</p>}
+      <ul aria-labelledby={label ? id : undefined}>
+        {items.map((item) => (
+          <PanelLink key={item.key} item={item} active={isActive(pathname, item.href)} compact />
+        ))}
+      </ul>
     </div>
   );
 }

@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { LayoutGrid, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { NAV_ICONS } from "./icons";
-import type { NavGroup, NavItem } from "./nav";
+import { navSections, type NavGroup, type NavItem } from "./nav";
 import { BusinessSwitcher } from "./business-switcher";
 import type { SwitcherProps } from "./sidebar";
 import { useSheetDrag } from "@/components/ui/use-sheet-drag";
@@ -102,25 +102,30 @@ export function BottomTabs({ groups, switcher }: { groups: NavGroup[]; switcher:
             {groups.map((g) => (
               <section key={g.key} className="mb-5">
                 <h2 className="mb-2 px-1 text-small font-medium text-muted-foreground">{g.label}</h2>
-                <ul className="grid grid-cols-3 gap-2">
-                  {g.items.map((i) => {
-                    const Icon = NAV_ICONS[i.icon];
-                    const active = isActive(pathname, i.href);
-                    return (
-                      <li key={i.key}>
-                        <Link
-                          href={i.href}
-                          onClick={() => setOpen(false)}
-                          aria-current={active ? "page" : undefined}
-                          className={cn("flex h-[84px] flex-col items-center justify-center gap-2 rounded-2xl px-1 text-center text-small font-medium leading-tight transition-colors", active ? "bg-primary-soft text-primary-soft-foreground" : "bg-surface-2/70 hover:bg-surface-2")}
-                        >
-                          {Icon && <Icon className={cn("size-[22px]", active ? "text-primary" : "text-muted-foreground")} aria-hidden />}
-                          {i.label}
-                        </Link>
-                      </li>
-                    );
-                  })}
-                </ul>
+                {navSections(g.items).map((s) => (
+                  <div key={s.label} className="mb-3 last:mb-0">
+                    {s.label && <h3 className="mb-1.5 px-1 text-caption text-muted-foreground">{s.label}</h3>}
+                    <ul aria-label={s.label ?? g.label} className="grid grid-cols-3 gap-2">
+                      {s.items.map((i) => {
+                        const Icon = NAV_ICONS[i.icon];
+                        const active = isActive(pathname, i.href);
+                        return (
+                          <li key={i.key}>
+                            <Link
+                              href={i.href}
+                              onClick={() => setOpen(false)}
+                              aria-current={active ? "page" : undefined}
+                              className={cn("flex h-[84px] flex-col items-center justify-center gap-2 rounded-2xl px-1 text-center text-small font-medium leading-tight transition-colors", active ? "bg-primary-soft text-primary-soft-foreground" : "bg-surface-2/70 hover:bg-surface-2")}
+                            >
+                              {Icon && <Icon className={cn("size-[22px]", active ? "text-primary" : "text-muted-foreground")} aria-hidden />}
+                              {i.label}
+                            </Link>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                ))}
               </section>
             ))}
           </div>

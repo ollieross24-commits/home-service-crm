@@ -71,7 +71,7 @@ export const PopoverTrigger = P.Trigger;
 export function PopoverContent({ className, align = "end", ...props }: ComponentProps<typeof P.Content>) {
   return (
     <P.Portal>
-      <P.Content align={align} sideOffset={6} className={cn("z-50 rounded-md border border-border bg-surface shadow-md focus:outline-none", className)} {...props} />
+      <P.Content align={align} sideOffset={6} collisionPadding={8} className={cn("z-50 max-h-(--radix-popover-content-available-height) overflow-y-auto overscroll-contain rounded-md border border-border bg-surface shadow-md focus:outline-none", className)} {...props} />
     </P.Portal>
   );
 }

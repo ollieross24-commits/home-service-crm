@@ -47,7 +47,7 @@ Don't use `text-[13px]` and the like. Public pages can go larger for headlines.
 - Say what happened and what to do next. No exclamation marks, no em dashes in sentences, no arrows on links.
 
 ## Layout and motion
-- The menu bar measures itself. New sections go in `components/shell/nav.ts` and move to "More" when there is no room.
+- The menu bar measures itself. New sections go in `components/shell/nav.ts` and move to "More" when there is no room. A menu with more than about eight pages gets a `section` on each page, and the sections sit side by side.
 - Cards: `Card`, `CardHeader`, `CardBody`. Empty lists use `EmptyState` inside a card, under the page's title.
 - Name the properties in a transition, 120 to 300 ms, `--ease-out`. No bounce, no hover scaling. Respect reduced motion.
 - Check every change at 1440 and 1024 wide, on a phone, and in dark mode.

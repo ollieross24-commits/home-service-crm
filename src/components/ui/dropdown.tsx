@@ -13,7 +13,8 @@ export function DropdownContent({ className, align = "end", sideOffset = 6, ...p
       <M.Content
         align={align}
         sideOffset={sideOffset}
-        className={cn("z-50 min-w-48 overflow-hidden rounded-md border border-border bg-surface p-1 shadow-md", className)}
+        collisionPadding={8}
+        className={cn("z-50 max-h-(--radix-dropdown-menu-content-available-height) min-w-48 overflow-y-auto overscroll-contain rounded-md border border-border bg-surface p-1 shadow-md", className)}
         {...props}
       />
     </M.Portal>
