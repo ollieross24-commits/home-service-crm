@@ -118,11 +118,15 @@ test("an owner trains the AI, and it's used in the projection and by Ask Squall"
   await expect(page.getByText("Added to your plan")).toBeVisible();
   await expect(page.getByRole("button", { name: "Add to my plan" })).toHaveCount(0);
 
+  // The home page says what it can do, and a question asked there opens the panel with the answer.
+  await expect(page.getByRole("link", { name: "Train your AI, 3 of 12 answered" })).toBeVisible();
   await page.getByRole("button", { name: "Ask Squall" }).click();
   await expect(page.getByRole("button", { name: "Who owes me money?" })).toBeVisible();
   await shot(page, "ask-empty");
-  await page.getByRole("button", { name: "What's on today?" }).click();
-  await expect(page.getByText("You have nothing booked today.")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.getByLabel("Ask Squall a question").fill("What's on today?");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("You have nothing booked today.")).toHaveCount(1);
   await page.getByLabel("Your question").fill("Text Dana that Thursday morning works");
   await page.keyboard.press("Enter");
   const card = page.getByRole("region", { name: "Text Dana Reid" });

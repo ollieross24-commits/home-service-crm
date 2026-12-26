@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { ArrowUp, Check, Loader2, MessageCircleQuestionMark, RotateCcw, X } from "lucide-react";
+import { ArrowUp, BotMessageSquare, Check, Loader2, RotateCcw, X } from "lucide-react";
 import { toast } from "sonner";
 import { approveCardAction, askAction, declineCardAction, loadChatAction, newChatAction } from "@/app/(app)/assistant-actions";
 import { Button } from "@/components/ui/button";
@@ -11,11 +11,27 @@ import { CHAT_MAX, starters, type ChatCard, type ChatItem } from "@/lib/ai-chat"
 import type { BusinessKind } from "@/lib/industries";
 import { cn } from "@/lib/utils";
 
+/** Opens the panel from elsewhere on the page. The detail is a question to ask right away, or empty. */
+export const ASK_EVENT = "squall:ask";
 const FAILED = "That didn't work. Try again.";
 
 /** A question box for the business: it looks things up, and shows a card before it changes anything. */
 export function AskSquall({ kind }: { kind: BusinessKind }) {
   const [open, setOpen] = useState(false);
+  const [first, setFirst] = useState<string | null>(null);
+  useEffect(() => {
+    // The box on the home page opens this panel, with or without a question in it.
+    const onAsk = (e: Event) => {
+      setFirst((e as CustomEvent<string>).detail || null);
+      setOpen(true);
+    };
+    window.addEventListener(ASK_EVENT, onAsk);
+    return () => window.removeEventListener(ASK_EVENT, onAsk);
+  }, []);
+  const change = (to: boolean) => {
+    if (!to) setFirst(null);
+    setOpen(to);
+  };
   return (
     <>
       <button
@@ -23,20 +39,21 @@ export function AskSquall({ kind }: { kind: BusinessKind }) {
         onClick={() => setOpen(true)}
         aria-label="Ask Squall"
         title="Ask Squall"
-        className="grid size-10 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground sm:size-9"
+        className="inline-flex size-10 shrink-0 items-center justify-center gap-1.5 rounded-full bg-primary-soft text-small font-medium text-primary-soft-foreground transition-colors hover:bg-primary-soft/70 sm:size-9 xl:h-8 xl:w-auto xl:px-3"
       >
-        <MessageCircleQuestionMark className="size-[18px]" aria-hidden />
+        <BotMessageSquare className="size-[18px] xl:size-4" aria-hidden />
+        <span className="hidden xl:inline">Ask Squall</span>
       </button>
-      <Sheet open={open} onOpenChange={setOpen}>
+      <Sheet open={open} onOpenChange={change}>
         <SheetContent title="Ask Squall" className="w-full sm:w-[440px]">
-          <Chat kind={kind} onLeave={() => setOpen(false)} />
+          <Chat kind={kind} first={first} onLeave={() => change(false)} />
         </SheetContent>
       </Sheet>
     </>
   );
 }
 
-function Chat({ kind, onLeave }: { kind: BusinessKind; onLeave: () => void }) {
+function Chat({ kind, first, onLeave }: { kind: BusinessKind; first: string | null; onLeave: () => void }) {
   const router = useRouter();
   const [items, setItems] = useState<ChatItem[] | null>(null);
   const [text, setText] = useState("");
@@ -75,6 +92,15 @@ function Chat({ kind, onLeave }: { kind: BusinessKind; onLeave: () => void }) {
     }
     box.current?.focus();
   };
+  // A question typed on the home page goes out once the conversation is open.
+  const sent = useRef(false);
+  const ready = !!items;
+  useEffect(() => {
+    if (!ready || !first || sent.current) return;
+    sent.current = true;
+    void send(first);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the conversation is there
+  }, [ready, first]);
   const patch = (card: Partial<ChatCard> & { id: string }) => setItems((had) => (had ?? []).map((i) => (i.card?.id === card.id ? { ...i, card: { ...i.card, ...card } } : i)));
   const yes = async (card: ChatCard) => {
     patch({ id: card.id, state: "working" });

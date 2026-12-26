@@ -2,6 +2,7 @@ import { taskWords } from "@/lib/repeats";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { AskHome } from "@/components/shell/ask-home";
 import { Suspense } from "react";
 import { AlertTriangle, CalendarClock, CalendarX, CheckCircle2, Clock, FileClock, ListTodo, UserX } from "lucide-react";
 import { and, count, eq, gt, isNotNull } from "drizzle-orm";
@@ -162,6 +163,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           <TodayWeather />
         </Suspense>
       </div>
+
+      <AskHome actor={actor} />
 
       {showDemo && <DemoPrompt hasDemo={hasDemo} />}
 

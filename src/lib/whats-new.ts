@@ -22,6 +22,19 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-ask-on-home",
+    date: "2026-12-26",
+    title: "Ask Squall is on your home page",
+    summary: "Type a question on the first page of any of your businesses, and Squall looks it up.",
+    items: [
+      "The button at the top of every page now says Ask Squall.",
+      "The same box shows how much you've taught the AI about that business, with a link to teach it more.",
+      "When the AI gets stuck, Squall asks a second one after a few seconds instead of making you wait.",
+    ],
+    href: "/",
+    aiOnly: true,
+  },
+  {
     id: "2026-12-train-your-ai",
     date: "2026-12-26",
     title: "Train your AI, and ask it about your business",
@@ -29,7 +42,7 @@ export const WHATS_NEW: WhatsNewEntry[] = [
     items: [
       "Answer its questions one at a time, let it read your website, and add rules and prices. You choose what it keeps, and you can change or delete any of it.",
       "Drafts use what you taught it. If one says something the AI wasn't told, it has another go, and you get a warning about what's left.",
-      "Ask Squall is the question mark at the top of every page. Ask about your schedule, customers, invoices and numbers.",
+      "Ask Squall is at the top of every page. Ask about your schedule, customers, invoices and numbers.",
       "It can also book and move jobs, add customers and tasks, text customers and remember things. You see the exact change first, and nothing happens until you press the button.",
       "Next 12 months on the dashboard can count what you told it: busy and slow months, hires, price rises and months you close.",
     ],

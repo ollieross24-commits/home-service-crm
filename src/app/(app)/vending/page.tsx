@@ -8,6 +8,7 @@ import { PageHeader } from "@/components/ui/misc";
 import { buttonVariants } from "@/components/ui/button";
 import { todayIso } from "@/lib/dates";
 import { fmtTz } from "@/lib/tz-input";
+import { AskHome } from "@/components/shell/ask-home";
 import { RestockBoard } from "./board";
 import { LiveSales } from "./live-sales";
 import { liveCardSales } from "@/server/domain/vending/card-feed";
@@ -31,6 +32,7 @@ export default async function VendingHome() {
           )
         }
       />
+      <AskHome actor={actor} />
       <div className="mb-5">
         <LiveSales
           todayCents={live.todayCents}

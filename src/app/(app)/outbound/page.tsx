@@ -14,6 +14,7 @@ import { formatPhone } from "@/lib/phone";
 import { hourLabel } from "@/lib/outbound";
 import { shownIn, type HomeCard } from "@/lib/outbound-home";
 import { cn } from "@/lib/utils";
+import { AskHome } from "@/components/shell/ask-home";
 import { requireOutboundPage } from "./gate";
 import { ArrangeHome } from "./arrange-home";
 import { MeetingsCard, TeamCard, TodosCard, WaitingCard } from "./home-cards";
@@ -119,6 +120,7 @@ export default async function OutboundHome() {
           </>
         }
       />
+      <AskHome actor={actor} />
       {(numbers || h.mine.counted.length > 0) && (
         <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
           {numbers && (
