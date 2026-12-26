@@ -36,7 +36,8 @@ export async function businessBrief(actor: Actor, opts: { inside?: boolean } = {
   const part = (title: string, lines: string[]) => (lines.length ? `${title}\n${lines.map((l) => `- ${l.replace(/\s*\n\s*/g, " / ")}`).join("\n")}` : null);
   const text = [
     part(`About ${org.name}`, [
-      kind === "agency" ? "Sells to other businesses by calling them" : `What it does: ${(org.industries.length ? org.industries : ["exterior_cleaning"]).map(industryLabel).join(", ")}`,
+      // How an agency sells isn't what it sells, and a draft would repeat it to a customer.
+      ...(kind !== "agency" ? [`What it does: ${(org.industries.length ? org.industries : ["exterior_cleaning"]).map(industryLabel).join(", ")}`] : opts.inside ? ["Sells to other businesses by calling them"] : []),
       ...(org.city ? [`Based in ${org.city}, ${org.province}`] : []),
       ...(org.phone ? [`Phone: ${org.phone}`] : []),
       ...(org.email ? [`Email: ${org.email}`] : []),

@@ -6,7 +6,7 @@ import { aiReady, draftReply, draftReviewReply, draftSocialPost, summarizeProspe
 import { setupOrganization } from "@/server/domain/organizations";
 import { saveNumber, sendSms } from "@/server/domain/inbox";
 import { addNote, addProspect } from "@/server/domain/outbound";
-import { clean, connectAi, connectPersonalAi, disconnectPersonalAi, setAiProviderForTests, type AiAsk } from "@/server/integrations/ai";
+import { aiProvider, clean, connectAi, connectPersonalAi, disconnectPersonalAi, setAiProviderForTests, type AiAsk } from "@/server/integrations/ai";
 import { setSmsProviderForTests } from "@/server/integrations/sms";
 import { actorFor, addMember, createOrgWithOwner } from "../support/factories";
 import { createAgency } from "../support/agency";
@@ -86,6 +86,40 @@ describe("free AI drafts", () => {
     fetch.mockImplementation(async () => new Response("{}", { status: 401 }));
     await expect(connectAi(o.organizationId, null, KEY)).rejects.toThrow(/didn't accept the key/);
     expect(await aiReady(o.actor)).toBe(false);
+  });
+
+  it("asks the other model when the first one hangs, and doesn't wait for it", async () => {
+    setAiProviderForTests(null);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const asked: string[] = [];
+      let calledOff = false;
+      vi.stubGlobal("fetch", async (_u: string, init: RequestInit) => {
+        asked.push(JSON.parse(String(init.body)).model);
+        if (asked.length === 1)
+          return new Promise((_, no) => init.signal!.addEventListener("abort", () => ((calledOff = true), no(new Error("aborted")))));
+        return new Response(JSON.stringify({ choices: [{ message: { content: "Hello" } }] }));
+      });
+      const said = aiProvider().complete(KEY, { system: "s", user: "u", maxTokens: 200 });
+      await vi.advanceTimersByTimeAsync(7_900);
+      expect(asked).toHaveLength(1);
+      await vi.advanceTimersByTimeAsync(200);
+      expect(await said).toBe("Hello");
+      expect(new Set(asked).size).toBe(2);
+      expect(calledOff).toBe(true);
+
+      vi.stubGlobal("fetch", (_u: string, init: RequestInit) => new Promise((_, no) => init.signal!.addEventListener("abort", () => no(new Error("aborted")))));
+      const never = expect(aiProvider().complete(KEY, { system: "s", user: "u", maxTokens: 200 })).rejects.toThrow(/too long/);
+      await vi.advanceTimersByTimeAsync(41_000);
+      await never;
+
+      const down = vi.fn(async () => new Response(JSON.stringify({ errors: [{ code: 3040 }] }), { status: 429 }));
+      vi.stubGlobal("fetch", down);
+      await expect(aiProvider().complete(KEY, { system: "s", user: "u", maxTokens: 200 })).rejects.toThrow(/busy/);
+      expect(down).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("a Squall owner's own key covers all their businesses and nobody else", async () => {

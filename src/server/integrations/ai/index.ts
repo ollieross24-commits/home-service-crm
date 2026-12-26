@@ -31,6 +31,8 @@ const USED_UP = [3036, 4006];
 /** No room right now, no such model, retired, or not on the free plan: worth trying the other model. */
 const NEXT_MODEL = [3040, 3042, 5007, 5028, 5035];
 const TIMEOUT = 40_000;
+/** Cloudflare sometimes leaves a request hanging. Most answers take a few seconds, so after this long the other model is asked too. */
+const PATIENCE = { short: 8_000, long: 18_000 };
 
 export class AiError extends Error {
   constructor(
@@ -71,20 +73,56 @@ const parsed = (v: unknown): unknown => {
   }
 };
 
-/** Asks the first model that has room. `plain` is a simpler way to ask, for a model that doesn't take the first one. */
+/** One model's answer, or null when another model should be asked. */
+async function askModel(key: AiSecret, model: string, body: Body, plain: Body | undefined, signal: AbortSignal): Promise<Answer | null> {
+  let r = await post(key, model, body, signal);
+  if (r.status === 400 && plain && !r.codes.some((c) => NEXT_MODEL.includes(c))) r = await post(key, model, plain, signal);
+  if (r.codes.some((c) => USED_UP.includes(c))) throw new AiError("limit", "Today's free AI allowance is used up. It resets at midnight UTC.");
+  if (r.codes.some((c) => NEXT_MODEL.includes(c))) return null;
+  if (r.status === 401 || r.status === 403) throw new AiError("key", "Cloudflare didn't accept the key. Connect it again under Settings, Integrations.");
+  return r.status !== 429 && (clean(r.text) || r.calls.length) ? r : null;
+}
+
+/**
+ * Asks the first model, and the next one as soon as the first has no room or keeps us waiting. The first real answer
+ * counts and the rest is called off. `plain` is a simpler way to ask, for a model that doesn't take the first one.
+ */
 async function answer(key: AiSecret, body: Body, plain?: Body): Promise<Answer> {
-  const signal = AbortSignal.timeout(TIMEOUT);
-  for (const model of MODELS) {
-    let r = await post(key, model, body, signal).catch(() => null);
-    if (r?.status === 400 && plain && !r.codes.some((c) => NEXT_MODEL.includes(c))) r = await post(key, model, plain, signal).catch(() => null);
-    if (!r) throw new AiError("busy", "The AI took too long to answer. Try again in a moment.");
-    if (r.codes.some((c) => USED_UP.includes(c))) throw new AiError("limit", "Today's free AI allowance is used up. It resets at midnight UTC.");
-    if (r.codes.some((c) => NEXT_MODEL.includes(c))) continue;
-    if (r.status === 401 || r.status === 403) throw new AiError("key", "Cloudflare didn't accept the key. Connect it again under Settings, Integrations.");
-    if (r.status === 429) continue;
-    if (clean(r.text) || r.calls.length) return r;
+  const stop = new AbortController();
+  const patience = body.max_tokens > 1000 ? PATIENCE.long : PATIENCE.short;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const end = setTimeout(() => stop.abort(), TIMEOUT);
+  try {
+    return await new Promise<Answer>((done, fail) => {
+      let asked = 0;
+      let open = 0;
+      const next = () => {
+        clearTimeout(timer);
+        const model = MODELS[asked];
+        if (!model) return;
+        asked++;
+        open++;
+        if (asked < MODELS.length) timer = setTimeout(next, patience);
+        askModel(key, model, body, plain, stop.signal)
+          .catch((e) => {
+            if (e instanceof AiError) fail(e);
+            return null;
+          })
+          .then((r) => {
+            open--;
+            if (r) done(r);
+            else if (stop.signal.aborted) fail(new AiError("busy", "The AI took too long to answer. Try again in a moment."));
+            else if (asked < MODELS.length) next();
+            else if (!open) fail(new AiError("busy", "The AI is busy. Try again in a moment."));
+          });
+      };
+      next();
+    });
+  } finally {
+    clearTimeout(timer);
+    clearTimeout(end);
+    stop.abort();
   }
-  throw new AiError("busy", "The AI is busy. Try again in a moment.");
 }
 
 const wire = (t: AiTurn) => {
