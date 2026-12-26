@@ -22,6 +22,20 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-dialer-stays",
+    date: "2026-12-26",
+    title: "Stay in Squall while you call",
+    summary: "The dialer keeps your script and results in front of you, whichever phone you call with.",
+    items: [
+      "Call with your Mac: a small Squall window stays over your phone app, with who you're calling, your script and the buttons to log it. The next prospect comes up in the same window.",
+      "Or talk inside Squall: import your numbers from Twilio under Settings, Integrations. There's a mute button and a keypad, and the call keeps going when you open another page. Twilio charges for each minute.",
+      "You can show your own number after answering one check call.",
+      "Your Mac is used until numbers are imported. After that Squall is, and you can switch under the Call button.",
+      "The small window needs Chrome, Edge or Firefox. Safari can't do it yet.",
+    ],
+    href: "/outbound/dialer",
+  },
+  {
     id: "2026-12-train-your-ai",
     date: "2026-12-26",
     title: "Train your AI, and ask it about your business",

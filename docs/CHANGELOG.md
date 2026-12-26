@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-26: Stay in Squall while you call
+- **Outbound → Dialer, your own phone**: on a computer, a small Squall window stays on top of the phone app (Document Picture-in-Picture: Chrome, Edge and Firefox, not Safari). It has the prospect, the script and the result buttons, and shares its note with the page.
+- **Outbound → Dialer, inside Squall**: calls in the browser through the business's own Twilio account, with mute, a keypad and a call bar that stays while you open other pages. The number shown is one bought at Twilio, or their own once Twilio has checked it.
+- **Which one**: each person picks per device. A computer uses its own phone app until numbers are imported, then Squall. A phone always starts with itself.
+- **Safety**: the browser only says which prospect to call. Squall looks up the number itself, checks the person's access and "do not call" again at that moment, and ends a call after two hours. Calls aren't recorded.
+- **Settings → Integrations → Calls inside Squall**: paste the Account SID and Auth Token once. Not tried with a real Twilio account yet. Nothing rings in Squall when somebody calls back.
+
 ## 2026-12-25: Design pass over every screen
 - **Rules**: `DESIGN.md` holds the direction, type sizes, colours and patterns. New screens follow it.
 - **Menu bar**: measures itself and moves what doesn't fit under "More". Before, a business with many trades lost the account menu off the right edge.

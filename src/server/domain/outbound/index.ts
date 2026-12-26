@@ -30,7 +30,8 @@ import { audienceSql, fieldsIn, prospectTasks, timeline, type Audience } from ".
 
 /**
  * Prospects, calls, lists, scripts and the numbers. Pipelines are in deals.ts and the rest of the contact record in
- * contacts.ts. Calls start only when someone taps a tel: link.
+ * contacts.ts. Calls start only when someone presses Call: through
+ * their own phone (a tel: link), or inside Squall (calling.ts).
  */
 export * from "./gate";
 export * from "./deals";

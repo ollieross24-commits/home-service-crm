@@ -1,8 +1,9 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type MouseEvent } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, ChevronDown, Clock, Globe, Mail, MapPin, PhoneCall, SkipForward } from "lucide-react";
+import { AlertTriangle, ChevronDown, Clock, Globe, Mail, MapPin, PhoneCall, PhoneOff, SkipForward } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
@@ -10,17 +11,22 @@ import { EmptyState } from "@/components/ui/misc";
 import { formatPhone } from "@/lib/phone";
 import { OUTCOME_INFO, fillScript, firstNameOf, localTimeLabel, type Outcome } from "@/lib/outbound";
 import { cn } from "@/lib/utils";
-import { LogPanel } from "../log-panel";
+import { LogFields, useCallLog } from "../log-panel";
+import { CallWindow } from "./call-window";
+import { CallWith } from "./call-with";
+import { useCallChoice, type CallNumber } from "./use-call-choice";
+import { useCallWindow } from "./use-call-window";
+import { hangUp, isOnCall, startCall, useSquallCall } from "@/components/calling/squall-call";
 
 export type QueueItem = {
   id: string; company: string; contactName: string | null; title: string | null; phone: string | null; email: string | null; website: string | null; points: string[]; /** Other people there with a number. */ others: { id: string; name: string; title: string | null; phone: string }[]; city: string | null;
   timezone: string | null; notes: string | null; attempts: number; lastOutcome: string | null; lastCalledAt: string | null; bucket: "callback" | "follow_up" | "fresh"; windowOpen: boolean; listId: string | null;
 };
-type Script = { id: string; kind: "opener" | "voicemail" | "objection" | "email"; title: string; body: string };
+export type Script = { id: string; kind: "opener" | "voicemail" | "objection" | "email"; title: string; body: string };
 
 const BUCKET = { callback: { label: "Callback due", tone: "info" }, follow_up: { label: "Follow-up", tone: "warning" }, fresh: { label: "Never called", tone: "primary" } } as const;
 
-export function Dialer({ items, lists, listId, scripts, tz, me, company, saved }: { /** Saved details, as fill-ins for the scripts. */ saved: Record<string, string>; items: QueueItem[]; lists: { id: string; name: string }[]; listId: string; scripts: Script[]; tz: string; me: string; company: string }) {
+export function Dialer({ items, lists, listId, scripts, tz, me, company, saved, numbers, setUp }: { /** Imported numbers, for calls inside Squall. */ numbers: CallNumber[]; /** May import numbers. */ setUp: boolean; /** Saved details, as fill-ins for the scripts. */ saved: Record<string, string>; items: QueueItem[]; lists: { id: string; name: string }[]; listId: string; scripts: Script[]; tz: string; me: string; company: string }) {
   const router = useRouter();
   const [queue, setQueue] = useState(items);
   const [stats, setStats] = useState({ dials: 0, connects: 0, meetings: 0 });
@@ -31,9 +37,30 @@ export function Dialer({ items, lists, listId, scripts, tz, me, company, saved }
 
   const advance = (outcome: Outcome | null) => {
     if (outcome) setStats((s) => ({ dials: s.dials + 1, connects: s.connects + (["callback", "meeting", "not_interested", "dnc"].includes(outcome) ? 1 : 0), meetings: s.meetings + (outcome === "meeting" ? 1 : 0) }));
+    else log.reset();
     setQueue((q) => (outcome ? q.slice(1) : [...q.slice(1), q[0]]));
     setOpen(null);
     if (outcome && queue.length <= 1) router.refresh();
+  };
+
+  const log = useCallLog({ prospectId: cur?.id ?? "", tz: cur?.timezone ?? tz, onLogged: advance });
+  const float = useCallWindow();
+  const choice = useCallChoice(numbers);
+  const talking = useSquallCall();
+  const busy = isOnCall(talking);
+  /** From the floating window. A tel: link in there would close it, because that window isn't allowed to go anywhere. */
+  const dial = (to: { personId?: string; name: string; phone: string }) => {
+    if (choice.how === "squall") void startCall({ prospectId: cur.id, ...to, from: choice.from });
+    else window.location.href = `tel:+1${to.phone}`;
+  };
+  const onCall = (e: MouseEvent, to: { personId?: string; name: string; phone: string }) => {
+    if (choice.how === "squall") {
+      e.preventDefault();
+      void startCall({ prospectId: cur.id, ...to, from: choice.from });
+    } else if (e.button === 0 && float.wanted) {
+      // The link itself starts the call. The window has to open in the same click, or the browser refuses it.
+      void float.open();
+    }
   };
 
   const listPicker = (
@@ -54,20 +81,23 @@ export function Dialer({ items, lists, listId, scripts, tz, me, company, saved }
 
   if (!cur)
     return (
-      <Card>
-        <CardBody className="space-y-4">
-          <div className="flex justify-end">{listPicker}</div>
-          <EmptyState
-            title={stats.dials ? "Queue finished" : "Nobody to call right now"}
-            description={stats.dials ? `${stats.dials} dials, ${stats.connects} connects, ${stats.meetings} meetings this session. Nice work.` : "Prospects come back when a retry or callback is due. Import more, or pick another list."}
-            action={
-              <Link href="/outbound/prospects" className={buttonVariants({})}>
-                Add prospects
-              </Link>
-            }
-          />
-        </CardBody>
-      </Card>
+      <>
+        {float.body && createPortal(<p className="p-4 text-body">Nobody left to call on this list. You can close this window.</p>, float.body)}
+        <Card>
+          <CardBody className="space-y-4">
+            <div className="flex justify-end">{listPicker}</div>
+            <EmptyState
+              title={stats.dials ? "Queue finished" : "Nobody to call right now"}
+              description={stats.dials ? `${stats.dials} dials, ${stats.connects} connects, ${stats.meetings} meetings this session. Nice work.` : "Prospects come back when a retry or callback is due. Import more, or pick another list."}
+              action={
+                <Link href="/outbound/prospects" className={buttonVariants({})}>
+                  Add prospects
+                </Link>
+              }
+            />
+          </CardBody>
+        </Card>
+      </>
     );
 
   const vars = { ...saved, first_name: firstNameOf(cur.contactName), company: cur.company, city: cur.city, my_name: me, my_company: company };
@@ -77,6 +107,11 @@ export function Dialer({ items, lists, listId, scripts, tz, me, company, saved }
 
   return (
     <div className="space-y-3">
+      {float.body &&
+        createPortal(
+          <CallWindow item={cur} left={queue.length} local={local} scripts={scripts} vars={vars} tab={tab} onTab={setTab} log={log} onSkip={() => advance(null)} onDial={dial} />,
+          float.body,
+        )}
       <div className="flex flex-wrap items-center gap-2 text-small">
         {listPicker}
         <span className="text-muted-foreground">{queue.length} in queue</span>
@@ -102,11 +137,16 @@ export function Dialer({ items, lists, listId, scripts, tz, me, company, saved }
               <h2 className="text-page font-semibold leading-7">{cur.company}</h2>
               <p className="text-body text-muted-foreground">{[cur.contactName, cur.title].filter(Boolean).join(", ") || "No decision-maker on file"}</p>
             </div>
-            {cur.phone && (
-              <a href={`tel:+1${cur.phone}`} className={cn(buttonVariants({ size: "lg" }), "w-full text-heading")} aria-label={`Call ${cur.company}`}>
+            {busy && talking!.prospectId === cur.id ? (
+              <Button variant="danger" size="lg" className="w-full text-heading" onClick={hangUp}>
+                <PhoneOff /> Hang up
+              </Button>
+            ) : cur.phone && (
+              <a href={`tel:+1${cur.phone}`} aria-disabled={busy && choice.how === "squall"} onClick={(e) => onCall(e, { name: cur.company, phone: cur.phone! })} className={cn(buttonVariants({ size: "lg" }), "w-full text-heading aria-disabled:opacity-50")} aria-label={`Call ${cur.company}`}>
                 <PhoneCall /> {formatPhone(cur.phone)}
               </a>
             )}
+            <CallWith choice={choice} float={float} setUp={setUp} busy={busy} />
             <div className={cn("flex items-center gap-2 rounded-md px-3 py-2 text-small", cur.windowOpen ? "bg-success-soft text-success" : "bg-warning-soft text-warning-text")}>
               {cur.windowOpen ? <Clock className="size-4" /> : <AlertTriangle className="size-4" />}
               <span>{local ? `${local} for them. ${cur.windowOpen ? "Good time to call." : "Outside office hours, try later."}` : "Their time zone isn't set."}</span>
@@ -135,7 +175,7 @@ export function Dialer({ items, lists, listId, scripts, tz, me, company, saved }
                   {cur.others.map((o) => (
                     <li key={o.id} className="flex items-baseline justify-between gap-3">
                       <span className="min-w-0 truncate text-muted-foreground">{[o.name, o.title].filter(Boolean).join(", ")}</span>
-                      <a href={`tel:+1${o.phone}`} className="-my-1 shrink-0 py-2 tabular-nums text-primary hover:underline" aria-label={`Call ${o.name}`}>
+                      <a href={`tel:+1${o.phone}`} onClick={(e) => onCall(e, { personId: o.id, name: `${o.name}, ${cur.company}`, phone: o.phone })} className="-my-1 shrink-0 py-2 tabular-nums text-primary hover:underline" aria-label={`Call ${o.name}`}>
                         {formatPhone(o.phone)}
                       </a>
                     </li>
@@ -155,7 +195,7 @@ export function Dialer({ items, lists, listId, scripts, tz, me, company, saved }
             )}
             {cur.notes && <p className="rounded-md bg-surface-2 p-2.5 text-small text-muted-foreground">{cur.notes}</p>}
             <div className="flex gap-2">
-              <Button variant="secondary" size="sm" onClick={() => advance(null)} disabled={queue.length < 2}>
+              <Button variant="secondary" size="sm" onClick={() => advance(null)} disabled={queue.length < 2 || log.pending}>
                 <SkipForward /> Skip
               </Button>
               <Link href={`/outbound/prospects/${cur.id}`} className={buttonVariants({ variant: "ghost", size: "sm" })}>
@@ -210,7 +250,7 @@ export function Dialer({ items, lists, listId, scripts, tz, me, company, saved }
         <Card>
           <CardHeader title="How did it go?" />
           <CardBody>
-            <LogPanel key={cur.id} prospectId={cur.id} tz={cur.timezone ?? tz} onLogged={advance} />
+            <LogFields log={log} />
           </CardBody>
         </Card>
       </div>

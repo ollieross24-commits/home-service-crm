@@ -17,6 +17,9 @@ import { listNumbers } from "@/server/domain/inbox";
 import { can } from "@/server/domain/_core/actor";
 import { connectAiAction, disconnectAiAction } from "./actions";
 import { QuoNumbers } from "./quo-numbers";
+import { CallsConnect } from "./calls-connect";
+import { agencyEnabled } from "@/server/domain/outbound";
+import { voiceStatus } from "@/server/integrations/voice/twilio";
 import { AiConnect, EmailDomain, GmailConnect, MetaAds, QuoConnect } from "./connect-panels";
 import { gmailConnection, gmailOAuthConfigured } from "@/server/integrations/email/gmail-oauth";
 import { RedirectButton } from "@/app/billing/redirect-button";
@@ -43,6 +46,7 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
   const [orgRow] = await systemDb().select().from(organizations).where(eq(organizations.id, actor.organizationId));
   const cards = cardAccountFor(orgRow);
   const numbers = await listNumbers(actor);
+  const calls = (await agencyEnabled(actor)) ? await voiceStatus(actor.organizationId) : null;
   const recent = await query(actor, null, (tx) =>
     tx.select().from(outboundEmails).where(eq(outboundEmails.organizationId, actor.organizationId)).orderBy(desc(outboundEmails.createdAt)).limit(20),
   );
@@ -81,6 +85,7 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
     <div className="space-y-5">
       <GmailConnect configured={gmailOAuthConfigured()} canManage={manage} gmail={gmail ? { email: gmail.meta.email, status: gmail.meta.status } : null} notice={sp.gmail ?? null} why={sp.why ?? null} />
       <QuoConnect carry={carry} canManage={manage} quo={{ connected: quo.connected, own: quo.own, receiving: quo.receiving, numbers: quo.meta?.numbers ?? numbers.filter((n) => n.active).length, webhookUrl: quo.meta?.webhookUrl ?? null }} />
+      {calls && <CallsConnect canManage={manage} {...calls} />}
       <AiConnect canManage={manage} connected={Boolean(await aiKey(actor.organizationId))} ownKey={await personalAiReady(actor)} connect={connectAiAction} disconnect={disconnectAiAction} />
       <MetaAds canManage={manage} pixelId={orgRow.settings.metaPixelId ?? null} />
       <EmailDomain canManage={manage} sharedFrom={shared?.from ?? null} domain={ownDomain ? { domain: ownDomain.meta.domain, local: ownDomain.meta.local, status: ownDomain.meta.status, records: ownDomain.meta.records ?? [] } : null} />

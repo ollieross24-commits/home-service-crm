@@ -1,5 +1,6 @@
 "use server";
 import type { HomeLayout } from "@/lib/outbound-home";
+import { callPass } from "@/server/domain/outbound/calling";
 import { after } from "next/server";
 import { requireActor } from "@/server/auth/context";
 import { addProspect, archiveList, clearLooseFiles, createList, deleteProspect, deleteScript, logCall, nothingToAnswer, saveGoals, saveHome, saveScript, setOwner, setOwnProspectsOnly, seedScriptsIfEmpty, setProspectDnc, setProspectStage, updateProspect } from "@/server/domain/outbound";
@@ -77,4 +78,9 @@ export async function deleteScriptAction(id: string): Promise<ActionState> {
 
 export async function seedScriptsAction(): Promise<ActionState> {
   return safeAction(async () => fromResult(await seedScriptsIfEmpty(await requireActor(), {}), "Starter scripts added", ["/outbound/scripts", "/outbound/dialer"]));
+}
+
+/** A pass for this browser to start calls inside Squall. */
+export async function callPassAction(): Promise<ActionState> {
+  return safeAction(async () => ({ ok: true, at: Date.now(), data: await callPass(await requireActor()) }));
 }
