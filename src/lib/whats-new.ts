@@ -22,6 +22,16 @@ export type WhatsNewEntry = {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-menus-fit",
+    date: "2026-12-26",
+    title: "Menus that fit your screen",
+    summary: "Long menus no longer run off the bottom of the page.",
+    items: [
+      "A menu that is taller than your window now scrolls, including Create, your account and the business list.",
+      "The Outbound menu is split into Calling, Deals, Marketing and Clients, side by side. The phone's More menu uses the same four.",
+    ],
+  },
+  {
     id: "2026-12-train-your-ai",
     date: "2026-12-26",
     title: "Train your AI, and ask it about your business",

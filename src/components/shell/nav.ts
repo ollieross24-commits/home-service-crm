@@ -17,6 +17,8 @@ export type NavItem = {
   fieldRoles?: boolean;
   /** Only in a client account whose agency has courses to show. */
   training?: boolean;
+  /** Heading the page sits under in a long menu. Pages of one section stand together in the list. */
+  section?: string;
 };
 
 export type NavGroup = {
@@ -63,23 +65,23 @@ export const NAV: NavGroup[] = [
     key: "outbound",
     label: "Outbound",
     items: [
-      { key: "outbound", label: "Outbound home", href: "/outbound", icon: "PhoneCall", anyOf: ["leads.view"], phase: 12, industry: "agency", description: "Today's calls, callbacks due and what the pipeline is worth." },
-      { key: "outbound-dialer", label: "Dialer", href: "/outbound/dialer", icon: "PhoneForwarded", anyOf: ["leads.edit"], phase: 12, industry: "agency", description: "Power-dial your list: next prospect, script, outcome, repeat." },
-      { key: "outbound-prospects", label: "Prospects", href: "/outbound/prospects", icon: "ContactRound", anyOf: ["leads.view"], phase: 12, industry: "agency", description: "Every business you're calling, with CSV import and call lists." },
-      { key: "outbound-pipeline", label: "Pipeline", href: "/outbound/pipeline", icon: "KanbanSquare", anyOf: ["leads.view"], phase: 12, industry: "agency", description: "Deals from first call to signed, with setup fee and monthly value." },
-      { key: "outbound-bookings", label: "Meetings", href: "/outbound/bookings", icon: "CalendarCheck2", anyOf: ["leads.view"], phase: 12, industry: "agency", description: "Booking pages, meetings coming up, and who showed up." },
-      { key: "outbound-proposals", label: "Proposals", href: "/outbound/proposals", icon: "FileSignature", anyOf: ["leads.view"], phase: 12, industry: "agency", description: "Prices prospects can read and sign on their phone." },
-      { key: "outbound-messages", label: "Messages", href: "/outbound/messages", icon: "Send", anyOf: ["leads.view"], phase: 12, industry: "agency", description: "Emails and texts to many prospects, who opened and tapped, and your trigger links." },
-      { key: "outbound-workflows", label: "Workflows", href: "/outbound/workflows", icon: "Workflow", anyOf: ["leads.view"], phase: 12, industry: "agency", description: "Follow-ups that run by themselves when something happens with a prospect." },
-      { key: "outbound-pages", label: "Pages and forms", href: "/outbound/pages", icon: "PanelsTopLeft", anyOf: ["leads.view"], phase: 12, industry: "agency", description: "Landing pages and forms that turn a visitor into a prospect." },
-      { key: "outbound-blog", label: "Blog", href: "/outbound/blog", icon: "Newspaper", anyOf: ["leads.view"], phase: 12, industry: "agency", description: "Posts that answer what prospects ask Google, with a form or a booking button after each one." },
-      { key: "outbound-shop", label: "Shop", href: "/outbound/shop", icon: "ShoppingBag", anyOf: ["leads.view"], phase: 12, industry: "agency", description: "Sell setups, checklists and courses by card, from a shop page or a landing page." },
-      { key: "outbound-apps", label: "Connected apps", href: "/outbound/apps", icon: "Plug", anyOf: ["leads.view"], phase: 12, industry: "agency", description: "Bring people in from ads and other sites, and send them on, through Make or Zapier." },
-      { key: "outbound-clients", label: "Clients", href: "/outbound/clients", icon: "Building2", anyOf: ["settings.billing"], phase: 12, industry: "agency", description: "Sell Squall to clients on your own plans, with an account set up for each one." },
-      { key: "outbound-courses", label: "Courses", href: "/outbound/courses", icon: "GraduationCap", anyOf: ["leads.view"], phase: 12, industry: "agency", description: "Lessons for your clients and leads, and how far each person got." },
-      { key: "outbound-affiliates", label: "Affiliates", href: "/outbound/affiliates", icon: "HeartHandshake", anyOf: ["settings.billing"], phase: 12, industry: "agency", description: "People who send you clients for a commission, and what you owe them." },
-      { key: "outbound-reports", label: "Outbound reports", href: "/outbound/reports", icon: "BarChart3", anyOf: ["leads.view"], phase: 12, industry: "agency", description: "What's working: calls, meetings, where clients come from, and who brings them in." },
-      { key: "outbound-scripts", label: "Scripts", href: "/outbound/scripts", icon: "ScrollText", anyOf: ["leads.view"], phase: 12, industry: "agency", description: "Call openers, voicemails, objection answers and saved messages." },
+      { key: "outbound", label: "Outbound home", href: "/outbound", icon: "PhoneCall", anyOf: ["leads.view"], phase: 12, industry: "agency", section: "Calling", description: "Today's calls, callbacks due and what the pipeline is worth." },
+      { key: "outbound-dialer", label: "Dialer", href: "/outbound/dialer", icon: "PhoneForwarded", anyOf: ["leads.edit"], phase: 12, industry: "agency", section: "Calling", description: "Power-dial your list: next prospect, script, outcome, repeat." },
+      { key: "outbound-prospects", label: "Prospects", href: "/outbound/prospects", icon: "ContactRound", anyOf: ["leads.view"], phase: 12, industry: "agency", section: "Calling", description: "Every business you're calling, with CSV import and call lists." },
+      { key: "outbound-scripts", label: "Scripts", href: "/outbound/scripts", icon: "ScrollText", anyOf: ["leads.view"], phase: 12, industry: "agency", section: "Calling", description: "Call openers, voicemails, objection answers and saved messages." },
+      { key: "outbound-pipeline", label: "Pipeline", href: "/outbound/pipeline", icon: "KanbanSquare", anyOf: ["leads.view"], phase: 12, industry: "agency", section: "Deals", description: "Deals from first call to signed, with setup fee and monthly value." },
+      { key: "outbound-bookings", label: "Meetings", href: "/outbound/bookings", icon: "CalendarCheck2", anyOf: ["leads.view"], phase: 12, industry: "agency", section: "Deals", description: "Booking pages, meetings coming up, and who showed up." },
+      { key: "outbound-proposals", label: "Proposals", href: "/outbound/proposals", icon: "FileSignature", anyOf: ["leads.view"], phase: 12, industry: "agency", section: "Deals", description: "Prices prospects can read and sign on their phone." },
+      { key: "outbound-reports", label: "Outbound reports", href: "/outbound/reports", icon: "BarChart3", anyOf: ["leads.view"], phase: 12, industry: "agency", section: "Deals", description: "What's working: calls, meetings, where clients come from, and who brings them in." },
+      { key: "outbound-messages", label: "Messages", href: "/outbound/messages", icon: "Send", anyOf: ["leads.view"], phase: 12, industry: "agency", section: "Marketing", description: "Emails and texts to many prospects, who opened and tapped, and your trigger links." },
+      { key: "outbound-workflows", label: "Workflows", href: "/outbound/workflows", icon: "Workflow", anyOf: ["leads.view"], phase: 12, industry: "agency", section: "Marketing", description: "Follow-ups that run by themselves when something happens with a prospect." },
+      { key: "outbound-pages", label: "Pages and forms", href: "/outbound/pages", icon: "PanelsTopLeft", anyOf: ["leads.view"], phase: 12, industry: "agency", section: "Marketing", description: "Landing pages and forms that turn a visitor into a prospect." },
+      { key: "outbound-blog", label: "Blog", href: "/outbound/blog", icon: "Newspaper", anyOf: ["leads.view"], phase: 12, industry: "agency", section: "Marketing", description: "Posts that answer what prospects ask Google, with a form or a booking button after each one." },
+      { key: "outbound-apps", label: "Connected apps", href: "/outbound/apps", icon: "Plug", anyOf: ["leads.view"], phase: 12, industry: "agency", section: "Marketing", description: "Bring people in from ads and other sites, and send them on, through Make or Zapier." },
+      { key: "outbound-clients", label: "Clients", href: "/outbound/clients", icon: "Building2", anyOf: ["settings.billing"], phase: 12, industry: "agency", section: "Clients", description: "Sell Squall to clients on your own plans, with an account set up for each one." },
+      { key: "outbound-courses", label: "Courses", href: "/outbound/courses", icon: "GraduationCap", anyOf: ["leads.view"], phase: 12, industry: "agency", section: "Clients", description: "Lessons for your clients and leads, and how far each person got." },
+      { key: "outbound-shop", label: "Shop", href: "/outbound/shop", icon: "ShoppingBag", anyOf: ["leads.view"], phase: 12, industry: "agency", section: "Clients", description: "Sell setups, checklists and courses by card, from a shop page or a landing page." },
+      { key: "outbound-affiliates", label: "Affiliates", href: "/outbound/affiliates", icon: "HeartHandshake", anyOf: ["settings.billing"], phase: 12, industry: "agency", section: "Clients", description: "People who send you clients for a commission, and what you owe them." },
     ],
   },
   {
@@ -183,6 +185,18 @@ export const NAV: NavGroup[] = [
     ],
   },
 ];
+
+/** A menu's pages under their section headings, in order. A menu without sections comes back as one, unnamed. */
+export function navSections(items: NavItem[]) {
+  const out: { label: string | null; items: NavItem[] }[] = [];
+  for (const item of items) {
+    const label = item.section ?? null;
+    const section = out.find((s) => s.label === label);
+    if (section) section.items.push(item);
+    else out.push({ label, items: [item] });
+  }
+  return out;
+}
 
 export const ALL_NAV_ITEMS = NAV.flatMap((g) => g.items);
 
