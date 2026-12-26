@@ -34,13 +34,20 @@ export default async function PlatformPage() {
       </p>
       <DemoBusinesses demos={demos.map((d) => ({ id: d.id, name: d.name, createdAt: d.createdAt.toISOString() }))} currentId={actor.organizationId} />
       <AiConnect
-        title="AI drafts for you"
-        description="Ask Squall, drafts, the projection and the training page in every business you open. Only your sign-in can use it. Teammates and other accounts don't see it."
+        title="Your AI key"
+        description="Turns on the AI in every business you open, for your sign-in only. The people you give it to in the admin console use this key too, each with their own separate AI."
         canManage
         connected={await personalAiReady(actor)}
         connect={connectMyAiAction}
         disconnect={disconnectMyAiAction}
       />
+      <p className="text-small text-muted-foreground">
+        Choose who else has the AI under{" "}
+        <Link href="/admin/ai" className="font-medium text-primary underline underline-offset-4">
+          AI access
+        </Link>
+        .
+      </p>
       <BillingSetup
         ready={ready}
         mode={info.mode}

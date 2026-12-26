@@ -114,3 +114,18 @@ export async function removeStaffAction(userId: string) {
     return ok("Removed from Squall staff");
   });
 }
+
+export async function giveAiAction(_: ActionState, fd: FormData) {
+  return safeAction(async () => ok(`${await admin.giveAiByEmail(await who(), field(fd, "email"))} has the AI now`));
+}
+
+export async function giveAiToAction(userId: string) {
+  return safeAction(async () => ok(`${await admin.giveAiTo(await who(), userId)} has the AI now`));
+}
+
+export async function takeAiAction(userId: string) {
+  return safeAction(async () => {
+    await admin.takeAiFrom(await who(), userId);
+    return ok("The AI is off for them");
+  });
+}

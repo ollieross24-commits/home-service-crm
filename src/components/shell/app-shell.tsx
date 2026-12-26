@@ -17,7 +17,8 @@ export function AppShell(props: {
   unread: number;
   switcher: SwitcherProps;
   /** Shows Ask Squall. Only for somebody whose own AI key is connected. */
-  assistant?: boolean;
+  /** Which AIs this person has: none, the open business's, or that and the account's main one. */
+  assistant?: false | "business" | "main";
   /** Days left in the free trial, shown quietly above the top bar. */
   trial?: { daysLeft: number; canPick: boolean } | null;
 }) {

@@ -2,7 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { and, count, desc, eq, ilike, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { systemDb } from "@/server/db/client";
-import { customers, jobs, memberships, organizations, platformAudit, platformStaff, roles, session, user, PLATFORM_ROLES, type PlatformRole } from "@/server/db/schema";
+import { aiAccess, customers, jobs, memberships, organizations, platformAudit, platformStaff, roles, session, user, PLATFORM_ROLES, type PlatformRole } from "@/server/db/schema";
 import { billingProvider, billingReady } from "@/server/integrations/billing";
 import { planFor } from "@/lib/squall-plans";
 import type { Actor } from "../_core/actor";
@@ -254,7 +254,7 @@ export async function listPeople(actor: Who, opts: { q?: string; banned?: boolea
 export async function getPerson(actor: Who, id: string) {
   await requireStaff(actor);
   const db = systemDb();
-  const [u] = await db.select({ id: user.id, name: user.name, email: user.email, emailVerified: user.emailVerified, bannedAt: user.bannedAt, banReason: user.banReason, createdAt: user.createdAt, staffRole: platformStaff.role }).from(user).leftJoin(platformStaff, eq(platformStaff.userId, user.id)).where(eq(user.id, id));
+  const [u] = await db.select({ id: user.id, name: user.name, email: user.email, emailVerified: user.emailVerified, bannedAt: user.bannedAt, banReason: user.banReason, createdAt: user.createdAt, staffRole: platformStaff.role, aiSince: aiAccess.createdAt }).from(user).leftJoin(platformStaff, eq(platformStaff.userId, user.id)).leftJoin(aiAccess, eq(aiAccess.userId, user.id)).where(eq(user.id, id));
   if (!u) throw notFound("Person");
   const [businesses, sessions, history] = await Promise.all([
     db
@@ -283,7 +283,7 @@ export async function updatePerson(actor: Who, id: string, raw: unknown) {
 export async function setBanned(actor: Who, id: string, ban: boolean, reason?: string) {
   const staff = await requireStaff(actor, "admin");
   if (id === staff.userId) throw forbidden("You can't ban yourself.");
-  const [u] = await systemDb().select({ name: user.name, email: user.email, staffRole: platformStaff.role }).from(user).leftJoin(platformStaff, eq(platformStaff.userId, user.id)).where(eq(user.id, id));
+  const [u] = await systemDb().select({ name: user.name, email: user.email, staffRole: platformStaff.role, aiSince: aiAccess.createdAt }).from(user).leftJoin(platformStaff, eq(platformStaff.userId, user.id)).leftJoin(aiAccess, eq(aiAccess.userId, user.id)).where(eq(user.id, id));
   if (!u) throw notFound("Person");
   if (ban && u.staffRole) throw precondition("Remove them from Squall staff before banning them.");
   const why = reason?.trim().slice(0, 300) || null;
@@ -361,6 +361,56 @@ export async function removeStaff(actor: Who, userId: string) {
   if (cur.role === "owner" && (await ownerCount()) <= 1) throw precondition("Squall needs at least one owner.");
   await systemDb().delete(platformStaff).where(eq(platformStaff.userId, userId));
   await log(staff, "staff.remove", "staff", userId, `${cur.name} · ${cur.email}`, { role: cur.role });
+}
+
+// ---------- Who may use the AI ----------
+
+/** Everyone a Squall owner gave the AI to. Owners don't need it: they have the AI when their own key is connected. */
+export async function listAiAccess(actor: Who) {
+  await requireStaff(actor, "owner");
+  return systemDb()
+    .select({
+      userId: aiAccess.userId,
+      name: user.name,
+      email: user.email,
+      bannedAt: user.bannedAt,
+      createdAt: aiAccess.createdAt,
+      businesses: sql<string | null>`(select string_agg(o.name, ', ' order by m.created_at) from memberships m join organizations o on o.id = m.organization_id join roles r on r.id = m.role_id where m.user_id = ${aiAccess.userId} and m.status = 'active' and r.key = 'owner' and o.deleted_at is null)`,
+    })
+    .from(aiAccess)
+    .innerJoin(user, eq(user.id, aiAccess.userId))
+    .orderBy(aiAccess.createdAt);
+}
+
+async function giveAi(staff: Staff, u: { id: string; name: string; email: string; bannedAt: Date | null } | undefined, missing: string) {
+  if (!u) throw precondition(missing);
+  if (u.bannedAt) throw precondition("That person is banned.");
+  const done = await systemDb().insert(aiAccess).values({ userId: u.id, grantedBy: staff.userId }).onConflictDoNothing().returning({ id: aiAccess.userId });
+  if (!done.length) throw conflict(`${u.name} has the AI already.`);
+  await log(staff, "ai.give", "person", u.id, `${u.name} · ${u.email}`);
+  return u.name;
+}
+const person = { id: user.id, name: user.name, email: user.email, bannedAt: user.bannedAt };
+
+export async function giveAiByEmail(actor: Who, emailRaw: string) {
+  const staff = await requireStaff(actor, "owner");
+  const email = parse(z.email("Enter their email"), emailRaw.trim().toLowerCase());
+  const [u] = await systemDb().select(person).from(user).where(eq(user.email, email));
+  return giveAi(staff, u, "No Squall account uses that email. Ask them to sign up first.");
+}
+export async function giveAiTo(actor: Who, userId: string) {
+  const staff = await requireStaff(actor, "owner");
+  const [u] = await systemDb().select(person).from(user).where(eq(user.id, parse(z.uuid(), userId)));
+  return giveAi(staff, u, "That person has no Squall account any more.");
+}
+
+/** From the next click on, nothing of the AI works for them. What they taught it stays with their business. */
+export async function takeAiFrom(actor: Who, userId: string) {
+  const staff = await requireStaff(actor, "owner");
+  const [gone] = await systemDb().delete(aiAccess).where(eq(aiAccess.userId, parse(z.uuid(), userId))).returning({ id: aiAccess.userId });
+  if (!gone) return;
+  const [u] = await systemDb().select(person).from(user).where(eq(user.id, userId));
+  await log(staff, "ai.take", "person", userId, u ? `${u.name} · ${u.email}` : null);
 }
 
 // ---------- Activity ----------

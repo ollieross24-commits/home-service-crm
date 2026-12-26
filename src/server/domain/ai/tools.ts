@@ -12,9 +12,10 @@ import { createCustomer, getCustomerProfile } from "../customers";
 import { assignableMembers, createJob, getJob, scheduleJob } from "../jobs";
 import { addNote, createTask, listMyOpenTasks } from "../notes";
 import { listServices, resolveServiceTax } from "../pricebook";
-import { revenuePanel } from "../dashboard";
+import { revenueForecast, revenuePanel } from "../dashboard";
 import { sendSms } from "../inbox";
-import { saveNote } from "./training";
+import { aiOutlook } from "./outlook";
+import { saveAnswer, saveNote, training } from "./training";
 
 /**
  * What the assistant can look up, and what it can propose. Looking things up runs the app's own code as the person
@@ -69,7 +70,7 @@ const GOES_OUT = { label: "Also", value: "Any booking messages you have switched
 
 // ---- Looking things up ----
 
-const numbers = read({
+export const numbers = read({
   name: "business_numbers",
   description: "Money for this month, last month, this week and this year so far: revenue from finished jobs, money collected, expenses, profit, number of jobs, and the monthly goal.",
   schema: z.object({}),
@@ -77,6 +78,27 @@ const numbers = read({
     const [month, last, week, year] = await Promise.all([revenuePanel(actor, "month"), revenuePanel(actor, "month", 1), revenuePanel(actor, "week"), revenuePanel(actor, "year")]);
     const pick = (p: typeof month) => p && { from: p.start, revenueCents: p.totals.revenue, collectedCents: p.totals.collected, expensesCents: p.totals.expenses, profitCents: p.totals.profit, jobsFinished: p.totals.jobs };
     return { thisMonth: pick(month), lastMonth: pick(last), thisWeek: pick(week), thisYear: pick(year) };
+  },
+});
+const projection = read({
+  name: "revenue_projection",
+  description: "The expected revenue for each of the next 12 months, already worked out. Say these amounts as they are.",
+  schema: z.object({}),
+  run: async (actor) => {
+    const f = (await aiOutlook(actor))?.forecast ?? (await revenueForecast(actor));
+    if (f?.status !== "ready") return "There isn't enough finished work yet for a projection. On the dashboard, under Next 12 months, it can also be worked out from what the owner tells the AI about their year.";
+    return { next12MonthsCents: f.total.expected, last12MonthsCents: f.lastYear, months: f.months.map((m) => ({ month: formatInTz(`${m.key}-01T12:00:00Z`, "UTC", "MMMM yyyy"), ...(m.closed ? { closed: true } : { expectedCents: m.expected }) })) };
+  },
+});
+const unanswered = read({
+  name: "training_questions",
+  description: "What this business's AI still has to be taught: the questions nobody answered yet, each with its key.",
+  schema: z.object({}),
+  run: async (actor) => {
+    const t = await training(actor);
+    const done = new Set(t.notes.flatMap((n) => (n.kind === "answer" && n.key ? [n.key] : [])));
+    const open = t.questions.filter((q) => !done.has(q.key));
+    return { answered: t.questions.length - open.length, of: t.questions.length, open: open.map((q) => ({ key: q.key, question: q.question, ...(t.skipped.includes(q.key) ? { skipped: true } : {}) })) };
   },
 });
 const prices = read({
@@ -107,7 +129,7 @@ const queue = read({
   schema: z.object({}),
   run: async (actor) => (await (await import("../outbound")).dialerQueue(actor, { limit: 12 })).map((p) => ({ id: p.id, company: p.company, person: p.contactName, phone: p.phone, why: p.bucket.replace("_", " "), nextCallAt: p.nextCallAt, officeHoursThereNow: p.windowOpen })),
 });
-const calling = read({
+export const calling = read({
   name: "sales_numbers",
   description: "Calls, conversations and meetings booked today and in the last 7 days, the pipeline, deals won and callbacks that are due.",
   schema: z.object({}),
@@ -154,6 +176,23 @@ const remember = change({
   run: async (actor, a) => {
     await saveNote(actor, { body: a.fact, source: "Ask Squall" });
     return { note: "Saved with your rules", href: "/settings/ai" };
+  },
+});
+
+const answer = change({
+  name: "answer_training_question",
+  description: "Teach this business's AI the answer to one of its training questions, in the user's own words. Needs the question's key from training_questions.",
+  schema: z.object({ key: z.string().min(1).max(60), answer: text(1500, "What the user said, nothing added") }),
+  prepare: async (actor, a) => {
+    const t = await training(actor);
+    const q = t.questions.find((x) => x.key === a.key);
+    if (!q) throw precondition(`There is no question with that key. The keys: ${t.questions.map((x) => x.key).join(", ")}.`);
+    const had = t.notes.find((n) => n.kind === "answer" && n.key === a.key);
+    return { title: "Teach the AI", action: "Save answer", lines: [{ label: "Question", value: q.question }, { label: "Answer", value: a.answer }, ...(had ? [{ label: "Replaces", value: had.body }] : [])], args: { key: a.key, answer: a.answer } };
+  },
+  run: async (actor, a) => {
+    await saveAnswer(actor, { key: a.key, body: a.answer });
+    return { note: "Learned", href: "/settings/ai" };
   },
 });
 
@@ -321,12 +360,12 @@ export function toolsFor(actor: Actor): Tool[] {
   const out: Tool[] = [];
   if (isServiceBusiness(has)) {
     out.push(...mcp("search_customers", "get_customer", "list_jobs", "get_job", "list_estimates", "list_invoices", "list_leads", "list_booking_requests"));
-    if (can(actor, "dashboard.financials")) out.push(numbers);
+    if (can(actor, "dashboard.financials")) out.push(numbers, projection);
     out.push(prices, crew, customer, book, move, texting, note);
   }
   if (has.includes("vending")) out.push(machines);
   if (has.includes("agency")) out.push(prospects, queue, calling);
-  return [...out, todos, task, remember];
+  return [...out, todos, task, ...(can(actor, "settings.manage") ? [unanswered, remember, answer] : [])];
 }
 export const changeTool = (actor: Actor, name: string) => toolsFor(actor).find((t): t is ChangeTool => t.kind === "change" && t.name === name);
 

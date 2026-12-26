@@ -20,6 +20,8 @@ export type Brief = { name: string; text: string; /** Everything the owner said,
  * along with something written to a customer.
  */
 export async function businessBrief(actor: Actor, opts: { inside?: boolean } = {}): Promise<Brief> {
+  // Somebody on the team can have the AI too. The owner's plans are for whoever may open the training page.
+  const inside = !!opts.inside && can(actor, "settings.manage");
   const { org, notes } = await query(actor, null, async (tx) => {
     const [org] = await tx
       .select({ name: organizations.name, phone: organizations.phone, email: organizations.email, website: organizations.website, city: organizations.city, province: organizations.province, hours: organizations.businessHours, industries: organizations.industries })
@@ -32,12 +34,12 @@ export async function businessBrief(actor: Actor, opts: { inside?: boolean } = {
   const services = kind === "exterior_cleaning" && can(actor, "jobs.view_prices") ? (await listServices(actor)).filter((s) => s.defaultPriceCents > 0).slice(0, 40) : [];
   const open = DAYS.flatMap(([k, d]) => (org.hours?.[k] ? [`${d} ${org.hours[k].open} to ${org.hours[k].close}`] : []));
   const words = new Map(questionsFor(kind).map((q) => [q.key, q.question]));
-  const mine = notes.filter((n) => opts.inside || !isInside(n.key));
+  const mine = notes.filter((n) => inside || !isInside(n.key));
   const part = (title: string, lines: string[]) => (lines.length ? `${title}\n${lines.map((l) => `- ${l.replace(/\s*\n\s*/g, " / ")}`).join("\n")}` : null);
   const text = [
     part(`About ${org.name}`, [
       // How an agency sells isn't what it sells, and a draft would repeat it to a customer.
-      ...(kind !== "agency" ? [`What it does: ${(org.industries.length ? org.industries : ["exterior_cleaning"]).map(industryLabel).join(", ")}`] : opts.inside ? ["Sells to other businesses by calling them"] : []),
+      ...(kind !== "agency" ? [`What it does: ${(org.industries.length ? org.industries : ["exterior_cleaning"]).map(industryLabel).join(", ")}`] : inside ? ["Sells to other businesses by calling them"] : []),
       ...(org.city ? [`Based in ${org.city}, ${org.province}`] : []),
       ...(org.phone ? [`Phone: ${org.phone}`] : []),
       ...(org.email ? [`Email: ${org.email}`] : []),

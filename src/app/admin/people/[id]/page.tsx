@@ -10,7 +10,7 @@ import { ActionForm, FormError, SubmitButton } from "@/components/action-form";
 import { TextField } from "@/components/form-fields";
 import { requireStaffPage } from "../../session";
 import { StatusBadge, describe, fmtDate } from "../../labels";
-import { banAction, signOutEverywhereAction, unbanAction, updatePersonAction } from "../../actions";
+import { banAction, giveAiToAction, signOutEverywhereAction, takeAiAction, unbanAction, updatePersonAction } from "../../actions";
 import { ReasonButton, RunButton } from "../../businesses/[id]/panels";
 
 export const metadata = { title: "Person" };
@@ -34,6 +34,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
         <div className="mt-1 flex flex-wrap items-center gap-2">
           <h1 className="min-w-0 break-words text-page font-semibold tracking-tight">{u.name}</h1>
           {u.staffRole && <Badge tone="primary">Staff · {u.staffRole}</Badge>}
+          {u.aiSince && <Badge tone="info">Has the AI</Badge>}
           {u.bannedAt && <Badge tone="danger">Banned</Badge>}
         </div>
         <p className="mt-1 break-all text-small text-muted-foreground">
@@ -102,6 +103,19 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
                   Sign out everywhere
                 </RunButton>
               )}
+              {me.role === "owner" &&
+                (u.aiSince ? (
+                  <RunButton run={takeAiAction.bind(null, id)} variant="secondary" confirm={`Take the AI away from ${u.name}? It stops for them right away. What they taught it is kept, in case you give it back.`}>
+                    Take the AI away
+                  </RunButton>
+                ) : (
+                  u.staffRole !== "owner" &&
+                  !u.bannedAt && (
+                    <RunButton run={giveAiToAction.bind(null, id)} variant="secondary">
+                      Give the AI
+                    </RunButton>
+                  )
+                ))}
               {admin &&
                 id !== me.userId &&
                 !u.staffRole &&

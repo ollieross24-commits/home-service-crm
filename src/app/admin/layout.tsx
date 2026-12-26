@@ -20,7 +20,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
             {me.name} · <span className="capitalize">{me.role}</span>
           </span>
         </div>
-        <AdminNav />
+        <AdminNav owner={me.role === "owner"} />
       </header>
       <main className="mx-auto max-w-6xl px-4 py-5 pb-16">{children}</main>
     </div>

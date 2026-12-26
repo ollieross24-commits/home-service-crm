@@ -59,6 +59,10 @@ export function describe(action: string, detail: Record<string, unknown>): strin
       return `Changed role from ${d.from} to ${d.to}`;
     case "staff.remove":
       return `Removed from staff (was ${d.role})`;
+    case "ai.give":
+      return "Gave them the AI";
+    case "ai.take":
+      return "Took the AI away";
     default:
       return action;
   }

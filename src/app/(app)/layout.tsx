@@ -59,7 +59,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       quickActions={quickActions}
       unread={unread}
       switcher={switcher}
-      assistant={await personalAiReady(actor)}
+      assistant={(await personalAiReady(actor)) && (mine.some((b) => b.roleKey === "owner") ? "main" : "business")}
       trial={billing.status === "trialing" && billing.allowed && billing.trialDaysLeft !== null && billing.trialDaysLeft > 0 ? { daysLeft: billing.trialDaysLeft, canPick: actor.roleKey === "owner" } : null}
     >
       {org?.suspendedAt && (
