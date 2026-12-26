@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Dropdown, DropdownContent, DropdownItem, DropdownLabel, DropdownSeparator, DropdownTrigger } from "@/components/ui/dropdown";
 import { Avatar, Kbd } from "@/components/ui/misc";
 import { authClient } from "@/lib/auth-client";
+import { AskSquall } from "./ask-squall";
 import { CommandPalette } from "./command-palette";
 import { NotificationsBell } from "./notifications";
 import type { SwitcherProps } from "./sidebar";
@@ -26,6 +27,7 @@ export function Topbar({
   quickActions,
   unread,
   switcher,
+  assistant = false,
 }: {
   user: { name: string; email: string | null; staff?: boolean };
   orgName: string;
@@ -34,6 +36,7 @@ export function Topbar({
   quickActions: QuickAction[];
   unread: number;
   switcher: SwitcherProps;
+  assistant?: boolean;
 }) {
   const router = useRouter();
   const { theme, setTheme } = useTheme();
@@ -97,6 +100,7 @@ export function Topbar({
             <Settings className="size-[18px]" aria-hidden />
           </Link>
         )}
+        {assistant && <AskSquall kind={switcher.businesses.find((b) => b.id === switcher.currentId)?.kind ?? "exterior_cleaning"} />}
         <NotificationsBell initialUnread={unread} />
         <Dropdown>
           <DropdownTrigger asChild>

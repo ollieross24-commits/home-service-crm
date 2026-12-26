@@ -683,6 +683,19 @@ export const setForecastPlan = defineCommand({
   },
 });
 
+/** Adds one change to the plan and leaves the rest of it alone. */
+export const addForecastChange = defineCommand({
+  name: "organizations.addForecastChange",
+  permission: "settings.manage",
+  input: planChange.omit({ id: true }),
+  run: async (ctx, input) => {
+    const { tx, actor } = ctx;
+    const [org] = await tx.select({ settings: organizations.settings }).from(organizations).where(eq(organizations.id, actor.organizationId)).for("update");
+    const plan = org?.settings.forecastPlan;
+    return setForecastPlan.inTx(ctx, { closedMonths: plan?.closedMonths, changes: [...(plan?.changes ?? []), { ...input, id: crypto.randomUUID() }] });
+  },
+});
+
 /**
  * Archives one of an owner's extra businesses: it disappears from the switcher and its secondary plan stops from the
  * next bill. Nothing is deleted. The business that pays the main subscription can't be archived while it has extras.

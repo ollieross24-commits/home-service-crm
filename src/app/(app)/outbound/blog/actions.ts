@@ -28,5 +28,5 @@ export async function deletePostAction(id: string): Promise<ActionState> {
   return safeAction(async () => (await o.deletePost.orThrow(await requireActor(), { id }), ok("Post deleted")));
 }
 export async function draftPostAction(title: string, notes: string): Promise<ActionState> {
-  return safeAction(async () => ({ ok: true, at: Date.now(), data: { text: await draftBlogPost(await requireActor(), String(title), String(notes).slice(0, 4000)) } }));
+  return safeAction(async () => ({ ok: true, at: Date.now(), data: await draftBlogPost(await requireActor(), String(title), String(notes).slice(0, 4000)) }));
 }

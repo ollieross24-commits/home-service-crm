@@ -38,3 +38,4 @@ export * from "./site-checks";
 export * from "./blog";
 export * from "./shop";
 export * from "./ads";
+export * from "./ai";

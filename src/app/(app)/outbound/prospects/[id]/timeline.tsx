@@ -1,4 +1,5 @@
 "use client";
+import { draftText } from "@/lib/use-draft";
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
@@ -23,7 +24,7 @@ export function Timeline({ id, items, tz, canEdit, ai, team }: { team: Teammate[
   const sumUp = () =>
     startRead(async () => {
       const r = await summarizeProspectAction(id);
-      if (r.ok) setBrief((r.data as { text: string }).text);
+      if (r.ok) setBrief(draftText(r));
       else toast.error(r.message ?? "Couldn't sum it up.");
     });
   const { pending, run } = useRun();

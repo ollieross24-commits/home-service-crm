@@ -38,7 +38,7 @@ describe("free AI drafts", () => {
     expect(JSON.stringify(row)).not.toContain(KEY.token);
 
     const before = await systemDb().select().from(messages).where(eq(messages.conversationId, conv));
-    expect(await draftReply(o.actor, conv)).toMatch(/When suits you/);
+    expect((await draftReply(o.actor, conv)).text).toMatch(/When suits you/);
     // A draft is only words: nothing was sent or saved.
     expect(await systemDb().select().from(messages).where(eq(messages.conversationId, conv))).toHaveLength(before.length);
   });
@@ -103,7 +103,7 @@ describe("free AI drafts", () => {
     expect(await aiReady(second)).toBe(true);
     for (const a of [teammate, other.actor, otherOwner.actor]) expect(await aiReady(a)).toBe(false);
     await expect(draftSocialPost(teammate, "We washed a barn today")).rejects.toThrow(/Connect the free AI/);
-    expect(await draftSocialPost(second, "We washed a barn today")).toMatch(/When suits you/);
+    expect((await draftSocialPost(second, "We washed a barn today")).text).toMatch(/When suits you/);
 
     // Losing the Squall owner role ends it, and so does turning it off.
     await systemDb().delete(platformStaff).where(eq(platformStaff.userId, me.owner.id));

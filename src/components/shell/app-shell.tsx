@@ -16,6 +16,8 @@ export function AppShell(props: {
   quickActions: QuickAction[];
   unread: number;
   switcher: SwitcherProps;
+  /** Shows Ask Squall. Only for somebody whose own AI key is connected. */
+  assistant?: boolean;
   /** Days left in the free trial, shown quietly above the top bar. */
   trial?: { daysLeft: number; canPick: boolean } | null;
 }) {
@@ -35,7 +37,7 @@ export function AppShell(props: {
             )}
           </p>
         )}
-        <Topbar user={props.user} orgName={props.orgName} roleName={props.roleName} groups={props.groups} quickActions={props.quickActions} unread={props.unread} switcher={props.switcher} />
+        <Topbar user={props.user} orgName={props.orgName} roleName={props.roleName} groups={props.groups} quickActions={props.quickActions} unread={props.unread} switcher={props.switcher} assistant={props.assistant} />
         {/* relative: absolutely positioned content (screen-reader text, chart tables) scrolls with the page instead of
             stretching the document behind the shell, which let the header and tabs scroll away on phones. */}
         <main className="relative min-h-0 flex-1 overflow-y-auto">

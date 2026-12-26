@@ -16,9 +16,26 @@ export type WhatsNewEntry = {
   items: string[];
   /** Where to find it, e.g. "/gift-certificates". Shown as a link. */
   href?: string;
+  /** Only for people whose own AI key is connected. Nobody else sees the entry, or a dot for it. */
+  aiOnly?: boolean;
 };
 
 export const WHATS_NEW: WhatsNewEntry[] = [
+  {
+    id: "2026-12-train-your-ai",
+    date: "2026-12-26",
+    title: "Train your AI, and ask it about your business",
+    summary: "Each business has a page where the AI asks questions and reads your website. It uses what it learns everywhere.",
+    items: [
+      "Answer its questions one at a time, let it read your website, and add rules and prices. You choose what it keeps, and you can change or delete any of it.",
+      "Drafts use what you taught it. If one says something the AI wasn't told, it has another go, and you get a warning about what's left.",
+      "Ask Squall is the question mark at the top of every page. Ask about your schedule, customers, invoices and numbers.",
+      "It can also book and move jobs, add customers and tasks, text customers and remember things. You see the exact change first, and nothing happens until you press the button.",
+      "Next 12 months on the dashboard can count what you told it: busy and slow months, hires, price rises and months you close.",
+    ],
+    href: "/settings/ai",
+    aiOnly: true,
+  },
   {
     id: "2026-12-ad-landing-pages",
     date: "2026-12-25",
@@ -1058,4 +1075,4 @@ export const WHATS_NEW: WhatsNewEntry[] = [
 ];
 
 /** The newest entry's id: compared with what a person last opened to decide whether to show the dot. */
-export const LATEST_WHATS_NEW_ID = WHATS_NEW[0].id;
+export const LATEST_WHATS_NEW_ID = WHATS_NEW.find((e) => !e.aiOnly)!.id;

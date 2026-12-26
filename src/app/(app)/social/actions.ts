@@ -43,7 +43,7 @@ export async function jobPhotosAction(): Promise<ActionState> {
   return safeAction(async () => ({ ok: true, at: Date.now(), data: await jobPhotos(await requireActor()) }));
 }
 export async function draftPostAction(about: string): Promise<ActionState> {
-  return safeAction(async () => ({ ok: true, at: Date.now(), data: { text: await draftSocialPost(await requireActor(), String(about)) } }));
+  return safeAction(async () => ({ ok: true, at: Date.now(), data: await draftSocialPost(await requireActor(), String(about)) }));
 }
 export async function saveSettingsAction(v: Parameters<typeof saveSocialSettings.orThrow>[1]): Promise<ActionState> {
   return safeAction(async () => (await saveSocialSettings.orThrow(await requireActor(), v), done("Saved")));

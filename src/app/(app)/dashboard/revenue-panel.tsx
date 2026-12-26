@@ -6,6 +6,8 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { formatMoney } from "@/lib/money";
 import type { PanelBucket, Period, RevenueForecast, RevenuePanel as Panel } from "@/server/domain/dashboard";
+import type { AiOutlook } from "@/server/domain/ai/outlook";
+import { AiReasons, WhichProjection } from "./ai-outlook";
 import { loadRevenuePanelAction, setRevenueGoalAction } from "./actions";
 
 const PERIODS: { key: Period; label: string; noun: string }[] = [
@@ -76,7 +78,7 @@ function bucketLabel(key: string, unit: Panel["unit"], short: boolean) {
   return monthName(key, short ? { month: "short" } : { month: "long", year: "numeric" });
 }
 
-export function RevenuePanel({ initial, forecast, tz, currency, canSetGoal }: { initial: Panel; forecast: RevenueForecast | null; tz: string; currency: string; canSetGoal: boolean }) {
+export function RevenuePanel({ initial, forecast, outlook, tz, currency, canSetGoal }: { initial: Panel; forecast: RevenueForecast | null; /** Null when the AI isn't switched on for this person. */ outlook: AiOutlook | null; tz: string; currency: string; canSetGoal: boolean }) {
   const [panel, setPanel] = useState(initial);
   const [metric, setMetric] = useState<Metric>("revenue");
   const [pending, start] = useTransition();
@@ -108,7 +110,7 @@ export function RevenuePanel({ initial, forecast, tz, currency, canSetGoal }: { 
       </div>
 
       {metric === "forecast" && forecast ? (
-        <ForecastView f={forecast} currency={currency} />
+        <Projection f={forecast} o={outlook} currency={currency} tz={tz} />
       ) : (
         <>
           <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-4 sm:px-6">
@@ -381,7 +383,25 @@ function LineChart({
 /** Whole dollars, and "$1.2M"-style once it gets big. */
 const shortMoney = (c: number, currency: string) => formatMoney(c, currency, { compact: Math.abs(c) >= 100_000_00, showCents: false });
 
-function ForecastView({ f, currency }: { f: RevenueForecast; currency: string }) {
+/** The forecast from past months, and for somebody with the AI switched on, one that also knows what they said about their year. */
+function Projection({ f, o, currency, tz }: { f: RevenueForecast; o: AiOutlook | null; currency: string; tz: string }) {
+  const [ai, setAi] = useState(o?.forecast?.status === "ready");
+  if (!o) return <ForecastView f={f} currency={currency} />;
+  return (
+    <>
+      <WhichProjection ai={ai} onPick={setAi} />
+      {ai && !o.forecast ? (
+        <AiReasons o={o} tz={tz} />
+      ) : (
+        <ForecastView f={(ai && o.forecast) || f} currency={currency} ai={ai}>
+          {ai && <AiReasons o={o} tz={tz} />}
+        </ForecastView>
+      )}
+    </>
+  );
+}
+
+function ForecastView({ f, currency, ai = false, children }: { f: RevenueForecast; currency: string; ai?: boolean; /** Why it looks like this, under the chart. */ children?: ReactNode }) {
   if (f.status === "locked") {
     const pct = Math.round((f.monthsHave / f.monthsNeed) * 100);
     return (
@@ -403,6 +423,7 @@ function ForecastView({ f, currency }: { f: RevenueForecast; currency: string })
             {f.firstSale ? `${f.monthsHave} of ${f.monthsNeed} months so far` : "Starts counting from your first finished job"}
           </p>
         </div>
+        {children && <div className="-mx-4 self-stretch sm:-mx-6">{children}</div>}
       </div>
     );
   }
@@ -452,8 +473,8 @@ function ForecastView({ f, currency }: { f: RevenueForecast; currency: string })
             )}
           </p>
           <p className="mt-1 text-small text-muted-foreground">
-            {f.growth >= 0.003 ? `Growing about ${(f.growth * 100).toFixed(1)}% a month` : f.growth <= -0.003 ? `Shrinking about ${(Math.abs(f.growth) * 100).toFixed(1)}% a month` : "Holding steady"}
-            {f.seasonal ? ", with your busy and slow seasons built in" : ""}.
+            {f.fromWords ? "Built on the normal month you described, until three months of finished jobs are in Squall" : f.growth >= 0.003 ? `Growing about ${(f.growth * 100).toFixed(1)}% a month` : f.growth <= -0.003 ? `Shrinking about ${(Math.abs(f.growth) * 100).toFixed(1)}% a month` : "Holding steady"}
+            {f.seasonal ? ", with your busy and slow seasons built in" : ai && !f.fromWords ? ", with the busy and slow months you described" : ""}.
             {f.newPlansCents > 0 && ` Includes ${shortMoney(f.newPlansCents, currency)} from service plans you'll sign at your current pace.`}
           </p>
           <p className="mt-1 text-small text-muted-foreground">
@@ -506,7 +527,8 @@ function ForecastView({ f, currency }: { f: RevenueForecast; currency: string })
         </table>
       </div>
 
-      {/* The walls: the monthly revenue levels where service businesses stall until they add people. */}
+      {children}
+      {f.barriers.length > 0 && (<>{/* The walls: the monthly revenue levels where service businesses stall until they add people. */}
       <div className="mt-4 border-t border-border px-4 py-4 sm:px-6">
         <h3 className="text-body font-semibold">Revenue walls</h3>
         <p className="mt-0.5 text-small text-muted-foreground">
@@ -540,6 +562,7 @@ function ForecastView({ f, currency }: { f: RevenueForecast; currency: string })
           <p className="mt-3 text-small text-muted-foreground">Beating your forecast month after month is how you pull the {shortMoney(next.cents, currency)} wall into this year.</p>
         )}
       </div>
+      </>)}
     </>
   );
 }
