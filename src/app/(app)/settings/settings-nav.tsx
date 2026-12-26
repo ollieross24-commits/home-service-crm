@@ -54,9 +54,10 @@ const GROUPS: { label: string; items: Item[] }[] = [
   },
 ];
 
-export function SettingsNav({ platform = false }: { platform?: boolean }) {
+export function SettingsNav({ platform = false, ai = false }: { platform?: boolean; ai?: boolean }) {
   const path = usePathname();
-  const groups = platform ? [...GROUPS, { label: "Squall staff", items: [{ href: "/settings/platform", label: "Squall admin" }] }] : GROUPS;
+  const all = ai ? GROUPS.map((g) => (g.label === "Business" ? { ...g, items: [...g.items, { href: "/settings/ai", label: "Train your AI" }] } : g)) : GROUPS;
+  const groups = platform ? [...all, { label: "Squall staff", items: [{ href: "/settings/platform", label: "Squall admin" }] }] : all;
   return (
     // A phone gets one row to swipe through, so the group names only show beside the page on wider screens.
     <nav className="flex shrink-0 gap-1 overflow-x-auto [scrollbar-width:thin] md:sticky md:top-20 md:max-h-[calc(100dvh-6rem)] md:w-52 md:flex-col md:gap-5 md:self-start md:overflow-y-auto md:pb-2" aria-label="Settings">

@@ -1,4 +1,5 @@
 "use client";
+import { draftText } from "@/lib/use-draft";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -287,7 +288,7 @@ function AskDraft({ onClose, onText }: { onClose: () => void; onText: (t: string
     setBusy(true);
     const r = await draftPostAction(about);
     setBusy(false);
-    if (r.ok) onText((r.data as { text: string }).text);
+    if (r.ok) onText(draftText(r));
     else toast.error(r.message ?? "That didn't work. Try again.");
   };
   return (

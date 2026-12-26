@@ -1,4 +1,5 @@
 "use client";
+import { draftText } from "@/lib/use-draft";
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -231,7 +232,7 @@ function ReplyDialog({ row, ai, onClose }: { row: Row; ai: boolean; onClose: () 
   const draft = () =>
     startDraft(async () => {
       const r = await draftReviewReplyAction(row.id);
-      if (r.ok) setBody((r.data as { text: string }).text);
+      if (r.ok) setBody(draftText(r));
       else toast.error(r.message ?? "Couldn't write a draft.");
     });
   return (

@@ -1,10 +1,10 @@
 "use server";
 import { requireActor } from "@/server/auth/context";
-import { draftReply, draftToProspect, draftReviewReply, summarizeProspect } from "@/server/domain/ai";
+import { draftReply, draftToProspect, draftReviewReply, summarizeProspect, type Draft } from "@/server/domain/ai";
 import { safeAction } from "@/server/actions/run";
 import type { ActionState } from "@/lib/action-state";
 
-const text = (t: string): ActionState => ({ ok: true, at: Date.now(), data: { text: t } });
+const text = (d: Draft): ActionState => ({ ok: true, at: Date.now(), data: d });
 
 export async function draftReplyAction(conversationId: string): Promise<ActionState> {
   return safeAction(async () => text(await draftReply(await requireActor(), String(conversationId))));

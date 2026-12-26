@@ -1,4 +1,5 @@
 "use client";
+import { draftText } from "@/lib/use-draft";
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -43,7 +44,7 @@ export function MessagesCard({ p, items, waiting, conversationId, templates, ext
   const draft = () =>
     startDraft(async () => {
       const r = await draftToProspectAction(p.id, v.channel);
-      if (r.ok) setV({ ...v, body: (r.data as { text: string }).text });
+      if (r.ok) setV({ ...v, body: draftText(r) });
       else toast.error(r.message ?? "Couldn't write a draft.");
     });
   const answer = (m: Line) => {

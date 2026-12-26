@@ -35,6 +35,7 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Avatar } from "@/components/ui/misc";
 import { JobStatusBadge } from "@/components/crm/status";
+import { aiOutlook } from "@/server/domain/ai/outlook";
 import { RevenuePanel } from "./revenue-panel";
 import { MyTasks } from "./my-tasks";
 import { FirstWeek } from "./first-week";
@@ -82,7 +83,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     dueForServiceSummary(actor).catch(() => null),
     countBookingRequests(actor).catch(() => 0),
   ]);
-  const [panel, forecast] = d.showMoney ? await Promise.all([revenuePanel(actor, "month", 0, setup.org.settings.monthlyRevenueGoalCents ?? null), revenueForecast(actor)]) : [null, null];
+  const [panel, forecast, outlook] = d.showMoney ? await Promise.all([revenuePanel(actor, "month", 0, setup.org.settings.monthlyRevenueGoalCents ?? null), revenueForecast(actor), aiOutlook(actor)]) : [null, null, null];
   const ob = setup.org.settings.onboarding;
   const firstWeek = firstWeekSteps(isGoal(ob?.goal) ? ob.goal : undefined, isTeamSize(ob?.teamSize) ? ob.teamSize : undefined, {
     pricedServices: setup.priced,
@@ -181,7 +182,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
       {can(actor, "settings.manage") && !ob?.hidden && <FirstWeek steps={firstWeek} extras={extras} />}
 
-      {panel && <RevenuePanel initial={panel} forecast={forecast} tz={tz} currency={actor.currency} canSetGoal={can(actor, "settings.manage")} />}
+      {panel && <RevenuePanel initial={panel} forecast={forecast} outlook={outlook} tz={tz} currency={actor.currency} canSetGoal={can(actor, "settings.manage")} />}
 
       {d.showMoney && (
         <div className={cn("grid grid-cols-1 gap-3 sm:grid-cols-3", due && "sm:grid-cols-2 lg:grid-cols-4")}>

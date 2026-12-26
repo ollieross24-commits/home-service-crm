@@ -145,6 +145,7 @@ export const THINGS: Record<string, Thing> = {
   onboarding_items: T("welcome step", "welcome steps", "team", "team.view", { href: at("/onboarding") }),
   onboarding_completions: T("finished welcome step", "finished welcome steps", "team", "team.view", { by: ["user_id"], href: at("/onboarding") }),
   time_entries: T("time entry", "time entries", "team", "team.manage_time", { by: ["user_id"], href: at("/time") }),
+  ai_notes: T("thing the AI knows", "things the AI knows", "settings", "settings.view", { by: ["body", "question"], href: at("/settings/ai") }),
   mcp_links: T("Claude or ChatGPT link", "Claude or ChatGPT links", "team", "settings.view", { by: ["name", "user_id"], href: at("/settings/connect-ai"), fields: { allow_changes: F("May make changes", "yesno") } }),
 
   // Pay

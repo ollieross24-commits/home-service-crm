@@ -35,7 +35,7 @@ export default async function PlatformPage() {
       <DemoBusinesses demos={demos.map((d) => ({ id: d.id, name: d.name, createdAt: d.createdAt.toISOString() }))} currentId={actor.organizationId} />
       <AiConnect
         title="AI drafts for you"
-        description="Drafts replies, posts and prospect summaries in every business you open. Only your sign-in can use it. Teammates and other accounts don't see it."
+        description="Ask Squall, drafts, the projection and the training page in every business you open. Only your sign-in can use it. Teammates and other accounts don't see it."
         canManage
         connected={await personalAiReady(actor)}
         connect={connectMyAiAction}

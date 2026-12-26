@@ -1,4 +1,5 @@
 "use client";
+import { draftText } from "@/lib/use-draft";
 import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -232,7 +233,7 @@ function Composer({ conversationId, templates, ai, web, phone }: { web: Web | nu
     startDraft(async () => {
       const r = await draftReplyAction(conversationId);
       if (!r.ok || !ref.current) return void toast.error(r.message ?? "Couldn't write a draft.");
-      ref.current.value = (r.data as { text: string }).text;
+      ref.current.value = draftText(r);
       setLen(ref.current.value.length);
       ref.current.focus();
     });

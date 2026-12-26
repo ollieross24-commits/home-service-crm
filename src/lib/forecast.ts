@@ -56,7 +56,7 @@ export type PlannedChange = {
 export type ChangeKind = "tech" | "rep" | "truck" | "price" | "other";
 /** New service plans expected each month, and what one plan brings in per month. */
 export type PlanGrowth = { perMonth: number; monthlyCents: number };
-export type ForecastPlan = { closedMonths?: number[]; changes?: PlannedChange[]; planGrowth?: PlanGrowth | null };
+export type ForecastPlan = { closedMonths?: number[]; changes?: PlannedChange[]; planGrowth?: PlanGrowth | null; /** How busy each month usually is (January first, 1 is normal), for a business without two years of history. */ seasons?: number[]; /** The least the range may widen, for a forecast that isn't built on real months. */ minSpread?: number };
 
 /** Things the owner knows about their business that turn a change into dollars. */
 export type BusinessFacts = { avgJobCents: number; workDaysPerWeek: number; winRate: number; monthlyCents: number };
@@ -191,7 +191,16 @@ export function forecastRevenue(history: { key: string; cents: number }[], horiz
     const avg = [...season.values()].reduce((a, b) => a + b, 0) / 12;
     for (const [m, v] of season) season.set(m, v / avg);
   }
-  const sOf = (key: string) => (seasonal ? (season.get(Number(key.slice(5, 7))) ?? 1) : 1);
+  // Without two years, what the owner says about their year stands in. With enough months to compare, it only counts
+  // as far as it makes the real months line up better.
+  const told = !seasonal && plan.seasons?.length === 12 && plan.seasons.every((x) => x > 0 && Number.isFinite(x)) ? plan.seasons : null;
+  if (told) {
+    const months = hist.filter((h) => h.cents > 0);
+    const off = (w: number) => fit(months.map((h) => Math.log(h.cents / told[Number(h.key.slice(5, 7)) - 1] ** w))).resid;
+    const weight = months.length < 6 ? 1 : [1, 0.5, 0].reduce((best, w) => (off(w) < off(best) - 1e-9 ? w : best));
+    told.forEach((x, i) => season.set(i + 1, x ** weight));
+  }
+  const sOf = (key: string) => season.get(Number(key.slice(5, 7))) ?? 1;
 
   // Growth from the last year at most, on a log scale so it reads as a percentage. Empty months count as small, not zero.
   // Months the business is closed for weather say nothing about its growth, so they're left out.
@@ -209,8 +218,13 @@ export function forecastRevenue(history: { key: string; cents: number }[], horiz
     const then = hist.slice(-k - 12, hist.length - 12).reduce((a, b) => a + b.cents, 0);
     if (now > 0 && then > 0) slope = Math.log(now / then) / 12;
   }
+  // A season somebody described can turn a flat stretch into growth on paper. Only growth that's there both ways counts.
+  if (told) {
+    const plain = fit(recent.map((h) => Math.log(Math.max(floor, h.cents)))).slope;
+    slope = slope * plain <= 0 ? 0 : Math.abs(slope) < Math.abs(plain) ? slope : plain;
+  }
   const growth = Math.max(-0.06, Math.min(0.15, Math.exp(slope) - 1));
-  const sigma = Math.min(0.6, line.resid);
+  const sigma = Math.max(plan.minSpread ?? 0, Math.min(0.6, line.resid));
 
   // Where the business is now (season taken out): half the fitted line, half the last three months.
   const last3 = recent.slice(-3);

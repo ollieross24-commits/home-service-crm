@@ -5,7 +5,7 @@ describe("What's new list", () => {
   it("has unique ids and the newest entry first", () => {
     const ids = WHATS_NEW.map((e) => e.id);
     expect(new Set(ids).size).toBe(ids.length);
-    expect(LATEST_WHATS_NEW_ID).toBe(ids[0]);
+    expect(LATEST_WHATS_NEW_ID).toBe(WHATS_NEW.find((e) => !e.aiOnly)!.id);
     const dates = WHATS_NEW.map((e) => e.date).filter((d): d is string => !!d);
     expect([...dates].sort().reverse()).toEqual(dates);
   });

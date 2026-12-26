@@ -1,4 +1,5 @@
 "use client";
+import { draftText } from "@/lib/use-draft";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Bold, CalendarClock, Copy, ExternalLink, Heading, ImagePlus, Link2, List, ListOrdered, MoreHorizontal, PenLine, Quote, Trash2, Undo2 } from "lucide-react";
@@ -317,7 +318,7 @@ function AskDraft({ title, replaces, onClose, onText }: { title: string; replace
     setBusy(true);
     const r = await draftPostAction(title, notes);
     setBusy(false);
-    if (r.ok) onText((r.data as { text: string }).text);
+    if (r.ok) onText(draftText(r));
     else toast.error(r.message ?? "That didn't work. Try again.");
   };
   return (

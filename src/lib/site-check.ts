@@ -34,11 +34,11 @@ export const lines = (c: SiteCheck, good: boolean) => CHECKS.filter((x) => c.res
 
 // ---- Reading the page ----
 
-type Tag = { name: string; attrs: Record<string, string>; end: boolean };
+export type Tag = { name: string; attrs: Record<string, string>; end: boolean };
 const RAW = new Set(["script", "style", "noscript", "template", "svg"]);
 
 /** Walks a page once from start to end. Every character is looked at a fixed number of times, however broken the page is. */
-function walk(html: string, onTag: (t: Tag) => void, onText: (s: string) => void, onRaw: (t: Tag, body: string) => void) {
+export function walk(html: string, onTag: (t: Tag) => void, onText: (s: string) => void, onRaw: (t: Tag, body: string) => void) {
   // Found by pattern, not by lower-casing the page first: a few letters change length when they do that.
   const closing = (name: string, at: number) => {
     const re = new RegExp(`</${name}`, "gi");
@@ -109,13 +109,13 @@ function walk(html: string, onTag: (t: Tag) => void, onText: (s: string) => void
 }
 
 const NAMED: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", copy: "©", ndash: "–", mdash: "—", rsquo: "’", lsquo: "‘", ldquo: "“", rdquo: "”", eacute: "é", reg: "®", trade: "™", middot: "·", bull: "•", hellip: "…" };
-const decode = (s: string) =>
+export const decode = (s: string) =>
   s.replace(/&(#x[0-9a-f]{1,6}|#\d{1,7}|[a-z]{2,8});/gi, (m, e: string) => {
     if (e[0] !== "#") return NAMED[e.toLowerCase()] ?? m;
     const n = /^#x/i.test(e) ? parseInt(e.slice(2), 16) : Number(e.slice(1));
     return n > 31 && n < 0x110000 && !(n >= 0xd800 && n < 0xe000) ? String.fromCodePoint(n) : " ";
   });
-const tidy = (s: string, max: number) => s.replace(/\p{Cs}/gu, "").replace(/[\s\u0000-\u001f]+/g, " ").trim().slice(0, max).replace(/\p{Cs}$/u, "");
+export const tidy = (s: string, max: number) => s.replace(/\p{Cs}/gu, "").replace(/[\s\u0000-\u001f]+/g, " ").trim().slice(0, max).replace(/\p{Cs}$/u, "");
 
 const ASK = /(?<![a-z])(?:quotes?|estimates?|contact|contactez|book|booking|schedule|appointments?|get in touch|get-in-touch|request|message us|soumission|rendez-vous)(?![a-z])/i;
 const BOOKERS = /calendly\.com|acuityscheduling|squareup\.com\/appointments|housecallpro|getjobber|jobber\.com|typeform\.com|jotform|forms\.gle|docs\.google\.com\/forms|setmore|leadconnectorhq|msgsndr/i;

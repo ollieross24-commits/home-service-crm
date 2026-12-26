@@ -15,12 +15,16 @@ import { canAny } from "@/server/domain/_core/actor";
 import { listMyNotifications } from "@/server/domain/notifications";
 import { AppShell } from "@/components/shell/app-shell";
 import { hasTraining } from "@/server/domain/courses/learn";
+import { personalAiReady } from "@/server/domain/ai";
 import { staffRole } from "@/server/domain/platform";
 import { heartbeat } from "@/server/events/heartbeat";
 import { LIVE_MODULES, NAV, QUICK_ACTIONS } from "@/components/shell/nav";
 
 /** My day is for people out in the field; owners and office staff run things from the dashboard. */
 const FIELD_ROLES = new Set(["technician", "sales"]);
+
+/** Actions run as part of the page they were pressed on. Reading a website or looking several things up takes the AI a while. */
+export const maxDuration = 120;
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const actor = await requireActor();
@@ -55,6 +59,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       quickActions={quickActions}
       unread={unread}
       switcher={switcher}
+      assistant={await personalAiReady(actor)}
       trial={billing.status === "trialing" && billing.allowed && billing.trialDaysLeft !== null && billing.trialDaysLeft > 0 ? { daysLeft: billing.trialDaysLeft, canPick: actor.roleKey === "owner" } : null}
     >
       {org?.suspendedAt && (

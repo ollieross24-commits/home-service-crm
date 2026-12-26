@@ -5,7 +5,8 @@ import { addDays, addMonths, addWeeks, addYears, startOfMonth, startOfWeek, star
 import { and, asc, eq, gte, inArray, isNull, lt, sql } from "drizzle-orm";
 import { customers, estimates, jobs, leads, memberships, roles, servicePlans, tasks, organizations, user } from "@/server/db/schema";
 import { visitsPerYear, type Frequency, type Unit } from "@/lib/plan-schedule";
-import { forecastRevenue, monthPace, resolveChanges, type BusinessFacts, type Forecast } from "@/lib/forecast";
+import { FORECAST_MIN_MONTHS, forecastRevenue, monthPace, resolveChanges, type BusinessFacts, type Forecast } from "@/lib/forecast";
+import { closedIn, notPlanned, seasonFactors, type StoredOutlook } from "@/lib/ai-outlook";
 import { MIX_PRESETS, mixVisits, normalizeMix } from "@/lib/goal-plan";
 import { query } from "../_core/command";
 import { can, type Actor } from "../_core/actor";
@@ -333,10 +334,15 @@ export type RevenueForecast = Forecast & {
   past: { key: string; cents: number }[];
   /** Whether jobs are finishing at all yet, for the locked message. */
   firstSale: string | null;
+  /** Worked out from what the owner said a normal month is, because there isn't enough history yet. */
+  fromWords?: boolean;
 };
 
-/** The one-year revenue forecast for the dashboard. Uses completed revenue by month in the org's time zone. */
-export async function revenueForecast(actor: Actor): Promise<RevenueForecast | null> {
+/**
+ * The one-year revenue forecast for the dashboard. Uses completed revenue by month in the org's time zone. `told` adds
+ * what the owner told the AI about their year; the arithmetic is the same either way.
+ */
+export async function revenueForecast(actor: Actor, told?: StoredOutlook): Promise<RevenueForecast | null> {
   if (!can(actor, "dashboard.financials")) return null;
   const tz = actor.timezone;
   const month = periodRange("month", tz);
@@ -362,14 +368,37 @@ export async function revenueForecast(actor: Actor): Promise<RevenueForecast | n
     const [org] = await tx.select({ settings: organizations.settings }).from(organizations).where(eq(organizations.id, actor.organizationId));
     const plan = org?.settings.forecastPlan ?? {};
     const facts = await factsIn(tx, actor.organizationId, tz, org?.settings.goalPlan ?? {});
-    const f = forecastRevenue(history, 12, {
-      closedMonths: plan.closedMonths,
-      changes: resolveChanges(plan.changes ?? [], facts),
+    const heard = told ? notPlanned(told.changes, plan.changes ?? []) : [];
+    const seasons = told ? seasonFactors(told.paces) : undefined;
+    // Too few months to go on: start from the normal month the owner described, as if the last three had been that.
+    const enough = history.filter((h) => h.cents > 0).length >= FORECAST_MIN_MONTHS;
+    const start = !enough && told?.start ? told.start : null;
+    if (start) {
+      // Their own average job also prices the hires they plan.
+      facts.avgJobCents = start.avgCents;
+      facts.monthlyCents = start.jobs * start.avgCents;
+    }
+    const basis = start
+      ? [3, 2, 1].map((n) => {
+          const d = addMonths(cur, -n);
+          return { key: key(d), cents: Math.round(start.jobs * start.avgCents * (seasons?.[d.getMonth()] ?? 1)) };
+        })
+      : history;
+    const f = forecastRevenue(basis, 12, {
+      closedMonths: [...(plan.closedMonths ?? []), ...(told ? closedIn(told.paces) : [])],
+      changes: resolveChanges([...(plan.changes ?? []), ...heard], facts),
+      seasons,
+      minSpread: start ? 0.25 : undefined,
       planGrowth: facts.plansPerMonth > 0 && facts.avgPlanMonthlyCents > 0 ? { perMonth: facts.plansPerMonth, monthlyCents: facts.avgPlanMonthlyCents } : null,
     });
+    if (start && f.status === "ready") {
+      // Nothing here happened yet, so there's no year to compare with and no level it has already passed.
+      f.lastYear = 0;
+      f.barriers = [];
+    }
     const elapsed = (Date.now() - month.start.getTime()) / (month.end.getTime() - month.start.getTime());
-    const thisMonth = f.status === "ready" ? monthPace(f.months[0].expected, byKey.get(thisKey) ?? 0, elapsed) : null;
-    return { ...f, thisMonth, past: history.slice(-12), firstSale: firstKey };
+    const thisMonth = f.status === "ready" && !start ? monthPace(f.months[0].expected, byKey.get(thisKey) ?? 0, elapsed) : null;
+    return { ...f, thisMonth, past: history.slice(-12), firstSale: firstKey, ...(start ? { fromWords: true } : {}) };
   });
 }
 
