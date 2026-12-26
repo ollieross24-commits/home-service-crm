@@ -7,6 +7,7 @@ import { eq } from "drizzle-orm";
 import { systemDb } from "@/server/db/client";
 import { organizations } from "@/server/db/schema";
 import { billingStateOf } from "@/server/domain/billing";
+import { CallBar } from "@/components/calling/call-bar";
 import { SetupGuide } from "@/components/shell/setup-guide";
 import { listMyBusinesses } from "@/server/domain/organizations";
 import { allowsIndustry, businessKind } from "@/lib/industries";
@@ -94,6 +95,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         </div>
       )}
       {children}
+      <CallBar />
       {actor.roleKey === "owner" && (
         <Suspense>
           <SetupGuide industries={actor.industries ?? []} />

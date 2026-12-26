@@ -22,7 +22,11 @@ const TONE: Record<string, string> = {
   danger: "border-danger/30 bg-danger-soft/40 hover:bg-danger-soft",
 };
 
-export function LogPanel({ prospectId, tz, disabled, onLogged }: { prospectId: string; tz: string; disabled?: boolean; onLogged: (outcome: Outcome) => void }) {
+/**
+ * What's being written down about one call. Kept apart from the panel, so the dialer can show the same note and
+ * choice on the page and in the floating call window.
+ */
+export function useCallLog({ prospectId, tz, onLogged }: { prospectId: string; tz: string; onLogged: (outcome: Outcome) => void }) {
   const [pending, start] = useTransition();
   const [pick, setPick] = useState<Outcome | null>(null);
   const [note, setNote] = useState("");
@@ -30,6 +34,21 @@ export function LogPanel({ prospectId, tz, disabled, onLogged }: { prospectId: s
   const [custom, setCustom] = useState("");
   const [setup, setSetup] = useState("");
   const [monthly, setMonthly] = useState("");
+  const [error, setError] = useState<string | null>(null);
+
+  const reset = () => {
+    setPick(null);
+    setNote("");
+    setWhen(null);
+    setCustom("");
+    setSetup("");
+    setMonthly("");
+    setError(null);
+  };
+  const fail = (message: string) => {
+    setError(message);
+    toast.error(message);
+  };
 
   const at = (days: number, hour = 10) => localInputToIso(`${shiftIsoDay(todayIso(tz), days)}T${String(hour).padStart(2, "0")}:00`, tz);
   const chips: { label: string; iso: string | null }[] = [
@@ -40,25 +59,32 @@ export function LogPanel({ prospectId, tz, disabled, onLogged }: { prospectId: s
 
   const submit = (outcome: Outcome) =>
     start(async () => {
+      setError(null);
       const cb = outcome === "callback" ? when : null;
       if (outcome === "callback" && !cb) {
-        toast.error("Pick when to call back.");
+        fail("Pick when to call back.");
         return;
       }
       const r = await logCallAction(prospectId, outcome, note, cb, outcome === "meeting" ? { setupFee: setup || undefined, monthly: monthly || undefined } : undefined);
       if (!r.ok) {
-        toast.error(r.message ?? "Couldn't log that.");
+        fail(r.message ?? "Couldn't log that.");
         return;
       }
-      setPick(null);
-      setNote("");
-      setWhen(null);
-      setCustom("");
-      setSetup("");
-      setMonthly("");
+      reset();
       onLogged(outcome);
     });
 
+  return { pending, pick, setPick, note, setNote, when, setWhen, custom, setCustom, setup, setSetup, monthly, setMonthly, error, reset, chips, submit, tz };
+}
+export type CallLog = ReturnType<typeof useCallLog>;
+
+export function LogPanel({ prospectId, tz, disabled, onLogged }: { prospectId: string; tz: string; disabled?: boolean; onLogged: (outcome: Outcome) => void }) {
+  return <LogFields log={useCallLog({ prospectId, tz, onLogged })} disabled={disabled} />;
+}
+
+/** `showError` is for the floating call window, where the page's own messages can't be seen. */
+export function LogFields({ log, disabled, showError }: { log: CallLog; disabled?: boolean; showError?: boolean }) {
+  const { pending, pick, setPick, note, setNote, when, setWhen, custom, setCustom, setup, setSetup, monthly, setMonthly, error, chips, submit, tz } = log;
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-2 gap-2">
@@ -110,6 +136,11 @@ export function LogPanel({ prospectId, tz, disabled, onLogged }: { prospectId: s
             <Input id="lp-monthly" inputMode="decimal" value={monthly} onChange={(e) => setMonthly(e.target.value)} placeholder="500" />
           </Field>
         </div>
+      )}
+      {showError && error && (
+        <p role="alert" className="text-small text-danger">
+          {error}
+        </p>
       )}
       {pick && (
         <Button className="w-full" size="lg" disabled={pending || disabled} onClick={() => submit(pick)}>

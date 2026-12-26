@@ -11,6 +11,8 @@ import { checkOrgEmailDomain, removeOrgEmailDomain, setOrgEmailDomain } from "@/
 import { disconnectGmail } from "@/server/integrations/email/gmail-oauth";
 import { AiError, connectAi, disconnectAi } from "@/server/integrations/ai";
 import { sendEmail } from "@/server/integrations/email";
+import { agencyEnabled } from "@/server/domain/outbound";
+import { checkOwnNumber, connectVoice, disconnectVoice, refreshVoiceNumbers } from "@/server/integrations/voice/twilio";
 import { appUrl } from "@/lib/app-url";
 import type { ActionState } from "@/lib/action-state";
 
@@ -138,5 +140,44 @@ export async function disconnectAiAction(): Promise<ActionState> {
   return safeAction(async () => {
     await disconnectAi((await manager()).organizationId);
     return done("AI drafts are off");
+  });
+}
+
+/** Calls inside Squall are part of Outbound, so they're only for the business that has it. */
+async function callingManager() {
+  const a = await manager();
+  if (!(await agencyEnabled(a))) throw forbidden("Calls inside Squall are part of Outbound.");
+  return a;
+}
+const count = (n: number) => `${n} number${n === 1 ? "" : "s"}`;
+
+export async function connectVoiceAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return safeAction(async () => {
+    const a = await callingManager();
+    const o = formObject(fd);
+    const meta = await connectVoice(a.organizationId, a.userId, { accountSid: String(o.accountSid ?? ""), authToken: String(o.authToken ?? "") }, `${appUrl()}/api/webhooks/twilio/${a.organizationId}`);
+    return done(meta.numbers.length ? `Twilio connected with ${count(meta.numbers.length)}` : "Twilio connected. Add your number next.");
+  });
+}
+
+export async function refreshVoiceAction(): Promise<ActionState> {
+  return safeAction(async () => {
+    const a = await callingManager();
+    const numbers = await refreshVoiceNumbers(a.organizationId, a.userId);
+    return done(numbers.length ? `${count(numbers.length)} ready to call from` : "Twilio has no numbers for you yet", numbers.map((n) => n.e164));
+  });
+}
+
+export async function checkOwnNumberAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return safeAction(async () => {
+    const a = await callingManager();
+    return { ok: true, message: "Twilio is calling that number", at: Date.now(), data: await checkOwnNumber(a.organizationId, String(formObject(fd).phone ?? "")) };
+  });
+}
+
+export async function disconnectVoiceAction(): Promise<ActionState> {
+  return safeAction(async () => {
+    await disconnectVoice((await callingManager()).organizationId);
+    return done("Twilio disconnected. The dialer calls through your own phone again.");
   });
 }

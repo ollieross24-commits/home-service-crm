@@ -448,3 +448,4 @@ Maps every requirement in the Master Build Prompt to a status. Statuses: Not sta
 | OB64 | Outbound, more workflow steps | Steps for a proposal, a payment, a course place, a meeting's result, stopping messages and taking away an owner; skipping ahead when something happens; nine more ways to start; {{proposal_link}} in messages | Tested (Stripe and Quo simulated) |
 | OB65 | Outbound, ad results | Which Google, Facebook and Instagram ad taps became leads, meetings, clients and purchases; a private file for Google Ads; sending to Meta with a test, retries and a shown problem | Tested (Google and Meta simulated) |
 | OB12 | AI drafts | Free reply drafts and prospect summaries through the business's own Cloudflare account | Tested |
+| OB66 | Outbound (agency only) | Dialer: Squall stays on top while the computer's phone app calls, or calls run inside Squall through the business's own Twilio numbers; picked per device | Tested (Twilio simulated) |
