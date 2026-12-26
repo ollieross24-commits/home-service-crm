@@ -12,8 +12,16 @@ export type ChatCard = {
   /** How it went. */
   note?: string;
   href?: string;
+  /** The business it happens in, when the main AI made it. */
+  business?: { id: string; name: string };
 };
 export type ChatItem = { id: string; from: "me" | "ai"; text: string; at: string; card?: ChatCard };
+
+/** Something an account's main AI was asked to remember. */
+export type MainNote = { id: string; body: string; at: string };
+export const MAIN_NOTES_MAX = 40;
+/** Which AI somebody is talking to: the one of the business they have open, or their account's main one. */
+export type Who = "business" | "main";
 
 export const CHAT_MAX = 1000;
 /** Longer conversations drop their oldest messages. */
@@ -25,3 +33,6 @@ export function starters(kind: "exterior_cleaning" | "vending" | "agency"): stri
   if (kind === "vending") return ["Which machines need a visit?", "What are my open tasks?", "Which products are running low?"];
   return ["What's on today?", "Who owes me money?", "How is this month going?", "Which leads haven't heard from us?"];
 }
+
+/** Questions for the main AI, which knows every business of the account. */
+export const mainStarters = ["How are all my businesses doing this month?", "What needs me today, in every business?", "What does each AI still need to learn?"];

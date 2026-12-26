@@ -54,9 +54,9 @@ const GROUPS: { label: string; items: Item[] }[] = [
   },
 ];
 
-export function SettingsNav({ platform = false, ai = false }: { platform?: boolean; ai?: boolean }) {
+export function SettingsNav({ platform = false, ai = false, main = false }: { platform?: boolean; ai?: boolean; main?: boolean }) {
   const path = usePathname();
-  const all = ai ? GROUPS.map((g) => (g.label === "Business" ? { ...g, items: [...g.items, { href: "/settings/ai", label: "Train your AI" }] } : g)) : GROUPS;
+  const all = ai ? GROUPS.map((g) => (g.label === "Business" ? { ...g, items: [...g.items, { href: "/settings/ai", label: "Train your AI" }, ...(main ? [{ href: "/settings/main-ai", label: "Your main AI" }] : [])] } : g)) : GROUPS;
   const groups = platform ? [...all, { label: "Squall staff", items: [{ href: "/settings/platform", label: "Squall admin" }] }] : all;
   return (
     // A phone gets one row to swipe through, so the group names only show beside the page on wider screens.

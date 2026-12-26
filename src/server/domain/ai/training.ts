@@ -56,7 +56,7 @@ export async function training(actor: Actor): Promise<Training> {
 export async function trainingProgress(actor: Actor) {
   const t = await training(actor);
   const answered = new Set(t.notes.flatMap((n) => (n.kind === "answer" && n.key ? [n.key] : [])));
-  return { done: t.questions.filter((q) => answered.has(q.key)).length, of: t.questions.length };
+  return { done: t.questions.filter((q) => answered.has(q.key)).length, of: t.questions.length, notes: t.notes.length };
 }
 
 const profile = async (tx: Tx, org: string, set: Partial<typeof aiProfiles.$inferInsert>) => {

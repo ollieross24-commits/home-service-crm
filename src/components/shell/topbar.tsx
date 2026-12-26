@@ -36,7 +36,8 @@ export function Topbar({
   quickActions: QuickAction[];
   unread: number;
   switcher: SwitcherProps;
-  assistant?: boolean;
+  /** Which AIs this person has: none, the open business's, or that and the account's main one. */
+  assistant?: false | "business" | "main";
 }) {
   const router = useRouter();
   const { theme, setTheme } = useTheme();
@@ -100,7 +101,7 @@ export function Topbar({
             <Settings className="size-[18px]" aria-hidden />
           </Link>
         )}
-        {assistant && <AskSquall kind={switcher.businesses.find((b) => b.id === switcher.currentId)?.kind ?? "exterior_cleaning"} />}
+        {assistant && <AskSquall kind={switcher.businesses.find((b) => b.id === switcher.currentId)?.kind ?? "exterior_cleaning"} business={{ id: switcher.currentId, name: orgName }} main={assistant === "main"} />}
         <NotificationsBell initialUnread={unread} />
         <Dropdown>
           <DropdownTrigger asChild>

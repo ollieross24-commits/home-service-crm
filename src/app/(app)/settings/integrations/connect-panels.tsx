@@ -111,7 +111,7 @@ type AiConnectProps = {
   connect: (state: ActionState, fd: FormData) => Promise<ActionState>;
   disconnect: () => Promise<ActionState>;
   /** This person already has their own key, which covers this business for them. */
-  ownKey?: boolean;
+  ownKey?: "own" | "given" | false;
   title?: string;
   description?: string;
 };
@@ -130,11 +130,7 @@ export function AiConnect({ connected, canManage, connect, disconnect, ownKey, t
         <p className="text-muted-foreground">Runs on a free Cloudflare account. On the Workers Free plan it stops for the day when the free allowance runs out, so there&apos;s nothing to pay. What you ask it to read is sent to Cloudflare, which says it doesn&apos;t keep it or train on it.</p>
         {ownKey && (
           <p>
-            AI drafts already work here for you, through your own key in{" "}
-            <Link href="/settings/platform" className="text-primary underline">
-              Squall admin
-            </Link>
-            . Connect a key here only if this business&apos;s team should have them too.
+            {ownKey === "own" ? "AI drafts already work here for you, through your own key. Connect a key here only if this business's team should have them too." : "The AI already works here for you, with a daily limit. Connect this business's own free key and that limit is gone. Its team gets AI drafts with it."}
           </p>
         )}
         {canManage && (

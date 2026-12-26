@@ -16,11 +16,26 @@ export type WhatsNewEntry = {
   items: string[];
   /** Where to find it, e.g. "/gift-certificates". Shown as a link. */
   href?: string;
-  /** Only for people whose own AI key is connected. Nobody else sees the entry, or a dot for it. */
+  /** Only for people who have the AI. Nobody else sees the entry, or a dot for it. */
   aiOnly?: boolean;
 };
 
 export const WHATS_NEW: WhatsNewEntry[] = [
+  {
+    id: "2026-12-main-ai",
+    date: "2026-12-26",
+    title: "A main AI for all your businesses",
+    summary: "Ask one AI about every business you own. Each business still has its own AI, trained for that business alone.",
+    items: [
+      "In Ask Squall, choose All my businesses. It can compare them, add up the month and find what needs you in each one.",
+      "It can also book, text, add customers and tasks in any of them. The card names the business, and nothing happens until you press the button.",
+      "Tell it what a business's AI should know and it teaches that AI for you. Its page shows how far each one is.",
+      "A business's own AI only sees that business. It can now also tell you the projection and ask you its training questions in the chat.",
+      "Your main AI is yours alone and knows nothing about anybody else's account.",
+    ],
+    href: "/settings/main-ai",
+    aiOnly: true,
+  },
   {
     id: "2026-12-ask-on-home",
     date: "2026-12-26",

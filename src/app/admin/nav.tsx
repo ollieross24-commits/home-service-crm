@@ -9,15 +9,18 @@ const TABS = [
   ["/admin/businesses", "Businesses"],
   ["/admin/people", "People"],
   ["/admin/staff", "Staff"],
+  ["/admin/ai", "AI access"],
   ["/admin/activity", "Activity"],
 ] as const;
+/** Only a Squall owner decides who has the AI. */
+const OWNER_ONLY = "/admin/ai";
 
-export function AdminNav() {
+export function AdminNav({ owner }: { owner: boolean }) {
   const path = usePathname();
   return (
     <nav aria-label="Admin" className="mx-auto max-w-6xl overflow-x-auto px-2">
       <ul className="flex gap-1 py-2">
-        {TABS.map(([href, label]) => {
+        {TABS.filter(([href]) => owner || href !== OWNER_ONLY).map(([href, label]) => {
           const on = href === "/admin" ? path === href : path.startsWith(href);
           return (
             <li key={href}>

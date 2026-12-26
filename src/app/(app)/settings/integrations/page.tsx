@@ -27,6 +27,7 @@ import { Badge } from "@/components/ui/badge";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { EmptyState } from "@/components/ui/misc";
 import { personalAiReady } from "@/server/domain/ai";
+import { isPlatformOwner } from "@/server/domain/platform";
 import { aiKey } from "@/server/integrations/ai";
 import { appUrl } from "@/lib/app-url";
 
@@ -81,7 +82,7 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
     <div className="space-y-5">
       <GmailConnect configured={gmailOAuthConfigured()} canManage={manage} gmail={gmail ? { email: gmail.meta.email, status: gmail.meta.status } : null} notice={sp.gmail ?? null} why={sp.why ?? null} />
       <QuoConnect carry={carry} canManage={manage} quo={{ connected: quo.connected, own: quo.own, receiving: quo.receiving, numbers: quo.meta?.numbers ?? numbers.filter((n) => n.active).length, webhookUrl: quo.meta?.webhookUrl ?? null }} />
-      <AiConnect canManage={manage} connected={Boolean(await aiKey(actor.organizationId))} ownKey={await personalAiReady(actor)} connect={connectAiAction} disconnect={disconnectAiAction} />
+      <AiConnect canManage={manage} connected={Boolean(await aiKey(actor.organizationId))} ownKey={(await personalAiReady(actor)) && ((await isPlatformOwner(actor)) ? "own" : "given")} connect={connectAiAction} disconnect={disconnectAiAction} />
       <MetaAds canManage={manage} pixelId={orgRow.settings.metaPixelId ?? null} />
       <EmailDomain canManage={manage} sharedFrom={shared?.from ?? null} domain={ownDomain ? { domain: ownDomain.meta.domain, local: ownDomain.meta.local, status: ownDomain.meta.status, records: ownDomain.meta.records ?? [] } : null} />
       <Card>
